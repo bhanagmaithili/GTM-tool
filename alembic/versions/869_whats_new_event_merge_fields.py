@@ -1,7 +1,7 @@
-"""What's new: Events: LinkedIn step skip (18 Nov).
+"""What's new: Events: sequence merge fields (18 Nov).
 
-Revision ID: 855
-Revises: 854
+Revision ID: 851
+Revises: 850
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -19,10 +19,10 @@ down_revision = "868"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.86-evlipass"
-_NOTE = "In a Marketing sequence, a LinkedIn step whose 'only if' is not true for a person (for example 'has a LinkedIn profile') is skipped for them and the sequence carries on with the next step. Sales and Partnerships sequences are not changed. Nothing is sent."
+VERSION = "v5.83-evmerge"
+_NOTE = 'Sequences started from an event can use {{event_name}}, {{event_dates}}, {{event_stand}}, {{event_pass_offer}}, {{last_touch}} and {{deal_topic}}. Set the stand and the pass offer under Edit details on the event. Publishing a Marketing sequence is blocked while a [bracketed placeholder] is left in its copy. Nothing is sent.'
 _NOTES = {"marketing": _NOTE, "admin": _NOTE}
-_SIMULATIONS = {"events-linkedin-skip": ["marketing", "admin"]}
+_SIMULATIONS = {"events-merge-fields": ["marketing", "admin"]}
 
 
 def upgrade() -> None:
@@ -35,7 +35,7 @@ def upgrade() -> None:
             "id": uuid.uuid4(),
             "version": VERSION,
             "at": datetime(2026, 11, 18),
-            "title": 'Events: LinkedIn step skip',
+            "title": 'Events: sequence merge fields',
             "notes": json.dumps(_NOTES),
             "ids": json.dumps(list(_SIMULATIONS)),
             "personas": json.dumps(_SIMULATIONS),

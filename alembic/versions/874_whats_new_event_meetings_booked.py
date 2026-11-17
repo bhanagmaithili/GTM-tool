@@ -1,7 +1,7 @@
-"""What's new: Events: sequence merge fields (18 Nov).
+"""What's new: Events: Meetings booked (18 Nov).
 
-Revision ID: 851
-Revises: 850
+Revision ID: 856
+Revises: 855
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,15 +14,15 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "865"
-down_revision = "864"
+revision = "874"
+down_revision = "873"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.83-evmerge"
-_NOTE = 'Sequences started from an event can use {{event_name}}, {{event_dates}}, {{event_stand}}, {{event_pass_offer}}, {{last_touch}} and {{deal_topic}}. Set the stand and the pass offer under Edit details on the event. Publishing a Marketing sequence is blocked while a [bracketed placeholder] is left in its copy. Nothing is sent.'
+VERSION = "v5.87-evmtgbook"
+_NOTE = "On an event's Results tab, the meetings goal and the by-group table now say Meetings booked: meetings held or booked for the event, with cancelled ones left out. The count by group is the same number, now under the name the Control panel uses. Nothing else changes."
 _NOTES = {"marketing": _NOTE, "admin": _NOTE}
-_SIMULATIONS = {"events-merge-fields": ["marketing", "admin"]}
+_SIMULATIONS = {"events-meetings-booked": ["marketing", "admin"]}
 
 
 def upgrade() -> None:
@@ -35,7 +35,7 @@ def upgrade() -> None:
             "id": uuid.uuid4(),
             "version": VERSION,
             "at": datetime(2026, 11, 18),
-            "title": 'Events: sequence merge fields',
+            "title": 'Events: Meetings booked',
             "notes": json.dumps(_NOTES),
             "ids": json.dumps(list(_SIMULATIONS)),
             "personas": json.dumps(_SIMULATIONS),

@@ -1,7 +1,7 @@
-"""What's new: Events: do-not-contact list (18 Nov).
+"""What's new: Events: new companies (18 Nov).
 
-Revision ID: 853
-Revises: 852
+Revision ID: 854
+Revises: 853
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,15 +14,15 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "867"
-down_revision = "866"
+revision = "872"
+down_revision = "871"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.84-evdnc"
-_NOTE = 'A do-not-contact list uploaded with an event import is now kept with the event. When you start a sequence from the event, people on it, or at a company on it, are left out and the reason is shown. Nothing is sent.'
+VERSION = "v5.85-evnewco"
+_NOTE = "On an event's Accounts tab, New companies lists the approved companies no account matches, with the next person in the lead rotation as the owner. Make accounts creates exactly the companies you were shown, after a count check, and a second press makes nothing more. It is a Marketing step and never sends anything."
 _NOTES = {"marketing": _NOTE, "admin": _NOTE}
-_SIMULATIONS = {"events-dnc-list": ["marketing", "admin"]}
+_SIMULATIONS = {"events-new-companies": ["marketing", "admin"]}
 
 
 def upgrade() -> None:
@@ -35,7 +35,7 @@ def upgrade() -> None:
             "id": uuid.uuid4(),
             "version": VERSION,
             "at": datetime(2026, 11, 18),
-            "title": 'Events: do-not-contact list',
+            "title": 'Events: new companies',
             "notes": json.dumps(_NOTES),
             "ids": json.dumps(list(_SIMULATIONS)),
             "personas": json.dumps(_SIMULATIONS),
