@@ -26,7 +26,7 @@ async def _battlecard(db, name):
 def test_rules_read_topics_competitors_and_questions_without_keeping_the_text():
     found = rules.read([SUMMARY], ["Acme Corp"])
     keys = {(m.topic, m.competitor, bool(m.question)) for m in found}
-    assert ("pricing", "Acme Corp", False) in keys and ("security", "", True) in keys and ("integration", "", True) in keys
+    assert ("pricing", "Acme Corp", False) in keys and ("security", "", True) in keys and ("integration", "Acme Corp", True) in keys  # the question names the competitor, so it carries it
     assert all(len(m.question) <= rules.QUESTION_MAX for m in found) and all(m.topic in {*rules.TOPICS, rules.GENERAL, ""} for m in found)
     long = "Is " + "x" * 300 + "?"
     assert len(rules.read([long], [])[0].question) <= rules.QUESTION_MAX
