@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { kindLabel } from "../review/pieces";
 import { MeasureDays } from "./MeasureDays";
 import { NewSequenceDialog } from "./NewSequenceDialog";
+import { TemplatePicker } from "./TemplatePicker";
 import { rhythmText, SEQ_STATUS } from "./sequences";
 import { RunsInProgress } from "./RunsInProgress";
 import { SequenceDetail } from "./SequenceDetail";
@@ -20,6 +21,7 @@ const MINUTE = 60_000;
 export function SequencesPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [fromTemplate, setFromTemplate] = useState(false);
   const me = useMe();
   const queryClient = useQueryClient();
   const sequences = useListContentSequences(undefined, { query: { staleTime: MINUTE } });
@@ -48,9 +50,14 @@ export function SequencesPage() {
         title="Sequences"
         description="Repeating content jobs, like a weekly post: the steps, who does each, and who approves it. The CRM makes the tasks and a draft; people post by hand."
         actions={
-          <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
-            <Plus /> New sequence
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => setFromTemplate(true)}>
+              New from template
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
+              <Plus /> New sequence
+            </Button>
+          </div>
         }
       />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
@@ -114,6 +121,15 @@ export function SequencesPage() {
           onClose={() => setAdding(false)}
           onMade={(id) => {
             setAdding(false);
+            setOpen(id);
+          }}
+        />
+      ) : null}
+      {fromTemplate ? (
+        <TemplatePicker
+          onClose={() => setFromTemplate(false)}
+          onMade={(id) => {
+            setFromTemplate(false);
             setOpen(id);
           }}
         />

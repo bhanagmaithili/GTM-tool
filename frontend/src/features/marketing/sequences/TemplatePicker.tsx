@@ -1,0 +1,77 @@
+import { useState } from "react";
+
+import { ApiError } from "@/shared/api/http";
+import { Button, Dialog, EmptyState, Field, Input, Skeleton, toast } from "@/shared/ui";
+import { rhythmText, stepLabel } from "./sequences";
+import { useContentTemplates, useCreateFromTemplate } from "./templateApi";
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Start a sequence from a standard template for one content channel. It is made as a DRAFT with its channel set; nothing runs, no task is made, nothing is sent. */
+export function TemplatePicker({ onClose, onMade }: { onClose: () => void; onMade: (id: string) => void }) {
+  const templates = useContentTemplates();
+  const create = useCreateFromTemplate();
+  const [key, setKey] = useState<string | null>(null);
+  const [program, setProgram] = useState("");
+  const [start, setStart] = useState(today());
+  const chosen = templates.data?.find((t) => t.key === key);
+
+  const make = async () => {
+    if (!chosen) return;
+    try {
+      const made = await create.mutateAsync({ key: chosen.key, channel: chosen.channel, program: program.trim() || null, start_date: start });
+      toast.success("The draft is made. Send it for approval when the steps look right.");
+      onMade(made.id);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "The draft was not made. Try again.");
+    }
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && !create.isPending && onClose()}
+      title="New sequence from a template"
+      description="A standard sequence for one content channel, made as a draft. Nothing runs and nothing is sent."
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" loading={create.isPending} disabled={!chosen} onClick={() => void make()}>
+            Make the draft
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {templates.isLoading ? <Skeleton className="h-24 w-full" /> : null}
+        {templates.data && templates.data.length === 0 ? <EmptyState title="No templates yet" /> : null}
+        <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+          {templates.data?.map((t) => (
+            <li key={t.key}>
+              <button type="button" aria-pressed={t.key === key} onClick={() => setKey(t.key)} className={`w-full rounded-lg border p-2 text-left text-sm ${t.key === key ? "border-accent bg-surface-muted" : "border-line"}`}>
+                <span className="font-medium text-fg">{t.title}</span>
+                <span className="block text-xs text-fg-muted">
+                  {t.channel} · {rhythmText(t.rhythm, t.interval_days)} · {t.steps.map((s) => stepLabel(s.kind)).join(", ")}
+                </span>
+                {t.note ? <span className="block text-xs text-fg-muted">{t.note}</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {chosen ? (
+          <>
+            <p className="text-sm text-fg-muted">
+              The channel will be set to <strong>{chosen.channel}</strong>. {chosen.approver_ready ? "It goes to the head of marketing for approval." : "Nobody fills the head-of-marketing seat yet. An admin sets it by applying the Suggested chains in Review and send > Approval settings; until then pick an approver on the draft before sending it."}
+            </p>
+            <Field label="Program (optional)">
+              <Input value={program} onChange={(event) => setProgram(event.target.value)} placeholder="Leave empty if the channel isn't tied to one" />
+            </Field>
+            <Field label="First period starts">
+              <Input type="date" value={start} onChange={(event) => setStart(event.target.value)} />
+            </Field>
+          </>
+        ) : null}
+      </div>
+    </Dialog>
+  );
+}

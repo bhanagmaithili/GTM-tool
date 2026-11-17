@@ -1,0 +1,32 @@
+{
+  "id": "marketing-sequence-templates",
+  "title": "Sequence templates",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-5"
+  ],
+  "release": "v5.84-seqtpl",
+  "version": "v5.84-seqtpl",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "Start a content sequence from a standard template for a content channel.",
+  "learned": [
+    "Where to start a sequence from a template"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "target": "nav-marketing-sequences",
+      "text": "Sequences has a New from template button. Pick a content channel such as Blog articles or Newsletter and the CRM makes a draft with the channel set, the steps and the head of marketing as approver. Nothing runs and nothing is sent until the draft is approved and an admin turns the runner on.",
+      "action": "next"
+    }
+  ]
+}
