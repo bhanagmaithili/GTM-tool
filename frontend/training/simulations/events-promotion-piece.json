@@ -9,8 +9,8 @@
   "spec_sections": [
     "events-promotion-piece"
   ],
-  "release": "v5.71-evpromo",
-  "version": "v5.71-evpromo",
+  "release": "v5.99-evpromo",
+  "version": "v5.99-evpromo",
   "duration_min": 2,
   "sandbox": "events_v1",
   "routes": [

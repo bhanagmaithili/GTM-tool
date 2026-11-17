@@ -13,7 +13,7 @@ async def promo(api, head, event, **body):
         url(event, "/promotions"), json={"type": "post", "title": "Launch post", **body}, headers=head["marketing"]
     )
     assert made.status_code == 201, made.text
-    return made.json()["promotions"][0]
+    return next(p for p in made.json()["promotions"] if p["title"] == (body.get("title") or "Launch post"))  # the list order is by due date then creation: pick the new one by its title
 
 
 async def test_opening_a_piece_links_it_once_and_the_item_reads_its_status_back(api, db_session):
