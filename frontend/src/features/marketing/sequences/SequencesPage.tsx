@@ -37,8 +37,8 @@ export function SequencesPage() {
   const settings = useGetContentSequenceSettings({ query: { staleTime: MINUTE } });
   const saveSettings = usePutContentSequenceSettings();
   const team = useListTeamMembers({ query: { staleTime: 5 * MINUTE } });
-  const toggle = async (key: "runner_on" | "agent_on", on: boolean) => {
-    const what = key === "runner_on" ? "The daily runner" : "Agent drafting";
+  const toggle = async (key: "runner_on" | "agent_on" | "author_reviews_on", on: boolean) => {
+    const what = key === "runner_on" ? "The daily runner" : key === "agent_on" ? "Agent drafting" : "Author reads the agent's page draft first";
     try {
       await saveSettings.mutateAsync({ data: { [key]: on } });
       await queryClient.invalidateQueries({ queryKey: getGetContentSequenceSettingsQueryKey() });
@@ -88,6 +88,15 @@ export function SequencesPage() {
                 {!settings.data.agent_ready ? <p className="text-sm text-warning">The two Studio slots (Marketing content pipeline, Content sequence run) are not both on yet. Switch them on in Settings → Agents &amp; Workflows.</p> : null}
               </div>
               <Switch label="Agent drafting" checked={settings.data.agent_on ?? false} disabled={saveSettings.isPending} onChange={(on) => void toggle("agent_on", on)} />
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Author reads the agent's page draft first</p>
+                <p className="text-sm text-fg-muted">
+                  Pillar pages only. When on, the agent's draft of a page lands with its author as a draft of their own: they can edit it or type over it, and it goes on to the approval steps only when they press Send for review. Off: it goes straight to the approver. Nothing is posted or sent.
+                </p>
+              </div>
+              <Switch label="Author reads the agent's page draft first" checked={settings.data.author_reviews_on ?? false} disabled={saveSettings.isPending} onChange={(on) => void toggle("author_reviews_on", on)} />
             </div>
             <MeasureDays />
           </div>

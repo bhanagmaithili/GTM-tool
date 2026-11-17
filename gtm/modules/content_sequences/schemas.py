@@ -137,6 +137,7 @@ class ContentSequenceNote(BaseModel):
 
 class ContentSequenceSettings(BaseModel):
     runner_on: bool = Field(description="Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on.")
+    author_reviews_on: bool = Field(False, description="Pillar pages: when on, an agent's draft of a page lands with its author (a draft, theirs) to edit or replace, and goes on to the approval steps only when they Send for review. Off: it goes straight to the approver.")
     agent_on: bool = Field(False, description="Whether Draft steps that name an agent are drafted by Studio. Off until an admin turns it on: every draft spends tokens.")
     agent_ready: bool = Field(False, description="Whether both Studio slots (marketing.content_pipeline, marketing.content_sequence_run) are on in Settings.")
 
@@ -144,6 +145,7 @@ class ContentSequenceSettings(BaseModel):
 class ContentSequenceSettingsChange(BaseModel):
     runner_on: bool | None = None
     agent_on: bool | None = None
+    author_reviews_on: bool | None = None
 
 
 class ContentRunProgress(BaseModel):
