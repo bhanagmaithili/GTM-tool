@@ -1,7 +1,7 @@
 """What's new: the Approver column shows the whole approval chain (Rakesh, 17 Nov).
 
-Revision ID: 802
-Revises: 801
+Revision ID: 798
+Revises: 797
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "802"
-down_revision = "801"
+revision = "798"
+down_revision = "797"
 branch_labels = None
 depends_on = None
 
