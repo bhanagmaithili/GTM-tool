@@ -5,6 +5,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.client_facts import expiry_reminder
 from gtm.modules.faq import suggest as faq_suggest
 from gtm.modules.linkedin_send import held_text, intake_archive, not_accepted
 from gtm.modules.linkedin_send import loop as linkedin_loop
@@ -31,6 +32,7 @@ async def run(session: AsyncSession, now: datetime, *, allowed: bool) -> dict[st
     reminded = await overdue_reminder.sweep(session, now)
     partner_started = await partner_starts.sweep(session, now)
     await review_reminder.sweep(session, now)  # A6-3: the monthly review-site numbers task (one per month, its own row only)
+    await expiry_reminder.sweep(session, now)  # D38-2: a task 30 days before an approved fact ends (OFF unless the Marketing settings blob says so)
     expectations = await linkedin_loop.sweep(session, now)
     not_accepted_ended = await not_accepted.expire_waiting(session, now)
     intake_archived = await intake_archive.archive_old(session, now)
