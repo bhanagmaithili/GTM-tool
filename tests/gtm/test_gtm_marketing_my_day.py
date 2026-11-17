@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime, timedelta
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import text
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
