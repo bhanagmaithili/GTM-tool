@@ -16,16 +16,27 @@ _SPEC = importlib.util.spec_from_file_location("migration_seed_approval_chains",
 migration = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(migration)
 
-PEOPLE = {n: [str(uuid.uuid4())] for n in ("Avinash", "John", "Rakesh", "Vaisakh", "Raghav")}
+PEOPLE = {n: [str(uuid.uuid4())] for n in ("Avinash", "John", "Rakesh", "Vaisakh", "Raghav", "Harika", "Harrsha", "Vinay", "Abhinav")}
+PRODUCTION = {**PEOPLE, "Harrsha": []}  # no user yet
+FINAL = {
+    "hunt_list": ("Avinash", "John", "Rakesh"), "ad_copy": ("Vaisakh", "Raghav"), "review_ask": ("Harika", "Harrsha", "Raghav"), "advocacy_ask": ("Harika", "Harrsha", "Raghav"),
+    "community_answer": ("Harika",), "listing": ("Vinay", "Raghav"), "invite": ("Abhinav", "John", "Raghav"),
+}  # Rakesh's final approvers, in order; Raghav has no extra non-blocking step anywhere
 
 
-def test_the_named_chains_get_their_people_in_order_and_the_rest_one_empty_step():
+def test_every_chain_gets_its_final_approvers_in_order_and_nothing_extra():
     out = migration.plan({}, PEOPLE)
-    assert [s["approver_id"] for s in out["hunt_list"]] == [PEOPLE[n][0] for n in ("Avinash", "John", "Rakesh")]
-    assert [s["approver_id"] for s in out["ad_copy"]] == [PEOPLE[n][0] for n in ("Vaisakh", "Avinash", "Raghav")]
-    for kind in ("review_ask", "community_answer", "listing", "advocacy_ask", "invite"):
-        [step] = out[kind]
-        assert step["approver_id"] is None and step["role"] == "named_answerer" and "nobody named yet" in step["label"]
+    assert set(out) == set(FINAL)
+    for kind, names in FINAL.items():
+        assert [s["approver_id"] for s in out[kind]] == [PEOPLE[n][0] for n in names], kind
+        assert all(s["role"] is None and not s["optional"] for s in out[kind]), kind  # no account-owner step, no non-blocking step
+
+
+def test_with_no_user_for_harrsha_that_step_waits_and_no_one_is_guessed():
+    out = migration.plan({}, PRODUCTION)
+    for kind in ("review_ask", "advocacy_ask"):
+        assert [s["role"] for s in out[kind]] == [None, "named_answerer", None] and out[kind][1]["label"].endswith("Harrsha (nobody named yet)")
+    assert [s["approver_id"] for s in out["invite"]] == [PEOPLE[n][0] for n in ("Abhinav", "John", "Raghav")]
 
 
 def test_a_name_with_no_user_or_two_users_is_an_unfilled_step_not_a_guess_and_existing_chains_stay():
@@ -34,7 +45,7 @@ def test_a_name_with_no_user_or_two_users_is_an_unfilled_step_not_a_guess_and_ex
     out = migration.plan({"listing": mine}, people)
     assert out["listing"] == mine  # a kind that has steps is left as it is
     assert [s["role"] for s in out["hunt_list"]] == [None, "named_answerer", None] and out["hunt_list"][1]["label"] == "Hunt list: John (nobody named yet)"
-    assert out["ad_copy"][2]["approver_id"] is None
+    assert [s["approver_id"] for s in out["ad_copy"]] == [PEOPLE["Vaisakh"][0], None]  # two Raghavs: not a guess
     assert migration.plan(out, people) == out  # a second run changes nothing
 
 
@@ -54,4 +65,32 @@ async def test_the_settings_screen_and_needs_a_person_read_the_seeded_chains(db_
     shown = await chains.view(db_session)
     assert set(shown) == set(migration.CHAINS) and shown["hunt_list"][0].approver is None and shown["hunt_list"][0].role == "named_answerer"
     waiting = {r.title for r in await needs_person.rows(db_session)}
-    assert any("Hunt list: Avinash (nobody named yet)" in t for t in waiting) and any("Listing approval" in t for t in waiting)
+    assert any("Hunt list: Avinash (nobody named yet)" in t for t in waiting) and any("Listing: Vinay (nobody named yet)" in t for t in waiting)
+
+
+async def test_the_upgrade_finds_harrsha_by_email_though_his_first_name_is_spelled_differently(db_session):
+    from alembic.migration import MigrationContext  # noqa: PLC0415
+    from alembic.operations import Operations  # noqa: PLC0415
+    from sqlalchemy import text  # noqa: PLC0415
+
+    from tests.gtm.factories import make_user  # noqa: PLC0415
+
+    harrsha = await make_user(db_session, role="", name="Harrsha Chaittanya", email="harrsha@beacon.li")
+    harika = await make_user(db_session, role="marketing", name="Harika Test", email="harika-seed-test@beacon.li")
+    settings = await load(db_session)
+    settings.event_sweeps = {}
+    flag_modified(settings, "event_sweeps")
+    await db_session.commit()
+
+    def run(sync_session):
+        with Operations.context(MigrationContext.configure(sync_session.connection())):
+            migration.upgrade()
+
+    await db_session.run_sync(run)
+    db_session.expire_all()
+    stored = dict((await load(db_session)).event_sweeps)[chains.CHAINS_KEY]
+    steps = stored["review_ask"]
+    assert steps[0]["approver_id"] == str(harika) and steps[1]["approver_id"] == str(harrsha) and steps[1]["role"] is None and len(steps) == 3  # matched by email: a step for a user with no role
+    assert stored["community_answer"][0]["approver_id"] == str(harika)
+    assert migration.CHAINS["review_ask"][1] == ["Harika", "Harrsha", "Raghav"]
+    assert (await db_session.execute(text("SELECT count(*) FROM users WHERE is_active AND lower(name) LIKE 'harrsha%'"))).scalar() == 1

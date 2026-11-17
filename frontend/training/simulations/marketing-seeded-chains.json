@@ -16,7 +16,7 @@
   "routes": [
     "/marketing/review-send"
   ],
-  "summary": "Hunt list and ad copy chains are filled in; five more wait for a person.",
+  "summary": "All seven approval chains are filled in with their approvers.",
   "learned": [
     "Where the seeded chains are, and where to name the missing people"
   ],
@@ -24,7 +24,7 @@
     {
       "id": "s1",
       "route": "/marketing/review-send",
-      "text": "In Review and send, Approval settings now has chains for hunt lists (Avinash, John, Rakesh) and ad copy (Vaisakh, Avinash, Raghav). Review asks, listings, reference approvals, invites and community answers each have one step nobody holds yet; they show on Needs a person until an admin names someone. Nothing is sent.",
+      "text": "In Review and send, Approval settings now has all seven chains: hunt lists (Avinash, John, Rakesh), ad copy (Vaisakh, Raghav), review asks and reference approvals (Harika, Harrsha, Raghav), community answers (Harika), listings (Vinay, Raghav) and invites (Abhinav, John, Raghav). A name with no account yet (for example someone with no account yet) shows on Needs a person until an admin names them. Nothing is sent.",
       "action": "next"
     }
   ]

@@ -1,4 +1,4 @@
-"""What's new: approval chains for hunt lists and ad copy are filled in, the others wait for a name.
+"""What's new: the seven approval chains are filled in with their approvers.
 
 Revision ID: 921
 Revises: 920
@@ -20,8 +20,8 @@ depends_on = None
 
 VERSION = "v5.62-mktchseed"
 _NOTES = {
-    "marketing": "Approval settings now holds a chain for hunt lists (Avinash, John, Rakesh) and for ad copy (Vaisakh, Avinash, Raghav). Review asks, listings, reference approvals, invites and community answers have a chain with one step nobody holds yet: each shows on Needs a person until an admin names someone. Nothing is sent.",
-    "admin": "Approval settings: two chains are filled in and five wait for a person (they show on Needs a person). A kind that already had steps was left as it was. Nothing is sent.",
+    "marketing": "Approval settings now holds all seven chains, in order: hunt lists (Avinash, John, Rakesh), ad copy (Vaisakh, Raghav), review asks and reference approvals (Harika, Harrsha, Raghav), community answers (Harika), listings (Vinay, Raghav) and invites (Abhinav, John, Raghav). A name that could not be matched to one person (Harrsha is matched by his email) shows on Needs a person until an admin names them. Nothing is sent.",
+    "admin": "Approval settings: seven chains are filled in. A kind that already had steps was left as it was; a name that matched no one or two people waits on Needs a person. Nothing is sent.",
 }
 _SIMULATIONS = {"marketing-seeded-chains": ["marketing", "admin"]}
 
