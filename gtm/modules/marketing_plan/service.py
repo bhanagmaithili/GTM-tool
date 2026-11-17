@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import campaigns, chain_view, crm_readers, gates, shared, standard, pointer, target, items as items_mod, roles, period as period_mod, tile_values
+from gtm.modules.marketing_plan import campaigns, chain_view, crm_readers, gates, shared, standard, pointer, target, items as items_mod, roles, period as period_mod, tile_values, waiting as waiting_mod
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
 from gtm.modules.tasks.recurrence import LABELS as RECURRENCE_LABELS
@@ -139,8 +139,9 @@ async def overview(session: AsyncSession, period: str) -> PlanOverview:
     await chain_view.attach(session, rows)
     shared.reset(session)  # the memo must not outlive the page read: it would keep the loaded rows alive and stale
     everything = [(i, by_id[mid]) for mid, group in grouped.items() for i in group]
-    waiting = [_item(i, m, people) for i, m in everything if i.awaiting_approval]
     by_value = {m.program_value or m.key: m for m in motions}
+    waiting = [_item(i, by_value.get(i.program or ""), people) for i in every if i.awaiting_approval] + await waiting_mod.piece_rows(session, motions, people)  # My day's definition: tasks at needs_approval plus pieces in review, motion or not
+    waiting.sort(key=lambda r: (r.due_at is None, r.due_at or now, r.title.lower()))
     late = [_item(i, by_value.get(i.program or ""), people) for i in every if i.overdue]  # ALL open past due (same rule as My day), motion or not
     late.sort(key=lambda r: r.due_at or now)
     open_by_owner: dict[uuid.UUID, list[items_mod.Item]] = defaultdict(list)

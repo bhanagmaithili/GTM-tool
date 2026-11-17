@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import edit, items as items_mod, period as period_mod, trail
+from gtm.modules.marketing_plan import edit, items as items_mod, period as period_mod, trail, waiting as waiting_mod
 from gtm.modules.marketing_plan.models import MotionRecord, ReportRecord
 from gtm.modules.marketing_plan.report_schemas import Escalation, FridaySummary, MotionSummary, OwnerCounts, ReportChange, ReportConfig, ReportWaitingItem
 from gtm.modules.marketing_plan.vocabulary import ESCALATE_AFTER_DAYS, REPORT_SECTIONS, VERDICT_LABELS
@@ -70,6 +70,8 @@ async def motion_summary(session: AsyncSession, motion: MotionRecord, everything
     owners = sorted((OwnerCounts(owner=people.get(o) if o else None, done=d, due=u, overdue=v) for o, (d, u, v) in by_owner.items()), key=lambda r: (-r.overdue, r.owner.name if r.owner else ""))
     waiting = [ReportWaitingItem(id=i.id, title=i.title, owner=people.get(i.owner_id) if i.owner_id else None, approver=people.get(i.approver_id) if i.approver_id else None,
                            waited_days=_days(now, i.updated_at)) for i in mine if i.awaiting_approval]
+    waiting += [ReportWaitingItem(id=p.id, title=p.title, owner=people.get(p.author_id or p.owner_id) if (p.author_id or p.owner_id) else None, approver=people.get(p.approver_id) if p.approver_id else None,
+                                  waited_days=_days(now, p.updated_at)) for p in await waiting_mod.of_motion(session, motion)]  # pieces in review wait too (My day's definition)
     late = [Escalation(id=i.id, title=i.title, owner=people.get(i.owner_id) if i.owner_id else None, days_overdue=_days(now, i.due_at)) for i in mine
             if i.overdue and i.due_at is not None and _days(now, i.due_at) > ESCALATE_AFTER_DAYS]
     return MotionSummary(

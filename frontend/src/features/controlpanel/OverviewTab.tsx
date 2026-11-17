@@ -55,7 +55,7 @@ export function OverviewTab({ data, periodText, period }: { data: PlanOverview; 
         <CardBody><Standing motions={data.motions} periodText={periodText} /></CardBody>
       </Card>
       <div className="grid gap-4 md:grid-cols-2">
-        <ItemList title="Needs approval" items={data.needs_approval} />
+        <ItemList title="Waiting for approval" items={data.needs_approval} />
         <ItemList title="Overdue" items={data.overdue} late />
       </div>
       <FridaySummary period={period} />

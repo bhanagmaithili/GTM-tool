@@ -55,6 +55,12 @@ describe("Overview", () => {
     expect(screen.getByText("Reddit")).toBeInTheDocument();
   });
 
+  it("calls the list of approvals 'Waiting for approval', the My day wording, and never 'Needs approval'", () => {
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><OverviewTab data={data} periodText="this week" period="week" /></MemoryRouter></QueryClientProvider>);
+    expect(screen.getByText("Waiting for approval (0)")).toBeInTheDocument();
+    expect(screen.queryByText(/Needs approval/)).not.toBeInTheDocument();
+  });
+
   it("says so when the plan has not been loaded yet", () => {
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><OverviewTab data={{ ...data, plan_loaded: false, motions: [], channels: [] }} periodText="this week" period="week" /></MemoryRouter></QueryClientProvider>);
     expect(screen.getByText("The plan is not loaded yet")).toBeInTheDocument();

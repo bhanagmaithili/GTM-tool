@@ -45,7 +45,7 @@ KEY_FIELDS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_te
 ITEM_TYPES = {"task": "Task", "content": "Content", "campaign": "Campaign", "event_checklist": "Event checklist item", "conversion_fix": "Conversion fix"}
 ITEM_SOURCES = {"person": "Person", "audit_finding": "Audit finding", "sequence": "Sequence", "checklist": "Checklist"}
 # Open statuses are the plan's own (stored in the task's payload); Needs approval and Done come from the task itself.
-ITEM_STATUS_LABELS = {"todo": "To do", "in_review": "In review", "needs_approval": "Needs approval", "blocked": "Blocked", "ready_to_post": "Ready to post", "done": "Done"}
+ITEM_STATUS_LABELS = {"todo": "To do", "in_review": "In review", "needs_approval": "Waiting for approval", "blocked": "Blocked", "ready_to_post": "Ready to post", "done": "Done"}
 
 # An owner or approver can be a role instead of a person (Ask 2). Each is resolved per item to a real person, or sits on the admin queue until one is chosen.
 ROLES = {
