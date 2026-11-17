@@ -61,7 +61,7 @@ export function TemplatePicker({ onClose, onMade }: { onClose: () => void; onMad
         {chosen ? (
           <>
             <p className="text-sm text-fg-muted">
-              The channel will be set to <strong>{chosen.channel}</strong>. {chosen.approver_ready ? "It goes to the head of marketing for approval." : "Nobody fills the head-of-marketing seat yet: pick an approver on the draft before sending it."}
+              The channel will be set to <strong>{chosen.channel}</strong>. {chosen.approver_ready ? "It goes to the head of marketing for approval." : "Nobody fills the head-of-marketing seat yet. An admin sets it by applying the Suggested chains in Review and send > Approval settings; until then pick an approver on the draft before sending it."}
             </p>
             <Field label="Program (optional)">
               <Input value={program} onChange={(event) => setProgram(event.target.value)} placeholder="Leave empty if the channel isn't tied to one" />
