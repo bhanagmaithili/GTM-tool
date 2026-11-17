@@ -1,0 +1,36 @@
+{
+  "id": "lead-roi-source",
+  "title": "Spot ROI calculator leads",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "G-05"
+  ],
+  "release": "v5.85-roiform",
+  "version": "v5.85-roiform",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/inbound"
+  ],
+  "summary": "See that a lead came from the ROI calculator.",
+  "learned": [
+    "Where the source shows",
+    "What the card adds"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/inbound",
+      "text": "In the lead inbox, a lead from the ROI calculator has the source ROI calculator.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Under its message the card lists what the person put into the calculator and the result it gave.",
+      "action": "next"
+    }
+  ]
+}
