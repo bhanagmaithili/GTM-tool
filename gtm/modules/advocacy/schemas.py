@@ -46,6 +46,8 @@ class ClientPermission(BaseModel):
     created_at: datetime
     updated_at: datetime
     pending: PendingChange | None = Field(None, description="A change waiting for approval, when this kind has approval steps.")
+    naming: Literal["named", "anonymised", "mixed", "unknown"] = Field("unknown", description="Read from the customer's Approved facts (never stored here): whether it may be named.")
+    naming_name: str | None = Field(None, description="The name that stands in for the customer when it is anonymised, from its Approved facts.")
 
 
 class PermissionEvent(BaseModel):
