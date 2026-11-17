@@ -188,11 +188,12 @@ describe("the fit section's states", () => {
     expect(screen.getByTestId("fit-company-crm")).toHaveTextContent("Tier 1 · Deal: Demo done (Dana) · Not a fit · Recotap hot 80");
   });
 
-  it("keeps an earlier fit score visible, marked as retired, and disables the button while a check runs", () => {
+  it("hides the retired earlier fit score entirely (its skip would contradict the new summary) and disables the button while a check runs", () => {
     api.research = { ...researched(), running: true };
     wrap(<FitSection eventId="e1" />);
-    expect(screen.getByTestId("fit-earlier")).toHaveTextContent("Earlier fit score (retired");
-    expect(screen.getByTestId("fit-panel")).toBeInTheDocument();
+    expect(screen.queryByTestId("fit-earlier")).toBeNull();
+    expect(screen.queryByTestId("fit-panel")).toBeNull();
+    expect(screen.queryByText(/Earlier fit score/)).toBeNull();
     expect(screen.getByRole("button", { name: "Re-run" })).toBeDisabled();
     expect(screen.getByTestId("fit-progress")).toHaveTextContent("research agent");
   });

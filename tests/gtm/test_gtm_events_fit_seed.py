@@ -27,10 +27,10 @@ ROWS = [
 ]
 
 
-async def with_research(session, event, rows=ROWS):
+async def with_research(session, event, rows=ROWS):  # grant_go already gave the event a fit row: these rows replace its companies
     await session.execute(text("CREATE TABLE IF NOT EXISTS event_fit_research (event_id uuid, companies jsonb)"))
     await session.execute(
-        text("INSERT INTO event_fit_research (id, event_id, companies) VALUES (gen_random_uuid(), :e, CAST(:c AS jsonb))"),
+        text("INSERT INTO event_fit_research (id, event_id, companies) VALUES (gen_random_uuid(), :e, CAST(:c AS jsonb)) ON CONFLICT (event_id, workspace) DO UPDATE SET companies = EXCLUDED.companies"),
         {"e": event.id, "c": json.dumps(rows)},
     )
 

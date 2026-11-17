@@ -68,11 +68,11 @@ describe("a slot button", () => {
 });
 
 describe("the fit section", () => {
-  it("shows an earlier summary, Re-run, and is disabled while the check runs", () => {
+  it("hides the retired earlier score, shows Re-run, and is disabled while the check runs", () => {
     api.slots = [{ slot: "events.fit_research", ready: true }];
     api.research = { event_id: "e1", exists: true, running: true, verdict: "go", gates: [], evidence_mix: {}, companies: [], sources: [] };
     wrap(<FitSection eventId="e1" />);
-    expect(screen.getByText("Accounts:")).toBeVisible();
+    expect(screen.queryByText("Accounts:")).toBeNull();
     expect(screen.getByRole("button", { name: "Re-run" })).toBeDisabled();
   });
 

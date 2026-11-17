@@ -8,7 +8,7 @@ from datetime import datetime
 from sqlalchemy import select
 
 from gtm.modules.events import approvals
-from gtm.modules.events.accounts_models import EventFitRecord
+from gtm.modules.events.fit_research_models import EventFitResearchRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord
 from gtm.platform.auth import Actor, capabilities_for
 from gtm.platform.identity import UserRecord
@@ -32,9 +32,9 @@ async def ceo_actor(session) -> Actor:
 
 
 async def grant_fit(session, event) -> None:
-    """A fit summary for the event (the earlier event_fit row counts as one until the research table exists)."""
-    if await session.scalar(select(EventFitRecord.id).where(EventFitRecord.event_id == event.id).limit(1)) is None:
-        session.add(EventFitRecord(id=uuid.uuid4(), event_id=event.id, workspace=event.workspace, summary={}, accounts=[]))
+    """A usable fit summary for the event (a fit research row that names a company)."""
+    if await session.scalar(select(EventFitResearchRecord.id).where(EventFitResearchRecord.event_id == event.id).limit(1)) is None:
+        session.add(EventFitResearchRecord(id=uuid.uuid4(), event_id=event.id, workspace=event.workspace, verdict="go_small", why="Two named buyers.", companies=[{"name": "Acme", "domain": "acme.com"}], scored_at=NOW))
         await session.flush()
 
 
