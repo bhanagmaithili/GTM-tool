@@ -1,0 +1,31 @@
+{
+  "id": "admin-linkedin-page-card",
+  "title": "Connect LinkedIn company page",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-1"
+  ],
+  "release": "v5.72-connects",
+  "version": "v5.72-connects",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "Where the LinkedIn (company page) keys go and what stays off until they are saved.",
+  "learned": [
+    "Where LinkedIn (company page) is connected",
+    "That it is OFF and reads only"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "Settings > Integrations has a LinkedIn (company page) card. It needs the LinkedIn app client id, client secret and refresh token, and the page id (91181359) from the admin, plus LinkedIn's Community Management API approval. It is OFF: nothing is contacted until a key is saved and the switch is on. Then Test connection and Dry run show what it would read, and it reads followers, visitors and post statistics once a day into the Be there numbers. Read only: nothing is created or changed there.",
+      "action": "next"
+    }
+  ]
+}
