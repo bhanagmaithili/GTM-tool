@@ -1,6 +1,8 @@
 """Competitor claims library (A2-1, phase 5): the CSV import. Check first, apply the same file, never overwrite a claim that exists, report bad rows, nothing sends, Marketing only."""
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 from sqlalchemy import text
 
 from gtm.platform import workspace
@@ -8,8 +10,9 @@ from tests.gtm.factories import bearer, make_user, token_for
 from tests.gtm.test_gtm_client_facts import _marketer
 from tests.gtm.test_gtm_competitor_claims import SOURCE, URL, _admin, _claim
 
+LATER = (date.today() + timedelta(days=120)).isoformat()  # relative to today, never a fixed calendar date
 HEAD = "ID,Competitor,Claim,Source URL,Date seen,Expires\n"
-GOOD = HEAD + f"C-01,Rival Co,Rival Co charges per seat,{SOURCE}/1,2026-11-17,\nC-02,Other Ltd,Other Ltd has no API,{SOURCE}/2,2026-11-01,2027-01-01\n,Third Inc,Third Inc is slow,,,\n"
+GOOD = HEAD + f"C-01,Rival Co,Rival Co charges per seat,{SOURCE}/1,2026-11-17,\nC-02,Other Ltd,Other Ltd has no API,{SOURCE}/2,2026-11-01,{LATER}\n,Third Inc,Third Inc is slow,,,\n"
 
 
 def _file(body: str):
@@ -43,7 +46,7 @@ async def test_apply_needs_the_check_of_the_same_file_and_creates_drafts_with_th
     assert len(claims) == 3 and None in claims
     first, second = claims["C-01"], claims["C-02"]
     assert (first["status"], first["usable"], first["expires_on"]) == ("draft", False, "2027-05-17")  # a draft; six months after 17 Nov 2026
-    assert second["expires_on"] == "2027-01-01" and second["seen_on"] == "2026-11-01"
+    assert second["expires_on"] == LATER and second["seen_on"] == "2026-11-01"
     assert (await api.get(f"{URL}/{first['id']}", headers=mine)).json()["events"][0]["kind"] == "created"
 
 

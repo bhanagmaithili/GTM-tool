@@ -91,7 +91,7 @@ async def test_changing_what_an_approved_claim_says_reopens_it_but_evidence_does
 
     quiet = (await api.patch(f"{URL}/{claim['id']}", headers=mine, json={"evidence": "Screenshot saved"})).json()
     assert (quiet["status"], quiet["usable"]) == ("approved", True)  # evidence is not what the approval covers
-    for change in ({"claim": "Rival Co charges per user"}, {"source_url": SOURCE + "/2"}, {"competitor": "Rival Inc"}, {"expires_on": "2027-01-01"}):
+    for change in ({"claim": "Rival Co charges per user"}, {"source_url": SOURCE + "/2"}, {"competitor": "Rival Inc"}, {"expires_on": (date.today() + timedelta(days=90)).isoformat()}):
         assert (await api.post(f"{URL}/{claim['id']}/approve", headers=admin)).status_code in (200, 409)
         again = (await api.patch(f"{URL}/{claim['id']}", headers=mine, json=change)).json()
         assert (again["status"], again["usable"], again["approved_by"]) == ("draft", False, None), change
