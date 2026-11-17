@@ -47,7 +47,7 @@ from gtm.modules.sourcing import backlog, connection, exa_cap, ingest, known, pa
 from gtm.modules.sourcing.run_counts import counts_of as _counts
 from gtm.modules.sourcing.run_failures import after_failure as _after_failure
 from gtm.modules.sourcing import settings as sourcing_settings
-from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.models import REQUIRED_SLOT_KIND, WRONG_KIND_MESSAGE, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, SCHEDULE_WINDOW_MINUTES, SECTION_OF, START_RETRY_SECONDS, TEST_RUN_DEFAULTS
 from gtm.modules.watchtower import queue as watch_queue
 from gtm.platform import workspace
@@ -210,8 +210,8 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
     run.entity_type, run.entity_id = _entity_of(run)
     try:
         if slot.kind == "agent":
-            if not slot.studio_id:
-                raise StudioNotConnected(f"The {run.job_slot} job has no agent ID. An admin can add it in Settings → Agents & Workflows.")
+            if not slot.studio_id or slot.key in REQUIRED_SLOT_KIND:  # a slot that must be a workflow never calls Studio as an agent
+                raise StudioNotConnected(WRONG_KIND_MESSAGE if slot.key in REQUIRED_SLOT_KIND else f"The {run.job_slot} job has no agent ID. An admin can add it in Settings → Agents & Workflows.")
             metadata = {"crm_run_id": str(run.id), "job": run.job_slot, "entity_type": run.entity_type or "", "entity_id": str(run.entity_id or "")}
             await studio.run_agent(await connection.agent_access(session), agent_id=slot.studio_id, query=unknown_domains.message(run) if unknown_domains.is_lookup(run) else text, metadata=metadata)
         else:

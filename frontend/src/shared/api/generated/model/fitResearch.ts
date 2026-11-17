@@ -52,6 +52,7 @@ export interface FitResearch {
   /** The numbers the verdict was computed with: fit_go_icp, fit_go_tier1, fit_small_icp, fit_small_tier1. */
   thresholds?: FitResearchThresholds;
   tier1_list_loaded?: boolean;
+  usable?: boolean;
   /** The FINAL verdict, computed by the CRM from the thresholds. */
   verdict?: FitResearchVerdict;
   why?: FitResearchWhy;

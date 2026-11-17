@@ -34,6 +34,14 @@ export function FitResearchPanel({ fit }: { fit: FitResearch }) {
     () => companies.filter((c) => (evidence === ALL || c.evidence === evidence) && (icp === ALL || c.icp_verdict === icp) && (status === ALL || c.crm_status === status)),
     [companies, evidence, icp, status],
   );
+  if (fit.usable === false) {
+    return (
+      <div className="flex min-w-0 flex-col gap-2" data-testid="fit-no-result">
+        <div className="flex min-w-0 flex-wrap items-center gap-2"><Badge tone="warning">No usable result</Badge></div>
+        <p className="min-w-0 text-sm break-words text-fg-muted">The research came back with no companies and no reason, so it probably did not run. Nothing is decided from it and it does not count as a fit summary. Run the fit check again.</p>
+      </div>
+    );
+  }
   const verdict = fit.verdict ? VERDICT[fit.verdict] : undefined;
   const mix = Object.entries(fit.evidence_mix ?? {}).filter(([, n]) => n > 0);
   return (

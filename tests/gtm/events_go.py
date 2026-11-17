@@ -64,5 +64,5 @@ async def fit_check_on(session) -> None:
     if slot is None:
         slot = StudioJobSlotRecord(key="events.fit_research", enabled=False)
         session.add(slot)
-    slot.enabled, slot.studio_id = True, "agent-fit"
+    slot.enabled, slot.kind, slot.webhook_sealed = True, "workflow", "sealed-webhook"  # the fit check is a Studio workflow: type Workflow plus its trigger address
     await session.flush()

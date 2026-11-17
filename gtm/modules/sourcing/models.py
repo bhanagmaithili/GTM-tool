@@ -211,6 +211,11 @@ def _partner_runs_use_partner_agents(_mapper: Any, _connection: Any, run: Studio
         raise Forbidden(f"Partnerships doesn't run the sales {run.job_slot} job. Its partner version isn't set up yet.")
 
 
+# Slots that only work as one kind of Studio job (a workflow has a webhook address, an agent has an ID; a workflow's ID given to an agent call starts nothing).
+REQUIRED_SLOT_KIND = {"events.fit_research": "workflow"}
+WRONG_KIND_MESSAGE = "This slot needs type Workflow plus the workflow's trigger address (its webhook), not an agent ID."
+
+
 class StudioJobSlotRecord(Base):
     """A job the CRM runs in Studio and the ID it runs it with. New rows need no code."""
 
@@ -229,7 +234,9 @@ class StudioJobSlotRecord(Base):
 
     @property
     def ready(self) -> bool:
-        """On, with what it needs to start: a webhook for a workflow, an ID for an agent."""
+        """On, with what it needs to start: a webhook for a workflow, an ID for an agent. A slot set up as the wrong kind is never ready."""
+        if REQUIRED_SLOT_KIND.get(self.key, self.kind) != self.kind:
+            return False
         return self.enabled and bool(self.studio_id if self.kind == "agent" else self.webhook_sealed)
 
 
