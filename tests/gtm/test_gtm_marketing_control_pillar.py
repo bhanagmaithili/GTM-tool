@@ -81,7 +81,11 @@ async def test_a_framer_tool_publish_counts_with_its_slot_and_a_persons_click(ap
     _, ceo = await _person(db_session, "ceo")
     lead, _ = await _person(db_session, "marketing")
     await _pillar(db_session, lead)
-    db_session.add(PublishSlotRecord(key="marketing.framer_publish", enabled=True))
+    slot = await db_session.get(PublishSlotRecord, "marketing.framer_publish")  # the Framer train's migration seeds this row (off); switch it on, or make it where it is absent
+    if slot is None:
+        db_session.add(PublishSlotRecord(key="marketing.framer_publish", enabled=True))
+    else:
+        slot.enabled = True
     page = _page()
     db_session.add(page)
     await db_session.flush()

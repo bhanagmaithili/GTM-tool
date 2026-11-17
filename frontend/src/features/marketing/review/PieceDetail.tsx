@@ -24,7 +24,6 @@ import { MeasureCard } from "./MeasureCard";
 import { CheckerPanel } from "./CheckerPanel";
 import { FindingPanel } from "./FindingPanel";
 import { PostPanel } from "./PostPanel";
-import { StagingLink } from "./StagingLink";
 import { ToolPublishPanel } from "../toolpublish/ToolPublishPanel";
 import { ChainProgress } from "./ChainProgress";
 import { EVENT_TEXT, kindLabel, STATUS } from "./pieces";
@@ -153,7 +152,6 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
         </p>
       ) : null}
       <PostPanel piece={piece} busy={busy} run={run} />
-      <StagingLink piece={piece} />
       {piece.status === "approved" || piece.status === "posted" ? <ToolPublishPanel piece={piece} /> : null}
       {piece.status === "posted" ? <MeasureCard pieceId={piece.id} /> : null}
       <section aria-label="History">
