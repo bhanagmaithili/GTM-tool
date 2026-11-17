@@ -13,7 +13,7 @@ import jwt
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from gtm.modules.content import chains, publish, service, suggested
+from gtm.modules.content import chains, publish, service, suggested, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content.models import ApprovalLinkRecord as Link
 from gtm.modules.content.models import ContentPieceRecord as Piece
@@ -142,6 +142,8 @@ async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, sessi
     service.need_status(piece, "approved")
     if publish.by_check_only(piece):
         raise Conflict("This one goes to the website: the website check marks it as posted when it sees it live. To post it by hand instead, clear its website section first.")
+    if await tool_publish_flow.by_tool_only(session, piece):
+        raise Conflict("This one goes out through its tool, which reports back when it is posted or sent. Use the button on the piece, or Refresh status.")
     await apply_posted(session, actor.user_id, piece, body.url, body.asset_id)
     await session.commit()
     return await service.detail(session, actor, piece)
@@ -218,6 +220,7 @@ async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession,
         piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, link.used_at, actor.user_id
         service.log(session, piece, actor, "approved_by_link")
         await content_agent.start_package(session, piece, link.used_at)
+        await tool_publish_flow.on_approved(session, piece, link.used_at)
     await session.commit()
     return await _answer(session, actor, piece)
 

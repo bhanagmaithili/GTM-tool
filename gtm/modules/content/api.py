@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import chains, links, posting, publish_api, service
+from gtm.modules.content import chains, links, posting, publish_api, service, tool_publish_api, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content_sequences import measure_api
 from gtm.modules.content.models import ContentPieceRecord as Record
@@ -19,6 +19,7 @@ from gtm.platform.types import utc_now_naive
 router = APIRouter(prefix="/content-pieces", tags=["content"])
 router.include_router(posting.router)  # R2: first, so /settings is not read as a piece id
 router.include_router(publish_api.router)  # publish step P1: /publish-targets before /{piece_id}
+router.include_router(tool_publish_api.router)  # X-2: /publish-slots, /tool-publish-refresh and /{piece_id}/tool-publish
 router.include_router(measure_api.router)  # S3: /{piece_id}/measure
 
 
@@ -147,5 +148,6 @@ async def approve_content_piece(piece_id: uuid.UUID, session: DbSession, actor: 
         piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, utc_now_naive(), actor.user_id
         service.log(session, piece, actor, "approved")
         await content_agent.start_package(session, piece, utc_now_naive())
+        await tool_publish_flow.on_approved(session, piece)  # X-2: nothing unless this kind's publish slot is on
     await session.commit()
     return await service.detail(session, actor, piece)

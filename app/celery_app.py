@@ -38,6 +38,7 @@ celery_app = Celery(
         "app.tasks.notifications",
         "app.tasks.event_approval_replies",
         "app.tasks.content_sequences",
+        "app.tasks.tool_publish",
         "app.tasks.content_publish_status",
         "app.tasks.marketing_backlog",
         "app.tasks.expansion_sync",
@@ -334,6 +335,11 @@ celery_app.conf.update(
         "run-content-sequences": {
             "task": "app.tasks.content_sequences.run_content_sequences",
             "schedule": crontab(hour=5, minute=0),
+        },
+        # Marketing publish slots (LinkedIn, Brevo, Gmail drafts): was a staged piece sent, is a post still up. Read-only; does nothing while every slot is off. Hourly at :23.
+        "check-tool-publish-status": {
+            "task": "app.tasks.tool_publish.check_tool_publish_status",
+            "schedule": crontab(minute=23),
         },
         # Marketing website status check: hourly at :17, every page or article on the website staging area is asked about (live, edited, removed). Does nothing while the Studio slot marketing.content_publish is OFF.
         "check-content-publish-status": {
