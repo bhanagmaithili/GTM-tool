@@ -31,7 +31,7 @@ def meeting_url(meeting_id: uuid.UUID | str) -> str:
     return events.crm_url(f"/meetings/{meeting_id}")
 
 
-async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, title: str, body: str, deal_id: uuid.UUID | None, now: datetime, *, dedupe: str | None = None, meeting_id: uuid.UUID | str | None = None, side: str | None = None, url: str | None = None) -> bool:
+async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, title: str, body: str, deal_id: uuid.UUID | None, now: datetime, *, dedupe: str | None = None, meeting_id: uuid.UUID | str | None = None, side: str | None = None) -> bool:
     if user_id is None:
         return False
     if dedupe and await session.scalar(select(_bell.c.id).where(_bell.c.user_id == user_id, _bell.c.dedup_key == dedupe).limit(1)):
@@ -39,8 +39,6 @@ async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, titl
     payload: dict[str, Any] = {"deal_id": str(deal_id)} if deal_id else {}
     if meeting_id:
         payload["meeting_id"] = str(meeting_id)
-    if url:  # where the bell opens, when it isn't a deal or a meeting (the inbox takes a path that starts with one slash)
-        payload["url"] = url
     # A partner deal's bell is Partnerships' (46.4), whichever workspace the job runs in.
     of = await session.scalar(select(DealRecord.workspace).where(DealRecord.id == deal_id).execution_options(**workspace.ALL_WORKSPACES)) if deal_id else None
     await session.execute(_bell.insert().values(

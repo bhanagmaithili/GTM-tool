@@ -24,7 +24,7 @@ export interface ExpansionMilestone {
   notes: ExpansionMilestoneNotes;
   /** The play card a go-live raised. */
   play_id?: ExpansionMilestonePlayId;
-  /** 'closed_won' when a Closed Won deal raised it; 'roster' when the client roster loaded it. */
+  /** 'closed_won' when a Closed Won deal raised it. */
   source: ExpansionMilestoneSource;
   title: string;
 }

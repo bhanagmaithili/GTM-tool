@@ -26,7 +26,7 @@ class ExpansionMilestone(BaseModel):
     happened_on: date | None
     due_on: date | None
     notes: str | None
-    source: Literal["manual", "closed_won", "roster"] = Field(description="'closed_won' when a Closed Won deal raised it; 'roster' when the client roster loaded it.")
+    source: Literal["manual", "closed_won"] = Field(description="'closed_won' when a Closed Won deal raised it.")
     play_id: uuid.UUID | None = Field(None, description="The play card a go-live raised.")
     created_by: PersonRef | None
     created_at: datetime
@@ -65,9 +65,6 @@ class ExpansionPlay(BaseModel):
     title: str
     status: PlayStatus
     task_id: uuid.UUID | None
-    trigger: str = Field("go_live", description="What raised the card: the go-live, or a later moment the daily check found.")
-    deal_id: uuid.UUID | None = Field(None, description="The expansion deal accepting made, for the account's owner.")
-    draft_id: uuid.UUID | None = Field(None, description="The draft email waiting on the owner's Review & send. Never sent by itself.")
     decided_by: PersonRef | None
     decided_on: date | None
     decision_note: str | None
@@ -90,9 +87,7 @@ class ExpansionSyncResult(BaseModel):
 
 class ExpansionSettings(BaseModel):
     auto_sync: bool = Field(description="Whether the daily sweep looks for new Closed Won customers by itself (off until an admin turns it on).")
-    daily_check: bool = Field(False, description="Whether the daily check raises a play card for an anniversary or a coming renewal by itself (off until an admin turns it on).")
 
 
 class ExpansionSettingsChange(BaseModel):
     auto_sync: bool | None = None
-    daily_check: bool | None = None

@@ -41,7 +41,6 @@ celery_app = Celery(
         "app.tasks.tool_publish",
         "app.tasks.content_publish_status",
         "app.tasks.marketing_backlog",
-        "app.tasks.review_asks",
         "app.tasks.expansion_sync",
         "app.tasks.event_task_sweep",
         "app.tasks.sourcing",
@@ -352,20 +351,10 @@ celery_app.conf.update(
             "task": "app.tasks.marketing_backlog.ask_for_ideas",
             "schedule": crontab(hour=4, minute=20, day_of_week=1),
         },
-        # Marketing review asks: on the 1st at 06:00 UTC, drafts one Review ask per eligible customer for its account owner (off until an admin turns the monthly check on). It never sends.
-        "draft-review-asks": {
-            "task": "app.tasks.review_asks.draft_review_asks",
-            "schedule": crontab(hour=6, minute=0, day_of_month=1),
-        },
         # Marketing expansion records: a go-live milestone and play card for each new Closed Won customer (off until an admin turns the switch on). Daily, 05:30 UTC.
         "sync-expansion": {
             "task": "app.tasks.expansion_sync.sync_expansion",
             "schedule": crontab(hour=5, minute=30),
-        },
-        # Marketing expansion check (D42-1, slot marketing.advocacy.expansion): a play card for each anniversary or coming renewal that has just arrived (off until an admin turns the switch on). Daily, 06:00 UTC.
-        "check-expansion": {
-            "task": "app.tasks.expansion_sync.check_expansion",
-            "schedule": crontab(hour=6, minute=0),
         },
         # Event tasks: hourly at :07, one open task per owned and dated item. Skipped (the first query ends it) while the Event tasks switch is OFF.
         "sweep-event-tasks": {
