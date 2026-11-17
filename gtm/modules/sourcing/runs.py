@@ -209,11 +209,9 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
     run.payload_hash = hashlib.sha256(text.encode()).hexdigest()
     run.entity_type, run.entity_id = _entity_of(run)
     try:
-        if REQUIRED_SLOT_KIND.get(slot.key, slot.kind) != slot.kind:
-            raise StudioNotConnected(f"The {run.job_slot} slot is set up as {slot.kind}. {WRONG_KIND_MESSAGE}")  # never call Studio with the wrong kind of ID
         if slot.kind == "agent":
-            if not slot.studio_id:
-                raise StudioNotConnected(f"The {run.job_slot} job has no agent ID. An admin can add it in Settings → Agents & Workflows.")
+            if not slot.studio_id or slot.key in REQUIRED_SLOT_KIND:  # a slot that must be a workflow never calls Studio as an agent
+                raise StudioNotConnected(WRONG_KIND_MESSAGE if slot.key in REQUIRED_SLOT_KIND else f"The {run.job_slot} job has no agent ID. An admin can add it in Settings → Agents & Workflows.")
             metadata = {"crm_run_id": str(run.id), "job": run.job_slot, "entity_type": run.entity_type or "", "entity_id": str(run.entity_id or "")}
             await studio.run_agent(await connection.agent_access(session), agent_id=slot.studio_id, query=unknown_domains.message(run) if unknown_domains.is_lookup(run) else text, metadata=metadata)
         else:

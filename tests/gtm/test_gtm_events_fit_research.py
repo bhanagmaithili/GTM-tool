@@ -295,7 +295,7 @@ async def test_cost_per_expected_meeting_is_worked_out_and_says_when_the_limit_i
     await fit_research.store(
         db_session,
         event.id,
-        {"verdict": "go", "gates": {"expected_meetings": 10, "cost_per_meeting": None}},
+        {"verdict": "go", "why": "Two named buyers.", "gates": {"expected_meetings": 10, "cost_per_meeting": None}},
         NOW,
         run_id=None,
         source="run",
@@ -531,7 +531,7 @@ async def test_the_verdict_follows_the_thresholds_in_settings_and_the_limit_curr
     event = await an_event(db_session)
     event.expected_cost_cents, event.currency = 4_000_000, "USD"
     admin = await make_user(db_session, role="admin")
-    answer = {"verdict": "go", "gates": {"icp_with_persona": 9, "tier1_or_deal": None, "expected_meetings": 10}}
+    answer = {"verdict": "go", "why": "Two named buyers.", "gates": {"icp_with_persona": 9, "tier1_or_deal": None, "expected_meetings": 10}}
     first = await fit_research.store(db_session, event.id, answer, NOW, run_id=None, source="run")
     assert first.verdict == "skip"  # 9 ICP but no Tier 1 or deal
     await config.save(
