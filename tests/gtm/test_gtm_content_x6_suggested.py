@@ -113,3 +113,16 @@ async def test_switching_the_stand_in_on_needs_every_field(api, db_session):
     _, admin = await _admin(db_session)
     raghav, _ = await _marketer(db_session, "marketing_head")
     assert (await api.put(SETTINGS, headers=admin, json={"delegate": {"from_id": str(raghav), "kinds": ["article"], "away": True}})).status_code == 422
+
+
+async def test_a_newsletter_gets_the_writer_then_head_chain_and_a_saved_one_is_left_alone(api, db_session):
+    _, admin = await _admin(db_session)
+    seo, _ = await _marketer(db_session)
+    head, _ = await _marketer(db_session, "marketing_head")
+    done = await api.post(PREVIEW, headers=admin, json={"seo": str(seo), "head": str(head), "keeper": str(seo), "final": str(head)})
+    assert [s["who"] for s in _by_kind(done.json())["newsletter"]["steps"]] == ["the piece's author", "the head of marketing"]
+    own = [{"label": "Mine", "approver_id": str(head)}]
+    await api.put(SETTINGS, headers=admin, json={"chains": {"newsletter": own}})
+    applied = await api.post(APPLY, headers=admin, json={"seo": str(seo), "head": str(head), "keeper": str(seo), "final": str(head)})
+    assert _by_kind(applied.json())["newsletter"]["state"] != "create"
+    assert [s["label"] for s in (await api.get(SETTINGS, headers=admin)).json()["chains"]["newsletter"]] == ["Mine"]
