@@ -19,7 +19,7 @@ from gtm.modules.marketing.tables import companies
 MAX_FACTS = 40
 # A call row says which kind of call it was; anything else counts as a sales call. A lookup, not a workspace test.
 _CALL_KINDS: dict[str, Literal["sales", "partner"]] = {"sales": "sales", "partner": "partner"}
-EMPTY_INPUTS = ("search_rows", "ai_answer_gaps", "deal_notes", "ad_performance", "social_trends", "community_threads", "competitor_claims")  # no CRM source yet: sent as empty lists
+EMPTY_INPUTS = ("ai_answer_gaps", "deal_notes", "ad_performance", "social_trends", "community_threads", "competitor_claims")  # no CRM source yet: sent as empty lists
 
 
 def mention(*, day: date, account: str | None, kind: Literal["sales", "partner"], topic: str | None, competitor: str | None, question: str | None) -> dict[str, Any]:
@@ -68,6 +68,40 @@ async def call_mentions(session: AsyncSession, days: int = MENTION_DAYS) -> list
         out.append(mention(day=day, account=row.get("account"), kind=kind, topic=row.get("topic"), competitor=row.get("competitor"), question=row.get("question")))
     return out
 
+
+_SEARCH_MODULE = "gtm.modules.google_sync.search_rows"  # the Pipeline session's reader: ``search_rows(session, weeks, ...)`` and ``has_search_data(session)``
+
+
+def _find_search(name: str):
+    import importlib
+
+    try:
+        reader = getattr(importlib.import_module(_SEARCH_MODULE), name, None)
+    except Exception:  # noqa: BLE001 - a missing or broken module means no rows, never a failed request
+        return None
+    return reader if callable(reader) else None
+
+
+async def search_rows(session: AsyncSession) -> list[dict[str, Any]]:
+    """Our own pages' Search Console clicks and impressions, the last 4 weeks against the 4 before. [] when there is no data or the reader is missing."""
+    reader = _find_search("search_rows")
+    if reader is None:
+        return []
+    try:
+        rows = await reader(session)
+    except Exception:  # noqa: BLE001
+        return []
+    return [r for r in rows or [] if isinstance(r, dict)]
+
+
+async def has_search_data(session: AsyncSession) -> bool:
+    reader = _find_search("has_search_data")
+    if reader is None:
+        return False
+    try:
+        return bool(await reader(session))
+    except Exception:  # noqa: BLE001
+        return False
 
 async def approved_facts(session: AsyncSession, limit: int = MAX_FACTS) -> list[dict[str, Any]]:
     """Approved, unexpired facts, newest first, as ``{id, display_name, wording}``. An anonymised fact shows the stand-in name and its wording is scrubbed of the customer's name."""

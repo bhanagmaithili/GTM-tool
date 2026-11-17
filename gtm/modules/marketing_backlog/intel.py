@@ -85,12 +85,13 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     rejected = (await session.scalars(select(Item).where(Item.channel_id == channel.id, Item.status == "rejected").order_by(Item.updated_at.desc()).limit(20))).all()
     payload_inputs: dict[str, Any] = {name: [] for name in inputs.EMPTY_INPUTS}  # no CRM source yet: empty lists, never invented
     payload_inputs["call_mentions"] = await inputs.call_mentions(session)
+    payload_inputs["search_rows"] = await inputs.search_rows(session)
     payload_inputs["approved_facts"] = await inputs.approved_facts(session)
     return {
         "run_type": RUN_TYPE, "crm_run_id": str(run.id), "idempotency_key": request.get("idempotency_key") or run.id.hex, "stage": STAGE,
         "channel_id": str(channel.id), "channel_name": channel.name, "motion": (motion.letter or motion.key) if motion else None, "channel_type": None, "target_output": None,
         "accepted_backlog": [{"id": str(i.id), "title": i.title} for i in kept], "recent_rejections": [{"title": i.title, "reason": i.reject_reason or ""} for i in rejected],
-        "inputs": payload_inputs, "nothing_is_sent": True,
+        "inputs": payload_inputs, "input_notes": {} if await inputs.has_search_data(session) else {"search_rows": "no search data yet"}, "nothing_is_sent": True,
     }  # fmt: skip
 
 
