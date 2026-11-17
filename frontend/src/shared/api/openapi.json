@@ -23533,6 +23533,12 @@
             "title": "Agent Ready",
             "type": "boolean"
           },
+          "author_reviews_on": {
+            "default": false,
+            "description": "Pillar pages: when on, an agent's draft of a page lands with its author (a draft, theirs) to edit or replace, and goes on to the approval steps only when they Send for review. Off: it goes straight to the approver.",
+            "title": "Author Reviews On",
+            "type": "boolean"
+          },
           "runner_on": {
             "description": "Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on.",
             "title": "Runner On",
@@ -23557,6 +23563,17 @@
               }
             ],
             "title": "Agent On"
+          },
+          "author_reviews_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Reviews On"
           },
           "runner_on": {
             "anyOf": [
