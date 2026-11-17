@@ -29,13 +29,50 @@ from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 from gtm.platform import workspace
 
 SLOT = "events.fit_research"
-VERDICTS = ("go", "go_small", "skip")
-EVIDENCE = ("named_person", "designation", "company_only", "audience_only")
+VERDICTS = (
+    "go",
+    "go_small",
+    "skip",
+    "not_enough_evidence",
+)  # not_enough_evidence maps to no decision: a person still decides
+EVIDENCE = ("named_person", "designation", "company_only", "audience_profile_only")
+ICP = ("M1", "M2", "not_fit", "vendor", "competitor_adjacent", "partner_led", "unknown")
+PERSONA = ("yes", "adjacent", "no", "unknown")
+BEACON_DOMAIN = "beacon.li"  # the company row for Beacon itself is the event's own commitment, never an account (a constant: no setting)
 GATES = (
-    ("icp_accounts_right_persona", "ICP accounts with the right persona"),
-    ("tier1_or_active_deal", "Tier 1 or active-deal accounts"),
+    ("icp_with_persona", "ICP accounts with the right persona"),
+    ("tier1_or_deal", "Tier 1 or active-deal accounts"),
     ("expected_meetings", "Expected meetings"),
-    ("cost_per_expected_meeting", "Cost per expected meeting"),
+    ("cost_per_meeting", "Cost per expected meeting"),
+)
+# Public suffixes of two labels, so shop.acme.co.uk reduces to acme.co.uk (the same short list as the F1 lookup; copied so this does not depend on that branch).
+_TWO = frozenset(
+    {
+        "co.uk",
+        "org.uk",
+        "ac.uk",
+        "gov.uk",
+        "ltd.uk",
+        "plc.uk",
+        "me.uk",
+        "com.au",
+        "net.au",
+        "org.au",
+        "edu.au",
+        "gov.au",
+        "co.nz",
+        "org.nz",
+        "net.nz",
+        "co.jp",
+        "or.jp",
+        "ne.jp",
+        "co.kr",
+        "com.cn",
+        "com.br",
+        "com.mx",
+        "co.in",
+        "co.za",
+    }
 )
 COST_LIMIT_KEY = (
     "fit_cost_per_meeting_limit_cents"  # F5's setting; absent (or blank) means the cost gate reads "not set"
@@ -73,6 +110,29 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     return {"data": json.dumps(data), "event_id": str(event.id)}
 
 
+def registrable(value: Any) -> str:
+    """The registrable domain of a website or host, lower-case, no scheme, path, port or subdomain; "" when it is not a domain."""
+    host = str(value or "").strip().lower()
+    host = (
+        host.split("://", 1)[-1]
+        .split("/", 1)[0]
+        .split("?", 1)[0]
+        .split("#", 1)[0]
+        .rsplit("@", 1)[-1]
+        .split(":", 1)[0]
+        .strip(".")
+    )
+    labels = [x for x in host.split(".") if x]
+    if (
+        len(labels) < 2
+        or not labels[-1].isalpha()
+        or len(labels[-1]) < 2
+        or not all(x.replace("-", "").isalnum() for x in labels)
+    ):
+        return ""
+    return ".".join(labels[-3:] if ".".join(labels[-2:]) in _TWO else labels[-2:])
+
+
 def _text(value: Any, limit: int) -> str | None:
     return (
         str(value).strip()[:limit] or None
@@ -85,58 +145,89 @@ def _number(value: Any) -> float | None:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
+def _enum(value: Any, allowed: tuple[str, ...], fallback: str | None) -> str | None:
+    """An unknown value is kept as ``fallback`` (unknown), never dropped or raised; a missing one stays empty."""
+    if value is None or value == "":
+        return None
+    word = str(value).strip().lower().replace("-", "_").replace(" ", "_") if isinstance(value, str) else None
+    for item in allowed:
+        if word == item.lower():
+            return item
+    return fallback
+
+
+def _persona(value: Any) -> str | None:
+    if isinstance(value, bool):  # an old yes/no
+        return "yes" if value else "no"
+    return _enum(value, PERSONA, "unknown")
+
+
 def clean(answer: dict[str, Any]) -> dict[str, Any]:
-    """Tolerant reading of the agent's answer: wrong types are dropped, never raised."""
-    companies = []
-    for c in (answer.get("companies") or [])[:1000]:
-        if isinstance(c, dict):
-            titles = [t.strip()[:120] for t in (c.get("titles") or []) if isinstance(t, str) and t.strip()][:10]
-            evidence = c.get("evidence") if c.get("evidence") in EVIDENCE else None
-            companies.append(
-                {
-                    "name": _text(c.get("name"), 200),
-                    "domain": _text(c.get("domain"), 200),
-                    "role": _text(c.get("role"), 40),
-                    "edition": c.get("edition") if isinstance(c.get("edition"), int | str) else None,
-                    "evidence": evidence,
-                    "titles": titles,
-                    "source_url": _text(c.get("source_url"), 1000),
-                    "icp_verdict": _text(c.get("icp_verdict"), 40),
-                    "persona_match": _text(
-                        c.get("persona_match")
-                        if not isinstance(c.get("persona_match"), bool)
-                        else str(c["persona_match"]).lower(),
-                        40,
-                    ),
-                    "crm_status": _text(c.get("crm_status"), 40),
-                }
-            )
-    mix = (
-        {
-            k: int(n)
-            for k, n in (answer.get("evidence_mix") or {}).items()
-            if k in EVIDENCE and isinstance(n, int | float) and not isinstance(n, bool)
-        }
-        if isinstance(answer.get("evidence_mix"), dict)
-        else {}
-    )
-    if not mix and companies:  # the agent gave no tally: count it from the list
-        for c in companies:
+    """Tolerant reading of the agent's answer: missing keys stay empty, unknown enum values become "unknown", wrong types are ignored; nothing raises.
+
+    Companies are keyed by registrable domain (lower-case): a repeat is merged (titles joined, the first one's other fields kept). The company whose domain is Beacon's is the event's own
+    commitment: its ``reason`` is kept as ``own_commitment`` and it is left out of the list and out of the evidence tally.
+    """
+    raw = answer.get("companies") if isinstance(answer.get("companies"), list) else []
+    companies: dict[str, dict[str, Any]] = {}
+    own: str | None = None
+    own_evidence: str | None = None
+    for c in raw[:2000]:
+        if not isinstance(c, dict):
+            continue
+        domain = registrable(c.get("domain"))
+        name = _text(c.get("company") if c.get("company") is not None else c.get("name"), 200)
+        evidence = _enum(c.get("evidence"), EVIDENCE, None)
+        if domain == BEACON_DOMAIN:
+            own = own or _text(c.get("reason"), 1000) or "Beacon is taking part."
+            own_evidence = own_evidence or evidence
+            continue
+        crm = c.get("crm") if isinstance(c.get("crm"), dict) else {}
+        titles = [
+            t.strip()[:120]
+            for t in (c.get("titles") if isinstance(c.get("titles"), list) else [])
+            if isinstance(t, str) and t.strip()
+        ][:10]
+        url = _text(c.get("source_url"), 1000)
+        row = {"name": name, "domain": domain or None, "role": _text(c.get("role"), 40), "edition": c.get("edition") if isinstance(c.get("edition"), int | str) and not isinstance(c.get("edition"), bool) else None,
+               "evidence": evidence, "titles": titles, "source_url": url if url and url.startswith(("http://", "https://")) else None, "icp_verdict": _enum(c.get("icp_verdict"), ICP, "unknown"),
+               "persona_match": _persona(c.get("persona_match")), "reason": _text(c.get("reason"), 1000), "crm": {"in_crm": crm.get("in_crm") if isinstance(crm.get("in_crm"), bool) else None, "status": _text(crm.get("status"), 40)}}  # fmt: skip
+        key = domain or (name or "").lower()
+        if not key:
+            continue
+        if key in companies:
+            companies[key]["titles"] = list(dict.fromkeys([*companies[key]["titles"], *titles]))[:10]
+        else:
+            companies[key] = row
+    listed = list(companies.values())
+    given = answer.get("evidence_mix") if isinstance(answer.get("evidence_mix"), dict) else {}
+    mix = {
+        k: max(0, int(n))
+        for k, n in given.items()
+        if k in EVIDENCE and isinstance(n, int | float) and not isinstance(n, bool)
+    }
+    if own_evidence in mix:
+        mix[own_evidence] = max(0, mix[own_evidence] - 1)  # the agent counted Beacon's own row; it is not an account
+    if not mix:  # the agent gave no tally: count it from the list
+        for c in listed:
             if c["evidence"]:
                 mix[c["evidence"]] = mix.get(c["evidence"], 0) + 1
-    sources = [
-        {"url": s["url"][:1000], "title": _text(s.get("title"), 200)}
-        for s in (answer.get("sources") or [])
-        if isinstance(s, dict) and isinstance(s.get("url"), str) and s["url"].startswith(("http://", "https://"))
-    ][:50]
+    sources = []
+    for x in (answer.get("sources") if isinstance(answer.get("sources"), list) else [])[:50]:
+        url = x if isinstance(x, str) else x.get("url") if isinstance(x, dict) else None
+        if isinstance(url, str) and url.startswith(("http://", "https://")):
+            sources.append({"url": url[:1000], "title": _text(x.get("title"), 200) if isinstance(x, dict) else None})
     gates = answer.get("gates") if isinstance(answer.get("gates"), dict) else {}
     return {
-        "verdict": answer.get("verdict") if answer.get("verdict") in VERDICTS else None,
+        "verdict": _enum(answer.get("verdict"), VERDICTS, None),
         "why": _text(answer.get("why"), 1000),
         "gates": gates,
         "evidence_mix": mix,
-        "confidence": answer.get("confidence") if answer.get("confidence") in ("high", "medium", "low") else None,
-        "companies": companies,
+        "confidence": _enum(answer.get("confidence"), ("high", "medium", "low"), None),
+        "complete": answer.get("complete") is not False,
+        "audience_profile": _text(answer.get("audience_profile"), 2000),
+        "own_commitment": own,
+        "companies": listed,
         "sources": sources,
     }
 
@@ -150,7 +241,7 @@ async def store(
     run_id: uuid.UUID | None,
     source: str,
 ) -> EventFitResearchRecord:
-    """Keep the answer as the event's fit summary (replacing an earlier one). The caller commits."""
+    """Keep the answer as the event's fit summary (replacing an earlier one): ONE row per event, which F6 reads the companies from. The caller commits."""
     ws = workspace.current(session)
     row = await session.scalar(
         select(EventFitResearchRecord).where(
@@ -188,12 +279,13 @@ async def finish(
     """Keep the answer once (``ingested_at``); a replay changes nothing. Nothing else changes: no stage, account or owner."""
     if output and run.ingested_at is None:
         event_id = _event_id(run)
+        row = None
         if await session.get(EventRecord, event_id) is not None:
-            await store(session, event_id, output, now, run_id=run.id, source="run")
+            row = await store(session, event_id, output, now, run_id=run.id, source="run")
         run.ingested_at = now
         run.counts = {
             **(run.counts or {}),
-            "researched": len((output.get("companies") or []) if isinstance(output.get("companies"), list) else []),
+            "researched": len(row.companies) if row is not None else 0,
             "partial": partial,
         }
         run.health = output.get("health") if isinstance(output.get("health"), dict) else run.health
@@ -290,7 +382,7 @@ async def view(session: AsyncSession, event: EventRecord) -> FitResearch:
         value = _number(raw.get("value")) if isinstance(raw, dict) else _number(raw)
         target = _number(raw.get("target")) if isinstance(raw, dict) else None
         note = None
-        if key == "cost_per_expected_meeting":
+        if key == "cost_per_meeting":
             meetings = stored.get("expected_meetings")
             meetings = _number(meetings.get("value")) if isinstance(meetings, dict) else _number(meetings)
             if value is None and meetings and event.expected_cost_cents:
@@ -311,6 +403,13 @@ async def view(session: AsyncSession, event: EventRecord) -> FitResearch:
         {k: int(n) for k, n in (row.evidence_mix or {}).items()},
     )
     out.confidence, out.scored_at, out.source = row.confidence, row.scored_at, row.source
-    out.companies = [FitCompany(**c) for c in (row.companies or [])]
+    out.companies = [
+        FitCompany(
+            **{k: v for k, v in c.items() if k != "crm"},
+            in_crm=(c.get("crm") or {}).get("in_crm"),
+            crm_status=(c.get("crm") or {}).get("status"),
+        )
+        for c in (row.companies or [])
+    ]
     out.sources = [FitSource(**s) for s in (row.sources or [])]
     return out

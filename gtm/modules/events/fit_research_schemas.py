@@ -1,9 +1,10 @@
 """The event fit check (F2/F3): what the page reads, and what Studio sends when it suggests an event.
 
-PLACEHOLDER ANSWER SHAPE (until the research agent's exact callback JSON is posted; see crm-agent/20261117-events-F2-F3.md). The agent's answer is read tolerantly:
-``{verdict: go|go_small|skip, why, gates: {icp_accounts_right_persona, tier1_or_active_deal, expected_meetings, cost_per_expected_meeting, limit} (numbers or {value, target}),
-evidence_mix: {named_person, designation, company_only, audience_only}, confidence: high|medium|low,
-companies: [{name, domain, role, edition, evidence: named_person|designation|company_only|audience_only, titles[], source_url, icp_verdict, persona_match, crm_status}], sources: [{url, title}]}``.
+ANSWER SHAPE (the research agent's callback, from the Marketing agent, 16 Nov 16:30 PST; POST /api/v1/studio/results, slot events.fit_research), read tolerantly:
+``{event_id, verdict: go|go_small|skip|not_enough_evidence, why, gates{icp_with_persona, tier1_or_deal, expected_meetings, cost_per_meeting|null},
+evidence_mix{named_person, designation, company_only, audience_profile_only}, confidence: high|medium|low,
+companies[{company, domain, role, edition, evidence, titles[], source_url, icp_verdict: M1|M2|not_fit|vendor|competitor_adjacent|partner_led|unknown,
+persona_match: yes|adjacent|no|unknown, reason, crm{in_crm, status}}], audience_profile, sources[], complete}``.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from gtm.platform.types import UtcDatetime
 
-Verdict = Literal["go", "go_small", "skip"]
+Verdict = Literal["go", "go_small", "skip", "not_enough_evidence"]
 
 
 class FitCompany(BaseModel):
@@ -24,11 +25,17 @@ class FitCompany(BaseModel):
     domain: str | None = None
     role: str | None = None
     edition: int | str | None = None
-    evidence: str | None = Field(default=None, description="named_person, designation, company_only or audience_only.")
+    evidence: str | None = Field(
+        default=None, description="named_person, designation, company_only or audience_profile_only."
+    )
     titles: list[str] = []
     source_url: str | None = None
-    icp_verdict: str | None = None
-    persona_match: str | None = None
+    icp_verdict: str | None = Field(
+        default=None, description="M1, M2, not_fit, vendor, competitor_adjacent, partner_led or unknown."
+    )
+    persona_match: str | None = Field(default=None, description="yes, adjacent, no or unknown.")
+    reason: str | None = None
+    in_crm: bool | None = Field(default=None, description="From the agent's own CRM check (F1).")
     crm_status: str | None = None
 
 
@@ -57,6 +64,11 @@ class FitResearch(BaseModel):
     gates: list[FitGate] = []
     evidence_mix: dict[str, int] = {}
     confidence: str | None = None
+    complete: bool = True
+    audience_profile: str | None = None
+    own_commitment: str | None = Field(
+        default=None, description="What Beacon itself is doing at the event: a note, never counted as an account."
+    )
     companies: list[FitCompany] = []
     sources: list[FitSource] = []
     scored_at: UtcDatetime | None = None

@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * M1, M2, not_fit, vendor, competitor_adjacent, partner_led or unknown.
+ */
 export type FitCompanyIcpVerdict = string | null;

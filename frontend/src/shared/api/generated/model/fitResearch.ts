@@ -4,10 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { FitResearchAudienceProfile } from './fitResearchAudienceProfile';
 import type { FitCompany } from './fitCompany';
 import type { FitResearchConfidence } from './fitResearchConfidence';
 import type { FitResearchEvidenceMix } from './fitResearchEvidenceMix';
 import type { FitGate } from './fitGate';
+import type { FitResearchOwnCommitment } from './fitResearchOwnCommitment';
 import type { FitResearchRunError } from './fitResearchRunError';
 import type { FitResearchRunStatus } from './fitResearchRunStatus';
 import type { FitResearchScoredAt } from './fitResearchScoredAt';
@@ -17,12 +19,16 @@ import type { FitResearchVerdict } from './fitResearchVerdict';
 import type { FitResearchWhy } from './fitResearchWhy';
 
 export interface FitResearch {
+  audience_profile?: FitResearchAudienceProfile;
   companies?: FitCompany[];
+  complete?: boolean;
   confidence?: FitResearchConfidence;
   event_id: string;
   evidence_mix?: FitResearchEvidenceMix;
   exists?: boolean;
   gates?: FitGate[];
+  /** What Beacon itself is doing at the event: a note, never counted as an account. */
+  own_commitment?: FitResearchOwnCommitment;
   run_error?: FitResearchRunError;
   run_status?: FitResearchRunStatus;
   running?: boolean;

@@ -97,11 +97,11 @@ describe("the fit panel", () => {
 
 const researched = () => ({
   event_id: "e1", exists: true, running: false, slot_ready: true, verdict: "go_small", why: "Two named buyers at ICP accounts, but a high cost per meeting.", confidence: "medium",
-  gates: [{ key: "icp_accounts_right_persona", label: "ICP accounts with the right persona", value: 7 }, { key: "cost_per_expected_meeting", label: "Cost per expected meeting", value: 1500, note: "limit not set" }],
+  gates: [{ key: "icp_with_persona", label: "ICP accounts with the right persona", value: 7 }, { key: "cost_per_meeting", label: "Cost per expected meeting", value: 1500, note: "limit not set" }],
   evidence_mix: { named_person: 3, company_only: 9 },
   companies: [
-    { name: "Acme", domain: "acme.com", role: "sponsor", edition: 2025, evidence: "named_person", titles: ["VP Services"], source_url: "https://example.com/a", icp_verdict: "fit", persona_match: "true", crm_status: "customer" },
-    { name: "Globex", domain: "globex.com", role: "attendee_company", edition: 2025, evidence: "company_only", titles: [], icp_verdict: "not_fit", crm_status: "none" },
+    { name: "Acme", domain: "acme.com", role: "sponsor", edition: 2025, evidence: "named_person", titles: ["VP Services"], source_url: "https://example.com/a", icp_verdict: "M1", persona_match: "yes", in_crm: true, reason: "Sponsor with two services leaders.", crm_status: "customer" },
+    { name: "Globex", domain: "globex.com", role: "attendee_company", edition: 2025, evidence: "company_only", titles: [], icp_verdict: "not_fit", in_crm: false, crm_status: "none" },
   ],
   sources: [{ url: "https://example.com/agenda", title: "2025 agenda" }], scored_at: "2026-11-17T10:00:00Z", source: "run",
 });
@@ -139,6 +139,17 @@ describe("the fit section's states", () => {
     fireEvent.change(screen.getByLabelText("Filter by CRM status"), { target: { value: "none" } });
     expect(within(list).getByText("No company matches these filters.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "2025 agenda" })).toHaveAttribute("href", "https://example.com/agenda");
+  });
+
+  it("says not enough evidence needs a person's call, labels a partial result and shows Beacon's own commitment as a note", () => {
+    api.research = { ...researched(), verdict: "not_enough_evidence", complete: false, own_commitment: "Summit partner and speaker.", audience_profile: "Mostly CS leaders." };
+    wrap(<FitSection eventId="e1" />);
+    expect(screen.getAllByText("Not enough evidence").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("fit-no-decision")).toHaveTextContent("still needs a person's call");
+    expect(screen.getByText("Partial")).toBeInTheDocument();
+    expect(screen.getByTestId("fit-partial")).toBeInTheDocument();
+    expect(screen.getByTestId("fit-own")).toHaveTextContent("Beacon at this event: Summit partner and speaker.");
+    expect(within(screen.getByTestId("fit-research-companies")).queryByText(/Beacon/)).toBeNull();
   });
 
   it("keeps an earlier fit score visible, marked as retired, and disables the button while a check runs", () => {

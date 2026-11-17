@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * yes, adjacent, no or unknown.
+ */
 export type FitCompanyPersonaMatch = string | null;

@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type FitResearchVerdict = 'go' | 'go_small' | 'skip' | null;
+export type FitResearchVerdict = 'go' | 'go_small' | 'skip' | 'not_enough_evidence' | null;

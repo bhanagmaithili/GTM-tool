@@ -35191,7 +35191,7 @@
                 "type": "null"
               }
             ],
-            "description": "named_person, designation, company_only or audience_only.",
+            "description": "named_person, designation, company_only or audience_profile_only.",
             "title": "Evidence"
           },
           "icp_verdict": {
@@ -35203,7 +35203,20 @@
                 "type": "null"
               }
             ],
+            "description": "M1, M2, not_fit, vendor, competitor_adjacent, partner_led or unknown.",
             "title": "Icp Verdict"
+          },
+          "in_crm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the agent's own CRM check (F1).",
+            "title": "In Crm"
           },
           "name": {
             "anyOf": [
@@ -35225,7 +35238,19 @@
                 "type": "null"
               }
             ],
+            "description": "yes, adjacent, no or unknown.",
             "title": "Persona Match"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           },
           "role": {
             "anyOf": [
@@ -35314,6 +35339,17 @@
       },
       "FitResearch": {
         "properties": {
+          "audience_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Profile"
+          },
           "companies": {
             "default": [],
             "items": {
@@ -35321,6 +35357,11 @@
             },
             "title": "Companies",
             "type": "array"
+          },
+          "complete": {
+            "default": true,
+            "title": "Complete",
+            "type": "boolean"
           },
           "confidence": {
             "anyOf": [
@@ -35358,6 +35399,18 @@
             },
             "title": "Gates",
             "type": "array"
+          },
+          "own_commitment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What Beacon itself is doing at the event: a note, never counted as an account.",
+            "title": "Own Commitment"
           },
           "run_error": {
             "anyOf": [
@@ -35428,7 +35481,8 @@
                 "enum": [
                   "go",
                   "go_small",
-                  "skip"
+                  "skip",
+                  "not_enough_evidence"
                 ],
                 "type": "string"
               },

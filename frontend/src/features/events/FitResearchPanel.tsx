@@ -5,8 +5,8 @@ import { formatDateTime } from "@/shared/lib/format";
 import { Badge, Select, type BadgeTone } from "@/shared/ui";
 import { humanise } from "./logistics/shared";
 
-const VERDICT: Record<string, { label: string; tone: BadgeTone }> = { go: { label: "Go", tone: "success" }, go_small: { label: "Go small", tone: "accent" }, skip: { label: "Skip", tone: "neutral" } };
-const EVIDENCE: Record<string, string> = { named_person: "Named person", designation: "Job title", company_only: "Company only", audience_only: "Audience profile only" };
+const VERDICT: Record<string, { label: string; tone: BadgeTone }> = { go: { label: "Go", tone: "success" }, go_small: { label: "Go small", tone: "accent" }, skip: { label: "Skip", tone: "neutral" }, not_enough_evidence: { label: "Not enough evidence", tone: "warning" } };
+const EVIDENCE: Record<string, string> = { named_person: "Named person", designation: "Job title", company_only: "Company only", audience_profile_only: "Audience profile only" };
 const CONFIDENCE: Record<string, string> = { high: "High confidence", medium: "Medium confidence", low: "Low confidence" };
 const ALL = "all";
 
@@ -33,8 +33,13 @@ export function FitResearchPanel({ fit }: { fit: FitResearch }) {
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {verdict ? <Badge tone={verdict.tone}>{verdict.label}</Badge> : <Badge tone="neutral">No verdict</Badge>}
         {fit.confidence ? <span className="text-xs text-fg-muted">{CONFIDENCE[fit.confidence] ?? humanise(fit.confidence)}</span> : null}
+        {fit.complete === false ? <Badge tone="warning">Partial</Badge> : null}
         <p className="min-w-0 flex-1 break-words text-sm">{fit.why ?? "The agent gave no reason."}</p>
       </div>
+      {fit.verdict === "not_enough_evidence" ? <p className="text-sm text-fg-muted" data-testid="fit-no-decision">The agent could not find enough evidence to say. A decision still needs a person's call.</p> : null}
+      {fit.complete === false ? <p className="text-xs text-fg-muted" data-testid="fit-partial">The research is partial: the agent did not finish. Read it as a first look; nothing is decided from it by itself.</p> : null}
+      {fit.own_commitment ? <p className="min-w-0 rounded-md border border-line-subtle bg-surface-subtle px-3 py-2 text-sm break-words" data-testid="fit-own">Beacon at this event: {fit.own_commitment}</p> : null}
+      {fit.audience_profile ? <p className="min-w-0 text-xs break-words text-fg-muted">Audience: {fit.audience_profile}</p> : null}
       <div className="min-w-0">
         <h4 className="text-xs font-medium text-fg-muted">Gates</h4>
         <table className="mt-1 w-full min-w-0 text-left text-sm"><tbody className="divide-y divide-line-subtle">
@@ -57,7 +62,8 @@ export function FitResearchPanel({ fit }: { fit: FitResearch }) {
             {shown.map((c, i) => (
               <li key={`${c.domain ?? c.name}-${i}`} className="min-w-0 px-3 py-2">
                 <p className="break-words text-sm font-medium">{c.name ?? c.domain ?? "Unnamed company"}</p>
-                <p className="break-words text-xs text-fg-muted">{[c.role ? humanise(c.role) : null, c.edition ? String(c.edition) : null, c.evidence ? EVIDENCE[c.evidence] ?? humanise(c.evidence) : null, c.icp_verdict ? `ICP ${humanise(c.icp_verdict)}` : null, c.persona_match ? `Persona ${humanise(c.persona_match)}` : null, c.crm_status ? humanise(c.crm_status) : null].filter(Boolean).join(" · ")}</p>
+                <p className="break-words text-xs text-fg-muted">{[c.role ? humanise(c.role) : null, c.edition ? String(c.edition) : null, c.evidence ? EVIDENCE[c.evidence] ?? humanise(c.evidence) : null, c.icp_verdict ? `ICP ${humanise(c.icp_verdict)}` : null, c.persona_match ? `Persona ${humanise(c.persona_match)}` : null, c.in_crm === true ? "In the CRM" : c.in_crm === false ? "Not in the CRM" : null, c.crm_status ? humanise(c.crm_status) : null].filter(Boolean).join(" · ")}</p>
+                {c.reason ? <p className="break-words text-xs text-fg-muted">{c.reason}</p> : null}
                 {c.titles?.length ? <p className="break-words text-xs text-fg-muted">{c.titles.join(", ")}</p> : null}
                 {c.source_url && /^https?:\/\//i.test(c.source_url) ? <a href={c.source_url} target="_blank" rel="noreferrer noopener" className="text-xs text-accent hover:underline">Source</a> : null}
               </li>

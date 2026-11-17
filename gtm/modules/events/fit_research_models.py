@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,11 +21,18 @@ class EventFitResearchRecord(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
     workspace: Mapped[str] = mapped_column(String(16), default="sales", server_default="sales")
-    verdict: Mapped[str | None] = mapped_column(String(10))  # go | go_small | skip
+    verdict: Mapped[str | None] = mapped_column(String(20))  # go | go_small | skip | not_enough_evidence
     why: Mapped[str | None] = mapped_column(Text)
     gates: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     evidence_mix: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     confidence: Mapped[str | None] = mapped_column(String(10))
+    complete: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true"
+    )  # false: the agent says its research is partial; never gated on
+    audience_profile: Mapped[str | None] = mapped_column(Text)
+    own_commitment: Mapped[str | None] = mapped_column(
+        Text
+    )  # what Beacon itself is doing at the event (from the Beacon company row); a note, never an account
     companies: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     sources: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     source: Mapped[str] = mapped_column(

@@ -6,6 +6,6 @@
  */
 
 /**
- * named_person, designation, company_only or audience_only.
+ * named_person, designation, company_only or audience_profile_only.
  */
 export type FitCompanyEvidence = string | null;

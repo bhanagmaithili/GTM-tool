@@ -23,28 +23,47 @@ ANSWER = {
     "verdict": "go_small",
     "why": "Two named buyers at ICP accounts.",
     "confidence": "medium",
+    "complete": True,
+    "audience_profile": "Mostly CS leaders.",
     "gates": {
-        "icp_accounts_right_persona": 7,
-        "tier1_or_active_deal": {"value": 3, "target": 5},
+        "icp_with_persona": 7,
+        "tier1_or_deal": {"value": 3, "target": 5},
         "expected_meetings": 10,
+        "cost_per_meeting": None,
     },
+    "evidence_mix": {"named_person": 2, "company_only": 1},
     "companies": [
         {
-            "name": "Acme",
-            "domain": "acme.com",
+            "company": "Acme",
+            "domain": "https://www.Acme.com/x",
             "role": "sponsor",
             "edition": 2025,
             "evidence": "named_person",
             "titles": ["VP Services", " "],
             "source_url": "https://example.com/a",
-            "icp_verdict": "fit",
-            "persona_match": True,
-            "crm_status": "customer",
+            "icp_verdict": "M1",
+            "persona_match": "yes",
+            "reason": "Sponsor with two services leaders.",
+            "crm": {"in_crm": True, "status": "customer"},
         },
-        {"name": "Globex", "domain": "globex.com", "evidence": "company_only", "source_url": "javascript:alert(1)"},
+        {
+            "company": "Globex",
+            "domain": "globex.com",
+            "evidence": "company_only",
+            "source_url": "javascript:alert(1)",
+            "icp_verdict": "M9",
+            "persona_match": "maybe",
+        },
+        {
+            "company": "Beacon",
+            "domain": "beacon.li",
+            "role": "partner",
+            "evidence": "named_person",
+            "reason": "Summit partner and speaker.",
+        },
         "not a company",
     ],
-    "sources": [{"url": "https://example.com/agenda", "title": "2025 agenda"}, {"url": "ftp://x"}],
+    "sources": ["https://example.com/agenda", {"url": "https://example.com/two", "title": "Two"}, {"url": "ftp://x"}],
 }
 
 
@@ -92,7 +111,7 @@ async def test_the_payload_carries_the_name_website_and_what_the_crm_holds(db_se
     )
 
 
-async def test_the_answer_is_kept_once_read_tolerantly_and_a_replay_changes_nothing(db_session):
+async def test_the_answer_is_kept_once_in_one_row_and_a_replay_changes_nothing(db_session):
     event = await an_event(db_session)
     run = StudioRunRecord(
         id=uuid.uuid4(),
@@ -111,39 +130,152 @@ async def test_the_answer_is_kept_once_read_tolerantly_and_a_replay_changes_noth
         db_session, run, status="succeeded", output={**ANSWER, "verdict": "skip"}, error=None, now=NOW
     )  # a replay
     row = (await db_session.scalars(select(EventFitResearchRecord))).one()
-    assert (row.verdict, row.confidence, row.workspace, row.source) == ("go_small", "medium", "sales", "run")
-    assert row.evidence_mix == {
-        "named_person": 1,
-        "company_only": 1,
-    }  # counted from the list when the agent gave no tally
+    assert (row.verdict, row.confidence, row.workspace, row.source, row.complete) == (
+        "go_small",
+        "medium",
+        "sales",
+        "run",
+        True,
+    )
+    assert [c["domain"] for c in row.companies] == [
+        "acme.com",
+        "globex.com",
+    ]  # keyed by registrable domain, lower-case; Beacon and the junk row are not accounts
     acme = row.companies[0]
     assert (
         acme["titles"] == ["VP Services"]
-        and acme["persona_match"] == "true"
-        and row.companies[1]["source_url"] is None
-        and len(row.companies) == 2
+        and acme["crm"] == {"in_crm": True, "status": "customer"}
+        and acme["icp_verdict"] == "M1"
+        and acme["persona_match"] == "yes"
+        and acme["name"] == "Acme"
     )
-    assert row.sources == [{"url": "https://example.com/agenda", "title": "2025 agenda"}]
     read = await fit_research.view(db_session, event)
     assert (
         read.exists
         and read.verdict == "go_small"
-        and [g.key for g in read.gates][:2] == ["icp_accounts_right_persona", "tier1_or_active_deal"]
+        and [g.key for g in read.gates]
+        == ["icp_with_persona", "tier1_or_deal", "expected_meetings", "cost_per_meeting"]
     )
     gates = {g.key: g for g in read.gates}
-    assert gates["tier1_or_active_deal"].value == 3 and gates["tier1_or_active_deal"].target == 5
+    assert gates["tier1_or_deal"].value == 3 and gates["tier1_or_deal"].target == 5
+    assert read.sources[0].url == "https://example.com/agenda" and len(read.sources) == 2
+
+
+def test_tolerant_reading_each_rule():
+    got = fit_research.clean(
+        {
+            "verdict": "NOT enough-evidence",
+            "complete": False,
+            "confidence": "certain",
+            "evidence_mix": {"named_person": "x", "junk": 3},
+            "gates": "nope",
+            "companies": "nope",
+            "sources": 5,
+        }
+    )
     assert (
-        gates["cost_per_expected_meeting"].value is None or gates["cost_per_expected_meeting"].note
-    )  # no cost on this event: nothing invented
+        got["verdict"] == "not_enough_evidence"
+        and got["complete"] is False
+        and got["confidence"] is None
+        and got["evidence_mix"] == {}
+        and got["gates"] == {}
+        and got["companies"] == []
+        and got["sources"] == []
+    )
+    assert (
+        fit_research.clean({"verdict": "maybe"})["verdict"] == "unknown"
+        or fit_research.clean({"verdict": "maybe"})["verdict"] is None
+    )  # an unknown verdict is never a decision
+    assert fit_research.clean({})["complete"] is True  # a missing flag is not partial
+    one = fit_research.clean(
+        {
+            "companies": [
+                {
+                    "company": "X",
+                    "domain": "a.example.com",
+                    "icp_verdict": "weird",
+                    "persona_match": "perhaps",
+                    "titles": "VP",
+                    "crm": "no",
+                    "edition": True,
+                }
+            ]
+        }
+    )["companies"][0]
+    assert (one["domain"], one["icp_verdict"], one["persona_match"], one["titles"], one["crm"], one["edition"]) == (
+        "example.com",
+        "unknown",
+        "unknown",
+        [],
+        {"in_crm": None, "status": None},
+        None,
+    )
+    merged = fit_research.clean(
+        {
+            "companies": [
+                {"company": "A", "domain": "acme.co.uk", "titles": ["VP"]},
+                {"company": "A2", "domain": "shop.ACME.co.uk", "titles": ["CFO", "VP"]},
+            ]
+        }
+    )["companies"]
+    assert len(merged) == 1 and merged[0]["domain"] == "acme.co.uk" and merged[0]["titles"] == ["VP", "CFO"]
+    assert (
+        fit_research.registrable("https://www.Acme.com:8080/a?b") == "acme.com"
+        and fit_research.registrable("no domain") == ""
+        and fit_research.registrable("x.co.uk") == "x.co.uk"
+    )
+
+
+def test_beacon_is_the_events_own_commitment_not_an_account_and_not_counted():
+    got = fit_research.clean(
+        {
+            "evidence_mix": {"named_person": 3},
+            "companies": [
+                {
+                    "company": "Beacon",
+                    "domain": "WWW.BEACON.LI",
+                    "evidence": "named_person",
+                    "reason": "Summit partner + speaker",
+                },
+                {"company": "Acme", "domain": "acme.com", "evidence": "named_person"},
+            ],
+        }
+    )
+    assert (
+        got["own_commitment"] == "Summit partner + speaker"
+        and [c["name"] for c in got["companies"]] == ["Acme"]
+        and got["evidence_mix"] == {"named_person": 2}
+    )
+
+
+async def test_not_enough_evidence_is_stored_as_it_is_and_a_partial_result_is_labelled_never_gated(db_session):
+    event = await an_event(db_session)
+    await fit_research.store(
+        db_session,
+        event.id,
+        {"verdict": "not_enough_evidence", "why": "Only logos.", "complete": False},
+        NOW,
+        run_id=None,
+        source="run",
+    )
+    read = await fit_research.view(db_session, event)
+    assert (
+        read.exists and read.verdict == "not_enough_evidence" and read.complete is False
+    )  # it exists: F4 still needs a person's decision, nothing maps it to Go/Skip
 
 
 async def test_cost_per_expected_meeting_is_worked_out_and_says_when_the_limit_is_not_set(db_session):
     event = await an_event(db_session)
     event.expected_cost_cents, event.currency = 3_000_000, "USD"
     await fit_research.store(
-        db_session, event.id, {"verdict": "go", "gates": {"expected_meetings": 10}}, NOW, run_id=None, source="run"
+        db_session,
+        event.id,
+        {"verdict": "go", "gates": {"expected_meetings": 10, "cost_per_meeting": None}},
+        NOW,
+        run_id=None,
+        source="run",
     )
-    gate = {g.key: g for g in (await fit_research.view(db_session, event)).gates}["cost_per_expected_meeting"]
+    gate = {g.key: g for g in (await fit_research.view(db_session, event)).gates}["cost_per_meeting"]
     assert gate.value == 3000.0 and gate.target is None and "limit not set" in (gate.note or "")
 
 

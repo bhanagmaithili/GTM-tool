@@ -9,8 +9,10 @@ import type { FitCompanyDomain } from './fitCompanyDomain';
 import type { FitCompanyEdition } from './fitCompanyEdition';
 import type { FitCompanyEvidence } from './fitCompanyEvidence';
 import type { FitCompanyIcpVerdict } from './fitCompanyIcpVerdict';
+import type { FitCompanyInCrm } from './fitCompanyInCrm';
 import type { FitCompanyName } from './fitCompanyName';
 import type { FitCompanyPersonaMatch } from './fitCompanyPersonaMatch';
+import type { FitCompanyReason } from './fitCompanyReason';
 import type { FitCompanyRole } from './fitCompanyRole';
 import type { FitCompanySourceUrl } from './fitCompanySourceUrl';
 
@@ -18,11 +20,16 @@ export interface FitCompany {
   crm_status?: FitCompanyCrmStatus;
   domain?: FitCompanyDomain;
   edition?: FitCompanyEdition;
-  /** named_person, designation, company_only or audience_only. */
+  /** named_person, designation, company_only or audience_profile_only. */
   evidence?: FitCompanyEvidence;
+  /** M1, M2, not_fit, vendor, competitor_adjacent, partner_led or unknown. */
   icp_verdict?: FitCompanyIcpVerdict;
+  /** From the agent's own CRM check (F1). */
+  in_crm?: FitCompanyInCrm;
   name?: FitCompanyName;
+  /** yes, adjacent, no or unknown. */
   persona_match?: FitCompanyPersonaMatch;
+  reason?: FitCompanyReason;
   role?: FitCompanyRole;
   source_url?: FitCompanySourceUrl;
   titles?: string[];
