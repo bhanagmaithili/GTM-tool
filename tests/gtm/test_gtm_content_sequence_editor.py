@@ -112,6 +112,24 @@ async def test_a_run_past_its_day_shows_the_step_it_is_at_and_overdue_and_the_ch
     assert any("Review" in t["title"] for t in items)  # the overdue step is in its person's task list
 
 
+async def test_days_late_counts_in_the_assignees_own_day_at_half_past_midnight_in_india(api, db_session, monkeypatch):
+    from datetime import datetime
+
+    from gtm.modules.content_sequences import overview
+
+    await _programs(db_session)
+    _, _, _, mine, _ = await _approved(api, db_session, program="Be found", channel="LinkedIn posts")
+    await runner.sweep(db_session, date(2026, 11, 16))
+    await db_session.execute(text("UPDATE tasks SET status = 'done' WHERE system_key LIKE 'content_run:%' AND title LIKE '%Give the theme%'"))
+    await db_session.execute(text("UPDATE tasks SET due_at = '2026-11-16 12:00:00' WHERE system_key LIKE 'content_run:%' AND title LIKE '%Review%'"))  # 17:30 on 16 Nov in India
+    # 00:30 on 18 Nov in India is still 17 Nov in UTC: two days late, not one.
+    monkeypatch.setattr(overview, "utc_now_naive", lambda: datetime(2026, 11, 17, 19, 0))
+    run = (await api.get(f"{BASE}/runs/in-progress", headers=mine)).json()[0]
+    assert (run["overdue"], run["days_late"], run["due_on"]) == (True, 2, "2026-11-16")
+    monkeypatch.setattr(overview, "utc_now_naive", lambda: datetime(2026, 11, 17, 5, 0))  # 10:30 on 17 Nov in India: one day late
+    assert (await api.get(f"{BASE}/runs/in-progress", headers=mine)).json()[0]["days_late"] == 1
+
+
 async def test_the_new_reads_are_marketing_only_and_the_edits_are_for_its_owner(api, db_session):
     sid, owner, approver, mine, theirs = await _approved(api, db_session)
     assert (await api.put(f"{BASE}/{sid}/steps", headers=theirs, json=STEPS)).status_code == 403  # the approver does not edit it
