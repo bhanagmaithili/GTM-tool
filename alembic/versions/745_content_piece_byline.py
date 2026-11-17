@@ -1,7 +1,7 @@
 """Content pieces: who a founder or leader post is written for (the byline role of its approval chain).
 
-Revision ID: 738
-Revises: 737
+Revision ID: 745
+Revises: 744
 Create Date: 2026-11-17
 
 One nullable column, plus the What's new row 'Founder byline' (idempotent). The number is a placeholder ("renumber by Build").
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "738"
-down_revision = "737"
+revision = "745"
+down_revision = "744"
 branch_labels = None
 depends_on = None
 

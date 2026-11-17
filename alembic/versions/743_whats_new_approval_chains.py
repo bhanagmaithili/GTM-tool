@@ -1,7 +1,7 @@
 """What's new: Suggested chains fill in approval steps for every kind, and a stand-in can cover an approver who is away.
 
-Revision ID: 736
-Revises: 735
+Revision ID: 743
+Revises: 742
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder ("renumber by Build"). Idempotent: the row is skipped if the version is already there.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "736"
-down_revision = "735"
+revision = "743"
+down_revision = "742"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """Marketing backlog (X-8): the Studio idea slot, seeded OFF, and a plain index on the answer's key.
 
-Revision ID: 749
-Revises: 748
+Revision ID: 756
+Revises: 755
 Create Date: 2026-11-17
 
 The slot ``marketing.intel_suggest`` is an agent slot seeded disabled and with no Studio ID: nothing is asked and no Studio run is spent until Rakesh sets the ID and switches it on in Settings.
@@ -10,8 +10,8 @@ One Studio answer makes many items that share its key, so the key's unique index
 import sqlalchemy as sa
 from alembic import op
 
-revision = "749"
-down_revision = "748"
+revision = "756"
+down_revision = "755"
 branch_labels = None
 depends_on = None
 

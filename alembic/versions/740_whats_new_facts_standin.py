@@ -1,7 +1,7 @@
-"""What's new: the competitor claims library and its link to comparison pages.
+"""What's new: an anonymised fact can say what stands in for its customer.
 
-Revision ID: 745
-Revises: 744
+Revision ID: 740
+Revises: 739
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,23 +14,23 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "745"
-down_revision = "744"
+revision = "740"
+down_revision = "739"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.80-mktclaims"
+VERSION = "v5.53-mktstandin"
 _NOTES = {
-    "marketing": "Under Customers there is a new page, Competitor claims: what we may say about a competitor, with its source and an end date (six months after it was seen unless you set one). The product reviewer or an admin approves a claim, and changing its wording sends it back for approval. On a comparison page in Review & send you can pick the approved claims it uses, and the page can't be approved while one of them is waiting or expired. Nothing is sent.",
+    "marketing": "On Approved facts, an anonymised fact can now say what stands in for its customer, for example \"a UK payroll and HR software provider\". That text goes to the agents instead of the name, and the name itself is never sent. Leave it empty and it stays \"a customer\". The CSV import takes an optional Anonymised name column. Nothing is sent.",
 }
-_SIMULATIONS = {"marketing-competitor-claims": ["marketing"]}
+_SIMULATIONS = {"marketing-facts-anonymised-name": ["marketing"]}
 
 
 def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'Rival claims', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'Anonymised name', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
         {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 17), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )

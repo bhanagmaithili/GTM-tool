@@ -1,7 +1,7 @@
 """Competitor claims library: a statement about a competitor with its source, expiry and approval, and its change log.
 
-Revision ID: 743
-Revises: 742
+Revision ID: 750
+Revises: 749
 Create Date: 2026-11-17
 
 New tables only; nothing existing changes. The number is a placeholder until Build renumbers it onto its train (it follows 731, the tip of the brief chain).
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "743"
-down_revision = "742"
+revision = "750"
+down_revision = "749"
 branch_labels = None
 depends_on = None
 

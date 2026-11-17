@@ -1,7 +1,7 @@
 """What's new: an approval step with nobody behind its role shows on Needs a person.
 
-Revision ID: 741
-Revises: 740
+Revision ID: 748
+Revises: 747
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder ("renumber by Build"). Stacked on X-6 (f).
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "741"
-down_revision = "740"
+revision = "748"
+down_revision = "747"
 branch_labels = None
 depends_on = None
 

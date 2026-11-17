@@ -1,7 +1,7 @@
 """Marketing backlog (X-8): candidate items per channel and their trail.
 
-Revision ID: 747
-Revises: 746
+Revision ID: 754
+Revises: 753
 Create Date: 2026-11-17
 
 Marketing only. The number is a placeholder until Build renumbers it onto its train. No Studio slot is seeded here (that is phase 4) and nothing is sent.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "747"
-down_revision = "746"
+revision = "754"
+down_revision = "753"
 branch_labels = None
 depends_on = None
 

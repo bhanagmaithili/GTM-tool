@@ -1,7 +1,7 @@
-"""What's new: a sequence can say who its content is for and which marketing motion it serves.
+"""What's new: the Backlog's idea slot and its optional approval step.
 
-Revision ID: 735
-Revises: 734
+Revision ID: 757
+Revises: 756
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,23 +14,23 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "735"
-down_revision = "734"
+revision = "757"
+down_revision = "756"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.52-mktbrief"
+VERSION = "v5.52-mktbklog2"
 _NOTES = {
-    "marketing": "On a sequence you can now write who the content is for (Audience) and its marketing motion, for example \"B - SI partner leads\". The Brief agent uses your words instead of its default audience and \"unknown\". Leave them empty and nothing changes. Changing them on an approved sequence needs approving again. Nothing is sent.",
+    "marketing": "Backlog can now ask the Marketing agent for ideas: Suggest more (for a channel's owner) once the agent is switched on, and a weekly ask. Its ideas arrive as Suggested for the owner to accept or reject; nothing is accepted for you. Admins can add an approval step so an owner accepting a suggestion sends it to an approver first (off by default). Nothing is sent.",
 }
-_SIMULATIONS = {"marketing-sequence-audience-motion": ["marketing"]}
+_SIMULATIONS = {"marketing-backlog-ideas": ["marketing"]}
 
 
 def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'Audience, motion', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'Backlog ideas', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
         {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 17), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )
