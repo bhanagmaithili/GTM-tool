@@ -1,0 +1,32 @@
+{
+  "id": "marketing-video-stage",
+  "title": "Video approval stage",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "A8-1"
+  ],
+  "release": "v5.99-vidstage",
+  "version": "v5.99-vidstage",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review"
+  ],
+  "summary": "A video piece now says which approval stage it is in (the script, then the final file) and what the author does next. A link on a piece is only opened when it is a web address. Nothing is sent or posted.",
+  "learned": [
+    "That a video shows its approval stage and the next step",
+    "That only web addresses are opened from a piece"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review",
+      "text": "Open a video piece in Review. It says whether it is in the script stage or the final file stage and what to do next. A link that is not a web address is shown as text, never opened. Nothing is sent or posted.",
+      "action": "next"
+    }
+  ]
+}
