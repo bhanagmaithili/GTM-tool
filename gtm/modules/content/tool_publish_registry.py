@@ -10,13 +10,20 @@ ADAPTERS: dict[str, Adapter] = {}
 
 for _name in MODULES:
     try:
-        _adapter: Adapter = importlib.import_module(f"gtm.modules.content.{_name}").ADAPTER
+        _module = importlib.import_module(f"gtm.modules.content.{_name}")
     except ModuleNotFoundError as error:
         if error.name != f"gtm.modules.content.{_name}":
             raise
         continue
-    ADAPTERS[_adapter.slot] = _adapter
+    for _adapter in getattr(_module, "ADAPTERS", None) or (_module.ADAPTER,):  # a module exports one ADAPTER, or several in ADAPTERS (the Framer channels)
+        ADAPTERS[_adapter.slot] = _adapter
 
 
 def for_kind(kind: str) -> Adapter | None:
+    """The first adapter for a kind, whatever the channel (for callers with no piece in hand). Where a kind is shared by channels, use for_piece."""
     return next((a for a in ADAPTERS.values() if kind in a.kinds), None)
+
+
+def for_piece(piece) -> Adapter | None:
+    """The adapter for this piece: its kind and its plan channel. A Case study (kind article) never reaches the Blog articles slot."""
+    return next((a for a in ADAPTERS.values() if a.accepts(piece)), None)

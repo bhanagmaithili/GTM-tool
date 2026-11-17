@@ -10,7 +10,7 @@ import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, Field, Input, Skeleton, Tag, toast } from "@/shared/ui";
 import { FramerNotes } from "./FramerNotes";
-import { DETAIL_LABEL, effectLabel, FRAMER_SLOT, HIDDEN_DETAILS, STATE_COLOR } from "./labels";
+import { DETAIL_LABEL, effectLabel, HIDDEN_DETAILS, isFramer, STATE_COLOR } from "./labels";
 
 const say = (error: unknown) => toast.error(error instanceof Error ? error.message : "That didn't go through. Nothing was sent.");
 
@@ -78,12 +78,12 @@ export function ToolPublishPanel({ piece }: { piece: Pick<ContentPieceDetail, "i
         {data.tool} <Tag color={STATE_COLOR[data.state] ?? "gray"}>{data.words ?? data.state}</Tag>
       </h3>
       {data.state === "ready" ? <p className="text-sm text-fg-muted">Approved. Nothing is posted until its owner clicks the button below.</p> : null}
-      {data.slot === FRAMER_SLOT ? <FramerNotes state={data.state} details={shown} /> : null}
-      {data.slot !== FRAMER_SLOT && data.state === "staged" ? <p className="text-sm text-fg-muted">A draft is waiting in {data.tool}. A person sends it from there; the CRM does not send it.</p> : null}
+      {isFramer(data.slot) ? <FramerNotes state={data.state} details={shown} /> : null}
+      {!isFramer(data.slot) && data.state === "staged" ? <p className="text-sm text-fg-muted">A draft is waiting in {data.tool}. A person sends it from there; the CRM does not send it.</p> : null}
       {data.state === "live" && data.live_at ? <p className="text-sm text-fg-muted">Done {formatDateTime(data.live_at)}.</p> : null}
       {data.url ? (
         <a className="break-all text-sm text-brand underline" href={data.url} target="_blank" rel="noreferrer">
-          {data.slot === FRAMER_SLOT ? "Open the live page" : `Open it in ${data.tool}`}
+          {isFramer(data.slot) ? "Open the live page" : `Open it in ${data.tool}`}
         </a>
       ) : null}
       {data.state === "failed" && data.note ? (

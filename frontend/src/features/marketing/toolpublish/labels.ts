@@ -24,17 +24,22 @@ export const SLOT_NOTE: Record<string, string> = {
 
 export const SEND_CONFIRM = "External sends are held until Rakesh approves. Turn this on only after his word. Keys stay in Settings > Integrations.";
 
-export const DETAIL_LABEL: Record<string, string> = { to: "Who it is to", subject: "Subject line" };
+export const DETAIL_LABEL: Record<string, string> = { to: "Who it is to", subject: "Subject line", competitor: "Competitor" };
 
 /** The website (Framer) slot: a page goes to Framer as a DRAFT and a person makes it live there. */
 export const FRAMER_SLOT = "marketing.framer_publish";
-SLOT_NOTE[FRAMER_SLOT] =
-  "Website pages (Framer): an approved page becomes a DRAFT item in the Pillar pages collection. A person makes it live in Framer; the CRM sees it go live by itself and marks the piece Posted. Live page base is the address the page will have, for example https://www.beacon.li/pillar/. Staging base is optional.";
+/** One slot per Framer channel (its own switch and settings). */
+export const FRAMER_SLOTS = [FRAMER_SLOT, "marketing.framer_comparison", "marketing.framer_articles"];
+export const isFramer = (slot: string | null | undefined) => FRAMER_SLOTS.includes(slot ?? "");
+const FRAMER_NOTE = (collection: string, example: string) =>
+  `Website pages (Framer, ${collection}): an approved piece becomes a DRAFT item in the ${collection} collection. A person makes it live in Framer; the CRM sees it go live by itself and marks the piece Posted. Live page base is the address the page will have, for example ${example}. Staging base is optional.`;
+SLOT_NOTE[FRAMER_SLOT] = FRAMER_NOTE("Pillar pages", "https://www.beacon.li/pillar/");
+SLOT_NOTE["marketing.framer_comparison"] = FRAMER_NOTE("Comparison pages", "https://www.beacon.li/compare/");
+SLOT_NOTE["marketing.framer_articles"] = FRAMER_NOTE("Blog articles: the existing Articles collection, never its other items", "https://www.beacon.li/blog/");
 
 /** Words for the slots whose switch is not about sending anything outside; the generic text is the fallback. */
-export const SLOT_CONFIRM: Record<string, string> = {
-  [FRAMER_SLOT]: "Pages go to Framer as drafts only; a person makes them live there. Turn this on only after Rakesh's word, with the Framer key saved in Settings > Integrations.",
-};
+const FRAMER_CONFIRM = "Pages go to Framer as drafts only; a person makes them live there. Turn this on only after Rakesh's word, with the Framer key saved in Settings > Integrations.";
+export const SLOT_CONFIRM: Record<string, string> = Object.fromEntries(FRAMER_SLOTS.map((slot) => [slot, FRAMER_CONFIRM]));
 
 /** What the tool told us that is only for the program (ids, what was sent): never shown as a line of its own. */
 export const HIDDEN_DETAILS = new Set(["collection_id", "sent_title", "sent_slug", "framer", "faq", "faq_note", "staging_url", "staging_words", "live_seen_by_check"]);

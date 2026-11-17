@@ -17,10 +17,10 @@ from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.google_sync.sync import SYNC_NOTE
 from gtm.modules.marketing_assets.metrics_models import AssetMetric
 from gtm.modules.marketing_assets.models import AssetRecord
+from gtm.modules.content.tool_publish_framer_channels import FRAMER_SLOTS  # every Framer channel's slot, not one key
 from gtm.modules.marketing_plan import gates
 from gtm.platform.types import utc_now_naive
 
-FRAMER_SLOT = "marketing.framer_publish"
 STAGED_CHECK_DAYS, LIVE_CHECK_DAYS, MEASURE_DAYS = 3, 30, 30  # the hourly job keeps a staged page's check fresh; a live page's last check is the one that found it live
 GOOGLE_SOURCES = ("search_console", "ga4")
 
@@ -51,10 +51,10 @@ async def pages(session: AsyncSession, key_of) -> Evidence:
             ContentPieceRecord.live_url, ContentPieceRecord.staging_url).where(ContentPieceRecord.kind.in_(publish.KINDS), ContentPieceRecord.publish_state != "none"))).all():
         out.pages.setdefault(key_of(prog, name), []).append(Page(state, checked, live_url or staging, by_person=state == "live"))
     if await gates._has(session, "content_tool_publishes") and await gates._has(session, "content_publish_slots"):
-        out.slot_on = out.slot_on or bool(await session.scalar(text("SELECT enabled FROM content_publish_slots WHERE key = :k"), {"k": FRAMER_SLOT}))
+        out.slot_on = out.slot_on or bool(await session.scalar(text("SELECT bool_or(enabled) FROM content_publish_slots WHERE key = ANY(:ks)"), {"ks": list(FRAMER_SLOTS)}))
         for prog, name, state, checked, url, acted in (await session.execute(text(
                 "SELECT p.program, p.channel, t.state, t.checked_at, t.url, t.acted_by_id FROM content_tool_publishes t JOIN content_pieces p ON p.id = t.piece_id "
-                "WHERE t.slot = :k AND p.kind = ANY(:kinds) AND t.state <> 'none'"), {"k": FRAMER_SLOT, "kinds": list(publish.KINDS)})).all():
+                "WHERE t.slot = ANY(:ks) AND p.kind = ANY(:kinds) AND t.state <> 'none'"), {"ks": list(FRAMER_SLOTS), "kinds": list(publish.KINDS)})).all():
             out.pages.setdefault(key_of(prog, name), []).append(Page(state, checked, url, by_person=acted is not None or state == "live"))
     return out
 

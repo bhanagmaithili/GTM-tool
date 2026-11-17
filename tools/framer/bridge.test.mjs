@@ -76,6 +76,15 @@ test("the test item is never written to or matched", async () => {
   assert.equal(calls.length, 0)
 })
 
+test("a create is refused when ANY existing item already has that slug (the 70 live articles are never touched)", async () => {
+  const existing = [{ id: "a1", draft: false, slug: "an-old-article", fieldData: { "f-title": { type: "string", value: "Old" } } }]
+  const { framer, calls } = fake(existing)
+  await assert.rejects(run({ op: "upsert_draft", collection: "col-1", crm_id: "p-9", fields: { Title: "New", Slug: "an-old-article" } }, framer), /already exists in Framer and was not made by the CRM/)
+  assert.equal(calls.length, 0); assert.equal(existing.length, 1)
+  await run({ op: "upsert_draft", collection: "col-1", crm_id: "p-9", fields: { Title: "New", Slug: "a-new-one" } }, framer)
+  assert.equal(calls.length, 1)
+})
+
 test("this file never calls publish or deploy", () => {
   const code = readFileSync(new URL("./bridge.mjs", import.meta.url), "utf8").split("\n").filter((l) => !l.trim().startsWith("//")).join("\n")
   assert.doesNotMatch(code, /\.(publish|deploy)\s*\(/)

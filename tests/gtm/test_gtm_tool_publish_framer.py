@@ -82,7 +82,7 @@ async def _on(api, db_session, **changed):
 async def _approved(api, db_session, body=BODY, meta=True):
     author, mine = await _marketer(db_session)
     approver, theirs = await _marketer(db_session)
-    pid = (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Why onboarding stalls", "kind": "page", "body": body, "approver_id": str(approver)})).json()["id"]
+    pid = (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Why onboarding stalls", "kind": "page", "channel": "Pillar pages (5)", "body": body, "approver_id": str(approver)})).json()["id"]
     if meta:
         await db_session.execute(text("UPDATE content_pieces SET publish_meta_title = 'Why onboarding stalls | Beacon', publish_meta_description = 'What stalls it.' WHERE id = :id"), {"id": pid})
         await db_session.commit()
@@ -230,7 +230,7 @@ async def test_the_framer_test_item_is_never_written_to(api, db_session):
     await _on(api, db_session)
     author, mine = await _marketer(db_session)
     approver, theirs = await _marketer(db_session)
-    pid = (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Test", "kind": "page", "body": "Text.", "approver_id": str(approver)})).json()["id"]
+    pid = (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Test", "kind": "page", "channel": "Pillar pages", "body": "Text.", "approver_id": str(approver)})).json()["id"]
     await db_session.execute(text("UPDATE content_pieces SET publish_slug = :s, publish_meta_title = 'm', publish_meta_description = 'd' WHERE id = :id"), {"s": TEST_SLUG, "id": pid})
     await db_session.commit()
     await api.post(f"/api/v2/content-pieces/{pid}/submit", headers=mine)

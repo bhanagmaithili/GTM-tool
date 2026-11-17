@@ -44,6 +44,54 @@ def split_faq(text: str) -> tuple[str, str]:
     return body, faq
 
 
+_MARKS = [(re.compile(r"\[([^\]]+)\]\([^)\s]+\)"), r"\1"), (re.compile(r"\*\*(.+?)\*\*"), r"\1"), (re.compile(r"(?<![*\w])\*([^*\s][^*]*?)\*(?![*\w])"), r"\1"), (re.compile(r"`([^`]+)`"), r"\1")]
+_Q_LINE = re.compile(r"^Q[:.]\s*(.+)$", re.IGNORECASE)
+_A_LINE = re.compile(r"^A[:.]\s*(.*)$", re.IGNORECASE)
+_BOLD_Q = re.compile(r"^\*\*(.+?)\*\*\s*(.*)$")
+
+
+def plain(text: str) -> str:
+    """The words without Markdown marks (links keep their words, bold and italic lose their stars): for fields that hold plain text."""
+    out = text or ""
+    for pattern, replacement in _MARKS:
+        out = pattern.sub(replacement, out)
+    return " ".join(out.split())
+
+
+def faq_pairs(faq: str) -> list[tuple[str, str]]:
+    """(question, answer) pairs from a FAQ section's text, in order. Three ways to write one: a ### heading with its answer under it; a paragraph that starts with **the question** and goes on with the answer (or has it in the next paragraph);
+    or Q: and A: lines. Anything that is not a pair is left out."""
+    lines = [line.rstrip() for line in (faq or "").replace("\r\n", "\n").split("\n")]
+    pairs: list[tuple[str, str]] = []
+    if any(line.startswith("### ") for line in lines):
+        question, answer = "", []
+        for line in [*lines, "### "]:
+            if line.startswith("### "):
+                if question and (words := plain(" ".join(answer))):
+                    pairs.append((question, words))
+                question, answer = plain(line[4:]), []
+            elif question:
+                answer.append(line)
+        return pairs
+    blocks = [block for block in "\n".join(lines).split("\n\n") if block.strip()]
+    i = 0
+    while i < len(blocks):
+        block = " ".join(part.strip() for part in blocks[i].split("\n"))
+        if (q := _Q_LINE.match(block.split(" A:")[0].strip() if " A:" in block else block)) and (" A:" in block or (i + 1 < len(blocks) and _A_LINE.match(blocks[i + 1].strip()))):
+            answer = block.split(" A:", 1)[1] if " A:" in block else _A_LINE.match(blocks[i + 1].strip()).group(1)  # type: ignore[union-attr]
+            pairs.append((plain(q.group(1)), plain(answer)))
+            i += 1 if " A:" in block else 2
+            continue
+        if bold := _BOLD_Q.match(block):
+            answer = bold[2] or (" ".join(blocks[i + 1].split()) if i + 1 < len(blocks) and not blocks[i + 1].lstrip().startswith("**") else "")
+            if plain(answer):
+                pairs.append((plain(bold[1]), plain(answer)))
+                i += 1 if bold[2] else 2
+                continue
+        i += 1
+    return pairs
+
+
 def placeholders(text: str) -> list[str]:
     """Every {{...}} still in the text: a page that has one is not finished."""
     return _PLACEHOLDER.findall(text or "")
