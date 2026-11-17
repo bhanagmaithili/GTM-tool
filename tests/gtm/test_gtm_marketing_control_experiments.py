@@ -1,9 +1,14 @@
 """The Control panel's experiments (CP1e): written down, changed, decided only with a result, with a trail; marketing admins only."""
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from tests.gtm.test_gtm_marketing_control import _person
+
+# A start date always in the future, so a new experiment is "planned" whatever day the test runs (it was a fixed 17 Nov 2026).
+STARTS, ENDS = (date.today() + timedelta(days=30)).isoformat(), (date.today() + timedelta(days=44)).isoformat()
 
 BASE = "/api/v2/marketing/control"
 
@@ -25,7 +30,7 @@ async def test_an_experiment_is_written_down_changed_and_decided_only_with_a_res
     owner, _ = await _person(db_session, "marketing", name="Harika")
     channel, foreign = await _plan(db_session, owner)
     made = await api.post(f"{BASE}/motions/be-found/experiments", json={
-        "hypothesis": "Shorter titles lift clicks", "change": "Cut titles to 6 words", "channel_id": str(channel), "starts_on": "2026-11-17", "ends_on": "2026-12-01",
+        "hypothesis": "Shorter titles lift clicks", "change": "Cut titles to 6 words", "channel_id": str(channel), "starts_on": STARTS, "ends_on": ENDS,
         "metric": "Blog CTR", "owner_user_id": str(owner)}, headers=ceo)
     assert made.status_code == 201
     exp = made.json()
