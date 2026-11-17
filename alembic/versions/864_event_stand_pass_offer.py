@@ -1,7 +1,7 @@
 """Event stand and pass offer: the {{event_stand}} and {{event_pass_offer}} merge fields (E47-1).
 
-Revision ID: 850
-Revises: 834
+Revision ID: 864
+Revises: 863
 Create Date: 2026-11-18
 
 The number is a placeholder until Build renumbers it onto its train.
@@ -10,8 +10,8 @@ The number is a placeholder until Build renumbers it onto its train.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "850"
-down_revision = "834"
+revision = "864"
+down_revision = "863"
 branch_labels = None
 depends_on = None
 

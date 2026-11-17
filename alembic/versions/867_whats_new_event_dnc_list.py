@@ -1,7 +1,7 @@
-"""What's new: Events: Meetings booked (18 Nov).
+"""What's new: Events: do-not-contact list (18 Nov).
 
-Revision ID: 856
-Revises: 855
+Revision ID: 867
+Revises: 866
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,15 +14,15 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "856"
-down_revision = "855"
+revision = "867"
+down_revision = "866"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.87-evmtgbook"
-_NOTE = "On an event's Results tab, the meetings goal and the by-group table now say Meetings booked: meetings held or booked for the event, with cancelled ones left out. The count by group is the same number, now under the name the Control panel uses. Nothing else changes."
+VERSION = "v5.84-evdnc"
+_NOTE = 'A do-not-contact list uploaded with an event import is now kept with the event. When you start a sequence from the event, people on it, or at a company on it, are left out and the reason is shown. Nothing is sent.'
 _NOTES = {"marketing": _NOTE, "admin": _NOTE}
-_SIMULATIONS = {"events-meetings-booked": ["marketing", "admin"]}
+_SIMULATIONS = {"events-dnc-list": ["marketing", "admin"]}
 
 
 def upgrade() -> None:
@@ -35,7 +35,7 @@ def upgrade() -> None:
             "id": uuid.uuid4(),
             "version": VERSION,
             "at": datetime(2026, 11, 18),
-            "title": 'Events: Meetings booked',
+            "title": 'Events: do-not-contact list',
             "notes": json.dumps(_NOTES),
             "ids": json.dumps(list(_SIMULATIONS)),
             "personas": json.dumps(_SIMULATIONS),

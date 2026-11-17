@@ -1,7 +1,7 @@
 """What's new: after the event: follow-up by rating, the post-event review and cost per meeting (17 Nov).
 
-Revision ID: 836
-Revises: 835
+Revision ID: 857
+Revises: 856
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "836"
-down_revision = "835"
+revision = "857"
+down_revision = "856"
 branch_labels = None
 depends_on = None
 

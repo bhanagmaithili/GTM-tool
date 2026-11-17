@@ -1,6 +1,6 @@
 """An event promotion item can open a linked Review and send piece (E46-3).
 
-Revision ID: 836
+Revision ID: 860
 Revises: 721
 Create Date: 2026-11-17
 
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "836"
-down_revision = "834"
+revision = "860"
+down_revision = "859"
 branch_labels = None
 depends_on = None
 

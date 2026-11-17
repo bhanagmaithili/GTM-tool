@@ -1,7 +1,7 @@
-"""What's new: Events: do-not-contact list (18 Nov).
+"""What's new: Events: LinkedIn step skip (18 Nov).
 
-Revision ID: 853
-Revises: 852
+Revision ID: 869
+Revises: 868
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,15 +14,15 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "853"
-down_revision = "852"
+revision = "869"
+down_revision = "868"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.84-evdnc"
-_NOTE = 'A do-not-contact list uploaded with an event import is now kept with the event. When you start a sequence from the event, people on it, or at a company on it, are left out and the reason is shown. Nothing is sent.'
+VERSION = "v5.86-evlipass"
+_NOTE = "In a Marketing sequence, a LinkedIn step whose 'only if' is not true for a person (for example 'has a LinkedIn profile') is skipped for them and the sequence carries on with the next step. Sales and Partnerships sequences are not changed. Nothing is sent."
 _NOTES = {"marketing": _NOTE, "admin": _NOTE}
-_SIMULATIONS = {"events-dnc-list": ["marketing", "admin"]}
+_SIMULATIONS = {"events-linkedin-skip": ["marketing", "admin"]}
 
 
 def upgrade() -> None:
@@ -35,7 +35,7 @@ def upgrade() -> None:
             "id": uuid.uuid4(),
             "version": VERSION,
             "at": datetime(2026, 11, 18),
-            "title": 'Events: do-not-contact list',
+            "title": 'Events: LinkedIn step skip',
             "notes": json.dumps(_NOTES),
             "ids": json.dumps(list(_SIMULATIONS)),
             "personas": json.dumps(_SIMULATIONS),

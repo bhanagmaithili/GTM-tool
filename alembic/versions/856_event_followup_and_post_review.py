@@ -1,7 +1,7 @@
 """Event follow-up sequences by rating (E49-2) and the post-event review with its decision (E49-1).
 
-Revision ID: 835
-Revises: 834
+Revision ID: 856
+Revises: 855
 Create Date: 2026-11-17
 
 Two new tables. The number is a placeholder until Build renumbers it onto its train.
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "835"
-down_revision = "834"
+revision = "856"
+down_revision = "855"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """The event's own do-not-contact list: table event_dnc (E47-2).
 
-Revision ID: 852
-Revises: 851
+Revision ID: 866
+Revises: 865
 Create Date: 2026-11-18
 
 The number is a placeholder until Build renumbers it onto its train.
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "852"
-down_revision = "851"
+revision = "866"
+down_revision = "865"
 branch_labels = None
 depends_on = None
 

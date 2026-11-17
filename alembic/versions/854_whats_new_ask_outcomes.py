@@ -1,7 +1,7 @@
 """What's new: review ask outcomes by month and by client, with a CSV (D40-4).
 
-Revision ID: 904
-Revises: 834
+Revision ID: 854
+Revises: 853
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number and the parent are placeholders until Build renumbers and chains it.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "904"
-down_revision = "834"
+revision = "854"
+down_revision = "853"
 branch_labels = None
 depends_on = None
 
