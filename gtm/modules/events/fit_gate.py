@@ -33,9 +33,11 @@ async def fit_summary_exists(session: AsyncSession, event_id: uuid.UUID) -> bool
 
 async def missing_for_qualified(session: AsyncSession, event_id: uuid.UUID) -> list[str]:
     """What stops the move to Qualified, in plain words (empty when nothing does)."""
-    missing = []
+    missing: list[str] = []
+    if not await approvals.fit_check_on(session):
+        return missing  # the fit check is off (day one): an event moves to Qualified as it always did
     if not await fit_summary_exists(session, event_id):
         missing.append("a fit summary")
     if not await approvals.recorded_go(session, event_id):
-        missing.append("Rakesh's recorded decision (Go or Go small)")
+        missing.append("the CEO's recorded decision (Go or Go small)")
     return missing

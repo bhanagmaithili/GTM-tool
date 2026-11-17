@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from gtm.modules.events import approvals
 from gtm.modules.events.accounts_models import EventFitRecord
+from gtm.modules.sourcing.models import StudioJobSlotRecord
 from gtm.platform.auth import Actor, capabilities_for
 from gtm.platform.identity import UserRecord
 from tests.gtm.factories import make_user
@@ -32,8 +33,9 @@ async def ceo_actor(session) -> Actor:
 
 async def grant_fit(session, event) -> None:
     """A fit summary for the event (the earlier event_fit row counts as one until the research table exists)."""
-    session.add(EventFitRecord(id=uuid.uuid4(), event_id=event.id, workspace=event.workspace, summary={}, accounts=[]))
-    await session.flush()
+    if await session.scalar(select(EventFitRecord.id).where(EventFitRecord.event_id == event.id).limit(1)) is None:
+        session.add(EventFitRecord(id=uuid.uuid4(), event_id=event.id, workspace=event.workspace, summary={}, accounts=[]))
+        await session.flush()
 
 
 async def grant_go(session, event, now: datetime = NOW, *, fit: bool = True):
@@ -54,3 +56,13 @@ async def grant_go(session, event, now: datetime = NOW, *, fit: bool = True):
     )
     await approvals.decide(session, row.id, ceo, decision="go", reason="Fits the ICP", now=now)
     return row
+
+
+async def fit_check_on(session) -> None:
+    """Switch the event fit check ON (the events.fit_research slot enabled with an agent): only then does the Qualified gate apply and the CEO alone decide a qualification."""
+    slot = await session.get(StudioJobSlotRecord, "events.fit_research")
+    if slot is None:
+        slot = StudioJobSlotRecord(key="events.fit_research", enabled=False)
+        session.add(slot)
+    slot.enabled, slot.studio_id = True, "agent-fit"
+    await session.flush()

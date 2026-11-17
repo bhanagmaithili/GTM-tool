@@ -6,7 +6,7 @@ import uuid
 
 from fastapi import APIRouter, Header, HTTPException, status
 
-from gtm.modules.events import fit_research, service
+from gtm.modules.events import accounts_service, fit_research
 from gtm.modules.events.accounts_schemas import SlotRunStarted
 from gtm.modules.events.fit_research_schemas import FitResearch, SuggestedEvent, SuggestedEventResult
 from gtm.modules.sourcing import connection
@@ -34,7 +34,7 @@ async def intake_suggested_event(
 @router.get("/{event_id}/fit-research", response_model=FitResearch)
 async def get_event_fit_research(event_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> FitResearch:
     """The event's fit summary from the research agent, with the verdict, the gates, the evidence mix and the companies. Read only."""
-    return await fit_research.view(session, await service.event_of(session, event_id))
+    return await fit_research.view(session, await accounts_service.event_of(session, event_id))
 
 
 @router.post("/{event_id}/fit-check/run", response_model=SlotRunStarted, status_code=status.HTTP_202_ACCEPTED)
@@ -43,7 +43,7 @@ async def run_event_fit_check(event_id: uuid.UUID, session: DbSession, actor: Cu
     if not actor.can("manage_sourcing"):
         raise Forbidden("Starting a Studio run isn't part of your role.")
     run = await fit_research.queue(
-        session, await service.event_of(session, event_id), utc_now_naive(), started_by=actor.user_id
+        session, await accounts_service.event_of(session, event_id), utc_now_naive(), started_by=actor.user_id
     )
     await session.commit()
     return SlotRunStarted(run_id=run.id)

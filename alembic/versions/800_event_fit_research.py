@@ -1,7 +1,7 @@
 """The event fit check (F2/F3): the events.fit_research Studio slot (OFF, no agent ID) and the event_fit_research table.
 
 Revision ID: 800
-Revises: 736
+Revises: 742
 Create Date: 2026-11-17
 
 The number is a placeholder until Build renumbers it onto its train. Nothing runs: the slot is disabled with no ID.
@@ -12,7 +12,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "800"
-down_revision = "736"
+down_revision = "742"
 branch_labels = None
 depends_on = None
 SLOT = "events.fit_research"

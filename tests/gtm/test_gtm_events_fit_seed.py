@@ -30,7 +30,7 @@ ROWS = [
 async def with_research(session, event, rows=ROWS):
     await session.execute(text("CREATE TABLE IF NOT EXISTS event_fit_research (event_id uuid, companies jsonb)"))
     await session.execute(
-        text("INSERT INTO event_fit_research (event_id, companies) VALUES (:e, CAST(:c AS jsonb))"),
+        text("INSERT INTO event_fit_research (id, event_id, companies) VALUES (gen_random_uuid(), :e, CAST(:c AS jsonb))"),
         {"e": event.id, "c": json.dumps(rows)},
     )
 
@@ -75,10 +75,10 @@ async def test_a_domain_match_ties_the_row_to_the_account_and_events_already_pas
     admin = await make_user(db_session, role="admin")
     from tests.gtm.factories import make_account
 
-    account = await make_account(db_session, name="Acme Inc", domain="acme.example")
+    account = await make_account(db_session, name="Acme Inc", domain="acmeco.com")  # a real-looking domain: .example is a placeholder TLD and never matches
     event = await new_event(db_session, admin)
     await grant_go(db_session, event)
-    await with_research(db_session, event, ROWS[:1])
+    await with_research(db_session, event, [{**ROWS[0], "domain": "www.acmeco.com"}])
     await stages.move(db_session, event, "Qualified", admin, NOW)
     row = (await db_session.scalars(select(EventAccountRecord).where(EventAccountRecord.event_id == event.id))).one()
     assert (row.account_id, row.match_kind) == (account, "domain")

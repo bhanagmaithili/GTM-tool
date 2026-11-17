@@ -365,8 +365,15 @@ async def test_the_routes_need_a_service_token_or_sourcing_and_return_409_while_
     head = bearer(token_for(admin, role="admin"))
     event_id = made.json()["event_id"]
     read = await api.get(f"{V1}/{event_id}/fit-research", headers=head)
-    assert read.status_code == 200 and read.json()["exists"] is True and read.json()["verdict"] == "go_small"
+    assert read.status_code == 200 and read.json()["exists"] is True and read.json()["verdict"] == "skip"  # 7 ICP accounts is under the Go small threshold (8)
+    assert read.json()["research_verdict"] == "go_small"  # what the research agent said is kept apart
     assert (await api.post(f"{V1}/{event_id}/fit-check/run", headers=head)).status_code == 409  # the slot is off
+    slot = await db_session.get(StudioJobSlotRecord, fit_research.SLOT)
+    slot.enabled, slot.studio_id = True, "agent-fit"  # the slot ON path: the route finds the event and queues a run
+    await db_session.commit()
+    started = await api.post(f"{V1}/{event_id}/fit-check/run", headers=head)
+    assert started.status_code == 202, started.text
+    assert (await api.post(f"{V1}/{event_id}/fit-check/run", headers=head)).status_code == 409  # one at a time
     assert (
         await api.post(f"{V1}/{event_id}/fit-check/run", headers=bearer(token_for(ae, role="ae")))
     ).status_code == 403

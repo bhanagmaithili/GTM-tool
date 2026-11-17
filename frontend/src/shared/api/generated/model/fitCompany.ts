@@ -51,7 +51,7 @@ export interface FitCompany {
   edition?: FitCompanyEdition;
   /** named_person, designation, company_only or audience_profile_only. */
   evidence?: FitCompanyEvidence;
-  /** M1, M2, not_fit, vendor, competitor_adjacent, partner_led or unknown. */
+  /** M1, M2, not_fit, vendor, competitor, competitor_adjacent, partner_led or unknown. */
   icp_verdict?: FitCompanyIcpVerdict;
   /** Joined by the CRM from its own data. */
   in_crm?: FitCompanyInCrm;

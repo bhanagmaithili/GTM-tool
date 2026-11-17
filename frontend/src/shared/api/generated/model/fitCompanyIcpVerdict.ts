@@ -6,6 +6,6 @@
  */
 
 /**
- * M1, M2, not_fit, vendor, competitor_adjacent, partner_led or unknown.
+ * M1, M2, not_fit, vendor, competitor, competitor_adjacent, partner_led or unknown.
  */
 export type FitCompanyIcpVerdict = string | null;

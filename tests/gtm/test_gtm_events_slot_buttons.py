@@ -26,11 +26,11 @@ async def switch_on(session, key: str) -> None:
     await session.flush()
 
 
-async def test_slot_status_lists_the_eight_slots_off_with_the_reason_and_writes_nothing(api, db_session):
+async def test_slot_status_lists_the_nine_slots_off_with_the_reason_and_writes_nothing(api, db_session):
     admin = await make_user(db_session, role="admin")
     headers = bearer(token_for(admin, role="admin"))
     rows = (await api.get(f"{V2}/slot-status", headers=headers)).json()
-    assert [r["slot"] for r in rows] == ["events.checklist", "events.brief_pack", "events.debrief", "events.fit_score", "events.goodies_qty", "events.not_attending_rank", "events.pass_suggestions", "events.review"]
+    assert [r["slot"] for r in rows] == ["events.checklist", "events.brief_pack", "events.debrief", "events.fit_score", "events.goodies_qty", "events.not_attending_rank", "events.pass_suggestions", "events.review", "events.fit_research"]
     assert all(r["ready"] is False and r["reason"] == "Agent not set up" for r in rows)
     await switch_on(db_session, "events.fit_score")
     on = {r.slot: r for r in await slot_status.statuses(db_session)}

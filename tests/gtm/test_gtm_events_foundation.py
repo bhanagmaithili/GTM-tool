@@ -17,7 +17,6 @@ from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, Unprocessable
 from gtm.platform.identity import capabilities_for
 from tests.gtm.factories import bearer, make_user, token_for
-from tests.gtm.events_go import grant_go
 
 NOW = datetime(2026, 11, 15, 12, 0)
 # A fixture shaped like a real trade show (test data only; nothing of it lives in code or migrations).
@@ -49,7 +48,6 @@ async def test_a_new_event_starts_proposed_with_the_new_fields_and_old_rows_keep
 async def test_stages_move_one_at_a_time_forward_and_back_only_with_a_reason_and_are_logged(db_session):
     admin = await make_user(db_session, role="admin")
     event = await new_event(db_session, admin)
-    await grant_go(db_session, event)
     with pytest.raises(Unprocessable, match="one stage at a time"):
         await stages.move(db_session, event, "Quoted", admin, NOW)
     await stages.move(db_session, event, "Qualified", admin, NOW)
@@ -64,7 +62,6 @@ async def test_confirmed_needs_a_recorded_finance_approval_and_an_attached_agree
     admin_id = await make_user(db_session, role="admin")
     admin = await actor_of(db_session, admin_id)
     event = await new_event(db_session, admin_id)
-    await grant_go(db_session, event)
     for status in ("Qualified", "Quoted", "Approved"):
         await stages.move(db_session, event, status, admin_id, NOW)
     with pytest.raises(Unprocessable, match="finance approval and the agreement attached"):
@@ -166,7 +163,6 @@ async def test_the_default_checklist_holds_the_contract_questions_as_required_it
 async def test_a_stage_cannot_close_while_a_required_item_is_open_and_the_error_lists_them(db_session):
     admin = await make_user(db_session, role="admin")
     event = await new_event(db_session, admin)
-    await grant_go(db_session, event)
     await checklist.generate(db_session, event, NOW)
     with pytest.raises(Unprocessable, match="Proposed can't close while required checklist items are open: Record the expected cost"):
         await stages.move(db_session, event, "Qualified", admin, NOW)
@@ -215,7 +211,6 @@ async def test_confirming_runs_the_registered_hook_and_a_failing_hook_never_bloc
     admin_id = await make_user(db_session, role="admin")
     admin = await actor_of(db_session, admin_id)
     event = await new_event(db_session, admin_id)
-    await grant_go(db_session, event)
     for status in ("Qualified", "Quoted", "Approved"):
         await stages.move(db_session, event, status, admin_id, NOW)
     await approved_finance(db_session, event, admin)
@@ -333,7 +328,6 @@ async def test_the_event_page_reads_and_moves_through_the_api(api, db_session):
     admin_id = await make_user(db_session, role="admin")
     headers = bearer(token_for(admin_id, role="admin"))
     event = await new_event(db_session, admin_id)
-    await grant_go(db_session, event)
     detail = (await api.get(f"/api/v2/events/{event.id}/detail", headers=headers)).json()
     assert detail["stages"] == list(v.STATUSES) and detail["next_status"] == "Qualified" and detail["can_edit"] is True
     assert [t["key"] for t in detail["tabs"]] == ["accounts", "logistics", "leads", "results"] and detail["fit_summary"] is None
