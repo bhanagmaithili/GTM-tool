@@ -1,0 +1,32 @@
+{
+  "id": "marketing-suggest-my-theme",
+  "title": "Suggest for my theme",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-8"
+  ],
+  "release": "v5.62-mkttheme",
+  "version": "v5.62-mkttheme",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/backlog"
+  ],
+  "summary": "On Backlog, the Pillar pages tab has a Suggest for my theme box. Type your theme and the Marketing agent suggests ideas that serve it, with evidence links. They arrive as Suggested for you to accept, edit or reject.",
+  "learned": [
+    "That you can ask the Marketing agent for ideas on your own theme",
+    "That the ideas arrive as Suggested and nothing is accepted for you"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/backlog",
+      "text": "Open the Pillar pages tab. Type your theme in Suggest for my theme and press Suggest for this theme. The ideas arrive as Suggested with their evidence links; you accept, edit or reject each one. It works once the Marketing agent is switched on.",
+      "action": "next"
+    }
+  ]
+}

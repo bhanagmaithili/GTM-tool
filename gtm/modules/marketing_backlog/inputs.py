@@ -103,8 +103,9 @@ async def has_search_data(session: AsyncSession) -> bool:
     except Exception:  # noqa: BLE001
         return False
 
+
 async def approved_facts(session: AsyncSession, limit: int = MAX_FACTS) -> list[dict[str, Any]]:
-    """Approved, unexpired facts, newest first, as ``{id, display_name, wording}``. An anonymised fact shows the stand-in name and its wording is scrubbed of the customer's name."""
+    """Approved, unexpired facts, newest first, in Studio's shape ``{id, client, statement, anonymised}``. An anonymised fact shows the stand-in name and its statement is scrubbed of the customer's name."""
     rows = [f for f in (await session.scalars(select(Fact).where(Fact.status == "approved").order_by(Fact.updated_at.desc(), Fact.id).limit(limit * 2))).all() if fact_rules.usable(f)][:limit]
     ids = {f.account_id for f in rows if f.account_id}
     accounts = {r.id: r.name for r in (await session.execute(select(companies.c.id, companies.c.name).where(companies.c.id.in_(ids)))).all()} if ids else {}
@@ -113,10 +114,44 @@ async def approved_facts(session: AsyncSession, limit: int = MAX_FACTS) -> list[
         shown = accounts.get(f.account_id) or f.customer_name or anonymise.GENERIC
         text = f.claim + (f" ({f.value})" if f.value else "")
         if f.named:
-            out.append({"id": str(f.id), "display_name": shown, "wording": text})
+            out.append({"id": str(f.id), "client": shown, "statement": text, "anonymised": False})
         else:
-            out.append({"id": str(f.id), "display_name": anonymise.GENERIC, "wording": anonymise.scrub(text, anonymise.names_for(accounts.get(f.account_id), f.customer_name)) or ""})
+            out.append({"id": str(f.id), "client": anonymise.GENERIC, "statement": anonymise.scrub(text, anonymise.names_for(accounts.get(f.account_id), f.customer_name)) or "", "anonymised": True})
     return out
+
+
+async def hidden_names(session: AsyncSession) -> list[str]:
+    """Every way of writing the name of a customer whose fact is anonymised (account name and customer name), so nothing sent to Studio can show one."""
+    rows = (await session.scalars(select(Fact).where(Fact.named.is_(False)))).all()
+    ids = {f.account_id for f in rows if f.account_id}
+    accounts = {r.id: r.name for r in (await session.execute(select(companies.c.id, companies.c.name).where(companies.c.id.in_(ids)))).all()} if ids else {}
+    return list(dict.fromkeys(n for f in rows for n in anonymise.names_for(accounts.get(f.account_id), f.customer_name)))
+
+
+MAX_TITLES = 120
+GAP_MIN_IMPRESSIONS, GAP_MIN_POSITION = 50, 5.0  # a page people see but that sits below the first five results
+
+
+async def published_titles(session: AsyncSession, rows: list[dict[str, Any]] | None = None) -> list[str]:
+    """The titles already live, as plain strings so the agent does not repeat them: posted pieces plus the titles of pages that have search data. Newest first, at most 120."""
+    from gtm.modules.content.models import ContentPieceRecord as Piece
+
+    titles = list((await session.scalars(select(Piece.title).where(Piece.status == "posted").order_by(Piece.updated_at.desc()).limit(MAX_TITLES))).all())
+    titles += [str(r["title"]) for r in rows or [] if r.get("title")]
+    return list(dict.fromkeys(t.strip() for t in titles if t and t.strip()))[:MAX_TITLES]
+
+
+def search_gaps(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Pages with many impressions but a low position, as Studio's ``{query, impressions, position, url}``. ``query`` is the page title (the CRM has page rows, not search terms)."""
+    out = []
+    for r in rows:
+        try:
+            shown, position = float(r.get("impressions") or 0), float(r.get("position") or 0)
+        except (TypeError, ValueError):
+            continue
+        if shown >= GAP_MIN_IMPRESSIONS and position > GAP_MIN_POSITION:
+            out.append({"query": str(r.get("title") or r.get("url") or "")[:200], "impressions": int(shown), "position": round(position, 1), "url": r.get("url")})
+    return sorted(out, key=lambda g: -g["impressions"])[:20]
 
 
 async def claim_competitors(session: AsyncSession) -> list[str]:

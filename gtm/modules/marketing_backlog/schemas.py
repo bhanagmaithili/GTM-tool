@@ -119,6 +119,13 @@ class SuggestStatus(BaseModel):
     message: str | None = Field(None, description="Why not, in plain words.")
 
 
+class BacklogSuggestAsk(BaseModel):
+    """'Suggest for my theme': an optional body on the suggest call. No body asks for 4 ideas on no theme."""
+
+    theme: str | None = Field(None, max_length=300, description="Your own theme: every idea the agent returns must serve it.")
+    count: int | None = Field(None, ge=3, le=5, description="How many ideas to ask for, 3 to 5 (default 4).")
+
+
 class SuggestStarted(BaseModel):
     queued: bool
     message: str
