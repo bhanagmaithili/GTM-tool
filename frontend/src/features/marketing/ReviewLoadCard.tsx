@@ -13,11 +13,10 @@ const MINUTE = 60_000;
 /** A channel's rows open the sequences on that channel (the Sequences page filters on ?channel=). */
 const sequencesLink = (row: ReviewLoadRow) => (row.channel ? `/marketing/sequences?channel=${encodeURIComponent(row.channel)}` : "/marketing/sequences");
 
-/** Read-only: pieces due for review this week by channel (expected runs from the channel's target), the ones already in review and the ones waiting for the signed-in person. Hidden when the data can't be loaded (not a marketing role). */
+/** Read-only: pieces due for review this week by channel (expected runs from the channel's target), the ones already in review and the ones waiting for the signed-in person. Always shown: an empty week says so, a failed load shows one plain line. */
 export function ReviewLoadCard() {
   const [offset, setOffset] = useState(0);
   const { data, isLoading, error } = useGetReviewLoad({ week: weekDay(offset) }, { query: { staleTime: MINUTE } });
-  if (error) return null;
   const rows = data?.rows ?? [];
   return (
     <Card>
@@ -33,7 +32,9 @@ export function ReviewLoadCard() {
           <ChevronRight />
         </Button>
       </div>
-      {isLoading ? (
+      {error ? (
+        <p className="px-4 py-3 text-sm text-fg-muted">Review load could not be loaded.</p>
+      ) : isLoading ? (
         <Skeleton className="m-4 h-16" />
       ) : rows.length ? (
         <table className="w-full text-sm">
@@ -63,7 +64,7 @@ export function ReviewLoadCard() {
           </tbody>
         </table>
       ) : (
-        <p className="px-4 py-3 text-sm text-fg-muted">No pieces due for review this week.</p>
+        <p className="px-4 py-3 text-sm text-fg-muted">Nothing expected or waiting this week.</p>
       )}
       <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Due this week comes from each channel's Target output, or the sequence's own rhythm when there is none. In review counts today's pieces, whatever the week.</p>
     </Card>

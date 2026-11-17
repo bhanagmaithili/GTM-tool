@@ -25,7 +25,7 @@
     {
       "id": "s1",
       "route": "/marketing/my-day",
-      "text": "On My day, the Review load card lists each channel with the pieces due this week (from its Target output), the pieces already in review and the ones waiting for you. Use the arrows to look at the week before or after, and open a channel to see its sequences. It only counts; nothing is sent or posted.",
+      "text": "On My day, the Review load card lists each channel with the pieces due this week (from its Target output), the pieces already in review and the ones waiting for you. Use the arrows to look at the week before or after, and open a channel to see its sequences. The card is always there: in a quiet week it says nothing is expected or waiting. It only counts; nothing is sent or posted.",
       "action": "next"
     }
   ]

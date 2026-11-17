@@ -31,14 +31,15 @@ describe("ReviewLoadCard", () => {
     state.rows = [];
     state.weeks = [];
     show();
-    expect(screen.getByText("No pieces due for review this week.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing expected or waiting this week.")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Next week"));
     expect(state.weeks[state.weeks.length - 1]).toBe(weekDay(1));
   });
 
-  it("renders nothing when the data can't be loaded", () => {
+  it("shows a plain error line (and keeps the card) when the data can't be loaded", () => {
     state.error = true;
-    const { container } = show();
-    expect(container).toBeEmptyDOMElement();
+    show();
+    expect(screen.getByText("Review load could not be loaded.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Next week")).toBeInTheDocument();
   });
 });
