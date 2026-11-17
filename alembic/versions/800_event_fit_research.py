@@ -1,6 +1,6 @@
 """The event fit check (F2/F3): the events.fit_research Studio slot (OFF, no agent ID) and the event_fit_research table.
 
-Revision ID: 790
+Revision ID: 800
 Revises: 736
 Create Date: 2026-11-17
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "790"
+revision = "800"
 down_revision = "736"
 branch_labels = None
 depends_on = None

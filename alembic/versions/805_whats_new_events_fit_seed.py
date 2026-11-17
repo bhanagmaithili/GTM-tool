@@ -1,7 +1,7 @@
 """What's new: researched companies seed the event's account list on Qualified (17 Nov).
 
-Revision ID: 781
-Revises: 780
+Revision ID: 805
+Revises: 804
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "781"
-down_revision = "780"
+revision = "805"
+down_revision = "804"
 branch_labels = None
 depends_on = None
 
