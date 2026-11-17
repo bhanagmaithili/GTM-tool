@@ -47,6 +47,7 @@ import type {
   ContentStepIn,
   ContentTemplateCreate,
   ContentTemplateItem,
+  FromFinding,
   GetReviewLoadParams,
   HTTPValidationError,
   LinkView,
@@ -433,6 +434,78 @@ export function useGetContentPieceCounts<TData = Awaited<ReturnType<typeof getCo
 
 
 /**
+ * The draft Website fix for an audit finding. Asking again for the same open finding returns the same piece; a finding that is fixed or dismissed makes nothing.
+ * @summary Make Site Fix From Finding
+ */
+export const getMakeSiteFixFromFindingUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/from-finding`
+}
+
+export const makeSiteFixFromFinding = async (fromFinding: FromFinding, options?: RequestInit): Promise<ContentPieceDetail> => {
+  
+  return apiFetch<ContentPieceDetail>(getMakeSiteFixFromFindingUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      fromFinding,)
+  }
+);}
+
+
+
+
+export const getMakeSiteFixFromFindingMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeSiteFixFromFinding>>, TError,{data: FromFinding}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof makeSiteFixFromFinding>>, TError,{data: FromFinding}, TContext> => {
+
+const mutationKey = ['makeSiteFixFromFinding'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof makeSiteFixFromFinding>>, {data: FromFinding}> = (props) => {
+          const {data} = props ?? {};
+
+          return  makeSiteFixFromFinding(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MakeSiteFixFromFindingMutationResult = NonNullable<Awaited<ReturnType<typeof makeSiteFixFromFinding>>>
+    export type MakeSiteFixFromFindingMutationBody = FromFinding
+    export type MakeSiteFixFromFindingMutationError = HTTPValidationError
+
+    /**
+ * @summary Make Site Fix From Finding
+ */
+export const useMakeSiteFixFromFinding = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeSiteFixFromFinding>>, TError,{data: FromFinding}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof makeSiteFixFromFinding>>,
+        TError,
+        {data: FromFinding},
+        TContext
+      > => {
+
+      const mutationOptions = getMakeSiteFixFromFindingMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * What the link is for: the piece's text, who asked and which step. Reading it does not use the link up.
  * @summary View Content Piece By Link
  */

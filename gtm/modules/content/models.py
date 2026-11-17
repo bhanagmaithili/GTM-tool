@@ -59,6 +59,7 @@ class ContentPieceRecord(Base):
     check_issues: Mapped[list | None] = mapped_column(JSONB)  # what it found: [{rule, excerpt, severity}]
     check_at: Mapped[datetime | None] = mapped_column(DateTime)  # when its answer came in
     check_raw: Mapped[dict | None] = mapped_column(JSONB)  # its answer as sent, cut to a small size (gtm.modules.content_sequences.checker)
+    finding_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # a Website fix made from an audit finding (mp_finding.id): one open piece per finding (gtm.modules.content.site_fix)
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

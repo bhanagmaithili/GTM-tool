@@ -99,6 +99,7 @@ from gtm.modules.watchtower.api import router as watchtower_router
 from gtm.modules.tasks.api import router as tasks_router
 from gtm.modules.tasks.approvals import router as marketing_approvals_router
 from gtm.modules.content.api import router as content_router
+from gtm.modules.content.site_fix_api import router as content_site_fix_router
 from gtm.modules.content_sequences.api import router as content_sequences_router
 from gtm.modules.content_sequence_templates.api import router as content_sequence_templates_router
 from gtm.modules.advocacy.api import router as advocacy_router
@@ -160,6 +161,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     re_enrich_router,
     sequences_router,
     marketing_approvals_router,
+    content_site_fix_router,  # before content_router: /content-pieces/from-finding must not be read as /{piece_id}
     content_router,
     content_sequences_router,
     content_sequence_templates_router,

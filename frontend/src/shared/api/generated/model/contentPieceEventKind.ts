@@ -25,4 +25,5 @@ export const ContentPieceEventKind = {
   stage_approved: 'stage_approved',
   tracked_link: 'tracked_link',
   asset_matched: 'asset_matched',
+  resolved_by_audit: 'resolved_by_audit',
 } as const;
