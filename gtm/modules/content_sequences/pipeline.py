@@ -8,14 +8,16 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import String, column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.advocacy import permissions as permission_rules
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
 from gtm.modules.client_facts import anonymise
+from gtm.modules.client_facts import brief as brief_facts
 from gtm.modules.client_facts import service as fact_rules
+from gtm.modules.competitor_claims import brief as claim_brief
 from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content_sequences import studio_shapes as shapes
 from gtm.modules.marketing.tables import companies
 
 PARTS = ("brief", "draft", "check", "package")
@@ -28,45 +30,64 @@ PARTNER_PERSONA = "SI practice, delivery or alliance leader (default)"  # Studio
 BRIEF_KEYS = ("request_id", "channel", "motion", "persona", "tier", "due_hint", "requested_by", "notes")  # what the Marketing Brief agent refuses to start without
 
 
-async def anonymous_names(session: AsyncSession, piece: Piece | None) -> list[str]:
-    """The ways the piece's account is written, when everything Studio would be told about it is anonymised (it has facts in play and none is named). Empty otherwise: a named fact names the customer on purpose."""
+async def anonymous_names(session: AsyncSession, piece: Piece | None) -> dict[str, str]:
+    """The ways the piece's account is written (lower case), each with what replaces it, when everything Studio would be told about the account is anonymised (it has facts in play and none is named).
+    What replaces it is the facts' own anonymised name when they all share one, else "a customer". Empty otherwise: a named fact names the customer on purpose."""
     if piece is None or piece.account_id is None:
-        return []
+        return {}
     facts = await fact_rules.for_studio(session, piece.account_id, True)
     if not facts or any(f.named for f in facts):
-        return []
-    return anonymise.names_for(await session.scalar(select(companies.c.name).where(companies.c.id == piece.account_id)))
+        return {}
+    stands_in = {f.customer for f in facts}
+    said = stands_in.pop() if len(stands_in) == 1 else anonymise.GENERIC
+    return {name.lower(): said for name in anonymise.names_for(await session.scalar(select(companies.c.name).where(companies.c.id == piece.account_id)))}
 
 
-async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None) -> dict[str, Any]:
-    """The flattened input the pipeline's Start step reads (crm_run_id is added by the sender, on every call). Only approved facts and permissions that are still in force go in.
+async def hidden_names(session: AsyncSession, piece: Piece | None, words: str) -> dict[str, str]:
+    """Every customer name that must not leave, each with what replaces it: the piece account's when all its facts are anonymised, and the name of any customer whose facts the run picked (by the words it says) when all of them are anonymised."""
+    chosen = await brief_facts.for_brief(session, piece.account_id if piece is not None else None, words)
+    return {**chosen.hidden, **await anonymous_names(session, piece)}
 
-    The brief agent's eight required inputs are always present, inside ``request`` and at the top level, always as text. ``motion`` is the SALES motion (M1 to M5) when the CRM knows it, else
+
+async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None, motion_text: str | None = None) -> dict[str, Any]:
+    """The flattened input the pipeline's Start step reads (crm_run_id is added by the sender, on every call). Only approved facts and permissions that are still in force go in. ``approved_facts`` are the piece account's facts, else the customer's the theme, notes or title name, else all usable ones (at most 40, newest first; ``approved_facts_note`` says when no customer matched).
+
+    The brief agent's eight required inputs are always present, inside ``request`` and at the top level, always as text. ``motion`` is the SALES motion (M1 to M5) when the CRM knows it, else the sequence's own words (a marketing motion letter and audience, also kept in ``notes``), else
     "unknown" (the agent then flags it in its open questions instead of guessing); the Marketing program goes in ``notes``. ``persona`` is the CRM's when it has one, else Studio's default (the
-    partner default for M3 and M5). ``tier`` is the account's ABM tier, else "unknown". ``source_library`` is always empty today: the CRM has no source library to send yet."""
+    partner default for M3 and M5). ``tier`` is the ABM tier of the piece's account, else of the one customer the facts are about, else "unknown". ``source_library`` carries the approved facts sent
+    and the client permissions in force (granted, not expired) for the customers they are about. The three lists have exactly Studio's shapes (see ``studio_shapes``): approved_facts [{fact_id, text, source_id}], client_permissions [{client, name_ok, quote_ok, numbers_ok, logo_ok, notes}], source_library [{source_id, title, type, summary, url}].
+    ``claims_audit_inputs`` {facts: [{fact_id, expires_on, approved_wording, display_name}], permissions: [{client, display_name, named}]} is a separate additive key for the claims-audit call; nothing in it names an anonymised customer."""
     accounts: list[dict[str, Any]] = []
-    facts: list[dict[str, Any]] = []
-    permissions: list[dict[str, Any]] = []
-    tier = ""
-    if piece is not None and piece.account_id is not None:
-        name = await session.scalar(select(companies.c.name).where(companies.c.id == piece.account_id))
-        accounts = [{"id": str(piece.account_id), "name": name}]
-        tier_column = companies.c.get("abm_tier")
-        tier = str(await session.scalar(select(tier_column).where(companies.c.id == piece.account_id)) or "") if tier_column is not None else ""
-        facts = [f.model_dump(mode="json") for f in await fact_rules.for_studio(session, piece.account_id, True)]
-        found = (await session.scalars(select(Permission).where(Permission.account_id == piece.account_id))).all()
-        permissions = [{"kind": p.kind, "status": permission_rules.effective(p), "scope": p.scope, "expires_on": p.expires_on.isoformat() if p.expires_on else None} for p in found]
+    own = piece.account_id if piece is not None else None
+    words = " ".join(part for part in (theme, notes, piece.title if piece is not None else None) if part)
+    chosen = await brief_facts.for_brief(session, own, words)
+    claims = await claim_brief.for_brief(session, words, piece.claim_ids if piece is not None else ())
+    names = {**chosen.hidden, **await anonymous_names(session, piece)}  # every customer name that must not leave, each with what replaces it
+    named = dict(chosen.accounts)
+    if own is not None:
+        named[own] = await session.scalar(select(companies.c.name).where(companies.c.id == own)) or ""
+        accounts = [{"id": str(own), "name": named[own]}]
+    on_tier = own or (next(iter(chosen.accounts)) if len(chosen.accounts) == 1 else None)  # the piece's account, else the one customer the facts are about
+    tier = str(await session.scalar(select(column("abm_tier", String)).select_from(companies).where(companies.c.id == on_tier)) or "") if on_tier is not None else ""  # the account's ABM tier (the marketing companies table does not list that column, so it is named here)
+    found = (await session.scalars(select(Permission).where(Permission.account_id.in_(list(named))).order_by(Permission.updated_at.desc()))).all() if named else []
+    label = lambda account_id: next((names[v.lower()] for v in anonymise.names_for(named[account_id]) if v.lower() in names), named[account_id])  # noqa: E731  (what the customer is called in anything sent)
+    permissions = shapes.client_permissions(found, label, lambda account_id: label(account_id) != named[account_id], chosen.facts, lambda fact: chosen.owners.get(fact.id))  # exactly Studio's shape; a client with a fact sent has numbers_ok true; one with nothing in force and no fact is not listed
+    facts = shapes.approved_facts(chosen.facts)
+    library = shapes.source_library(chosen.facts, found, label)
+    stand_ins = {label(a) for a in named if label(a) != named[a]} | {f.customer for f in chosen.facts if not f.named}  # what stands in for an anonymised customer
+    audit = shapes.claims_audit_inputs(chosen.facts, permissions, stand_ins)  # a key of its own, used only by the claims-audit call
     motion = (sales_motion or "").strip().upper()
-    motion = motion if motion in SALES_MOTIONS else "unknown"
-    said = " ".join(part for part in (f"Marketing program: {program}." if program else "", (notes or "").strip()) if part)
+    typed = (motion_text or "").strip()
+    motion = motion if motion in SALES_MOTIONS else typed or "unknown"  # the sales motion when known, else the sequence's own words, else unknown
+    said = " ".join(part for part in (f"Marketing program: {program}." if program else "", f"Marketing motion: {typed}." if typed and motion == typed else "", (notes or "").strip()) if part)
     brief = {"request_id": request_id, "channel": channel or "", "motion": motion, "persona": (persona or "").strip() or (PARTNER_PERSONA if motion in ("M3", "M5") else PERSONA), "tier": tier or "unknown",
              "due_hint": due_hint, "requested_by": requested_by, "notes": said}
-    names = await anonymous_names(session, piece)
     if names:
-        accounts = [{"id": a["id"], "name": anonymise.GENERIC} for a in accounts]  # the id stays; the name never goes to Studio
+        accounts = [{"id": a["id"], "name": next((names[v.lower()] for v in anonymise.names_for(a["name"]) if v.lower() in names), a["name"])} for a in accounts]  # the id stays; an anonymised customer's name never goes to Studio
     out = {
         "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
-        "accounts": accounts, "event": None, "source_library": [], "approved_facts": facts, "client_permissions": permissions, "registry_overlap": [], "brief_rework": None,
+        "accounts": accounts, "event": None, "source_library": library, "approved_facts": facts, "approved_facts_truncated": chosen.truncated, "approved_facts_note": chosen.note, "client_permissions": permissions, "claims_audit_inputs": audit, "registry_overlap": [], "brief_rework": None,
+        "competitor_claims": claims.claims, "competitor_claims_expired": claims.expired, "competitor_claims_truncated": claims.truncated, "competitor_claims_note": claims.note,
     }  # fmt: skip
     return anonymise.scrub_deep(out, names) if names else out  # the theme, notes, title, brief fields and permission scope are scrubbed too
 

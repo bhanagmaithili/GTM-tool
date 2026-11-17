@@ -13,7 +13,7 @@ import type { ClientFactDetail } from "@/shared/api/generated/model";
 import { formatDate, formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Input, Select, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
-import { kindLabel, STATUS } from "./facts";
+import { kindLabel, STATUS, webLink } from "./facts";
 
 /** One fact: where it stands, its source, approve or retire it, and every change with what it was. Nothing is deleted: retire it instead. */
 export function FactDetail({ id, onClose }: { id: string; onClose: () => void }) {
@@ -31,6 +31,7 @@ function Body({ fact }: { fact: ClientFactDetail }) {
   const approve = useApproveClientFact();
   const retire = useRetireClientFact();
   const [named, setNamed] = useState(fact.named);
+  const [standsIn, setStandsIn] = useState(fact.anonymised_name ?? "");
   const [claim, setClaim] = useState(fact.claim);
   const [value, setValue] = useState(fact.value ?? "");
   const [source, setSource] = useState(fact.source_url ?? "");
@@ -68,7 +69,10 @@ function Body({ fact }: { fact: ClientFactDetail }) {
             {fact.approved_at ? ` · ${formatDate(fact.approved_at)}` : ""}
           </span>
         ) : (
-          <span>{fact.approver ? `${fact.approver.name} approves it` : "Someone other than its author approves it"}</span>
+          <span>
+            {fact.approver ? `${fact.approver.name} approves it` : "Someone other than its author approves it"}
+            {fact.approval_step ? ` · ${fact.approval_step}` : ""}
+          </span>
         )}
       </div>
       <div className="grid gap-3">
@@ -78,6 +82,11 @@ function Body({ fact }: { fact: ClientFactDetail }) {
             <option value="anonymised">Anonymised: never named or sent</option>
           </Select>
         </Field>
+        {named ? null : (
+          <Field label="What stands in for the customer" hint="Sent instead of the name. Empty: &quot;a customer&quot;. It must not name them.">
+            <Input maxLength={200} value={standsIn} disabled={closed} onChange={(event) => setStandsIn(event.target.value)} placeholder="a UK payroll and HR software provider" />
+          </Field>
+        )}
         <Field label="The fact, in words">
           <Input value={claim} disabled={closed} onChange={(event) => setClaim(event.target.value)} />
         </Field>
@@ -93,10 +102,12 @@ function Body({ fact }: { fact: ClientFactDetail }) {
           <Input value={source} disabled={closed} onChange={(event) => setSource(event.target.value)} />
         </Field>
       </div>
-      {fact.source_url ? (
-        <a className="text-sm font-medium text-fg underline underline-offset-2" href={fact.source_url} target="_blank" rel="noreferrer">
+      {webLink(fact.source_url) ? (
+        <a className="text-sm font-medium text-fg underline underline-offset-2" href={webLink(fact.source_url) ?? undefined} target="_blank" rel="noreferrer">
           Open the source
         </a>
+      ) : fact.source_url ? (
+        <p className="text-sm text-danger">The source isn't a web link (it must start with http:// or https://): change it before this can be approved.</p>
       ) : null}
       <Field label="Notes">
         <Textarea rows={2} value={notes} disabled={closed} onChange={(event) => setNotes(event.target.value)} />
@@ -110,7 +121,7 @@ function Body({ fact }: { fact: ClientFactDetail }) {
             variant="primary"
             loading={change.isPending}
             onClick={() =>
-              void run(() => change.mutateAsync({ factId: fact.id, data: { named, claim: claim.trim(), value: value.trim() || null, source_url: source.trim() || null, expires_on: expires || null, notes: notes.trim() || null } }), "Saved")
+              void run(() => change.mutateAsync({ factId: fact.id, data: { named, anonymised_name: named ? "" : standsIn.trim(), claim: claim.trim(), value: value.trim() || null, source_url: source.trim() || null, expires_on: expires || null, notes: notes.trim() || null } }), "Saved")
             }
           >
             Save changes

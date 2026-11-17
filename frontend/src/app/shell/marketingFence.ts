@@ -12,7 +12,7 @@ export function marketingSalesMenu(groups: NavGroup[]): NavGroup[] {
 }
 
 // Pages open to them by path: the read-only views and the pages every workspace shares.
-const OPEN = ["/marketing", "/marketing-inbound", "/marketing-dashboard", "/data-room", "/pricing", "/accounts", "/account-sourcing", "/companies", "/prospects", "/contacts", "/events", "/training", "/settings", "/inbox", "/feedback", "/partners"];
+const OPEN = ["/marketing", "/marketing-inbound", "/marketing-dashboard", "/data-room", "/pricing", "/accounts", "/account-sourcing", "/companies", "/prospects", "/contacts", "/events", "/training", "/content-approval", "/settings", "/inbox", "/feedback", "/partners"];
 // The Sales pages that have a Marketing version, which is where they go instead.
 const MOVED: Record<string, string> = { "/my-day": "/marketing/my-day", "/tasks": "/marketing/tasks" };
 const under = (pathname: string, root: string) => pathname === root || pathname.startsWith(`${root}/`);

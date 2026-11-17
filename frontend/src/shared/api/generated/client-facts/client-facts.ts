@@ -523,7 +523,7 @@ export const useApplyFactsImport = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written.
+ * Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind, anonymised name): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written.
  * @summary Check Facts Import
  */
 export const getCheckFactsImportUrl = () => {

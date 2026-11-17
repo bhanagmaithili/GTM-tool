@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.client_facts import anonymise, service
 from gtm.modules.client_facts.models import ClientFactEventRecord as Event
 from gtm.modules.client_facts.models import ClientFactRecord as Fact
+from gtm.modules.client_facts.schemas import SOURCE_LINK
 from gtm.modules.marketing.tables import companies
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
@@ -32,11 +33,12 @@ HEADINGS = {
     "source": {"sourceurl", "source", "sourcelink", "url"},
     "value": {"value", "figure", "number"},
     "kind": {"kind", "type"},
+    "display": {"anonymisedname", "anonymizedname", "anonymiseddescription", "standsin", "displayname"},  # optional: what stands in for the customer when the row is anonymised
 }
 Action = Literal["create", "skip_exists", "skip_duplicate", "invalid"]
 
 
-class ImportRow(BaseModel):
+class FactImportRow(BaseModel):
     line: int = Field(description="The line in the file (the heading is line 1).")
     external_id: str | None
     customer: str
@@ -56,7 +58,7 @@ class ImportResult(BaseModel):
     skip_exists: int
     skip_duplicate: int
     invalid: int
-    rows: list[ImportRow]
+    rows: list[FactImportRow]
 
 
 def _key(text: str) -> str:
@@ -97,7 +99,7 @@ def _named(text: str) -> bool | None:
     return None
 
 
-async def plan(session: AsyncSession, data: bytes) -> tuple[list[ImportRow], list[dict]]:
+async def plan(session: AsyncSession, data: bytes) -> tuple[list[FactImportRow], list[dict]]:
     """Every row of the file with what would happen to it; the second list is the facts to create. Reads only."""
     rows = _read(data)
     existing = (await session.execute(select(Fact.external_id, Fact.claim, Fact.account_id, Fact.customer_name))).all()
@@ -110,7 +112,7 @@ async def plan(session: AsyncSession, data: bytes) -> tuple[list[ImportRow], lis
             found.setdefault(hit.name.lower(), []).append(hit)
     file_ids: set[str] = set()
     file_words: set[tuple[str, str]] = set()
-    out: list[ImportRow] = []
+    out: list[FactImportRow] = []
     to_create: list[dict] = []
     for line, row in rows:
         ext, customer, claim = row.get("id") or None, row.get("customer", ""), row.get("claim", "")
@@ -120,32 +122,33 @@ async def plan(session: AsyncSession, data: bytes) -> tuple[list[ImportRow], lis
         problem = (
             "No customer." if not customer else "No final wording." if not claim else f"The wording is {len(claim)} characters: the limit is 500." if len(claim) > 500
             else "Say named or anonymised." if base["named"] is None else f"More than one account is called “{customer}”: use the exact account name or ask for a typed name." if len(hits) > 1
-            else "The source must be a link (https://…)." if row.get("source") and not re.match(r"https?://", row["source"]) else "The figure is longer than 200 characters." if len(row.get("value", "")) > 200
+            else "The source must be a link that starts with http:// or https://." if row.get("source") and not SOURCE_LINK.match(row["source"].strip()) else "The figure is longer than 200 characters." if len(row.get("value", "")) > 200
+            else "The anonymised name still names the customer: describe them without the name." if base["named"] is False and anonymise.mentions(row.get("display", ""), anonymise.names_for(customer, *([hits[0].name] if hits else []))) else "The anonymised name is longer than 200 characters." if len(row.get("display", "")) > 200
             else f"“{row['kind']}” is not a kind (number, claim, quote, date, other)." if row.get("kind") and row["kind"].lower() not in KINDS else None
         )  # fmt: skip
         if problem or (ext and len(ext) > 60):
-            out.append(ImportRow(**base, resolved=resolved, action="invalid", reason=problem or "The ID is longer than 60 characters."))
+            out.append(FactImportRow(**base, resolved=resolved, action="invalid", reason=problem or "The ID is longer than 60 characters."))
             continue
         account = hits[0].id if len(hits) == 1 else None
         words = (" ".join(claim.lower().split()), str(account) if account else customer.lower())
         if (ext and ext in seen_ids) or words in seen_words:
-            out.append(ImportRow(**base, resolved=resolved, action="skip_exists", reason=f"Left as it is: a fact with the same {'ID' if ext and ext in seen_ids else 'wording for this customer'} is already recorded."))
+            out.append(FactImportRow(**base, resolved=resolved, action="skip_exists", reason=f"Left as it is: a fact with the same {'ID' if ext and ext in seen_ids else 'wording for this customer'} is already recorded."))
             continue
         if (ext and ext in file_ids) or words in file_words:
-            out.append(ImportRow(**base, resolved=resolved, action="skip_duplicate", reason="Left out: an earlier row in this file has the same ID or the same wording for this customer."))
+            out.append(FactImportRow(**base, resolved=resolved, action="skip_duplicate", reason="Left out: an earlier row in this file has the same ID or the same wording for this customer."))
             continue
         warning = None
         if base["named"] is False and anonymise.mentions(claim + " " + row.get("value", ""), anonymise.names_for(customer, *([hits[0].name] if hits else []))):
             warning = "Anonymised, but the wording still names the customer: rewrite it before it can be approved."
-        out.append(ImportRow(**base, resolved=resolved, action="create", warning=warning))
+        out.append(FactImportRow(**base, resolved=resolved, action="create", warning=warning))
         file_words.add(words)
         if ext:
             file_ids.add(ext)
-        to_create.append({"_words": words, "external_id": ext, "account_id": account, "customer_name": None if account else customer, "named": base["named"], "claim": claim, "value": row.get("value") or None, "source_url": row.get("source") or None, "kind": (row.get("kind") or "claim").lower()})
+        to_create.append({"_words": words, "external_id": ext, "account_id": account, "customer_name": None if account else customer, "named": base["named"], "anonymised_name": (row.get("display") or None) if base["named"] is False else None, "claim": claim, "value": row.get("value") or None, "source_url": (row.get("source") or "").strip() or None, "kind": (row.get("kind") or "claim").lower()})
     return out, to_create
 
 
-def result(rows: list[ImportRow], sha: str, applied: bool) -> ImportResult:
+def result(rows: list[FactImportRow], sha: str, applied: bool) -> ImportResult:
     count = lambda action: sum(1 for r in rows if r.action == action)  # noqa: E731
     return ImportResult(file_sha=sha, applied=applied, total=len(rows), create=count("create"), skip_exists=count("skip_exists"), skip_duplicate=count("skip_duplicate"), invalid=count("invalid"), rows=rows)
 

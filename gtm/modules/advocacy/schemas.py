@@ -14,14 +14,24 @@ Status = Literal["requested", "granted", "declined", "withdrawn"]
 EffectiveStatus = Literal["requested", "granted", "declined", "withdrawn", "expired"]
 
 
-class CustomerRef(BaseModel):
+class AdvocacyCustomerRef(BaseModel):
     id: uuid.UUID
     name: str
 
 
+class PendingChange(BaseModel):
+    """A change that widens use and waits for approval steps. Until it is approved the permission stays as it was."""
+
+    summary: str = Field(description="What would change, as 'field: was -> becomes'.")
+    proposed_by: PersonRef | None
+    proposed_at: datetime | None
+    approver: PersonRef | None = Field(description="Whose step it is.")
+    step: str | None = Field(description="'Step 2 of 3: Keeper check'.")
+
+
 class ClientPermission(BaseModel):
     id: uuid.UUID
-    account: CustomerRef
+    account: AdvocacyCustomerRef
     kind: Kind
     status: EffectiveStatus = Field(description="What it is today: a granted permission past its end date reads 'expired'.")
     recorded_status: Status
@@ -35,6 +45,7 @@ class ClientPermission(BaseModel):
     created_by: PersonRef | None
     created_at: datetime
     updated_at: datetime
+    pending: PendingChange | None = Field(None, description="A change waiting for approval, when this kind has approval steps.")
 
 
 class PermissionEvent(BaseModel):
@@ -75,6 +86,10 @@ class ClientPermissionChange(BaseModel):
     notes: str | None = Field(None, max_length=2000)
 
 
+class CancelPending(BaseModel):
+    reason: str | None = Field(None, max_length=1000)
+
+
 class Signoff(BaseModel):
     """Whether a customer's sign-off for a kind of use is on record today."""
 
@@ -99,7 +114,7 @@ AskStatus = Literal["asked", "agreed", "declined", "no_response", "done"]
 
 class AdvocacyAsk(BaseModel):
     id: uuid.UUID
-    account: CustomerRef
+    account: AdvocacyCustomerRef
     kind: AskKind
     status: AskStatus
     asked_by: PersonRef | None

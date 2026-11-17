@@ -1,0 +1,30 @@
+{
+  "id": "marketing-facts-anonymised-name",
+  "title": "Anonymised name",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.53-mktstandin",
+  "version": "v5.53-mktstandin",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/approved-facts"
+  ],
+  "summary": "Say what stands in for an anonymised customer.",
+  "learned": [
+    "Where to set what stands in for an anonymised customer"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/approved-facts",
+      "text": "On Approved facts, choose Anonymised on a fact and a new box appears: What stands in for the customer, for example a UK payroll and HR software provider. That text goes to the agents instead of the name, and the name is never sent. Leave it empty and it stays a customer. The CSV import has an optional Anonymised name column too. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

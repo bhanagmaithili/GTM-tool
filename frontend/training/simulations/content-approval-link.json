@@ -1,0 +1,30 @@
+{
+  "id": "content-approval-link",
+  "title": "Approving a piece through a link",
+  "personas": ["ae", "sdr", "marketing", "admin"],
+  "feature": "marketing",
+  "spec_sections": ["W2"],
+  "release": "v5.59-mktlink",
+  "version": "v5.59-mktlink",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": ["/content-approval"],
+  "summary": "An approval link opens just one piece of content for the person it names, with Approve and Send back.",
+  "learned": [
+    "That an approval link shows only the one piece, who asked and which step",
+    "Approving or sending it back with a note, once"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/content-approval",
+      "text": "When a piece of content needs your check, the link opens this small page: the piece, who asked and which step it is. It works for you even if you are not in Marketing, and only for the person the link names. Nothing else of Marketing opens from it.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Press Approve and it goes on to the next step. If it needs changes, write what to change and press Send back. A link works once. Links are off until an admin turns them on, and nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, String, Text, func, text, true
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
@@ -30,6 +30,7 @@ class ClientFactRecord(Base):
     account_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"))  # read-only link: any account; empty when the customer is only a typed name
     customer_name: Mapped[str | None] = mapped_column(String(200))  # the customer as typed, when it is not an account in the CRM (a fact has an account or a name, never neither)
     named: Mapped[bool] = mapped_column(Boolean, server_default=true(), default=True)  # False = anonymised: the customer's name is never printed in a draft or sent to Studio
+    anonymised_name: Mapped[str | None] = mapped_column(String(200))  # what stands in for the customer when the fact is anonymised ("a UK payroll and HR software provider"); "a customer" when empty. Never the real name
     external_id: Mapped[str | None] = mapped_column(String(60))  # the ID the statement has in the approved list it was imported from; an import never overwrites a fact that has it
     kind: Mapped[str] = mapped_column(String(16), server_default="number")
     claim: Mapped[str] = mapped_column(String(500))  # what the fact says, in words
@@ -40,6 +41,8 @@ class ClientFactRecord(Base):
     approved_by_id: Mapped[uuid.UUID | None] = _user()
     approved_at: Mapped[datetime | None] = mapped_column(DateTime)
     expires_on: Mapped[date | None] = mapped_column(Date)
+    chain: Mapped[list | None] = mapped_column(JSONB)  # the approval steps copied from the setting when the first approval was tried: [{label, approver_id, role}]
+    chain_step: Mapped[int] = mapped_column(server_default="0")  # which step it is on now
     notes: Mapped[str | None] = mapped_column(Text)
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

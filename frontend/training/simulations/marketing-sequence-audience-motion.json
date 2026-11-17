@@ -1,0 +1,30 @@
+{
+  "id": "marketing-sequence-audience-motion",
+  "title": "Audience and motion",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.52-mktbrief",
+  "version": "v5.52-mktbrief",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "Say who a sequence's content is for and its marketing motion.",
+  "learned": [
+    "Where to set the audience and motion the Brief agent is told"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "Open a sequence. Audience says who its content is for and Motion names the marketing motion, for example B - SI partner leads. The Brief agent uses your words instead of its default audience and unknown. Leave them empty and nothing changes. Changing them on an approved sequence needs approving again. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { useMarkContentPiecePosted } from "@/shared/api/generated/content/conten
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
 import { Button, Field, Input } from "@/shared/ui";
+import { PublishPanel } from "./PublishPanel";
 
 interface Props {
   piece: ContentPieceDetail;
@@ -11,7 +12,7 @@ interface Props {
   run: (action: () => Promise<unknown>, done: string) => Promise<void>;
 }
 
-/** After an approved piece is posted by hand: say where (the address is required and is kept on its asset). Once posted, show where. */
+/** After an approved piece is posted by hand: say where (the address is required and is kept on its asset). Once posted, show where. A piece with a website section is marked posted by the website check instead (see PublishPanel). */
 export function PostPanel({ piece, busy, run }: Props) {
   const mark = useMarkContentPiecePosted();
   const [url, setUrl] = useState("");
@@ -28,6 +29,7 @@ export function PostPanel({ piece, busy, run }: Props) {
     );
   }
   if (piece.status !== "approved") return null;
+  if (piece.publish?.by_check_only) return <PublishPanel piece={piece} busy={busy} run={run} />; // goes to the website: marked posted by the website check, never by hand
   if (!piece.can_post) return <p className="text-sm text-fg-muted">Approved. {piece.author?.name ?? "Its author"} posts it by hand and marks it as posted; the CRM posts nothing.</p>;
   const valid = /^https?:\/\/\S+\.\S+/.test(url.trim());
   return (

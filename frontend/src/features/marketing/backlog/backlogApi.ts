@@ -1,0 +1,123 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { apiFetch } from "@/shared/api/http";
+
+/** The Marketing backlog API (gtm/modules/marketing_backlog), hand-typed until the generated client is regenerated. */
+export type BacklogStatus = "suggested" | "accepted" | "scheduled" | "done" | "rejected";
+export interface Person {
+  id: string;
+  name: string;
+}
+export interface Counters {
+  suggested: number;
+  accepted: number;
+  scheduled: number;
+  done: number;
+  rejected: number;
+  ever_accepted: number;
+  ever_rejected: number;
+  accept_rate: number | null;
+}
+export interface BacklogChannel {
+  id: string;
+  name: string;
+  motion_name: string;
+  owner: Person | null;
+  owner_note: string | null;
+  can_manage: boolean;
+  counters: Counters;
+}
+export interface Evidence {
+  source?: string | null;
+  ref?: string | null;
+  excerpt?: string | null;
+}
+export interface BacklogItem {
+  id: string;
+  channel_id: string;
+  channel_name: string;
+  kind: string;
+  title: string;
+  why_now: string | null;
+  evidence: Evidence[];
+  target_phrase: string | null;
+  audience: string | null;
+  angle: string | null;
+  suggested_format: string | null;
+  priority: number | null;
+  status: BacklogStatus;
+  source: "agent" | "person";
+  source_label: string;
+  reject_reason: string | null;
+  awaiting_approval: boolean;
+  can_manage: boolean;
+  can_approve: boolean;
+  piece_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface BacklogEvent {
+  kind: string;
+  by: Person | null;
+  body: string | null;
+  created_at: string;
+}
+export interface BacklogItemDetail extends BacklogItem {
+  events: BacklogEvent[];
+}
+export interface ItemFields {
+  title: string;
+  why_now?: string | null;
+  target_phrase?: string | null;
+  audience?: string | null;
+  angle?: string | null;
+  suggested_format?: string | null;
+}
+
+const BASE = "/api/v2/marketing-backlog";
+const KEY = [BASE];
+const json = (method: string, body?: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+
+export const useBacklogChannels = () => useQuery({ queryKey: [...KEY, "channels"], queryFn: () => apiFetch<BacklogChannel[]>(`${BASE}/channels`), staleTime: 30_000 });
+export const useBacklogItems = (channelId: string | null, status: BacklogStatus | null) =>
+  useQuery({
+    queryKey: [...KEY, "items", channelId, status],
+    enabled: Boolean(channelId),
+    queryFn: () => apiFetch<BacklogItem[]>(`${BASE}/items?channel_id=${channelId}${status ? `&status=${status}` : ""}`),
+  });
+export const useBacklogItem = (id: string) => useQuery({ queryKey: [...KEY, "item", id], queryFn: () => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}`) });
+
+function useChanging<Args>(send: (args: Args) => Promise<BacklogItemDetail>) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: send, onSuccess: () => void client.invalidateQueries({ queryKey: KEY }) });
+}
+export const useAddBacklogItem = () => useChanging((data: ItemFields & { channel_id: string }) => apiFetch<BacklogItemDetail>(`${BASE}/items`, json("POST", data)));
+export const useChangeBacklogItem = () => useChanging(({ id, data }: { id: string; data: Partial<ItemFields> }) => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}`, json("PATCH", data)));
+export const useAcceptBacklogItem = () => useChanging((id: string) => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}/accept`, json("POST")));
+export const useRejectBacklogItem = () => useChanging(({ id, reason }: { id: string; reason: string }) => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}/reject`, json("POST", { reason })));
+export const useReopenBacklogItem = () => useChanging((id: string) => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}/reopen`, json("POST")));
+
+export interface SuggestStatus {
+  ready: boolean;
+  message: string | null;
+}
+export const useSuggestStatus = () => useQuery({ queryKey: [...KEY, "suggest-status"], queryFn: () => apiFetch<SuggestStatus>(`${BASE}/suggest-status`), staleTime: 60_000 });
+export const useAskForSuggestions = () =>
+  useMutation({ mutationFn: (channelId: string) => apiFetch<{ queued: boolean; message: string }>(`${BASE}/channels/${channelId}/suggest`, json("POST")) });
+
+export interface AcceptStep {
+  on: boolean;
+  approver: Person | null;
+  role: string | null;
+  role_label: string | null;
+}
+export const useAcceptStep = () => useQuery({ queryKey: [...KEY, "accept-step"], queryFn: () => apiFetch<AcceptStep>(`${BASE}/accept-step`), staleTime: 60_000 });
+export function useSaveAcceptStep() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { on: boolean; approver_id: string | null; role: string | null }) => apiFetch<AcceptStep>(`${BASE}/accept-step`, json("PUT", data)),
+    onSuccess: () => void client.invalidateQueries({ queryKey: KEY }),
+  });
+}
+export const useApproveBacklogItem = () => useChanging((id: string) => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}/approve`, json("POST")));
+export const useDeclineBacklogItem = () => useChanging(({ id, reason }: { id: string; reason: string }) => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}/decline`, json("POST", { reason })));

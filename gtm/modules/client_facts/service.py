@@ -8,10 +8,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import customers
-from gtm.modules.client_facts import anonymise
+from gtm.modules.client_facts import anonymise, chain
 from gtm.modules.client_facts.models import ClientFactEventRecord as Event
 from gtm.modules.client_facts.models import ClientFactRecord as Fact
-from gtm.modules.client_facts.schemas import ClientFact, ClientFactDetail, CustomerRef, FactEvent, StudioFact, UseCheck
+from gtm.modules.client_facts.schemas import ClientFact, ClientFactDetail, CustomerRef, FactEvent, StudioFact, UseCheck, web_link
 from gtm.modules.marketing.tables import companies
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
@@ -20,9 +20,9 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
-FIELDS = ("kind", "named", "claim", "value", "source_url", "approver_id", "expires_on", "notes")
-CONTENT = ("kind", "named", "claim", "value", "source_url", "expires_on")  # what an approval covers: changing one of these sends an approved fact back to draft
-LABELS = {"kind": "kind", "named": "naming", "claim": "claim", "value": "value", "source_url": "source", "approver_id": "approver", "expires_on": "expires on", "notes": "notes"}
+FIELDS = ("kind", "named", "anonymised_name", "claim", "value", "source_url", "approver_id", "expires_on", "notes")
+CONTENT = ("kind", "named", "anonymised_name", "claim", "value", "source_url", "expires_on")  # what an approval covers: changing one of these sends an approved fact back to draft
+LABELS = {"kind": "kind", "named": "naming", "anonymised_name": "anonymised name", "claim": "claim", "value": "value", "source_url": "source", "approver_id": "approver", "expires_on": "expires on", "notes": "notes"}
 UNCONFIRMED = "UNCONFIRMED: do not present as approved"
 
 
@@ -97,8 +97,8 @@ async def _lookups(session: AsyncSession, facts: list[Fact]) -> tuple[dict, dict
 async def items(session: AsyncSession, facts: list[Fact]) -> list[ClientFact]:
     accounts, people = await _lookups(session, facts)
     return [ClientFact(
-        id=f.id, account=CustomerRef(id=f.account_id, name=accounts.get(f.account_id, "An account")) if f.account_id else None, customer=accounts.get(f.account_id) or f.customer_name or "A customer", named=f.named, external_id=f.external_id, kind=f.kind, claim=f.claim, value=f.value, source_url=f.source_url,
-        status=effective(f), recorded_status=f.status, usable=usable(f), approver=_ref(people.get(f.approver_id)), approved_by=_ref(people.get(f.approved_by_id)), approved_at=f.approved_at,
+        id=f.id, account=CustomerRef(id=f.account_id, name=accounts.get(f.account_id, "An account")) if f.account_id else None, customer=accounts.get(f.account_id) or f.customer_name or "A customer", named=f.named, anonymised_name=f.anonymised_name, external_id=f.external_id, kind=f.kind, claim=f.claim, value=f.value, source_url=f.source_url,
+        status=effective(f), recorded_status=f.status, usable=usable(f), approver=_ref(people.get(f.approver_id)), approval_step=chain.step_text(f), approved_by=_ref(people.get(f.approved_by_id)), approved_at=f.approved_at,
         expires_on=f.expires_on, notes=f.notes, created_by=_ref(people.get(f.created_by_id)), created_at=f.created_at, updated_at=f.updated_at) for f in facts]  # fmt: skip
 
 
@@ -139,6 +139,12 @@ async def customer_names(session: AsyncSession, fact: Fact) -> list[str]:
     return anonymise.names_for(account, fact.customer_name)
 
 
+async def need_display_clean(session: AsyncSession, fact: Fact) -> None:
+    """The words that stand in for an anonymised customer must not name it."""
+    if fact.anonymised_name and anonymise.mentions(fact.anonymised_name, await customer_names(session, fact)):
+        raise Unprocessable("The anonymised name still names the customer: describe them without the name.")
+
+
 def check_approvable(fact: Fact, actor: Actor, names: list[str] | None = None) -> None:
     """Approval needs the number and where it came from, a live end date, and someone other than the author (an admin may approve their own)."""
     if fact.status != "draft":
@@ -147,6 +153,8 @@ def check_approvable(fact: Fact, actor: Actor, names: list[str] | None = None) -
         raise Unprocessable("Add the number or figure before approving.")
     if not fact.source_url:
         raise Unprocessable("Add the source before approving: a link to where the customer said it.")
+    if not web_link(fact.source_url):
+        raise Unprocessable("The source isn't a web link (it must start with http:// or https://): change it before approving.")
     if fact.expires_on is not None and fact.expires_on < today():
         raise Unprocessable("That fact has already expired: change its end date first.")
     if not fact.named and (anonymise.mentions(fact.claim, names or []) or anonymise.mentions(fact.value, names or [])):
@@ -161,17 +169,23 @@ async def for_studio(session: AsyncSession, account_id: uuid.UUID | None, confir
     """What a Studio run receives: each fact still in play with its confirmed flag, so an unconfirmed one is labelled, never presented as approved. Asked for by account, or by the typed customer name."""
     where = Fact.account_id == account_id if account_id else func.lower(Fact.customer_name) == (customer_name or "").strip().lower()
     rows = (await session.scalars(select(Fact).where(where, Fact.status != "retired").order_by(Fact.updated_at.desc(), Fact.id))).all()
+    return await studio_facts(session, list(rows), confirmed_only)
+
+
+async def studio_facts(session: AsyncSession, rows: list[Fact], confirmed_only: bool) -> list[StudioFact]:
+    """The Studio form of these facts: an anonymised one never carries its customer's name, source or an unscrubbed wording."""
     accounts = {r.id: r.name for r in (await session.execute(select(companies.c.id, companies.c.name).where(companies.c.id.in_({f.account_id for f in rows if f.account_id})))).all()} if rows else {}
     out = []
     for f in rows:
         if not (usable(f) or not confirmed_only):
             continue
         shown_name = accounts.get(f.account_id) or f.customer_name or "A customer"
+        stands_in = f.anonymised_name or anonymise.GENERIC
         names = anonymise.names_for(accounts.get(f.account_id), f.customer_name)
         out.append(StudioFact(
-            id=f.id, customer=shown_name if f.named else anonymise.GENERIC, named=f.named, kind=f.kind,
-            claim=f.claim if f.named else anonymise.scrub(f.claim, names) or "", value=f.value if f.named else anonymise.scrub(f.value, names),
-            source_url=f.source_url if f.named else None, confirmed=usable(f), label="Confirmed" if usable(f) else UNCONFIRMED, expires_on=f.expires_on))  # fmt: skip
+            id=f.id, customer=shown_name if f.named else stands_in, named=f.named, kind=f.kind,
+            claim=f.claim if f.named else anonymise.scrub(f.claim, names, stands_in) or "", value=f.value if f.named else anonymise.scrub(f.value, names, stands_in),
+            source_url=web_link(f.source_url) if f.named else None, confirmed=usable(f), label="Confirmed" if usable(f) else UNCONFIRMED, expires_on=f.expires_on))  # fmt: skip
     return out
 
 

@@ -29,6 +29,8 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
   const [approver, setApprover] = useState("");
   const [second, setSecond] = useState("");
   const [themeRequest, setThemeRequest] = useState("");
+  const [persona, setPersona] = useState("");
+  const [motion, setMotion] = useState("");
   const [tried, setTried] = useState(false);
   const problem = name.trim().length < 3 ? "Give the sequence a name" : rhythm === "custom" && !(Number(days) >= 1) ? "Say how many days between periods" : null;
 
@@ -48,6 +50,8 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
           ...(approver ? (({ id, role }) => (id ? { approver_id: id } : { approver_role: role! }))(approverPart(approver)) : {}),
           ...(second ? (({ id, role }) => (id ? { second_approver_id: id } : { second_approver_role: role! }))(approverPart(second)) : {}),
           ...(themeRequest.trim() ? { theme_request: themeRequest.trim() } : {}),
+          ...(persona.trim() ? { persona: persona.trim() } : {}),
+          ...(motion.trim() ? { motion: motion.trim() } : {}),
         },
       });
       toast.success("Sequence started");
@@ -128,6 +132,14 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
         <Field label="Theme request" hint="What the first task asks for. Leave it empty for the usual wording.">
           <Textarea rows={3} maxLength={2000} value={themeRequest} onChange={(event) => setThemeRequest(event.target.value)} placeholder="Pick this week's customer story and the angle" />
         </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Audience (optional)" hint="Who the content is for.">
+            <Input maxLength={300} value={persona} onChange={(event) => setPersona(event.target.value)} placeholder="Head of Implementation" />
+          </Field>
+          <Field label="Motion (optional)" hint="Letter A to E and who it is for.">
+            <Input maxLength={120} value={motion} onChange={(event) => setMotion(event.target.value)} placeholder="B - SI partner leads" />
+          </Field>
+        </div>
       </form>
     </Dialog>
   );

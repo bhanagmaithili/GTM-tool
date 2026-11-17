@@ -1,0 +1,37 @@
+{
+  "id": "marketing-competitor-claims",
+  "title": "Competitor claims",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.80-mktclaims",
+  "version": "v5.80-mktclaims",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/competitor-claims",
+    "/marketing/review-send"
+  ],
+  "summary": "Record what we may say about a competitor, and link it to a comparison page.",
+  "learned": [
+    "Where competitor claims live, and that a comparison page waits for them to be approved"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/competitor-claims",
+      "text": "Under Customers, Competitor claims holds what we may say about a competitor. Add a claim with its source; it ends six months after it was seen unless you set a date, and the product reviewer or an admin approves it. Changing the wording of an approved claim sends it back for a new approval. Nothing is sent.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/review-send",
+      "text": "On a comparison page in Review & send you can pick the approved claims it uses. The page can't be approved while one of them is waiting for approval or has expired. The checker only flags a statement that isn't backed by a claim; the approval is what blocks.",
+      "action": "next"
+    }
+  ]
+}

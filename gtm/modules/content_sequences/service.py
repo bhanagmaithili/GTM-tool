@@ -159,7 +159,7 @@ async def items(session: AsyncSession, actor: Actor, seqs: list[Sequence], today
     for s in seqs:
         edit, submit, approve = _can(actor, s)
         out.append(ContentSequenceItem(
-            id=s.id, name=s.name, channel=s.channel, program=s.program, piece_kind=s.piece_kind, theme_request=s.theme_request, rhythm=s.rhythm, interval_days=s.interval_days, start_date=s.start_date, status=s.status,
+            id=s.id, name=s.name, channel=s.channel, program=s.program, piece_kind=s.piece_kind, theme_request=s.theme_request, persona=s.persona, motion=s.motion, rhythm=s.rhythm, interval_days=s.interval_days, start_date=s.start_date, status=s.status,
             owner=_ref(who.get(s.owner_id)), approver=_ref(who.get(s.approver_id)), approver_role=s.approver_role, second_approver=_ref(who.get(s.second_approver_id)), second_approver_role=s.second_approver_role,
             approval_stage=s.approval_stage, approved_at=s.approved_at, steps=counts.get(s.id, 0), next_due=next_due(s, today), last_run=last.get(s.id),
             can_edit=edit, can_submit=submit and counts.get(s.id, 0) > 0, can_approve=approve))  # fmt: skip

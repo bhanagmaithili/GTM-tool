@@ -13,10 +13,11 @@ import jwt
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from gtm.modules.content import chains, service
+from gtm.modules.content import chains, publish, service, suggested
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content.models import ApprovalLinkRecord as Link
-from gtm.modules.content.schemas import ApprovalLink, ContentApprovalSettings, ContentApprovalSettingsChange, ApproveByLink, ContentPieceDetail, MarkPosted
+from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content.schemas import ApprovalLink, ContentApprovalSettings, ContentApprovalSettingsChange, ApproveByLink, ContentPieceDetail, LinkView, MarkPosted, SendBackByLink, SuggestedChains, SuggestedChainsIn
 from gtm.modules.marketing_assets import service as assets
 from gtm.modules.marketing_assets.models import AssetRecord
 from gtm.modules.sourcing.settings import load as load_settings
@@ -38,7 +39,7 @@ async def _settings(session: DbSession) -> ContentApprovalSettings:
     ids = {kind: uuid.UUID(who) for kind, who in (stored.get(APPROVERS_KEY) or {}).items()}
     people = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(set(ids.values())), UserRecord.is_active.is_(True)))).all()} if ids else {}
     return ContentApprovalSettings(email_link_approval=bool(stored.get(LINK_KEY)), approvers={k: PersonRef(id=i, name=people[i].name) for k, i in ids.items() if i in people},
-                            chains=await chains.view(session), role_holders=await chains.holders_view(session))  # fmt: skip
+                            chains=await chains.view(session), role_holders=await chains.holders_view(session), delegate=await chains.delegate_view(session))  # fmt: skip
 
 
 async def standing_approver(session: DbSession, kind: str) -> uuid.UUID | None:
@@ -77,9 +78,59 @@ async def put_content_approval_settings(body: ContentApprovalSettingsChange, ses
         stored[chains.CHAINS_KEY] = await chains.save(session, dict(stored.get(chains.CHAINS_KEY) or {}), body.chains)
     if body.role_holders is not None:
         stored[chains.HOLDERS_KEY] = await chains.save_holders(session, dict(stored.get(chains.HOLDERS_KEY) or {}), body.role_holders)
+    if body.delegate is not None:
+        stored[chains.DELEGATE_KEY] = await chains.save_delegate(session, body.delegate)
     row.event_sweeps = stored
     await session.commit()
     return await _settings(session)
+
+
+async def apply_posted(session: DbSession, by_id: uuid.UUID | None, piece, address: str, asset_id: uuid.UUID | None = None) -> None:
+    """The one Mark as posted: the address is required and lands on the piece's marketing asset. Used by the button and by the publish step when it sees a page is live (by_id empty then). Does not commit."""
+    url = address.strip()
+    parts = urlparse(url)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise Unprocessable("Give the address it was posted at, starting with http:// or https://.")
+    now = utc_now_naive()
+    asset = await session.get(AssetRecord, asset_id or piece.asset_id) if (asset_id or piece.asset_id) else None
+    if (asset_id or piece.asset_id) and asset is None:
+        raise Unprocessable("That asset doesn't exist.")
+    if asset is None:
+        key = await assets._unique_key(session, assets.slug(piece.title) or "piece")
+        asset = AssetRecord(id=uuid.uuid4(), asset_key=key, title=piece.title[:300], kind=ASSET_KIND.get(piece.kind, "other"), channel=piece.channel, program=piece.program,
+                            author_id=piece.author_id, owner_id=piece.owner_id, created_by_id=by_id)  # fmt: skip
+        session.add(asset)
+    asset.url = await assets._check_url(session, url, asset.id)
+    asset.status, asset.posted_at = "posted", asset.posted_at or now
+    await session.flush()
+    piece.status, piece.posted_url, piece.posted_at, piece.asset_id, piece.owner_id = "posted", url, now, asset.id, None
+    session.add(service.Event(piece_id=piece.id, kind="posted", by_id=by_id, body=url, created_at=now))
+    piece.updated_at = now
+
+
+async def _seats(body: SuggestedChainsIn) -> dict[str, uuid.UUID]:
+    return {seat: who for seat, who in (("seo", body.seo), ("head", body.head), ("keeper", body.keeper), ("final", body.final)) if who is not None}
+
+
+@router.post("/settings/suggested-chains/preview", response_model=SuggestedChains)
+async def preview_suggested_chains(body: SuggestedChainsIn, session: DbSession, actor: CurrentActor) -> SuggestedChains:
+    """Admins only: what Suggested chains would do, kind by kind. Writes nothing."""
+    service.require_marketing(actor)
+    service.need(actor.is_admin, "Only an admin changes these settings.")
+    return SuggestedChains(kinds=await suggested.plan(session, await _seats(body)))
+
+
+@router.post("/settings/suggested-chains/apply", response_model=SuggestedChains)
+async def apply_suggested_chains(body: SuggestedChainsIn, session: DbSession, actor: CurrentActor) -> SuggestedChains:
+    """Admins only: fill in the approval steps for every kind that has none. A kind that already has steps is never changed; a kind whose seat you left empty is skipped and reported."""
+    service.require_marketing(actor)
+    service.need(actor.is_admin, "Only an admin changes these settings.")
+    row = await load_settings(session)
+    stored = dict(row.event_sweeps or {})
+    stored[chains.CHAINS_KEY], rows = await suggested.apply(session, dict(stored.get(chains.CHAINS_KEY) or {}), await _seats(body))
+    row.event_sweeps = stored
+    await session.commit()
+    return SuggestedChains(kinds=rows)
 
 
 @router.post("/{piece_id}/mark-posted", response_model=ContentPieceDetail)
@@ -89,24 +140,9 @@ async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, sessi
     piece = await service.get(session, piece_id)
     service.need(service.may_edit(actor, piece), "Only its author or an admin can mark it as posted.")
     service.need_status(piece, "approved")
-    url = body.url.strip()
-    parts = urlparse(url)
-    if parts.scheme not in ("http", "https") or not parts.netloc:
-        raise Unprocessable("Give the address it was posted at, starting with http:// or https://.")
-    now = utc_now_naive()
-    asset = await session.get(AssetRecord, body.asset_id or piece.asset_id) if (body.asset_id or piece.asset_id) else None
-    if (body.asset_id or piece.asset_id) and asset is None:
-        raise Unprocessable("That asset doesn't exist.")
-    if asset is None:
-        key = await assets._unique_key(session, assets.slug(piece.title) or "piece")
-        asset = AssetRecord(id=uuid.uuid4(), asset_key=key, title=piece.title[:300], kind=ASSET_KIND.get(piece.kind, "other"), channel=piece.channel, program=piece.program,
-                            author_id=piece.author_id, owner_id=piece.owner_id, created_by_id=actor.user_id)  # fmt: skip
-        session.add(asset)
-    asset.url = await assets._check_url(session, url, asset.id)
-    asset.status, asset.posted_at = "posted", asset.posted_at or now
-    await session.flush()
-    piece.status, piece.posted_url, piece.posted_at, piece.asset_id, piece.owner_id = "posted", url, now, asset.id, None
-    service.log(session, piece, actor, "posted", url)
+    if publish.by_check_only(piece):
+        raise Conflict("This one goes to the website: the website check marks it as posted when it sees it live. To post it by hand instead, clear its website section first.")
+    await apply_posted(session, actor.user_id, piece, body.url, body.asset_id)
     await session.commit()
     return await service.detail(session, actor, piece)
 
@@ -131,18 +167,17 @@ async def make_content_approval_link(piece_id: uuid.UUID, session: DbSession, ac
     service.log(session, piece, actor, "link_made")
     await session.commit()
     settings = get_settings()
-    token = jwt.encode({"typ": TOKEN_TYPE, "jti": str(link.id), "exp": link.expires_at}, settings.jwt_secret, algorithm=settings.jwt_algorithm)
-    return ApprovalLink(url=f"/marketing/review-send?approve={token}", expires_at=link.expires_at)
+    token = jwt.encode({"typ": TOKEN_TYPE, "jti": str(link.id), "step": piece.chain_step, "stage": piece.stage, "exp": link.expires_at}, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    return ApprovalLink(url=f"/content-approval?approve={token}", expires_at=link.expires_at)
 
 
-@router.post("/approve-by-link", response_model=ContentPieceDetail)
-async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
-    """Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve."""
-    service.require_marketing(actor)
+async def _open_link(session: DbSession, actor: CurrentActor, token: str) -> tuple[Link, Piece]:
+    """Check a link and return it with its piece. NOT a Marketing endpoint: the account owner who approves their own step is usually a Sales rep with no Marketing access, so the token plus
+    "signed in as the named approver" is the whole door. It opens the one piece the token was made for and nothing else."""
     await _link_allowed(session)
     settings = get_settings()
     try:
-        claims = jwt.decode(body.token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
         link = await session.get(Link, uuid.UUID(claims["jti"])) if claims.get("typ") == TOKEN_TYPE else None
     except (jwt.PyJWTError, ValueError, KeyError):
         link = None
@@ -153,6 +188,30 @@ async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession,
     piece = await service.get(session, link.piece_id)
     service.need(actor.is_admin or actor.user_id == link.approver_id, "This link is for its approver: sign in as them.")
     service.need_status(piece, "in_review")
+    # A link is for ONE step of ONE stage: once the piece has moved on (another step, another stage, another approver) the old link opens nothing.
+    if claims.get("step") != piece.chain_step or claims.get("stage") != piece.stage or piece.approver_id != link.approver_id:
+        raise Conflict("This link was for an earlier step: the piece has moved on. Open the piece to approve it.")
+    return link, piece
+
+
+async def _answer(session: DbSession, actor: CurrentActor, piece: Piece) -> ContentPieceDetail:
+    """The piece after a decision. Someone outside Marketing gets it without its team discussion."""
+    out = await service.detail(session, actor, piece)
+    return out if actor.can("marketing_workspace") else out.model_copy(update={"events": []})
+
+
+@router.post("/link/view", response_model=LinkView)
+async def view_content_piece_by_link(body: ApproveByLink, session: DbSession, actor: CurrentActor) -> LinkView:
+    """What the link is for: the piece's text, who asked and which step. Reading it does not use the link up."""
+    _, piece = await _open_link(session, actor, body.token)
+    author = (await service._people(session, piece.author_id)).get(piece.author_id) if piece.author_id else None
+    return LinkView(piece_id=piece.id, title=piece.title, kind=piece.kind, body=piece.body, requested_by=PersonRef(id=author.id, name=author.name) if author else None, step=chains.step_text(piece), status=piece.status)
+
+
+@router.post("/approve-by-link", response_model=ContentPieceDetail)
+async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve. Marketing access is not needed."""
+    link, piece = await _open_link(session, actor, body.token)
     service.need_someone_else(actor, piece)
     link.used_at = utc_now_naive()
     if await chains.approve(session, actor, piece):
@@ -160,4 +219,16 @@ async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession,
         service.log(session, piece, actor, "approved_by_link")
         await content_agent.start_package(session, piece, link.used_at)
     await session.commit()
-    return await service.detail(session, actor, piece)
+    return await _answer(session, actor, piece)
+
+
+@router.post("/send-back-by-link", response_model=ContentPieceDetail)
+async def send_back_content_piece_by_link(body: SendBackByLink, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """Send it back to its author through the link, with what to change. Uses the link up, like approving does."""
+    link, piece = await _open_link(session, actor, body.token)
+    service.need_someone_else(actor, piece)
+    link.used_at = utc_now_naive()
+    piece.status, piece.owner_id = "sent_back", piece.author_id
+    service.log(session, piece, actor, "sent_back", body.body.strip())
+    await session.commit()
+    return await _answer(session, actor, piece)

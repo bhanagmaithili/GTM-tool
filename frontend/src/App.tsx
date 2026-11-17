@@ -60,6 +60,8 @@ const SequencesPage = lazy(() => import("@/features/sequences/SequencesPage"));
 const ReviewSendPage = lazy(() => import("@/features/outreach/ReviewSendPage"));
 const SequencePage = lazy(() => import("@/features/sequences/SequencePage"));
 const FactsPage = lazy(() => import("@/features/marketing/facts/FactsPage"));
+const ClaimsPage = lazy(() => import("@/features/marketing/claims/ClaimsPage"));
+const BacklogPage = lazy(() => import("@/features/marketing/backlog/BacklogPage"));
 const LeadInboxPage = lazy(() => import("@/features/intake/LeadInboxPage"));
 const NotFoundPage = lazy(() => import("@/app/NotFoundPage"));
 const MarketingPage = lazy(() => import("@/features/marketing/MarketingPage"));
@@ -68,6 +70,7 @@ const Tier1ReportPage = lazy(() => import("@/features/marketing/abm/Tier1ReportP
 const MarketingMyDayPage = lazy(() => import("@/features/marketing/MarketingMyDayPage"));
 const ControlPanelPage = lazy(() => import("@/features/controlpanel/ControlPanelPage"));
 const ContentReviewPage = lazy(() => import("@/features/marketing/review/ReviewSendPage"));
+const ContentApprovalLinkPage = lazy(() => import("@/features/contentApproval/ContentApprovalLinkPage"));
 const ContentSequencesPage = lazy(() => import("@/features/marketing/sequences/SequencesPage"));
 const PermissionsPage = lazy(() => import("@/features/marketing/permissions/PermissionsPage"));
 const AdvocacyAsksPage = lazy(() => import("@/features/marketing/advocacy/AsksPage"));
@@ -194,6 +197,8 @@ export default function App() {
                     <Route path="prospecting" element={<ProspectsRedirect />} />
                     <Route path="review-send" element={<SalesPage><ReviewSendPage key="sales" /></SalesPage>} />
                     <Route path="training" element={<TrainingLibraryPage />} />
+                    {/* An approval link for one content piece: open to anyone signed in (an account owner is usually in Sales); it shows that one piece and two buttons. */}
+                    <Route path="content-approval" element={<ContentApprovalLinkPage />} />
                     <Route path="day-review" element={<SalesPage><DayReviewPage key="sales" /></SalesPage>} />
                     <Route path="activity-history" element={<RepHistoryPage key="sales" />} />
                     <Route path="sequences" element={<SalesPage><SequencesPage key="sales" /></SalesPage>} />
@@ -215,6 +220,8 @@ export default function App() {
                     <Route path="marketing/community" element={<WorkspacePage workspace="marketing"><CommunityPage /></WorkspacePage>} />
                     <Route path="marketing/expansion" element={<WorkspacePage workspace="marketing"><ExpansionPage /></WorkspacePage>} />
                     <Route path="marketing/approved-facts" element={<WorkspacePage workspace="marketing"><FactsPage /></WorkspacePage>} />
+                    <Route path="marketing/competitor-claims" element={<WorkspacePage workspace="marketing"><ClaimsPage /></WorkspacePage>} />
+                    <Route path="marketing/backlog" element={<WorkspacePage workspace="marketing"><BacklogPage /></WorkspacePage>} />
                     <Route path="marketing/replies" element={<WorkspacePage workspace="marketing"><MarketingRepliesPage /></WorkspacePage>} />
                     <Route path="marketing/tier1-report" element={<WorkspacePage workspace="marketing"><Tier1ReportPage /></WorkspacePage>} />
                     <Route path="marketing/inbound" element={<WorkspacePage workspace="marketing"><LeadInboxPage /></WorkspacePage>} />

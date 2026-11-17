@@ -1,0 +1,31 @@
+{
+  "id": "marketing-backlog",
+  "title": "The backlog",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.52-mktbacklog",
+  "version": "v5.52-mktbacklog",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/backlog"
+  ],
+  "summary": "Keep a list of ideas for each channel, and let the next accepted one become the theme of its next run.",
+  "learned": [
+    "Where each channel's ideas are kept, and who decides on them"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-backlog",
+      "text": "Backlog is in the Marketing menu, under Sequences. Pick a channel to see its ideas. The channel's owner (or a Marketing head) accepts, edits or rejects each one, and a rejection needs a reason, so the same idea isn't suggested again. An idea you add yourself starts Accepted. Everyone in Marketing can read it. Nothing is sent from here.",
+      "action": "next"
+    }
+  ]
+}

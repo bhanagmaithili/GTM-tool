@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.content.publish_schemas import PublishBlock, PublishState
 from gtm.platform.schemas import PersonRef
 
 Kind = Literal[
@@ -28,6 +29,13 @@ class LinkedFact(BaseModel):
     status: Literal["draft", "approved", "retired", "expired"] = Field(description="What the fact is today; only an approved one can go into approved content.")
 
 
+class LinkedClaim(BaseModel):
+    id: uuid.UUID
+    competitor: str
+    claim: str
+    status: Literal["draft", "approved", "retired", "expired"] = Field(description="What the claim is today; only an approved one can go into approved content.")
+
+
 class ContentPieceCreate(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     kind: Kind = "post"
@@ -37,7 +45,9 @@ class ContentPieceCreate(BaseModel):
     program: str | None = Field(None, max_length=80)
     approver_id: uuid.UUID | None = Field(None, description="Who approves it; needed before it can be sent for review.")
     account_id: uuid.UUID | None = Field(None, description="The customer it is about. A case study, or a piece that names a customer, can't be approved without that customer's sign-off.")
+    byline_id: uuid.UUID | None = Field(None, description="Who a founder or leader post is written for: the byline step of its approval chain goes to them.")
     fact_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved facts about that customer it uses; each must be approved and unexpired when it is approved.")
+    claim_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved competitor claims it uses (a comparison page); each must be approved and unexpired when the piece is approved.")
 
 
 class ContentPieceChange(BaseModel):
@@ -51,7 +61,9 @@ class ContentPieceChange(BaseModel):
     program: str | None = Field(None, max_length=80)
     approver_id: uuid.UUID | None = None
     account_id: uuid.UUID | None = None
+    byline_id: uuid.UUID | None = None
     fact_ids: list[uuid.UUID] | None = Field(None, max_length=30)
+    claim_ids: list[uuid.UUID] | None = Field(None, max_length=30)
 
 
 class Say(BaseModel):
@@ -60,13 +72,13 @@ class Say(BaseModel):
 
 class ContentPieceEvent(BaseModel):
     id: uuid.UUID
-    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved"]
+    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved", "publish_details", "publish_sent", "stage_approved"]
     by: PersonRef | None
     body: str | None
     created_at: datetime
 
 
-Role = Literal["account_owner", "author", "product", "client", "named_answerer"]
+Role = Literal["account_owner", "author", "byline", "product", "client", "named_answerer"]
 
 
 class ChainStepIn(BaseModel):
@@ -74,6 +86,7 @@ class ChainStepIn(BaseModel):
     approver_id: uuid.UUID | None = Field(None, description="Who approves this step. Leave out when the step goes to a role.")
     role: Role | None = Field(None, description="Or a role, resolved when the piece is sent for review: the account's owner, the piece's author, or the person named for product, client step or named answerer.")
     optional: bool = Field(False, description="An optional step is skipped when its role has nobody behind it yet; a required one stops the piece being sent for review.")
+    stage: int = Field(1, ge=1, le=2, description="Which approval stage the step belongs to. Only a video uses a second stage: the script is approved first, then the final file goes through the steps marked 2.")
 
 
 class ChainStep(BaseModel):
@@ -81,6 +94,7 @@ class ChainStep(BaseModel):
     approver: PersonRef | None
     role: Role | None
     optional: bool
+    stage: int = 1
 
 
 class ChainState(BaseModel):
@@ -88,6 +102,12 @@ class ChainState(BaseModel):
     approver: PersonRef | None
     role: Role | None
     state: Literal["done", "current", "waiting"]
+
+
+class CheckIssue(BaseModel):
+    rule: str = Field(description="What the Checker flagged, in its words.")
+    excerpt: str = Field(description="The text it pointed at; empty when it gave none.")
+    severity: str = Field(description="How serious it called it, as sent; empty when it gave none.")
 
 
 class ContentPiece(BaseModel):
@@ -106,8 +126,11 @@ class ContentPiece(BaseModel):
     posted_url: str | None
     posted_at: datetime | None
     asset_id: uuid.UUID | None = Field(description="The marketing asset the posted URL was written to.")
+    byline: PersonRef | None = Field(None, description="Who a founder or leader post is written for.")
     account: LinkedAccount | None = Field(description="The customer it is about.")
     facts: list[LinkedFact] = Field(description="The facts it uses, with what each is today.")
+    stage: int = Field(1, description="Which approval stage it is in. Only a video has a second one: the script first, then the final file.")
+    claims: list[LinkedClaim] = Field(default_factory=list, description="The competitor claims it uses, with what each is today.")
     chain: list[ChainState] = Field(description="Its approval steps, when this kind of piece has a chain: who, and which are done. Empty for a single approval.")
     created_at: datetime
     updated_at: datetime
@@ -115,10 +138,15 @@ class ContentPiece(BaseModel):
     can_submit: bool = Field(description="You may send it for review.")
     can_review: bool = Field(description="You may approve it or send it back (its approver or an admin, while it is in review).")
     can_post: bool = Field(description="You may mark it as posted (its author or an admin, once it is approved).")
+    publish_state: PublishState | None = Field(None, description="Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed.")
+    check_verdict: Literal["pass", "flag", "fail"] | None = Field(None, description="What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call.")
+    check_issues: list[CheckIssue] = Field(default_factory=list, description="What the Checker found, when it said anything.")
+    check_at: datetime | None = Field(None, description="When the Checker's answer came in.")
 
 
 class ContentPieceDetail(ContentPiece):
     events: list[ContentPieceEvent]
+    publish: PublishBlock | None = Field(None, description="The publish step, for a page, article or comparison page only; empty for every other kind.")
 
 
 class ContentPieceCounts(BaseModel):
@@ -131,11 +159,26 @@ class MarkPosted(BaseModel):
     asset_id: uuid.UUID | None = Field(None, description="An existing asset to write the URL to; left out, an asset is made from the piece.")
 
 
+class ChainDelegate(BaseModel):
+    from_person: PersonRef | None
+    to_person: PersonRef | None
+    kinds: list[str]
+    away: bool
+
+
+class ChainDelegateIn(BaseModel):
+    from_id: uuid.UUID | None = Field(None, description="The approver who is sometimes away.")
+    to_id: uuid.UUID | None = Field(None, description="The teammate who approves in their place while it is on.")
+    kinds: list[Kind] = Field(default_factory=list, max_length=22, description="Which kinds of piece the stand-in covers.")
+    away: bool = Field(False, description="While on, a piece sent for review goes to the stand-in at every step of those kinds that names the person who is away. Off by default.")
+
+
 class ContentApprovalSettings(BaseModel):
     email_link_approval: bool = Field(description="Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way.")
     approvers: dict[str, PersonRef] = Field(description="The standing approver for each kind of piece; the New piece form offers them.")
     chains: dict[str, list[ChainStep]] = Field(description="Kinds with more than one approval step, in order. A kind not listed has one approval, as before.")
     role_holders: dict[str, PersonRef] = Field(description="The person behind the product and named-answerer roles, if an admin named them.")
+    delegate: ChainDelegate = Field(description="The stand-in for an approver who is away, for the kinds an admin chose. Off by default.")
 
 
 class ContentApprovalSettingsChange(BaseModel):
@@ -143,6 +186,31 @@ class ContentApprovalSettingsChange(BaseModel):
     approvers: dict[str, uuid.UUID | None] | None = Field(None, description="Kind -> approver; null clears that kind.")
     chains: dict[str, list[ChainStepIn] | None] | None = Field(None, description="Kind -> approval steps in order (at most 5); null or an empty list clears that kind.")
     role_holders: dict[Literal["product", "client", "named_answerer"], uuid.UUID | None] | None = Field(None, description="Role -> the person behind it; null clears it.")
+    delegate: ChainDelegateIn | None = Field(None, description="Set or switch off the stand-in for an approver who is away.")
+
+
+class SuggestedChainsIn(BaseModel):
+    seo: uuid.UUID | None = Field(None, description="The teammate for the SEO check step.")
+    head: uuid.UUID | None = Field(None, description="The teammate for the head of marketing's approval step.")
+    keeper: uuid.UUID | None = Field(None, description="The teammate who keeps the approved facts: the second step of every fact approval.")
+    final: uuid.UUID | None = Field(None, description="The teammate who gives the last approval to a NEW fact.")
+
+
+class SuggestedStep(BaseModel):
+    label: str
+    who: str
+    stage: int = 1
+
+
+class SuggestedChain(BaseModel):
+    kind: str
+    state: Literal["create", "skip", "blocked"] = Field(description="create: written on Apply. skip: this kind already has steps and is never overwritten. blocked: a teammate for a seat is not picked yet.")
+    steps: list[SuggestedStep]
+    reason: str | None
+
+
+class SuggestedChains(BaseModel):
+    kinds: list[SuggestedChain]
 
 
 class ApprovalLink(BaseModel):
@@ -152,3 +220,20 @@ class ApprovalLink(BaseModel):
 
 class ApproveByLink(BaseModel):
     token: str = Field(min_length=20, max_length=2000)
+
+
+class SendBackByLink(BaseModel):
+    token: str = Field(min_length=20, max_length=2000)
+    body: str = Field(min_length=1, max_length=5000, description="What to change.")
+
+
+class LinkView(BaseModel):
+    """What an approval link shows its approver, and nothing more: the one piece, who asked, and which step this is. An account owner who is not in Marketing sees this, never the Marketing workspace."""
+
+    piece_id: uuid.UUID
+    title: str
+    kind: Kind
+    body: str
+    requested_by: PersonRef | None = Field(description="Its author.")
+    step: str | None = Field(description="'Step 1 of 2: Account owner', when the kind has a chain.")
+    status: Status
