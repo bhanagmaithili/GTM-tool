@@ -39,7 +39,7 @@ async def test_a_video_goes_back_to_its_author_after_stage_one_and_through_stage
     after = (await api.post(f"{PIECES}/{pid}/approve", headers=raghav_h)).json()
     assert after["status"] == "draft" and after["stage"] == 2 and after["chain"] == [] and after["owner"]["id"] == after["author"]["id"]
     assert after["posted_url"] is None and "stage_approved" in [e["kind"] for e in after["events"]]
-    assert after["can_edit"] is True  # the author attaches the final file
+    assert (await api.get(f"{PIECES}/{pid}", headers=mine)).json()["can_edit"] is True  # the author (not the approver who answered) attaches the final file
 
     await api.patch(f"{PIECES}/{pid}", headers=mine, json={"link": "https://drive.example/final.mp4"})
     second = (await api.post(f"{PIECES}/{pid}/submit", headers=mine)).json()

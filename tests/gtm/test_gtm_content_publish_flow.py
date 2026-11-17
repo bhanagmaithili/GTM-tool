@@ -215,7 +215,9 @@ async def test_the_hourly_check_does_nothing_while_the_slot_is_off_and_a_failing
 
     async def ask(session, payload):
         calls.append(payload["piece_id"])
-        raise RuntimeError("boom") if len(calls) == 1 else None
+        if len(calls) == 1:
+            raise RuntimeError("boom")
+        return None
 
     assert await publish_flow.check_all(db_session) == {"checked": 0, "changed": 0}  # the slot is OFF: nothing is asked
     with pytest.raises(publish_flow.NotConnected):

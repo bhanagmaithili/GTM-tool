@@ -65,7 +65,7 @@ async def test_a_waiting_change_is_invisible_to_the_sign_off_check_and_the_brief
 
     async def library():
         got = await pipeline.payload(db_session, piece, asset_type="page", channel=None, program=None, theme="Pillar 1", notes=None)
-        return " ".join(f"{e['id']} {e['text']}" for e in got["source_library"] if e["kind"] == "client_permission"), got
+        return " ".join(f"{e['source_id']} {e['title']} {e['summary']}" for e in got["source_library"] if e["type"] == "client_permission"), got
 
     shown, _ = await library()
     assert quote in shown and "Old scope" in shown and case in shown  # in force today

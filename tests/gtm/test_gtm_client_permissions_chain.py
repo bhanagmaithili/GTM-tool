@@ -90,7 +90,7 @@ async def test_widening_a_granted_permission_waits_but_narrowing_notes_and_withd
     assert (await api.patch(f"{URL}/{pid}", headers=mine, json={"scope": "Wider scope"})).status_code == 409  # one change at a time
 
     earlier = (await api.patch(f"{URL}/{pid}", headers=mine, json={"expires_on": "2027-01-31"})).json()  # narrowing: at once
-    assert earlier["expires_on"] == "2027-01-31" and earlier["pending"] is not None  # and the waiting change is still waiting
+    assert earlier["expires_on"] == "2027-01-31" and earlier["pending"] is None  # the waiting change only proposed the later date, which the narrowing removes (review fix 14)
     withdrawn = (await api.patch(f"{URL}/{pid}", headers=mine, json={"status": "withdrawn"})).json()
     assert withdrawn["status"] == "withdrawn" and withdrawn["pending"] is None and not await _in_force(api, mine, account)
     assert "change_cancelled" in [e["kind"] for e in withdrawn["events"]]

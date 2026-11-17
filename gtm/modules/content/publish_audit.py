@@ -63,6 +63,8 @@ async def gate(session: AsyncSession, piece: object) -> PublishGate:
         findings = importlib.import_module(FINDINGS)
     except ImportError:
         return UNKNOWN
+    if not hasattr(findings, "gate") and not hasattr(findings, "open_blocking_findings"):
+        return UNKNOWN  # the module is there but has neither call yet (the audits are not wired in): not yet checked, nothing to log
     urls = [u for u in (getattr(piece, "staging_url", None), getattr(piece, "live_url", None)) if u]
     asset_ids = [str(a) for a in (getattr(piece, "asset_id", None),) if a]
     try:

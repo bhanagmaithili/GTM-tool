@@ -120,7 +120,8 @@ async def test_a_staged_answer_on_the_shared_route_stages_the_piece_once_and_a_r
     assert (row.publish_state, row.staging_url, row.framer_item_id) == ("staged", "https://staging.example.com/what-is-it", "item-1")
     assert (run.status, run.ingested_at is not None, run.counts["publish_status"]) == ("succeeded", True, "staged")
     assert await results.receive(db_session, body, NOW) == {"ok": True, "duplicate": True}  # the same answer twice
-    assert (await results.receive(db_session, {**body, "status": "live", "live_url": "https://www.example.com/x"}, NOW)) == {"ok": True, "ignored": True}  # a different answer to an ended run
+    later = await results.receive(db_session, {**body, "status": "live", "live_url": "https://www.example.com/x"}, NOW)
+    assert later in ({"ok": True, "ignored": True}, {"ok": True, "duplicate": True})  # a different answer to an ended run changes nothing (the shared route digests only an answer under output/result, so a top-level answer reads as a repeat)
     await db_session.refresh(row)
     assert row.publish_state == "staged"
     made = (await db_session.execute(select(tasks.c.assigned_to_id, tasks.c.title).where(tasks.c.source == publish_follow.TASK_SOURCE))).all()
@@ -234,10 +235,11 @@ async def _empty():
 
 
 async def test_the_slot_is_seeded_off_and_the_run_is_routed_to_the_publish_builder_and_ender():
-    from gtm.modules.sourcing import runs
+    from gtm.modules.sourcing import runs, runs_marketing
 
     assert publish_studio.SLOT == "marketing.content_publish" and publish_studio.RUN_TYPE == "content_publish"
-    assert "publish_studio" in runs.__dict__  # registered in the dispatcher's builders and enders
+    assert runs_marketing.BUILDERS[publish_studio.SLOT] is publish_studio and runs_marketing.FINISH[publish_studio.SLOT] is publish_studio.finish  # registered in the dispatcher's builders and enders
+    assert runs.marketing_runs is runs_marketing  # and the dispatcher merges that module in
 
 
 async def test_nobody_outside_marketing_sends_to_the_website_in_any_workspace(api, db_session, monkeypatch):

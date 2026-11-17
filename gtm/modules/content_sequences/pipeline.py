@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import String, column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
@@ -68,8 +68,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
         named[own] = await session.scalar(select(companies.c.name).where(companies.c.id == own)) or ""
         accounts = [{"id": str(own), "name": named[own]}]
     on_tier = own or (next(iter(chosen.accounts)) if len(chosen.accounts) == 1 else None)  # the piece's account, else the one customer the facts are about
-    tier_column = companies.c.get("abm_tier")
-    tier = str(await session.scalar(select(tier_column).where(companies.c.id == on_tier)) or "") if on_tier is not None and tier_column is not None else ""
+    tier = str(await session.scalar(select(column("abm_tier", String)).select_from(companies).where(companies.c.id == on_tier)) or "") if on_tier is not None else ""  # the account's ABM tier (the marketing companies table does not list that column, so it is named here)
     found = (await session.scalars(select(Permission).where(Permission.account_id.in_(list(named))).order_by(Permission.updated_at.desc()))).all() if named else []
     label = lambda account_id: next((names[v.lower()] for v in anonymise.names_for(named[account_id]) if v.lower() in names), named[account_id])  # noqa: E731  (what the customer is called in anything sent)
     permissions = shapes.client_permissions(found, label, lambda account_id: label(account_id) != named[account_id], chosen.facts, lambda fact: chosen.owners.get(fact.id))  # exactly Studio's shape; a client with a fact sent has numbers_ok true; one with nothing in force and no fact is not listed

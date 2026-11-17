@@ -117,15 +117,16 @@ describe("the Marketing menu", () => {
     expect(isActive(items[5], "/marketing/control/be-found")).toBe(true);
     expect(isActive(items[6], "/marketing/review-send")).toBe(true);
     expect(isActive(items[7], "/marketing/sequences")).toBe(true);
-    expect(isActive(items[8], "/marketing/community")).toBe(true);
-    expect(isActive(items[9], "/marketing/replies")).toBe(true);
-    expect(isActive(items[10], "/marketing/tier1-report")).toBe(true);
-    expect(isActive(items[11], "/events/12000000-0000-4000-8000-000000000301")).toBe(true);
-    expect(isActive(items[11], "/events/during")).toBe(false); // Booth capture lights alone
-    expect(items[12].label).toBe("Booth capture");
-    expect(isActive(items[12], "/events/during")).toBe(true);
-    // One Customers group holds Permissions, Advocacy asks, Expansion and Approved facts.
-    expect(navFor(() => true, "marketing").filter((group) => group.label === "Customers").map((group) => group.items.map((item) => item.label))).toEqual([["Permissions", "Advocacy asks", "Expansion", "Approved facts"]]);
+    expect(isActive(items[8], "/marketing/backlog")).toBe(true);
+    expect(isActive(items[9], "/marketing/community")).toBe(true);
+    expect(isActive(items[10], "/marketing/replies")).toBe(true);
+    expect(isActive(items[11], "/marketing/tier1-report")).toBe(true);
+    expect(isActive(items[12], "/events/12000000-0000-4000-8000-000000000301")).toBe(true);
+    expect(isActive(items[12], "/events/during")).toBe(false); // Booth capture lights alone
+    expect(items[13].label).toBe("Booth capture");
+    expect(isActive(items[13], "/events/during")).toBe(true);
+    // One Customers group holds Permissions, Advocacy asks, Expansion, Approved facts and Competitor claims.
+    expect(navFor(() => true, "marketing").filter((group) => group.label === "Customers").map((group) => group.items.map((item) => item.label))).toEqual([["Permissions", "Advocacy asks", "Expansion", "Approved facts", "Competitor claims"]]);
   });
 });
 

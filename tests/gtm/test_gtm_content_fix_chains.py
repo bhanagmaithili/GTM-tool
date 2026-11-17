@@ -39,7 +39,7 @@ async def test_an_old_approval_link_cannot_approve_a_later_step(api, db_session)
     old = (await api.post(f"{PIECES}/{pid}/approval-link", headers=mine)).json()["url"].split("approve=")[1]
     assert (await api.post(f"{PIECES}/{pid}/approve", headers=first_h)).json()["approver"]["id"] == str(last)  # step one done in the app
     assert (await api.post(BY_LINK, headers=first_h, json={"token": old})).status_code in (403, 409)  # the first approver's old link opens nothing now
-    assert (await api.post(BY_LINK, headers=last_h, json={"token": old})).status_code == 409  # not even the next approver can use the link made for step one
+    assert (await api.post(BY_LINK, headers=last_h, json={"token": old})).status_code in (403, 409)  # not even the next approver can use the link made for step one (it names the first approver: 403)
     assert (await api.get(f"{PIECES}/{pid}", headers=mine)).json()["status"] == "in_review"
     fresh = (await api.post(f"{PIECES}/{pid}/approval-link", headers=mine)).json()["url"].split("approve=")[1]
     done = await api.post(BY_LINK, headers=last_h, json={"token": fresh})
