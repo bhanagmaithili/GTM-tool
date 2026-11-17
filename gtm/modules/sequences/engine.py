@@ -20,6 +20,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send.settings import sending_on
 from gtm.modules.outreach import linkedin_rules
 from gtm.modules.sequences import event_merge
+from gtm.modules.sequences.conditions import condition_holds, own_condition_false  # noqa: F401  (condition_holds is read as engine.condition_holds elsewhere)
 from gtm.modules.outreach import making as outreach_making
 from gtm.modules.outreach import system_tasks
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord as _link
@@ -28,7 +29,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import rules, stops, timing
 from gtm.modules.sequences.merge import render, values_for
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
-from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, LINKEDIN_CONNECTED, MANUAL_KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, PHONE_TOUCH_KINDS, outreach_settings
+from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, MANUAL_KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, PHONE_TOUCH_KINDS, outreach_settings
 from gtm.platform.identity import UserRecord
 
 tasks = table(
@@ -66,19 +67,6 @@ async def steps_of(session: AsyncSession, version_id: uuid.UUID | None) -> list[
     if version_id is None:
         return []
     return list((await session.scalars(select(StepRecord).where(StepRecord.version_id == version_id).order_by(StepRecord.order))).all())
-
-
-def condition_holds(step: StepRecord, contact: ProspectRecord) -> bool:
-    match step.condition:
-        case "has_phone":
-            return bool((contact.phone or "").strip())
-        case "has_linkedin":
-            return bool((contact.linkedin_url or "").strip())
-        case "linkedin_connected":
-            return (contact.linkedin_status or "").lower() in LINKEDIN_CONNECTED
-        case "no_linkedin_connection":
-            return (contact.linkedin_status or "").lower() not in LINKEDIN_CONNECTED
-    return True
 
 
 def variant_for(enrollment_id: uuid.UUID, step: StepRecord) -> str | None:
@@ -156,7 +144,9 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
         skip_linkedin = linkedin is not None and not settled
         # A WhatsApp or iMessage has nowhere to go without a number, so in a campaign it's skipped for them, whatever the step's own condition says.
         no_phone = reviewed and contact is not None and step.kind in PHONE_TOUCH_KINDS and not (contact.phone or "").strip()
-        if contact is None or not (settled or condition_holds(step, contact)) or no_email or skip_linkedin or no_phone:
+        # A reviewed Marketing sequence honours a step's own "only if" on its LinkedIn steps too (E47-4): a false one skips the step and the sequence goes on.
+        own_false = own_condition_false(step, sequence, contact)
+        if contact is None or not (settled or condition_holds(step, contact)) or own_false or no_email or skip_linkedin or no_phone:
             session.add(RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind,
                                   status="skipped", outcome=linkedin if skip_linkedin else "no_usable_email" if no_email else "no_phone" if no_phone else "condition", due_at=base, done_at=base, created_at=now, updated_at=now))  # fmt: skip
             continue
