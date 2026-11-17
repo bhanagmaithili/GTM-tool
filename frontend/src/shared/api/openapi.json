@@ -18126,30 +18126,6 @@
             "title": "Kind",
             "type": "string"
           },
-          "naming": {
-            "default": "unknown",
-            "description": "Read from the customer's Approved facts (never stored here): whether it may be named.",
-            "enum": [
-              "named",
-              "anonymised",
-              "mixed",
-              "unknown"
-            ],
-            "title": "Naming",
-            "type": "string"
-          },
-          "naming_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The name that stands in for the customer when it is anonymised, from its Approved facts.",
-            "title": "Naming Name"
-          },
           "notes": {
             "anyOf": [
               {
@@ -18559,30 +18535,6 @@
             ],
             "title": "Kind",
             "type": "string"
-          },
-          "naming": {
-            "default": "unknown",
-            "description": "Read from the customer's Approved facts (never stored here): whether it may be named.",
-            "enum": [
-              "named",
-              "anonymised",
-              "mixed",
-              "unknown"
-            ],
-            "title": "Naming",
-            "type": "string"
-          },
-          "naming_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The name that stands in for the customer when it is anonymised, from its Approved facts.",
-            "title": "Naming Name"
           },
           "notes": {
             "anyOf": [

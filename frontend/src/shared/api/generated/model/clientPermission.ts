@@ -12,8 +12,6 @@ import type { ClientPermissionGrantedByName } from './clientPermissionGrantedByN
 import type { ClientPermissionGrantedByTitle } from './clientPermissionGrantedByTitle';
 import type { ClientPermissionGrantedOn } from './clientPermissionGrantedOn';
 import type { ClientPermissionKind } from './clientPermissionKind';
-import type { ClientPermissionNaming } from './clientPermissionNaming';
-import type { ClientPermissionNamingName } from './clientPermissionNamingName';
 import type { ClientPermissionNotes } from './clientPermissionNotes';
 import type { ClientPermissionPending } from './clientPermissionPending';
 import type { ClientPermissionRecordedStatus } from './clientPermissionRecordedStatus';
@@ -31,10 +29,6 @@ export interface ClientPermission {
   granted_on: ClientPermissionGrantedOn;
   id: string;
   kind: ClientPermissionKind;
-  /** Read from the customer's Approved facts (never stored here): whether it may be named. */
-  naming?: ClientPermissionNaming;
-  /** The name that stands in for the customer when it is anonymised, from its Approved facts. */
-  naming_name?: ClientPermissionNamingName;
   notes: ClientPermissionNotes;
   /** A change waiting for approval, when this kind has approval steps. */
   pending?: ClientPermissionPending;
