@@ -61,6 +61,7 @@ KINDS: dict[str, Kind] = {
     "meddpicc_behind": Kind("Update MEDDPICC", "action"),
     "meddpicc_pending": Kind("MEDDPICC pending", "action"),
     "meddpicc_request": Kind("Move to approve", "action", "urgent"),
+    "reference_request": Kind("Reference request", "action"),  # gtm/modules/advocacy/reference.py: a colleague wants to use your customer as a reference
     "meddpicc_request_answered": Kind("Move answered", "updates"),
     "feedback_received": Kind("Feedback", "action"),  # gtm/modules/feedback/tell.py
     "feedback_needs_you": Kind("Feedback to approve", "action", "urgent"),
