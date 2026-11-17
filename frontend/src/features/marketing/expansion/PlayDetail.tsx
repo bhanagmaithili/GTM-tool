@@ -13,6 +13,7 @@ import type { ExpansionPlayDetail as PlayDetailData } from "@/shared/api/generat
 import { formatDate, formatDateTime } from "@/shared/lib/format";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { kindLabel, PLAY_STATUS } from "./expansion";
+import { PlayHandoff } from "./PlayHandoff";
 
 /** One play card: what raised it, accept or decline it (final, with the reason), and its log. Accepting hands the customer to its AE (a deal and a draft email; nothing is sent). */
 export function PlayDetail({ id, onClose }: { id: string; onClose: () => void }) {
@@ -79,6 +80,7 @@ function Body({ play }: { play: PlayDetailData }) {
           {play.decision_note ? `: ${play.decision_note}` : ""}
         </p>
       )}
+      <PlayHandoff play={play} />
       <section aria-label="Log">
         <h3 className="mb-1 text-sm font-medium">Log</h3>
         <ul className="flex flex-col gap-1 text-sm text-fg-muted">

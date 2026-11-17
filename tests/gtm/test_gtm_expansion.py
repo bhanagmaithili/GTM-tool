@@ -152,9 +152,14 @@ async def test_accepting_hands_the_customer_to_its_ae_a_deal_and_a_draft_and_sen
     await make_prospect(db_session, customer, email="pat@handoff.example", first_name="Pat")
     await api.post(f"{URL}/milestones", headers=mine, json={"account_id": str(customer), "kind": "go_live", "title": "Live"})
     play = (await api.get(f"{URL}/plays", headers=mine)).json()[0]
+    assert play["handed_to"] is None and play["handed_on"] is None and play["deal_id"] is None  # nothing new until it is accepted
 
     done = (await api.post(f"{URL}/plays/{play['id']}/accept", headers=mine, json={})).json()
     assert done["deal_id"] and done["draft_id"] and done["status"] == "accepted"
+    assert done["handed_to"]["name"] == "Ada Owner" and done["handed_on"]  # the card can say who got it and when
+    again = (await api.get(f"{URL}/plays/{play['id']}", headers=mine)).json()
+    assert (again["deal_id"], again["draft_id"], again["handed_to"]["id"]) == (done["deal_id"], done["draft_id"], str(ae))
+    assert (await api.get(f"{URL}/plays", headers=mine)).json()[0]["handed_to"]["name"] == "Ada Owner"  # the list carries it too
     deal = (await db_session.execute(text("SELECT name, workspace, assigned_to_id, company_id, tags FROM deals WHERE id = :id"), {"id": done["deal_id"]})).one()
     assert (deal.name, deal.workspace, deal.assigned_to_id, deal.company_id, deal.tags) == ("Handoff Co - Expansion", "sales", ae, customer, ["expansion"])
     draft = (await db_session.execute(text("SELECT deal_id, sender_id, status, to_emails, prompt_key, sent_at FROM deal_cycle_drafts WHERE id = :id"), {"id": done["draft_id"]})).one()

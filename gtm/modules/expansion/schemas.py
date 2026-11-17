@@ -68,6 +68,8 @@ class ExpansionPlay(BaseModel):
     trigger: str = Field("go_live", description="What raised the card: the go-live, or a later moment the daily check found.")
     deal_id: uuid.UUID | None = Field(None, description="The expansion deal accepting made, for the account's owner.")
     draft_id: uuid.UUID | None = Field(None, description="The draft email waiting on the owner's Review & send. Never sent by itself.")
+    handed_to: PersonRef | None = Field(None, description="Who the expansion deal was handed to: the deal's owner. Empty until the play is accepted.")
+    handed_on: datetime | None = Field(None, description="When the play was handed over (the hand-over line in its log). Empty until the play is accepted.")
     decided_by: PersonRef | None
     decided_on: date | None
     decision_note: str | None

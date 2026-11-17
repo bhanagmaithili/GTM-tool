@@ -1,0 +1,32 @@
+{
+  "id": "marketing-expansion-links",
+  "title": "An accepted play shows what it made",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.87-explinks",
+  "version": "v5.87-explinks",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/expansion"
+  ],
+  "summary": "An accepted expansion play card shows who got the expansion deal and when, with links to the deal and to Review & send. Nothing is sent.",
+  "learned": [
+    "Where to see what accepting a play made",
+    "That the draft email waits unsent on Review & send"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/expansion",
+      "text": "Open an accepted play card: it now shows who the expansion deal went to and when, with a link to the deal and one to Review & send, where the draft email waits. Nothing is sent from here.",
+      "action": "next"
+    }
+  ]
+}

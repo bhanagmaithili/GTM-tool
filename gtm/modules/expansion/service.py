@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import String, column, select, update
+from sqlalchemy import String, column, func, select, update
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -92,12 +92,30 @@ async def milestones(session: AsyncSession, rows: list[Milestone]) -> list[Miles
         notes=m.notes, source=m.source, play_id=plays.get(m.id), created_by=_ref(people.get(m.created_by_id)), created_at=m.created_at) for m in rows]  # fmt: skip
 
 
+async def _handed(session: AsyncSession, rows: list[Play]) -> dict[uuid.UUID, tuple[PersonRef | None, datetime | None]]:
+    """For each accepted play that made a deal: who owns that deal now (Sales data, read as Sales) and when the hand-over was logged. Nothing is written."""
+    made = {p.id: p.deal_id for p in rows if p.deal_id}
+    if not made:
+        return {}
+    from gtm.modules.deals.models import DealRecord  # noqa: PLC0415  (a Sales table: read through _as_sales)
+
+    owners = dict(await _as_sales(session, lambda: _owners_of(session, set(made.values()), DealRecord)))
+    when = dict((await session.execute(select(Event.subject_id, func.max(Event.created_at)).where(Event.subject_type == "play", Event.kind == "handed_off", Event.subject_id.in_(set(made))).group_by(Event.subject_id))).all())
+    people = await _people(session, set(owners.values()))
+    return {pid: (_ref(people.get(owners.get(deal))), when.get(pid)) for pid, deal in made.items()}
+
+
+async def _owners_of(session: AsyncSession, deal_ids: set[uuid.UUID], deal_model) -> list[tuple[uuid.UUID, uuid.UUID | None]]:
+    return [(r.id, r.assigned_to_id) for r in (await session.execute(select(deal_model.id, deal_model.assigned_to_id).where(deal_model.id.in_(deal_ids)))).all()]
+
+
 async def plays(session: AsyncSession, rows: list[Play]) -> list[PlayOut]:
     names, people = await _names(session, {p.account_id for p in rows}), await _people(session, {p.decided_by_id for p in rows})
     marks = {m.id: m for m in (await session.scalars(select(Milestone).where(Milestone.id.in_({p.milestone_id for p in rows})))).all()} if rows else {}
     shown = {m.id: m for m in await milestones(session, list(marks.values()))}
+    handed = await _handed(session, rows)
     return [PlayOut(
-        id=p.id, account=CustomerRef(id=p.account_id, name=names.get(p.account_id, "An account")), milestone=shown[p.milestone_id], title=p.title, status=p.status, task_id=p.task_id, trigger=p.trigger, deal_id=p.deal_id, draft_id=p.draft_id,
+        id=p.id, account=CustomerRef(id=p.account_id, name=names.get(p.account_id, "An account")), milestone=shown[p.milestone_id], title=p.title, status=p.status, task_id=p.task_id, trigger=p.trigger, handed_to=handed.get(p.id, (None, None))[0], handed_on=handed.get(p.id, (None, None))[1], deal_id=p.deal_id, draft_id=p.draft_id,
         decided_by=_ref(people.get(p.decided_by_id)), decided_on=p.decided_on, decision_note=p.decision_note, created_at=p.created_at) for p in rows]  # fmt: skip
 
 
