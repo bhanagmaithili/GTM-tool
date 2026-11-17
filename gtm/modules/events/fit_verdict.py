@@ -59,7 +59,7 @@ def _persona(value: Any) -> str | None:
 
 def _lines(value: Any, limit: int = 300, cap: int = 30) -> list[str]:
     """A list of short texts from the answer (an item that is not text is ignored)."""
-    return [t for t in (_text(x, limit) for x in (value if isinstance(value, list) else [])[:cap]) if t]
+    return [t for t in (_text(x, limit) for x in (value if isinstance(value, list) else [])[:cap] if isinstance(x, str)) if t]
 
 
 def clean(answer: dict[str, Any]) -> dict[str, Any]:
