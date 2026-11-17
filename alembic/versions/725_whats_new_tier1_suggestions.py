@@ -20,7 +20,7 @@ depends_on = None
 
 VERSION = "v5.76-tier1prop"
 _NOTES = {
-    "admin": "Marketing, under the Tier 1 hunt list, has a new Suggested Tier 1 changes card. Press Propose Tier 1 changes and Studio suggests which accounts to keep, replace or add, each with a reason. Nothing changes until someone approves it: who approves is set in Settings, Permissions, Tier 1 approvers (the CEO has it by role); the first forty Tier 1 accounts are approved by an admin who holds it. An approval sets the tier and is kept in the tier log. Nothing is sent.",
+    "admin": "Marketing, under the Tier 1 hunt list, has a new Suggested Tier 1 changes card. Press Propose Tier 1 changes and Studio suggests which accounts to keep, replace or add, each with a reason. Nothing changes until someone approves it: who approves is set in Settings, Permissions, Tier 1 approvers (the CEO has it by role); the first forty Tier 1 accounts are approved by the owner. An approval sets the tier and is kept in the tier log. Nothing is sent.",
     "marketing": "Marketing, under the Tier 1 hunt list, has a new Suggested Tier 1 changes card with suggested keep, replace and add rows and the reason for each. Anyone in Marketing can ask Studio for suggestions; the CEO and whoever is named as a Tier 1 approver in Settings decide each one, and an approval changes the tier and is kept in the tier log. Nothing is sent.",
 }
 _SIMULATIONS = {"marketing-tier1-suggestions": ["admin", "marketing"]}

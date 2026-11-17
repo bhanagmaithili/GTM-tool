@@ -65,8 +65,8 @@ async def test_suggestions_are_kept_once_change_no_tier_and_a_declined_one_stays
 
 async def test_approving_a_replacement_moves_the_tier_with_the_reason_logged_and_only_the_right_people_decide(api, db_session, monkeypatch):
     ceo, admin, mkt = await _who(db_session, "ceo"), await _who(db_session, "admin"), await _who(db_session, "marketing")
-    john = await make_user(db_session, role="ae")  # no particular role (not even an admin one): approval is the permission, granted by name
-    head = token_for(john, "ae")
+    john = await make_user(db_session, role="sales_head")  # an admin role, but not the owner: approval is the permission, granted by name, and the first forty are the owner's
+    head = token_for(john, "sales_head")
     new = await make_account(db_session, name="Nova Corp", domain="novacorp.com")
     old = await make_account(db_session, name="Old Co", domain="oldco.com")
     await api.put(f"{URL}/{old}/tier", json={"tier": "tier_1", "reason": "On the forty"}, headers=bearer(ceo))
@@ -81,7 +81,7 @@ async def test_approving_a_replacement_moves_the_tier_with_the_reason_logged_and
         assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(who))).status_code == 403
     await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:u, 'tier1_approve', true)"), {"u": john})
     await db_session.commit()
-    assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(head))).status_code == 403  # named, but the first forty are an admin's
+    assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(head))).status_code == 403  # named, even an admin role, but the first forty are the owner's
     monkeypatch.setattr(service, "FIRST_LIST", 1)  # the first list is complete: the named person decides, whatever their role
     done = await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(head))
     assert done.status_code == 200 and done.json()["status"] == "approved"

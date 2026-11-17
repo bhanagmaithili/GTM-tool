@@ -38,7 +38,7 @@ export function Tier1ApproveCard({ view, editable }: { view: AccessView; editabl
     <SettingsCard
       title="Tier 1 approvers"
       icon={<UserCheck aria-hidden className="size-4 text-fg-muted" />}
-      description="Who approves or declines the suggested changes to the Tier 1 hunt list. The CEO has it by role. Anyone else gets it only from here, by name, and loses it the moment you remove it. Until forty accounts are Tier 1, only an admin who holds it approves."
+      description="Who approves or declines the suggested changes to the Tier 1 hunt list. The CEO has it by role. Anyone else gets it only from here, by name, and loses it the moment you remove it. Until forty accounts are Tier 1, only the owner approves."
       readOnlyNote={editable ? undefined : "Only admins can change permissions."}
     >
       <ul className="divide-y divide-line-subtle">

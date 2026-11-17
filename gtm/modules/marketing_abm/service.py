@@ -19,7 +19,7 @@ from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
-from gtm.platform.identity import MARKETING_ROLES, UserRecord
+from gtm.platform.identity import MARKETING_ROLES, OWNER_ROLES, UserRecord
 from gtm.platform.types import utc_now_naive
 
 TIERS = {"tier_1": "Tier 1", "tier_2": "Tier 2", "tier_3": "Tier 3"}
@@ -55,8 +55,8 @@ async def need_approver(session: AsyncSession, actor: Actor) -> None:
     """The ONE rule for Tier 1: setting or clearing it, approving the hunt list, and deciding a suggestion all ask this."""
     if not holds(actor):
         raise Forbidden("Only people named as Tier 1 approvers in Settings (and the CEO) set, clear or approve Tier 1.")
-    if not actor.is_admin and await tier1_count(session) < FIRST_LIST:
-        raise Forbidden(f"The first {FIRST_LIST} Tier 1 accounts are approved by an admin.")
+    if actor.role not in OWNER_ROLES and await tier1_count(session) < FIRST_LIST:  # the owner reviews the first forty himself: not the Head of Sales or another admin role, even with the grant
+        raise Forbidden(f"The first {FIRST_LIST} Tier 1 accounts are approved by the owner.")
 
 
 def _not_partner(session: AsyncSession) -> None:
