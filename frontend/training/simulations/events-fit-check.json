@@ -1,0 +1,33 @@
+{
+  "id": "events-fit-check",
+  "title": "Running the event fit check",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-fit-check"
+  ],
+  "release": "v5.74-evfitcheck",
+  "version": "v5.74-evfitcheck",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "The Fit summary on an event's Overview has one Run fit check button; it shows a verdict, the gates, the evidence mix and the researched companies. Nothing is added or sent.",
+  "learned": [
+    "Where Run fit check is",
+    "How to read the verdict and the evidence"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-fit-run",
+      "text": "On an event's Overview, open Fit summary and press Run fit check. The research agent looks at who took part in past editions and shows a verdict with one line of why, the gates, how strong the evidence is (named person, job title, company only) and the companies. It adds no accounts and sends nothing; the button is off until an admin sets the agent up.",
+      "action": "next"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { useGetEventFit } from "@/shared/api/generated/event-accounts/event-accounts";
-import { getEventDetailQueryKey, moveEventStatus, useEventDetail, useListEventSpendLines } from "@/shared/api/generated/events/events";
+import { getEventDetailQueryKey, moveEventStatus, useEventDetail, useGetEventFitResearch, useListEventSpendLines } from "@/shared/api/generated/events/events";
 import { useBriefPackDrafts } from "@/shared/api/generated/events-during/events-during";
 import type { EventDetail } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
@@ -40,6 +40,7 @@ export default function EventDetailPage() {
   const mayCapture = useCan("work_event_leads");
   const [editing, setEditing] = useState(false);
   const fit = useGetEventFit(id);
+  const fitResearch = useGetEventFitResearch(id);
   const drafts = useBriefPackDrafts(id, { query: { enabled: mayCapture } });
   if (query.isLoading) return <Page><Skeleton className="h-96" /></Page>;
   if (query.error || !query.data) return <Page><ErrorState title="This event didn't load" /></Page>;
@@ -64,7 +65,7 @@ export default function EventDetailPage() {
   const itemsDone = items.filter((i) => i.status === "done" || i.status === "not_needed").length;
   // Add a section here and it gets its jump link, header, count and fold control with no other change.
   const sections: StackSection[] = [
-    { id: "fit", title: "Fit summary", tour: "event-fit", count: fit.data?.running ? `Scoring ${Math.min((fit.data.parts_done ?? 0) + 1, fit.data.parts_total ?? 1)} of ${fit.data.parts_total ?? 1}` : fit.data?.scored ? plural((fit.data.accounts ?? []).length, "account") + " rated" : "Not built yet", render: () => <FitSection eventId={id} /> },
+    { id: "fit", title: "Fit summary", tour: "event-fit", count: fitResearch.data?.running ? "Checking" : fitResearch.data?.exists ? ({ go: "Go", go_small: "Go small", skip: "Skip", not_enough_evidence: "Not enough evidence" } as Record<string, string>)[fitResearch.data.verdict ?? ""] ?? "Checked" : fit.data?.scored ? plural((fit.data.accounts ?? []).length, "account") + " rated (earlier score)" : "Not run yet", render: () => <FitSection eventId={id} /> },
     ...(detail.progress ? [{ id: "progress", title: "Progress", count: progressDone(detail.progress), render: () => <ProgressPanel progress={detail.progress!} stageLabels={detail.stage_labels} /> }] : []),
     { id: "approvals", title: "Approvals", count: plural((detail.approvals ?? []).length, "request"), done: (detail.approvals ?? []).length ? `${decided} of ${(detail.approvals ?? []).length} decided` : undefined, render: () => <div className={FLATTEN}><ApprovalsPanel eventId={id} currency={event.currency ?? undefined} organiser={event.organiser} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} /></div> },
     { id: "documents", title: "Documents", count: plural((detail.documents ?? []).length, "document"), render: () => <div className={FLATTEN}><DocumentsPanel eventId={id} canEdit={detail.can_edit} documents={detail.documents ?? []} onChange={refresh} /></div> },
