@@ -1,6 +1,6 @@
 """What's new: a review ask goes only to customers with a Closed Won deal at least 90 days old (a rule an admin can change or switch off).
 
-Revision ID: 895
+Revision ID: 865
 Revises: 834
 Create Date: 2026-11-18
 
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "895"
-down_revision = "863"
+revision = "865"
+down_revision = "864"
 branch_labels = None
 depends_on = None
 
