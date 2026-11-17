@@ -94,3 +94,76 @@ async def test_the_head_seat_is_whoever_an_admin_put_on_the_chains_and_the_owner
 async def test_a_sweep_makes_nothing_for_a_draft_even_with_the_runner_on(db_session):
     _, _ = await _marketer(db_session)
     assert await runner.sweep(db_session, date(2026, 11, 30)) == 0
+
+
+PLAN_NAMES = ["Comparison pages (5 new)", "Pillar pages (5)", "Review sites (G2, Capterra, Gartner Peer Insights)"]  # the real plan channel names that prod refused
+
+
+async def _plan_programs(session, items=PLAN_NAMES, program="Be found"):
+    import json
+
+    options = json.dumps([{"value": program, "label": program, "items": items}])
+    await session.execute(text("INSERT INTO picklists (entity, field, options, updated_at) VALUES ('task', 'marketing_program', CAST(:o AS jsonb), now())"), {"o": options})
+    await session.commit()
+
+
+def test_the_loose_key_ignores_case_spacing_a_trailing_note_and_and():
+    from gtm.modules.content_sequence_templates.plan_match import key_of
+
+    assert key_of("Pillar pages (5)") == key_of("pillar  pages") == "pillar pages"
+    assert key_of("Comparison pages (5 new)") == "comparison pages"
+    assert key_of("Review sites (G2, Capterra, Gartner Peer Insights)") == key_of("Review sites") == "review sites"
+    assert key_of("Q & A") == key_of("q and a")
+
+
+async def test_the_three_templates_prod_refused_now_match_the_real_plan_channel_names(api, db_session):
+    _, mine = await _marketer(db_session)
+    await _plan_programs(db_session)
+    listed = {t["key"]: t["plan_channels"] for t in (await api.get(BASE, headers=mine)).json()}
+    assert listed["comparison_pages"] == ["Comparison pages (5 new)"] and listed["pillar_pages"] == ["Pillar pages (5)"]
+    assert listed["review_sites"] == ["Review sites (G2, Capterra, Gartner Peer Insights)"] and listed["newsletter"] == []
+    for key, template_channel, plan in (("comparison_pages", "Comparison pages", PLAN_NAMES[0]), ("pillar_pages", "Pillar pages", PLAN_NAMES[1]), ("review_sites", "Review sites", PLAN_NAMES[2])):
+        for sent in (template_channel, plan):  # the template's own label and the plan's actual name both confirm it
+            made = await api.post(f"{BASE}/{key}/create", headers=mine, json={"channel": sent, "program": "Be found", "start_date": "2026-11-23"})
+            assert made.status_code == 201, made.text
+            assert made.json()["channel"] == plan  # the sequence stores the PLAN channel's actual name
+
+
+async def test_a_template_with_no_matching_plan_channel_is_refused_naming_the_plan_channels(api, db_session):
+    _, mine = await _marketer(db_session)
+    await _plan_programs(db_session)
+    refused = await api.post(f"{BASE}/newsletter/create", headers=mine, json={"channel": "Newsletter", "start_date": "2026-11-23"})
+    assert refused.status_code == 422 and "Pillar pages (5)" in refused.text
+
+
+async def test_two_matching_plan_channels_are_listed_and_one_must_be_chosen(api, db_session):
+    _, mine = await _marketer(db_session)
+    await _plan_programs(db_session, ["Pillar pages (5)", "Pillar pages (partner)"])
+    both = {t["key"]: t["plan_channels"] for t in (await api.get(BASE, headers=mine)).json()}["pillar_pages"]
+    assert both == ["Pillar pages (5)", "Pillar pages (partner)"]
+    unchosen = await api.post(f"{BASE}/pillar_pages/create", headers=mine, json={"channel": "Pillar pages", "start_date": "2026-11-23"})
+    assert unchosen.status_code == 422 and "Pillar pages (partner)" in unchosen.text
+    chosen = await api.post(f"{BASE}/pillar_pages/create", headers=mine, json={"channel": "Pillar pages (partner)", "start_date": "2026-11-23"})
+    assert chosen.status_code == 201 and chosen.json()["channel"] == "Pillar pages (partner)"
+
+
+async def test_the_sequence_and_its_steps_go_to_the_plan_channels_owner_else_the_creator(api, db_session):
+    from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
+
+    creator, mine = await _marketer(db_session)
+    channel_owner, _ = await _marketer(db_session)
+    await _plan_programs(db_session)
+    motion = MotionRecord(key="be-found", letter="A", name="Be found", program_value="be-found")
+    db_session.add(motion)
+    await db_session.flush()
+    db_session.add(ChannelRecord(motion_id=motion.id, name="Pillar pages (5)", owner_user_id=channel_owner, state="on_track"))
+    db_session.add(ChannelRecord(motion_id=motion.id, name="Comparison pages (5 new)", owner_user_id=None, state="on_track"))
+    await db_session.commit()
+    owned = (await api.post(f"{BASE}/pillar_pages/create", headers=mine, json={"channel": "Pillar pages (5)", "start_date": "2026-11-23"})).json()
+    assert owned["owner"]["id"] == str(channel_owner)
+    steps = (await db_session.execute(text("SELECT user_id FROM content_sequence_steps WHERE sequence_id = :s"), {"s": owned["id"]})).scalars().all()
+    assert steps and all(str(who) == str(channel_owner) for who in steps)
+    nobody = (await api.post(f"{BASE}/comparison_pages/create", headers=mine, json={"channel": "Comparison pages (5 new)", "start_date": "2026-11-23"})).json()
+    assert nobody["owner"]["id"] == str(creator)  # the channel has no owner: whoever makes it
+    explicit = (await api.post(f"{BASE}/review_sites/create", headers=mine, json={"channel": "Review sites (G2, Capterra, Gartner Peer Insights)", "owner_id": str(channel_owner), "start_date": "2026-11-23"})).json()
+    assert explicit["owner"]["id"] == str(channel_owner)  # an explicit owner always wins
