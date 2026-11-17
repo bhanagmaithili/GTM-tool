@@ -1385,6 +1385,7 @@ export * from './contentPieceDetailPostedUrl';
 export * from './contentPieceDetailProgram';
 export * from './contentPieceDetailPublish';
 export * from './contentPieceDetailPublishState';
+export * from './contentPieceDetailStagingLink';
 export * from './contentPieceDetailStatus';
 export * from './contentPieceEvent';
 export * from './contentPieceEventBody';

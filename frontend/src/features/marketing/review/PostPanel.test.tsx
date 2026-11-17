@@ -32,6 +32,14 @@ describe("PostPanel", () => {
     expect(screen.getByRole("button", { name: "Mark as posted" })).toBeInTheDocument();
   });
 
+  it("a page never gets the by-hand box, whatever the tool or the website section says", () => {
+    api.view.mockReturnValue({ by_tool_only: false });
+    show(piece({ kind: "page" }));
+    expect(screen.queryByRole("button", { name: "Mark as posted" })).toBeNull();
+    expect(screen.queryByText("Where it was posted (required)")).toBeNull();
+    expect(screen.getByText(/never marked as posted by hand/i)).toBeInTheDocument();
+  });
+
   it("a posted piece still shows where it was posted, whatever the tool says", () => {
     api.view.mockReturnValue({ by_tool_only: true });
     show(piece({ status: "posted", posted_url: "https://x.example/p", posted_at: "2026-11-17T10:00:00Z" }));

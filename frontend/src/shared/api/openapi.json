@@ -22014,6 +22014,18 @@
             "title": "Stage",
             "type": "integer"
           },
+          "staging_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A page's staging preview address (http or https), when the website step wrote one; empty for every other piece.",
+            "title": "Staging Link"
+          },
           "status": {
             "enum": [
               "draft",

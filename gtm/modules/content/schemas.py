@@ -148,6 +148,7 @@ class ContentPiece(BaseModel):
 class ContentPieceDetail(ContentPiece):
     events: list[ContentPieceEvent]
     publish: PublishBlock | None = Field(None, description="The publish step, for a page, article or comparison page only; empty for every other kind.")
+    staging_link: str | None = Field(None, description="A page's staging preview address (http or https), when the website step wrote one; empty for every other piece.")
     finding: FindingBlock | None = Field(None, description="The audit finding a Website fix was made from; empty for every other piece.")
 
 
