@@ -4580,6 +4580,7 @@ export * from './recordingDurationSeconds';
 export * from './recordingFailureReason';
 export * from './recordingProspectId';
 export * from './recordingTranscript';
+export * from './recotapFeedStatus';
 export * from './recotapIntent';
 export * from './recotapIntentAdvertising';
 export * from './recotapIntentBombora';
