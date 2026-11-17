@@ -80,6 +80,7 @@ const DirectoriesPage = lazy(() => import("@/features/marketing/directories/Dire
 const PressTargetsPage = lazy(() => import("@/features/marketing/press/PressTargetsPage"));
 const ExpansionPage = lazy(() => import("@/features/marketing/expansion/ExpansionPage"));
 const CampaignsPage = lazy(() => import("@/features/marketing/campaigns/CampaignsPage"));
+const PublishSlotsPage = lazy(() => import("@/features/marketing/toolpublish/PublishSlotsPage"));
 const MarketingCalendarPage = lazy(() => import("@/features/marketing/calendar/CalendarPage"));
 const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const SalesReviewPage = lazy(() => import("@/features/salesreview/SalesReviewPage"));
@@ -219,6 +220,7 @@ export default function App() {
                     <Route path="marketing/tasks" element={<WorkspacePage workspace="marketing"><TasksPage key="marketing" /></WorkspacePage>} />
                     <Route path="marketing/review-send" element={<WorkspacePage workspace="marketing"><ContentReviewPage /></WorkspacePage>} />
                     <Route path="marketing/campaigns" element={<WorkspacePage workspace="marketing"><CampaignsPage /></WorkspacePage>} />
+                    <Route path="marketing/publish-slots" element={<WorkspacePage workspace="marketing"><PublishSlotsPage /></WorkspacePage>} />
                     <Route path="marketing/sequences" element={<WorkspacePage workspace="marketing"><ContentSequencesPage /></WorkspacePage>} />
                     {/* Events is one shared page (/events); a Marketing-style path for it lands there instead of a dead end. */}
                     <Route path="marketing/events" element={<Navigate to="/events" replace />} />
