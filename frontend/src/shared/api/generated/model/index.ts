@@ -5525,6 +5525,8 @@ export * from './reviewAskSettingsChangeLinks';
 export * from './reviewAskSettingsChangeLinksAnyOf';
 export * from './reviewAskSettingsChangeMonthlyOn';
 export * from './reviewAskSettingsChangeSendOn';
+export * from './reviewAskSettingsChangeWonDays';
+export * from './reviewAskSettingsChangeWonRuleOn';
 export * from './reviewAskSettingsLinks';
 export * from './reviewCell';
 export * from './reviewCellEnteredBy';
