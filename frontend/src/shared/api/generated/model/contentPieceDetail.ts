@@ -18,6 +18,7 @@ import type { ContentPieceDetailCheckVerdict } from './contentPieceDetailCheckVe
 import type { LinkedClaim } from './linkedClaim';
 import type { ContentPieceEvent } from './contentPieceEvent';
 import type { LinkedFact } from './linkedFact';
+import type { PieceFaqItem } from './pieceFaqItem';
 import type { ContentPieceDetailFinding } from './contentPieceDetailFinding';
 import type { ContentPieceDetailKind } from './contentPieceDetailKind';
 import type { ContentPieceDetailLink } from './contentPieceDetailLink';
@@ -63,6 +64,8 @@ export interface ContentPieceDetail {
   events: ContentPieceEvent[];
   /** The facts it uses, with what each is today. */
   facts: LinkedFact[];
+  /** An article's '## FAQ' section split into up to five question and answer pairs for the website; derived from the text, never changes it. Empty for every other kind or an article with no FAQ. */
+  faq_items?: PieceFaqItem[];
   /** The audit finding a Website fix was made from; empty for every other piece. */
   finding?: ContentPieceDetailFinding;
   id: string;

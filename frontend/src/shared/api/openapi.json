@@ -18126,6 +18126,30 @@
             "title": "Kind",
             "type": "string"
           },
+          "naming": {
+            "default": "unknown",
+            "description": "Read from the customer's Approved facts (never stored here): whether it may be named.",
+            "enum": [
+              "named",
+              "anonymised",
+              "mixed",
+              "unknown"
+            ],
+            "title": "Naming",
+            "type": "string"
+          },
+          "naming_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name that stands in for the customer when it is anonymised, from its Approved facts.",
+            "title": "Naming Name"
+          },
           "notes": {
             "anyOf": [
               {
@@ -18535,6 +18559,30 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "naming": {
+            "default": "unknown",
+            "description": "Read from the customer's Approved facts (never stored here): whether it may be named.",
+            "enum": [
+              "named",
+              "anonymised",
+              "mixed",
+              "unknown"
+            ],
+            "title": "Naming",
+            "type": "string"
+          },
+          "naming_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name that stands in for the customer when it is anonymised, from its Approved facts.",
+            "title": "Naming Name"
           },
           "notes": {
             "anyOf": [
@@ -21960,6 +22008,14 @@
               "$ref": "#/components/schemas/LinkedFact"
             },
             "title": "Facts",
+            "type": "array"
+          },
+          "faq_items": {
+            "description": "An article's '## FAQ' section split into up to five question and answer pairs for the website; derived from the text, never changes it. Empty for every other kind or an article with no FAQ.",
+            "items": {
+              "$ref": "#/components/schemas/PieceFaqItem"
+            },
+            "title": "Faq Items",
             "type": "array"
           },
           "finding": {
@@ -35950,6 +36006,117 @@
         "title": "EventSettingsChange",
         "type": "object"
       },
+      "EventSignup": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "created_at"
+        ],
+        "title": "EventSignup",
+        "type": "object"
+      },
+      "EventSignups": {
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "form_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The website form whose submissions register people on this event; null until one is set.",
+            "title": "Form Key"
+          },
+          "signups": {
+            "items": {
+              "$ref": "#/components/schemas/EventSignup"
+            },
+            "title": "Signups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "event_id",
+          "form_key",
+          "signups"
+        ],
+        "title": "EventSignups",
+        "type": "object"
+      },
       "EventSpend": {
         "description": "Per event, plus one totals row per currency. There is no 'paid' figure: payments are not read here.",
         "properties": {
@@ -40453,6 +40620,123 @@
           "choice"
         ],
         "title": "FinishedChoice",
+        "type": "object"
+      },
+      "FiresideAccount": {
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "champions": {
+            "description": "People at the account marked as a champion; empty when none is marked yet.",
+            "items": {
+              "$ref": "#/components/schemas/FiresideChampion"
+            },
+            "title": "Champions",
+            "type": "array"
+          },
+          "permission_expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permission Expires On"
+          },
+          "why": {
+            "description": "Why this account is on the list: 'Reference permission granted' (what the customer agreed to) and/or 'Tier 1'.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Why",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account_id",
+          "account",
+          "why",
+          "champions"
+        ],
+        "title": "FiresideAccount",
+        "type": "object"
+      },
+      "FiresideChampion": {
+        "properties": {
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "contact_id",
+          "name"
+        ],
+        "title": "FiresideChampion",
+        "type": "object"
+      },
+      "FiresideChampions": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/FiresideAccount"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "accounts",
+          "note"
+        ],
+        "title": "FiresideChampions",
         "type": "object"
       },
       "FirstMeeting": {
@@ -70014,6 +70298,24 @@
         "title": "PickupCounts",
         "type": "object"
       },
+      "PieceFaqItem": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "PieceFaqItem",
+        "type": "object"
+      },
       "PipelineBucket": {
         "description": "Open qualified pipeline closing in one window: this quarter, next quarter, later, with no close date, or already past.",
         "properties": {
@@ -92041,6 +92343,24 @@
           "ok"
         ],
         "title": "Signoff",
+        "type": "object"
+      },
+      "SignupFormBody": {
+        "properties": {
+          "form_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A form from Settings, Website forms; null or empty clears it.",
+            "title": "Form Key"
+          }
+        },
+        "title": "SignupFormBody",
         "type": "object"
       },
       "SimulationRow": {
@@ -127108,6 +127428,147 @@
           }
         },
         "summary": "Restore Event Document",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/fireside/champions": {
+      "get": {
+        "description": "Who to invite: customers with a granted permission and Tier 1 accounts, with the people marked champion. Read only.",
+        "operationId": "fireside_champions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiresideChampions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fireside Champions",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/fireside/signup-form": {
+      "put": {
+        "description": "Choose which website form registers people on this event (null clears it).",
+        "operationId": "set_signup_form",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupFormBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventSignups"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Signup Form",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/fireside/signups": {
+      "get": {
+        "operationId": "fireside_signups",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventSignups"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fireside Signups",
         "tags": [
           "events"
         ]

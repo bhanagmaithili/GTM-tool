@@ -53,6 +53,7 @@ import type {
   EventDetail,
   EventResults,
   EventSettingsChange,
+  EventSignups,
   EventSpend,
   EventSpendParams,
   EventStatusSummary,
@@ -60,6 +61,7 @@ import type {
   FinanceApproval,
   FinanceApprovals,
   FinanceComment,
+  FiresideChampions,
   FitResearch,
   GoalsChange,
   HTTPValidationError,
@@ -71,6 +73,7 @@ import type {
   MyEventDeliverablesParams,
   Participant,
   PayableView,
+  SignupFormBody,
   SlotRunStarted,
   SlotStatus,
   SpendLineChange,
@@ -3622,6 +3625,280 @@ export const useRestoreEventDocument = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Who to invite: customers with a granted permission and Tier 1 accounts, with the people marked champion. Read only.
+ * @summary Fireside Champions
+ */
+export const getFiresideChampionsUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/fireside/champions`
+}
+
+export const firesideChampions = async (eventId: string, options?: RequestInit): Promise<FiresideChampions> => {
+  
+  return apiFetch<FiresideChampions>(getFiresideChampionsUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getFiresideChampionsQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/fireside/champions`
+    ] as const;
+    }
+
+    
+export const getFiresideChampionsQueryOptions = <TData = Awaited<ReturnType<typeof firesideChampions>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firesideChampions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFiresideChampionsQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof firesideChampions>>> = ({ signal }) => firesideChampions(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof firesideChampions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FiresideChampionsQueryResult = NonNullable<Awaited<ReturnType<typeof firesideChampions>>>
+export type FiresideChampionsQueryError = HTTPValidationError
+
+
+export function useFiresideChampions<TData = Awaited<ReturnType<typeof firesideChampions>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof firesideChampions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof firesideChampions>>,
+          TError,
+          Awaited<ReturnType<typeof firesideChampions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFiresideChampions<TData = Awaited<ReturnType<typeof firesideChampions>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firesideChampions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof firesideChampions>>,
+          TError,
+          Awaited<ReturnType<typeof firesideChampions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFiresideChampions<TData = Awaited<ReturnType<typeof firesideChampions>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firesideChampions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Fireside Champions
+ */
+
+export function useFiresideChampions<TData = Awaited<ReturnType<typeof firesideChampions>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firesideChampions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFiresideChampionsQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Choose which website form registers people on this event (null clears it).
+ * @summary Set Signup Form
+ */
+export const getSetSignupFormUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/fireside/signup-form`
+}
+
+export const setSignupForm = async (eventId: string,
+    signupFormBody: SignupFormBody, options?: RequestInit): Promise<EventSignups> => {
+  
+  return apiFetch<EventSignups>(getSetSignupFormUrl(eventId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      signupFormBody,)
+  }
+);}
+
+
+
+
+export const getSetSignupFormMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSignupForm>>, TError,{eventId: string;data: SignupFormBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setSignupForm>>, TError,{eventId: string;data: SignupFormBody}, TContext> => {
+
+const mutationKey = ['setSignupForm'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setSignupForm>>, {eventId: string;data: SignupFormBody}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  setSignupForm(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetSignupFormMutationResult = NonNullable<Awaited<ReturnType<typeof setSignupForm>>>
+    export type SetSignupFormMutationBody = SignupFormBody
+    export type SetSignupFormMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Signup Form
+ */
+export const useSetSignupForm = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSignupForm>>, TError,{eventId: string;data: SignupFormBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setSignupForm>>,
+        TError,
+        {eventId: string;data: SignupFormBody},
+        TContext
+      > => {
+
+      const mutationOptions = getSetSignupFormMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Fireside Signups
+ */
+export const getFiresideSignupsUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/fireside/signups`
+}
+
+export const firesideSignups = async (eventId: string, options?: RequestInit): Promise<EventSignups> => {
+  
+  return apiFetch<EventSignups>(getFiresideSignupsUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getFiresideSignupsQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/fireside/signups`
+    ] as const;
+    }
+
+    
+export const getFiresideSignupsQueryOptions = <TData = Awaited<ReturnType<typeof firesideSignups>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firesideSignups>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFiresideSignupsQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof firesideSignups>>> = ({ signal }) => firesideSignups(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof firesideSignups>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FiresideSignupsQueryResult = NonNullable<Awaited<ReturnType<typeof firesideSignups>>>
+export type FiresideSignupsQueryError = HTTPValidationError
+
+
+export function useFiresideSignups<TData = Awaited<ReturnType<typeof firesideSignups>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof firesideSignups>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof firesideSignups>>,
+          TError,
+          Awaited<ReturnType<typeof firesideSignups>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFiresideSignups<TData = Awaited<ReturnType<typeof firesideSignups>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firesideSignups>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof firesideSignups>>,
+          TError,
+          Awaited<ReturnType<typeof firesideSignups>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFiresideSignups<TData = Awaited<ReturnType<typeof firesideSignups>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firesideSignups>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Fireside Signups
+ */
+
+export function useFiresideSignups<TData = Awaited<ReturnType<typeof firesideSignups>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof firesideSignups>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFiresideSignupsQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Ask Studio to research the event. 409 while the events.fit_research slot is off or a check is already running. Nothing changes but the stored summary.
  * @summary Run Event Fit Check
  */
