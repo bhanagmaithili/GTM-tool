@@ -1,0 +1,37 @@
+{
+  "id": "marketing-pillar-queue",
+  "title": "Your Pillar pages queue",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.62-mktqueue",
+  "version": "v5.62-mktqueue",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/backlog"
+  ],
+  "summary": "Decide on each suggested idea from its row, then let an accepted idea become the next theme.",
+  "learned": [
+    "That each idea shows its first evidence line and an Accept on the row",
+    "That an accepted idea can fill a run still waiting for its theme"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/backlog",
+      "text": "Open Backlog and pick the Pillar pages channel. Each suggested idea shows why now and its first evidence line. If you own the channel, press Accept on the row, or Edit or reject to open the idea. Nothing is posted or sent.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/backlog",
+      "text": "When the switch is on, accepting an idea also gives a run that is still waiting for its theme that idea, and its Give the theme task closes. A theme you typed yourself is never replaced.",
+      "action": "next"
+    }
+  ]
+}

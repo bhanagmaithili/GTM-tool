@@ -1,11 +1,12 @@
 import { Lightbulb, Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
 
-import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, Tag, toast, Tooltip } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, toast, Tooltip } from "@/shared/ui";
 import { acceptedLine, FILTERS, STATUS } from "./backlog";
 import { useMe } from "@/shared/session/me";
 import { AcceptStepCard } from "./AcceptStepCard";
 import { type BacklogStatus, useAcceptStep, useAskForSuggestions, useBacklogChannels, useBacklogItems, useSuggestStatus } from "./backlogApi";
+import { BacklogRow } from "./BacklogRow";
 import { ItemDialog } from "./ItemDialog";
 import { NewItemDialog } from "./NewItemDialog";
 
@@ -13,10 +14,11 @@ import { NewItemDialog } from "./NewItemDialog";
 export function BacklogPage() {
   const channels = useBacklogChannels();
   const [picked, setPicked] = useState<string | null>(null);
+  const wanted = new URLSearchParams(window.location.search).get("channel")?.toLowerCase(); // a link such as /marketing/backlog?channel=Pillar%20pages opens on that channel (its id or its name)
   const [status, setStatus] = useState<BacklogStatus>("suggested");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const channel = channels.data?.find((c) => c.id === picked) ?? channels.data?.[0];
+  const channel = channels.data?.find((c) => c.id === picked) ?? channels.data?.find((c) => c.id.toLowerCase() === wanted || c.name.toLowerCase() === wanted) ?? channels.data?.[0];
   const items = useBacklogItems(channel?.id ?? null, status);
   const suggest = useSuggestStatus();
   const { data: me } = useMe();
@@ -103,19 +105,7 @@ export function BacklogPage() {
               <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line-subtle bg-surface">
                 {items.data.map((item) => (
                   <li key={item.id}>
-                    <button type="button" onClick={() => setOpen(item.id)} className="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="min-w-0 break-words font-medium">{item.title}</span>
-                        <Tag color={STATUS[item.status].color}>{STATUS[item.status].label}</Tag>
-                        {item.awaiting_approval ? <Tag color="amber">Waiting for approval</Tag> : null}
-                      </span>
-                      {item.why_now ? <span className="text-sm">{item.why_now}</span> : null}
-                      <span className="text-sm text-fg-muted">
-                        {item.source_label}
-                        {item.target_phrase ? ` · ${item.target_phrase}` : ""}
-                        {item.audience ? ` · for ${item.audience}` : ""}
-                      </span>
-                    </button>
+                    <BacklogRow item={item} onOpen={() => setOpen(item.id)} />
                   </li>
                 ))}
               </ul>

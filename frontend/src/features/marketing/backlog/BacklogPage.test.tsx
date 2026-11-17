@@ -125,6 +125,27 @@ describe("Backlog", () => {
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   });
 
+  it("shows the first evidence line and an Accept on the row, so the owner can decide without opening the idea", async () => {
+    show();
+    expect(screen.getByText(/Evidence: 12 clicks \(Search Console\)/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Accept/ }));
+    expect(api.accept).toHaveBeenCalledWith("i1");
+  });
+
+  it("gives someone who doesn't own the channel no Accept on the row", () => {
+    api.items.mockReturnValue([item({ can_manage: false })]);
+    show();
+    expect(screen.getByText(/Evidence: 12 clicks/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull();
+  });
+
+  it("opens on the channel a link names, by name", () => {
+    window.history.pushState({}, "", "/marketing/backlog?channel=Blog%20articles");
+    show();
+    expect(api.items).toHaveBeenLastCalledWith("c2", "suggested");
+    window.history.pushState({}, "", "/");
+  });
+
   it("can switch channel", async () => {
     show();
     await userEvent.click(screen.getByRole("tab", { name: /Blog articles/ }));

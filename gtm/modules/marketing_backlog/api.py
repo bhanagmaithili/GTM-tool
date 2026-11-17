@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.marketing_backlog import approval, intel, service
+from gtm.modules.marketing_backlog import approval, fill_waiting, intel, service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
 from gtm.modules.marketing_backlog.schemas import AcceptStep, AcceptStepChange, BacklogChannel, BacklogItem, BacklogItemDetail, BacklogItemChange, BacklogItemCreate, Reject, Status, SuggestStarted, SuggestStatus
 from gtm.platform.auth import CurrentActor
@@ -72,7 +72,9 @@ async def add_backlog_item(body: BacklogItemCreate, session: DbSession, actor: C
     """A person adds an idea to a channel's backlog: it starts Accepted (the owner's own decision). A duplicate of anything in the backlog, rejected or posted is refused."""
     service.require_marketing(actor)
     channel = await service.channel_of(session, body.channel_id)
-    item = await service.add_person(session, actor, channel, body.kind, body.model_dump(exclude={"channel_id", "kind"}), utc_now_naive())
+    now = utc_now_naive()
+    item = await service.add_person(session, actor, channel, body.kind, body.model_dump(exclude={"channel_id", "kind"}), now)
+    await fill_waiting.fill(session, now, item.channel_id)  # Pillar pages P1 (OFF)
     await session.commit()
     return await _shown(session, actor, item)
 
@@ -98,6 +100,7 @@ async def accept_backlog_item(item_id: uuid.UUID, session: DbSession, actor: Cur
     item = await service.get(session, item_id, for_update=True)
     now = utc_now_naive()
     await (approval.request if await approval.needs_approval(session, item) else service.accept)(session, actor, item, now)  # the approval step (off by default) only applies to the agent's suggestions
+    await fill_waiting.fill(session, now, item.channel_id)  # Pillar pages P1 (OFF): a run waiting for its theme takes the idea
     await session.commit()
     return await _shown(session, actor, item)
 
@@ -144,7 +147,9 @@ async def approve_backlog_item(item_id: uuid.UUID, session: DbSession, actor: Cu
     """The approver (or an admin) approves an agent suggestion the owner accepted: it becomes Accepted."""
     service.require_marketing(actor)
     item = await service.get(session, item_id, for_update=True)
-    await approval.approve(session, actor, item, utc_now_naive())
+    now = utc_now_naive()
+    await approval.approve(session, actor, item, now)
+    await fill_waiting.fill(session, now, item.channel_id)  # Pillar pages P1 (OFF)
     await session.commit()
     return await _shown(session, actor, item)
 
