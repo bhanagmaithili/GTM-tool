@@ -9,6 +9,7 @@ import type { AutomationChangeAutoAcceptOn } from './automationChangeAutoAcceptO
 import type { AutomationChangeChatPostOn } from './automationChangeChatPostOn';
 import type { AutomationChangeExaAlertAt } from './automationChangeExaAlertAt';
 import type { AutomationChangeExaDailyCap } from './automationChangeExaDailyCap';
+import type { AutomationChangeLinkedinPullOn } from './automationChangeLinkedinPullOn';
 import type { AutomationChangeLinkedinRelayOn } from './automationChangeLinkedinRelayOn';
 import type { AutomationChangeLocationOn } from './automationChangeLocationOn';
 import type { AutomationChangePartnerAlertOn } from './automationChangePartnerAlertOn';
@@ -24,6 +25,7 @@ export interface AutomationChange {
   chat_post_on?: AutomationChangeChatPostOn;
   exa_alert_at?: AutomationChangeExaAlertAt;
   exa_daily_cap?: AutomationChangeExaDailyCap;
+  linkedin_pull_on?: AutomationChangeLinkedinPullOn;
   linkedin_relay_on?: AutomationChangeLinkedinRelayOn;
   location_on?: AutomationChangeLocationOn;
   partner_alert_on?: AutomationChangePartnerAlertOn;

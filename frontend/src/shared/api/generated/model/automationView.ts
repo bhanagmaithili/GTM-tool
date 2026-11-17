@@ -16,6 +16,8 @@ export interface AutomationView {
   exa_daily_cap: number;
   /** Exa lookups made today for lead locations. */
   exa_today?: number;
+  /** Lead form leads are pulled from LinkedIn (needs the LinkedIn connection) and added to the inbox with their campaign and form name. Nothing is sent. */
+  linkedin_pull_on?: boolean;
   /** A LinkedIn lead form row posted by the lead sheet also becomes a lead in the inbox, with its campaign. The sheet's own handling is unchanged. */
   linkedin_relay_on?: boolean;
   /** A fit lead whose form gave no country is looked up (MoltSets, then Exa); the marketing.location slot must be on too. */

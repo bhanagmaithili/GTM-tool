@@ -9356,6 +9356,17 @@
             ],
             "title": "Exa Daily Cap"
           },
+          "linkedin_pull_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Pull On"
+          },
           "linkedin_relay_on": {
             "anyOf": [
               {
@@ -9479,6 +9490,12 @@
             "description": "Exa lookups made today for lead locations.",
             "title": "Exa Today",
             "type": "integer"
+          },
+          "linkedin_pull_on": {
+            "default": false,
+            "description": "Lead form leads are pulled from LinkedIn (needs the LinkedIn connection) and added to the inbox with their campaign and form name. Nothing is sent.",
+            "title": "Linkedin Pull On",
+            "type": "boolean"
           },
           "linkedin_relay_on": {
             "default": false,

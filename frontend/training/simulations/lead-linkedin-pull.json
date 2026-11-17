@@ -1,0 +1,36 @@
+{
+  "id": "lead-linkedin-pull",
+  "title": "Pull LinkedIn lead form leads",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "G-05"
+  ],
+  "release": "v5.82-lipull",
+  "version": "v5.82-lipull",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Switch on the LinkedIn lead form pull.",
+  "learned": [
+    "What the pull does",
+    "Where the switch is"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "In Settings, Lead automation, find Pull LinkedIn lead form leads. It is Off until you turn it on.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Once LinkedIn is connected, lead form leads arrive in the inbox with their campaign and form name. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
