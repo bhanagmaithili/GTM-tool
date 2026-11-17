@@ -1,7 +1,7 @@
 """A4-3: a Website fix made from an audit finding remembers which finding (content_pieces.finding_id).
 
-Revision ID: 831
-Revises: 830
+Revision ID: 833
+Revises: 832
 Create Date: 2026-11-17
 
 A nullable column and a partial unique index: at most ONE open (not posted) piece per finding, so asking twice for the same finding makes one piece. Nothing is backfilled. The number is a
@@ -10,8 +10,8 @@ placeholder until Build renumbers it onto its train. Idempotent.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "831"
-down_revision = "830"
+revision = "833"
+down_revision = "832"
 branch_labels = None
 depends_on = None
 
