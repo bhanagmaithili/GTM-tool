@@ -102,7 +102,7 @@ export function ChainEditor({ chains, holders, team, busy, onSave, onHolder }: {
       <p className="mt-1 text-sm font-medium">Who holds each role</p>
       {HOLDER_ROLES.map((role) => (
         <label key={role.value} className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:items-center sm:gap-2">
-          <span className="truncate">{role.label}</span>
+          <span className="break-words">{role.label}</span>
           <Select aria-label={`Person for ${role.label}`} value={holders[role.value]?.id ?? ""} disabled={busy} onChange={(event) => void onHolder(role.value, event.target.value || null)}>
             <option value="">Nobody named</option>
             {people}

@@ -38,7 +38,7 @@ export function SuggestedChains({ team, onDone }: { team: TeamMember[] | undefin
   return (
     <div className="flex flex-col gap-2" aria-label="Suggested chains">
       <p className="text-sm font-medium">Suggested chains</p>
-      <p className="text-sm text-fg-muted">Fills in approval steps for every kind that has none, using the roles below and the two people you pick. Kinds that already have steps are never changed.</p>
+      <p className="text-sm text-fg-muted">Fills in approval steps for every kind that has none, using the roles above and the two people you pick. Kinds that already have steps are never changed.</p>
       <label className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:items-center sm:gap-2">
         <span>The SEO reviewer</span>
         <Select aria-label="Person for the SEO check" value={seo} onChange={(event) => setSeo(event.target.value)}>
