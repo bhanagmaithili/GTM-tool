@@ -2,7 +2,8 @@
 
 Import-tolerant on purpose. The answer is still the agent's JSON {findings, summary}; an additive ``metrics`` list is read when it is there and ignored when it is not:
 ``{"metrics": [{"engine": "ChatGPT", "mentions": 12, "citations": 3, "share_of_voice": 18.5, "as_of": "2026-11-17"}]}``
-Each engine writes aeo_<engine>_mentions, aeo_<engine>_citations and aeo_<engine>_share_of_voice (percent). A number someone typed for the same key and day wins and is left alone.
+M3's names are read too: `engines:[{engine, prompts_checked, mentioned, cited, checked_on}]`; with no share_of_voice it is mentioned / prompts_checked in percent.
+Each engine writes aeo_<engine>_mentions, _citations, _prompts_checked and _share_of_voice (percent). A number someone typed for the same key and day wins and is left alone.
 A bad entry is skipped with its reason, never the whole answer. It only runs for the ai_answers audit, which is OFF until its own switch is on.
 """
 from __future__ import annotations
@@ -18,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 
 SOURCE = "AI answers audit (Studio)"
-FIELDS = {"mentions": ("count", ("mentions", "mention_count")), "citations": ("count", ("citations", "cited")), "share_of_voice": ("percent", ("share_of_voice", "visibility", "sov"))}
+FIELDS = {"mentions": ("count", ("mentions", "mention_count", "mentioned")), "citations": ("count", ("citations", "cited")), "prompts_checked": ("count", ("prompts_checked",)), "share_of_voice": ("percent", ("share_of_voice", "visibility", "sov"))}
 MAX_ENGINES = 20
 
 
@@ -46,7 +47,7 @@ def _number(value: Any) -> Decimal | None:
 
 async def take_in(session: AsyncSession, out: dict[str, Any], now: datetime) -> list[str]:
     """Write the metrics block; returns what was skipped and why. Does not commit."""
-    block = out.get("metrics")
+    block = out.get("metrics") if isinstance(out.get("metrics"), list) else out.get("engines")  # `engines` is the name M3 suggested; both are read
     if not isinstance(block, list):
         return []
     skipped: list[str] = []
@@ -55,7 +56,11 @@ async def take_in(session: AsyncSession, out: dict[str, Any], now: datetime) -> 
         if not slug:
             skipped.append("an entry without an engine name")
             continue
-        as_of = _day(entry.get("as_of"), now)
+        as_of = _day(entry.get("as_of") or entry.get("checked_on"), now)
+        derived = entry.get("mentioned") if "mentioned" in entry else entry.get("mentions")
+        asked = _number(entry.get("prompts_checked"))
+        if not any(n in entry for n in FIELDS["share_of_voice"][1]) and asked and _number(derived) is not None:
+            entry = {**entry, "share_of_voice": str(_number(derived) / asked * 100)}  # mentioned out of the prompts checked, as a percent
         for field, (unit, names) in FIELDS.items():
             raw = next((entry[n] for n in names if n in entry), None)
             if raw is None:

@@ -75,3 +75,12 @@ async def test_the_ai_answers_callback_files_findings_and_writes_the_numbers_and
     assert rows[("aeo_chatgpt_mentions", "2026-11-16")].value == 5
     found = (await api.get(f"{BASE}/audits/ai_answers/findings", headers=ceo)).json()
     assert [f["title"] for f in found] == ["Not cited for 'implementation automation'"]
+
+
+async def test_m3s_engines_names_are_read_and_the_share_comes_from_mentions_over_prompts(db_session):
+    out = {"engines": [{"engine": "perplexity", "prompts_checked": 40, "mentioned": 10, "cited": 4, "checked_on": "2026-11-16"}]}
+    assert await take_in(db_session, out, NOW) == []
+    await db_session.flush()
+    rows = await _rows(db_session)
+    assert rows[("aeo_perplexity_share_of_voice", "2026-11-16")].value == 25 and rows[("aeo_perplexity_mentions", "2026-11-16")].value == 10
+    assert rows[("aeo_perplexity_citations", "2026-11-16")].value == 4 and rows[("aeo_perplexity_prompts_checked", "2026-11-16")].value == 40
