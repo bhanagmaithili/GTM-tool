@@ -46,9 +46,12 @@ def studio() -> FakeStudio:
 
 async def make_inbox(session, rep: Actor, email: str, *, status: str = "active", started: datetime | None = None, created: datetime | None = None, history: str | None = "100") -> OutreachInboxRecord:
     long_ago = now() - timedelta(days=90)
+    # The warm-up start is a fixed old date, not "90 days before today": tests that plan at a fixed calendar time (3 Nov 2026, Jan 2030) would otherwise find the inbox
+    # "still warming" once the real clock passes that time plus 69 days, and schedule nothing.
+    warmed_since = datetime(2025, 1, 1)
     inbox = OutreachInboxRecord(
         id=uuid.uuid4(), user_id=rep.user_id, email=email, domain=email.rpartition("@")[2], oauth_refresh_token="refresh-token", oauth_access_token="access-token", oauth_access_expires_at=now() + timedelta(days=60), status=status,
-        warmup_started_at=started or long_ago, created_at=created or long_ago, updated_at=long_ago, history_id=history,
+        warmup_started_at=started or warmed_since, created_at=created or long_ago, updated_at=long_ago, history_id=history,
     )  # fmt: skip
     session.add(inbox)
     await session.flush()

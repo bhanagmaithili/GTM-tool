@@ -173,7 +173,9 @@ async def test_an_unanswered_question_expires_14_days_after_the_last_line_never_
 
 async def test_expired_lines_are_not_shown_on_the_card(db_session):
     rep, _ = await _setup(db_session)
-    await watching.monitor(db_session, rep.user_id, _read(_them()), SEEN)
+    seen = utc_now_naive()  # the card reads the real clock, so the line is seen at the real clock: a fixed date would be expired by itself once 14 days have passed
+    await watching.monitor(db_session, rep.user_id, _read(_them(), seen=seen), seen)
+    assert len((await suggestions.pending(db_session, rep.user_id)).items[0].held) == 1  # shown while it is in date
     await db_session.execute(text("UPDATE linkedin_held_message SET expires_at = now() - interval '1 day'"))
 
     assert (await suggestions.pending(db_session, rep.user_id)).items[0].held == []
