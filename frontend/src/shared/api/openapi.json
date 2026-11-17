@@ -65514,6 +65514,256 @@
         "title": "Outcome",
         "type": "object"
       },
+      "OutcomeCell": {
+        "description": "One client in one month: the row the CSV carries.",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AdvocacyCustomerRef"
+          },
+          "agreed": {
+            "default": 0,
+            "title": "Agreed",
+            "type": "integer"
+          },
+          "answered": {
+            "default": 0,
+            "title": "Answered",
+            "type": "integer"
+          },
+          "asked": {
+            "default": 0,
+            "title": "Asked",
+            "type": "integer"
+          },
+          "declined": {
+            "default": 0,
+            "title": "Declined",
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "no_response": {
+            "default": 0,
+            "title": "No Response",
+            "type": "integer"
+          },
+          "published": {
+            "default": 0,
+            "title": "Published",
+            "type": "integer"
+          },
+          "still_open": {
+            "default": 0,
+            "title": "Still Open",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "account"
+        ],
+        "title": "OutcomeCell",
+        "type": "object"
+      },
+      "OutcomeClient": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AdvocacyCustomerRef"
+          },
+          "agreed": {
+            "default": 0,
+            "title": "Agreed",
+            "type": "integer"
+          },
+          "answered": {
+            "default": 0,
+            "title": "Answered",
+            "type": "integer"
+          },
+          "asked": {
+            "default": 0,
+            "title": "Asked",
+            "type": "integer"
+          },
+          "declined": {
+            "default": 0,
+            "title": "Declined",
+            "type": "integer"
+          },
+          "last_asked_on": {
+            "format": "date",
+            "title": "Last Asked On",
+            "type": "string"
+          },
+          "no_response": {
+            "default": 0,
+            "title": "No Response",
+            "type": "integer"
+          },
+          "published": {
+            "default": 0,
+            "title": "Published",
+            "type": "integer"
+          },
+          "still_open": {
+            "default": 0,
+            "title": "Still Open",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "account",
+          "last_asked_on"
+        ],
+        "title": "OutcomeClient",
+        "type": "object"
+      },
+      "OutcomeCounts": {
+        "properties": {
+          "agreed": {
+            "default": 0,
+            "title": "Agreed",
+            "type": "integer"
+          },
+          "answered": {
+            "default": 0,
+            "title": "Answered",
+            "type": "integer"
+          },
+          "asked": {
+            "default": 0,
+            "title": "Asked",
+            "type": "integer"
+          },
+          "declined": {
+            "default": 0,
+            "title": "Declined",
+            "type": "integer"
+          },
+          "no_response": {
+            "default": 0,
+            "title": "No Response",
+            "type": "integer"
+          },
+          "published": {
+            "default": 0,
+            "title": "Published",
+            "type": "integer"
+          },
+          "still_open": {
+            "default": 0,
+            "title": "Still Open",
+            "type": "integer"
+          }
+        },
+        "title": "OutcomeCounts",
+        "type": "object"
+      },
+      "OutcomeMonth": {
+        "properties": {
+          "agreed": {
+            "default": 0,
+            "title": "Agreed",
+            "type": "integer"
+          },
+          "answered": {
+            "default": 0,
+            "title": "Answered",
+            "type": "integer"
+          },
+          "asked": {
+            "default": 0,
+            "title": "Asked",
+            "type": "integer"
+          },
+          "declined": {
+            "default": 0,
+            "title": "Declined",
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "no_response": {
+            "default": 0,
+            "title": "No Response",
+            "type": "integer"
+          },
+          "published": {
+            "default": 0,
+            "title": "Published",
+            "type": "integer"
+          },
+          "still_open": {
+            "default": 0,
+            "title": "Still Open",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "title": "OutcomeMonth",
+        "type": "object"
+      },
+      "OutcomeReport": {
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/OutcomeCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/OutcomeClient"
+            },
+            "title": "Clients",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/OutcomeMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "since": {
+            "format": "date",
+            "title": "Since",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/OutcomeCounts"
+          },
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "kind",
+          "totals",
+          "months",
+          "clients",
+          "cells"
+        ],
+        "title": "OutcomeReport",
+        "type": "object"
+      },
       "OutcomeRow": {
         "properties": {
           "average_won_value": {
@@ -112046,6 +112296,114 @@
           }
         },
         "summary": "Draft Review Ask",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/review-asks/outcomes": {
+      "get": {
+        "description": "Asks sent, answered, agreed and published, per month and per client (the last `months` months; `kind=all` counts every kind of ask). Read-only.",
+        "operationId": "get_review_ask_outcomes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "months",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "title": "Months",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "review",
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutcomeReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Review Ask Outcomes",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/review-asks/outcomes/export": {
+      "get": {
+        "description": "The same report as a CSV, one row per client per month.",
+        "operationId": "export_review_ask_outcomes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "months",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "title": "Months",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "review",
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Review Ask Outcomes",
         "tags": [
           "advocacy"
         ]

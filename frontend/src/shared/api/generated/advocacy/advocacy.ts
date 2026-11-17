@@ -41,15 +41,18 @@ import type {
   ClientPermissionCreate,
   ClientPermissionDetail,
   DecisionBody,
+  ExportReviewAskOutcomesParams,
   GetAskEligibilityParams,
   GetAskReportParams,
   GetClientSignoffParams,
+  GetReviewAskOutcomesParams,
   HTTPValidationError,
   ListAdvocacyAsksParams,
   ListClientPermissionsParams,
   ListCustomerAccountsParams,
   ListReferencePoolParams,
   ListReferenceRequestsParams,
+  OutcomeReport,
   PoolChange,
   PoolCreate,
   PoolEntry,
@@ -1809,6 +1812,222 @@ export const useDraftReviewAsk = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Asks sent, answered, agreed and published, per month and per client (the last `months` months; `kind=all` counts every kind of ask). Read-only.
+ * @summary Get Review Ask Outcomes
+ */
+export const getGetReviewAskOutcomesUrl = (params?: GetReviewAskOutcomesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/advocacy/review-asks/outcomes?${stringifiedParams}` : `/api/v2/advocacy/review-asks/outcomes`
+}
+
+export const getReviewAskOutcomes = async (params?: GetReviewAskOutcomesParams, options?: RequestInit): Promise<OutcomeReport> => {
+  
+  return apiFetch<OutcomeReport>(getGetReviewAskOutcomesUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetReviewAskOutcomesQueryKey = (params?: GetReviewAskOutcomesParams,) => {
+    return [
+    `/api/v2/advocacy/review-asks/outcomes`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetReviewAskOutcomesQueryOptions = <TData = Awaited<ReturnType<typeof getReviewAskOutcomes>>, TError = HTTPValidationError>(params?: GetReviewAskOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewAskOutcomes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReviewAskOutcomesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReviewAskOutcomes>>> = ({ signal }) => getReviewAskOutcomes(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReviewAskOutcomes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReviewAskOutcomesQueryResult = NonNullable<Awaited<ReturnType<typeof getReviewAskOutcomes>>>
+export type GetReviewAskOutcomesQueryError = HTTPValidationError
+
+
+export function useGetReviewAskOutcomes<TData = Awaited<ReturnType<typeof getReviewAskOutcomes>>, TError = HTTPValidationError>(
+ params: undefined |  GetReviewAskOutcomesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewAskOutcomes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewAskOutcomes>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewAskOutcomes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReviewAskOutcomes<TData = Awaited<ReturnType<typeof getReviewAskOutcomes>>, TError = HTTPValidationError>(
+ params?: GetReviewAskOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewAskOutcomes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewAskOutcomes>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewAskOutcomes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReviewAskOutcomes<TData = Awaited<ReturnType<typeof getReviewAskOutcomes>>, TError = HTTPValidationError>(
+ params?: GetReviewAskOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewAskOutcomes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Review Ask Outcomes
+ */
+
+export function useGetReviewAskOutcomes<TData = Awaited<ReturnType<typeof getReviewAskOutcomes>>, TError = HTTPValidationError>(
+ params?: GetReviewAskOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewAskOutcomes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReviewAskOutcomesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The same report as a CSV, one row per client per month.
+ * @summary Export Review Ask Outcomes
+ */
+export const getExportReviewAskOutcomesUrl = (params?: ExportReviewAskOutcomesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/advocacy/review-asks/outcomes/export?${stringifiedParams}` : `/api/v2/advocacy/review-asks/outcomes/export`
+}
+
+export const exportReviewAskOutcomes = async (params?: ExportReviewAskOutcomesParams, options?: RequestInit): Promise<string> => {
+  
+  return apiFetch<string>(getExportReviewAskOutcomesUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getExportReviewAskOutcomesQueryKey = (params?: ExportReviewAskOutcomesParams,) => {
+    return [
+    `/api/v2/advocacy/review-asks/outcomes/export`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getExportReviewAskOutcomesQueryOptions = <TData = Awaited<ReturnType<typeof exportReviewAskOutcomes>>, TError = HTTPValidationError>(params?: ExportReviewAskOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReviewAskOutcomes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportReviewAskOutcomesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportReviewAskOutcomes>>> = ({ signal }) => exportReviewAskOutcomes(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportReviewAskOutcomes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportReviewAskOutcomesQueryResult = NonNullable<Awaited<ReturnType<typeof exportReviewAskOutcomes>>>
+export type ExportReviewAskOutcomesQueryError = HTTPValidationError
+
+
+export function useExportReviewAskOutcomes<TData = Awaited<ReturnType<typeof exportReviewAskOutcomes>>, TError = HTTPValidationError>(
+ params: undefined |  ExportReviewAskOutcomesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReviewAskOutcomes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportReviewAskOutcomes>>,
+          TError,
+          Awaited<ReturnType<typeof exportReviewAskOutcomes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportReviewAskOutcomes<TData = Awaited<ReturnType<typeof exportReviewAskOutcomes>>, TError = HTTPValidationError>(
+ params?: ExportReviewAskOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReviewAskOutcomes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportReviewAskOutcomes>>,
+          TError,
+          Awaited<ReturnType<typeof exportReviewAskOutcomes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportReviewAskOutcomes<TData = Awaited<ReturnType<typeof exportReviewAskOutcomes>>, TError = HTTPValidationError>(
+ params?: ExportReviewAskOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReviewAskOutcomes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Export Review Ask Outcomes
+ */
+
+export function useExportReviewAskOutcomes<TData = Awaited<ReturnType<typeof exportReviewAskOutcomes>>, TError = HTTPValidationError>(
+ params?: ExportReviewAskOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportReviewAskOutcomes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportReviewAskOutcomesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * The monthly check and the sending switch (both OFF until turned on), and the review link for each site.
  * @summary Get Review Ask Settings
  */
