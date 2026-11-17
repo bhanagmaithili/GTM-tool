@@ -89,6 +89,10 @@ import type {
   PlanValueBody,
   ReportChange,
   ReportConfig,
+  ReviewNumbers,
+  ReviewNumbersBody,
+  ReviewNumbersParams,
+  ReviewSaveResult,
   RunAllResult,
   SourceBody,
   SourceChange,
@@ -3938,6 +3942,186 @@ export function useControlOverview<TData = Awaited<ReturnType<typeof controlOver
 
 
 /**
+ * Each review site's count, rating and new reviews for the month, with where each came from.
+ * @summary Review Numbers
+ */
+export const getReviewNumbersUrl = (params?: ReviewNumbersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/control/review-numbers?${stringifiedParams}` : `/api/v2/marketing/control/review-numbers`
+}
+
+export const reviewNumbers = async (params?: ReviewNumbersParams, options?: RequestInit): Promise<ReviewNumbers> => {
+  
+  return apiFetch<ReviewNumbers>(getReviewNumbersUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getReviewNumbersQueryKey = (params?: ReviewNumbersParams,) => {
+    return [
+    `/api/v2/marketing/control/review-numbers`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getReviewNumbersQueryOptions = <TData = Awaited<ReturnType<typeof reviewNumbers>>, TError = HTTPValidationError>(params?: ReviewNumbersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reviewNumbers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReviewNumbersQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof reviewNumbers>>> = ({ signal }) => reviewNumbers(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof reviewNumbers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ReviewNumbersQueryResult = NonNullable<Awaited<ReturnType<typeof reviewNumbers>>>
+export type ReviewNumbersQueryError = HTTPValidationError
+
+
+export function useReviewNumbers<TData = Awaited<ReturnType<typeof reviewNumbers>>, TError = HTTPValidationError>(
+ params: undefined |  ReviewNumbersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof reviewNumbers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reviewNumbers>>,
+          TError,
+          Awaited<ReturnType<typeof reviewNumbers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useReviewNumbers<TData = Awaited<ReturnType<typeof reviewNumbers>>, TError = HTTPValidationError>(
+ params?: ReviewNumbersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reviewNumbers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof reviewNumbers>>,
+          TError,
+          Awaited<ReturnType<typeof reviewNumbers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useReviewNumbers<TData = Awaited<ReturnType<typeof reviewNumbers>>, TError = HTTPValidationError>(
+ params?: ReviewNumbersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reviewNumbers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Review Numbers
+ */
+
+export function useReviewNumbers<TData = Awaited<ReturnType<typeof reviewNumbers>>, TError = HTTPValidationError>(
+ params?: ReviewNumbersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reviewNumbers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getReviewNumbersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Type in the month's numbers (source 'manual'). A month a synced value already fills is left alone and listed; editing a manual number is journaled with who.
+ * @summary Save Review Numbers
+ */
+export const getSaveReviewNumbersUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/control/review-numbers`
+}
+
+export const saveReviewNumbers = async (reviewNumbersBody: ReviewNumbersBody, options?: RequestInit): Promise<ReviewSaveResult> => {
+  
+  return apiFetch<ReviewSaveResult>(getSaveReviewNumbersUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      reviewNumbersBody,)
+  }
+);}
+
+
+
+
+export const getSaveReviewNumbersMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveReviewNumbers>>, TError,{data: ReviewNumbersBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveReviewNumbers>>, TError,{data: ReviewNumbersBody}, TContext> => {
+
+const mutationKey = ['saveReviewNumbers'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveReviewNumbers>>, {data: ReviewNumbersBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveReviewNumbers(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveReviewNumbersMutationResult = NonNullable<Awaited<ReturnType<typeof saveReviewNumbers>>>
+    export type SaveReviewNumbersMutationBody = ReviewNumbersBody
+    export type SaveReviewNumbersMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Review Numbers
+ */
+export const useSaveReviewNumbers = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveReviewNumbers>>, TError,{data: ReviewNumbersBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveReviewNumbers>>,
+        TError,
+        {data: ReviewNumbersBody},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveReviewNumbersMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Control Remove Source
  */
 export const getControlRemoveSourceUrl = (sourceId: string,) => {

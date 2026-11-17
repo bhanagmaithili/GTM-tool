@@ -9,12 +9,15 @@
  * One side of a comparison: a label and the URL patterns that put a page (or a lead's landing page) in it.
  */
 export interface ExperimentGroup {
-  /** Text an address must contain, e.g. /compare/ or /vs/. Case does not matter. */
-  patterns?: string[];
   /**
    * What this group is, e.g. Comparison pages.
    * @minLength 1
    * @maxLength 80
    */
   label: string;
+  /**
+   * Text an address must contain, e.g. /compare/ or /vs/. Case does not matter.
+   * @maxItems 20
+   */
+  patterns?: string[];
 }

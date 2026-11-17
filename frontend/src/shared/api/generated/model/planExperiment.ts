@@ -7,40 +7,38 @@
 import type { PlanExperimentChange } from './planExperimentChange';
 import type { PlanExperimentChannel } from './planExperimentChannel';
 import type { PlanExperimentChannelId } from './planExperimentChannelId';
+import type { PlanExperimentCrmMeasure } from './planExperimentCrmMeasure';
 import type { PlanExperimentDecision } from './planExperimentDecision';
 import type { PlanExperimentEndsOn } from './planExperimentEndsOn';
+import type { GroupValue } from './groupValue';
+import type { PlanExperimentGroups } from './planExperimentGroups';
 import type { PlanExperimentMetric } from './planExperimentMetric';
+import type { PlanExperimentName } from './planExperimentName';
 import type { PlanExperimentOwner } from './planExperimentOwner';
 import type { PlanExperimentResult } from './planExperimentResult';
 import type { PlanExperimentStartsOn } from './planExperimentStartsOn';
 import type { PlanExperimentStatus } from './planExperimentStatus';
-import type { ExperimentGroup } from './experimentGroup';
-import type { GroupValue } from './groupValue';
-
 
 export interface PlanExperiment {
   change: PlanExperimentChange;
   channel: PlanExperimentChannel;
   channel_id: PlanExperimentChannelId;
   created_at: string;
+  crm_measure?: PlanExperimentCrmMeasure;
   decision: PlanExperimentDecision;
   ends_on: PlanExperimentEndsOn;
+  /** What each group measured over the experiment's dates; empty without groups. */
+  group_values?: GroupValue[];
+  groups?: PlanExperimentGroups;
   hypothesis: string;
   id: string;
   metric: PlanExperimentMetric;
   motion_key: string;
+  name?: PlanExperimentName;
   owner: PlanExperimentOwner;
   result: PlanExperimentResult;
   starts_on: PlanExperimentStartsOn;
   /** Decided once a decision is set; else by the dates: planned before it starts, running until it ends, ended after. */
   status: PlanExperimentStatus;
   updated_at: string;
-  /** A short name shown where the hypothesis is; empty keeps the hypothesis text. */
-  name?: string | null;
-  /** Two comparison groups, A then B. */
-  groups?: ExperimentGroup[] | null;
-  /** A CRM-record reader id, e.g. leads_by_landing_page. */
-  crm_measure?: string | null;
-  /** What each group measured over the experiment's dates; empty without groups. */
-  group_values?: GroupValue[];
 }

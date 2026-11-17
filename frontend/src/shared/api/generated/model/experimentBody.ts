@@ -6,19 +6,24 @@
  */
 import type { ExperimentBodyChange } from './experimentBodyChange';
 import type { ExperimentBodyChannelId } from './experimentBodyChannelId';
+import type { ExperimentBodyCrmMeasure } from './experimentBodyCrmMeasure';
 import type { ExperimentBodyEndsOn } from './experimentBodyEndsOn';
+import type { ExperimentBodyGroups } from './experimentBodyGroups';
 import type { ExperimentBodyMetric } from './experimentBodyMetric';
+import type { ExperimentBodyName } from './experimentBodyName';
 import type { ExperimentBodyOwnerUserId } from './experimentBodyOwnerUserId';
 import type { ExperimentBodyStartsOn } from './experimentBodyStartsOn';
-import type { ExperimentGroup } from './experimentGroup';
-
 
 export interface ExperimentBody {
   /** What we are changing to test it. */
   change?: ExperimentBodyChange;
   /** A channel of this motion, when it is about one. */
   channel_id?: ExperimentBodyChannelId;
+  /** A CRM-record reader id, e.g. leads_by_landing_page. */
+  crm_measure?: ExperimentBodyCrmMeasure;
   ends_on?: ExperimentBodyEndsOn;
+  /** Two comparison groups, A then B. */
+  groups?: ExperimentBodyGroups;
   /**
    * What we believe will happen, and why.
    * @minLength 1
@@ -27,12 +32,8 @@ export interface ExperimentBody {
   hypothesis: string;
   /** What we will watch. */
   metric?: ExperimentBodyMetric;
+  /** A short name shown where the hypothesis is; empty keeps the hypothesis text. */
+  name?: ExperimentBodyName;
   owner_user_id?: ExperimentBodyOwnerUserId;
   starts_on?: ExperimentBodyStartsOn;
-  /** A short name shown where the hypothesis is; empty keeps the hypothesis text. */
-  name?: string | null;
-  /** Two comparison groups, A then B. */
-  groups?: ExperimentGroup[] | null;
-  /** A CRM-record reader id, e.g. leads_by_landing_page. */
-  crm_measure?: string | null;
 }

@@ -28,7 +28,13 @@ import type {
   ExportPressTargetsParams,
   HTTPValidationError,
   ImportPressTargetsParams,
+  LinkBody,
   ListPressTargetsParams,
+  ListedMention,
+  MentionsBody,
+  MentionsSaveResult,
+  MonthlyMentions,
+  MonthlyMentionsParams,
   PitchPieceRef,
   PressImportResult,
   PressTarget,
@@ -414,6 +420,259 @@ export const useImportPressTargets = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The month's analyst and press counts (and where each came from), the note and the listed outlet and link rows.
+ * @summary Monthly Mentions
+ */
+export const getMonthlyMentionsUrl = (params?: MonthlyMentionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/press-targets/mentions?${stringifiedParams}` : `/api/v2/press-targets/mentions`
+}
+
+export const monthlyMentions = async (params?: MonthlyMentionsParams, options?: RequestInit): Promise<MonthlyMentions> => {
+  
+  return apiFetch<MonthlyMentions>(getMonthlyMentionsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getMonthlyMentionsQueryKey = (params?: MonthlyMentionsParams,) => {
+    return [
+    `/api/v2/press-targets/mentions`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getMonthlyMentionsQueryOptions = <TData = Awaited<ReturnType<typeof monthlyMentions>>, TError = HTTPValidationError>(params?: MonthlyMentionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof monthlyMentions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMonthlyMentionsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof monthlyMentions>>> = ({ signal }) => monthlyMentions(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof monthlyMentions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MonthlyMentionsQueryResult = NonNullable<Awaited<ReturnType<typeof monthlyMentions>>>
+export type MonthlyMentionsQueryError = HTTPValidationError
+
+
+export function useMonthlyMentions<TData = Awaited<ReturnType<typeof monthlyMentions>>, TError = HTTPValidationError>(
+ params: undefined |  MonthlyMentionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof monthlyMentions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof monthlyMentions>>,
+          TError,
+          Awaited<ReturnType<typeof monthlyMentions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMonthlyMentions<TData = Awaited<ReturnType<typeof monthlyMentions>>, TError = HTTPValidationError>(
+ params?: MonthlyMentionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof monthlyMentions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof monthlyMentions>>,
+          TError,
+          Awaited<ReturnType<typeof monthlyMentions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMonthlyMentions<TData = Awaited<ReturnType<typeof monthlyMentions>>, TError = HTTPValidationError>(
+ params?: MonthlyMentionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof monthlyMentions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Monthly Mentions
+ */
+
+export function useMonthlyMentions<TData = Awaited<ReturnType<typeof monthlyMentions>>, TError = HTTPValidationError>(
+ params?: MonthlyMentionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof monthlyMentions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMonthlyMentionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Type in the month's counts (source 'manual', as of the 1st) and up to 10 listed mentions. A count a synced value already fills is left alone and reported; a typed count can be edited and the edit is journaled with who. Future months are refused.
+ * @summary Save Mentions
+ */
+export const getSaveMentionsUrl = () => {
+
+
+  
+
+  return `/api/v2/press-targets/mentions`
+}
+
+export const saveMentions = async (mentionsBody: MentionsBody, options?: RequestInit): Promise<MentionsSaveResult> => {
+  
+  return apiFetch<MentionsSaveResult>(getSaveMentionsUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      mentionsBody,)
+  }
+);}
+
+
+
+
+export const getSaveMentionsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMentions>>, TError,{data: MentionsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveMentions>>, TError,{data: MentionsBody}, TContext> => {
+
+const mutationKey = ['saveMentions'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveMentions>>, {data: MentionsBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveMentions(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveMentionsMutationResult = NonNullable<Awaited<ReturnType<typeof saveMentions>>>
+    export type SaveMentionsMutationBody = MentionsBody
+    export type SaveMentionsMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Mentions
+ */
+export const useSaveMentions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMentions>>, TError,{data: MentionsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveMentions>>,
+        TError,
+        {data: MentionsBody},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveMentionsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A person links a listed mention to a press target (or clears the link with target_id null). The match is only a suggestion; this is the confirmation.
+ * @summary Link Mention
+ */
+export const getLinkMentionUrl = (mentionId: string,) => {
+
+
+  
+
+  return `/api/v2/press-targets/mentions/${mentionId}/target`
+}
+
+export const linkMention = async (mentionId: string,
+    linkBody: LinkBody, options?: RequestInit): Promise<ListedMention> => {
+  
+  return apiFetch<ListedMention>(getLinkMentionUrl(mentionId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      linkBody,)
+  }
+);}
+
+
+
+
+export const getLinkMentionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkMention>>, TError,{mentionId: string;data: LinkBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkMention>>, TError,{mentionId: string;data: LinkBody}, TContext> => {
+
+const mutationKey = ['linkMention'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkMention>>, {mentionId: string;data: LinkBody}> = (props) => {
+          const {mentionId,data} = props ?? {};
+
+          return  linkMention(mentionId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkMentionMutationResult = NonNullable<Awaited<ReturnType<typeof linkMention>>>
+    export type LinkMentionMutationBody = LinkBody
+    export type LinkMentionMutationError = HTTPValidationError
+
+    /**
+ * @summary Link Mention
+ */
+export const useLinkMention = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkMention>>, TError,{mentionId: string;data: LinkBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof linkMention>>,
+        TError,
+        {mentionId: string;data: LinkBody},
+        TContext
+      > => {
+
+      const mutationOptions = getLinkMentionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Content pieces of kind pitch, for the optional link on a target. Read only.
  * @summary List Pitch Pieces
  */
@@ -748,6 +1007,107 @@ export function usePressTargetHistory<TData = Awaited<ReturnType<typeof pressTar
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getPressTargetHistoryQueryOptions(targetId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Mentions a person linked to this target, newest month first.
+ * @summary Target Mentions
+ */
+export const getTargetMentionsUrl = (targetId: string,) => {
+
+
+  
+
+  return `/api/v2/press-targets/${targetId}/mentions`
+}
+
+export const targetMentions = async (targetId: string, options?: RequestInit): Promise<ListedMention[]> => {
+  
+  return apiFetch<ListedMention[]>(getTargetMentionsUrl(targetId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getTargetMentionsQueryKey = (targetId?: string,) => {
+    return [
+    `/api/v2/press-targets/${targetId}/mentions`
+    ] as const;
+    }
+
+    
+export const getTargetMentionsQueryOptions = <TData = Awaited<ReturnType<typeof targetMentions>>, TError = HTTPValidationError>(targetId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof targetMentions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTargetMentionsQueryKey(targetId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof targetMentions>>> = ({ signal }) => targetMentions(targetId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(targetId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof targetMentions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type TargetMentionsQueryResult = NonNullable<Awaited<ReturnType<typeof targetMentions>>>
+export type TargetMentionsQueryError = HTTPValidationError
+
+
+export function useTargetMentions<TData = Awaited<ReturnType<typeof targetMentions>>, TError = HTTPValidationError>(
+ targetId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof targetMentions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof targetMentions>>,
+          TError,
+          Awaited<ReturnType<typeof targetMentions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTargetMentions<TData = Awaited<ReturnType<typeof targetMentions>>, TError = HTTPValidationError>(
+ targetId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof targetMentions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof targetMentions>>,
+          TError,
+          Awaited<ReturnType<typeof targetMentions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTargetMentions<TData = Awaited<ReturnType<typeof targetMentions>>, TError = HTTPValidationError>(
+ targetId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof targetMentions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Target Mentions
+ */
+
+export function useTargetMentions<TData = Awaited<ReturnType<typeof targetMentions>>, TError = HTTPValidationError>(
+ targetId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof targetMentions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTargetMentionsQueryOptions(targetId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

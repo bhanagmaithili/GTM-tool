@@ -4,14 +4,17 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { GroupValueCrm } from './groupValueCrm';
+import type { GroupValueNote } from './groupValueNote';
+import type { GroupValueSessions } from './groupValueSessions';
 
 export interface GroupValue {
   /** The CRM-record measure for the group over the dates; null = No source yet (never a made-up zero). */
-  crm: number | null;
+  crm: GroupValueCrm;
   label: string;
   /** Why a value is missing, in words. */
-  note: string | null;
+  note: GroupValueNote;
   patterns: string[];
   /** GA4 sessions for the group's pages over the dates; null = No source yet. */
-  sessions: number | null;
+  sessions: GroupValueSessions;
 }

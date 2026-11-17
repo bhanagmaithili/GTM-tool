@@ -6722,6 +6722,64 @@
         "title": "AlsoSales",
         "type": "object"
       },
+      "AnswerCounts": {
+        "properties": {
+          "weeks": {
+            "description": "Answered cards per week by when they were answered, this week first.",
+            "items": {
+              "$ref": "#/components/schemas/AnswerWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weeks"
+        ],
+        "title": "AnswerCounts",
+        "type": "object"
+      },
+      "AnswerWeek": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "not_checked": {
+            "description": "Answered, but the check was off or could not run. Never counted as verified.",
+            "title": "Not Checked",
+            "type": "integer"
+          },
+          "unverified": {
+            "title": "Unverified",
+            "type": "integer"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "Answered, check still to come back.",
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "answered",
+          "verified",
+          "unverified",
+          "waiting",
+          "not_checked"
+        ],
+        "title": "AnswerWeek",
+        "type": "object"
+      },
       "AnsweredBody": {
         "properties": {
           "answer_url": {
@@ -7982,6 +8040,160 @@
         "title": "AssignmentWindow",
         "type": "object"
       },
+      "AssuranceReport": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AssuranceRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "rows"
+        ],
+        "title": "AssuranceReport",
+        "type": "object"
+      },
+      "AssuranceRow": {
+        "properties": {
+          "failed_in_a_row": {
+            "title": "Failed In A Row",
+            "type": "integer"
+          },
+          "fixed": {
+            "description": "Findings closed this week because a later run no longer showed them.",
+            "title": "Fixed",
+            "type": "integer"
+          },
+          "high": {
+            "title": "High",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "last_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "running",
+                  "succeeded",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status"
+          },
+          "late": {
+            "description": "A scheduled audit with no run since its period began, past the one-day grace.",
+            "title": "Late",
+            "type": "boolean"
+          },
+          "low": {
+            "title": "Low",
+            "type": "integer"
+          },
+          "medium": {
+            "title": "Medium",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "new": {
+            "description": "Findings first seen this week.",
+            "title": "New",
+            "type": "integer"
+          },
+          "open": {
+            "description": "Still open at the end of the week.",
+            "title": "Open",
+            "type": "integer"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "runs_this_week": {
+            "title": "Runs This Week",
+            "type": "integer"
+          },
+          "schedule": {
+            "title": "Schedule",
+            "type": "string"
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
+          "trend": {
+            "description": "Open now minus open at the start of the week: negative is better.",
+            "title": "Trend",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "slot",
+          "schedule",
+          "owner_name",
+          "last_run_at",
+          "last_status",
+          "runs_this_week",
+          "failed_in_a_row",
+          "late",
+          "new",
+          "fixed",
+          "open",
+          "high",
+          "medium",
+          "low",
+          "trend"
+        ],
+        "title": "AssuranceRow",
+        "type": "object"
+      },
       "Attached": {
         "description": "A new account candidate's signals, moved onto its account.",
         "properties": {
@@ -8588,7 +8800,11 @@
                   "weekly",
                   "monthly",
                   "before_event",
-                  "before_publish"
+                  "before_publish",
+                  "after_posted",
+                  "after_import",
+                  "after_event",
+                  "after_deploy"
                 ],
                 "type": "string"
               },
@@ -8794,7 +9010,11 @@
               "weekly",
               "monthly",
               "before_event",
-              "before_publish"
+              "before_publish",
+              "after_posted",
+              "after_import",
+              "after_event",
+              "after_deploy"
             ],
             "title": "Schedule",
             "type": "string"
@@ -11034,6 +11254,20 @@
           "file"
         ],
         "title": "Body_dry_run_partnerships_import",
+        "type": "object"
+      },
+      "Body_import_press_targets": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_press_targets",
         "type": "object"
       },
       "Body_import_rep_sheet": {
@@ -14837,6 +15071,12 @@
         "properties": {
           "answered": {
             "title": "Answered",
+            "type": "integer"
+          },
+          "verified": {
+            "default": 0,
+            "description": "Of those answered, how many the check found live.",
+            "title": "Verified",
             "type": "integer"
           },
           "week_start": {
@@ -18717,6 +18957,30 @@
             "title": "Can Change",
             "type": "boolean"
           },
+          "check_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to show about the answer link: Waiting for check, Verified live, Not verified: why, or Not checked (check is off). Null until answered.",
+            "title": "Check Label"
+          },
+          "check_status": {
+            "default": "not_checked",
+            "description": "Whether the answer link was checked live. Only a check result makes it verified.",
+            "enum": [
+              "not_checked",
+              "waiting",
+              "verified",
+              "unverified"
+            ],
+            "title": "Check Status",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -19001,6 +19265,306 @@
           "question"
         ],
         "title": "CommunityCardCreate",
+        "type": "object"
+      },
+      "CommunityWatchChange": {
+        "description": "Only the fields sent change. An empty value clears an optional one.",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "answerer_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "named_answerer",
+                  "product"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerer Role"
+          },
+          "answerer_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerer User Id"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keywords"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "subreddit",
+                  "forum",
+                  "slack",
+                  "linkedin",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "CommunityWatchChange",
+        "type": "object"
+      },
+      "CommunityWatchCreate": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "answerer_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "named_answerer",
+                  "product"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerer Role"
+          },
+          "answerer_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerer User Id"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Topics to look for, one per line or comma separated.",
+            "title": "Keywords"
+          },
+          "kind": {
+            "enum": [
+              "subreddit",
+              "forum",
+              "slack",
+              "linkedin",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "description": "Where the community is (a web link).",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "url"
+        ],
+        "title": "CommunityWatchCreate",
+        "type": "object"
+      },
+      "CommunityWatchEntry": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "answerer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person named to answer here; wins over the role."
+          },
+          "answerer_now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who a new card from here goes to today (the person, else whoever holds the role), or null when nobody is named."
+          },
+          "answerer_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "named_answerer",
+                  "product"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerer Role"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keywords"
+          },
+          "kind": {
+            "enum": [
+              "subreddit",
+              "forum",
+              "slack",
+              "linkedin",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "url",
+          "keywords",
+          "answerer_role",
+          "answerer",
+          "answerer_now",
+          "active",
+          "updated_at"
+        ],
+        "title": "CommunityWatchEntry",
+        "type": "object"
+      },
+      "CommunityWatchList": {
+        "properties": {
+          "can_edit": {
+            "description": "Admins and the head of marketing change the list; everyone else in Marketing reads it.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/CommunityWatchEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit",
+          "entries"
+        ],
+        "title": "CommunityWatchList",
         "type": "object"
       },
       "Company": {
@@ -27386,6 +27950,947 @@
         "title": "DigestReport",
         "type": "object"
       },
+      "DirectoryEvent": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when the CRM did it (the weekly live check)."
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "by",
+          "body",
+          "created_at"
+        ],
+        "title": "DirectoryEvent",
+        "type": "object"
+      },
+      "DirectoryListing": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "check_failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a check last failed. A failed check never un-posts a listing.",
+            "title": "Check Failed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "destination_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Our page the listing sends people to; the tracked link is made from it.",
+            "title": "Destination Url"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_check_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check At"
+          },
+          "last_check_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check Note"
+          },
+          "last_check_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check Ok"
+          },
+          "listing_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "piece": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DirectoryPiece"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "side": {
+            "enum": [
+              "marketing",
+              "partnerships",
+              "both"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "not_listed",
+              "drafting",
+              "in_review",
+              "posted",
+              "live_checked_failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tracked_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "destination_url with the listing's utm values; empty until a destination is set.",
+            "title": "Tracked Link"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          },
+          "utm_content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Content"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "listing_url",
+          "destination_url",
+          "tracked_link",
+          "utm_source",
+          "utm_medium",
+          "utm_campaign",
+          "utm_content",
+          "side",
+          "owner",
+          "status",
+          "notes",
+          "asset_id",
+          "piece",
+          "posted_at",
+          "last_check_at",
+          "last_check_ok",
+          "check_failed_at",
+          "last_check_note",
+          "archived",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DirectoryListing",
+        "type": "object"
+      },
+      "DirectoryListingChange": {
+        "description": "Only the fields sent change. An empty text clears an optional one. Setting the status to posted needs the listing address and follows Mark as posted.",
+        "properties": {
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True archives the row (hidden, history kept); false brings it back.",
+            "title": "Archived"
+          },
+          "destination_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Url"
+          },
+          "listing_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "marketing",
+                  "partnerships",
+                  "both"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_listed",
+                  "drafting",
+                  "in_review",
+                  "posted",
+                  "live_checked_failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "DirectoryListingChange",
+        "type": "object"
+      },
+      "DirectoryListingCreate": {
+        "properties": {
+          "destination_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Url"
+          },
+          "listing_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Url"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who owns it; you, when left out.",
+            "title": "Owner Id"
+          },
+          "side": {
+            "default": "marketing",
+            "enum": [
+              "marketing",
+              "partnerships",
+              "both"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "status": {
+            "default": "not_listed",
+            "enum": [
+              "not_listed",
+              "drafting",
+              "in_review",
+              "posted",
+              "live_checked_failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "DirectoryListingCreate",
+        "type": "object"
+      },
+      "DirectoryListingDetail": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "check_failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a check last failed. A failed check never un-posts a listing.",
+            "title": "Check Failed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "destination_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Our page the listing sends people to; the tracked link is made from it.",
+            "title": "Destination Url"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_check_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check At"
+          },
+          "last_check_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check Note"
+          },
+          "last_check_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check Ok"
+          },
+          "listing_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "piece": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DirectoryPiece"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "side": {
+            "enum": [
+              "marketing",
+              "partnerships",
+              "both"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "not_listed",
+              "drafting",
+              "in_review",
+              "posted",
+              "live_checked_failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tracked_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "destination_url with the listing's utm values; empty until a destination is set.",
+            "title": "Tracked Link"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          },
+          "utm_content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Content"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "listing_url",
+          "destination_url",
+          "tracked_link",
+          "utm_source",
+          "utm_medium",
+          "utm_campaign",
+          "utm_content",
+          "side",
+          "owner",
+          "status",
+          "notes",
+          "asset_id",
+          "piece",
+          "posted_at",
+          "last_check_at",
+          "last_check_ok",
+          "check_failed_at",
+          "last_check_note",
+          "archived",
+          "created_at",
+          "updated_at",
+          "events"
+        ],
+        "title": "DirectoryListingDetail",
+        "type": "object"
+      },
+      "DirectoryMarkPosted": {
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the listing is live; the saved listing address when left out.",
+            "title": "Url"
+          }
+        },
+        "title": "DirectoryMarkPosted",
+        "type": "object"
+      },
+      "DirectoryPiece": {
+        "description": "The content piece (kind listing) behind a listing, with where it is in its approval chain.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "status": {
+            "description": "draft, in_review, sent_back, approved or posted.",
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'Step 1 of 2: Vinay' while it is in review; empty when its kind has no chain.",
+            "title": "Step"
+          },
+          "waiting_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "step",
+          "waiting_on",
+          "posted_at"
+        ],
+        "title": "DirectoryPiece",
+        "type": "object"
+      },
+      "DirectoryReferral": {
+        "properties": {
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "listing_id": {
+            "format": "uuid",
+            "title": "Listing Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sessions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Website sessions from the listing's tracked link, from the metric store; empty when none were loaded for it.",
+            "title": "Sessions"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "utm_content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Content"
+          }
+        },
+        "required": [
+          "listing_id",
+          "name",
+          "status",
+          "utm_content",
+          "leads",
+          "sessions"
+        ],
+        "title": "DirectoryReferral",
+        "type": "object"
+      },
+      "DirectoryReferrals": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryReferral"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "other_leads": {
+            "description": "Leads tagged as coming from a directory but matching no listing row.",
+            "title": "Other Leads",
+            "type": "integer"
+          },
+          "since": {
+            "format": "date",
+            "title": "Since",
+            "type": "string"
+          },
+          "total_leads": {
+            "title": "Total Leads",
+            "type": "integer"
+          },
+          "total_sessions": {
+            "title": "Total Sessions",
+            "type": "integer"
+          },
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "items",
+          "total_leads",
+          "total_sessions",
+          "other_leads"
+        ],
+        "title": "DirectoryReferrals",
+        "type": "object"
+      },
       "DismissAccounts": {
         "properties": {
           "ids": {
@@ -34702,6 +36207,19 @@
             "description": "A channel of this motion, when it is about one.",
             "title": "Channel Id"
           },
+          "crm_measure": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A CRM-record reader id, e.g. leads_by_landing_page.",
+            "title": "Crm Measure"
+          },
           "ends_on": {
             "anyOf": [
               {
@@ -34713,6 +36231,22 @@
               }
             ],
             "title": "Ends On"
+          },
+          "groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExperimentGroup"
+                },
+                "maxItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Two comparison groups, A then B.",
+            "title": "Groups"
           },
           "hypothesis": {
             "description": "What we believe will happen, and why.",
@@ -34733,6 +36267,19 @@
             ],
             "description": "What we will watch.",
             "title": "Metric"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A short name shown where the hypothesis is; empty keeps the hypothesis text.",
+            "title": "Name"
           },
           "owner_user_id": {
             "anyOf": [
@@ -34792,6 +36339,19 @@
             ],
             "title": "Channel Id"
           },
+          "crm_measure": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A CRM-record reader id, e.g. leads_by_landing_page.",
+            "title": "Crm Measure"
+          },
           "decision": {
             "anyOf": [
               {
@@ -34822,6 +36382,22 @@
             ],
             "title": "Ends On"
           },
+          "groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExperimentGroup"
+                },
+                "maxItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Two comparison groups, A then B.",
+            "title": "Groups"
+          },
           "hypothesis": {
             "anyOf": [
               {
@@ -34846,6 +36422,19 @@
               }
             ],
             "title": "Metric"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A short name shown where the hypothesis is; empty keeps the hypothesis text.",
+            "title": "Name"
           },
           "owner_user_id": {
             "anyOf": [
@@ -34886,6 +36475,34 @@
           }
         },
         "title": "ExperimentChange",
+        "type": "object"
+      },
+      "ExperimentGroup": {
+        "description": "One side of a comparison: a label and the URL patterns that put a page (or a lead's landing page) in it.",
+        "properties": {
+          "label": {
+            "description": "What this group is, e.g. Comparison pages.",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "patterns": {
+            "description": "Text an address must contain, e.g. /compare/ or /vs/. Case does not matter.",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Patterns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "ExperimentGroup",
         "type": "object"
       },
       "ExportNote": {
@@ -37274,6 +38891,17 @@
       },
       "FindingRow": {
         "properties": {
+          "asset_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Ref"
+          },
           "channel": {
             "anyOf": [
               {
@@ -37314,6 +38942,17 @@
             "format": "date-time",
             "title": "Last Seen At",
             "type": "string"
+          },
+          "screenshot_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screenshot Url"
           },
           "severity": {
             "title": "Severity",
@@ -39575,6 +41214,66 @@
           "demos"
         ],
         "title": "GroupRow",
+        "type": "object"
+      },
+      "GroupValue": {
+        "properties": {
+          "crm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The CRM-record measure for the group over the dates; null = No source yet (never a made-up zero).",
+            "title": "Crm"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a value is missing, in words.",
+            "title": "Note"
+          },
+          "patterns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Patterns",
+            "type": "array"
+          },
+          "sessions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GA4 sessions for the group's pages over the dates; null = No source yet.",
+            "title": "Sessions"
+          }
+        },
+        "required": [
+          "label",
+          "patterns",
+          "sessions",
+          "crm",
+          "note"
+        ],
+        "title": "GroupValue",
         "type": "object"
       },
       "Guest": {
@@ -48339,6 +50038,24 @@
         "title": "LikelyDeal",
         "type": "object"
       },
+      "LinkBody": {
+        "properties": {
+          "target_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          }
+        },
+        "title": "LinkBody",
+        "type": "object"
+      },
       "LinkIn": {
         "properties": {
           "account_id": {
@@ -48859,6 +50576,68 @@
           "rows"
         ],
         "title": "LinkedinCsvResult",
+        "type": "object"
+      },
+      "ListedMention": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "outlet": {
+            "title": "Outlet",
+            "type": "string"
+          },
+          "suggested": {
+            "description": "Live targets matching the outlet (and author); only a suggestion until someone links it.",
+            "items": {
+              "$ref": "#/components/schemas/TargetRef"
+            },
+            "title": "Suggested",
+            "type": "array"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TargetRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The target a person linked it to."
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "month",
+          "outlet",
+          "url",
+          "author",
+          "target",
+          "suggested"
+        ],
+        "title": "ListedMention",
         "type": "object"
       },
       "LiveDeal": {
@@ -55317,6 +57096,187 @@
         "title": "MemberPresence",
         "type": "object"
       },
+      "MentionCount": {
+        "properties": {
+          "entered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered By"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "locked": {
+            "description": "True when a synced value fills the month: a typed count can't replace it.",
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'manual', or the tool that synced it.",
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "value",
+          "source",
+          "locked",
+          "entered_by"
+        ],
+        "title": "MentionCount",
+        "type": "object"
+      },
+      "MentionRow": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional; with the outlet it narrows the suggested target.",
+            "title": "Author"
+          },
+          "outlet": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Outlet",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outlet",
+          "url"
+        ],
+        "title": "MentionRow",
+        "type": "object"
+      },
+      "MentionsBody": {
+        "properties": {
+          "analyst": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Analyst",
+            "type": "integer"
+          },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/MentionRow"
+            },
+            "maxItems": 10,
+            "title": "Mentions",
+            "type": "array"
+          },
+          "month": {
+            "description": "Like 2026-11. Not a future month.",
+            "title": "Month",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "press": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Press",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "analyst",
+          "press"
+        ],
+        "title": "MentionsBody",
+        "type": "object"
+      },
+      "MentionsSaveResult": {
+        "properties": {
+          "listed_added": {
+            "title": "Listed Added",
+            "type": "integer"
+          },
+          "listed_skipped": {
+            "description": "Rows already listed for the month with the same link.",
+            "title": "Listed Skipped",
+            "type": "integer"
+          },
+          "mentions": {
+            "$ref": "#/components/schemas/MonthlyMentions"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "integer"
+          },
+          "skipped_synced": {
+            "description": "'analyst' or 'press' when a synced value already fills that month.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped Synced",
+            "type": "array"
+          }
+        },
+        "required": [
+          "saved",
+          "skipped_synced",
+          "listed_added",
+          "listed_skipped",
+          "mentions"
+        ],
+        "title": "MentionsSaveResult",
+        "type": "object"
+      },
       "MergeDealRef": {
         "properties": {
           "id": {
@@ -56618,6 +58578,47 @@
           "no_value"
         ],
         "title": "MoneyGroup",
+        "type": "object"
+      },
+      "MonthlyMentions": {
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/MentionCount"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "listed": {
+            "items": {
+              "$ref": "#/components/schemas/ListedMention"
+            },
+            "title": "Listed",
+            "type": "array"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "month",
+          "counts",
+          "note",
+          "listed"
+        ],
+        "title": "MonthlyMentions",
         "type": "object"
       },
       "MotionChangeIn": {
@@ -64894,6 +66895,31 @@
         "title": "PipelineWrite",
         "type": "object"
       },
+      "PitchPieceRef": {
+        "description": "A content piece of kind pitch, shown read-only. Its status and chain belong to Sequences.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status"
+        ],
+        "title": "PitchPieceRef",
+        "type": "object"
+      },
       "PlanAeActivity": {
         "properties": {
           "qualified_first_meetings": {
@@ -65090,6 +67116,12 @@
             "title": "Group",
             "type": "string"
           },
+          "high_findings": {
+            "default": 0,
+            "description": "Of those, the high-severity ones.",
+            "title": "High Findings",
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -65117,6 +67149,12 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "open_findings": {
+            "default": 0,
+            "description": "Open audit findings filed under this channel.",
+            "title": "Open Findings",
+            "type": "integer"
           },
           "owner": {
             "anyOf": [
@@ -65479,6 +67517,17 @@
             "title": "Created At",
             "type": "string"
           },
+          "crm_measure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Measure"
+          },
           "decision": {
             "anyOf": [
               {
@@ -65508,6 +67557,28 @@
             ],
             "title": "Ends On"
           },
+          "group_values": {
+            "description": "What each group measured over the experiment's dates; empty without groups.",
+            "items": {
+              "$ref": "#/components/schemas/GroupValue"
+            },
+            "title": "Group Values",
+            "type": "array"
+          },
+          "groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExperimentGroup"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groups"
+          },
           "hypothesis": {
             "title": "Hypothesis",
             "type": "string"
@@ -65531,6 +67602,17 @@
           "motion_key": {
             "title": "Motion Key",
             "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "owner": {
             "anyOf": [
@@ -68720,6 +70802,485 @@
         "title": "PrepQuestion",
         "type": "object"
       },
+      "PressImportResult": {
+        "properties": {
+          "create": {
+            "title": "Create",
+            "type": "integer"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "refuse": {
+            "title": "Refuse",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PressImportRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "skip": {
+            "title": "Skip",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dry_run",
+          "create",
+          "skip",
+          "refuse",
+          "rows"
+        ],
+        "title": "PressImportResult",
+        "type": "object"
+      },
+      "PressImportRow": {
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "skip",
+              "refuse"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outlet": {
+            "title": "Outlet",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "row": {
+            "description": "The row number in the file (the header is row 1).",
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "name",
+          "outlet",
+          "action"
+        ],
+        "title": "PressImportRow",
+        "type": "object"
+      },
+      "PressTarget": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "analyst",
+              "journalist",
+              "podcast_host",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_contact_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact On"
+          },
+          "last_contact_set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact Set At"
+          },
+          "last_contact_set_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who typed the last-contact date in."
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "outlet": {
+            "title": "Outlet",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pitch_piece": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PitchPieceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "to_pitch",
+              "pitched",
+              "replied",
+              "briefing_booked",
+              "covered",
+              "not_now"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "outlet",
+          "kind",
+          "status",
+          "owner",
+          "last_contact_on",
+          "last_contact_set_by",
+          "last_contact_set_at",
+          "notes",
+          "pitch_piece",
+          "archived",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PressTarget",
+        "type": "object"
+      },
+      "PressTargetChange": {
+        "description": "Only the fields sent change. An empty value clears an optional one.",
+        "properties": {
+          "content_piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Piece Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "analyst",
+                  "journalist",
+                  "podcast_host",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "last_contact_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact On"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "outlet": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outlet"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "to_pitch",
+                  "pitched",
+                  "replied",
+                  "briefing_booked",
+                  "covered",
+                  "not_now"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "PressTargetChange",
+        "type": "object"
+      },
+      "PressTargetCreate": {
+        "properties": {
+          "content_piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A content piece of kind pitch (read-only link).",
+            "title": "Content Piece Id"
+          },
+          "kind": {
+            "default": "other",
+            "enum": [
+              "analyst",
+              "journalist",
+              "podcast_host",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_contact_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact On"
+          },
+          "name": {
+            "description": "The person.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "outlet": {
+            "description": "The firm or publication.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Outlet",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who owns the relationship; you, when left out.",
+            "title": "Owner Id"
+          },
+          "status": {
+            "default": "to_pitch",
+            "enum": [
+              "to_pitch",
+              "pitched",
+              "replied",
+              "briefing_booked",
+              "covered",
+              "not_now"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "outlet"
+        ],
+        "title": "PressTargetCreate",
+        "type": "object"
+      },
+      "PressTargetEvent": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "by",
+          "body",
+          "created_at"
+        ],
+        "title": "PressTargetEvent",
+        "type": "object"
+      },
       "Preview": {
         "properties": {
           "items": {
@@ -69826,6 +72387,163 @@
           "link_checked_at"
         ],
         "title": "ProofRow",
+        "type": "object"
+      },
+      "ProposalDecision": {
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "ProposalDecision",
+        "type": "object"
+      },
+      "ProposalList": {
+        "properties": {
+          "can_decide": {
+            "description": "This person may approve or decline (the first forty are an admin's).",
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "can_run": {
+            "description": "False until the Propose Tier 1 changes audit has a Studio agent id and is on.",
+            "title": "Can Run",
+            "type": "boolean"
+          },
+          "first_list": {
+            "title": "First List",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "tier1_count": {
+            "title": "Tier1 Count",
+            "type": "integer"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "rows",
+          "can_run",
+          "can_decide",
+          "tier1_count",
+          "first_list"
+        ],
+        "title": "ProposalList",
+        "type": "object"
+      },
+      "ProposalRow": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "keep",
+              "replace",
+              "add"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account it names; empty when no single account matched.",
+            "title": "Company Id"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "replaces_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replace: the Tier 1 account that makes way.",
+            "title": "Replaces Name"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "company_id",
+          "account_name",
+          "domain",
+          "replaces_name",
+          "reason",
+          "evidence_url",
+          "status"
+        ],
+        "title": "ProposalRow",
         "type": "object"
       },
       "ProspectBulkReview": {
@@ -76936,6 +79654,73 @@
         "title": "Review",
         "type": "object"
       },
+      "ReviewCell": {
+        "properties": {
+          "entered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who typed it (manual numbers only).",
+            "title": "Entered By"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "locked": {
+            "description": "True when a synced value fills the month: a manual number can't replace it.",
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "site": {
+            "title": "Site",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'manual', or the tool that synced it.",
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "site",
+          "field",
+          "label",
+          "value",
+          "source",
+          "locked",
+          "entered_by"
+        ],
+        "title": "ReviewCell",
+        "type": "object"
+      },
       "ReviewComment": {
         "properties": {
           "author": {
@@ -77185,6 +79970,37 @@
         "title": "ReviewDecision",
         "type": "object"
       },
+      "ReviewEntry": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "site": {
+            "title": "Site",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "site",
+          "field",
+          "value"
+        ],
+        "title": "ReviewEntry",
+        "type": "object"
+      },
       "ReviewItem": {
         "properties": {
           "days": {
@@ -77300,6 +80116,51 @@
           "note"
         ],
         "title": "ReviewLaterView",
+        "type": "object"
+      },
+      "ReviewNumbers": {
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewSite"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "month",
+          "sites"
+        ],
+        "title": "ReviewNumbers",
+        "type": "object"
+      },
+      "ReviewNumbersBody": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewEntry"
+            },
+            "maxItems": 9,
+            "minItems": 1,
+            "title": "Entries",
+            "type": "array"
+          },
+          "month": {
+            "description": "The month the numbers are true for, like 2026-11.",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "entries"
+        ],
+        "title": "ReviewNumbersBody",
         "type": "object"
       },
       "ReviewPage": {
@@ -77519,6 +80380,58 @@
           "skipped"
         ],
         "title": "ReviewResult",
+        "type": "object"
+      },
+      "ReviewSaveResult": {
+        "properties": {
+          "numbers": {
+            "$ref": "#/components/schemas/ReviewNumbers"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "integer"
+          },
+          "skipped_synced": {
+            "description": "Entries left alone because a synced value already fills that month, as 'site/field'.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped Synced",
+            "type": "array"
+          }
+        },
+        "required": [
+          "saved",
+          "skipped_synced",
+          "numbers"
+        ],
+        "title": "ReviewSaveResult",
+        "type": "object"
+      },
+      "ReviewSite": {
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "site": {
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site",
+          "name",
+          "cells"
+        ],
+        "title": "ReviewSite",
         "type": "object"
       },
       "ReviewWindow": {
@@ -89594,6 +92507,30 @@
           "pace_arr"
         ],
         "title": "TargetProgress",
+        "type": "object"
+      },
+      "TargetRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outlet": {
+            "title": "Outlet",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "outlet"
+        ],
+        "title": "TargetRef",
         "type": "object"
       },
       "Targets": {
@@ -106519,6 +109456,208 @@
           }
         },
         "summary": "Skip Community Card",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-watch": {
+      "get": {
+        "description": "The community watch list, active ones first.",
+        "operationId": "list_watch",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityWatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Watch",
+        "tags": [
+          "community"
+        ]
+      },
+      "post": {
+        "operationId": "add_watch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityWatchCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityWatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Watch",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-watch/answer-counts": {
+      "get": {
+        "description": "Answered community cards per week, with how many were verified live by the check. This week first.",
+        "operationId": "get_answer_counts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "weeks",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 26,
+              "minimum": 1,
+              "title": "Weeks",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerCounts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Answer Counts",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-watch/{watch_id}": {
+      "delete": {
+        "description": "Take a community off the list. Cards already made from it stay.",
+        "operationId": "remove_watch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Watch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityWatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Watch",
+        "tags": [
+          "community"
+        ]
+      },
+      "patch": {
+        "operationId": "change_watch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Watch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityWatchChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityWatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Watch",
         "tags": [
           "community"
         ]
@@ -126302,6 +129441,104 @@
         ]
       }
     },
+    "/api/v2/marketing/abm/proposals": {
+      "get": {
+        "description": "What Propose Tier 1 changes suggested and nobody has decided yet.",
+        "operationId": "get_proposals",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Proposals",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/proposals/run": {
+      "post": {
+        "description": "Ask Studio for keep, replace and add suggestions. Changes no tier; the suggestions wait for a decision.",
+        "operationId": "run_proposals",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Run Proposals",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/proposals/{row_id}/decision": {
+      "post": {
+        "description": "Approve (this sets the tier, with the reason in the tier log) or decline one suggestion.",
+        "operationId": "decide_proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Proposal",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
     "/api/v2/marketing/abm/{account_id}/approve": {
       "post": {
         "operationId": "approve_account",
@@ -128135,6 +131372,57 @@
           }
         },
         "summary": "List Audits",
+        "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/audits/assurance": {
+      "get": {
+        "description": "The weekly assurance report: every audit that ran, when, findings new, still open and fixed, severity and the trend since last week.",
+        "operationId": "assurance",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssuranceReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assurance",
         "tags": [
           "marketing control panel"
         ]
@@ -130079,6 +133367,100 @@
         ]
       }
     },
+    "/api/v2/marketing/control/review-numbers": {
+      "get": {
+        "description": "Each review site's count, rating and new reviews for the month, with where each came from.",
+        "operationId": "review_numbers",
+        "parameters": [
+          {
+            "description": "YYYY-MM; the current month when not given.",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM; the current month when not given.",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewNumbers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Numbers",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      },
+      "put": {
+        "description": "Type in the month's numbers (source 'manual'). A month a synced value already fills is left alone and listed; editing a manual number is journaled with who.",
+        "operationId": "save_review_numbers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewNumbersBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewSaveResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Review Numbers",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
     "/api/v2/marketing/control/sources/{source_id}": {
       "delete": {
         "operationId": "control_remove_source",
@@ -130461,6 +133843,485 @@
         "summary": "List Marketing Deals",
         "tags": [
           "marketing"
+        ]
+      }
+    },
+    "/api/v2/marketing/directories": {
+      "get": {
+        "description": "Every directory and marketplace, by name. 'mine' keeps the ones you own.",
+        "operationId": "list_directory_listings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "not_listed",
+                    "drafting",
+                    "in_review",
+                    "posted",
+                    "live_checked_failed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "side",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "marketing",
+                    "partnerships",
+                    "both"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Side"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Also the archived rows.",
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also the archived rows.",
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DirectoryListing"
+                  },
+                  "title": "Response List Directory Listings",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Directory Listings",
+        "tags": [
+          "directories"
+        ]
+      },
+      "post": {
+        "description": "Add a directory. Its tracked link's values are made with it; the link itself appears once it has a destination page.",
+        "operationId": "create_directory_listing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryListingCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryListingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Directory Listing",
+        "tags": [
+          "directories"
+        ]
+      }
+    },
+    "/api/v2/marketing/directories/referrals": {
+      "get": {
+        "description": "Leads and website sessions per listing over the last days, read from the tracked links' utm values (leads) and the metric store (sessions). The Control panel reads this.",
+        "operationId": "get_directory_referrals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryReferrals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Directory Referrals",
+        "tags": [
+          "directories"
+        ]
+      }
+    },
+    "/api/v2/marketing/directories/{listing_id}": {
+      "delete": {
+        "description": "Remove a listing from the list. It is archived, not deleted: its history and tracked link stay, and 'archived: false' on a change brings it back.",
+        "operationId": "archive_directory_listing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Listing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryListingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Directory Listing",
+        "tags": [
+          "directories"
+        ]
+      },
+      "get": {
+        "operationId": "get_directory_listing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Listing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryListingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Directory Listing",
+        "tags": [
+          "directories"
+        ]
+      },
+      "patch": {
+        "description": "Change a listing; every change is a line in its history.",
+        "operationId": "change_directory_listing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Listing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryListingChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryListingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Directory Listing",
+        "tags": [
+          "directories"
+        ]
+      }
+    },
+    "/api/v2/marketing/directories/{listing_id}/mark-posted": {
+      "post": {
+        "description": "After you listed us: say where. The address is required. When the listing's content piece is approved it is marked posted too, so its Measure task follows.",
+        "operationId": "mark_directory_listing_posted",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Listing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryMarkPosted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryListingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Directory Listing Posted",
+        "tags": [
+          "directories"
+        ]
+      }
+    },
+    "/api/v2/marketing/directories/{listing_id}/piece": {
+      "post": {
+        "description": "Make the listing's content piece (kind listing, a draft) so it goes through the listing approval chain in Review & send. The chain itself is set in Approval settings.",
+        "operationId": "make_directory_listing_piece",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Listing Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryListingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Directory Listing Piece",
+        "tags": [
+          "directories"
+        ]
+      }
+    },
+    "/api/v2/marketing/directories/{listing_id}/piece/{piece_id}": {
+      "put": {
+        "description": "Link an existing content piece of kind listing to this row.",
+        "operationId": "link_directory_listing_piece",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Listing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryListingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link Directory Listing Piece",
+        "tags": [
+          "directories"
         ]
       }
     },
@@ -139542,6 +143403,796 @@
         "summary": "Team Week",
         "tags": [
           "plan"
+        ]
+      }
+    },
+    "/api/v2/press-targets": {
+      "get": {
+        "description": "The list by outlet then name. Filter by status, kind, owner, outlet (part of the name) or search name, outlet and notes. Archived rows only with include_archived.",
+        "operationId": "list_press_targets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "to_pitch",
+                    "pitched",
+                    "replied",
+                    "briefing_booked",
+                    "covered",
+                    "not_now"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "analyst",
+                    "journalist",
+                    "podcast_host",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outlet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outlet"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PressTarget"
+                  },
+                  "title": "Response List Press Targets",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Press Targets",
+        "tags": [
+          "press-targets"
+        ]
+      },
+      "post": {
+        "operationId": "create_press_target",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PressTargetCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressTarget"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Press Target",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/export": {
+      "get": {
+        "description": "The same list (same filters) as a CSV file that the import can read back.",
+        "operationId": "export_press_targets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "to_pitch",
+                    "pitched",
+                    "replied",
+                    "briefing_booked",
+                    "covered",
+                    "not_now"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "analyst",
+                    "journalist",
+                    "podcast_host",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outlet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outlet"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Press Targets",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/import": {
+      "post": {
+        "description": "Load a list from CSV (columns: name, outlet, kind, status, owner, last_contact, notes). A DRY RUN unless dry_run=false: it reports each row as create, skip (already on the list) or refuse (with the reason). Only 'create' rows are written; existing rows are never changed.",
+        "operationId": "import_press_targets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_press_targets"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Press Targets",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/mentions": {
+      "get": {
+        "description": "The month's analyst and press counts (and where each came from), the note and the listed outlet and link rows.",
+        "operationId": "monthly_mentions",
+        "parameters": [
+          {
+            "description": "YYYY-MM; the current month when not given.",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM; the current month when not given.",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyMentions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Monthly Mentions",
+        "tags": [
+          "press-targets"
+        ]
+      },
+      "put": {
+        "description": "Type in the month's counts (source 'manual', as of the 1st) and up to 10 listed mentions. A count a synced value already fills is left alone and reported; a typed count can be edited and the edit is journaled with who. Future months are refused.",
+        "operationId": "save_mentions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MentionsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MentionsSaveResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Mentions",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/mentions/{mention_id}/target": {
+      "put": {
+        "description": "A person links a listed mention to a press target (or clears the link with target_id null). The match is only a suggestion; this is the confirmation.",
+        "operationId": "link_mention",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mention_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mention Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListedMention"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link Mention",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/pitch-pieces": {
+      "get": {
+        "description": "Content pieces of kind pitch, for the optional link on a target. Read only.",
+        "operationId": "list_pitch_pieces",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PitchPieceRef"
+                  },
+                  "title": "Response List Pitch Pieces",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Pitch Pieces",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/{target_id}": {
+      "delete": {
+        "description": "Take a target off the list. It is archived, not deleted: its history stays and it can be restored.",
+        "operationId": "archive_press_target",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressTarget"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Press Target",
+        "tags": [
+          "press-targets"
+        ]
+      },
+      "patch": {
+        "description": "Change a target; any Marketing person may, and each change is a history line. Setting the last contact records who set it. An archived target must be restored first.",
+        "operationId": "change_press_target",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PressTargetChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressTarget"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Press Target",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/{target_id}/history": {
+      "get": {
+        "description": "Every change to the target, newest first, with who made it.",
+        "operationId": "press_target_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PressTargetEvent"
+                  },
+                  "title": "Response Press Target History",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Press Target History",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/{target_id}/mentions": {
+      "get": {
+        "description": "Mentions a person linked to this target, newest month first.",
+        "operationId": "target_mentions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ListedMention"
+                  },
+                  "title": "Response Target Mentions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Target Mentions",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/{target_id}/restore": {
+      "post": {
+        "description": "Put an archived target back, unless the same name and outlet was added meanwhile.",
+        "operationId": "restore_press_target",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressTarget"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Press Target",
+        "tags": [
+          "press-targets"
         ]
       }
     },
