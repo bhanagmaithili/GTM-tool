@@ -40,9 +40,11 @@ ALL: tuple[Template, ...] = (
     Template("ai_answers", "AI answers (AEO)", "AI answers (AEO)", "article", "monthly", None, _steps("Draft the answer page")),
     Template("linkedin_company", "LinkedIn company page", "LinkedIn company page", "post", "weekly", None, _steps("Draft the post")),
     Template("linkedin_founder", "LinkedIn founder and leader posts", "LinkedIn founder and leader posts", "founder_post", "weekly", None, _steps("Draft the post"), "The byline check comes from the founder-post chain."),
-    Template("newsletter", "Newsletter", "Newsletter", "post", "custom", 14, _steps("Draft the issue"), "Uses the post chain: the newsletter kind has no chain of its own yet."),
+    Template("newsletter", "Newsletter", "Newsletter", "newsletter", "custom", 14, _steps("Draft the issue")),
     Template("youtube", "YouTube", "YouTube", "video", "custom", 14, _steps("Draft the script", "Publish the video and mark as posted")),
     Template("review_sites", "Review sites (G2, Capterra, Gartner)", "Review sites", "listing", "monthly", None, _steps("Draft the listing update")),
+    Template("partner_directories", "Partner directories and marketplaces", "Partner directories and marketplaces", "listing", "monthly", None, _steps("Draft the listing update"), "Marketing side only: the Partnerships owner step is held."),
+    Template("analysts_pr", "Analysts and PR", "Analysts and PR", "pitch", "monthly", None, _steps("Draft the pitch")),
     Template("case_studies", "Case studies", "Case studies", "case_study", "monthly", None, _steps("Draft the case study")),
 )
 BY_KEY = {t.key: t for t in ALL}

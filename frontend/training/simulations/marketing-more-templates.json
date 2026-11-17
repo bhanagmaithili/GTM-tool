@@ -1,0 +1,33 @@
+{
+  "id": "marketing-more-templates",
+  "title": "More sequence templates",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-5",
+    "X-6"
+  ],
+  "release": "v5.62-mkttpl",
+  "version": "v5.62-mkttpl",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/backlog"
+  ],
+  "summary": "New sequence from a template also offers Partner directories and marketplaces and Analysts and PR, and Newsletter issues have their own approval steps. A template makes a draft; nothing runs and nothing is sent.",
+  "learned": [
+    "That two more channels can start from a template, as a draft",
+    "That newsletter issues go writer check then head approval"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/backlog",
+      "text": "Pick New sequence from a template: Partner directories and marketplaces and Analysts and PR are now listed. The draft has its channel set; nothing runs and nothing is sent. Newsletter issues are approved by the writer check, then the head of marketing.",
+      "action": "next"
+    }
+  ]
+}
