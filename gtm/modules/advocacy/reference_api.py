@@ -5,9 +5,8 @@ The Marketing team does everything except the owner's answer: the reference cust
 from __future__ import annotations
 
 import uuid
-from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter
 from sqlalchemy import select
 
 from gtm.modules.advocacy import permissions, reference as service

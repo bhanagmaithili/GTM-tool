@@ -111,7 +111,11 @@ async def accept_expansion_play(play_id: uuid.UUID, body: Decision, session: DbS
     service.require_marketing(actor)
     play = await service.get_play(session, play_id)
     await service.decide(session, play, actor, "accepted", service.tidy(body.note))
-    await handoff.open_expansion(session, play, actor)
+    try:
+        await handoff.open_expansion(session, play, actor)
+    except Exception:
+        await session.rollback()  # a refused hand-over leaves the card open: the accept is not kept
+        raise
     await session.commit()
     return await service.detail(session, play)
 
