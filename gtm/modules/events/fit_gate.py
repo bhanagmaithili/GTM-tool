@@ -23,7 +23,11 @@ async def fit_summary_exists(session: AsyncSession, event_id: uuid.UUID) -> bool
     """True when the event has a fit summary: a row in event_fit_research, or (while that table is not there) the earlier event_fit row."""
     if await session.scalar(text("SELECT to_regclass('event_fit_research') IS NOT NULL")):
         if await session.scalar(
-            text("SELECT EXISTS (SELECT 1 FROM event_fit_research WHERE event_id = :e)"), {"e": event_id}
+            text(
+                "SELECT EXISTS (SELECT 1 FROM event_fit_research WHERE event_id = :e "
+                "AND (jsonb_array_length(companies) > 0 OR btrim(coalesce(why, '')) <> ''))"  # an empty answer with no reason is not a fit summary
+            ),
+            {"e": event_id},
         ):
             return True
     return (

@@ -29,9 +29,10 @@ from gtm.modules.events import vocabulary as v
 from gtm.modules.events.fit_research_models import EventFitResearchRecord
 from gtm.modules.events.fit_research_schemas import FitCompany, FitConflict, FitGate, FitResearch, FitSource, SuggestedEvent
 from gtm.modules.events.models import EventRecord
-from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.models import WRONG_KIND_MESSAGE, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 from gtm.platform import workspace
+from gtm.platform.errors import Conflict
 
 SLOT = "events.fit_research"
 BEACON_DOMAIN = fit_verdict.BEACON_DOMAIN
@@ -44,10 +45,19 @@ def _event_id(run: StudioRunRecord) -> uuid.UUID:
     return uuid.UUID(str((run.request or {}).get("event_id")))
 
 
+def usable(companies: object, why: object) -> bool:
+    """A fit result the CRM can use: it names at least one company, or the agent says why it found none. An empty answer with no reason (a run that did not really happen)
+    is 'no usable result': it never reads as Skip, has no gates or decision, and does not count as the fit summary the Qualified gate asks for."""
+    return bool(companies) or bool(str(why or "").strip())
+
+
 async def queue(
     session: AsyncSession, event: EventRecord, now: datetime, *, started_by: uuid.UUID | None = None
 ) -> StudioRunRecord:
-    """Ask for the fit check. 409 while the slot is off or a check is already running for this event. The caller commits."""
+    """Ask for the fit check. 409 while the slot is off, set up as the wrong kind, or a check is already running for this event. The caller commits."""
+    slot = await session.get(StudioJobSlotRecord, SLOT)
+    if slot is not None and slot.kind != "workflow":
+        raise Conflict(f"The {SLOT} slot is set up as {slot.kind}. {WRONG_KIND_MESSAGE}")
     return await fit.queue(session, event, SLOT, now, started_by=started_by)
 
 
@@ -234,6 +244,10 @@ async def view(session: AsyncSession, event: EventRecord) -> FitResearch:
         select(EventFitResearchRecord).where(EventFitResearchRecord.event_id == event.id, EventFitResearchRecord.workspace == workspace.current(session))
     )
     if row is None:
+        return out
+    if not usable(row.companies, row.why):
+        out.exists, out.usable = True, False  # shown as 'No usable result': no verdict, no gates, no decision (computed here; the stored row is untouched)
+        out.scored_at = row.scored_at
         return out
     t = row.thresholds or {}
     limit = t.get("cost_limit") if isinstance(t.get("cost_limit"), dict) else None

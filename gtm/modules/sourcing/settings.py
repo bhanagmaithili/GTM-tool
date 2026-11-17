@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import looks_like_id
 from gtm.modules.sourcing.derive import DEFAULT_RATES
-from gtm.modules.sourcing.models import SourcingSettingsRecord, StudioJobSlotRecord
+from gtm.modules.sourcing.models import REQUIRED_SLOT_KIND, WRONG_KIND_MESSAGE, SourcingSettingsRecord, StudioJobSlotRecord
 from gtm.modules.sourcing.schemas import MotionChange, SlotChange, SlotCreate, WindowsChange
 from gtm.modules.sourcing.vocabulary import DEFAULT_AGENT_MAX_RUN_MINUTES, DEFAULT_MAX_RUN_MINUTES, DEFAULT_MOTION, DEFAULT_WINDOWS, MOTIONS, PARTNER_SLOT, RESEARCH_SLOT, WINDOW_KEYS
 from gtm.platform.config import get_settings
@@ -161,6 +161,9 @@ def default_max_minutes(key: str) -> int:
 async def save_slot(session: AsyncSession, actor_id: uuid.UUID, key: str, change: SlotChange) -> None:
     found = await _slot(session, key)
     updates = change.model_dump(exclude_unset=True)
+    required = REQUIRED_SLOT_KIND.get(found.key)
+    if required and updates.get("kind", found.kind) != required and updates.get("enabled") is not False:
+        raise Unprocessable(WRONG_KIND_MESSAGE)  # nothing is saved: a workflow's ID in an agent slot would start nothing
     if "studio_id" in updates:
         found.studio_id = _clean_id(updates["studio_id"])
     if "webhook_url" in updates:

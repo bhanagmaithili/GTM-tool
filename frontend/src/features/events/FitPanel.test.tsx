@@ -127,6 +127,15 @@ describe("the fit section's states", () => {
     expect(screen.getByText("Medium confidence")).toBeInTheDocument();
   });
 
+  it("says No usable result for an empty answer with no reason: no Skip, no gates, no verdict, and Re-run stays", () => {
+    api.research = { event_id: "e1", exists: true, usable: false, running: false, slot_ready: true, scored_at: "2026-11-17T10:00:00Z" };
+    wrap(<FitSection eventId="e1" />);
+    expect(screen.getByTestId("fit-no-result")).toHaveTextContent("No usable result");
+    expect(screen.queryByText("Skip")).toBeNull();
+    expect(screen.queryByText("Gates")).toBeNull();
+    expect(screen.getByRole("button", { name: "Re-run" })).toBeEnabled();
+  });
+
   it("filters the company list by evidence, ICP verdict and CRM status and links the sources", () => {
     api.research = researched();
     wrap(<FitSection eventId="e1" />);

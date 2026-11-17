@@ -40406,6 +40406,11 @@
             "title": "Tier1 List Loaded",
             "type": "boolean"
           },
+          "usable": {
+            "default": true,
+            "title": "Usable",
+            "type": "boolean"
+          },
           "verdict": {
             "anyOf": [
               {

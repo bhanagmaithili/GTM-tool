@@ -82,6 +82,7 @@ class FitSource(BaseModel):
 class FitResearch(BaseModel):
     event_id: uuid.UUID
     exists: bool = False
+    usable: bool = True  # False: the stored answer has no companies and no reason (a run that did not really happen)
     running: bool = False
     run_status: str | None = None
     run_error: str | None = None

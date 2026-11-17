@@ -369,7 +369,7 @@ async def test_the_routes_need_a_service_token_or_sourcing_and_return_409_while_
     assert read.json()["research_verdict"] == "go_small"  # what the research agent said is kept apart
     assert (await api.post(f"{V1}/{event_id}/fit-check/run", headers=head)).status_code == 409  # the slot is off
     slot = await db_session.get(StudioJobSlotRecord, fit_research.SLOT)
-    slot.enabled, slot.studio_id = True, "agent-fit"  # the slot ON path: the route finds the event and queues a run
+    slot.enabled, slot.kind, slot.webhook_sealed = True, "workflow", "sealed-webhook"  # the slot ON path: the route finds the event and queues a run
     await db_session.commit()
     started = await api.post(f"{V1}/{event_id}/fit-check/run", headers=head)
     assert started.status_code == 202, started.text
@@ -566,3 +566,46 @@ def test_a_company_graded_competitor_is_kept_as_competitor_never_a_target_and_ne
     got = fit_research.clean({"companies": [{"company": "Rocketlane", "domain": "rocketlane.com", "evidence": "company_only", "icp_verdict": "competitor", "persona_match": "yes"}]})
     assert got["companies"][0]["icp_verdict"] == "competitor"  # a known value, not turned into 'unknown'
     assert "competitor" in EXCLUDED_ICP and "competitor" not in TARGET_ICP
+
+
+async def test_an_empty_answer_with_no_reason_is_no_usable_result_not_skip_and_is_not_a_fit_summary(db_session):
+    from gtm.modules.events import fit_gate
+    from tests.gtm.events_go import fit_check_on
+
+    assert fit_research.usable([], None) is False and fit_research.usable([], "  ") is False
+    assert fit_research.usable([], "No past editions found.") is True and fit_research.usable([{"name": "A"}], None) is True
+    admin = await make_user(db_session, role="admin")
+    event = await an_event(db_session)
+    await fit_check_on(db_session)
+    db_session.add(EventFitResearchRecord(id=uuid.uuid4(), event_id=event.id, workspace=event.workspace, verdict="skip", companies=[], why=None, gates={}, scored_at=NOW))
+    await db_session.flush()
+    view = await fit_research.view(db_session, event)
+    assert (view.exists, view.usable, view.verdict, view.gates) == (True, False, None, [])  # shown as 'No usable result', computed at display time
+    assert await fit_gate.fit_summary_exists(db_session, event.id) is False
+    assert "a fit summary" in await fit_gate.missing_for_qualified(db_session, event.id)  # the Qualified gate does not accept it
+    row = await db_session.scalar(select(EventFitResearchRecord).where(EventFitResearchRecord.event_id == event.id))
+    row.why = "The agent found no past editions."
+    await db_session.flush()
+    assert (await fit_research.view(db_session, event)).usable is True and await fit_gate.fit_summary_exists(db_session, event.id) is True
+    assert admin
+
+
+async def test_the_fit_slot_must_be_a_workflow_an_agent_id_is_refused_and_the_slot_is_never_ready_as_an_agent(db_session):
+    from gtm.modules.sourcing import settings as slot_settings
+    from gtm.modules.sourcing.models import WRONG_KIND_MESSAGE
+    from gtm.modules.sourcing.schemas import SlotChange
+    from gtm.platform.errors import Unprocessable
+
+    admin = await make_user(db_session, role="admin")
+    event = await an_event(db_session)
+    slot = await db_session.get(StudioJobSlotRecord, fit_research.SLOT)
+    slot.kind, slot.enabled, slot.studio_id = "agent", True, "6afb9de8588bc691ea9ca2cf"  # the workflow's ID given to an agent slot (what happened on 17 Nov)
+    await db_session.commit()
+    assert slot.ready is False  # never ready as an agent: the gate and the button stay off
+    with pytest.raises(Conflict, match="needs type Workflow"):
+        await fit_research.queue(db_session, event, NOW)
+    with pytest.raises(Unprocessable, match="needs type Workflow"):
+        await slot_settings.save_slot(db_session, admin, fit_research.SLOT, SlotChange(enabled=True))
+    assert WRONG_KIND_MESSAGE.startswith("This slot needs type Workflow")
+    await slot_settings.save_slot(db_session, admin, fit_research.SLOT, SlotChange(kind="workflow"))  # setting the right type is allowed
+    assert (await db_session.get(StudioJobSlotRecord, fit_research.SLOT)).kind == "workflow"

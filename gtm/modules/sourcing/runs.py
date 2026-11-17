@@ -47,7 +47,7 @@ from gtm.modules.sourcing import backlog, connection, exa_cap, ingest, known, pa
 from gtm.modules.sourcing.run_counts import counts_of as _counts
 from gtm.modules.sourcing.run_failures import after_failure as _after_failure
 from gtm.modules.sourcing import settings as sourcing_settings
-from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.models import REQUIRED_SLOT_KIND, WRONG_KIND_MESSAGE, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, SCHEDULE_WINDOW_MINUTES, SECTION_OF, START_RETRY_SECONDS, TEST_RUN_DEFAULTS
 from gtm.modules.watchtower import queue as watch_queue
 from gtm.platform import workspace
@@ -209,6 +209,8 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
     run.payload_hash = hashlib.sha256(text.encode()).hexdigest()
     run.entity_type, run.entity_id = _entity_of(run)
     try:
+        if REQUIRED_SLOT_KIND.get(slot.key, slot.kind) != slot.kind:
+            raise StudioNotConnected(f"The {run.job_slot} slot is set up as {slot.kind}. {WRONG_KIND_MESSAGE}")  # never call Studio with the wrong kind of ID
         if slot.kind == "agent":
             if not slot.studio_id:
                 raise StudioNotConnected(f"The {run.job_slot} job has no agent ID. An admin can add it in Settings → Agents & Workflows.")
