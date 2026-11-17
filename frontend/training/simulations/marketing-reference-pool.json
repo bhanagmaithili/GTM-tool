@@ -1,0 +1,39 @@
+{
+  "id": "marketing-reference-pool",
+  "title": "Ask for a reference for a prospect",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.85-refpool",
+  "version": "v5.85-refpool",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/reference"
+  ],
+  "summary": "The Reference pool page lists the customers who may be named as references, takes a request for a prospect, shows candidates to choose from and follows each request to the call. The account owner approves first; nothing is sent.",
+  "learned": [
+    "Where the Reference pool lives and what its tags are for",
+    "How to request a reference and choose a candidate",
+    "That the customer's account owner approves before anything reaches them"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/reference",
+      "text": "This is the Reference pool: the customers who may be named as references, with their tags and how often they were used. Add a customer below the table; they are only offered while a granted reference permission is on record.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/reference",
+      "text": "Request a reference for a prospect, then choose one of the candidates. It goes to that customer's account owner, who approves before anything reaches them. Nothing is sent from this page. Mark the call given once it has happened.",
+      "action": "next"
+    }
+  ]
+}

@@ -85,6 +85,7 @@ const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const SalesReviewPage = lazy(() => import("@/features/salesreview/SalesReviewPage"));
 const OwnershipHealthPage = lazy(() => import("@/features/ownershiphealth/OwnershipHealthPage"));
 const ReferenceRequestsPage = lazy(() => import("@/features/advocacy/ReferenceRequestsPage"));
+const ReferencePoolPage = lazy(() => import("@/features/marketing/advocacy/reference/ReferencePoolPage"));
 const MyDayPage = lazy(() => import("@/features/myday/MyDayPage"));
 const EventDuringPage = lazy(() => import("@/features/events/during/DuringPage"));
 const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
@@ -225,6 +226,7 @@ export default function App() {
                     <Route path="marketing/events/:id" element={<EventRedirect />} />
                     <Route path="marketing/permissions" element={<WorkspacePage workspace="marketing"><PermissionsPage /></WorkspacePage>} />
                     <Route path="marketing/advocacy-asks" element={<WorkspacePage workspace="marketing"><AdvocacyAsksPage /></WorkspacePage>} />
+                    <Route path="marketing/reference" element={<WorkspacePage workspace="marketing"><ReferencePoolPage /></WorkspacePage>} />
                     <Route path="marketing/community" element={<WorkspacePage workspace="marketing"><CommunityPage /></WorkspacePage>} />
                     <Route path="marketing/directories" element={<WorkspacePage workspace="marketing"><DirectoriesPage /></WorkspacePage>} />
                     <Route path="marketing/press-targets" element={<WorkspacePage workspace="marketing"><PressTargetsPage /></WorkspacePage>} />
