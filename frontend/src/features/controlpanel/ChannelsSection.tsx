@@ -57,7 +57,7 @@ export function ChannelsTable({ rows, group, period, showMotion, actions }: { ro
     { head: "Owner", cell: (r) => <Owner r={r} /> },
     { head: "Rhythm", cell: (r) => r.rhythm ?? "—" },
     { head: "Owner works it in", cell: (r) => <WorksIn channel={r} /> },
-    { head: "Approver", cell: (r) => <Approver r={r} /> },
+    { head: "Approver", hint: "Shows the approval chain where the channel has a content sequence; otherwise the channel's approver.", cell: (r) => <Approver r={r} /> },
     { head: "Tool", cell: (r) => r.tool ?? "—" },
     { head: "Measured by", cell: (r) => r.measured_by ?? "—" },
     { head: "Result so far", cell: (r) => <Result r={r} /> },

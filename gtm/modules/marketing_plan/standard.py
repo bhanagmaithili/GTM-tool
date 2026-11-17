@@ -51,22 +51,27 @@ def _p(key: str, state: str, why: str) -> PlanStandardPoint:
     return PlanStandardPoint(key=key, label=dict(POINTS)[key], state=state, why=why)
 
 
-async def _checker(session: AsyncSession) -> dict[tuple, tuple[int, int]] | None:
+async def _checker(session: AsyncSession, key_of) -> dict[tuple, tuple[int, int]] | None:
     """Per (program, channel): pieces the Checker gave a verdict on, and pieces with an open flag or fail. None while the pieces do not store Checker verdicts (the column is not there yet)."""
     if not await shared.has_column(session, "content_pieces", "check_verdict"):
         return None
     rows = (await session.execute(text("SELECT program, channel, count(*) FILTER (WHERE check_verdict IS NOT NULL), "
                                        "count(*) FILTER (WHERE check_verdict IN ('flag', 'fail') AND status IN ('draft', 'in_review', 'sent_back')) FROM content_pieces GROUP BY program, channel"))).all()
-    return {(prog, name): (int(checked), int(flags)) for prog, name, checked, flags in rows}
+    out: dict[tuple, tuple[int, int]] = {}
+    for prog, name, checked, flags in rows:  # two spellings of one channel add up
+        have = out.get(key_of(prog, name), (0, 0))
+        out[key_of(prog, name)] = (have[0] + int(checked), have[1] + int(flags))
+    return out
 
 
 async def channel_kinds(session: AsyncSession) -> dict[tuple, set[str]]:
     """Per (program, channel): the content kinds it uses, from its content sequences and its pieces."""
+    key_of = await shared.keyer(session)
     kinds: dict[tuple, set[str]] = {}
     for s in await shared.sequences(session):
-        kinds.setdefault((s.program, s.channel), set()).add(s.piece_kind)
+        kinds.setdefault(key_of(s.program, s.channel), set()).add(s.piece_kind)
     for prog, name, kind in (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind).distinct())).all():
-        kinds.setdefault((prog, name), set()).add(kind)
+        kinds.setdefault(key_of(prog, name), set()).add(kind)
     return kinds
 
 
@@ -75,24 +80,26 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
         return
     shared.reset(session)  # a new page read: everything below and in gates.attach / chain_view.attach is loaded once
     program = {m.key: (m.program_value or m.key) for m in await shared.motions(session)}
+    key_of = await shared.keyer(session)
     sequences: dict[tuple, list] = {}
     for s in await shared.sequences(session):
-        sequences.setdefault((s.program, s.channel), []).append(s)
+        sequences.setdefault(key_of(s.program, s.channel), []).append(s)
     drafting = {sid for sid in (await session.scalars(select(ContentStepRecord.sequence_id).where(ContentStepRecord.kind == "agent", ContentStepRecord.agent.is_not(None)))).all()}
     pieces: dict[tuple, dict] = {}
     for prog, name, kind, n, cited in (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind, func.count(),
                                                                       func.bool_or(func.jsonb_array_length(ContentPieceRecord.fact_ids) > 0)).group_by(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind))).all():
-        pieces.setdefault((prog, name), {})[kind] = bool(cited)
+        have = pieces.setdefault(key_of(prog, name), {})
+        have[kind] = have.get(kind, False) or bool(cited)
     cited = {k for k, v in pieces.items() if any(v.values())}  # facts cited
     if await shared.has_column(session, "content_pieces", "claim_ids"):  # approved competitor claims, when that column exists
-        cited |= {(prog, name) for prog, name in (await session.execute(text("SELECT DISTINCT program, channel FROM content_pieces WHERE jsonb_array_length(claim_ids) > 0"))).all()}
-    checker = await _checker(session)
-    recurring = {(i.program, i.channel) for i in await shared.items(session) if i.recurrence and i.channel and not i.completed}
+        cited |= {key_of(prog, name) for prog, name in (await session.execute(text("SELECT DISTINCT program, channel FROM content_pieces WHERE jsonb_array_length(claim_ids) > 0"))).all()}
+    checker = await _checker(session, key_of)
+    recurring = {key_of(i.program, i.channel) for i in await shared.items(session) if i.recurrence and i.channel and not i.completed}
     chain_of, held = await shared.chain_state(session)
     synced = await shared.memo(session, "syncs", gates.syncs)
     measured = set((await session.scalars(select(MetricValueRecord.channel_id).where(MetricValueRecord.channel_id.is_not(None), MetricValueRecord.as_of >= utc_now_naive() - timedelta(days=MEASURE_DAYS)))).all())
     for r in rows:
-        key = (program.get(r.motion_key, r.motion_key), r.name)
+        key = key_of(program.get(r.motion_key, r.motion_key), r.name)
         seqs = sequences.get(key, [])
         kinds = {s.piece_kind for s in seqs} | set(pieces.get(key, {}))
         started = [s for s in seqs if s.status == "approved"]

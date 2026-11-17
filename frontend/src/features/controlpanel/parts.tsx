@@ -97,7 +97,7 @@ export function Chips<T extends string>({ label, options, value, onChange }: { l
   );
 }
 
-export interface Col<R> { head: string; cell: (row: R) => ReactNode }
+export interface Col<R> { head: string; cell: (row: R) => ReactNode; hint?: string }  // hint: one help line under the header row
 
 /**
  * Rows that are a table from 768 px up and stacked cards below it: every cell keeps its heading, nothing is cut off and the page never
@@ -110,6 +110,7 @@ export function Rows<R>({ cols, rows, keyOf, empty, grid }: { cols: Col<R>[]; ro
       <div role="row" className={cn("hidden gap-3 border-b border-line px-1 pb-1.5 text-xs font-medium text-fg-muted md:grid", grid)}>
         {cols.map((c) => <div key={c.head} role="columnheader">{c.head}</div>)}
       </div>
+      {cols.filter((c) => c.hint).map((c) => <p key={c.head} className="px-1 pt-1 text-xs text-fg-muted">{c.hint}</p>)}
       {rows.map((row) => (
         <div key={keyOf(row)} role="row" className={cn("grid gap-x-3 gap-y-1 border-b border-line-subtle px-1 py-2.5 last:border-0", grid)}>
           {cols.map((c) => (
