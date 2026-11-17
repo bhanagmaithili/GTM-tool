@@ -1,0 +1,31 @@
+{
+  "id": "admin-video-tool-card",
+  "title": "The video tool card",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 6"
+  ],
+  "release": "v5.69-video",
+  "version": "v5.69-video",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "A placeholder card for the video tool, off, contacting nothing.",
+  "learned": [
+    "That the video tool is not chosen yet",
+    "That the key is write-only"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "Settings > Integrations has a 'Video tool (not chosen yet)' card for the prebuilt demo videos. The tool is not chosen, so it only keeps a write-only key for later: Test connection says no tool is chosen, nothing is contacted, and it is Off. Nothing else changes.",
+      "action": "next"
+    }
+  ]
+}

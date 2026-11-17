@@ -459,3 +459,19 @@ async def test_the_failure_task_is_closed_by_the_next_good_run(api, db_session, 
     assert (await service.scheduled(db_session, date(2026, 11, 18)))["brevo"] == "ok"
     rows = (await db_session.execute(select(tasks.c.status, tasks.c.completed_at).where(tasks.c.source == "tool_sync"))).all()
     assert [r.status for r in rows] == ["completed"] and rows[0].completed_at is not None  # done by the good run; nobody had to close it
+
+
+# ---- Video tool placeholder (C29-1) --------------------------------------------------------------------------------------------------------------------
+
+
+async def test_the_video_tool_card_keeps_a_key_contacts_nothing_and_says_no_tool_is_chosen(api, db_session, sealed):
+    h = await _admin(db_session)
+    video = next(t for t in (await api.get(BASE, headers=h)).json()["items"] if t["tool"] == "video")
+    assert video["label"] == "Video tool (not chosen yet)" and video["enabled"] is False and video["ready"] is False
+    assert [f["name"] for f in video["fields"]] == ["api_key"] and video["fields"][0]["secret"] is True
+    saved = (await api.put(f"{BASE}/video/values", json={"values": {"api_key": "VID-SECRET"}}, headers=h)).json()
+    assert saved["ready"] is True and "VID-SECRET" not in str(saved)  # write-only
+    tested = (await api.post(f"{BASE}/video/test", headers=h)).json()
+    assert tested["ok"] is False and "No tool chosen yet" in tested["message"]
+    dry = (await api.post(f"{BASE}/video/dry-run", headers=h)).json()
+    assert dry["numbers"] == {} and dry["written"] == 0  # a run reads nothing
