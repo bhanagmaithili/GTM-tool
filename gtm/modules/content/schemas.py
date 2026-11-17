@@ -72,7 +72,7 @@ class Say(BaseModel):
 
 class ContentPieceEvent(BaseModel):
     id: uuid.UUID
-    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved", "publish_details", "publish_sent", "stage_approved"]
+    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved", "publish_details", "publish_sent", "stage_approved", "tracked_link", "asset_matched"]
     by: PersonRef | None
     body: str | None
     created_at: datetime

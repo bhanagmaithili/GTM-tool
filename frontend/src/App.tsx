@@ -69,6 +69,7 @@ const MarketingRepliesPage = lazy(() => import("@/features/marketing/MarketingRe
 const Tier1ReportPage = lazy(() => import("@/features/marketing/abm/Tier1ReportPage"));
 const MarketingMyDayPage = lazy(() => import("@/features/marketing/MarketingMyDayPage"));
 const ControlPanelPage = lazy(() => import("@/features/controlpanel/ControlPanelPage"));
+const ChannelReviewPage = lazy(() => import("@/features/marketing/channelreview/ChannelReviewPage"));
 const ContentReviewPage = lazy(() => import("@/features/marketing/review/ReviewSendPage"));
 const ContentApprovalLinkPage = lazy(() => import("@/features/contentApproval/ContentApprovalLinkPage"));
 const ContentSequencesPage = lazy(() => import("@/features/marketing/sequences/SequencesPage"));
@@ -78,6 +79,7 @@ const CommunityPage = lazy(() => import("@/features/marketing/community/Communit
 const DirectoriesPage = lazy(() => import("@/features/marketing/directories/DirectoriesPage"));
 const PressTargetsPage = lazy(() => import("@/features/marketing/press/PressTargetsPage"));
 const ExpansionPage = lazy(() => import("@/features/marketing/expansion/ExpansionPage"));
+const CampaignsPage = lazy(() => import("@/features/marketing/campaigns/CampaignsPage"));
 const MarketingCalendarPage = lazy(() => import("@/features/marketing/calendar/CalendarPage"));
 const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const SalesReviewPage = lazy(() => import("@/features/salesreview/SalesReviewPage"));
@@ -210,9 +212,12 @@ export default function App() {
                     <Route path="marketing/my-day" element={<WorkspacePage workspace="marketing"><MarketingMyDayPage /></WorkspacePage>} />
                     <Route path="marketing/control" element={<Navigate to="/marketing/control/overview" replace />} />
                     <Route path="marketing/control/:tab" element={<WorkspacePage workspace="marketing"><ControlPanelPage /></WorkspacePage>} />
+                    <Route path="marketing/review" element={<Navigate to="/marketing/review/weekly" replace />} />
+                    <Route path="marketing/review/:tab" element={<WorkspacePage workspace="marketing"><ChannelReviewPage /></WorkspacePage>} />
                     <Route path="marketing/calendar" element={<WorkspacePage workspace="marketing"><MarketingCalendarPage /></WorkspacePage>} />
                     <Route path="marketing/tasks" element={<WorkspacePage workspace="marketing"><TasksPage key="marketing" /></WorkspacePage>} />
                     <Route path="marketing/review-send" element={<WorkspacePage workspace="marketing"><ContentReviewPage /></WorkspacePage>} />
+                    <Route path="marketing/campaigns" element={<WorkspacePage workspace="marketing"><CampaignsPage /></WorkspacePage>} />
                     <Route path="marketing/sequences" element={<WorkspacePage workspace="marketing"><ContentSequencesPage /></WorkspacePage>} />
                     {/* Events is one shared page (/events); a Marketing-style path for it lands there instead of a dead end. */}
                     <Route path="marketing/events" element={<Navigate to="/events" replace />} />

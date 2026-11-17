@@ -66,7 +66,8 @@ async def spawn_next(session: AsyncSession, task_id: uuid.UUID) -> uuid.UUID | N
     await session.execute(insert(tasks).values(
         id=new_id, entity_type=row.entity_type, entity_id=row.entity_id if row.entity_type != "marketing" else new_id, task_type="manual", title=row.title, description=row.description,
         status="open", priority=row.priority, source="manual", due_at=due, assigned_to_id=row.assigned_to_id, created_by_id=row.created_by_id, program=row.program, channel=row.channel,
-        approver_id=row.approver_id, done_when=row.done_when, recurrence=row.recurrence, created_at=now, updated_at=now, workspace=workspace.MARKETING))  # fmt: skip
+        approver_id=row.approver_id, done_when=row.done_when, recurrence=row.recurrence, created_at=now, updated_at=now, workspace=workspace.MARKETING,
+        system_key=row.system_key, action_payload=row.action_payload))  # fmt: skip  (the key and payload carry on, so a repeat is still the same repeat: "already running" and its link survive)
     return new_id
 
 

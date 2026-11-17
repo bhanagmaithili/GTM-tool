@@ -88,7 +88,8 @@ async def test_a_studio_answer_is_applied_once_stale_keys_are_ignored_and_live_r
     assert not await publish_flow.apply_result(db_session, row, live)
     detail = (await api.get(f"{BASE}/{pid}", headers=mine)).json()
     assert (detail["status"], detail["posted_url"], detail["publish"]["state"], detail["publish"]["live_url"]) == ("posted", "https://www.example.com/what-is-it", "live", "https://www.example.com/what-is-it")
-    assert detail["events"][-1]["kind"] == "posted"
+    kinds = [e["kind"] for e in detail["events"]]
+    assert "posted" in kinds and kinds.count("tracked_link") == 1  # A3-3: going live also notes the tracked link, once
 
 
 async def test_a_failed_answer_keeps_a_plain_note_and_the_piece_can_be_sent_again(api, db_session):

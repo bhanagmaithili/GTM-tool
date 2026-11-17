@@ -18,6 +18,8 @@ from gtm.modules.ownershiphealth.api import router as ownership_health_router
 from gtm.modules.salesreview.api import router as sales_review_router
 from gtm.modules.assistant.api import router as assistant_router
 from gtm.modules.client_facts.api import router as client_facts_router
+from gtm.modules.author_voice.api import check_router as byline_check_router
+from gtm.modules.author_voice.api import router as author_voice_router
 from gtm.modules.competitor_claims.api import router as competitor_claims_router
 from gtm.modules.calling.api import router as calling_router
 from gtm.modules.calls.api import router as calls_router
@@ -44,7 +46,9 @@ from gtm.modules.marketing_backlog.api import router as marketing_backlog_router
 from gtm.modules.marketing_assets.api import router as marketing_assets_router
 from gtm.modules.marketing_plan.api import router as marketing_plan_router
 from gtm.modules.marketing_plan.attention import router as marketing_attention_router
+from gtm.modules.marketing_review.api import router as marketing_review_router
 from gtm.modules.marketing_briefs.api import router as marketing_briefs_router
+from gtm.modules.marketing_briefs.ads_api import router as marketing_ad_steps_router
 from gtm.modules.marketing_briefs.budget_api import router as marketing_budget_router
 from gtm.modules.marketing_briefs.campaign_api import router as marketing_campaigns_router
 from gtm.modules.marketing_gaps.api import router as marketing_gaps_router
@@ -176,12 +180,16 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     marketing_backlog_router,
     marketing_assets_router,
     marketing_plan_router,
+    marketing_review_router,
     marketing_attention_router,
     client_facts_router,
     competitor_claims_router,
+    author_voice_router,
+    byline_check_router,
     marketing_briefs_router,
     marketing_campaigns_router,
     marketing_budget_router,
+    marketing_ad_steps_router,
     marketing_gaps_router,
     google_sync_router,
     tool_sync_router,

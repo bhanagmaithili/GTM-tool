@@ -1,0 +1,32 @@
+{
+  "id": "marketing-campaigns-screen",
+  "title": "Read a paid campaign",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "B15",
+    "B16",
+    "C27"
+  ],
+  "release": "v5.82-mktcamp",
+  "version": "v5.82-mktcamp",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/campaigns"
+  ],
+  "summary": "See a campaign's audience, Ad copy and platform status, and what stands in the way of a draft.",
+  "learned": [
+    "That a draft on an ad platform needs every Ad copy piece approved, a cap and an account, and a person makes it live"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/campaigns",
+      "text": "Campaigns lists each campaign with its program, ad platform, audience size and how many Ad copy pieces are approved. Open one to see the audience rule, the platform status read back (Refresh status), and, when an admin has switched it on, Create as draft with what is still missing in plain words. A budget change waits for someone other than the person who asked. Nothing is sent or spent here.",
+      "action": "next"
+    }
+  ]
+}

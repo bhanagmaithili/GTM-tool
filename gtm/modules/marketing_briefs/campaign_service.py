@@ -7,9 +7,11 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing_assets.links import add_params, slug
 from gtm.modules.marketing_assets.models import AssetRecord
 from gtm.modules.marketing_assets.service import require_marketing
+from gtm.modules.marketing_briefs.ads_models import CampaignPieceRecord
 from gtm.modules.marketing_briefs.campaign_models import CampaignRecord
 from gtm.modules.marketing_briefs.campaign_schemas import MarketingCampaign, MarketingCampaignLink, MarketingCampaignList, MarketingCampaignUpdate, MarketingCampaignWrite
 from gtm.modules.marketing_briefs.models import BriefRecord
@@ -33,9 +35,19 @@ def _dates(starts, ends) -> None:
         raise Unprocessable("The end date is before the start date.")
 
 
+def _paid(body) -> dict:
+    """The paid-media fields of a write, tidied: tags and ids are single-spaced, empty text is nothing."""
+    return {
+        "program": _tidy(body.program), "audience_source": _tidy(body.audience_source), "audience_rule": (body.audience_rule or "").strip() or None, "audience_size": body.audience_size,
+        "ad_platform": body.ad_platform, "ad_account_id": _tidy(body.ad_account_id),
+    }
+
+
 async def view(session: AsyncSession, row: CampaignRecord) -> MarketingCampaign:
     out = MarketingCampaign.model_validate(row, from_attributes=True)
     out.briefs = await session.scalar(select(func.count()).select_from(BriefRecord).where(BriefRecord.campaign_id == row.id)) or 0
+    linked = (await session.execute(select(Piece.status).join(CampaignPieceRecord, CampaignPieceRecord.piece_id == Piece.id).where(CampaignPieceRecord.campaign_id == row.id))).scalars().all()
+    out.ad_copy, out.ad_copy_approved = len(linked), sum(status in ("approved", "posted") for status in linked)
     out.assets = await session.scalar(select(func.count()).select_from(AssetRecord).where(AssetRecord.campaign_id == row.id)) or 0
     return out
 
@@ -71,6 +83,7 @@ async def create(session: AsyncSession, actor: Actor, body: MarketingCampaignWri
         id=uuid.uuid4(), name=name, campaign_key=key, goal=(body.goal or "").strip() or None, budget_cap=body.budget_cap, currency=body.currency.upper(), starts_on=body.starts_on,
         ends_on=body.ends_on, owner_id=body.owner_id or actor.user_id, status=body.status, landing_url=_url(body.landing_url), utm_source=slug(body.utm_source) or None,
         utm_medium=slug(body.utm_medium) or None, created_by_id=actor.user_id,
+        **_paid(body),
     )  # fmt: skip
     session.add(row)
     await session.commit()
@@ -81,6 +94,12 @@ async def update(session: AsyncSession, actor: Actor, campaign_id: uuid.UUID, bo
     require_marketing(actor)
     row = await get(session, campaign_id)
     sent = body.model_fields_set
+    if row.ad_external_id or row.ad_status == "stand_in":
+        # Once a draft exists the platform, its account and the currency are fixed: a budget would be written to the wrong account or in the wrong currency.
+        paid_now = _paid(body)
+        locked = {"ad_platform": row.ad_platform, "ad_account_id": row.ad_account_id}
+        if any(name in sent and paid_now.get(name) != value for name, value in locked.items()) or ("currency" in sent and body.currency and body.currency.upper() != row.currency):
+            raise Conflict("This campaign already has a draft on its ad platform, so its platform, account and currency can no longer change.")
     if "name" in sent and body.name is not None:
         row.name = _tidy(body.name) or row.name
     if "goal" in sent:
@@ -97,6 +116,9 @@ async def update(session: AsyncSession, actor: Actor, campaign_id: uuid.UUID, bo
     for name in ("utm_source", "utm_medium"):
         if name in sent:
             setattr(row, name, slug(getattr(body, name)) or None)
+    paid = _paid(body)
+    for name in sent & set(paid):
+        setattr(row, name, paid[name])
     _dates(row.starts_on, row.ends_on)
     row.updated_at = datetime.now(UTC)
     await session.commit()

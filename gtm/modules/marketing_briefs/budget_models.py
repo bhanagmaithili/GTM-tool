@@ -21,6 +21,8 @@ class BudgetMoveRecord(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     currency: Mapped[str] = mapped_column(String(3))
     reason: Mapped[str | None] = mapped_column(Text)
+    from_cap_after: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))  # the caps the approval set, kept so an ad platform is only ever written the approved amount
+    to_cap_after: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     status: Mapped[str] = mapped_column(String(20), default="proposed", server_default="proposed")  # proposed | approved | dropped
     proposed_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     decided_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
