@@ -23,7 +23,7 @@ from gtm.integrations.brevo import ToolError
 BRIDGE = Path(__file__).resolve().parents[2] / "tools" / "framer" / "bridge.mjs"
 NOT_INSTALLED = "The Framer connection isn't installed on this build yet (it needs the Node helper). Nothing was contacted."
 KEY_REFUSED = "Framer refused the key saved in Settings, Integrations."
-_TIMEOUT = 25  # inside the browser's own limit, so a real hang still shows a clear message
+_TIMEOUT = 35  # longer than the helper's own stage limits (connect 25 s), so the card gets the helper's sentence; still inside the browser's limit
 OPS = ("collections", "find_item", "upsert_draft")  # the only things the helper is ever asked
 # The fields the "Pillar pages" collection has, by their exact Framer names (case-sensitive). A field the collection does not have is never written.
 REQUIRED_FIELDS = ("Title", "Slug", "Body", "Meta title", "Meta description", "CRM ID", "Author", "Published date")
@@ -88,6 +88,8 @@ class Framer:
         if answer.get("access"):
             raise ToolError(KEY_REFUSED, access=True)
         words = str(answer.get("error") or "").replace(self._key, "[key]") if self._key else str(answer.get("error") or "")
+        if answer.get("stalled"):
+            raise ToolError(str(answer.get("error") or "Framer did not answer in time.")[:300])  # the helper names the stage that stalled
         raise ToolError(f"Framer couldn't {doing}" + (f": {words[:200]}" if words.strip() else "."))
 
     async def collections(self) -> list[dict[str, Any]]:

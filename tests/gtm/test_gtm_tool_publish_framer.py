@@ -308,3 +308,17 @@ async def test_run_node_says_so_when_the_helper_never_answers(tmp_path, monkeypa
     monkeypatch.setenv("FRAMER_NODE", "/bin/sh")
     with pytest.raises(ToolError, match="did not answer"):
         await mod._run_node({"op": "collections"}, {})
+
+
+async def test_a_stalled_helper_answer_reaches_the_card_in_the_helpers_own_words():
+    from gtm.integrations.brevo import ToolError
+    from gtm.integrations.framer import Framer
+
+    sentence = "Framer connected but the project did not become ready (Framer's side). Open the project once in Framer and try again."
+
+    async def runner(request, env):
+        return {"ok": False, "error": sentence, "access": False, "stalled": True}
+
+    with pytest.raises(ToolError) as info:
+        await Framer("k", "https://framer.com/projects/x", runner=runner).collections()
+    assert str(info.value) == sentence

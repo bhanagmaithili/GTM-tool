@@ -92,7 +92,11 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
           </Button>
         </span>
         <p className="text-xs text-fg-muted">Test connection and Dry run only read from the tool and keep nothing. Keys are kept sealed and are never shown again. It reads {tool.cadence === "daily" ? "once a day" : "every Tuesday"}.</p>
-        {tested ? <p role="status" className="text-sm">{tested.ok ? tested.message : `Not working: ${tested.message}`}</p> : null}
+        {tested ? (
+          tested.ok ? <p role="status" className="text-sm">{tested.message}</p>
+          : /^Framer (was )?connected/.test(tested.message) ? <p role="status" className="text-sm text-amber-600">Framer's project didn't open: {tested.message}</p>
+          : <p role="status" className="text-sm">Not working: {tested.message}</p>
+        ) : null}
         {dry ? (
           <p role="status" className="text-sm">
             Dry run for {formatDay(dry.period)}: nothing was kept. It would write {formatNumber(dry.written)} numbers ({formatNumber(dry.skipped_manual)} left alone because someone entered them).

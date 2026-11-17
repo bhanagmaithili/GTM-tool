@@ -7,13 +7,14 @@ import { ToolConnectionsCard } from "./ToolConnectionsCard";
 const state = vi.hoisted(() => ({
   tool: { tool: "brevo", label: "Brevo (email)", about: "Reads sent-campaign statistics.", cadence: "daily", enabled: false, ready: false, csv_fallback: "Type the numbers in the Control panel.", last_synced_at: null, last_period: null, last_status: null, last_error: null, recent: [], fields: [{ name: "api_key", label: "Brevo API key (v3)", secret: true, saved: false, value: null }] } as Record<string, unknown>,
   canSave: true,
+  tested: { ok: true, message: "working: Beacon" } as { ok: boolean; message: string },
   calls: [] as string[],
 }));
 vi.mock("@/shared/api/generated/marketing-tool-connections/marketing-tool-connections", () => ({
   getListToolConnectionsQueryKey: () => ["tools"],
   useListToolConnections: () => ({ isPending: false, isError: false, data: { items: [state.tool], can_save_secrets: state.canSave } }),
   useSaveToolValues: () => ({ isPending: false, mutate: (v: { data: { values: Record<string, string> } }, o: { onSuccess: () => void }) => { state.calls.push(`save:${JSON.stringify(v.data.values)}`); o.onSuccess(); } }),
-  useTestToolConnection: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ ok: true, message: "working: Beacon" }) }),
+  useTestToolConnection: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess(state.tested) }),
   useDryRunTool: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ period: "2026-11-16", numbers: {}, written: 8, skipped_manual: 1 }) }),
   useRecotapTierStatus: () => ({ isPending: false, isError: false, data: { enabled: false, accounts_with_tier: 3 } }),
   useSwitchRecotapTier: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`tier:${v.data.enabled}`); o.onSuccess(); } }),
@@ -60,6 +61,11 @@ describe("ToolConnectionsCard", () => {
     show();
     expect(screen.getByText("Framer reads no numbers: nothing to dry-run.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Dry run" })).toBeNull();
+    state.tested = { ok: false, message: "Framer connected but the project did not become ready (Framer's side). Open the project once in Framer and try again." };
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(screen.getByText(/Framer's project didn't open: Framer connected but/)).toBeInTheDocument();
+    expect(screen.queryByText(/Not working/)).toBeNull();
+    state.tested = { ok: true, message: "working: Beacon" };
     state.tool = before;
   });
 

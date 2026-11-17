@@ -12,10 +12,22 @@ const CRM_ID = "CRM ID"
 const TITLE = "Title"
 const TEST_SLUG = "test-do-not-publish" // the Marketing team's own test item: never written to, never matched
 
+const STAGE_MS = Number(process.env.FRAMER_STAGE_MS) || 20000
+export const NOT_READY = "Framer connected but the project did not become ready (Framer's side). Open the project once in Framer and try again."
+
+// Every wait on Framer has its own limit and a name, so the card can say which step stalled.
+export function within(label, promise, ms = STAGE_MS) {
+  let timer
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error(`Framer was connected, but ${label} took longer than ${Math.round(ms / 1000)} s.`), { stalled: true })), ms)
+  })
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer))
+}
+
 const wanted = (list, ref) => list.find((c) => c.id === ref || c.name === ref)
 
 async function fieldsOf(collection) {
-  const fields = await collection.getFields()
+  const fields = await within("reading a collection's fields", collection.getFields())
   return { fields, byName: new Map(fields.map((f) => [f.name, f])) }
 }
 
@@ -28,13 +40,13 @@ async function findByCrmId(collection, crmId) {
   const { byName } = await fieldsOf(collection)
   const crm = byName.get(CRM_ID)
   if (!crm) throw new Error(`The collection has no "${CRM_ID}" field.`)
-  const item = (await collection.getItems()).find((i) => i.fieldData?.[crm.id]?.value === crmId)
+  const item = (await within("reading the items", collection.getItems())).find((i) => i.fieldData?.[crm.id]?.value === crmId)
   return { item, byName }
 }
 
 export async function run(request, framer) {
   if (!OPS.includes(request.op)) throw new Error("That is not something this helper does.")
-  const collections = await framer.getCollections()
+  const collections = await within("listing collections", framer.getCollections())
   if (request.op === "collections") {
     return Promise.all(
       collections.map(async (c) => {
@@ -68,9 +80,9 @@ export async function run(request, framer) {
   const change = { fieldData, ...(slug ? { slug: String(slug) } : {}), ...(existing ? { id: existing.id } : { draft: true }) }
   if (!existing && !slug) throw new Error("A new item needs a slug.")
   if (slug === TEST_SLUG) throw new Error("That address belongs to the Framer test item.")
-  if (!existing && slug && (await collection.getItems()).some((i) => i.slug === slug)) throw new Error("An item with that address already exists in Framer and was not made by the CRM, so nothing was written.")
+  if (!existing && slug && (await within("reading the items", collection.getItems())).some((i) => i.slug === slug)) throw new Error("An item with that address already exists in Framer and was not made by the CRM, so nothing was written.")
   if (existing && existing.slug === TEST_SLUG) throw new Error("That item is the Framer test item.")
-  await collection.addItems([change])
+  await within("saving the draft", collection.addItems([change]), STAGE_MS * 2)
   const { item, byName: names } = await findByCrmId(collection, String(request.crm_id))
   if (!item) throw new Error("The item was sent but could not be found afterwards.")
   return summary(item, names)
@@ -89,13 +101,18 @@ async function main() {
     const request = JSON.parse(input)
     if (!OPS.includes(request.op)) throw new Error("That is not something this helper does.")
     const { connect } = await import("framer-api")
-    framer = await connect(process.env.FRAMER_PROJECT_URL, key)
+    const opening = connect(process.env.FRAMER_PROJECT_URL, key)
+    opening.then((f) => (framer = f), () => {}) // a connection that arrives late is still closed on exit
+    framer = await within("opening the project", opening, 25000).catch((error) => {
+      if (error?.stalled) throw Object.assign(new Error(NOT_READY), { stalled: true })
+      throw error
+    })
     const answer = { ok: true, result: await run(request, framer) }
     say(answer)
     process.exit(0) // the answer is out: never wait for the connection to close (a live disconnect can hang)
   } catch (error) {
     const text = scrub(error?.message || "unknown error")
-    say({ ok: false, error: text.slice(0, 300), access: ACCESS.test(text) })
+    say({ ok: false, error: text.slice(0, 300), access: error?.stalled ? false : ACCESS.test(text), ...(error?.stalled ? { stalled: true } : {}) })
   } finally {
     try {
       await Promise.race([framer?.disconnect(), new Promise((done) => setTimeout(done, 2000))])
