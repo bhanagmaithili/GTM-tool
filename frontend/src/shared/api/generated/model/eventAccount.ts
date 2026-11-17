@@ -16,6 +16,7 @@ import type { EventAccountGroup } from './eventAccountGroup';
 import type { EventAccountMatchKind } from './eventAccountMatchKind';
 import type { EventAccountRankReason } from './eventAccountRankReason';
 import type { EventAccountRankScore } from './eventAccountRankScore';
+import type { EventAccountResearch } from './eventAccountResearch';
 import type { EventAccountReviewComment } from './eventAccountReviewComment';
 import type { EventAccountReviewState } from './eventAccountReviewState';
 import type { EventAccountReviewedAt } from './eventAccountReviewedAt';
@@ -50,6 +51,8 @@ export interface EventAccount {
   owner_set_here: boolean;
   rank_reason?: EventAccountRankReason;
   rank_score?: EventAccountRankScore;
+  /** Why a company found by the fit research is on the list; None for every other row. */
+  research?: EventAccountResearch;
   review_comment?: EventAccountReviewComment;
   review_state?: EventAccountReviewState;
   reviewed_at?: EventAccountReviewedAt;

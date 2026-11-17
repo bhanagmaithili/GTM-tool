@@ -56,9 +56,14 @@ describe("the event accounts review queue", () => {
   });
 
   it("tags a company that came from the fit research", () => {
-    api.queue.mockReturnValue(queue("pending", [item({ source: "fit_research" }), item({ id: "r2", name: "Globex", source: "import" })], true));
+    api.queue.mockReturnValue(queue("pending", [item({ source: "fit_research", research: { evidence: "named_person", titles: ["VP Support"], source_url: "https://x.example/a", icp_verdict: "fit", persona_match: "yes", edition: 2025 } }), item({ id: "r2", name: "Globex", source: "import" })], true));
     show();
     expect(screen.getAllByText("From fit research")).toHaveLength(1);
+    const why = screen.getByTestId("fit-research");
+    expect(why).toHaveTextContent("Named person");
+    expect(why).toHaveTextContent("VP Support");
+    expect(why).toHaveTextContent("ICP: fit");
+    expect(screen.getByRole("link", { name: "Source" })).toHaveAttribute("href", "https://x.example/a");
   });
 
   it("groups the waiting companies with a count per group and flags the ones that need linking", () => {

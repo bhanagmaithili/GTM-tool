@@ -76,9 +76,17 @@ async def seed(session: AsyncSession, event: EventRecord, by: uuid.UUID | None, 
         if (account_id and account_id in on_accounts) or (not account_id and key in on_raw):
             continue
         role = item.get("role")
+        titles = [str(t)[:200] for t in (item.get("titles") or []) if isinstance(t, str) and t.strip()][:10]
+        url = item.get("source_url")
+        edition = item.get("edition")
+        research = {  # why it is on the list, kept as data (shown in To review), not only in the review comment
+            "evidence": item.get("evidence"), "titles": titles, "source_url": url if isinstance(url, str) and url.startswith(("http://", "https://")) else None,
+            "icp_verdict": str(item.get("icp_verdict"))[:40] if item.get("icp_verdict") else None, "persona_match": str(item.get("persona_match"))[:40] if item.get("persona_match") is not None else None,
+            "role": role if isinstance(role, str) else None, "edition": edition if isinstance(edition, int) and not isinstance(edition, bool) else None,
+        }  # fmt: skip
         row = EventAccountRecord(
             id=uuid.uuid4(), event_id=event.id, workspace=ws, account_id=account_id, raw_name=name or None, raw_domain=domain or None, match_kind="domain" if account_id else ("near" if found.suggested_id else "none"),
-            suggested_account_id=None if account_id else found.suggested_id, source=SOURCE, attending=True, role=role if role in _ROLES else None, created_by_id=by, created_at=now, updated_at=now,
+            suggested_account_id=None if account_id else found.suggested_id, source=SOURCE, research=research, attending=True, role=role if role in _ROLES else None, created_by_id=by, created_at=now, updated_at=now,
         )  # fmt: skip
         session.add(row)
         review.start(

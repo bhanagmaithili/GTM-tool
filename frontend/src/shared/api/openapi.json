@@ -28854,6 +28854,17 @@
             ],
             "title": "Rank Score"
           },
+          "research": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a company found by the fit research is on the list; None for every other row."
+          },
           "review_comment": {
             "anyOf": [
               {
@@ -73596,6 +73607,92 @@
           "ref"
         ],
         "title": "ResearchSource",
+        "type": "object"
+      },
+      "ResearchView": {
+        "description": "Why a company found by the fit research is on the event's list.",
+        "properties": {
+          "edition": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "named_person",
+                  "designation",
+                  "company_only"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "icp_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icp Verdict"
+          },
+          "persona_match": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persona Match"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "titles": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Titles",
+            "type": "array"
+          }
+        },
+        "title": "ResearchView",
         "type": "object"
       },
       "ResolveAlert": {

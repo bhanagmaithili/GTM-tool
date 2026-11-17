@@ -54,6 +54,20 @@ async def test_entering_qualified_seeds_pending_rows_with_evidence_once_and_crea
         ("Globex", "fit_research", "pending", None, None),
     ]  # no evidence = not seeded; an unknown role is dropped
     assert await db_session.scalar(text("SELECT count(*) FROM companies")) == before  # never creates an account
+    assert rows[0].research == {
+        "evidence": "named_person",
+        "titles": ["VP Support"],
+        "source_url": "https://x.example/a",
+        "icp_verdict": None,
+        "persona_match": None,
+        "role": "sponsor",
+        "edition": 2025,
+    }  # why it is there, as data
+    assert (
+        rows[1].research["evidence"] == "company_only"
+        and rows[1].research["titles"] == []
+        and rows[1].research["source_url"] is None
+    )
     assert await fit_seed.seed(db_session, event, admin, NOW) == 0  # a second run adds nobody
 
 

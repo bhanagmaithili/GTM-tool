@@ -16,7 +16,7 @@
   "routes": [
     "/events/12000000-0000-4000-8000-000000000301"
   ],
-  "summary": "When an event is Qualified, the companies the fit research found join its account list as From fit research, waiting in To review.",
+  "summary": "When an event is Qualified, the companies the fit research found join its account list as From fit research, waiting in To review, each with its evidence, titles, source link and verdicts.",
   "learned": [
     "Where researched companies appear",
     "Why they wait for review"
@@ -26,7 +26,7 @@
       "id": "s1",
       "route": "/events/12000000-0000-4000-8000-000000000301",
       "target": "event-tab-accounts",
-      "text": "After an event is Qualified, the companies the fit research found are on its Accounts list, tagged From fit research, waiting in To review. A company is tied to an existing account only when its website matches; nothing is approved for you, no account is created, and nothing is sent.",
+      "text": "After an event is Qualified, the companies the fit research found are on its Accounts list, tagged From fit research, waiting in To review, each with its evidence, titles, source link and verdicts. A company is tied to an existing account only when its website matches; nothing is approved for you, no account is created, and nothing is sent.",
       "action": "next"
     }
   ]
