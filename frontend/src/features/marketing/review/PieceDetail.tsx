@@ -19,6 +19,7 @@ import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { PieceClaims } from "./PieceClaims";
+import { PieceCompetitor } from "./PieceCompetitor";
 import { PieceLinks } from "./PieceLinks";
 import { MeasureCard } from "./MeasureCard";
 import { CheckerPanel } from "./CheckerPanel";
@@ -101,6 +102,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
         </a>
       ) : null}
       <PieceLinks piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
+      <PieceCompetitor piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceClaims piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <Field label="Draft">
         <Textarea rows={10} value={text} readOnly={!piece.can_edit} className={piece.can_edit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => setText(event.target.value)} />

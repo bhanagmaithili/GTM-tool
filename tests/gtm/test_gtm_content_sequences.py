@@ -86,12 +86,12 @@ async def test_the_runner_is_off_until_an_admin_turns_it_on_then_makes_one_run_p
     await api.post(f"{BASE}/{sid}/submit", headers=mine)
     await api.post(f"{BASE}/{sid}/approve", headers=theirs)
 
-    assert (await api.get(f"{BASE}/settings", headers=mine)).json() == {"runner_on": False, "agent_on": False, "agent_ready": False, "author_reviews_on": False}
+    assert (await api.get(f"{BASE}/settings", headers=mine)).json() == {"runner_on": False, "agent_on": False, "agent_ready": False, "author_reviews_on": False, "comparison_competitor_on": False}
     assert (await api.put(f"{BASE}/settings", headers=mine, json={"runner_on": True})).status_code == 403  # admins only
     assert await runner.sweep(db_session, date(2026, 11, 18)) == 0, "off: nothing is made"
 
     admin = await make_user(db_session, role="admin")
-    assert (await api.put(f"{BASE}/settings", headers={**bearer(token_for(admin, "admin")), **MARKETING}, json={"runner_on": True})).json() == {"runner_on": True, "agent_on": False, "agent_ready": False, "author_reviews_on": False}
+    assert (await api.put(f"{BASE}/settings", headers={**bearer(token_for(admin, "admin")), **MARKETING}, json={"runner_on": True})).json() == {"runner_on": True, "agent_on": False, "agent_ready": False, "author_reviews_on": False, "comparison_competitor_on": False}
     assert await runner.sweep(db_session, date(2026, 11, 18)) == 1
     assert await runner.sweep(db_session, date(2026, 11, 19)) == 0, "the same period is not made twice"
     assert await runner.sweep(db_session, date(2026, 11, 24)) == 1, "the next week is a new run"

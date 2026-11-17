@@ -37,8 +37,8 @@ export function SequencesPage() {
   const settings = useGetContentSequenceSettings({ query: { staleTime: MINUTE } });
   const saveSettings = usePutContentSequenceSettings();
   const team = useListTeamMembers({ query: { staleTime: 5 * MINUTE } });
-  const toggle = async (key: "runner_on" | "agent_on" | "author_reviews_on", on: boolean) => {
-    const what = key === "runner_on" ? "The daily runner" : key === "agent_on" ? "Agent drafting" : "Author reads the agent's page draft first";
+  const toggle = async (key: "runner_on" | "agent_on" | "author_reviews_on" | "comparison_competitor_on", on: boolean) => {
+    const what = key === "runner_on" ? "The daily runner" : key === "agent_on" ? "Agent drafting" : key === "comparison_competitor_on" ? "Comparison pages need a competitor" : "Author reads the agent's page draft first";
     try {
       await saveSettings.mutateAsync({ data: { [key]: on } });
       await queryClient.invalidateQueries({ queryKey: getGetContentSequenceSettingsQueryKey() });
@@ -97,6 +97,15 @@ export function SequencesPage() {
                 </p>
               </div>
               <Switch label="Author reads the agent's page draft first" checked={settings.data.author_reviews_on ?? false} disabled={saveSettings.isPending} onChange={(on) => void toggle("author_reviews_on", on)} />
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Comparison pages need a competitor</p>
+                <p className="text-sm text-fg-muted">
+                  Comparison pages only. When on, a comparison page can't be sent for review until its author has named the competitor it compares us with. Off: it is sent as before. Nothing is posted or sent.
+                </p>
+              </div>
+              <Switch label="Comparison pages need a competitor" checked={(settings.data as typeof settings.data & { comparison_competitor_on?: boolean }).comparison_competitor_on ?? false} disabled={saveSettings.isPending} onChange={(on) => void toggle("comparison_competitor_on", on)} />
             </div>
             <MeasureDays />
           </div>

@@ -59,6 +59,7 @@ class ContentPieceCreate(BaseModel):
     byline_id: uuid.UUID | None = Field(None, description="Who a founder or leader post is written for: the byline step of its approval chain goes to them.")
     fact_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved facts about that customer it uses; each must be approved and unexpired when it is approved.")
     claim_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved competitor claims it uses (a comparison page); each must be approved and unexpired when the piece is approved.")
+    competitor: str | None = Field(None, max_length=120, description="The competitor a comparison page compares us with. When the admin switch is on, a comparison page can't be sent for review without it.")
 
     _link_ok = field_validator("link")(_web_link)
 
@@ -79,6 +80,7 @@ class ContentPieceChange(BaseModel):
 
     _link_ok = field_validator("link")(_web_link)
     claim_ids: list[uuid.UUID] | None = Field(None, max_length=30)
+    competitor: str | None = Field(None, max_length=120)
 
 
 class Say(BaseModel):
@@ -146,6 +148,7 @@ class ContentPiece(BaseModel):
     facts: list[LinkedFact] = Field(description="The facts it uses, with what each is today.")
     stage: int = Field(1, description="Which approval stage it is in. Only a video has a second one: the script first, then the final file.")
     claims: list[LinkedClaim] = Field(default_factory=list, description="The competitor claims it uses, with what each is today.")
+    competitor: str | None = Field(None, description="The competitor a comparison page compares us with; empty for every other kind until set.")
     chain: list[ChainState] = Field(description="Its approval steps, when this kind of piece has a chain: who, and which are done. Empty for a single approval.")
     created_at: datetime
     updated_at: datetime

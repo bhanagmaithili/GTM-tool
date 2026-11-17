@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import delete, select
 
+from gtm.modules.content import competitor
 from gtm.modules.content_sequences import agent, author_first, measure_settings_api, overview, review_load, runner, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as ContentSeq
@@ -44,7 +45,7 @@ async def get_content_sequence_settings(session: DbSession, actor: CurrentActor)
 
 
 async def _settings(session: DbSession) -> ContentSequenceSettings:
-    return ContentSequenceSettings(runner_on=await runner.runner_on(session), agent_on=await agent.switch_on(session), agent_ready=await agent.slots_ready(session), author_reviews_on=await author_first.switch_on(session))
+    return ContentSequenceSettings(runner_on=await runner.runner_on(session), agent_on=await agent.switch_on(session), agent_ready=await agent.slots_ready(session), author_reviews_on=await author_first.switch_on(session), comparison_competitor_on=await competitor.switch_on(session))
 
 
 @router.put("/settings", response_model=ContentSequenceSettings)
@@ -59,7 +60,9 @@ async def put_content_sequence_settings(body: ContentSequenceSettingsChange, ses
         row.event_sweeps = {**(row.event_sweeps or {}), agent.SWITCH_KEY: body.agent_on}
     if body.author_reviews_on is not None:
         await author_first.set_on(session, body.author_reviews_on)
-    if body.runner_on is not None or body.agent_on is not None or body.author_reviews_on is not None:
+    if body.comparison_competitor_on is not None:
+        await competitor.set_on(session, body.comparison_competitor_on)
+    if body.runner_on is not None or body.agent_on is not None or body.author_reviews_on is not None or body.comparison_competitor_on is not None:
         await session.commit()
     return await _settings(session)
 

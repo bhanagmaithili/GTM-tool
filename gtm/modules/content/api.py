@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import chains, links, posting, publish_api, service, tool_publish_api, tool_publish_flow
+from gtm.modules.content import chains, competitor, links, posting, publish_api, service, tool_publish_api, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content_sequences import measure_api
 from gtm.modules.content.models import ContentPieceRecord as Record
@@ -51,6 +51,7 @@ async def create_content_piece(body: ContentPieceCreate, session: DbSession, act
                    account_id=body.account_id, byline_id=await service.check_byline(session, body.byline_id), fact_ids=[str(i) for i in body.fact_ids], claim_ids=[str(i) for i in body.claim_ids], created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
     session.add(piece)
     await session.flush()
+    await competitor.set_value(session, piece, body.competitor, now)
     service.log(session, piece, actor, "created")
     await session.commit()
     return await service.detail(session, actor, piece)
@@ -93,6 +94,8 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
     for name in ("channel", "program", "link"):
         if name in sent:
             setattr(piece, name, service.tidy(sent[name]))
+    if "competitor" in sent:
+        await competitor.set_value(session, piece, sent["competitor"], utc_now_naive())
     service.log(session, piece, actor, "edited")
     await session.commit()
     return await service.detail(session, actor, piece)
@@ -114,6 +117,7 @@ async def submit_content_piece(piece_id: uuid.UUID, session: DbSession, actor: C
     piece = await service.get(session, piece_id)
     service.need(service.may_edit(actor, piece), "Only its author or an admin can send it for review.")
     service.need_status(piece, *service.EDITABLE)
+    await competitor.need_before_review(session, piece)
     await chains.start(session, actor, piece)
     service.need_approver(piece)
     piece.status, piece.owner_id = "in_review", piece.approver_id
