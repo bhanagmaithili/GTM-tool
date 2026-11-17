@@ -29,3 +29,15 @@ export function attributionChips(attribution: Attribution | null): string[] {
   if (!attribution) return [];
   return [attribution.utm_source, attribution.utm_medium, attribution.campaign || attribution.utm_campaign].filter((part): part is string => Boolean(part));
 }
+
+/** The page a lead landed on, without its query string or fragment (host and path); null when none was recorded. */
+export function pageCameFrom(attribution: Attribution | null): string | null {
+  const raw = (attribution?.landing_page_url ?? "").trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    return `${url.host}${url.pathname.replace(/\/$/, "") || "/"}`;
+  } catch {
+    return raw.split(/[?#]/)[0] || null;
+  }
+}

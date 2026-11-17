@@ -66,3 +66,15 @@ describe("LeadRow ROI calculator", () => {
     expect(screen.queryByLabelText("ROI calculator")).toBeNull();
   });
 });
+
+describe("LeadRow page the lead came from", () => {
+  it("shows the landing page without its query string, and nothing when none was recorded", () => {
+    show({ attribution: { landing_page_url: "https://beacon.li/case-study/acme/?utm_source=x#top" } });
+    expect(screen.getByLabelText("Page the lead came from").textContent).toBe("Came from the page beacon.li/case-study/acme");
+  });
+
+  it("shows no page line without a landing page", () => {
+    show({});
+    expect(screen.queryByLabelText("Page the lead came from")).toBeNull();
+  });
+});

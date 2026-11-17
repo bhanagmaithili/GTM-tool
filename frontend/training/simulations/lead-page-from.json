@@ -1,0 +1,36 @@
+{
+  "id": "lead-page-from",
+  "title": "See the page a lead came from",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "G-05"
+  ],
+  "release": "v5.83-pagefrom",
+  "version": "v5.83-pagefrom",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/inbound"
+  ],
+  "summary": "Read which page a lead came from.",
+  "learned": [
+    "Which page produced it",
+    "Where it shows"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/inbound",
+      "text": "In the lead inbox, look at a website lead's card.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Under the tags it says Came from the page, with the address, so you can see which page produced the lead.",
+      "action": "next"
+    }
+  ]
+}

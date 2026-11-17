@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { InboundLead } from "@/shared/api/generated/model";
 import { formatRelative } from "@/shared/lib/format";
 import { Button, Tag } from "@/shared/ui";
-import { attributionChips, attributionOf } from "./attribution";
+import { attributionChips, attributionOf, pageCameFrom } from "./attribution";
 import { leadName, leadOrigin } from "./leads";
 import { canMoveSide, importanceTag, partnerFitLabel, sideLabel, type SidedLead } from "./side";
 
@@ -67,6 +67,7 @@ export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { l
   const from = [...leadOrigin(lead), formatRelative(lead.received_at, now)];
   const result = outcome(lead, now);
   const chips = attributionChips(attributionOf(lead));
+  const page = pageCameFrom(attributionOf(lead));
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -88,6 +89,7 @@ export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { l
             ))}
           </div>
         ) : null}
+        {page ? <p aria-label="Page the lead came from" className="min-w-0 break-words text-xs text-fg-muted">Came from the page {page}</p> : null}
         {lead.message ? <p className="line-clamp-2 text-xs text-fg">“{lead.message}”</p> : null}
         {lead.calculator?.length ? (
           <dl aria-label="ROI calculator" className="grid grid-cols-[auto_1fr] gap-x-2 text-xs">
