@@ -96,7 +96,7 @@ async def test_a_sequence_follows_its_channels_target_in_the_runner_and_in_its_d
     assert await runner.sweep(db_session, date(2026, 11, 20)) == 1  # no target: its own weekly rhythm again
 
 
-async def test_the_backlog_seam_answers_nothing_until_x8_and_a_low_backlog_opens_one_task_that_closes_itself(api, db_session, monkeypatch):
+async def test_a_low_backlog_opens_one_task_that_closes_itself_and_an_unknown_count_opens_none(api, db_session, monkeypatch):
     owner, _ = await _marketer(db_session)
     _, ceo = await _person(db_session, "ceo")
     cid = await _plan(db_session, owner)
@@ -105,7 +105,12 @@ async def test_the_backlog_seam_answers_nothing_until_x8_and_a_low_backlog_opens
     from datetime import datetime
 
     stamp = datetime(2026, 11, 17, 9, 0)
-    assert await backlog.next_item(db_session, None) is None and await backlog.check_low(db_session, stamp) == 0  # no backlog yet: no task
+
+    async def unknown(session, channel):
+        return None
+
+    monkeypatch.setattr(backlog, "accepted_count", unknown)  # the backlog reports no count (module missing): skipped, no task (X-8 fills the real count: test_gtm_marketing_backlog_seam)
+    assert await backlog.next_item(db_session, None) is None and await backlog.check_low(db_session, stamp) == 0
     assert backlog.runs_needed(3, "week") == 14 and backlog.runs_needed(1, "fortnight") == 2 and backlog.runs_needed(None, "once") == 1 and now
     counts = {"n": 1}
 
