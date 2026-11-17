@@ -81,6 +81,7 @@ export interface InboundLead {
   side?: InboundLeadSide;
   /** The person who chose the side, when one did (else the qualifier did). */
   side_set_by?: InboundLeadSideSetBy;
+  /** api (a sender with a key), import (a list someone uploaded) or website (a website form delivery). The stored value for a website lead is import; it is shown as website. */
   source: InboundLeadSource;
   status: InboundLeadStatus;
   title: InboundLeadTitle;

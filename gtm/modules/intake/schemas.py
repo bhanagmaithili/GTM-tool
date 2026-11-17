@@ -111,7 +111,7 @@ class LeadMatch(BaseModel):
 class InboundLead(BaseModel):
     id: uuid.UUID
     received_at: UtcDatetime
-    source: Literal["api", "import"]
+    source: Literal["api", "import", "website"] = Field(description="api (a sender with a key), import (a list someone uploaded) or website (a website form delivery). The stored value for a website lead is import; it is shown as website.")
     sender: str | None = Field(description="The key's name, or who imported the list.")
     channel: str | None
     channel_label: str | None

@@ -277,3 +277,15 @@ async def test_the_arrival_alert_says_the_lead_is_waiting_for_qualification(db_s
     monkeypatch.setattr(side, "_post", fake_post)
     assert await website.arrival_alert(db_session, lead, cfg, datetime.now(UTC)) == "posted"
     assert posted[0][0] == "marketing_leads" and "waiting for qualification" in posted[0][1] and "Ada" in posted[0][1] and "Acme" in posted[0][1]
+
+
+async def test_a_website_form_lead_reads_as_a_website_form_not_an_imported_list(api, db_session):
+    website._rate.clear()
+    admin = await _setup(api, db_session)
+    await _send(api, "demo", {"email": "ada@livetree.example", "name": "Ada Lovelace", "company": "Livetree"}, submission="w1")
+    lead = (await db_session.scalars(select(Lead))).one()
+    assert lead.source == "import"  # stored as before, so the qualifier and everything else that reads it is unchanged
+    shown = (await api.get("/api/v2/intake/leads?status=all", headers=bearer(admin))).json()["items"][0]
+    assert shown["source"] == "website" and shown["form"] == "Request a demo"
+    history = (await db_session.scalars(select(LeadActivityRecord.summary).where(LeadActivityRecord.lead_id == lead.id, LeadActivityRecord.kind == "arrived"))).first()
+    assert "the form Request a demo" in history and "the list" not in history

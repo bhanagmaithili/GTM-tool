@@ -22,6 +22,6 @@ export function setsAccountOwner(path: ReturnType<typeof acceptPath>, isAdmin: b
 export function leadOrigin(lead: InboundLead): string[] {
   const channel = lead.channel_label ?? "";
   const form = lead.form && !channel.toLowerCase().endsWith(lead.form.toLowerCase()) ? lead.form : null;
-  const sender = lead.source === "import" ? (lead.sender ? `Imported by ${lead.sender}` : "Imported list") : (lead.sender ?? "API");
+  const sender = lead.source === "website" ? "Website form" : lead.source === "import" ? (lead.sender ? `Imported by ${lead.sender}` : "Imported list") : (lead.sender ?? "API");
   return [channel, form, sender].filter((part): part is string => Boolean(part));
 }
