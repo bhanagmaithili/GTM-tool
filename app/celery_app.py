@@ -43,6 +43,7 @@ celery_app = Celery(
         "app.tasks.marketing_backlog",
         "app.tasks.review_asks",
         "app.tasks.expansion_sync",
+        "app.tasks.permission_tasks",
         "app.tasks.event_task_sweep",
         "app.tasks.event_readiness",
         "app.tasks.event_post_review",
@@ -368,6 +369,11 @@ celery_app.conf.update(
         "check-expansion": {
             "task": "app.tasks.expansion_sync.check_expansion",
             "schedule": crontab(hour=6, minute=0),
+        },
+        # Marketing permission tasks (D37-3): 'Record permission' for each new customer's owner, a quarterly review for the keeper (off until an admin turns the switch on). Daily, 06:20 UTC.
+        "raise-permission-tasks": {
+            "task": "app.tasks.permission_tasks.raise_permission_tasks",
+            "schedule": crontab(hour=6, minute=20),
         },
         # Event tasks: hourly at :07, one open task per owned and dated item. Skipped (the first query ends it) while the Event tasks switch is OFF.
         "sweep-event-tasks": {

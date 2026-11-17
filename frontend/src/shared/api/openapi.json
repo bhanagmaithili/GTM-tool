@@ -18193,6 +18193,36 @@
             "title": "Kind",
             "type": "string"
           },
+          "naming": {
+            "anyOf": [
+              {
+                "enum": [
+                  "named",
+                  "anonymised",
+                  "mixed",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Marketing workspace only, left out of the answer otherwise: read from the customer's Approved facts (never stored here), whether it may be named.",
+            "title": "Naming"
+          },
+          "naming_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Marketing workspace only: the name that stands in for the customer when it is anonymised, from its Approved facts.",
+            "title": "Naming Name"
+          },
           "notes": {
             "anyOf": [
               {
@@ -18602,6 +18632,36 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "naming": {
+            "anyOf": [
+              {
+                "enum": [
+                  "named",
+                  "anonymised",
+                  "mixed",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Marketing workspace only, left out of the answer otherwise: read from the customer's Approved facts (never stored here), whether it may be named.",
+            "title": "Naming"
+          },
+          "naming_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Marketing workspace only: the name that stands in for the customer when it is anonymised, from its Approved facts.",
+            "title": "Naming Name"
           },
           "notes": {
             "anyOf": [

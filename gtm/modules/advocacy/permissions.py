@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import customers
+from gtm.modules.advocacy import naming
 from gtm.modules.advocacy.models import AdvocacySettingsRecord as Settings
 from gtm.modules.advocacy.models import ClientPermissionEventRecord as Event
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
@@ -103,10 +104,11 @@ def _pending(p: Permission, people: dict) -> PendingChange | None:
 
 async def items(session: AsyncSession, permissions: list[Permission]) -> list[ClientPermission]:
     accounts, people = await _lookups(session, permissions)
+    named = await naming.read(session, {p.account_id for p in permissions}) if workspace.current(session) == workspace.MARKETING else {}
     return [ClientPermission(
         id=p.id, account=AdvocacyCustomerRef(id=p.account_id, name=accounts.get(p.account_id, "An account")), kind=p.kind, status=effective(p), recorded_status=p.status,
         granted_by_name=p.granted_by_name, granted_by_title=p.granted_by_title, scope=p.scope, granted_on=p.granted_on, expires_on=p.expires_on, evidence_url=p.evidence_url,
-        notes=p.notes, created_by=_ref(people.get(p.created_by_id)), created_at=p.created_at, updated_at=p.updated_at, pending=_pending(p, people)) for p in permissions]  # fmt: skip
+        notes=p.notes, created_by=_ref(people.get(p.created_by_id)), created_at=p.created_at, updated_at=p.updated_at, pending=_pending(p, people), naming=named.get(p.account_id, (None, None))[0], naming_name=named.get(p.account_id, (None, None))[1]) for p in permissions]  # fmt: skip
 
 
 async def detail(session: AsyncSession, permission: Permission) -> ClientPermissionDetail:
