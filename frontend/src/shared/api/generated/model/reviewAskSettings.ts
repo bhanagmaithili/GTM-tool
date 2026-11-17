@@ -17,4 +17,6 @@ export interface ReviewAskSettings {
   send_on: boolean;
   /** Whether the Studio slot marketing.advocacy.review_ask is on and has its ID, so Studio can write the wording. */
   slot_ready: boolean;
+  /** The wording a draft starts from (with {name} and {link} where the customer's name and the tracked review link go): read-only, so an admin can see what a draft says before any is made. */
+  standard_wording?: string;
 }

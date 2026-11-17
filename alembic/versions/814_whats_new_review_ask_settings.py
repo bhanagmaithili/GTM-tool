@@ -1,7 +1,7 @@
 """What's new: the review ask switches and review links can be set on the Advocacy asks page (#40 / #6).
 
-Revision ID: 808
-Revises: 807
+Revision ID: 814
+Revises: 813
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number and the parent are placeholders until Build renumbers and chains it.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "808"
-down_revision = "807"
+revision = "814"
+down_revision = "813"
 branch_labels = None
 depends_on = None
 

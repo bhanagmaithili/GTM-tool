@@ -83844,6 +83844,12 @@
             "description": "Whether the Studio slot marketing.advocacy.review_ask is on and has its ID, so Studio can write the wording.",
             "title": "Slot Ready",
             "type": "boolean"
+          },
+          "standard_wording": {
+            "default": "",
+            "description": "The wording a draft starts from (with {name} and {link} where the customer's name and the tracked review link go): read-only, so an admin can see what a draft says before any is made.",
+            "title": "Standard Wording",
+            "type": "string"
           }
         },
         "required": [
