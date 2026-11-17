@@ -26,6 +26,19 @@ export interface BacklogChannel {
   owner_note: string | null;
   can_manage: boolean;
   counters: Counters;
+  /** Added by the Backlog redesign (P1); the page falls back to the counters while the API does not send them. */
+  parked?: boolean;
+  cadence?: string | null;
+  is_mine?: boolean;
+  running?: boolean;
+  to_review?: number;
+  up_next?: number;
+  next_run?: NextRun | null;
+}
+export interface NextRun {
+  sequence_name?: string | null;
+  needs_theme_by?: string | null;
+  takes_item_id?: string | null;
 }
 export interface Evidence {
   source?: string | null;
