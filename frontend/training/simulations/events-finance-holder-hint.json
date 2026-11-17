@@ -1,0 +1,22 @@
+{
+  "id": "events-finance-holder-hint",
+  "title": "Naming the Finance holder",
+  "personas": ["admin"],
+  "feature": "events",
+  "spec_sections": ["events-finance-holder"],
+  "release": "v5.99-evfinhint",
+  "version": "v5.99-evfinhint",
+  "duration_min": 1,
+  "sandbox": "events_v1",
+  "routes": ["/settings"],
+  "summary": "Settings > Events says to name the Finance holder as a person so Finance approvals wait only on them.",
+  "learned": ["Where the Finance holder is named", "What happens when no one is named"],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "In Settings > Events, the Finance approvals row now says to name the Finance holder as a person, not a role. A Finance request then waits only on that person. With no one named, any admin can answer. Nothing changes until you name someone.",
+      "action": "next"
+    }
+  ]
+}
