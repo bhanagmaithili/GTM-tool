@@ -69,6 +69,9 @@ class Fake:
                 {"sessionCampaignName": "Q4 Launch", "sessions": 50.0, "keyEvents": 5.0},
                 {"sessionCampaignName": "(not set)", "sessions": 900.0, "keyEvents": 1.0},
             ]
+        if dimensions == ["sessionSource"]:  # A7-2: Reddit referral sessions
+            assert dimension_filter["filter"]["stringFilter"]["value"] == "reddit"
+            return [{"sessionSource": "reddit.com", "sessions": 30.0}, {"sessionSource": "out.reddit.com", "sessions": 12.0}]
         if dimensions == ["eventName"]:
             values = dimension_filter["filter"]["inListFilter"]["values"]
             assert {"book_a_demo", "generate_lead", "roi_calculator_submit"} <= set(values)
@@ -145,12 +148,13 @@ async def test_week_lands_on_the_asset_and_the_site_and_a_rerun_changes_nothing(
         site["ga4_event_book_a_demo"][0] == 3 and site["ga4_event_generate_lead"][0] == 5
     )  # the named events are counted whether or not GA4 marks them
     assert site["ga4_event_roi_calculator_submit"][0] == 0  # a name with no event that week reads 0, not no value
+    assert site["reddit_referral_sessions"][0] == 42  # A7-2: Reddit referral sessions
     assert rows[("ga4", "page_views")] == 55  # C28-3: views of the asset's own page, "/big-book/" matched the asset
     again = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
     assert again.page_rows_written == first.page_rows_written and await _rows(db_session) == rows
     assert (
-        await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 15
-    )  # 7 totals + 3 return-visit numbers + 2 for the campaign + 3 named events; replaced in place, not added
+        await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 16
+    )  # 7 totals + 3 return-visit numbers + 2 for the campaign + 3 named events + 1 Reddit sessions; replaced in place, not added
 
 
 async def test_the_calculator_event_the_indexing_check_and_a_refused_inspection(api, db_session):

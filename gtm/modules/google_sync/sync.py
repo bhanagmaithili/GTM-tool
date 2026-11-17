@@ -114,6 +114,13 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:50]
 
 
+async def _reddit_sessions(client: ReportingClient, prop: str, start: date, end: date) -> float:
+    """A7-2 / CF-3: sessions whose source is Reddit (reddit, www.reddit.com, out.reddit.com ...) in the week. A site number, 0 when none."""
+    flt = {"filter": {"fieldName": "sessionSource", "stringFilter": {"matchType": "CONTAINS", "value": "reddit", "caseSensitive": False}}}
+    rows = await client.ga4_report(prop, start, end, dimensions=["sessionSource"], metrics=["sessions"], dimension_filter=flt)
+    return sum(float(r.get("sessions") or 0) for r in rows)
+
+
 async def _ga4_extras(
     client: ReportingClient, prop: str, start: date, end: date, calculator_event: str | None
 ) -> dict[str, float]:
@@ -158,6 +165,7 @@ async def _ga4_extras(
         out[f"ga4_event_{_slug(name)}"] = counts.get(name, 0.0)
     if calculator_event:
         out["ga4_calculator_completions"] = counts.get(calculator_event, 0.0)
+    out["reddit_referral_sessions"] = await _reddit_sessions(client, prop, start, end)  # the key community_watch.metrics reads
     return out
 
 
