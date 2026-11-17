@@ -7676,6 +7676,30 @@
         "title": "Approved",
         "type": "object"
       },
+      "AskAudit": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewAskAuditRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "counts"
+        ],
+        "title": "AskAudit",
+        "type": "object"
+      },
       "AskEligibility": {
         "description": "Whether this customer may be asked today, and if not, why and from when.",
         "properties": {
@@ -13416,6 +13440,37 @@
         "title": "CallEntry",
         "type": "object"
       },
+      "CallGivenBody": {
+        "properties": {
+          "meeting_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Id"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the call happened; today if left out, never in the future.",
+            "title": "On"
+          }
+        },
+        "title": "CallGivenBody",
+        "type": "object"
+      },
       "CallLastTime": {
         "properties": {
           "changed": {
@@ -16775,6 +16830,20 @@
           "run_id"
         ],
         "title": "ChecklistTailorStarted",
+        "type": "object"
+      },
+      "ChooseBody": {
+        "properties": {
+          "pool_id": {
+            "format": "uuid",
+            "title": "Pool Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pool_id"
+        ],
+        "title": "ChooseBody",
         "type": "object"
       },
       "CitedApproach": {
@@ -27381,6 +27450,24 @@
         "title": "DebriefView",
         "type": "object"
       },
+      "DecisionBody": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "DecisionBody",
+        "type": "object"
+      },
       "DecisionView": {
         "properties": {
           "decided_at": {
@@ -36181,10 +36268,11 @@
             "title": "Play Id"
           },
           "source": {
-            "description": "'closed_won' when a Closed Won deal raised it.",
+            "description": "'closed_won' when a Closed Won deal raised it; 'roster' when the client roster loaded it.",
             "enum": [
               "manual",
-              "closed_won"
+              "closed_won",
+              "roster"
             ],
             "title": "Source",
             "type": "string"
@@ -36342,6 +36430,19 @@
             "title": "Created At",
             "type": "string"
           },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The expansion deal accepting made, for the account's owner.",
+            "title": "Deal Id"
+          },
           "decided_by": {
             "anyOf": [
               {
@@ -36374,6 +36475,19 @@
               }
             ],
             "title": "Decision Note"
+          },
+          "draft_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The draft email waiting on the owner's Review & send. Never sent by itself.",
+            "title": "Draft Id"
           },
           "id": {
             "format": "uuid",
@@ -36407,6 +36521,12 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "trigger": {
+            "default": "go_live",
+            "description": "What raised the card: the go-live, or a later moment the daily check found.",
+            "title": "Trigger",
+            "type": "string"
           }
         },
         "required": [
@@ -36433,6 +36553,19 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The expansion deal accepting made, for the account's owner.",
+            "title": "Deal Id"
           },
           "decided_by": {
             "anyOf": [
@@ -36466,6 +36599,19 @@
               }
             ],
             "title": "Decision Note"
+          },
+          "draft_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The draft email waiting on the owner's Review & send. Never sent by itself.",
+            "title": "Draft Id"
           },
           "events": {
             "items": {
@@ -36505,6 +36651,12 @@
           },
           "title": {
             "title": "Title",
+            "type": "string"
+          },
+          "trigger": {
+            "default": "go_live",
+            "description": "What raised the card: the go-live, or a later moment the daily check found.",
+            "title": "Trigger",
             "type": "string"
           }
         },
@@ -36578,6 +36730,12 @@
             "description": "Whether the daily sweep looks for new Closed Won customers by itself (off until an admin turns it on).",
             "title": "Auto Sync",
             "type": "boolean"
+          },
+          "daily_check": {
+            "default": false,
+            "description": "Whether the daily check raises a play card for an anniversary or a coming renewal by itself (off until an admin turns it on).",
+            "title": "Daily Check",
+            "type": "boolean"
           }
         },
         "required": [
@@ -36598,6 +36756,17 @@
               }
             ],
             "title": "Auto Sync"
+          },
+          "daily_check": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Check"
           }
         },
         "title": "ExpansionSettingsChange",
@@ -72998,6 +73167,359 @@
         "title": "PodTotals",
         "type": "object"
       },
+      "PoolChange": {
+        "properties": {
+          "contact_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "contact_title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Title"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in_pool",
+                  "paused",
+                  "retired"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "use_cases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Cases"
+          }
+        },
+        "title": "PoolChange",
+        "type": "object"
+      },
+      "PoolCreate": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "contact_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "contact_title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Title"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "use_cases": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Use Cases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "title": "PoolCreate",
+        "type": "object"
+      },
+      "PoolEntry": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AdvocacyCustomerRef"
+          },
+          "calls_given": {
+            "title": "Calls Given",
+            "type": "integer"
+          },
+          "contact_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "contact_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Title"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "last_used_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used On"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "status": {
+            "enum": [
+              "in_pool",
+              "paused",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "times_used": {
+            "title": "Times Used",
+            "type": "integer"
+          },
+          "usable": {
+            "description": "In the pool, with a granted, unexpired 'reference' permission on record. Only usable entries are offered for a request.",
+            "title": "Usable",
+            "type": "boolean"
+          },
+          "use_cases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Use Cases",
+            "type": "array"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it can't be used today, in plain words; null when it can.",
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "id",
+          "account",
+          "status",
+          "contact_name",
+          "contact_title",
+          "contact_email",
+          "industry",
+          "region",
+          "use_cases",
+          "notes",
+          "times_used",
+          "calls_given",
+          "last_used_on",
+          "usable",
+          "why_not"
+        ],
+        "title": "PoolEntry",
+        "type": "object"
+      },
       "PostedPiece": {
         "properties": {
           "id": {
@@ -80088,6 +80610,490 @@
         "title": "Ref",
         "type": "object"
       },
+      "ReferenceCandidate": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AdvocacyCustomerRef"
+          },
+          "last_used_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used On"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who would approve: the reference customer's account owner."
+          },
+          "pool_id": {
+            "format": "uuid",
+            "title": "Pool Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "times_used": {
+            "title": "Times Used",
+            "type": "integer"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pool_id",
+          "account",
+          "score",
+          "why",
+          "owner",
+          "times_used",
+          "last_used_on"
+        ],
+        "title": "ReferenceCandidate",
+        "type": "object"
+      },
+      "ReferenceRequest": {
+        "properties": {
+          "agent_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the agent (or the fallback) did, in plain words.",
+            "title": "Agent Message"
+          },
+          "call_given_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Given On"
+          },
+          "can_choose": {
+            "description": "You may pick one of the candidates: you made the request, or you're an admin, and it is waiting for a choice.",
+            "title": "Can Choose",
+            "type": "boolean"
+          },
+          "can_decide": {
+            "description": "You are the reference customer's account owner (or an admin) and it waits for your answer.",
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "can_mark_call": {
+            "title": "Can Mark Call",
+            "type": "boolean"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "chosen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "for_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdvocacyCustomerRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "need": {
+            "title": "Need",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "asking_agent",
+              "proposed",
+              "waiting_owner",
+              "approved",
+              "declined",
+              "call_given",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "use_case": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Case"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "need",
+          "industry",
+          "region",
+          "use_case",
+          "for_account",
+          "requested_by",
+          "agent_message",
+          "candidates",
+          "chosen",
+          "owner",
+          "decision_note",
+          "decided_at",
+          "call_given_on",
+          "can_choose",
+          "can_decide",
+          "can_mark_call",
+          "created_at"
+        ],
+        "title": "ReferenceRequest",
+        "type": "object"
+      },
+      "ReferenceRequestDetail": {
+        "properties": {
+          "agent_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the agent (or the fallback) did, in plain words.",
+            "title": "Agent Message"
+          },
+          "call_given_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Given On"
+          },
+          "can_choose": {
+            "description": "You may pick one of the candidates: you made the request, or you're an admin, and it is waiting for a choice.",
+            "title": "Can Choose",
+            "type": "boolean"
+          },
+          "can_decide": {
+            "description": "You are the reference customer's account owner (or an admin) and it waits for your answer.",
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "can_mark_call": {
+            "title": "Can Mark Call",
+            "type": "boolean"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "chosen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "for_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdvocacyCustomerRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "log": {
+            "items": {
+              "$ref": "#/components/schemas/UseLine"
+            },
+            "title": "Log",
+            "type": "array"
+          },
+          "need": {
+            "title": "Need",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "asking_agent",
+              "proposed",
+              "waiting_owner",
+              "approved",
+              "declined",
+              "call_given",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "use_case": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Case"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "need",
+          "industry",
+          "region",
+          "use_case",
+          "for_account",
+          "requested_by",
+          "agent_message",
+          "candidates",
+          "chosen",
+          "owner",
+          "decision_note",
+          "decided_at",
+          "call_given_on",
+          "can_choose",
+          "can_decide",
+          "can_mark_call",
+          "created_at",
+          "log"
+        ],
+        "title": "ReferenceRequestDetail",
+        "type": "object"
+      },
+      "ReferenceTally": {
+        "properties": {
+          "calls_given": {
+            "title": "Calls Given",
+            "type": "integer"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "integer"
+          },
+          "requests_open": {
+            "title": "Requests Open",
+            "type": "integer"
+          },
+          "usable": {
+            "title": "Usable",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pool",
+          "usable",
+          "requests_open",
+          "calls_given"
+        ],
+        "title": "ReferenceTally",
+        "type": "object"
+      },
       "RegenerateDraft": {
         "properties": {
           "instruction": {
@@ -81730,6 +82736,71 @@
         "title": "ReportWaitingItem",
         "type": "object"
       },
+      "RequestCreate": {
+        "properties": {
+          "for_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prospect account the reference is for, when there is one.",
+            "title": "For Account Id"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "need": {
+            "description": "What the prospect needs a reference to speak to.",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Need",
+            "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "use_case": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Case"
+          }
+        },
+        "required": [
+          "need"
+        ],
+        "title": "RequestCreate",
+        "type": "object"
+      },
       "ResearchRun": {
         "properties": {
           "cost_usd": {
@@ -82370,6 +83441,325 @@
           "notes"
         ],
         "title": "Review",
+        "type": "object"
+      },
+      "ReviewAskAuditRow": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AdvocacyCustomerRef"
+          },
+          "ask_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Id"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "issue": {
+            "enum": [
+              "no_outcome",
+              "agreed_not_done",
+              "cooldown_broken",
+              "approved_not_sent"
+            ],
+            "title": "Issue",
+            "type": "string"
+          },
+          "piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Id"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "required": [
+          "issue",
+          "account",
+          "since",
+          "days",
+          "detail"
+        ],
+        "title": "ReviewAskAuditRow",
+        "type": "object"
+      },
+      "ReviewAskCandidate": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AdvocacyCustomerRef"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PersonRef",
+            "description": "The account owner, who approves the ask and sends it."
+          },
+          "why": {
+            "description": "Why this customer may be asked now, in plain words.",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "owner",
+          "why"
+        ],
+        "title": "ReviewAskCandidate",
+        "type": "object"
+      },
+      "ReviewAskDraft": {
+        "properties": {
+          "link": {
+            "description": "The tracked review link in the draft.",
+            "title": "Link",
+            "type": "string"
+          },
+          "piece_id": {
+            "format": "uuid",
+            "title": "Piece Id",
+            "type": "string"
+          },
+          "queued_in_studio": {
+            "description": "True when the Studio slot is on and the wording is being written there; false when the draft is the standard wording.",
+            "title": "Queued In Studio",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "piece_id",
+          "title",
+          "link",
+          "queued_in_studio"
+        ],
+        "title": "ReviewAskDraft",
+        "type": "object"
+      },
+      "ReviewAskDraftIn": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "site": {
+            "default": "g2",
+            "enum": [
+              "g2",
+              "capterra",
+              "gartner"
+            ],
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "title": "ReviewAskDraftIn",
+        "type": "object"
+      },
+      "ReviewAskSendIn": {
+        "properties": {
+          "contact_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "subject": {
+            "default": "A quick favour: a review of Beacon",
+            "maxLength": 300,
+            "title": "Subject",
+            "type": "string"
+          },
+          "to_email": {
+            "description": "The customer contact's address.",
+            "maxLength": 320,
+            "title": "To Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to_email"
+        ],
+        "title": "ReviewAskSendIn",
+        "type": "object"
+      },
+      "ReviewAskSent": {
+        "properties": {
+          "ask_id": {
+            "format": "uuid",
+            "title": "Ask Id",
+            "type": "string"
+          },
+          "from_email": {
+            "title": "From Email",
+            "type": "string"
+          },
+          "next_ask_allowed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Ask Allowed On"
+          }
+        },
+        "required": [
+          "ask_id",
+          "from_email",
+          "next_ask_allowed_on"
+        ],
+        "title": "ReviewAskSent",
+        "type": "object"
+      },
+      "ReviewAskSettings": {
+        "properties": {
+          "agent_on": {
+            "default": false,
+            "description": "Whether a draft also queues a Studio run to write the wording (tags only, never a customer name). OFF by default, and the slot must be on too.",
+            "title": "Agent On",
+            "type": "boolean"
+          },
+          "links": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The page on each review site where a customer leaves a review ('g2', 'capterra', 'gartner'). The tracked link adds the source to it.",
+            "title": "Links",
+            "type": "object"
+          },
+          "monthly_on": {
+            "description": "The monthly check that drafts a Review ask for each eligible customer. OFF until an admin turns it on.",
+            "title": "Monthly On",
+            "type": "boolean"
+          },
+          "send_on": {
+            "description": "Whether an approved Review ask may be sent from the account owner's Gmail. OFF until Rakesh approves: nothing leaves the CRM while it is off.",
+            "title": "Send On",
+            "type": "boolean"
+          },
+          "slot_ready": {
+            "description": "Whether the Studio slot marketing.advocacy.review_ask is on and has its ID, so Studio can write the wording.",
+            "title": "Slot Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "monthly_on",
+          "send_on",
+          "links",
+          "slot_ready"
+        ],
+        "title": "ReviewAskSettings",
+        "type": "object"
+      },
+      "ReviewAskSettingsChange": {
+        "properties": {
+          "agent_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent On"
+          },
+          "links": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "g2",
+                    "capterra",
+                    "gartner"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only the sites you send; an empty value clears one.",
+            "title": "Links"
+          },
+          "monthly_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly On"
+          },
+          "send_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send On"
+          }
+        },
+        "title": "ReviewAskSettingsChange",
         "type": "object"
       },
       "ReviewCell": {
@@ -99393,6 +100783,48 @@
         "title": "UseCheckRequest",
         "type": "object"
       },
+      "UseLine": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "by",
+          "body",
+          "created_at"
+        ],
+        "title": "UseLine",
+        "type": "object"
+      },
       "UserRow": {
         "properties": {
           "completed": {
@@ -106921,6 +108353,809 @@
           }
         },
         "summary": "Record Ask Outcome",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/reference/pool": {
+      "get": {
+        "operationId": "list_reference_pool",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "in_pool",
+                    "paused",
+                    "retired"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PoolEntry"
+                  },
+                  "title": "Response List Reference Pool",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Reference Pool",
+        "tags": [
+          "advocacy"
+        ]
+      },
+      "post": {
+        "description": "Put a customer in the pool. They are only offered for a request while a granted, unexpired 'reference' permission is on record.",
+        "operationId": "add_to_reference_pool",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PoolCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolEntry"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add To Reference Pool",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/reference/pool/{pool_id}": {
+      "patch": {
+        "operationId": "change_reference_pool_entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PoolChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolEntry"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Reference Pool Entry",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/reference/requests": {
+      "get": {
+        "description": "Requests, newest first. 'waiting_on_me' (the ones waiting for your answer) and 'addressed_to_me' (every one addressed to you, answered or not: the Reference requests page) are the account owner's lists and need no Marketing access: only requests addressed to you.",
+        "operationId": "list_reference_requests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asking_agent",
+                    "proposed",
+                    "waiting_owner",
+                    "approved",
+                    "declined",
+                    "call_given",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "waiting_on_me",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Waiting On Me",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "addressed_to_me",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Addressed To Me",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReferenceRequest"
+                  },
+                  "title": "Response List Reference Requests",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Reference Requests",
+        "tags": [
+          "advocacy"
+        ]
+      },
+      "post": {
+        "description": "Ask for a reference for a prospect. The Advocacy Agent proposes candidates when it is on, otherwise they are ranked here. Nobody is contacted.",
+        "operationId": "request_a_reference",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceRequestDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request A Reference",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/reference/requests/{request_id}": {
+      "get": {
+        "operationId": "get_reference_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceRequestDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Reference Request",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/reference/requests/{request_id}/approve": {
+      "post": {
+        "description": "The reference customer's account owner (or an admin) says yes. The use is logged and counted, and an ask is logged for the cool-down.",
+        "operationId": "approve_a_reference",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceRequestDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve A Reference",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/reference/requests/{request_id}/call-given": {
+      "post": {
+        "description": "Mark by hand that the reference call happened (it is also marked automatically from a synced meeting with the reference contact).",
+        "operationId": "mark_reference_call_given",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallGivenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceRequestDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Reference Call Given",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/reference/requests/{request_id}/cancel": {
+      "post": {
+        "operationId": "cancel_a_reference_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceRequestDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel A Reference Request",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/reference/requests/{request_id}/choose": {
+      "post": {
+        "description": "Pick one candidate. It goes to that customer's account owner for approval (they get a bell); 409 if the customer isn't usable or was asked inside the cool-down.",
+        "operationId": "choose_a_reference",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceRequestDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose A Reference",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/reference/requests/{request_id}/decline": {
+      "post": {
+        "operationId": "decline_a_reference",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceRequestDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decline A Reference",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/reference/tally": {
+      "get": {
+        "description": "Customers in the pool, how many are usable today, requests still open, and calls given: what the program's tiles read.",
+        "operationId": "get_reference_tally",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceTally"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Reference Tally",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/review-asks/audit": {
+      "get": {
+        "description": "Asks nobody closed, agreed asks never finished, asks inside another's cool-down, approved asks never sent.",
+        "operationId": "get_review_ask_audit",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskAudit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Review Ask Audit",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/review-asks/candidates": {
+      "get": {
+        "description": "Customers who may be asked for a review today: a permission on record, outside the cool-down, with an account owner.",
+        "operationId": "list_review_ask_candidates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewAskCandidate"
+                  },
+                  "title": "Response List Review Ask Candidates",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Review Ask Candidates",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/review-asks/draft": {
+      "post": {
+        "description": "Draft one Review ask in Review and send for the account owner. Nothing is sent.",
+        "operationId": "draft_review_ask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewAskDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewAskDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft Review Ask",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/review-asks/settings": {
+      "get": {
+        "description": "The monthly check and the sending switch (both OFF until turned on), and the review link for each site.",
+        "operationId": "get_review_ask_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewAskSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Review Ask Settings",
+        "tags": [
+          "advocacy"
+        ]
+      },
+      "put": {
+        "description": "Admins only. Turn the monthly check on, turn sending on (after Rakesh approves), and set the review links.",
+        "operationId": "put_review_ask_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewAskSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewAskSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Review Ask Settings",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/advocacy/review-asks/{piece_id}/send": {
+      "post": {
+        "description": "The account owner sends an approved ask from their own Gmail. Refused while sending is off.",
+        "operationId": "send_review_ask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewAskSendIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewAskSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Review Ask",
         "tags": [
           "advocacy"
         ]
@@ -126474,7 +128709,7 @@
     },
     "/api/v2/expansion/plays/{play_id}/accept": {
       "post": {
-        "description": "Accept a play card: it is final and closes its task. It creates no deal; handing it to the account owner is a Sales-side step that is not built yet.",
+        "description": "Accept a play card: it is final and closes its task. It hands the customer to its AE: an expansion deal, and a draft email on their Review & send. Nothing is sent.",
         "operationId": "accept_expansion_play",
         "parameters": [
           {
@@ -126601,7 +128836,7 @@
         ]
       },
       "put": {
-        "description": "An admin turns the daily Closed Won sweep on or off (off until turned on).",
+        "description": "An admin turns the daily Closed Won sweep, and the daily check for anniversaries and coming renewals, on or off (both off until turned on).",
         "operationId": "change_expansion_settings",
         "requestBody": {
           "content": {

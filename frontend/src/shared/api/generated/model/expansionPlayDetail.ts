@@ -5,9 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { ExpansionCustomer } from './expansionCustomer';
+import type { ExpansionPlayDetailDealId } from './expansionPlayDetailDealId';
 import type { ExpansionPlayDetailDecidedBy } from './expansionPlayDetailDecidedBy';
 import type { ExpansionPlayDetailDecidedOn } from './expansionPlayDetailDecidedOn';
 import type { ExpansionPlayDetailDecisionNote } from './expansionPlayDetailDecisionNote';
+import type { ExpansionPlayDetailDraftId } from './expansionPlayDetailDraftId';
 import type { ExpansionPlayEvent } from './expansionPlayEvent';
 import type { ExpansionMilestone } from './expansionMilestone';
 import type { ExpansionPlayDetailStatus } from './expansionPlayDetailStatus';
@@ -16,13 +18,19 @@ import type { ExpansionPlayDetailTaskId } from './expansionPlayDetailTaskId';
 export interface ExpansionPlayDetail {
   account: ExpansionCustomer;
   created_at: string;
+  /** The expansion deal accepting made, for the account's owner. */
+  deal_id?: ExpansionPlayDetailDealId;
   decided_by: ExpansionPlayDetailDecidedBy;
   decided_on: ExpansionPlayDetailDecidedOn;
   decision_note: ExpansionPlayDetailDecisionNote;
+  /** The draft email waiting on the owner's Review & send. Never sent by itself. */
+  draft_id?: ExpansionPlayDetailDraftId;
   events: ExpansionPlayEvent[];
   id: string;
   milestone: ExpansionMilestone;
   status: ExpansionPlayDetailStatus;
   task_id: ExpansionPlayDetailTaskId;
   title: string;
+  /** What raised the card: the go-live, or a later moment the daily check found. */
+  trigger?: string;
 }

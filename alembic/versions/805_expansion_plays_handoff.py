@@ -1,7 +1,7 @@
 """Expansion plays (D42): what accepting a play made, what raised it, and the daily check's switch.
 
-Revision ID: 804
-Revises: 803
+Revision ID: 805
+Revises: 804
 Create Date: 2026-11-17
 
 Adds columns only (all nullable or defaulted) and swaps the one-play-per-milestone index for one-play-per-milestone-and-trigger, so a later
@@ -11,8 +11,8 @@ placeholder until Build renumbers it onto its train.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "804"
-down_revision = "803"
+revision = "805"
+down_revision = "804"
 branch_labels = None
 depends_on = None
 
