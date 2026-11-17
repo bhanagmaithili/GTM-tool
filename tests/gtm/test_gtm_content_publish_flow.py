@@ -282,6 +282,7 @@ async def _staged(api, db_session, monkeypatch):
 
 
 async def test_the_deploy_task_goes_to_the_named_website_owner_before_the_author(api, db_session, monkeypatch):
+    monkeypatch.setattr(one_row, "ONE_ROW", False)  # this test is about the old task (one-line revert)
     from gtm.modules.content import chains
     from gtm.modules.sourcing.settings import load as load_settings
 
@@ -295,6 +296,7 @@ async def test_the_deploy_task_goes_to_the_named_website_owner_before_the_author
 
 
 async def test_the_deploy_task_closes_itself_when_the_piece_turns_live_and_only_then(api, db_session, monkeypatch):
+    monkeypatch.setattr(one_row, "ONE_ROW", False)
     _, _, row = await _staged(api, db_session, monkeypatch)
     like = tasks.c.system_key.like(f"content_staged:{row.id}:%")
     assert (await db_session.execute(select(tasks.c.status).where(like))).scalar_one() == "open"

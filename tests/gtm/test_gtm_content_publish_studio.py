@@ -9,7 +9,7 @@ from datetime import datetime
 
 from sqlalchemy import select, text
 
-from gtm.modules.content import publish, publish_audit, publish_flow, publish_follow, publish_studio
+from gtm.modules.content import one_row, publish, publish_audit, publish_flow, publish_follow, publish_studio
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.notifications import service as notifications
 from gtm.modules.sourcing import results
@@ -210,6 +210,7 @@ async def test_the_audit_wrapper_passes_any_moment_and_the_blockers_wrapper_is_i
 
 
 async def test_a_staged_page_with_an_open_serious_finding_shows_blocked_and_the_deploy_task_says_why(api, db_session, monkeypatch):
+    monkeypatch.setattr(one_row, "ONE_ROW", False)
     pid, _, mine, row = await _sent(api, db_session, monkeypatch)
     (run,) = await _runs(db_session)
     answers = [publish_audit.PublishGate("blocked", "1 serious finding(s) open.", ["A claim on the page has no source"])]

@@ -1,6 +1,7 @@
 """GET /marketing/my-day (X-11): the gate, the Team tab for leaders only, counts equal the list, tabs and tag chips; Sales' queue is untouched."""
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import timedelta
 
@@ -21,12 +22,12 @@ async def _person(session, role, name=None):
     return user, {**bearer(token_for(user, role)), **MARKETING}
 
 
-async def _task(session, owner, title, due, status="open", source="manual", entity="marketing", completed=None):
+async def _task(session, owner, title, due, status="open", source="manual", entity="marketing", completed=None, payload=None):
     tid = uuid.uuid4()
     now = utc_now_naive()
     await session.execute(text(
         "INSERT INTO tasks (id, entity_type, entity_id, task_type, title, status, priority, source, due_at, completed_at, assigned_to_id, created_by_id, action_payload, created_at, updated_at, workspace) "
-        "VALUES (:id, :e, :id, 'manual', :t, :s, 'medium', :src, :due, :c, :o, :o, '{}'::jsonb, :n, :n, 'marketing')"), {"id": tid, "e": entity, "t": title, "s": status, "src": source, "due": due, "c": completed, "o": owner, "n": now})
+        "VALUES (:id, :e, :id, 'manual', :t, :s, 'medium', :src, :due, :c, :o, :o, CAST(:p AS jsonb), :n, :n, 'marketing')"), {"p": json.dumps(payload or {}), "id": tid, "e": entity, "t": title, "s": status, "src": source, "due": due, "c": completed, "o": owner, "n": now})
     return str(tid)
 
 
@@ -34,7 +35,7 @@ async def test_lists_groups_counts_and_tags_and_the_count_equals_the_list(api, d
     me, headers = await _person(db_session, "marketing")
     now = local_day("UTC").now
     late = await _task(db_session, me, "Late", now - timedelta(days=3))
-    await _task(db_session, me, "Audit thing", now + timedelta(hours=1), source="audit_finding")
+    await _task(db_session, me, "Audit thing", now + timedelta(hours=1), source="audit_finding", payload={"finding_id": str(uuid.uuid4())})
     await _task(db_session, me, "Far away", now + timedelta(days=30))
     await _task(db_session, me, "Undated", None)
     body = (await api.get(f"{URL}?tz=UTC", headers=headers)).json()

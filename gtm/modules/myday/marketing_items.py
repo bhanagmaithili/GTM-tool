@@ -89,9 +89,9 @@ async def _pieces(session: AsyncSession, user_id: uuid.UUID, owner: WebsiteOwner
     if state is None:
         return waiting, []
     held = await owner(session)
-    staged = list((await session.scalars(select(Piece).where(state.in_(STAGED_STATES)).order_by(Piece.updated_at))))
-    staged = [p for p in staged if (held or p.author_id) == user_id]
-    gone = {p.id for p in staged}
+    all_staged = list((await session.scalars(select(Piece).where(state.in_(STAGED_STATES)).order_by(Piece.updated_at))))
+    staged = [p for p in all_staged if (held or p.author_id) == user_id]
+    gone = {p.id for p in all_staged}  # a staged page is the website owner's row, never the author's or approver's review row
     return [p for p in waiting if p.id not in gone], staged
 
 
