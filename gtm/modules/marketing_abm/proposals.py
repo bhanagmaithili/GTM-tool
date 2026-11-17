@@ -19,7 +19,7 @@ from gtm.modules.marketing_abm.proposal_models import ProposalRowRecord
 from urllib.parse import urlparse
 
 from gtm.platform.auth import Actor
-from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
+from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
 
 KEY = "tier1_propose"

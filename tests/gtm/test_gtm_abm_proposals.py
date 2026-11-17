@@ -4,20 +4,25 @@ from __future__ import annotations
 
 import json
 
-import pytest
 from sqlalchemy import text
 
 from gtm.integrations.studio import AgentAccess
 from gtm.modules.marketing_abm import proposals, service
 from gtm.modules.marketing_plan import audits_callback, audits_run
+from tests.gtm.test_gtm_marketing_control import MARKETING
 from tests.gtm.factories import bearer, make_account, make_user, token_for
 
 URL = "/api/v2/marketing/abm"
+
+
 TOKEN = {"Authorization": "Bearer service-1"}
 
 
 async def _who(db_session, role):
     user = await make_user(db_session, role=role)
+    if role == "ceo":  # the Control panel needs the Marketing workspace, as in test_gtm_marketing_control._person
+        await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'marketing_workspace', true)"), {"id": user})
+        await db_session.commit()
     return token_for(user, role)
 
 
@@ -35,7 +40,7 @@ async def test_suggestions_are_kept_once_change_no_tier_and_a_declined_one_stays
     admin = await _who(db_session, "ceo")  # the CEO approves by role
     new = await make_account(db_session, name="Nova Corp", domain="novacorp.com")
     old = await make_account(db_session, name="Old Co", domain="oldco.com", abm_tier="tier_1")
-    await api.post("/api/v2/marketing/control/audits/load", headers=bearer(admin))
+    await api.post("/api/v2/marketing/control/audits/load", headers={**bearer(admin), **MARKETING})
     run = await _run(db_session, None)
     rows = {"proposals": [
         {"account": "Nova Corp", "domain": "novacorp.com", "action": "replace", "replaces": "Old Co", "reason": "Two meetings this month"},
@@ -60,12 +65,12 @@ async def test_suggestions_are_kept_once_change_no_tier_and_a_declined_one_stays
 
 async def test_approving_a_replacement_moves_the_tier_with_the_reason_logged_and_only_the_right_people_decide(api, db_session, monkeypatch):
     ceo, admin, mkt = await _who(db_session, "ceo"), await _who(db_session, "admin"), await _who(db_session, "marketing")
-    john = await make_user(db_session, role="sales_head")  # no particular role: approval is the permission, granted by name
-    head = token_for(john, "sales_head")
+    john = await make_user(db_session, role="ae")  # no particular role (not even an admin one): approval is the permission, granted by name
+    head = token_for(john, "ae")
     new = await make_account(db_session, name="Nova Corp", domain="novacorp.com")
     old = await make_account(db_session, name="Old Co", domain="oldco.com")
     await api.put(f"{URL}/{old}/tier", json={"tier": "tier_1", "reason": "On the forty"}, headers=bearer(ceo))
-    await api.post("/api/v2/marketing/control/audits/load", headers=bearer(admin))
+    await api.post("/api/v2/marketing/control/audits/load", headers={**bearer(admin), **MARKETING})
     run = await _run(db_session, None)
     await proposals.take_in(db_session, run, {"proposals": [{"account": "Nova Corp", "domain": "novacorp.com", "action": "replace", "replaces": "Old Co", "reason": "Two meetings"}]})
     await db_session.commit()
@@ -89,7 +94,7 @@ async def test_approving_a_replacement_moves_the_tier_with_the_reason_logged_and
 async def test_the_ceo_approves_by_role_while_the_list_is_short(api, db_session):
     ceo, mkt = await _who(db_session, "ceo"), await _who(db_session, "marketing")
     account = await make_account(db_session, name="Nova Corp", domain="novacorp.com")
-    await api.post("/api/v2/marketing/control/audits/load", headers=bearer(ceo))
+    await api.post("/api/v2/marketing/control/audits/load", headers={**bearer(ceo), **MARKETING})
     run = await _run(db_session, None)
     await proposals.take_in(db_session, run, {"proposals": [{"account": "Nova Corp", "domain": "novacorp.com", "action": "add", "reason": "Two meetings"}]})
     await db_session.commit()
@@ -100,9 +105,9 @@ async def test_the_ceo_approves_by_role_while_the_list_is_short(api, db_session)
 
 
 async def test_the_studio_answer_reaches_the_suggestions_through_the_audit_callback(api, db_session, monkeypatch):
-    admin = await _who(db_session, "admin")
+    admin = await _who(db_session, "ceo")
     await make_account(db_session, name="Nova Corp", domain="novacorp.com")
-    await api.post("/api/v2/marketing/control/audits/load", headers=bearer(admin))
+    await api.post("/api/v2/marketing/control/audits/load", headers={**bearer(admin), **MARKETING})
 
     class Studio:
         async def run_agent(self, access, *, agent_id, query, metadata):
@@ -119,12 +124,15 @@ async def test_the_studio_answer_reaches_the_suggestions_through_the_audit_callb
     monkeypatch.setattr(audits_run, "studio_client", lambda: studio)
     monkeypatch.setattr(audits_run.connection, "agent_access", access)
     monkeypatch.setattr(audits_callback.connection, "token_ok", token_ok)
-    await api.put("/api/v2/marketing/control/audits/switch", json={"enabled": True}, headers=bearer(admin))
+    await audits_run.set_enabled(db_session, True)
+    await db_session.commit()
     base = "/api/v2/marketing/control/audits"
     assert (await api.post(f"{URL}/proposals/run", headers=bearer(admin))).status_code == 422  # no agent id yet
     assert (await api.get(f"{URL}/proposals", headers=bearer(admin))).json()["can_run"] is False
-    await api.patch(f"{base}/tier1_propose", json={"agent_id": "abc", "enabled": True}, headers=bearer(admin))
-    assert (await api.get(f"{URL}/proposals", headers=bearer(admin))).json()["can_run"] is True
+    await db_session.execute(text("UPDATE mp_audit SET agent_id = 'abc', enabled = true WHERE key = 'tier1_propose'"))
+    await db_session.commit()
+    listed = (await api.get(f"{URL}/proposals", headers=bearer(admin))).json()
+    assert listed["can_run"] is True, listed["why_not"]
     await api.post(f"{URL}/proposals/run", headers=bearer(admin))
     answer = {"requestMetadata": {"metadata": {"crm_run_id": studio.metadata["crm_run_id"]}}, "agent_response": {"result": json.dumps({"proposals": [{"account": "Nova Corp", "domain": "novacorp.com", "action": "add", "reason": "Two meetings"}], "summary": "1"})}}
     assert (await api.post(f"{base}/callback", json=answer, headers=TOKEN)).status_code == 200
@@ -137,7 +145,7 @@ async def test_suggestions_for_excluded_customers_or_unsafe_links_are_dropped_an
     left = await make_account(db_session, name="Left Out Co", domain="leftout.com", abm_excluded_reason="Competitor of a client")
     fine = await make_account(db_session, name="Fine Co", domain="fine.com")
     old = await make_account(db_session, name="Old Co", domain="oldco.com", abm_tier="tier_1")
-    await api.post("/api/v2/marketing/control/audits/load", headers=bearer(ceo))
+    await api.post("/api/v2/marketing/control/audits/load", headers={**bearer(ceo), **MARKETING})
     run = await _run(db_session, None)
     new, skipped = await proposals.take_in(db_session, run, {"proposals": [
         {"account": "Left Out Co", "domain": "leftout.com", "action": "add", "reason": "Fits"},
@@ -163,6 +171,6 @@ async def test_suggestions_for_excluded_customers_or_unsafe_links_are_dropped_an
 
 async def test_only_approvers_or_marketing_admins_start_a_tier_1_run(api, db_session):
     mkt, ceo = await _who(db_session, "marketing"), await _who(db_session, "ceo")
-    await api.post("/api/v2/marketing/control/audits/load", headers=bearer(ceo))
+    await api.post("/api/v2/marketing/control/audits/load", headers={**bearer(ceo), **MARKETING})
     assert (await api.post(f"{URL}/proposals/run", headers=bearer(mkt))).status_code == 403
     assert (await api.post(f"{URL}/proposals/run", headers=bearer(ceo))).status_code != 403

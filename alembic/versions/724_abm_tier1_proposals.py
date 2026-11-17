@@ -6,7 +6,6 @@ Create Date: 2026-11-17
 
 Placeholder number: Build re-parents it onto its train. Idempotent. No data change: suggestions change no tier.
 """
-import sqlalchemy as sa
 from alembic import op
 
 revision = "724"
