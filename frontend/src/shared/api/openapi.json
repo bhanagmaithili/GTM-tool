@@ -11120,6 +11120,40 @@
         "title": "BacklogRow",
         "type": "object"
       },
+      "BacklogSuggestAsk": {
+        "description": "'Suggest for my theme': an optional body on the suggest call. No body asks for 4 ideas on no theme.",
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 3.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many ideas to ask for, 3 to 5 (default 4).",
+            "title": "Count"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your own theme: every idea the agent returns must serve it.",
+            "title": "Theme"
+          }
+        },
+        "title": "BacklogSuggestAsk",
+        "type": "object"
+      },
       "BacklogUnderway": {
         "description": "An older account Annie approved, while its prospecting runs: it goes to the picked AE and SDR when it finishes.",
         "properties": {
@@ -136176,7 +136210,7 @@
     },
     "/api/v2/marketing-backlog/channels/{channel_id}/suggest": {
       "post": {
-        "description": "'Suggest more': ask the Marketing agent for ideas for this channel (its owner, a Marketing head or an admin). The ideas arrive as Suggested items later; nothing is accepted for you.",
+        "description": "'Suggest more': ask the Marketing agent for ideas for this channel (its owner, a Marketing head or an admin). The ideas arrive as Suggested items later; nothing is accepted for you. An optional body ``{theme, count}`` asks for ideas that serve your own theme.",
         "operationId": "ask_for_suggestions",
         "parameters": [
           {
@@ -136190,6 +136224,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/BacklogSuggestAsk"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Ask"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "content": {

@@ -26,6 +26,7 @@ import type {
 import type {
   AcceptStep,
   AcceptStepChange,
+  AskForSuggestionsBody,
   BacklogChannel,
   BacklogItem,
   BacklogItemChange,
@@ -320,7 +321,7 @@ export function useListBacklogChannels<TData = Awaited<ReturnType<typeof listBac
 
 
 /**
- * 'Suggest more': ask the Marketing agent for ideas for this channel (its owner, a Marketing head or an admin). The ideas arrive as Suggested items later; nothing is accepted for you.
+ * 'Suggest more': ask the Marketing agent for ideas for this channel (its owner, a Marketing head or an admin). The ideas arrive as Suggested items later; nothing is accepted for you. An optional body ``{theme, count}`` asks for ideas that serve your own theme.
  * @summary Ask For Suggestions
  */
 export const getAskForSuggestionsUrl = (channelId: string,) => {
@@ -331,14 +332,16 @@ export const getAskForSuggestionsUrl = (channelId: string,) => {
   return `/api/v2/marketing-backlog/channels/${channelId}/suggest`
 }
 
-export const askForSuggestions = async (channelId: string, options?: RequestInit): Promise<SuggestStarted> => {
+export const askForSuggestions = async (channelId: string,
+    askForSuggestionsBody: AskForSuggestionsBody, options?: RequestInit): Promise<SuggestStarted> => {
   
   return apiFetch<SuggestStarted>(getAskForSuggestionsUrl(channelId),
   {      
     ...options,
-    method: 'POST'
-    
-    
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      askForSuggestionsBody,)
   }
 );}
 
@@ -346,8 +349,8 @@ export const askForSuggestions = async (channelId: string, options?: RequestInit
 
 
 export const getAskForSuggestionsMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForSuggestions>>, TError,{channelId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof askForSuggestions>>, TError,{channelId: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForSuggestions>>, TError,{channelId: string;data: AskForSuggestionsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof askForSuggestions>>, TError,{channelId: string;data: AskForSuggestionsBody}, TContext> => {
 
 const mutationKey = ['askForSuggestions'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -359,10 +362,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askForSuggestions>>, {channelId: string}> = (props) => {
-          const {channelId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askForSuggestions>>, {channelId: string;data: AskForSuggestionsBody}> = (props) => {
+          const {channelId,data} = props ?? {};
 
-          return  askForSuggestions(channelId,requestOptions)
+          return  askForSuggestions(channelId,data,requestOptions)
         }
 
         
@@ -371,18 +374,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AskForSuggestionsMutationResult = NonNullable<Awaited<ReturnType<typeof askForSuggestions>>>
-    
+    export type AskForSuggestionsMutationBody = AskForSuggestionsBody
     export type AskForSuggestionsMutationError = HTTPValidationError
 
     /**
  * @summary Ask For Suggestions
  */
 export const useAskForSuggestions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForSuggestions>>, TError,{channelId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForSuggestions>>, TError,{channelId: string;data: AskForSuggestionsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof askForSuggestions>>,
         TError,
-        {channelId: string},
+        {channelId: string;data: AskForSuggestionsBody},
         TContext
       > => {
 
