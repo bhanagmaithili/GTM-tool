@@ -1,7 +1,7 @@
 """What's new: the Reference pool page for Marketing (#41): the pool, requesting a reference, choosing a candidate, following it to the call.
 
-Revision ID: 803
-Revises: 798
+Revision ID: 807
+Revises: 805
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "803"
-down_revision = "798"
+revision = "807"
+down_revision = "805"
 branch_labels = None
 depends_on = None
 
