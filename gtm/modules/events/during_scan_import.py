@@ -49,7 +49,7 @@ class ScanRow(BaseModel):
     email: str | None = None
 
 
-class RowNote(BaseModel):
+class ScanRowNote(BaseModel):
     row: int
     reason: str
 
@@ -65,7 +65,7 @@ class ScanImportResult(BaseModel):
     matched: int = Field(0, description="New scans whose company is already an account in the CRM.")
     not_in_crm: int = Field(0, description="New scans whose company is not an account yet: they appear under 'Scans not in the CRM'.")
     not_in_crm_rows: list[ScanRow] = []
-    notes: list[RowNote] = []
+    notes: list[ScanRowNote] = []
     columns_read: dict[str, str] = {}
     kept_out: list[str] = Field([], description="Columns of the file this import did not use.")
 
@@ -103,7 +103,7 @@ async def run(session: AsyncSession, actor: Actor, event: EventRecord, content: 
         person, email = _person(fields), fields.get("email", "").lower()
         if not person and not email:
             result.bad += 1
-            result.notes.append(RowNote(row=number, reason="No name and no email."))
+            result.notes.append(ScanRowNote(row=number, reason="No name and no email."))
             continue
         person = person or email
         if email and email in seen:
@@ -132,5 +132,5 @@ async def run(session: AsyncSession, actor: Actor, event: EventRecord, content: 
             result.new -= 1
             result.matched, result.not_in_crm = result.matched - (account is not None), result.not_in_crm - (account is None)
             result.bad += 1
-            result.notes.append(RowNote(row=number, reason=str(getattr(error, "detail", None) or error)[:200]))
+            result.notes.append(ScanRowNote(row=number, reason=str(getattr(error, "detail", None) or error)[:200]))
     return result

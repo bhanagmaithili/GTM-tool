@@ -11437,6 +11437,20 @@
         "title": "Body_import_rep_sheet",
         "type": "object"
       },
+      "Body_import_scan_file": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_scan_file",
+        "type": "object"
+      },
       "Body_preview_rep_sheet": {
         "properties": {
           "file": {
@@ -87896,6 +87910,154 @@
         "title": "Say",
         "type": "object"
       },
+      "ScanImportResult": {
+        "properties": {
+          "already_here": {
+            "default": 0,
+            "description": "People already captured at this event: left alone.",
+            "title": "Already Here",
+            "type": "integer"
+          },
+          "bad": {
+            "default": 0,
+            "title": "Bad",
+            "type": "integer"
+          },
+          "columns_read": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Columns Read",
+            "type": "object"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "in_file_twice": {
+            "default": 0,
+            "title": "In File Twice",
+            "type": "integer"
+          },
+          "kept_out": {
+            "default": [],
+            "description": "Columns of the file this import did not use.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Kept Out",
+            "type": "array"
+          },
+          "matched": {
+            "default": 0,
+            "description": "New scans whose company is already an account in the CRM.",
+            "title": "Matched",
+            "type": "integer"
+          },
+          "new": {
+            "default": 0,
+            "description": "Scans that would be (or were) added to the event's leads.",
+            "title": "New",
+            "type": "integer"
+          },
+          "not_in_crm": {
+            "default": 0,
+            "description": "New scans whose company is not an account yet: they appear under 'Scans not in the CRM'.",
+            "title": "Not In Crm",
+            "type": "integer"
+          },
+          "not_in_crm_rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ScanRow"
+            },
+            "title": "Not In Crm Rows",
+            "type": "array"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ScanRowNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event",
+          "dry_run",
+          "rows"
+        ],
+        "title": "ScanImportResult",
+        "type": "object"
+      },
+      "ScanRow": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "person": {
+            "title": "Person",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "person"
+        ],
+        "title": "ScanRow",
+        "type": "object"
+      },
+      "ScanRowNote": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "reason"
+        ],
+        "title": "ScanRowNote",
+        "type": "object"
+      },
       "Scorecard": {
         "properties": {
           "ae": {
@@ -128992,6 +129154,70 @@
         "summary": "Show Last Editions Lessons",
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/scan-import": {
+      "post": {
+        "description": "The organiser's badge-scan file (CSV) into this event's leads. Dry run is the default: it counts new, already here, matched and not in the CRM and writes nothing.",
+        "operationId": "import_scan_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_scan_file"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Scan File",
+        "tags": [
+          "events during"
         ]
       }
     },
