@@ -2,7 +2,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { run, OPS, within, NOT_READY } from "./bridge.mjs"
+import { run, OPS, within, NOT_READY, details, openProject } from "./bridge.mjs"
 
 const FIELDS = [
   ["f-title", "Title", "string"], ["f-crm", "CRM ID", "string"], ["f-body", "Body", "formattedText"], ["f-date", "Published date", "date"],
@@ -97,3 +97,24 @@ test("a stalled step is named in the error and does not hang", async () => {
 })
 
 test("the not-ready sentence tells a person what to do", () => assert.match(NOT_READY, /Open the project once in Framer and try again/))
+
+test("Framer's own error keeps its code, ref and retryable flag, and nothing else", () => {
+  const error = Object.assign(new Error("Server error: Vekter not ready"), { code: "INTERNAL", ref: "abc123", retryable: true, recentMethods: ["x"], secret: "k" })
+  assert.deepEqual(details(error), { code: "INTERNAL", ref: "abc123", retryable: true })
+  assert.deepEqual(details(new Error("plain")), {})
+})
+
+test("a retryable connect failure is tried once more, a plain one is not", async () => {
+  let calls = 0
+  const flaky = async () => (++calls === 1 ? Promise.reject(Object.assign(new Error("again"), { retryable: true })) : { ok: 1 })
+  assert.deepEqual(await openProject(flaky, "u", "k", 1), { ok: 1 })
+  assert.equal(calls, 2)
+  calls = 0
+  const plain = async () => (calls++, Promise.reject(new Error("no")))
+  await assert.rejects(() => openProject(plain, "u", "k", 1), /no/)
+  assert.equal(calls, 1)
+  calls = 0
+  const always = async () => (calls++, Promise.reject(Object.assign(new Error("x"), { retryable: true })))
+  await assert.rejects(() => openProject(always, "u", "k", 1), /x/)
+  assert.equal(calls, 2)
+})

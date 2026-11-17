@@ -334,3 +334,15 @@ async def test_a_stalled_helper_answer_reaches_the_card_in_the_helpers_own_words
     with pytest.raises(ToolError) as info:
         await Framer("k", "https://framer.com/projects/x", runner=runner).collections()
     assert str(info.value) == sentence
+
+
+async def test_framers_own_error_shows_its_words_and_the_ref():
+    from gtm.integrations.brevo import ToolError
+    from gtm.integrations.framer import Framer
+
+    async def runner(request, env):
+        return {"ok": False, "error": "Server error: Vekter not ready", "access": False, "code": "INTERNAL", "ref": "abc123", "retryable": True}
+
+    with pytest.raises(ToolError) as info:
+        await Framer("fk_secret_123", "https://framer.com/projects/x", runner=runner).collections()
+    assert str(info.value) == "Framer said: Server error: Vekter not ready (ref abc123)"
