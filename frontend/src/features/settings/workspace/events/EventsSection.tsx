@@ -15,6 +15,7 @@ import { meCan } from "@/shared/session/can";
 import { EventApprovalsCard } from "./EventApprovalsCard";
 import { EventDialog } from "./EventDialog";
 import { EventParticipants } from "./EventParticipants";
+import { CostLimitCard } from "./CostLimitCard";
 import { OverdueEscalationCard } from "./OverdueEscalationCard";
 import { OwnerRouting } from "./OwnerRouting";
 
@@ -142,6 +143,7 @@ export function EventsSection({ canEdit, me }: SectionProps) {
       {/* Only people who set events up (admins) see the approval settings; Marketing and the rest never do. */}
       {editable && meCan(me, "manage_sourcing") ? <EventApprovalsCard /> : null}
       {editable && meCan(me, "manage_sourcing") ? <OverdueEscalationCard /> : null}
+      {editable && meCan(me, "manage_sourcing") ? <CostLimitCard /> : null}
       <div className="min-w-0 overflow-hidden rounded-lg border border-line">
         <DataTable<EventRow>
           columns={columns}

@@ -7,7 +7,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.events import approvals, checklist, documents, hooks
+from gtm.modules.events import approvals, checklist, documents, fit_gate, hooks
 from gtm.modules.events import vocabulary as v
 from gtm.modules.events.models import EventRecord, EventStatusHistoryRecord
 from gtm.platform.errors import Unprocessable
@@ -23,6 +23,11 @@ async def confirmed_gate(session: AsyncSession, event: EventRecord) -> list[str]
     if event.type in v.BOOTH_TYPES and not await documents.has_agreement(session, event.id):
         missing.append("the agreement attached")
     return missing
+
+
+# An event reaches Qualified only with a fit summary and the CEO's recorded decision (a qualification approval answered Go or Go small, with who, when and why).
+# The gate is on ENTERING Qualified, so every event already at Qualified or later when it shipped is grandfathered: never asked again, free to move on.
+GO_STAGES = frozenset({"Qualified"})
 
 
 async def move(session: AsyncSession, event: EventRecord, to_status: str, actor_id: uuid.UUID | None, now: datetime, *, reason: str | None = None) -> EventRecord:
@@ -41,6 +46,10 @@ async def move(session: AsyncSession, event: EventRecord, to_status: str, actor_
         open_items = checklist.open_required(await checklist.items(session, event.id), current)
         if open_items:
             raise Unprocessable(f"{current} can't close while required checklist items are open: " + "; ".join(i.label for i in open_items) + ".")
+        if to_status in GO_STAGES:
+            lacking = await fit_gate.missing_for_qualified(session, event.id)
+            if lacking:
+                raise Unprocessable(f"An event can't be {to_status} without " + " and ".join(lacking) + ".")
         if to_status == v.CONFIRMED:
             missing = await confirmed_gate(session, event)
             if missing:

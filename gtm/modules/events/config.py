@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from sqlalchemy import select
@@ -40,7 +41,24 @@ def lead_end_statuses(config: dict[str, Any]) -> list[str]:
     return [v.CONVERTED, *out]
 
 
-async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now, lead_end_statuses: list[str] | None = None, approval_mode: dict[str, str] | None = None, approval_email_enabled: bool | None = None, approval_email_cc: list[uuid.UUID] | None = None, approval_email_reply_capture_enabled: bool | None = None) -> dict[str, Any]:
+def clean_cost_limit(change: dict[str, Any]) -> dict[str, str] | None:
+    """The cost-per-meeting limit as it is stored: {"amount": "1500", "currency": "USD"}, or None when there is no amount (the gate then says "not set")."""
+    amount = change.get("amount")
+    if amount is None or str(amount).strip() == "":
+        return None
+    try:
+        value = Decimal(str(amount))
+    except InvalidOperation:
+        raise Unprocessable("The cost per meeting limit must be a number.") from None
+    if not value.is_finite() or value <= 0 or value > Decimal("100000000"):
+        raise Unprocessable("The cost per meeting limit must be more than zero.")
+    currency = str(change.get("currency") or "USD").strip().upper()
+    if len(currency) != 3 or not currency.isalpha():
+        raise Unprocessable("Give the currency as three letters, like USD.")
+    return {"amount": format(value.quantize(Decimal("0.01")), "f"), "currency": currency}
+
+
+async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now, lead_end_statuses: list[str] | None = None, approval_mode: dict[str, str] | None = None, approval_email_enabled: bool | None = None, approval_email_cc: list[uuid.UUID] | None = None, approval_email_reply_capture_enabled: bool | None = None, cost_per_meeting_limit: dict[str, Any] | None = None) -> dict[str, Any]:
     row = await load_settings(session)
     stored = dict(row.event_sweeps or {})
     if approval_chain is not None:
@@ -84,6 +102,8 @@ async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: di
         if len(found) != len(set(approval_email_cc)):
             raise Unprocessable("Everyone copied on approval emails must be an active teammate.")
         stored["approval_email_cc"] = [str(u) for u in dict.fromkeys(approval_email_cc)]
+    if cost_per_meeting_limit is not None:  # {"amount": null} clears it: the cost gate then shows "not set"
+        stored["cost_per_meeting_limit"] = clean_cost_limit(cost_per_meeting_limit)
     row.event_sweeps = stored
     row.updated_by_id, row.updated_at = actor_id, now
     await session.commit()

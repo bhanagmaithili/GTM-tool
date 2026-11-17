@@ -1,0 +1,33 @@
+{
+  "id": "events-go-gate",
+  "title": "What a Proposed event needs before it is Qualified",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-go-gate"
+  ],
+  "release": "v5.70-evgo",
+  "version": "v5.70-evgo",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/approvals"
+  ],
+  "summary": "An event is Qualified only with a fit summary and the CEO's recorded decision: Go, Go small or Skip, with the reason. Nothing is sent.",
+  "learned": [
+    "Where the decision is recorded",
+    "Who can answer it and why a reason is required"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/approvals",
+      "target": "approval-request",
+      "text": "A qualification request is the shortlist decision. Only the CEO answers it: Go, Go small or Skip, and always with the reason; everyone else can comment. The event also needs a fit summary. Until both exist the event cannot move to Qualified, and the message says which is missing. A Skip does not count. Events already Qualified are not affected. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

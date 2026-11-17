@@ -20450,6 +20450,73 @@
         "title": "ConvertOut",
         "type": "object"
       },
+      "CostLimit-Input": {
+        "description": "The most Beacon will pay per meeting an event is expected to book; the fit check's cost gate compares against it. No amount means not set.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per meeting, in the currency below; empty clears the limit.",
+            "title": "Amount"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          }
+        },
+        "title": "CostLimit",
+        "type": "object"
+      },
+      "CostLimit-Output": {
+        "description": "The most Beacon will pay per meeting an event is expected to book; the fit check's cost gate compares against it. No amount means not set.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per meeting, in the currency below; empty clears the limit.",
+            "title": "Amount"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          }
+        },
+        "title": "CostLimit",
+        "type": "object"
+      },
       "CostLine": {
         "properties": {
           "calls": {
@@ -29329,6 +29396,10 @@
             "title": "Approval Mode",
             "type": "object"
           },
+          "cost_per_meeting_limit": {
+            "$ref": "#/components/schemas/CostLimit-Output",
+            "default": {}
+          },
           "lead_end_statuses": {
             "default": [
               "converted to deal",
@@ -29424,6 +29495,16 @@
               }
             ],
             "title": "Approval Mode"
+          },
+          "cost_per_meeting_limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostLimit-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "lead_end_statuses": {
             "anyOf": [
