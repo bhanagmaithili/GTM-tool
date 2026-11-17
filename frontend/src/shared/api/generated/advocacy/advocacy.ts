@@ -26,16 +26,17 @@ import type {
 import type {
   AdvocacyAsk,
   AdvocacyAskCreate,
+  AdvocacyCustomerRef,
   AdvocacySettings,
   AdvocacySettingsChange,
   AskEligibility,
   AskOutcomeBody,
   AskReport,
+  CancelPending,
   ClientPermission,
   ClientPermissionChange,
   ClientPermissionCreate,
   ClientPermissionDetail,
-  CustomerRef,
   GetAskEligibilityParams,
   GetAskReportParams,
   GetClientSignoffParams,
@@ -892,9 +893,9 @@ export const getListCustomerAccountsUrl = (params?: ListCustomerAccountsParams,)
   return stringifiedParams.length > 0 ? `/api/v2/client-permissions/customers?${stringifiedParams}` : `/api/v2/client-permissions/customers`
 }
 
-export const listCustomerAccounts = async (params?: ListCustomerAccountsParams, options?: RequestInit): Promise<CustomerRef[]> => {
+export const listCustomerAccounts = async (params?: ListCustomerAccountsParams, options?: RequestInit): Promise<AdvocacyCustomerRef[]> => {
   
-  return apiFetch<CustomerRef[]>(getListCustomerAccountsUrl(params),
+  return apiFetch<AdvocacyCustomerRef[]>(getListCustomerAccountsUrl(params),
   {      
     ...options,
     method: 'GET'
@@ -1259,6 +1260,150 @@ export const useChangeClientPermission = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getChangeClientPermissionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Approve the current step of a waiting change: the person whose step it is, or an admin; never who proposed it (an admin may). The last approval puts the change in force.
+ * @summary Approve Pending Change
+ */
+export const getApprovePendingChangeUrl = (permissionId: string,) => {
+
+
+  
+
+  return `/api/v2/client-permissions/${permissionId}/pending/approve`
+}
+
+export const approvePendingChange = async (permissionId: string, options?: RequestInit): Promise<ClientPermissionDetail> => {
+  
+  return apiFetch<ClientPermissionDetail>(getApprovePendingChangeUrl(permissionId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getApprovePendingChangeMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePendingChange>>, TError,{permissionId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approvePendingChange>>, TError,{permissionId: string}, TContext> => {
+
+const mutationKey = ['approvePendingChange'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approvePendingChange>>, {permissionId: string}> = (props) => {
+          const {permissionId} = props ?? {};
+
+          return  approvePendingChange(permissionId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApprovePendingChangeMutationResult = NonNullable<Awaited<ReturnType<typeof approvePendingChange>>>
+    
+    export type ApprovePendingChangeMutationError = HTTPValidationError
+
+    /**
+ * @summary Approve Pending Change
+ */
+export const useApprovePendingChange = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePendingChange>>, TError,{permissionId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approvePendingChange>>,
+        TError,
+        {permissionId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getApprovePendingChangeMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Drop a waiting change. The permission stays exactly as it was.
+ * @summary Cancel Pending Change
+ */
+export const getCancelPendingChangeUrl = (permissionId: string,) => {
+
+
+  
+
+  return `/api/v2/client-permissions/${permissionId}/pending/cancel`
+}
+
+export const cancelPendingChange = async (permissionId: string,
+    cancelPending: CancelPending, options?: RequestInit): Promise<ClientPermissionDetail> => {
+  
+  return apiFetch<ClientPermissionDetail>(getCancelPendingChangeUrl(permissionId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      cancelPending,)
+  }
+);}
+
+
+
+
+export const getCancelPendingChangeMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelPendingChange>>, TError,{permissionId: string;data: CancelPending}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelPendingChange>>, TError,{permissionId: string;data: CancelPending}, TContext> => {
+
+const mutationKey = ['cancelPendingChange'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelPendingChange>>, {permissionId: string;data: CancelPending}> = (props) => {
+          const {permissionId,data} = props ?? {};
+
+          return  cancelPendingChange(permissionId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelPendingChangeMutationResult = NonNullable<Awaited<ReturnType<typeof cancelPendingChange>>>
+    export type CancelPendingChangeMutationBody = CancelPending
+    export type CancelPendingChangeMutationError = HTTPValidationError
+
+    /**
+ * @summary Cancel Pending Change
+ */
+export const useCancelPendingChange = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelPendingChange>>, TError,{permissionId: string;data: CancelPending}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelPendingChange>>,
+        TError,
+        {permissionId: string;data: CancelPending},
+        TContext
+      > => {
+
+      const mutationOptions = getCancelPendingChangeMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

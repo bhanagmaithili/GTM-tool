@@ -6,7 +6,7 @@
  */
 
 /**
- * none: not sent to the website yet. Only a person moves it on, and the website only goes live after Promote.
+ * none: not sent to the website yet. Staged: a copy is on the website staging area; a team member deploys it in Framer; live is only set when the check sees it live. Edited / removed: the check found the staged copy changed or gone (it can be sent again). There is no Promote button here and no manual Mark as posted for a piece that goes to the website.
  */
 export type PublishBlockState = typeof PublishBlockState[keyof typeof PublishBlockState];
 
@@ -15,8 +15,9 @@ export type PublishBlockState = typeof PublishBlockState[keyof typeof PublishBlo
 export const PublishBlockState = {
   none: 'none',
   publishing: 'publishing',
-  preview_ready: 'preview_ready',
-  promoting: 'promoting',
+  staged: 'staged',
   live: 'live',
   failed: 'failed',
+  edited: 'edited',
+  removed: 'removed',
 } as const;

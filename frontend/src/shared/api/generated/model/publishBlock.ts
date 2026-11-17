@@ -4,21 +4,34 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { PublishBlockCheckedAt } from './publishBlockCheckedAt';
+import type { PublishBlockGate } from './publishBlockGate';
+import type { PublishBlockGateReason } from './publishBlockGateReason';
 import type { PublishBlockLiveUrl } from './publishBlockLiveUrl';
 import type { PublishBlockMetaDescription } from './publishBlockMetaDescription';
 import type { PublishBlockMetaTitle } from './publishBlockMetaTitle';
 import type { PublishBlockNote } from './publishBlockNote';
-import type { PublishBlockPreviewUrl } from './publishBlockPreviewUrl';
-import type { PublishBlockPromotedAt } from './publishBlockPromotedAt';
-import type { PublishBlockPromotedBy } from './publishBlockPromotedBy';
+import type { PublishBlockStagingUrl } from './publishBlockStagingUrl';
 import type { PublishBlockState } from './publishBlockState';
 import type { PublishBlockTarget } from './publishBlockTarget';
 
 export interface PublishBlock {
+  /** Why a staged page is not 'ready to go live': open serious findings from the claims or website audits, in plain words. Empty when none. It only shows a reason; a person can still deploy it in Framer. */
+  blocked?: string[];
+  /** True when a website section is set: Mark as posted is then done by the website check, never by hand (clear the section to post by hand). */
+  by_check_only: boolean;
   /** You may change these details (its author or an admin, before it is with the website, or after a failure). */
   can_edit_details: boolean;
-  /** You may put the previewed piece live (its approver or an admin, never its author unless an admin). */
-  can_promote: boolean;
+  /** You may ask the website now whether the staged piece is live (Refresh status). */
+  can_refresh: boolean;
+  /** You may send it to the website staging area now (Send to website): it is approved, its details are filled in and the website step is turned on. Nothing goes live from here. */
+  can_send?: boolean;
+  /** When the website was last asked whether it is live. */
+  checked_at: PublishBlockCheckedAt;
+  /** The claims and website audits' answer about a staged page: assured, blocked (see `blocked`), unchecked (nobody has checked it lately: shown as 'Not yet checked', it stops nothing) or none (not a staged page). */
+  gate?: PublishBlockGate;
+  /** The gate's reason in plain words (why it is unchecked or blocked). */
+  gate_reason?: PublishBlockGateReason;
   live_url: PublishBlockLiveUrl;
   meta_description: PublishBlockMetaDescription;
   meta_title: PublishBlockMetaTitle;
@@ -26,12 +39,10 @@ export interface PublishBlock {
   missing: string[];
   /** Why it failed, in plain words. */
   note: PublishBlockNote;
-  preview_url: PublishBlockPreviewUrl;
-  promoted_at: PublishBlockPromotedAt;
-  promoted_by: PublishBlockPromotedBy;
   /** What the web address will end with: the one set, else made from the title. */
   slug: string;
-  /** none: not sent to the website yet. Only a person moves it on, and the website only goes live after Promote. */
+  staging_url: PublishBlockStagingUrl;
+  /** none: not sent to the website yet. Staged: a copy is on the website staging area; a team member deploys it in Framer; live is only set when the check sees it live. Edited / removed: the check found the staged copy changed or gone (it can be sent again). There is no Promote button here and no manual Mark as posted for a piece that goes to the website. */
   state: PublishBlockState;
   target: PublishBlockTarget;
   /** The website sections an admin allows. */

@@ -7,7 +7,9 @@
 import type { ContentPieceChangeAccountId } from './contentPieceChangeAccountId';
 import type { ContentPieceChangeApproverId } from './contentPieceChangeApproverId';
 import type { ContentPieceChangeBody } from './contentPieceChangeBody';
+import type { ContentPieceChangeBylineId } from './contentPieceChangeBylineId';
 import type { ContentPieceChangeChannel } from './contentPieceChangeChannel';
+import type { ContentPieceChangeClaimIds } from './contentPieceChangeClaimIds';
 import type { ContentPieceChangeFactIds } from './contentPieceChangeFactIds';
 import type { ContentPieceChangeKind } from './contentPieceChangeKind';
 import type { ContentPieceChangeLink } from './contentPieceChangeLink';
@@ -21,7 +23,9 @@ export interface ContentPieceChange {
   account_id?: ContentPieceChangeAccountId;
   approver_id?: ContentPieceChangeApproverId;
   body?: ContentPieceChangeBody;
+  byline_id?: ContentPieceChangeBylineId;
   channel?: ContentPieceChangeChannel;
+  claim_ids?: ContentPieceChangeClaimIds;
   fact_ids?: ContentPieceChangeFactIds;
   kind?: ContentPieceChangeKind;
   link?: ContentPieceChangeLink;

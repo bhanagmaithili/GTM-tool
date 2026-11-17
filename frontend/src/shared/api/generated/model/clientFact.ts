@@ -6,6 +6,7 @@
  */
 import type { ClientFactAccount } from './clientFactAccount';
 import type { ClientFactAnonymisedName } from './clientFactAnonymisedName';
+import type { ClientFactApprovalStep } from './clientFactApprovalStep';
 import type { ClientFactApprovedAt } from './clientFactApprovedAt';
 import type { ClientFactApprovedBy } from './clientFactApprovedBy';
 import type { ClientFactApprover } from './clientFactApprover';
@@ -24,6 +25,8 @@ export interface ClientFact {
   account: ClientFactAccount;
   /** What stands in for the customer when the fact is anonymised, e.g. 'a UK payroll and HR software provider'. 'a customer' when empty. */
   anonymised_name?: ClientFactAnonymisedName;
+  /** Where it is in its approval steps, e.g. 'Step 2 of 3: Keeper check'; empty when it has a single approval. */
+  approval_step?: ClientFactApprovalStep;
   approved_at: ClientFactApprovedAt;
   approved_by: ClientFactApprovedBy;
   approver: ClientFactApprover;

@@ -8,8 +8,10 @@ import type { ContentSequenceChangeApproverId } from './contentSequenceChangeApp
 import type { ContentSequenceChangeApproverRole } from './contentSequenceChangeApproverRole';
 import type { ContentSequenceChangeChannel } from './contentSequenceChangeChannel';
 import type { ContentSequenceChangeIntervalDays } from './contentSequenceChangeIntervalDays';
+import type { ContentSequenceChangeMotion } from './contentSequenceChangeMotion';
 import type { ContentSequenceChangeName } from './contentSequenceChangeName';
 import type { ContentSequenceChangeOwnerId } from './contentSequenceChangeOwnerId';
+import type { ContentSequenceChangePersona } from './contentSequenceChangePersona';
 import type { ContentSequenceChangePieceKind } from './contentSequenceChangePieceKind';
 import type { ContentSequenceChangeProgram } from './contentSequenceChangeProgram';
 import type { ContentSequenceChangeRhythm } from './contentSequenceChangeRhythm';
@@ -26,8 +28,10 @@ export interface ContentSequenceChange {
   approver_role?: ContentSequenceChangeApproverRole;
   channel?: ContentSequenceChangeChannel;
   interval_days?: ContentSequenceChangeIntervalDays;
+  motion?: ContentSequenceChangeMotion;
   name?: ContentSequenceChangeName;
   owner_id?: ContentSequenceChangeOwnerId;
+  persona?: ContentSequenceChangePersona;
   piece_kind?: ContentSequenceChangePieceKind;
   program?: ContentSequenceChangeProgram;
   rhythm?: ContentSequenceChangeRhythm;

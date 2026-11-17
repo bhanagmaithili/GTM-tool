@@ -4,8 +4,9 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { PublishTarget } from './publishTarget';
 
 export interface PublishTargets {
-  /** The website sections a page or article can go to. */
-  targets: string[];
+  /** The website sections a page or article can go to, each with its website collection. */
+  targets: PublishTarget[];
 }

@@ -6,6 +6,7 @@
  */
 import type { ContentApprovalSettingsChangeApprovers } from './contentApprovalSettingsChangeApprovers';
 import type { ContentApprovalSettingsChangeChains } from './contentApprovalSettingsChangeChains';
+import type { ContentApprovalSettingsChangeDelegate } from './contentApprovalSettingsChangeDelegate';
 import type { ContentApprovalSettingsChangeEmailLinkApproval } from './contentApprovalSettingsChangeEmailLinkApproval';
 import type { ContentApprovalSettingsChangeRoleHolders } from './contentApprovalSettingsChangeRoleHolders';
 
@@ -14,6 +15,8 @@ export interface ContentApprovalSettingsChange {
   approvers?: ContentApprovalSettingsChangeApprovers;
   /** Kind -> approval steps in order (at most 5); null or an empty list clears that kind. */
   chains?: ContentApprovalSettingsChangeChains;
+  /** Set or switch off the stand-in for an approver who is away. */
+  delegate?: ContentApprovalSettingsChangeDelegate;
   email_link_approval?: ContentApprovalSettingsChangeEmailLinkApproval;
   /** Role -> the person behind it; null clears it. */
   role_holders?: ContentApprovalSettingsChangeRoleHolders;

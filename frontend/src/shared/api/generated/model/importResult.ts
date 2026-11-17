@@ -4,7 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { ImportRowOutput } from './importRowOutput';
+import type { FactImportRow } from './factImportRow';
 
 export interface ImportResult {
   applied: boolean;
@@ -12,7 +12,7 @@ export interface ImportResult {
   /** Send this back with the apply call: it proves the check was run on this same file. */
   file_sha: string;
   invalid: number;
-  rows: ImportRowOutput[];
+  rows: FactImportRow[];
   skip_duplicate: number;
   skip_exists: number;
   total: number;

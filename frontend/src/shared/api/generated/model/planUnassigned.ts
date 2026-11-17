@@ -11,7 +11,7 @@ export interface PlanUnassigned {
   channel: PlanUnassignedChannel;
   due_at: PlanUnassignedDueAt;
   id: string;
-  /** item or channel */
+  /** item, channel or chain (an approval step of a kind of content piece that has no person behind its role) */
   kind: string;
   motion_key: string;
   motion_name: string;

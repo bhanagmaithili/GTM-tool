@@ -6,10 +6,13 @@
  */
 import type { ExperimentChangeChange } from './experimentChangeChange';
 import type { ExperimentChangeChannelId } from './experimentChangeChannelId';
+import type { ExperimentChangeCrmMeasure } from './experimentChangeCrmMeasure';
 import type { ExperimentChangeDecision } from './experimentChangeDecision';
 import type { ExperimentChangeEndsOn } from './experimentChangeEndsOn';
+import type { ExperimentChangeGroups } from './experimentChangeGroups';
 import type { ExperimentChangeHypothesis } from './experimentChangeHypothesis';
 import type { ExperimentChangeMetric } from './experimentChangeMetric';
+import type { ExperimentChangeName } from './experimentChangeName';
 import type { ExperimentChangeOwnerUserId } from './experimentChangeOwnerUserId';
 import type { ExperimentChangeResult } from './experimentChangeResult';
 import type { ExperimentChangeStartsOn } from './experimentChangeStartsOn';
@@ -20,11 +23,14 @@ import type { ExperimentChangeStartsOn } from './experimentChangeStartsOn';
 export interface ExperimentChange {
   change?: ExperimentChangeChange;
   channel_id?: ExperimentChangeChannelId;
+  crm_measure?: ExperimentChangeCrmMeasure;
   /** Adopt it, drop it, extend the test or repeat it. Needs a result. */
   decision?: ExperimentChangeDecision;
   ends_on?: ExperimentChangeEndsOn;
+  groups?: ExperimentChangeGroups;
   hypothesis?: ExperimentChangeHypothesis;
   metric?: ExperimentChangeMetric;
+  name?: ExperimentChangeName;
   owner_user_id?: ExperimentChangeOwnerUserId;
   /** What came out. */
   result?: ExperimentChangeResult;

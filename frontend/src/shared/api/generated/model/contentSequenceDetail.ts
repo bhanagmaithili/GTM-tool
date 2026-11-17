@@ -10,8 +10,10 @@ import type { ContentSequenceDetailApproverRole } from './contentSequenceDetailA
 import type { ContentSequenceDetailChannel } from './contentSequenceDetailChannel';
 import type { ContentSequenceDetailIntervalDays } from './contentSequenceDetailIntervalDays';
 import type { ContentSequenceDetailLastRun } from './contentSequenceDetailLastRun';
+import type { ContentSequenceDetailMotion } from './contentSequenceDetailMotion';
 import type { ContentSequenceDetailNextDue } from './contentSequenceDetailNextDue';
 import type { ContentSequenceDetailOwner } from './contentSequenceDetailOwner';
+import type { ContentSequenceDetailPersona } from './contentSequenceDetailPersona';
 import type { ContentSequenceDetailProgram } from './contentSequenceDetailProgram';
 import type { ContentRunItem } from './contentRunItem';
 import type { ContentSequenceDetailSecondApprover } from './contentSequenceDetailSecondApprover';
@@ -33,10 +35,12 @@ export interface ContentSequenceDetail {
   id: string;
   interval_days: ContentSequenceDetailIntervalDays;
   last_run?: ContentSequenceDetailLastRun;
+  motion?: ContentSequenceDetailMotion;
   name: string;
   /** The start of the next period, for an approved sequence. */
   next_due?: ContentSequenceDetailNextDue;
   owner: ContentSequenceDetailOwner;
+  persona?: ContentSequenceDetailPersona;
   piece_kind: string;
   program: ContentSequenceDetailProgram;
   rhythm: string;

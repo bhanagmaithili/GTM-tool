@@ -1,6 +1,92 @@
 {
   "components": {
     "schemas": {
+      "AcceptStep": {
+        "properties": {
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "on": {
+            "description": "When on, an owner accepting an Agent suggestion sends it to the approver instead; off by default.",
+            "title": "On",
+            "type": "boolean"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A role (product, client_step, named_answerer) instead of a person: whoever holds it approves.",
+            "title": "Role"
+          },
+          "role_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Label"
+          }
+        },
+        "required": [
+          "on",
+          "approver",
+          "role",
+          "role_label"
+        ],
+        "title": "AcceptStep",
+        "type": "object"
+      },
+      "AcceptStepChange": {
+        "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AcceptStepChange",
+        "type": "object"
+      },
       "AccessEvent": {
         "properties": {
           "action": {
@@ -4221,7 +4307,7 @@
       "AdvocacyAsk": {
         "properties": {
           "account": {
-            "$ref": "#/components/schemas/CustomerRef"
+            "$ref": "#/components/schemas/AdvocacyCustomerRef"
           },
           "asked_by": {
             "anyOf": [
@@ -4411,6 +4497,25 @@
           "kind"
         ],
         "title": "AdvocacyAskCreate",
+        "type": "object"
+      },
+      "AdvocacyCustomerRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AdvocacyCustomerRef",
         "type": "object"
       },
       "AdvocacySettings": {
@@ -9159,6 +9264,62 @@
         "title": "BackfillResult",
         "type": "object"
       },
+      "BacklogChannel": {
+        "properties": {
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "counters": {
+            "$ref": "#/components/schemas/Counters"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "motion_name": {
+            "title": "Motion Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owner_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Note"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "motion_name",
+          "owner",
+          "owner_note",
+          "can_manage",
+          "counters"
+        ],
+        "title": "BacklogChannel",
+        "type": "object"
+      },
       "BacklogContact": {
         "properties": {
           "buying_role": {
@@ -9375,6 +9536,861 @@
           "conflicts"
         ],
         "title": "BacklogContact",
+        "type": "object"
+      },
+      "BacklogEvent": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "by",
+          "body",
+          "created_at"
+        ],
+        "title": "BacklogEvent",
+        "type": "object"
+      },
+      "BacklogEvidence": {
+        "properties": {
+          "excerpt": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "title": "BacklogEvidence",
+        "type": "object"
+      },
+      "BacklogItem": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accepted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "added_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "angle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angle"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "awaiting_approval": {
+            "title": "Awaiting Approval",
+            "type": "boolean"
+          },
+          "can_approve": {
+            "default": false,
+            "description": "True when this idea waits for the approval step and the signed-in person is the one who approves it (or an admin).",
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "can_manage": {
+            "description": "True when the signed-in person may accept, edit, reject or add here: the channel's owner, a Marketing head or an admin.",
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "channel_id": {
+            "format": "uuid",
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "channel_name": {
+            "title": "Channel Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/BacklogEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "fact_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Fact Ids",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "content_topic",
+              "ad_angle",
+              "event",
+              "outreach_play"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Id"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "reject_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reject Reason"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "sequence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Id"
+          },
+          "source": {
+            "enum": [
+              "agent",
+              "person"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "source_label": {
+            "description": "\"Agent suggestion\" or \"Added by <person>\".",
+            "title": "Source Label",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "suggested",
+              "accepted",
+              "scheduled",
+              "done",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Format"
+          },
+          "target_phrase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Phrase"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "why_now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Now"
+          }
+        },
+        "required": [
+          "id",
+          "channel_id",
+          "channel_name",
+          "kind",
+          "title",
+          "why_now",
+          "evidence",
+          "target_phrase",
+          "audience",
+          "angle",
+          "suggested_format",
+          "priority",
+          "fact_ids",
+          "status",
+          "source",
+          "source_label",
+          "added_by",
+          "reject_reason",
+          "accepted_by",
+          "accepted_at",
+          "awaiting_approval",
+          "sequence_id",
+          "run_id",
+          "piece_id",
+          "can_manage",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BacklogItem",
+        "type": "object"
+      },
+      "BacklogItemChange": {
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angle"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BacklogEvidence"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "fact_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Ids"
+          },
+          "suggested_format": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Format"
+          },
+          "target_phrase": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Phrase"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "why_now": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Now"
+          }
+        },
+        "title": "BacklogItemChange",
+        "type": "object"
+      },
+      "BacklogItemCreate": {
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angle"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "channel_id": {
+            "format": "uuid",
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/BacklogEvidence"
+            },
+            "maxItems": 10,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "fact_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Fact Ids",
+            "type": "array"
+          },
+          "kind": {
+            "default": "content_topic",
+            "enum": [
+              "content_topic",
+              "ad_angle",
+              "event",
+              "outreach_play"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "suggested_format": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Format"
+          },
+          "target_phrase": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Phrase"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          },
+          "why_now": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Now"
+          }
+        },
+        "required": [
+          "title",
+          "channel_id"
+        ],
+        "title": "BacklogItemCreate",
+        "type": "object"
+      },
+      "BacklogItemDetail": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accepted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "added_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "angle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angle"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "awaiting_approval": {
+            "title": "Awaiting Approval",
+            "type": "boolean"
+          },
+          "can_approve": {
+            "default": false,
+            "description": "True when this idea waits for the approval step and the signed-in person is the one who approves it (or an admin).",
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "can_manage": {
+            "description": "True when the signed-in person may accept, edit, reject or add here: the channel's owner, a Marketing head or an admin.",
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "channel_id": {
+            "format": "uuid",
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "channel_name": {
+            "title": "Channel Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/BacklogEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/BacklogEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "fact_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Fact Ids",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "content_topic",
+              "ad_angle",
+              "event",
+              "outreach_play"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Id"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "reject_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reject Reason"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "sequence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Id"
+          },
+          "source": {
+            "enum": [
+              "agent",
+              "person"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "source_label": {
+            "description": "\"Agent suggestion\" or \"Added by <person>\".",
+            "title": "Source Label",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "suggested",
+              "accepted",
+              "scheduled",
+              "done",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Format"
+          },
+          "target_phrase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Phrase"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "why_now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Now"
+          }
+        },
+        "required": [
+          "id",
+          "channel_id",
+          "channel_name",
+          "kind",
+          "title",
+          "why_now",
+          "evidence",
+          "target_phrase",
+          "audience",
+          "angle",
+          "suggested_format",
+          "priority",
+          "fact_ids",
+          "status",
+          "source",
+          "source_label",
+          "added_by",
+          "reject_reason",
+          "accepted_by",
+          "accepted_at",
+          "awaiting_approval",
+          "sequence_id",
+          "run_id",
+          "piece_id",
+          "can_manage",
+          "created_at",
+          "updated_at",
+          "events"
+        ],
+        "title": "BacklogItemDetail",
         "type": "object"
       },
       "BacklogOverview": {
@@ -9904,6 +10920,26 @@
         "title": "BattleCard",
         "type": "object"
       },
+      "Body_apply_claims_import": {
+        "properties": {
+          "confirm_sha": {
+            "default": "",
+            "description": "The file_sha the check of this same file returned.",
+            "title": "Confirm Sha",
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_apply_claims_import",
+        "type": "object"
+      },
       "Body_apply_facts_import": {
         "properties": {
           "confirm_sha": {
@@ -9936,6 +10972,20 @@
           "file"
         ],
         "title": "Body_attach_to_feedback",
+        "type": "object"
+      },
+      "Body_check_claims_import": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_check_claims_import",
         "type": "object"
       },
       "Body_check_facts_import": {
@@ -13486,6 +14536,24 @@
         "title": "Campaigns",
         "type": "object"
       },
+      "CancelPending": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "CancelPending",
+        "type": "object"
+      },
       "CaptureIn": {
         "description": "One booth conversation, typed on a phone.",
         "properties": {
@@ -13844,6 +14912,120 @@
         "title": "CategorySpend",
         "type": "object"
       },
+      "ChainDelegate": {
+        "properties": {
+          "away": {
+            "title": "Away",
+            "type": "boolean"
+          },
+          "from_person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "to_person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "from_person",
+          "to_person",
+          "kinds",
+          "away"
+        ],
+        "title": "ChainDelegate",
+        "type": "object"
+      },
+      "ChainDelegateIn": {
+        "properties": {
+          "away": {
+            "default": false,
+            "description": "While on, a piece sent for review goes to the stand-in at every step of those kinds that names the person who is away. Off by default.",
+            "title": "Away",
+            "type": "boolean"
+          },
+          "from_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approver who is sometimes away.",
+            "title": "From Id"
+          },
+          "kinds": {
+            "description": "Which kinds of piece the stand-in covers.",
+            "items": {
+              "enum": [
+                "post",
+                "newsletter",
+                "page",
+                "article",
+                "case_study",
+                "ad_copy",
+                "budget_move",
+                "video",
+                "webinar",
+                "share_kit",
+                "pitch",
+                "message",
+                "listing",
+                "site_fix",
+                "account_page",
+                "email_template",
+                "review_ask",
+                "advocacy_ask",
+                "briefing",
+                "comparison_page",
+                "founder_post",
+                "other"
+              ],
+              "type": "string"
+            },
+            "maxItems": 22,
+            "title": "Kinds",
+            "type": "array"
+          },
+          "to_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The teammate who approves in their place while it is on.",
+            "title": "To Id"
+          }
+        },
+        "title": "ChainDelegateIn",
+        "type": "object"
+      },
       "ChainState": {
         "properties": {
           "approver": {
@@ -13866,6 +15048,7 @@
                 "enum": [
                   "account_owner",
                   "author",
+                  "byline",
                   "product",
                   "client",
                   "named_answerer"
@@ -13923,6 +15106,7 @@
                 "enum": [
                   "account_owner",
                   "author",
+                  "byline",
                   "product",
                   "client",
                   "named_answerer"
@@ -13934,6 +15118,11 @@
               }
             ],
             "title": "Role"
+          },
+          "stage": {
+            "default": 1,
+            "title": "Stage",
+            "type": "integer"
           }
         },
         "required": [
@@ -13979,6 +15168,7 @@
                 "enum": [
                   "account_owner",
                   "author",
+                  "byline",
                   "product",
                   "client",
                   "named_answerer"
@@ -13991,6 +15181,14 @@
             ],
             "description": "Or a role, resolved when the piece is sent for review: the account's owner, the piece's author, or the person named for product, client step or named answerer.",
             "title": "Role"
+          },
+          "stage": {
+            "default": 1,
+            "description": "Which approval stage the step belongs to. Only a video uses a second stage: the script is approved first, then the final file goes through the steps marked 2.",
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Stage",
+            "type": "integer"
           }
         },
         "required": [
@@ -14569,6 +15767,32 @@
           "open_items"
         ],
         "title": "ChannelStateResult",
+        "type": "object"
+      },
+      "CheckIssue": {
+        "properties": {
+          "excerpt": {
+            "description": "The text it pointed at; empty when it gave none.",
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "rule": {
+            "description": "What the Checker flagged, in its words.",
+            "title": "Rule",
+            "type": "string"
+          },
+          "severity": {
+            "description": "How serious it called it, as sent; empty when it gave none.",
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "excerpt",
+          "severity"
+        ],
+        "title": "CheckIssue",
         "type": "object"
       },
       "CheckNow": {
@@ -15235,6 +16459,193 @@
         "title": "CitedVerdict",
         "type": "object"
       },
+      "ClaimEvent": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "by",
+          "body",
+          "created_at"
+        ],
+        "title": "ClaimEvent",
+        "type": "object"
+      },
+      "ClaimImportResult": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "create": {
+            "title": "Create",
+            "type": "integer"
+          },
+          "file_sha": {
+            "description": "Send this back with the apply call: it proves the check was run on this same file.",
+            "title": "File Sha",
+            "type": "string"
+          },
+          "invalid": {
+            "title": "Invalid",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimImportRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "skip_duplicate": {
+            "title": "Skip Duplicate",
+            "type": "integer"
+          },
+          "skip_exists": {
+            "title": "Skip Exists",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_sha",
+          "applied",
+          "total",
+          "create",
+          "skip_exists",
+          "skip_duplicate",
+          "invalid",
+          "rows"
+        ],
+        "title": "ClaimImportResult",
+        "type": "object"
+      },
+      "ClaimImportRow": {
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "skip_exists",
+              "skip_duplicate",
+              "invalid"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "competitor": {
+            "title": "Competitor",
+            "type": "string"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "line": {
+            "description": "The line in the file (the heading is line 1).",
+            "title": "Line",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "required": [
+          "line",
+          "external_id",
+          "competitor",
+          "claim",
+          "action"
+        ],
+        "title": "ClaimImportRow",
+        "type": "object"
+      },
+      "ClaimRetire": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "ClaimRetire",
+        "type": "object"
+      },
       "ClientFact": {
         "properties": {
           "account": {
@@ -15259,6 +16670,18 @@
             ],
             "description": "What stands in for the customer when the fact is anonymised, e.g. 'a UK payroll and HR software provider'. 'a customer' when empty.",
             "title": "Anonymised Name"
+          },
+          "approval_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it is in its approval steps, e.g. 'Step 2 of 3: Keeper check'; empty when it has a single approval.",
+            "title": "Approval Step"
           },
           "approved_at": {
             "anyOf": [
@@ -15728,6 +17151,18 @@
             "description": "What stands in for the customer when the fact is anonymised, e.g. 'a UK payroll and HR software provider'. 'a customer' when empty.",
             "title": "Anonymised Name"
           },
+          "approval_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it is in its approval steps, e.g. 'Step 2 of 3: Keeper check'; empty when it has a single approval.",
+            "title": "Approval Step"
+          },
           "approved_at": {
             "anyOf": [
               {
@@ -15928,7 +17363,7 @@
       "ClientPermission": {
         "properties": {
           "account": {
-            "$ref": "#/components/schemas/CustomerRef"
+            "$ref": "#/components/schemas/AdvocacyCustomerRef"
           },
           "created_at": {
             "format": "date-time",
@@ -16028,6 +17463,17 @@
               }
             ],
             "title": "Notes"
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A change waiting for approval, when this kind has approval steps."
           },
           "recorded_status": {
             "enum": [
@@ -16320,7 +17766,7 @@
       "ClientPermissionDetail": {
         "properties": {
           "account": {
-            "$ref": "#/components/schemas/CustomerRef"
+            "$ref": "#/components/schemas/AdvocacyCustomerRef"
           },
           "created_at": {
             "format": "date-time",
@@ -16427,6 +17873,17 @@
               }
             ],
             "title": "Notes"
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A change waiting for approval, when this kind has approval steps."
           },
           "recorded_status": {
             "enum": [
@@ -17638,6 +19095,477 @@
         "title": "CompanyLookup",
         "type": "object"
       },
+      "CompetitorClaim": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_approve": {
+            "description": "True when you are the product reviewer or an admin and the claim is a draft.",
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "claim": {
+            "description": "The final wording, as it may be printed.",
+            "title": "Claim",
+            "type": "string"
+          },
+          "competitor": {
+            "title": "Competitor",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "expires_on": {
+            "description": "Until when the claim is safe to use; six months after it was seen unless set.",
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ID the statement has in the list it was imported from.",
+            "title": "External Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "recorded_status": {
+            "enum": [
+              "draft",
+              "approved",
+              "retired"
+            ],
+            "title": "Recorded Status",
+            "type": "string"
+          },
+          "seen_on": {
+            "format": "date",
+            "title": "Seen On",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "status": {
+            "description": "What it is today: an approved claim past its end date reads 'expired'.",
+            "enum": [
+              "draft",
+              "approved",
+              "retired",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "usable": {
+            "description": "True only for an approved claim that has not expired: the only kind content may use.",
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "competitor",
+          "claim",
+          "source_url",
+          "evidence",
+          "seen_on",
+          "expires_on",
+          "status",
+          "recorded_status",
+          "usable",
+          "can_approve",
+          "approved_by",
+          "approved_at",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CompetitorClaim",
+        "type": "object"
+      },
+      "CompetitorClaimChange": {
+        "description": "Only the fields sent change; an empty text clears source or evidence. Sending expires_on as null puts it back to six months after it was seen. Changing what an approved claim says (competitor, wording, source, end date) sends it back to draft.",
+        "properties": {
+          "claim": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim"
+          },
+          "competitor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "seen_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen On"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "title": "CompetitorClaimChange",
+        "type": "object"
+      },
+      "CompetitorClaimCreate": {
+        "properties": {
+          "claim": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Claim",
+            "type": "string"
+          },
+          "competitor": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Competitor",
+            "type": "string"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Six months after it was seen when left out.",
+            "title": "Expires On"
+          },
+          "seen_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was seen; today when left out.",
+            "title": "Seen On"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "required": [
+          "competitor",
+          "claim"
+        ],
+        "title": "CompetitorClaimCreate",
+        "type": "object"
+      },
+      "CompetitorClaimDetail": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_approve": {
+            "description": "True when you are the product reviewer or an admin and the claim is a draft.",
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "claim": {
+            "description": "The final wording, as it may be printed.",
+            "title": "Claim",
+            "type": "string"
+          },
+          "competitor": {
+            "title": "Competitor",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "expires_on": {
+            "description": "Until when the claim is safe to use; six months after it was seen unless set.",
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ID the statement has in the list it was imported from.",
+            "title": "External Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "recorded_status": {
+            "enum": [
+              "draft",
+              "approved",
+              "retired"
+            ],
+            "title": "Recorded Status",
+            "type": "string"
+          },
+          "seen_on": {
+            "format": "date",
+            "title": "Seen On",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "status": {
+            "description": "What it is today: an approved claim past its end date reads 'expired'.",
+            "enum": [
+              "draft",
+              "approved",
+              "retired",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "usable": {
+            "description": "True only for an approved claim that has not expired: the only kind content may use.",
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "competitor",
+          "claim",
+          "source_url",
+          "evidence",
+          "seen_on",
+          "expires_on",
+          "status",
+          "recorded_status",
+          "usable",
+          "can_approve",
+          "approved_by",
+          "approved_at",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "events"
+        ],
+        "title": "CompetitorClaimDetail",
+        "type": "object"
+      },
       "ConnectLink": {
         "properties": {
           "url": {
@@ -18001,6 +19929,10 @@
             "title": "Chains",
             "type": "object"
           },
+          "delegate": {
+            "$ref": "#/components/schemas/ChainDelegate",
+            "description": "The stand-in for an approver who is away, for the kinds an admin chose. Off by default."
+          },
           "email_link_approval": {
             "description": "Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way.",
             "title": "Email Link Approval",
@@ -18019,7 +19951,8 @@
           "email_link_approval",
           "approvers",
           "chains",
-          "role_holders"
+          "role_holders",
+          "delegate"
         ],
         "title": "ContentApprovalSettings",
         "type": "object"
@@ -18073,6 +20006,17 @@
             ],
             "description": "Kind -> approval steps in order (at most 5); null or an empty list clears that kind.",
             "title": "Chains"
+          },
+          "delegate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChainDelegateIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set or switch off the stand-in for an approver who is away."
           },
           "email_link_approval": {
             "anyOf": [
@@ -18232,6 +20176,17 @@
             "title": "Body",
             "type": "string"
           },
+          "byline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who a founder or leader post is written for."
+          },
           "can_edit": {
             "description": "You may change the draft (its author or an admin, while it is a draft or sent back).",
             "title": "Can Edit",
@@ -18270,6 +20225,52 @@
               }
             ],
             "title": "Channel"
+          },
+          "check_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the Checker's answer came in.",
+            "title": "Check At"
+          },
+          "check_issues": {
+            "description": "What the Checker found, when it said anything.",
+            "items": {
+              "$ref": "#/components/schemas/CheckIssue"
+            },
+            "title": "Check Issues",
+            "type": "array"
+          },
+          "check_verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pass",
+                  "flag",
+                  "fail"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call.",
+            "title": "Check Verdict"
+          },
+          "claims": {
+            "description": "The competitor claims it uses, with what each is today.",
+            "items": {
+              "$ref": "#/components/schemas/LinkedClaim"
+            },
+            "title": "Claims",
+            "type": "array"
           },
           "created_at": {
             "format": "date-time",
@@ -18373,6 +20374,33 @@
             ],
             "title": "Program"
           },
+          "publish_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "publishing",
+                  "staged",
+                  "live",
+                  "failed",
+                  "edited",
+                  "removed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed.",
+            "title": "Publish State"
+          },
+          "stage": {
+            "default": 1,
+            "description": "Which approval stage it is in. Only a video has a second one: the script first, then the final file.",
+            "title": "Stage",
+            "type": "integer"
+          },
           "status": {
             "enum": [
               "draft",
@@ -18462,6 +20490,18 @@
             ],
             "title": "Body"
           },
+          "byline_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Byline Id"
+          },
           "channel": {
             "anyOf": [
               {
@@ -18473,6 +20513,22 @@
               }
             ],
             "title": "Channel"
+          },
+          "claim_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim Ids"
           },
           "fact_ids": {
             "anyOf": [
@@ -18618,6 +20674,19 @@
             "title": "Body",
             "type": "string"
           },
+          "byline_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who a founder or leader post is written for: the byline step of its approval chain goes to them.",
+            "title": "Byline Id"
+          },
           "channel": {
             "anyOf": [
               {
@@ -18629,6 +20698,16 @@
               }
             ],
             "title": "Channel"
+          },
+          "claim_ids": {
+            "description": "Approved competitor claims it uses (a comparison page); each must be approved and unexpired when the piece is approved.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Claim Ids",
+            "type": "array"
           },
           "fact_ids": {
             "description": "Approved facts about that customer it uses; each must be approved and unexpired when it is approved.",
@@ -18769,6 +20848,17 @@
             "title": "Body",
             "type": "string"
           },
+          "byline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who a founder or leader post is written for."
+          },
           "can_edit": {
             "description": "You may change the draft (its author or an admin, while it is a draft or sent back).",
             "title": "Can Edit",
@@ -18807,6 +20897,52 @@
               }
             ],
             "title": "Channel"
+          },
+          "check_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the Checker's answer came in.",
+            "title": "Check At"
+          },
+          "check_issues": {
+            "description": "What the Checker found, when it said anything.",
+            "items": {
+              "$ref": "#/components/schemas/CheckIssue"
+            },
+            "title": "Check Issues",
+            "type": "array"
+          },
+          "check_verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pass",
+                  "flag",
+                  "fail"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call.",
+            "title": "Check Verdict"
+          },
+          "claims": {
+            "description": "The competitor claims it uses, with what each is today.",
+            "items": {
+              "$ref": "#/components/schemas/LinkedClaim"
+            },
+            "title": "Claims",
+            "type": "array"
           },
           "created_at": {
             "format": "date-time",
@@ -18928,6 +21064,33 @@
             ],
             "description": "The publish step, for a page, article or comparison page only; empty for every other kind."
           },
+          "publish_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "publishing",
+                  "staged",
+                  "live",
+                  "failed",
+                  "edited",
+                  "removed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed.",
+            "title": "Publish State"
+          },
+          "stage": {
+            "default": 1,
+            "description": "Which approval stage it is in. Only a video has a second one: the script first, then the final file.",
+            "title": "Stage",
+            "type": "integer"
+          },
           "status": {
             "enum": [
               "draft",
@@ -19024,7 +21187,9 @@
               "posted",
               "link_made",
               "step_approved",
-              "publish_details"
+              "publish_details",
+              "publish_sent",
+              "stage_approved"
             ],
             "title": "Kind",
             "type": "string"
@@ -19417,6 +21582,18 @@
             ],
             "title": "Interval Days"
           },
+          "motion": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
           "name": {
             "anyOf": [
               {
@@ -19441,6 +21618,18 @@
               }
             ],
             "title": "Owner Id"
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persona"
           },
           "piece_kind": {
             "anyOf": [
@@ -19616,6 +21805,19 @@
             "description": "Custom rhythm: days between periods.",
             "title": "Interval Days"
           },
+          "motion": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marketing motion letter A to E and the audience, e.g. 'B - SI partner leads'. 'unknown' goes to the Brief agent when left out.",
+            "title": "Motion"
+          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -19634,6 +21836,19 @@
             ],
             "description": "You, when left out.",
             "title": "Owner Id"
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the content is for, in your words. The Brief agent's usual audience when left out.",
+            "title": "Persona"
           },
           "piece_kind": {
             "default": "post",
@@ -19837,6 +22052,17 @@
             ],
             "title": "Last Run"
           },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -19863,6 +22089,17 @@
                 "type": "null"
               }
             ]
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persona"
           },
           "piece_kind": {
             "title": "Piece Kind",
@@ -20074,6 +22311,17 @@
             ],
             "title": "Last Run"
           },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -20100,6 +22348,17 @@
                 "type": "null"
               }
             ]
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persona"
           },
           "piece_kind": {
             "title": "Piece Kind",
@@ -20596,6 +22855,63 @@
           "leads"
         ],
         "title": "CountRow",
+        "type": "object"
+      },
+      "Counters": {
+        "properties": {
+          "accept_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ever_accepted / (ever_accepted + ever_rejected) over decided suggestions; empty until one is decided.",
+            "title": "Accept Rate"
+          },
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "ever_accepted": {
+            "description": "Every item the owner ever accepted, whatever became of it.",
+            "title": "Ever Accepted",
+            "type": "integer"
+          },
+          "ever_rejected": {
+            "title": "Ever Rejected",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "scheduled": {
+            "title": "Scheduled",
+            "type": "integer"
+          },
+          "suggested": {
+            "title": "Suggested",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "suggested",
+          "accepted",
+          "scheduled",
+          "done",
+          "rejected",
+          "ever_accepted",
+          "ever_rejected",
+          "accept_rate"
+        ],
+        "title": "Counters",
         "type": "object"
       },
       "CoverageReport": {
@@ -32386,6 +34702,19 @@
             "description": "A channel of this motion, when it is about one.",
             "title": "Channel Id"
           },
+          "crm_measure": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the CRM measures it: leads_by_landing_page, or the key of a CRM reader. Unknown values are refused.",
+            "title": "Crm Measure"
+          },
           "ends_on": {
             "anyOf": [
               {
@@ -32397,6 +34726,15 @@
               }
             ],
             "title": "Ends On"
+          },
+          "groups": {
+            "description": "The groups compared, each a landing page path pattern.",
+            "items": {
+              "$ref": "#/components/schemas/ExperimentGroup"
+            },
+            "maxItems": 6,
+            "title": "Groups",
+            "type": "array"
           },
           "hypothesis": {
             "description": "What we believe will happen, and why.",
@@ -32417,6 +34755,19 @@
             ],
             "description": "What we will watch.",
             "title": "Metric"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A short title for the experiment.",
+            "title": "Name"
           },
           "owner_user_id": {
             "anyOf": [
@@ -32476,6 +34827,18 @@
             ],
             "title": "Channel Id"
           },
+          "crm_measure": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Measure"
+          },
           "decision": {
             "anyOf": [
               {
@@ -32506,6 +34869,21 @@
             ],
             "title": "Ends On"
           },
+          "groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExperimentGroup"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groups"
+          },
           "hypothesis": {
             "anyOf": [
               {
@@ -32530,6 +34908,18 @@
               }
             ],
             "title": "Metric"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "owner_user_id": {
             "anyOf": [
@@ -32570,6 +34960,30 @@
           }
         },
         "title": "ExperimentChange",
+        "type": "object"
+      },
+      "ExperimentGroup": {
+        "properties": {
+          "label": {
+            "description": "The group's name, for example Comparison pages.",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "pattern": {
+            "description": "The landing page path that belongs to the group, starting with /, for example /compare/* (a trailing * matches by start).",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Pattern",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "pattern"
+        ],
+        "title": "ExperimentGroup",
         "type": "object"
       },
       "ExportNote": {
@@ -32794,6 +35208,98 @@
           "created_at"
         ],
         "title": "FactEvent",
+        "type": "object"
+      },
+      "FactImportRow": {
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "skip_exists",
+              "skip_duplicate",
+              "invalid"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "customer": {
+            "title": "Customer",
+            "type": "string"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "line": {
+            "description": "The line in the file (the heading is line 1).",
+            "title": "Line",
+            "type": "integer"
+          },
+          "named": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Named"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "resolved": {
+            "description": "'account' when the name matches one account in the CRM, else it is kept as a typed name.",
+            "enum": [
+              "account",
+              "typed name",
+              "unknown"
+            ],
+            "title": "Resolved",
+            "type": "string"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "required": [
+          "line",
+          "external_id",
+          "customer",
+          "resolved",
+          "named",
+          "claim",
+          "action"
+        ],
+        "title": "FactImportRow",
         "type": "object"
       },
       "FactsChange": {
@@ -37121,6 +39627,24 @@
         "title": "GoogleSyncWeek",
         "type": "object"
       },
+      "GroupCount": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "leads"
+        ],
+        "title": "GroupCount",
+        "type": "object"
+      },
       "GroupRow": {
         "properties": {
           "accounts": {
@@ -39268,7 +41792,7 @@
           },
           "rows": {
             "items": {
-              "$ref": "#/components/schemas/ImportRow-Input"
+              "$ref": "#/components/schemas/ImportRow"
             },
             "maxItems": 2000,
             "title": "Rows",
@@ -39599,7 +42123,7 @@
           },
           "rows": {
             "items": {
-              "$ref": "#/components/schemas/ImportRow-Output"
+              "$ref": "#/components/schemas/FactImportRow"
             },
             "title": "Rows",
             "type": "array"
@@ -39630,7 +42154,7 @@
         "title": "ImportResult",
         "type": "object"
       },
-      "ImportRow-Input": {
+      "ImportRow": {
         "properties": {
           "company": {
             "default": "",
@@ -39657,98 +42181,6 @@
             "title": "Role"
           }
         },
-        "title": "ImportRow",
-        "type": "object"
-      },
-      "ImportRow-Output": {
-        "properties": {
-          "action": {
-            "enum": [
-              "create",
-              "skip_exists",
-              "skip_duplicate",
-              "invalid"
-            ],
-            "title": "Action",
-            "type": "string"
-          },
-          "claim": {
-            "title": "Claim",
-            "type": "string"
-          },
-          "customer": {
-            "title": "Customer",
-            "type": "string"
-          },
-          "external_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Id"
-          },
-          "line": {
-            "description": "The line in the file (the heading is line 1).",
-            "title": "Line",
-            "type": "integer"
-          },
-          "named": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Named"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "resolved": {
-            "description": "'account' when the name matches one account in the CRM, else it is kept as a typed name.",
-            "enum": [
-              "account",
-              "typed name",
-              "unknown"
-            ],
-            "title": "Resolved",
-            "type": "string"
-          },
-          "warning": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Warning"
-          }
-        },
-        "required": [
-          "line",
-          "external_id",
-          "customer",
-          "resolved",
-          "named",
-          "claim",
-          "action"
-        ],
         "title": "ImportRow",
         "type": "object"
       },
@@ -46098,6 +48530,97 @@
         "title": "LinkInfo",
         "type": "object"
       },
+      "LinkView": {
+        "description": "What an approval link shows its approver, and nothing more: the one piece, who asked, and which step this is. An account owner who is not in Marketing sees this, never the Marketing workspace.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "post",
+              "newsletter",
+              "page",
+              "article",
+              "case_study",
+              "ad_copy",
+              "budget_move",
+              "video",
+              "webinar",
+              "share_kit",
+              "pitch",
+              "message",
+              "listing",
+              "site_fix",
+              "account_page",
+              "email_template",
+              "review_ask",
+              "advocacy_ask",
+              "briefing",
+              "comparison_page",
+              "founder_post",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "piece_id": {
+            "format": "uuid",
+            "title": "Piece Id",
+            "type": "string"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its author."
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "in_review",
+              "sent_back",
+              "approved",
+              "posted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'Step 1 of 2: Account owner', when the kind has a chain.",
+            "title": "Step"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "piece_id",
+          "title",
+          "kind",
+          "body",
+          "requested_by",
+          "step",
+          "status"
+        ],
+        "title": "LinkView",
+        "type": "object"
+      },
       "LinkedAccount": {
         "properties": {
           "id": {
@@ -46115,6 +48638,42 @@
           "name"
         ],
         "title": "LinkedAccount",
+        "type": "object"
+      },
+      "LinkedClaim": {
+        "properties": {
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "competitor": {
+            "title": "Competitor",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "description": "What the claim is today; only an approved one can go into approved content.",
+            "enum": [
+              "draft",
+              "approved",
+              "retired",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "competitor",
+          "claim",
+          "status"
+        ],
+        "title": "LinkedClaim",
         "type": "object"
       },
       "LinkedFact": {
@@ -60597,6 +63156,70 @@
         "title": "PayableView",
         "type": "object"
       },
+      "PendingChange": {
+        "description": "A change that widens use and waits for approval steps. Until it is approved the permission stays as it was.",
+        "properties": {
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose step it is."
+          },
+          "proposed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed At"
+          },
+          "proposed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'Step 2 of 3: Keeper check'.",
+            "title": "Step"
+          },
+          "summary": {
+            "description": "What would change, as 'field: was -> becomes'.",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary",
+          "proposed_by",
+          "proposed_at",
+          "approver",
+          "step"
+        ],
+        "title": "PendingChange",
+        "type": "object"
+      },
       "PendingDeal": {
         "properties": {
           "id": {
@@ -62530,8 +65153,99 @@
         "title": "PlanAeRules",
         "type": "object"
       },
+      "PlanChain": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_label": {
+            "title": "Kind Label",
+            "type": "string"
+          },
+          "steps": {
+            "description": "Every step, in the order the Marketing workspace stores them.",
+            "items": {
+              "$ref": "#/components/schemas/PlanChainStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "kind_label",
+          "steps"
+        ],
+        "title": "PlanChain",
+        "type": "object"
+      },
+      "PlanChainStep": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "nobody": {
+            "description": "A role step nobody holds yet: it stops a piece being sent and shows on Needs a person.",
+            "title": "Nobody",
+            "type": "boolean"
+          },
+          "optional": {
+            "title": "Optional",
+            "type": "boolean"
+          },
+          "role_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a role step, the role in words (the product reviewer, the piece's author, the account owner).",
+            "title": "Role Label"
+          },
+          "stage": {
+            "default": 1,
+            "description": "The stage the step belongs to (video chains have more than one).",
+            "title": "Stage",
+            "type": "integer"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's name, or for a role step the name of whoever holds the role.",
+            "title": "Who"
+          }
+        },
+        "required": [
+          "label",
+          "who",
+          "role_label",
+          "nobody",
+          "optional"
+        ],
+        "title": "PlanChainStep",
+        "type": "object"
+      },
       "PlanChannelRow": {
         "properties": {
+          "approval_chains": {
+            "description": "The approval chain of each content kind the channel uses, as stored (Approval settings).",
+            "items": {
+              "$ref": "#/components/schemas/PlanChain"
+            },
+            "title": "Approval Chains",
+            "type": "array"
+          },
           "approver": {
             "anyOf": [
               {
@@ -62577,6 +65291,17 @@
           },
           "counts": {
             "$ref": "#/components/schemas/PlanCounts"
+          },
+          "gates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanGates"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The build gates G0 to G10 for the channel."
           },
           "group": {
             "description": "running, planned or parked: the filter group.",
@@ -62721,6 +65446,17 @@
             ],
             "title": "Rhythm"
           },
+          "standard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanStandard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The 7-point Standard read from the CRM, per channel."
+          },
           "state": {
             "title": "State",
             "type": "string"
@@ -62856,6 +65592,25 @@
             "title": "Period Label",
             "type": "string"
           },
+          "rule_fields": {
+            "description": "The lead fields a Counted by rule can use.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Rule Fields",
+            "type": "array"
+          },
+          "rule_values": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "For a field with a fixed list of values, those values.",
+            "title": "Rule Values",
+            "type": "object"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/PlanSourceRow"
@@ -62972,6 +65727,32 @@
             "title": "Created At",
             "type": "string"
           },
+          "crm_measure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Measure"
+          },
+          "crm_value": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GroupCount"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leads per group in the experiment's dates when the measure is leads_by_landing_page and the groups and a start date are set; null otherwise (the page says No source yet).",
+            "title": "Crm Value"
+          },
           "decision": {
             "anyOf": [
               {
@@ -63001,6 +65782,13 @@
             ],
             "title": "Ends On"
           },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
           "hypothesis": {
             "title": "Hypothesis",
             "type": "string"
@@ -63024,6 +65812,17 @@
           "motion_key": {
             "title": "Motion Key",
             "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "owner": {
             "anyOf": [
@@ -63080,11 +65879,15 @@
           "motion_key",
           "channel_id",
           "channel",
+          "name",
           "hypothesis",
           "change",
           "starts_on",
           "ends_on",
           "metric",
+          "groups",
+          "crm_measure",
+          "crm_value",
           "result",
           "decision",
           "owner",
@@ -63130,6 +65933,58 @@
           "count"
         ],
         "title": "PlanFunnelStage",
+        "type": "object"
+      },
+      "PlanGate": {
+        "properties": {
+          "key": {
+            "description": "G0 to G10.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "state": {
+            "description": "yes, no or not_built.",
+            "title": "State",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "state",
+          "why"
+        ],
+        "title": "PlanGate",
+        "type": "object"
+      },
+      "PlanGates": {
+        "properties": {
+          "gates": {
+            "description": "The 11 build gates, in order.",
+            "items": {
+              "$ref": "#/components/schemas/PlanGate"
+            },
+            "title": "Gates",
+            "type": "array"
+          },
+          "met": {
+            "title": "Met",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gates",
+          "met"
+        ],
+        "title": "PlanGates",
         "type": "object"
       },
       "PlanItemPosted": {
@@ -64689,6 +67544,83 @@
         "title": "PlanSourceRow",
         "type": "object"
       },
+      "PlanStandard": {
+        "properties": {
+          "checked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pieces of the channel the Checker gave a verdict on; null while the CRM does not store Checker verdicts.",
+            "title": "Checked"
+          },
+          "open_flags": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pieces of the channel with a flag or fail verdict that are still draft, in review or sent back; null while verdicts are not stored.",
+            "title": "Open Flags"
+          },
+          "points": {
+            "description": "Rakesh's 7 points, in order.",
+            "items": {
+              "$ref": "#/components/schemas/PlanStandardPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "ticks": {
+            "description": "How many are met.",
+            "title": "Ticks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "points",
+          "ticks"
+        ],
+        "title": "PlanStandard",
+        "type": "object"
+      },
+      "PlanStandardPoint": {
+        "properties": {
+          "key": {
+            "description": "start, inputs, draft, chain, publish, status or measure.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "state": {
+            "description": "yes (met), no (can be met, is not) or not_built (the CRM has no way to do it yet).",
+            "title": "State",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "state",
+          "why"
+        ],
+        "title": "PlanStandardPoint",
+        "type": "object"
+      },
       "PlanTileBody": {
         "properties": {
           "context": {
@@ -65276,7 +68208,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "item or channel",
+            "description": "item, channel or chain (an approval step of a kind of content piece that has no person behind its role)",
             "title": "Kind",
             "type": "string"
           },
@@ -69502,15 +72434,71 @@
       },
       "PublishBlock": {
         "properties": {
+          "blocked": {
+            "description": "Why a staged page is not 'ready to go live': open serious findings from the claims or website audits, in plain words. Empty when none. It only shows a reason; a person can still deploy it in Framer.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocked",
+            "type": "array"
+          },
+          "by_check_only": {
+            "description": "True when a website section is set: Mark as posted is then done by the website check, never by hand (clear the section to post by hand).",
+            "title": "By Check Only",
+            "type": "boolean"
+          },
           "can_edit_details": {
             "description": "You may change these details (its author or an admin, before it is with the website, or after a failure).",
             "title": "Can Edit Details",
             "type": "boolean"
           },
-          "can_promote": {
-            "description": "You may put the previewed piece live (its approver or an admin, never its author unless an admin).",
-            "title": "Can Promote",
+          "can_refresh": {
+            "description": "You may ask the website now whether the staged piece is live (Refresh status).",
+            "title": "Can Refresh",
             "type": "boolean"
+          },
+          "can_send": {
+            "default": false,
+            "description": "You may send it to the website staging area now (Send to website): it is approved, its details are filled in and the website step is turned on. Nothing goes live from here.",
+            "title": "Can Send",
+            "type": "boolean"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the website was last asked whether it is live.",
+            "title": "Checked At"
+          },
+          "gate": {
+            "default": "none",
+            "description": "The claims and website audits' answer about a staged page: assured, blocked (see `blocked`), unchecked (nobody has checked it lately: shown as 'Not yet checked', it stops nothing) or none (not a staged page).",
+            "enum": [
+              "assured",
+              "blocked",
+              "unchecked",
+              "none"
+            ],
+            "title": "Gate",
+            "type": "string"
+          },
+          "gate_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The gate's reason in plain words (why it is unchecked or blocked).",
+            "title": "Gate Reason"
           },
           "live_url": {
             "anyOf": [
@@ -69565,53 +72553,32 @@
             "description": "Why it failed, in plain words.",
             "title": "Note"
           },
-          "preview_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Preview Url"
-          },
-          "promoted_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Promoted At"
-          },
-          "promoted_by": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "slug": {
             "description": "What the web address will end with: the one set, else made from the title.",
             "title": "Slug",
             "type": "string"
           },
+          "staging_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staging Url"
+          },
           "state": {
-            "description": "none: not sent to the website yet. Only a person moves it on, and the website only goes live after Promote.",
+            "description": "none: not sent to the website yet. Staged: a copy is on the website staging area; a team member deploys it in Framer; live is only set when the check sees it live. Edited / removed: the check found the staged copy changed or gone (it can be sent again). There is no Promote button here and no manual Mark as posted for a piece that goes to the website.",
             "enum": [
               "none",
               "publishing",
-              "preview_ready",
-              "promoting",
+              "staged",
               "live",
-              "failed"
+              "failed",
+              "edited",
+              "removed"
             ],
             "title": "State",
             "type": "string"
@@ -69644,13 +72611,13 @@
           "target",
           "targets",
           "missing",
-          "preview_url",
+          "staging_url",
           "live_url",
           "note",
-          "promoted_by",
-          "promoted_at",
+          "by_check_only",
+          "checked_at",
           "can_edit_details",
-          "can_promote"
+          "can_refresh"
         ],
         "title": "PublishBlock",
         "type": "object"
@@ -69712,12 +72679,55 @@
         "title": "PublishDetailsIn",
         "type": "object"
       },
+      "PublishRefreshed": {
+        "properties": {
+          "changed": {
+            "description": "How many of them changed state (live, edited, removed or failed).",
+            "title": "Changed",
+            "type": "integer"
+          },
+          "checked": {
+            "description": "How many staged or edited pieces were asked about.",
+            "title": "Checked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "checked",
+          "changed"
+        ],
+        "title": "PublishRefreshed",
+        "type": "object"
+      },
+      "PublishTarget": {
+        "properties": {
+          "collection": {
+            "default": "",
+            "description": "The name or id of the website CMS collection (Framer) this section's pieces are put in.",
+            "maxLength": 120,
+            "title": "Collection",
+            "type": "string"
+          },
+          "name": {
+            "description": "The website section, as people pick it.",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PublishTarget",
+        "type": "object"
+      },
       "PublishTargets": {
         "properties": {
           "targets": {
-            "description": "The website sections a page or article can go to.",
+            "description": "The website sections a page or article can go to, each with its website collection.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PublishTarget"
             },
             "title": "Targets",
             "type": "array"
@@ -69732,9 +72742,9 @@
       "PublishTargetsChange": {
         "properties": {
           "targets": {
-            "description": "The whole list, each 1 to 80 characters; an empty list clears it.",
+            "description": "The whole list; an empty list clears it.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PublishTarget"
             },
             "maxItems": 20,
             "title": "Targets",
@@ -72169,6 +75179,22 @@
           }
         },
         "title": "RegenerateDraft",
+        "type": "object"
+      },
+      "Reject": {
+        "properties": {
+          "reason": {
+            "description": "Why: kept so the same idea is not suggested again.",
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "Reject",
         "type": "object"
       },
       "Relationship": {
@@ -77783,6 +80809,29 @@
           "note"
         ],
         "title": "SendBack",
+        "type": "object"
+      },
+      "SendBackByLink": {
+        "properties": {
+          "body": {
+            "description": "What to change.",
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 2000,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "body"
+        ],
+        "title": "SendBackByLink",
         "type": "object"
       },
       "SendBackResult": {
@@ -86053,6 +89102,191 @@
           "facts"
         ],
         "title": "StudioFacts",
+        "type": "object"
+      },
+      "SuggestStarted": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued",
+          "message"
+        ],
+        "title": "SuggestStarted",
+        "type": "object"
+      },
+      "SuggestStatus": {
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why not, in plain words.",
+            "title": "Message"
+          },
+          "ready": {
+            "description": "True when the Marketing agent's idea slot is on and can be asked.",
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready"
+        ],
+        "title": "SuggestStatus",
+        "type": "object"
+      },
+      "SuggestedChain": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "description": "create: written on Apply. skip: this kind already has steps and is never overwritten. blocked: a teammate for a seat is not picked yet.",
+            "enum": [
+              "create",
+              "skip",
+              "blocked"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "state",
+          "steps",
+          "reason"
+        ],
+        "title": "SuggestedChain",
+        "type": "object"
+      },
+      "SuggestedChains": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedChain"
+            },
+            "title": "Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds"
+        ],
+        "title": "SuggestedChains",
+        "type": "object"
+      },
+      "SuggestedChainsIn": {
+        "properties": {
+          "final": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The teammate who gives the last approval to a NEW fact.",
+            "title": "Final"
+          },
+          "head": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The teammate for the head of marketing's approval step.",
+            "title": "Head"
+          },
+          "keeper": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The teammate who keeps the approved facts: the second step of every fact approval.",
+            "title": "Keeper"
+          },
+          "seo": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The teammate for the SEO check step.",
+            "title": "Seo"
+          }
+        },
+        "title": "SuggestedChainsIn",
+        "type": "object"
+      },
+      "SuggestedStep": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "stage": {
+            "default": 1,
+            "title": "Stage",
+            "type": "integer"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "who"
+        ],
+        "title": "SuggestedStep",
         "type": "object"
       },
       "SuggestedTime": {
@@ -103095,7 +106329,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/CustomerRef"
+                    "$ref": "#/components/schemas/AdvocacyCustomerRef"
                   },
                   "title": "Response List Customer Accounts",
                   "type": "array"
@@ -103272,6 +106506,104 @@
           }
         },
         "summary": "Change Client Permission",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/client-permissions/{permission_id}/pending/approve": {
+      "post": {
+        "description": "Approve the current step of a waiting change: the person whose step it is, or an admin; never who proposed it (an admin may). The last approval puts the change in force.",
+        "operationId": "approve_pending_change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "permission_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Permission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPermissionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Pending Change",
+        "tags": [
+          "advocacy"
+        ]
+      }
+    },
+    "/api/v2/client-permissions/{permission_id}/pending/cancel": {
+      "post": {
+        "description": "Drop a waiting change. The permission stays exactly as it was.",
+        "operationId": "cancel_pending_change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "permission_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Permission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPending"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPermissionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Pending Change",
         "tags": [
           "advocacy"
         ]
@@ -103617,6 +106949,424 @@
         ]
       }
     },
+    "/api/v2/competitor-claims": {
+      "get": {
+        "description": "Every recorded claim, newest change first. An approved claim past its end date reads 'expired'.",
+        "operationId": "list_competitor_claims",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "competitor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competitor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "approved",
+                    "retired"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CompetitorClaim"
+                  },
+                  "title": "Response List Competitor Claims",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Competitor Claims",
+        "tags": [
+          "competitor-claims"
+        ]
+      },
+      "post": {
+        "description": "Record a claim as a draft: it can't be used until the product reviewer or an admin approves it. It ends six months after it was seen unless you say otherwise.",
+        "operationId": "create_competitor_claim",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitorClaimCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorClaimDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Competitor Claim",
+        "tags": [
+          "competitor-claims"
+        ]
+      }
+    },
+    "/api/v2/competitor-claims/competitors": {
+      "get": {
+        "description": "The competitors named so far, for the picker.",
+        "operationId": "list_competitors",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response List Competitors",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Competitors",
+        "tags": [
+          "competitor-claims"
+        ]
+      }
+    },
+    "/api/v2/competitor-claims/import/apply": {
+      "post": {
+        "description": "Create the new claims from a CSV that was checked, as drafts for the product reviewer or an admin to approve. A claim that already exists is never changed; refused rows are listed, not dropped.",
+        "operationId": "apply_claims_import",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_apply_claims_import"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Claims Import",
+        "tags": [
+          "competitor-claims"
+        ]
+      }
+    },
+    "/api/v2/competitor-claims/import/dry-run": {
+      "post": {
+        "description": "Check a CSV (ID, competitor, claim, source URL, date seen, expires): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written.",
+        "operationId": "check_claims_import",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_check_claims_import"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Claims Import",
+        "tags": [
+          "competitor-claims"
+        ]
+      }
+    },
+    "/api/v2/competitor-claims/{claim_id}": {
+      "get": {
+        "operationId": "get_competitor_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorClaimDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Competitor Claim",
+        "tags": [
+          "competitor-claims"
+        ]
+      },
+      "patch": {
+        "description": "Change a claim. Every change is logged with what it was and what it became. Changing what an approved claim says sends it back to draft for a new approval.",
+        "operationId": "change_competitor_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitorClaimChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorClaimDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Competitor Claim",
+        "tags": [
+          "competitor-claims"
+        ]
+      }
+    },
+    "/api/v2/competitor-claims/{claim_id}/approve": {
+      "post": {
+        "description": "Approve a draft claim: the product reviewer or an admin (never its author unless an admin). It needs its source and a live end date.",
+        "operationId": "approve_competitor_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorClaimDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Competitor Claim",
+        "tags": [
+          "competitor-claims"
+        ]
+      }
+    },
+    "/api/v2/competitor-claims/{claim_id}/retire": {
+      "post": {
+        "description": "Take a claim out of use for good (nothing is deleted). A new claim replaces it.",
+        "operationId": "retire_competitor_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimRetire"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorClaimDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire Competitor Claim",
+        "tags": [
+          "competitor-claims"
+        ]
+      }
+    },
     "/api/v2/content-pieces": {
       "get": {
         "description": "Pieces for the Marketing team: waiting on you (mine), waiting for your approval, ones you drafted, or all.",
@@ -103736,7 +107486,7 @@
     },
     "/api/v2/content-pieces/approve-by-link": {
       "post": {
-        "description": "Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve.",
+        "description": "Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve. Marketing access is not needed.",
         "operationId": "approve_content_piece_by_link",
         "requestBody": {
           "content": {
@@ -103798,6 +107548,72 @@
         ]
       }
     },
+    "/api/v2/content-pieces/link/view": {
+      "post": {
+        "description": "What the link is for: the piece's text, who asked and which step. Reading it does not use the link up.",
+        "operationId": "view_content_piece_by_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveByLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "View Content Piece By Link",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/publish-refresh": {
+      "post": {
+        "description": "Refresh status on the list: ask the website about every staged or edited piece at once. It only reads. Until the Studio check is connected it says so.",
+        "operationId": "refresh_content_pieces_publish_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishRefreshed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Refresh Content Pieces Publish Status",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
     "/api/v2/content-pieces/publish-targets": {
       "get": {
         "description": "The website sections a page or article can go to (an admin keeps the list; empty to begin with).",
@@ -103821,7 +107637,7 @@
         ]
       },
       "put": {
-        "description": "Admins only: the whole short list of website sections.",
+        "description": "Admins only: the whole short list of website sections, each with the website collection (Framer CMS) its pieces go to.",
         "operationId": "put_content_publish_targets",
         "requestBody": {
           "content": {
@@ -103856,6 +107672,49 @@
           }
         },
         "summary": "Put Content Publish Targets",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/send-back-by-link": {
+      "post": {
+        "description": "Send it back to its author through the link, with what to change. Uses the link up, like approving does.",
+        "operationId": "send_back_content_piece_by_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendBackByLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Back Content Piece By Link",
         "tags": [
           "content",
           "content"
@@ -103920,6 +107779,92 @@
           }
         },
         "summary": "Put Content Approval Settings",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/settings/suggested-chains/apply": {
+      "post": {
+        "description": "Admins only: fill in the approval steps for every kind that has none. A kind that already has steps is never changed; a kind whose seat you left empty is skipped and reported.",
+        "operationId": "apply_suggested_chains",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestedChainsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedChains"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Suggested Chains",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/settings/suggested-chains/preview": {
+      "post": {
+        "description": "Admins only: what Suggested chains would do, kind by kind. Writes nothing.",
+        "operationId": "preview_suggested_chains",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestedChainsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedChains"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Suggested Chains",
         "tags": [
           "content",
           "content"
@@ -104263,6 +108208,51 @@
         ]
       }
     },
+    "/api/v2/content-pieces/{piece_id}/publish": {
+      "post": {
+        "description": "Send to website: put an approved page or article on the website STAGING area (the Studio Publisher does it; the CRM holds no website key). A team member then deploys it in Framer and the CRM sees it live by itself.\nIts author, its approver or an admin. It needs the website step turned on (an admin's Studio slot), the piece's details filled in and its section's collection set. Sending again from staged, edited, removed or failed makes a fresh staging copy. Nothing goes live from here.",
+        "operationId": "send_content_piece_to_website",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Content Piece To Website",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
     "/api/v2/content-pieces/{piece_id}/publish-details": {
       "patch": {
         "description": "Fill in how a page or article goes to the website: the end of its address, the meta texts and the section. Its author or an admin, before it is with the website.",
@@ -104312,6 +108302,51 @@
           }
         },
         "summary": "Change Content Piece Publish Details",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/publish-refresh": {
+      "post": {
+        "description": "Refresh status: ask the website whether a staged piece is live yet (a team member deploys it in Framer). It only reads. Until the Studio check is connected (P2) it says so.",
+        "operationId": "refresh_content_piece_publish_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Content Piece Publish Status",
         "tags": [
           "content",
           "content"
@@ -121928,6 +125963,622 @@
         "summary": "Get Team Mailboxes",
         "tags": [
           "mailboxes"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/accept-step": {
+      "get": {
+        "description": "The optional approval step for the agent's suggestions (off by default).",
+        "operationId": "get_accept_step",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptStep"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Accept Step",
+        "tags": [
+          "marketing-backlog"
+        ]
+      },
+      "put": {
+        "description": "Admins only: switch the approval step on or off and name who approves (a person, or a role whose holder is named in Settings). Ideas people add never take it.",
+        "operationId": "put_accept_step",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptStepChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptStep"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Accept Step",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/channels": {
+      "get": {
+        "description": "Every channel of the Marketing plan with who decides on it and what its backlog holds.",
+        "operationId": "list_backlog_channels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BacklogChannel"
+                  },
+                  "title": "Response List Backlog Channels",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Backlog Channels",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/channels/{channel_id}/suggest": {
+      "post": {
+        "description": "'Suggest more': ask the Marketing agent for ideas for this channel (its owner, a Marketing head or an admin). The ideas arrive as Suggested items later; nothing is accepted for you.",
+        "operationId": "ask_for_suggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask For Suggestions",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/items": {
+      "get": {
+        "description": "The items, accepted ones oldest first (the next to be taken is on top), the rest newest first.",
+        "operationId": "list_backlog_items",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "channel_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "suggested",
+                    "accepted",
+                    "scheduled",
+                    "done",
+                    "rejected"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BacklogItem"
+                  },
+                  "title": "Response List Backlog Items",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Backlog Items",
+        "tags": [
+          "marketing-backlog"
+        ]
+      },
+      "post": {
+        "description": "A person adds an idea to a channel's backlog: it starts Accepted (the owner's own decision). A duplicate of anything in the backlog, rejected or posted is refused.",
+        "operationId": "add_backlog_item",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BacklogItemCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Backlog Item",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/items/{item_id}": {
+      "get": {
+        "operationId": "get_backlog_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Backlog Item",
+        "tags": [
+          "marketing-backlog"
+        ]
+      },
+      "patch": {
+        "operationId": "change_backlog_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BacklogItemChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Backlog Item",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/items/{item_id}/accept": {
+      "post": {
+        "operationId": "accept_backlog_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Backlog Item",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/items/{item_id}/approve": {
+      "post": {
+        "description": "The approver (or an admin) approves an agent suggestion the owner accepted: it becomes Accepted.",
+        "operationId": "approve_backlog_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Backlog Item",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/items/{item_id}/decline": {
+      "post": {
+        "description": "The approver (or an admin) declines it, with a reason that is kept so the idea is not suggested again.",
+        "operationId": "decline_backlog_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decline Backlog Item",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/items/{item_id}/reject": {
+      "post": {
+        "description": "Reject with a reason. The idea stays on file so the same one is not suggested again.",
+        "operationId": "reject_backlog_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Backlog Item",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/items/{item_id}/reopen": {
+      "post": {
+        "operationId": "reopen_backlog_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Backlog Item",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/suggest-status": {
+      "get": {
+        "description": "Whether 'Suggest more' can be used: the Marketing agent's idea slot must be switched on in Settings.",
+        "operationId": "get_suggest_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Suggest Status",
+        "tags": [
+          "marketing-backlog"
         ]
       }
     },

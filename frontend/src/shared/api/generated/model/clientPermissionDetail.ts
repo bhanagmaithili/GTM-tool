@@ -4,7 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { CustomerRef } from './customerRef';
+import type { AdvocacyCustomerRef } from './advocacyCustomerRef';
 import type { ClientPermissionDetailCreatedBy } from './clientPermissionDetailCreatedBy';
 import type { PermissionEvent } from './permissionEvent';
 import type { ClientPermissionDetailEvidenceUrl } from './clientPermissionDetailEvidenceUrl';
@@ -14,12 +14,13 @@ import type { ClientPermissionDetailGrantedByTitle } from './clientPermissionDet
 import type { ClientPermissionDetailGrantedOn } from './clientPermissionDetailGrantedOn';
 import type { ClientPermissionDetailKind } from './clientPermissionDetailKind';
 import type { ClientPermissionDetailNotes } from './clientPermissionDetailNotes';
+import type { ClientPermissionDetailPending } from './clientPermissionDetailPending';
 import type { ClientPermissionDetailRecordedStatus } from './clientPermissionDetailRecordedStatus';
 import type { ClientPermissionDetailScope } from './clientPermissionDetailScope';
 import type { ClientPermissionDetailStatus } from './clientPermissionDetailStatus';
 
 export interface ClientPermissionDetail {
-  account: CustomerRef;
+  account: AdvocacyCustomerRef;
   created_at: string;
   created_by: ClientPermissionDetailCreatedBy;
   events: PermissionEvent[];
@@ -31,6 +32,8 @@ export interface ClientPermissionDetail {
   id: string;
   kind: ClientPermissionDetailKind;
   notes: ClientPermissionDetailNotes;
+  /** A change waiting for approval, when this kind has approval steps. */
+  pending?: ClientPermissionDetailPending;
   recorded_status: ClientPermissionDetailRecordedStatus;
   scope: ClientPermissionDetailScope;
   /** What it is today: a granted permission past its end date reads 'expired'. */

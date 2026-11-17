@@ -8,4 +8,4 @@
 /**
  * Or a role, resolved when the piece is sent for review: the account's owner, the piece's author, or the person named for product, client step or named answerer.
  */
-export type ChainStepInRole = 'account_owner' | 'author' | 'product' | 'client' | 'named_answerer' | null;
+export type ChainStepInRole = 'account_owner' | 'author' | 'byline' | 'product' | 'client' | 'named_answerer' | null;

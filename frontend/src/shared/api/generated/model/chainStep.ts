@@ -12,4 +12,5 @@ export interface ChainStep {
   label: string;
   optional: boolean;
   role: ChainStepRole;
+  stage?: number;
 }

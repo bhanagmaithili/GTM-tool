@@ -4,7 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { CustomerRef } from './customerRef';
+import type { AdvocacyCustomerRef } from './advocacyCustomerRef';
 import type { AdvocacyAskAskedBy } from './advocacyAskAskedBy';
 import type { AdvocacyAskContactName } from './advocacyAskContactName';
 import type { AdvocacyAskKind } from './advocacyAskKind';
@@ -15,7 +15,7 @@ import type { AdvocacyAskOutcomeOn } from './advocacyAskOutcomeOn';
 import type { AdvocacyAskStatus } from './advocacyAskStatus';
 
 export interface AdvocacyAsk {
-  account: CustomerRef;
+  account: AdvocacyCustomerRef;
   asked_by: AdvocacyAskAskedBy;
   asked_on: string;
   /** You may record how it ended: the person who asked, or an admin, while it is open. */

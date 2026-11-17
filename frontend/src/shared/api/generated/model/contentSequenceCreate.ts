@@ -8,7 +8,9 @@ import type { ContentSequenceCreateApproverId } from './contentSequenceCreateApp
 import type { ContentSequenceCreateApproverRole } from './contentSequenceCreateApproverRole';
 import type { ContentSequenceCreateChannel } from './contentSequenceCreateChannel';
 import type { ContentSequenceCreateIntervalDays } from './contentSequenceCreateIntervalDays';
+import type { ContentSequenceCreateMotion } from './contentSequenceCreateMotion';
 import type { ContentSequenceCreateOwnerId } from './contentSequenceCreateOwnerId';
+import type { ContentSequenceCreatePersona } from './contentSequenceCreatePersona';
 import type { ContentSequenceCreatePieceKind } from './contentSequenceCreatePieceKind';
 import type { ContentSequenceCreateProgram } from './contentSequenceCreateProgram';
 import type { ContentSequenceCreateRhythm } from './contentSequenceCreateRhythm';
@@ -23,6 +25,8 @@ export interface ContentSequenceCreate {
   channel?: ContentSequenceCreateChannel;
   /** Custom rhythm: days between periods. */
   interval_days?: ContentSequenceCreateIntervalDays;
+  /** The marketing motion letter A to E and the audience, e.g. 'B - SI partner leads'. 'unknown' goes to the Brief agent when left out. */
+  motion?: ContentSequenceCreateMotion;
   /**
    * @minLength 1
    * @maxLength 200
@@ -30,6 +34,8 @@ export interface ContentSequenceCreate {
   name: string;
   /** You, when left out. */
   owner_id?: ContentSequenceCreateOwnerId;
+  /** Who the content is for, in your words. The Brief agent's usual audience when left out. */
+  persona?: ContentSequenceCreatePersona;
   piece_kind?: ContentSequenceCreatePieceKind;
   program?: ContentSequenceCreateProgram;
   rhythm?: ContentSequenceCreateRhythm;

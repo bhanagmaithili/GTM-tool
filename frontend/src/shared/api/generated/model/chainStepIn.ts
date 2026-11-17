@@ -20,4 +20,10 @@ export interface ChainStepIn {
   optional?: boolean;
   /** Or a role, resolved when the piece is sent for review: the account's owner, the piece's author, or the person named for product, client step or named answerer. */
   role?: ChainStepInRole;
+  /**
+   * Which approval stage the step belongs to. Only a video uses a second stage: the script is approved first, then the final file goes through the steps marked 2.
+   * @minimum 1
+   * @maximum 2
+   */
+  stage?: number;
 }

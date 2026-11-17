@@ -6,6 +6,7 @@
  */
 import type { ContentApprovalSettingsApprovers } from './contentApprovalSettingsApprovers';
 import type { ContentApprovalSettingsChains } from './contentApprovalSettingsChains';
+import type { ChainDelegate } from './chainDelegate';
 import type { ContentApprovalSettingsRoleHolders } from './contentApprovalSettingsRoleHolders';
 
 export interface ContentApprovalSettings {
@@ -13,6 +14,8 @@ export interface ContentApprovalSettings {
   approvers: ContentApprovalSettingsApprovers;
   /** Kinds with more than one approval step, in order. A kind not listed has one approval, as before. */
   chains: ContentApprovalSettingsChains;
+  /** The stand-in for an approver who is away, for the kinds an admin chose. Off by default. */
+  delegate: ChainDelegate;
   /** Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way. */
   email_link_approval: boolean;
   /** The person behind the product and named-answerer roles, if an admin named them. */

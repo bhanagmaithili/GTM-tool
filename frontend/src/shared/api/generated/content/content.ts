@@ -46,6 +46,7 @@ import type {
   ContentSequenceSettingsChange,
   ContentStepIn,
   HTTPValidationError,
+  LinkView,
   ListContentPiecesParams,
   ListContentSequencesParams,
   MarkPosted,
@@ -53,9 +54,13 @@ import type {
   MeasureDays,
   MeasureDaysChange,
   PublishDetailsIn,
+  PublishRefreshed,
   PublishTargets,
   PublishTargetsChange,
-  Say
+  Say,
+  SendBackByLink,
+  SuggestedChains,
+  SuggestedChainsIn
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -246,7 +251,7 @@ export const useCreateContentPiece = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve.
+ * Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve. Marketing access is not needed.
  * @summary Approve Content Piece By Link
  */
 export const getApproveContentPieceByLinkUrl = () => {
@@ -418,6 +423,149 @@ export function useGetContentPieceCounts<TData = Awaited<ReturnType<typeof getCo
 
 
 /**
+ * What the link is for: the piece's text, who asked and which step. Reading it does not use the link up.
+ * @summary View Content Piece By Link
+ */
+export const getViewContentPieceByLinkUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/link/view`
+}
+
+export const viewContentPieceByLink = async (approveByLink: ApproveByLink, options?: RequestInit): Promise<LinkView> => {
+  
+  return apiFetch<LinkView>(getViewContentPieceByLinkUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approveByLink,)
+  }
+);}
+
+
+
+
+export const getViewContentPieceByLinkMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof viewContentPieceByLink>>, TError,{data: ApproveByLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof viewContentPieceByLink>>, TError,{data: ApproveByLink}, TContext> => {
+
+const mutationKey = ['viewContentPieceByLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof viewContentPieceByLink>>, {data: ApproveByLink}> = (props) => {
+          const {data} = props ?? {};
+
+          return  viewContentPieceByLink(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ViewContentPieceByLinkMutationResult = NonNullable<Awaited<ReturnType<typeof viewContentPieceByLink>>>
+    export type ViewContentPieceByLinkMutationBody = ApproveByLink
+    export type ViewContentPieceByLinkMutationError = HTTPValidationError
+
+    /**
+ * @summary View Content Piece By Link
+ */
+export const useViewContentPieceByLink = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof viewContentPieceByLink>>, TError,{data: ApproveByLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof viewContentPieceByLink>>,
+        TError,
+        {data: ApproveByLink},
+        TContext
+      > => {
+
+      const mutationOptions = getViewContentPieceByLinkMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Refresh status on the list: ask the website about every staged or edited piece at once. It only reads. Until the Studio check is connected it says so.
+ * @summary Refresh Content Pieces Publish Status
+ */
+export const getRefreshContentPiecesPublishStatusUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/publish-refresh`
+}
+
+export const refreshContentPiecesPublishStatus = async ( options?: RequestInit): Promise<PublishRefreshed> => {
+  
+  return apiFetch<PublishRefreshed>(getRefreshContentPiecesPublishStatusUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRefreshContentPiecesPublishStatusMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshContentPiecesPublishStatus>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshContentPiecesPublishStatus>>, TError,void, TContext> => {
+
+const mutationKey = ['refreshContentPiecesPublishStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshContentPiecesPublishStatus>>, void> = () => {
+          
+
+          return  refreshContentPiecesPublishStatus(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshContentPiecesPublishStatusMutationResult = NonNullable<Awaited<ReturnType<typeof refreshContentPiecesPublishStatus>>>
+    
+    export type RefreshContentPiecesPublishStatusMutationError = unknown
+
+    /**
+ * @summary Refresh Content Pieces Publish Status
+ */
+export const useRefreshContentPiecesPublishStatus = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshContentPiecesPublishStatus>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshContentPiecesPublishStatus>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getRefreshContentPiecesPublishStatusMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The website sections a page or article can go to (an admin keeps the list; empty to begin with).
  * @summary Get Content Publish Targets
  */
@@ -519,7 +667,7 @@ export function useGetContentPublishTargets<TData = Awaited<ReturnType<typeof ge
 
 
 /**
- * Admins only: the whole short list of website sections.
+ * Admins only: the whole short list of website sections, each with the website collection (Framer CMS) its pieces go to.
  * @summary Put Content Publish Targets
  */
 export const getPutContentPublishTargetsUrl = () => {
@@ -587,6 +735,78 @@ export const usePutContentPublishTargets = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPutContentPublishTargetsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Send it back to its author through the link, with what to change. Uses the link up, like approving does.
+ * @summary Send Back Content Piece By Link
+ */
+export const getSendBackContentPieceByLinkUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/send-back-by-link`
+}
+
+export const sendBackContentPieceByLink = async (sendBackByLink: SendBackByLink, options?: RequestInit): Promise<ContentPieceDetail> => {
+  
+  return apiFetch<ContentPieceDetail>(getSendBackContentPieceByLinkUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sendBackByLink,)
+  }
+);}
+
+
+
+
+export const getSendBackContentPieceByLinkMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendBackContentPieceByLink>>, TError,{data: SendBackByLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendBackContentPieceByLink>>, TError,{data: SendBackByLink}, TContext> => {
+
+const mutationKey = ['sendBackContentPieceByLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendBackContentPieceByLink>>, {data: SendBackByLink}> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendBackContentPieceByLink(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendBackContentPieceByLinkMutationResult = NonNullable<Awaited<ReturnType<typeof sendBackContentPieceByLink>>>
+    export type SendBackContentPieceByLinkMutationBody = SendBackByLink
+    export type SendBackContentPieceByLinkMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Back Content Piece By Link
+ */
+export const useSendBackContentPieceByLink = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendBackContentPieceByLink>>, TError,{data: SendBackByLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendBackContentPieceByLink>>,
+        TError,
+        {data: SendBackByLink},
+        TContext
+      > => {
+
+      const mutationOptions = getSendBackContentPieceByLinkMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -760,6 +980,150 @@ export const usePutContentApprovalSettings = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPutContentApprovalSettingsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Admins only: fill in the approval steps for every kind that has none. A kind that already has steps is never changed; a kind whose seat you left empty is skipped and reported.
+ * @summary Apply Suggested Chains
+ */
+export const getApplySuggestedChainsUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/settings/suggested-chains/apply`
+}
+
+export const applySuggestedChains = async (suggestedChainsIn: SuggestedChainsIn, options?: RequestInit): Promise<SuggestedChains> => {
+  
+  return apiFetch<SuggestedChains>(getApplySuggestedChainsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      suggestedChainsIn,)
+  }
+);}
+
+
+
+
+export const getApplySuggestedChainsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applySuggestedChains>>, TError,{data: SuggestedChainsIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof applySuggestedChains>>, TError,{data: SuggestedChainsIn}, TContext> => {
+
+const mutationKey = ['applySuggestedChains'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applySuggestedChains>>, {data: SuggestedChainsIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  applySuggestedChains(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplySuggestedChainsMutationResult = NonNullable<Awaited<ReturnType<typeof applySuggestedChains>>>
+    export type ApplySuggestedChainsMutationBody = SuggestedChainsIn
+    export type ApplySuggestedChainsMutationError = HTTPValidationError
+
+    /**
+ * @summary Apply Suggested Chains
+ */
+export const useApplySuggestedChains = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applySuggestedChains>>, TError,{data: SuggestedChainsIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof applySuggestedChains>>,
+        TError,
+        {data: SuggestedChainsIn},
+        TContext
+      > => {
+
+      const mutationOptions = getApplySuggestedChainsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Admins only: what Suggested chains would do, kind by kind. Writes nothing.
+ * @summary Preview Suggested Chains
+ */
+export const getPreviewSuggestedChainsUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/settings/suggested-chains/preview`
+}
+
+export const previewSuggestedChains = async (suggestedChainsIn: SuggestedChainsIn, options?: RequestInit): Promise<SuggestedChains> => {
+  
+  return apiFetch<SuggestedChains>(getPreviewSuggestedChainsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      suggestedChainsIn,)
+  }
+);}
+
+
+
+
+export const getPreviewSuggestedChainsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSuggestedChains>>, TError,{data: SuggestedChainsIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewSuggestedChains>>, TError,{data: SuggestedChainsIn}, TContext> => {
+
+const mutationKey = ['previewSuggestedChains'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewSuggestedChains>>, {data: SuggestedChainsIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewSuggestedChains(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewSuggestedChainsMutationResult = NonNullable<Awaited<ReturnType<typeof previewSuggestedChains>>>
+    export type PreviewSuggestedChainsMutationBody = SuggestedChainsIn
+    export type PreviewSuggestedChainsMutationError = HTTPValidationError
+
+    /**
+ * @summary Preview Suggested Chains
+ */
+export const usePreviewSuggestedChains = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSuggestedChains>>, TError,{data: SuggestedChainsIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewSuggestedChains>>,
+        TError,
+        {data: SuggestedChainsIn},
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewSuggestedChainsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -1325,6 +1689,78 @@ export function useGetContentPieceMeasure<TData = Awaited<ReturnType<typeof getC
 
 
 /**
+ * Send to website: put an approved page or article on the website STAGING area (the Studio Publisher does it; the CRM holds no website key). A team member then deploys it in Framer and the CRM sees it live by itself.
+Its author, its approver or an admin. It needs the website step turned on (an admin's Studio slot), the piece's details filled in and its section's collection set. Sending again from staged, edited, removed or failed makes a fresh staging copy. Nothing goes live from here.
+ * @summary Send Content Piece To Website
+ */
+export const getSendContentPieceToWebsiteUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/publish`
+}
+
+export const sendContentPieceToWebsite = async (pieceId: string, options?: RequestInit): Promise<ContentPieceDetail> => {
+  
+  return apiFetch<ContentPieceDetail>(getSendContentPieceToWebsiteUrl(pieceId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getSendContentPieceToWebsiteMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendContentPieceToWebsite>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendContentPieceToWebsite>>, TError,{pieceId: string}, TContext> => {
+
+const mutationKey = ['sendContentPieceToWebsite'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendContentPieceToWebsite>>, {pieceId: string}> = (props) => {
+          const {pieceId} = props ?? {};
+
+          return  sendContentPieceToWebsite(pieceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendContentPieceToWebsiteMutationResult = NonNullable<Awaited<ReturnType<typeof sendContentPieceToWebsite>>>
+    
+    export type SendContentPieceToWebsiteMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Content Piece To Website
+ */
+export const useSendContentPieceToWebsite = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendContentPieceToWebsite>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendContentPieceToWebsite>>,
+        TError,
+        {pieceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getSendContentPieceToWebsiteMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Fill in how a page or article goes to the website: the end of its address, the meta texts and the section. Its author or an admin, before it is with the website.
  * @summary Change Content Piece Publish Details
  */
@@ -1394,6 +1830,77 @@ export const useChangeContentPiecePublishDetails = <TError = HTTPValidationError
       > => {
 
       const mutationOptions = getChangeContentPiecePublishDetailsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Refresh status: ask the website whether a staged piece is live yet (a team member deploys it in Framer). It only reads. Until the Studio check is connected (P2) it says so.
+ * @summary Refresh Content Piece Publish Status
+ */
+export const getRefreshContentPiecePublishStatusUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/publish-refresh`
+}
+
+export const refreshContentPiecePublishStatus = async (pieceId: string, options?: RequestInit): Promise<ContentPieceDetail> => {
+  
+  return apiFetch<ContentPieceDetail>(getRefreshContentPiecePublishStatusUrl(pieceId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRefreshContentPiecePublishStatusMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshContentPiecePublishStatus>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshContentPiecePublishStatus>>, TError,{pieceId: string}, TContext> => {
+
+const mutationKey = ['refreshContentPiecePublishStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshContentPiecePublishStatus>>, {pieceId: string}> = (props) => {
+          const {pieceId} = props ?? {};
+
+          return  refreshContentPiecePublishStatus(pieceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshContentPiecePublishStatusMutationResult = NonNullable<Awaited<ReturnType<typeof refreshContentPiecePublishStatus>>>
+    
+    export type RefreshContentPiecePublishStatusMutationError = HTTPValidationError
+
+    /**
+ * @summary Refresh Content Piece Publish Status
+ */
+export const useRefreshContentPiecePublishStatus = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshContentPiecePublishStatus>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshContentPiecePublishStatus>>,
+        TError,
+        {pieceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRefreshContentPiecePublishStatusMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

@@ -4,11 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { PublishTarget } from './publishTarget';
 
 export interface PublishTargetsChange {
   /**
-   * The whole list, each 1 to 80 characters; an empty list clears it.
+   * The whole list; an empty list clears it.
    * @maxItems 20
    */
-  targets: string[];
+  targets: PublishTarget[];
 }

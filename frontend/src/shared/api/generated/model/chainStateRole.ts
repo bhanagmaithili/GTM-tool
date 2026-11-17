@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ChainStateRole = 'account_owner' | 'author' | 'product' | 'client' | 'named_answerer' | null;
+export type ChainStateRole = 'account_owner' | 'author' | 'byline' | 'product' | 'client' | 'named_answerer' | null;

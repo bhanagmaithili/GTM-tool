@@ -6,8 +6,11 @@
  */
 import type { ExperimentBodyChange } from './experimentBodyChange';
 import type { ExperimentBodyChannelId } from './experimentBodyChannelId';
+import type { ExperimentBodyCrmMeasure } from './experimentBodyCrmMeasure';
 import type { ExperimentBodyEndsOn } from './experimentBodyEndsOn';
+import type { ExperimentGroup } from './experimentGroup';
 import type { ExperimentBodyMetric } from './experimentBodyMetric';
+import type { ExperimentBodyName } from './experimentBodyName';
 import type { ExperimentBodyOwnerUserId } from './experimentBodyOwnerUserId';
 import type { ExperimentBodyStartsOn } from './experimentBodyStartsOn';
 
@@ -16,7 +19,14 @@ export interface ExperimentBody {
   change?: ExperimentBodyChange;
   /** A channel of this motion, when it is about one. */
   channel_id?: ExperimentBodyChannelId;
+  /** How the CRM measures it: leads_by_landing_page, or the key of a CRM reader. Unknown values are refused. */
+  crm_measure?: ExperimentBodyCrmMeasure;
   ends_on?: ExperimentBodyEndsOn;
+  /**
+   * The groups compared, each a landing page path pattern.
+   * @maxItems 6
+   */
+  groups?: ExperimentGroup[];
   /**
    * What we believe will happen, and why.
    * @minLength 1
@@ -25,6 +35,8 @@ export interface ExperimentBody {
   hypothesis: string;
   /** What we will watch. */
   metric?: ExperimentBodyMetric;
+  /** A short title for the experiment. */
+  name?: ExperimentBodyName;
   owner_user_id?: ExperimentBodyOwnerUserId;
   starts_on?: ExperimentBodyStartsOn;
 }

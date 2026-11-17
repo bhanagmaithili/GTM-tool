@@ -9,8 +9,13 @@ import type { ContentPieceApprovedAt } from './contentPieceApprovedAt';
 import type { ContentPieceApprover } from './contentPieceApprover';
 import type { ContentPieceAssetId } from './contentPieceAssetId';
 import type { ContentPieceAuthor } from './contentPieceAuthor';
+import type { ContentPieceByline } from './contentPieceByline';
 import type { ChainState } from './chainState';
 import type { ContentPieceChannel } from './contentPieceChannel';
+import type { ContentPieceCheckAt } from './contentPieceCheckAt';
+import type { CheckIssue } from './checkIssue';
+import type { ContentPieceCheckVerdict } from './contentPieceCheckVerdict';
+import type { LinkedClaim } from './linkedClaim';
 import type { LinkedFact } from './linkedFact';
 import type { ContentPieceKind } from './contentPieceKind';
 import type { ContentPieceLink } from './contentPieceLink';
@@ -18,6 +23,7 @@ import type { ContentPieceOwner } from './contentPieceOwner';
 import type { ContentPiecePostedAt } from './contentPiecePostedAt';
 import type { ContentPiecePostedUrl } from './contentPiecePostedUrl';
 import type { ContentPieceProgram } from './contentPieceProgram';
+import type { ContentPiecePublishState } from './contentPiecePublishState';
 import type { ContentPieceStatus } from './contentPieceStatus';
 
 export interface ContentPiece {
@@ -29,6 +35,8 @@ export interface ContentPiece {
   asset_id: ContentPieceAssetId;
   author: ContentPieceAuthor;
   body: string;
+  /** Who a founder or leader post is written for. */
+  byline?: ContentPieceByline;
   /** You may change the draft (its author or an admin, while it is a draft or sent back). */
   can_edit: boolean;
   /** You may mark it as posted (its author or an admin, once it is approved). */
@@ -40,6 +48,14 @@ export interface ContentPiece {
   /** Its approval steps, when this kind of piece has a chain: who, and which are done. Empty for a single approval. */
   chain: ChainState[];
   channel: ContentPieceChannel;
+  /** When the Checker's answer came in. */
+  check_at?: ContentPieceCheckAt;
+  /** What the Checker found, when it said anything. */
+  check_issues?: CheckIssue[];
+  /** What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call. */
+  check_verdict?: ContentPieceCheckVerdict;
+  /** The competitor claims it uses, with what each is today. */
+  claims?: LinkedClaim[];
   created_at: string;
   /** The facts it uses, with what each is today. */
   facts: LinkedFact[];
@@ -51,6 +67,10 @@ export interface ContentPiece {
   posted_at: ContentPiecePostedAt;
   posted_url: ContentPiecePostedUrl;
   program: ContentPieceProgram;
+  /** Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed. */
+  publish_state?: ContentPiecePublishState;
+  /** Which approval stage it is in. Only a video has a second one: the script first, then the final file. */
+  stage?: number;
   status: ContentPieceStatus;
   title: string;
   updated_at: string;
