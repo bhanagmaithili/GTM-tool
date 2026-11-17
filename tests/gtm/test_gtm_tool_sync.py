@@ -243,3 +243,24 @@ async def test_the_settings_page_gets_the_list_without_the_marketing_header_and_
     assert await db_session.scalar(select(func.count()).select_from(ToolConnection)) == 0  # reading a list saves nothing
     saved = await api.put(f"{BASE}/brevo/values", json={"values": {"api_key": "k"}}, headers=bearer(ceo))  # writing from Settings works too
     assert saved.status_code == 200 and saved.json()["ready"] is True
+
+
+# ---- the Celery worker must know every table before a sync writes (first live Brevo run failed with NoReferencedTableError on mp_metric_value.motion_id) -------
+
+
+def test_the_sync_tasks_load_every_table_the_metric_store_points_at():
+    import subprocess
+    import sys
+
+    code = (
+        "import app.tasks.tool_sync, app.tasks.google_sync\n"
+        "from gtm.platform.db import Base\n"
+        "tables = Base.metadata.tables\n"
+        "missing = [t for t in ('mp_motion', 'mp_metric_value', 'marketing_assets', 'asset_metrics', 'users') if t not in tables]\n"
+        "assert not missing, missing\n"
+        "from gtm.modules.marketing_plan.metric_models import MetricValueRecord\n"
+        "MetricValueRecord.__table__.c.motion_id.foreign_keys.copy().pop().column  # resolves, or raises NoReferencedTableError\n"
+        "print('ok')\n"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0 and "ok" in done.stdout, done.stderr[-800:]
