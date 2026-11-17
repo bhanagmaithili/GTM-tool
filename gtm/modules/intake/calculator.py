@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from gtm.modules.intake import roi_model
 from gtm.modules.intake.schemas import CalculatorRow, LeadIn
 
 FORM_KEY = "web-roi-form"
@@ -13,8 +14,15 @@ MAX_ROWS = 30
 
 
 def rows_for(raw: dict[str, Any] | None, side: str | None) -> list[CalculatorRow] | None:
-    """Label and value for each calculator field, in the order sent; None for any other lead."""
+    """What the person sent (inputs, in the order sent) and then the estimate the CRM works out from the four inputs; None for any other lead.
+    A result field the sender supplies is dropped: the estimate is always ours. Results are marked (estimate); inputs that are missing or not numbers are named."""
     if not raw or raw.get("form_key") != FORM_KEY or side == "partnership":
         return None
-    found = [CalculatorRow(label=str(key)[:80], value=str(value)[:300]) for key, value in raw.items() if key not in _NOT_CALCULATOR and str(value).strip()]
+    sent = [(str(key), value) for key, value in raw.items() if key not in _NOT_CALCULATOR and str(value).strip() and roi_model.squash(key) not in roi_model.RESULT_SQUASHED]
+    found = [CalculatorRow(label=key[:80], value=str(value)[:300]) for key, value in sent]
+    inputs = {k: value for key, value in sent if (k := roi_model.input_key(key))}
+    work = roi_model.estimate(inputs)
+    found += [CalculatorRow(label=label, value=value) for label, value in work.rows]
+    if work.missing and (inputs or found):
+        found.append(CalculatorRow(label="Not worked out", value="needs a number for: " + ", ".join(work.missing)))
     return found[:MAX_ROWS] or None
