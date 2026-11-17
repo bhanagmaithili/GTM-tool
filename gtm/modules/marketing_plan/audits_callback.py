@@ -69,6 +69,14 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
             run.status, run.ended_at, run.error, run.output = "failed", now, f"The CRM could not take the answer in ({type(problem).__name__}). It is kept on the run.", body
         else:
             run.status, run.ended_at, run.error, run.output = "succeeded", now, None, out
+            if audit.key == "ai_answers":  # A4-2: per-engine numbers beside the findings, when the agent sends them (additive, ignored when absent)
+                from gtm.modules.marketing_plan import aeo_metrics
+
+                try:
+                    async with session.begin_nested():
+                        await aeo_metrics.take_in(session, out, now)
+                except Exception:  # noqa: BLE001  the findings are already in: a bad numbers block never loses the answer
+                    logger.exception("AI answers numbers for run %s could not be taken in", run.id)
             run.summary = str(out.get("summary") or "")[:1000] or None
     if run.status == "failed" and audit is not None and audit.key == "answer_check":
         from gtm.modules.community_watch import answer_check
