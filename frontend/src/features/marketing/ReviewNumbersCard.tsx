@@ -57,15 +57,17 @@ export function ReviewNumbersCard() {
             <fieldset key={site.site} className="flex flex-col gap-2">
               <legend className="mb-1 text-sm font-medium text-fg">{site.name}</legend>
               {site.cells.map((cell) => (
-                <Field key={cell.field} label={cell.label}>
+                <div key={cell.field} className="flex flex-col gap-1">
+                <Field label={cell.label}>
                   <Input
                     inputMode="decimal"
                     disabled={cell.locked}
                     value={draft[id(site.site, cell.field)] ?? (cell.value ?? "").toString()}
                     onChange={(event) => setDraft((was) => ({ ...was, [id(site.site, cell.field)]: event.target.value }))}
                   />
-                  {cell.locked ? <span className="text-xs text-fg-muted">From {cell.source}; typed numbers don&apos;t replace it.</span> : cell.entered_by ? <span className="text-xs text-fg-muted">Typed by {cell.entered_by}.</span> : null}
                 </Field>
+                {cell.locked ? <span className="text-xs text-fg-muted">From {cell.source}; typed numbers don&apos;t replace it.</span> : cell.entered_by ? <span className="text-xs text-fg-muted">Typed by {cell.entered_by}.</span> : null}
+                </div>
               ))}
             </fieldset>
           ))}

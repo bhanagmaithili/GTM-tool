@@ -1,4 +1,4 @@
-import type { SectionProps } from "../../sectionProps";
+import type { SectionProps } from "@/features/settings/sectionProps";
 import { CommunityWatchCard } from "./CommunityWatchCard";
 
 /** Settings for the Marketing workspace. Today: the community watch list. */

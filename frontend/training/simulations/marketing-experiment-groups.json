@@ -8,8 +8,8 @@
   "spec_sections": [
     "W9"
   ],
-  "release": "v5.51-mktexpgroups",
-  "version": "v5.51-mktexpgroups",
+  "release": "v5.51-mktexpgrp",
+  "version": "v5.51-mktexpgrp",
   "duration_min": 1,
   "sandbox": "marketing_workspace_v1",
   "routes": [

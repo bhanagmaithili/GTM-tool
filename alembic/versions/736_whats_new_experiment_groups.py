@@ -19,7 +19,7 @@ down_revision = "735"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.51-mktexpgroups"
+VERSION = "v5.51-mktexpgrp"
 _NOTES = {
     "admin": "In the Control panel an experiment can now have a name, two groups to compare (each with a label and the page addresses that belong to it) and a CRM measure, demo leads by landing page. Each group shows its GA4 sessions and its demo leads over the experiment's dates, or No source yet when there is no number. Nothing is sent.",
 }

@@ -63,7 +63,7 @@ describe("Press targets", () => {
     await userEvent.selectOptions(screen.getByLabelText("Status"), "covered");
     await userEvent.selectOptions(screen.getByLabelText("Owner"), "u2");
     await userEvent.type(screen.getByLabelText("Search targets"), "gartner");
-    const last = api.list.mock.calls.at(-1)?.[0];
+    const last = api.list.mock.calls[api.list.mock.calls.length - 1]?.[0];
     expect(last).toMatchObject({ status: "covered", owner_id: "u2", q: "gartner" });
   });
 

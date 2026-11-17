@@ -309,8 +309,5 @@ export const GROUPS = ["Your account", "Sales process", "Team & access", "AI & k
 export function searchSections(sections: SectionInfo[], query: string): SectionInfo[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return sections;
-  return sections.filter((section) => {
-    const text = `${section.label} ${section.summary} ${section.keywords}`.toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
+  return sections.filter((section) => words.every((word) => `${section.label} ${section.summary} ${section.keywords}`.toLowerCase().includes(word)));
 }

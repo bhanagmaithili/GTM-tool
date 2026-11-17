@@ -19,7 +19,7 @@ down_revision = "737"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.52-mktmentions"
+VERSION = "v5.52-mktment"
 _NOTES = {
     "marketing": "On Press targets there is a new card, Enter this month's mentions: type the number of analyst and press mentions for a month, an optional note, and up to 10 outlet and link rows. A number a sync already filled is never replaced. A listed mention can be linked to a target, and shows in that target's history. Nothing is sent.",
     "admin": "Press targets has a new card, Enter this month's mentions: analyst and press mention counts per month (marked manual, changes logged with who) and up to 10 outlet and link rows, optionally linked to a press target. Future months are refused. Nothing is sent.",

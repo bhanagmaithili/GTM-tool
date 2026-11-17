@@ -67,14 +67,16 @@ export function MentionsCard() {
         >
           <div className="grid gap-3 md:grid-cols-3">
             {(["analyst", "press"] as const).map((kind) => (
-              <Field key={kind} label={kind === "analyst" ? "Analyst mentions" : "Press mentions"}>
-                <Input inputMode="numeric" disabled={count(kind)?.locked} value={shown(kind)} onChange={(event) => setCounts((was) => ({ ...was, [kind]: event.target.value }))} />
+              <div key={kind} className="flex flex-col gap-1">
+                <Field label={kind === "analyst" ? "Analyst mentions" : "Press mentions"}>
+                  <Input inputMode="numeric" disabled={count(kind)?.locked} value={shown(kind)} onChange={(event) => setCounts((was) => ({ ...was, [kind]: event.target.value }))} />
+                </Field>
                 {count(kind)?.locked ? (
                   <span className="text-xs text-fg-muted">From {count(kind)?.source}; typed numbers don&apos;t replace it.</span>
                 ) : count(kind)?.entered_by ? (
                   <span className="text-xs text-fg-muted">Typed by {count(kind)?.entered_by}.</span>
                 ) : null}
-              </Field>
+              </div>
             ))}
             <Field label="Note (optional)">
               <Input value={note ?? query.data?.note ?? ""} onChange={(event) => setNote(event.target.value)} />

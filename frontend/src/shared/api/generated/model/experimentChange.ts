@@ -8,6 +8,7 @@ import type { ExperimentChangeChange } from './experimentChangeChange';
 import type { ExperimentChangeChannelId } from './experimentChangeChannelId';
 import type { ExperimentChangeDecision } from './experimentChangeDecision';
 import type { ExperimentChangeEndsOn } from './experimentChangeEndsOn';
+import type { ExperimentGroup } from './experimentGroup';
 import type { ExperimentChangeHypothesis } from './experimentChangeHypothesis';
 import type { ExperimentChangeMetric } from './experimentChangeMetric';
 import type { ExperimentChangeOwnerUserId } from './experimentChangeOwnerUserId';

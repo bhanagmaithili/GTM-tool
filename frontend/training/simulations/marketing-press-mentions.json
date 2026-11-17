@@ -8,8 +8,8 @@
   "spec_sections": [
     "B21-3"
   ],
-  "release": "v5.52-mktmentions",
-  "version": "v5.52-mktmentions",
+  "release": "v5.52-mktment",
+  "version": "v5.52-mktment",
   "duration_min": 1,
   "sandbox": "marketing_workspace_v1",
   "routes": [

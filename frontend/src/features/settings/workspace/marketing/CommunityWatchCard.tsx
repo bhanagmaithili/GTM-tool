@@ -7,7 +7,7 @@ import type { CommunityWatchCreate, CommunityWatchEntry, CommunityWatchList } fr
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { Button, Dialog, ErrorState, Field, Input, Select, Skeleton, Switch, Tag, Textarea, toast } from "@/shared/ui";
-import { SettingRow, SettingsCard } from "../../ui/SettingsCard";
+import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 
 const KINDS = [
   { value: "subreddit", label: "Subreddit" },
