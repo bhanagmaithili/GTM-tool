@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.events import accounts_dnc as dnc
 from gtm.modules.events import accounts_match as match
 from gtm.modules.events import accounts_review_state as review
 from gtm.modules.events import accounts_vocab as v
@@ -181,6 +182,7 @@ async def commit(session: AsyncSession, event_id: uuid.UUID, body: ImportIn, act
     )  # fmt: skip
     session.add(record)
     await session.flush()
+    await dnc.save(session, event_id, body, actor_id, at)  # the list stays with the event: no sequence is started for anyone on it
     for i in adding:
         line = i.line
         row = EventAccountRecord(
