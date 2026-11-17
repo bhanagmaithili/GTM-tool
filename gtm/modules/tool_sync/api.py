@@ -87,7 +87,7 @@ async def switch_tool(tool: str, body: ToolSwitchBody, session: DbSession, actor
 
 
 @router.post("/{tool}/refresh", response_model=ToolConnectionView)
-async def refresh_tool(tool: str, session: DbSession, actor: MarketingAdmin) -> ToolConnectionView:
+async def refresh_tool(tool: str, session: DbSession, actor: ToolAdmin) -> ToolConnectionView:
     """Run the sync now, exactly as the schedule would. Only while the sync is on; the result (or the failure) shows on the card."""
     out = await service.refresh(session, tool)
     await session.commit()

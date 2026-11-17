@@ -141803,6 +141803,49 @@
         ]
       }
     },
+    "/api/v2/marketing/tools/{tool}/refresh": {
+      "post": {
+        "description": "Run the sync now, exactly as the schedule would. Only while the sync is on; the result (or the failure) shows on the card.",
+        "operationId": "refresh_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "title": "Tool",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolConnectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Tool",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
     "/api/v2/marketing/tools/{tool}/switch": {
       "put": {
         "description": "Turn the scheduled sync on or off. It cannot be turned on until every field is saved.",

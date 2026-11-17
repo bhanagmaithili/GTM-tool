@@ -94,7 +94,7 @@ async def _import(session: AsyncSession, event: EventRecord, person: dict[str, A
         email=email, name=name or None, company=person.get("org") or person.get("company") or None, title=person.get("job_title") or None, phone=person.get("phone") or None,
     )
     channel = f"events:{' '.join(event.name.split())}"
-    result = await service.receive(session, [lead_in], form=event.name, channel=channel, imported_by=None)
+    result = await service.receive(session, [lead_in], form=event.name, channel=channel, imported_by=None, commit=False)
     lead = await session.get(Lead, result.ids[0]) if result.ids else None
     if lead is None:  # the same person is already waiting in the inbox from elsewhere: the webinar is recorded on that lead
         lead = await session.scalar(select(Lead).where(func.lower(Lead.email) == email).order_by(Lead.received_at.desc()).limit(1))
@@ -148,6 +148,7 @@ SPEC = ToolSpec(
     test=_test,
     fetch=_fetch,
     pull=_pull,
+    catch_up=False,  # a 30-day snapshot as of the day it is read, like Brevo; people are pulled idempotently each day
     csv_fallback="Upload the registrant and attendee reports from Zoom on the event's Leads tab, or type the counts in Control panel > Edit tiles and numbers.",
     keys=KEYS,
 )

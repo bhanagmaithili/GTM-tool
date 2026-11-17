@@ -77,11 +77,16 @@ async def _admin(db_session):
     return h
 
 
-async def _event(session, name="Onboarding live", day=date(2026, 11, 10), type_="webinar") -> EventRecord:
-    event = EventRecord(id=uuid.uuid4(), name=name, type=type_, date_start=day, date_end=day, workspace="marketing")
+async def _event(session, name="Onboarding live", day=date(2026, 11, 10), type_="webinar", year=None) -> EventRecord:
+    event = EventRecord(id=uuid.uuid4(), name=name, type=type_, date_start=day, date_end=day, edition_year=year, workspace="marketing")
     session.add(event)
     await session.commit()
     return event
+
+
+async def _save_on(api, h):
+    await _save(api, h)
+    return await api.put(f"{BASE}/zoom/switch", json={"enabled": True}, headers=h)
 
 
 async def _save(api, h):
@@ -126,7 +131,7 @@ async def test_a_dry_run_shows_the_numbers_and_the_people_and_keeps_nothing(api,
 async def test_people_become_event_leads_once_attendees_are_warm_and_nothing_is_added_twice(api, db_session, sealed, monkeypatch):
     h = await _admin(db_session)
     event = await _event(db_session)
-    await _save(api, h)
+    await _save_on(api, h)
     _use(monkeypatch, FakeZoom())
     assert (await service.scheduled(db_session, TODAY))["zoom"] == "ok"
     details = {d.lead_id: d for d in (await db_session.scalars(select(EventLeadDetailRecord))).all()}
@@ -147,7 +152,7 @@ async def test_people_become_event_leads_once_attendees_are_warm_and_nothing_is_
 async def test_a_cold_registrant_who_later_attends_is_marked_and_made_warm_not_duplicated(api, db_session, sealed, monkeypatch):
     h = await _admin(db_session)
     await _event(db_session)
-    await _save(api, h)
+    await _save_on(api, h)
     fake = FakeZoom()
     _use(monkeypatch, fake)
     await service.run_tool(db_session, registry.SPECS["zoom"], TODAY)
@@ -167,9 +172,9 @@ async def test_a_cold_registrant_who_later_attends_is_marked_and_made_warm_not_d
 
 async def test_a_webinar_matches_only_a_webinar_event_of_the_same_name_and_day(api, db_session, sealed, monkeypatch):
     h = await _admin(db_session)
-    await _event(db_session, type_="tradeshow")  # same name and day, but not a webinar
+    await _event(db_session, type_="tradeshow", year=2025)  # same name and day, but not a webinar
     await _event(db_session, name="Onboarding live", day=date(2026, 9, 1))  # a webinar on another day
-    await _save(api, h)
+    await _save_on(api, h)
     _use(monkeypatch, FakeZoom())
     dry = (await api.post(f"{BASE}/zoom/dry-run", headers=h)).json()
     assert dry["numbers"]["leads_new"] == 0 and dry["numbers"]["webinars_unmatched"] == 3

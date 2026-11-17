@@ -128,7 +128,7 @@ def _origin(record: Lead) -> str:
 
 async def receive(session: AsyncSession, leads: list[LeadIn], *, key: IntegrationKeyRecord | None = None, form: str | None = None,
                   channel: str | None = None, imported_by: uuid.UUID | None = None,
-                  attribution: dict[str, str] | None = None) -> IntakeResult:  # fmt: skip
+                  attribution: dict[str, str] | None = None, commit: bool = True) -> IntakeResult:  # fmt: skip
     options, internal = await sources(session), await internal_domains(session)
     since = datetime.now(UTC) - REPEAT_WINDOW
     result = IntakeResult(received=len(leads), pending=0, duplicates=0, tests=0)
@@ -174,7 +174,10 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
             result.tests += 1
         else:
             result.pending += 1
-    await session.commit()
+    if commit:  # a caller inside its own savepoint (the Zoom pull, whose dry run must undo everything) asks for no commit
+        await session.commit()
+    else:
+        await session.flush()
     return result
 
 
