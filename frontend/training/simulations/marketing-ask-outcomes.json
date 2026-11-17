@@ -1,0 +1,31 @@
+{
+  "id": "marketing-ask-outcomes",
+  "title": "Ask outcomes",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.86-askresults",
+  "version": "v5.86-askresults",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/advocacy-asks"
+  ],
+  "summary": "See how many review asks were answered, agreed and published, per month and per client, and download them as a CSV.",
+  "learned": [
+    "Where the review ask outcomes are, and that the CSV is one row per client per month"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/advocacy-asks",
+      "text": "On Advocacy asks, under the Review asks audit, the Outcomes table shows each of the last six months: review asks asked, answered, agreed, published, declined, with no response and still open. Below it is the same count for each client. Download CSV gives one row per client per month for the sheet. It only reads the ask log; nothing is sent or changed.",
+      "action": "next"
+    }
+  ]
+}
