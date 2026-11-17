@@ -7,6 +7,7 @@ Nothing here creates an account, a deal or a task, and a field the CRM has no so
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime
 from typing import Any
@@ -22,12 +23,73 @@ from gtm.modules.accounts.repo import find_by_domains
 from gtm.modules.accounts.vocabulary import engagement_of
 from gtm.modules.events import accounts_match as match
 from gtm.modules.events import accounts_vocab as v
-from gtm.modules.sourcing.names import root_domain
 from gtm.platform.domains import OUR_DOMAINS
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import UtcDatetime
 
 MAX_DOMAINS = 500
+# Public suffixes of two labels (co.uk, com.au, ...): the registrable domain is one label more than these, so shop.acme.co.uk is acme.co.uk and a.co.uk and b.co.uk stay different companies.
+# No public-suffix library is a dependency of the CRM, so these are the common ones, written out in full (a label like "co" or "id" is only a suffix under its own country).
+TWO_LEVEL_SUFFIXES = frozenset(
+    f"{label}.{tld}"
+    for tld, labels in {
+        "uk": "co org ac gov ltd plc sch me nhs net police",
+        "au": "com net org edu gov asn id",
+        "nz": "co org net ac govt school",
+        "jp": "co or ne ac go ed gr ad lg",
+        "kr": "co or ne go ac re",
+        "cn": "com net org gov edu",
+        "hk": "com org net edu gov",
+        "tw": "com org net edu gov",
+        "sg": "com org net edu gov",
+        "in": "co net org ac gov firm gen ind",
+        "br": "com net org gov edu",
+        "ar": "com org net gob edu",
+        "mx": "com org net gob edu",
+        "za": "co org net gov ac",
+        "il": "co org net ac gov",
+        "tr": "com org net gov edu",
+        "ph": "com org net gov edu",
+        "my": "com org net gov edu",
+        "id": "co or ac go web",
+        "th": "co or ac go in",
+        "vn": "com net org gov edu",
+        "pk": "com org net gov edu",
+        "ng": "com org gov edu",
+        "ke": "co or ac go",
+        "eg": "com org gov edu",
+        "sa": "com org gov edu",
+        "ae": "co net org gov ac",
+        "co": "com org net",
+        "pl": "com net org",
+        "ua": "com org net",
+        "ru": "com",
+        "es": "com org nom gob edu",
+        "pt": "com",
+    }.items()
+    for label in labels.split()
+)
+_HOST = re.compile(r"^(?:[a-z][a-z0-9+.-]*://)?(?:[^/@?#]*@)?([^/:?#\s]+)")
+_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def registrable(value: object) -> str:
+    """The registrable domain of a website or host: lower-case, no scheme, path, port or www/subdomains, aware of two-label public suffixes. "" when it is not a domain."""
+    found = _HOST.match(str(value or "").strip().lower())
+    labels = [part for part in (found.group(1) if found else "").strip(".").split(".") if part]
+    if (
+        len(labels) < 2
+        or not labels[-1].isalpha()
+        or len(labels[-1]) < 2
+        or not all(_LABEL.match(part) for part in labels)
+    ):
+        return ""
+    if ".".join(labels) in TWO_LEVEL_SUFFIXES:
+        return ""  # co.uk on its own is a suffix, not a company
+    keep = 3 if len(labels) >= 3 and ".".join(labels[-2:]) in TWO_LEVEL_SUFFIXES else 2
+    return ".".join(labels[-keep:]) if len(labels) >= keep else ""
+
+
 # Fields the CRM has no source for on main: returned as null, and named here so the caller knows it is "no source", not "no".
 MISSING = ["competitor"]
 
@@ -59,6 +121,10 @@ class DomainFact(BaseModel):
     do_not_contact: bool | None = None
     not_a_fit: bool | None = None
     do_not_target: bool | None = None
+    abm_tier: str | None = Field(
+        default=None, description="The account's ABM tier (for example Tier 1), as the CRM holds it."
+    )
+    deal_owner: str | None = Field(default=None, description="Name of whoever owns the open deal, when there is one.")
     competitor: bool | None = Field(default=None, description="No source in the CRM yet: always null (see missing).")
     owner: PersonOut | None = None
     recotap_tier: str | None = Field(
@@ -86,8 +152,8 @@ def normalise(domains: list[str]) -> tuple[list[str], list[str]]:
     seen: dict[str, None] = {}
     ours: dict[str, None] = {}
     for raw in domains:
-        d = root_domain(raw)
-        if not d or "." not in d:
+        d = registrable(raw)
+        if not d:
             continue
         (ours if d in OUR_DOMAINS else seen).setdefault(d, None)
     return list(seen), list(ours)
@@ -127,7 +193,9 @@ async def lookup(session: AsyncSession, domains: list[str]) -> FitLookup:
             .tuples()
             .all()
         )
-        people = {a.assigned_to_id for a in accounts.values() if a.assigned_to_id}
+        people = {a.assigned_to_id for a in accounts.values() if a.assigned_to_id} | {
+            st.deal_owner_id for st in states.values() if st.deal_owner_id
+        }
         owners = (
             dict(
                 (await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(people))))
@@ -150,7 +218,7 @@ async def lookup(session: AsyncSession, domains: list[str]) -> FitLookup:
         facts.append(DomainFact(
             domain=domain, in_crm=True, account_id=account.id, name=account.name, icp_tier=account.icp_tier, icp_verdict=account.icp_verdict, motion=account.motion or account.icp_motion,
             customer=state.group == v.CUSTOMER, open_deal=state.deal_id is not None, deal_stage=state.deal_stage, do_not_contact=status == "dnd", not_a_fit=status == "not_a_fit",
-            do_not_target=(account.disposition or "").lower() == "do_not_target",
+            do_not_target=(account.disposition or "").lower() == "do_not_target", abm_tier=account.abm_tier, deal_owner=owners.get(state.deal_owner_id) if state.deal_owner_id else None,
             owner=PersonOut(id=account.assigned_to_id, name=owners.get(account.assigned_to_id)) if account.assigned_to_id else None,
             recotap_tier=engagement_of(score), recotap_score=score if score and score > 0 else None, last_touch=touched.get(account.id),
         ))  # fmt: skip

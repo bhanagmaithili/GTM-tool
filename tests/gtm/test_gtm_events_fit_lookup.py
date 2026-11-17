@@ -27,6 +27,21 @@ def test_domains_are_reduced_to_registrable_domains_deduplicated_and_our_own_lef
     assert wanted == ["shopify.com", "avalara.com"] and ours == ["beacon.li"]
 
 
+def test_shared_public_suffixes_never_merge_different_companies():
+    assert fit_lookup.normalise(["a.co.uk", "b.co.uk", "www.shop.acme.co.uk", "acme.co.uk", "x.com.au", "y.com.au", "shop.z.co.nz", "w.com.br", "q.or.jp", "m.org.uk"])[0] == [
+        "a.co.uk", "b.co.uk", "acme.co.uk", "x.com.au", "y.com.au", "z.co.nz", "w.com.br", "q.or.jp", "m.org.uk",
+    ]  # fmt: skip
+    assert fit_lookup.registrable("https://user@www.Mail.Acme.co.uk:8080/path?x=1") == "acme.co.uk"
+    assert (
+        fit_lookup.registrable("id.me") == "id.me" and fit_lookup.registrable("shop.id.me") == "id.me"
+    )  # id is only a suffix under .id
+    assert (
+        fit_lookup.registrable("co.uk") == ""
+        and fit_lookup.registrable("localhost") == ""
+        and fit_lookup.registrable("") == ""
+    )
+
+
 async def test_only_the_studio_service_token_gets_in(api, db_session):
     await db_session.commit()
     assert (await api.post(URL, json={"domains": ["shopify.com"]})).status_code == 401
@@ -48,7 +63,9 @@ async def test_a_known_domain_reads_its_account_facts_and_an_unknown_one_is_just
     known = await make_account(
         db_session, name="Shopify", domain="shopify.com", assigned_to_id=owner, icp_tier="A", icp_verdict="target"
     )
-    await make_deal(db_session, known, name="Shopify - Beacon", stage="demo_done")
+    deal_owner = await make_user(db_session, role="ae")
+    await make_deal(db_session, known, name="Shopify - Beacon", stage="demo_done", assigned_to_id=deal_owner)
+    await db_session.execute(text("UPDATE companies SET abm_tier = 'Tier 1' WHERE id = :id"), {"id": known})
     parked = await make_account(db_session, name="Totango", domain="totango.com")
     await db_session.execute(text("UPDATE companies SET account_status = 'not_a_fit' WHERE id = :id"), {"id": parked})
     await db_session.commit()
@@ -67,6 +84,7 @@ async def test_a_known_domain_reads_its_account_facts_and_an_unknown_one_is_just
         shop["open_deal"],
         shop["owner"]["id"],
     ) == (True, "Shopify", "A", "target", True, str(owner))
+    assert shop["abm_tier"] == "Tier 1" and isinstance(shop["deal_owner"], str) and shop["deal_owner"]
     assert shop["deal_stage"] == "demo_done" and shop["customer"] is False and shop["competitor"] is None
     assert by["totango.com"]["not_a_fit"] is True and by["totango.com"]["do_not_contact"] is False
     ghost = by["ghost-co.example"]
