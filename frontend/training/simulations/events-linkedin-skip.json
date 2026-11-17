@@ -1,0 +1,32 @@
+{
+  "id": "events-linkedin-skip",
+  "title": "LinkedIn step skip in Marketing sequences",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "events-linkedin-skip"
+  ],
+  "release": "v5.86-evlipass",
+  "version": "v5.86-evlipass",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "A LinkedIn step whose 'only if' is false is skipped and the sequence goes on. Marketing only. Nothing is sent.",
+  "learned": [
+    "Why a LinkedIn step shows as skipped",
+    "That Sales and Partnerships are unchanged"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "In a Marketing sequence, a LinkedIn step whose 'only if' is not true for a person is skipped for them and the sequence carries on. Sales and Partnerships sequences are not changed. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
