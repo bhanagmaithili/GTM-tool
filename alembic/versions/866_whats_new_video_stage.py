@@ -1,7 +1,7 @@
 """What's new: a video shows its approval stage (17 Nov).
 
-Revision ID: 864
-Revises: 863
+Revision ID: 866
+Revises: 865
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "864"
-down_revision = "863"
+revision = "866"
+down_revision = "865"
 branch_labels = None
 depends_on = None
 
