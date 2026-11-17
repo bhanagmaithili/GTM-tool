@@ -90,13 +90,15 @@ async function main() {
     if (!OPS.includes(request.op)) throw new Error("That is not something this helper does.")
     const { connect } = await import("framer-api")
     framer = await connect(process.env.FRAMER_PROJECT_URL, key)
-    say({ ok: true, result: await run(request, framer) })
+    const answer = { ok: true, result: await run(request, framer) }
+    say(answer)
+    process.exit(0) // the answer is out: never wait for the connection to close (a live disconnect can hang)
   } catch (error) {
     const text = scrub(error?.message || "unknown error")
     say({ ok: false, error: text.slice(0, 300), access: ACCESS.test(text) })
   } finally {
     try {
-      await framer?.disconnect()
+      await Promise.race([framer?.disconnect(), new Promise((done) => setTimeout(done, 2000))])
     } catch {
       // nothing to do: the process ends next
     }

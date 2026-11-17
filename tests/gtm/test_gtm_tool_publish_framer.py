@@ -279,3 +279,32 @@ async def test_one_path_for_pages_while_the_framer_slot_is_on_the_studio_route_i
     await db_session.execute(text("UPDATE content_publish_slots SET enabled = false WHERE key = :k"), {"k": SLOT})
     await db_session.commit()
     assert await publish.slot_on(db_session) is True  # off again: nothing changes for the Studio route
+
+
+async def test_run_node_returns_at_the_answer_not_at_the_helper_exit(tmp_path, monkeypatch):
+    """A helper that prints its answer and then hangs (a live connection that will not close) must not hold the CRM up."""
+    import time
+
+    from gtm.integrations import framer as mod
+
+    fake = tmp_path / "hang.sh"
+    fake.write_text('cat >/dev/null\necho \'{"ok": true, "result": 1}\'\nexec sleep 30\n')
+    monkeypatch.setattr(mod, "BRIDGE", fake)
+    monkeypatch.setenv("FRAMER_NODE", "/bin/sh")
+    started = time.monotonic()
+    answer = await mod._run_node({"op": "collections"}, {})
+    assert answer == {"ok": True, "result": 1}
+    assert time.monotonic() - started < 2
+
+
+async def test_run_node_says_so_when_the_helper_never_answers(tmp_path, monkeypatch):
+    from gtm.integrations import framer as mod
+    from gtm.integrations.brevo import ToolError
+
+    fake = tmp_path / "silent.sh"
+    fake.write_text("cat >/dev/null\nexec sleep 30\n")
+    monkeypatch.setattr(mod, "BRIDGE", fake)
+    monkeypatch.setattr(mod, "_TIMEOUT", 0.5)
+    monkeypatch.setenv("FRAMER_NODE", "/bin/sh")
+    with pytest.raises(ToolError, match="did not answer"):
+        await mod._run_node({"op": "collections"}, {})

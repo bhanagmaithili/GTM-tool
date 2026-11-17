@@ -70,9 +70,13 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
           <Button size="sm" variant="secondary" disabled={!tool.ready || test.isPending} onClick={() => test.mutate({ tool: tool.tool }, { onSuccess: setTested, onError: (e) => toast.error(problem(e, "Couldn't test.")) })}>
             Test connection
           </Button>
-          <Button size="sm" variant="secondary" disabled={!tool.ready || dryRun.isPending} onClick={() => dryRun.mutate({ tool: tool.tool }, { onSuccess: setDry, onError: (e) => toast.error(problem(e, "Couldn't run the dry run.")) })}>
+          {tool.tool === "framer" ? (
+            <span className="text-xs text-fg-muted">Framer reads no numbers: nothing to dry-run.</span>
+          ) : (
+            <Button size="sm" variant="secondary" disabled={!tool.ready || dryRun.isPending} onClick={() => dryRun.mutate({ tool: tool.tool }, { onSuccess: setDry, onError: (e) => toast.error(problem(e, "Couldn't run the dry run.")) })}>
             Dry run
           </Button>
+          )}
           {tool.enabled ? (
             <Button size="sm" variant="secondary" disabled={refreshNow.isPending} onClick={() => refreshNow.mutate({ tool: tool.tool }, { onSuccess: () => { toast.success("Refreshed"); void refresh(); }, onError: (e) => toast.error(problem(e, "Couldn't refresh.")) })}>
               {refreshNow.isPending ? "Refreshing…" : "Refresh"}

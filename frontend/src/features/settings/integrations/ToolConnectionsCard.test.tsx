@@ -54,6 +54,15 @@ describe("ToolConnectionsCard", () => {
     expect(state.calls).toEqual(["switch:true"]);
   });
 
+  it("says Framer reads no numbers instead of offering a dry run", () => {
+    const before = state.tool;
+    state.tool = { ...state.tool, tool: "framer", label: "Framer (website)", ready: true };
+    show();
+    expect(screen.getByText("Framer reads no numbers: nothing to dry-run.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dry run" })).toBeNull();
+    state.tool = before;
+  });
+
   it("offers Refresh only while the sync is on, and shows what a dry run would bring in as people", () => {
     state.calls = [];
     state.canSave = true;
