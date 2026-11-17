@@ -1,7 +1,7 @@
 """What's new: a sequence's owner can be changed from its drawer, and the steps' save keeps what was typed above them.
 
-Revision ID: 817
-Revises: 816
+Revision ID: 824
+Revises: 823
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "817"
-down_revision = "816"
+revision = "824"
+down_revision = "823"
 branch_labels = None
 depends_on = None
 
