@@ -3,7 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-const apiFetch = vi.fn(async () => ({ items: [], team: [] }));
+const apiFetch = vi.fn(async (_url: string) => ({ items: [], team: [] }));
 vi.mock("@/shared/api/http", () => ({ apiFetch: (url: string) => apiFetch(url) }));
 
 import { useMyDayTab } from "./teamTypes";
@@ -16,12 +16,12 @@ describe("My day requests", () => {
     apiFetch.mockClear();
     renderHook(() => useMyDayTab(tab), { wrapper });
     await waitFor(() => expect(apiFetch).toHaveBeenCalled());
-    expect((apiFetch.mock.calls[0] as unknown as [string])[0]).toMatch(new RegExp(`^/api/v2/marketing/my-day\\?tab=${tab}&tz=`));
+    expect(apiFetch.mock.calls[0][0]).toMatch(new RegExp(`^/api/v2/marketing/my-day\\?tab=${tab}&tz=`));
   });
   it("the list asks the same prefix and carries the tag", async () => {
     apiFetch.mockClear();
     renderHook(() => useMarketingMyDay("upcoming", "lead", "UTC"), { wrapper });
     await waitFor(() => expect(apiFetch).toHaveBeenCalled());
-    expect((apiFetch.mock.calls[0] as unknown as [string])[0]).toBe("/api/v2/marketing/my-day?tab=upcoming&tz=UTC&tag=lead");
+    expect(apiFetch.mock.calls[0][0]).toBe("/api/v2/marketing/my-day?tab=upcoming&tz=UTC&tag=lead");
   });
 });
