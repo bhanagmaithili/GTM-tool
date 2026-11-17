@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 from fastapi import APIRouter
 from sqlalchemy import select
@@ -39,7 +39,7 @@ async def _open_step_tasks(session: DbSession) -> dict[tuple[uuid.UUID, uuid.UUI
 async def list_runs_in_progress(session: DbSession, actor: CurrentActor) -> list[ContentRunProgress]:
     """Every period of an approved sequence that still has a step to do, overdue ones first. A run whose step has passed its day shows overdue here; the step's task is in its person's My day."""
     service.require_marketing(actor)
-    today = utc_now_naive().date()
+    now = utc_now_naive()
     open_tasks = await _open_step_tasks(session)
     runs = list((await session.scalars(select(Run).join(Sequence, Sequence.id == Run.sequence_id).where(Sequence.status == "approved").order_by(Run.period_start.desc()).limit(300))).all())
     seqs = {s.id: s for s in (await session.scalars(select(Sequence).where(Sequence.id.in_({r.sequence_id for r in runs})))).all()} if runs else {}
@@ -58,7 +58,9 @@ async def list_runs_in_progress(session: DbSession, actor: CurrentActor) -> list
             current = next((st for st in mine if st.kind == "agent"), None)
         if current is None:
             continue
-        due_on = local_due_date(due, await zone_for(session, assignee)) if due else None  # the day in the assignee's own zone
+        zone = await zone_for(session, assignee)
+        today = now.replace(tzinfo=UTC).astimezone(zone).date()  # today in the same zone as the due day: late is never off by one in the small hours
+        due_on = local_due_date(due, zone) if due else None  # the day in the assignee's own zone
         late = (today - due_on).days if due_on and due_on < today else 0
         out.append(ContentRunProgress(
             run_id=r.id, sequence_id=seq.id, sequence_name=seq.name, program=seq.program, channel=current.channel or seq.channel, period_start=r.period_start, step_position=current.position, step_total=len(mine),
