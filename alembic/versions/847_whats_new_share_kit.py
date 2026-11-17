@@ -1,7 +1,7 @@
 """What's new: the employee share kit (staff page, own tracked link, I shared it, Post to Chat, sequence step).
 
-Revision ID: 836
-Revises: 835
+Revision ID: 847
+Revises: 846
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "836"
-down_revision = "835"
+revision = "847"
+down_revision = "846"
 branch_labels = None
 depends_on = None
 

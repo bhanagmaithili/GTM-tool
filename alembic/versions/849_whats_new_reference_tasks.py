@@ -1,7 +1,7 @@
 """What's new: reference requests show up as tasks (the owner's answer, the requester's call) that close by themselves.
 
-Revision ID: 905
-Revises: 834
+Revision ID: 849
+Revises: 848
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent: the row is skipped if the version is already there.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "905"
-down_revision = "834"
+revision = "849"
+down_revision = "848"
 branch_labels = None
 depends_on = None
 

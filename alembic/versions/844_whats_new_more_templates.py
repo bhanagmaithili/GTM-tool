@@ -1,7 +1,7 @@
 """What's new: two more sequence templates and a Newsletter approval chain. Partner directories and Analysts and PR can be started from a template.
 
-Revision ID: 843
-Revises: 842
+Revision ID: 844
+Revises: 843
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent: the row is skipped if the version is already there.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "843"
-down_revision = "842"
+revision = "844"
+down_revision = "843"
 branch_labels = None
 depends_on = None
 

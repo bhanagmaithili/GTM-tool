@@ -1,7 +1,7 @@
 """What's new: connection cards for LinkedIn page and ads, Reddit ads, Google Ads and YouTube (all OFF).
 
 Revision ID: 828
-Revises: 834
+Revises: 842
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. Number 835 follows 834 on train 362; Build renumbers it onto its train.
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "835"
-down_revision = "834"
+revision = "843"
+down_revision = "842"
 branch_labels = None
 depends_on = None
 

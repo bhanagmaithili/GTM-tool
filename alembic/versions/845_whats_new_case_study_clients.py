@@ -1,7 +1,7 @@
 """What's new: the theme task of a Case studies sequence lists the customers a case study may be about (only those whose case-study permission is in force).
 
-Revision ID: 843
-Revises: 842
+Revision ID: 845
+Revises: 844
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "843"
-down_revision = "842"
+revision = "845"
+down_revision = "844"
 branch_labels = None
 depends_on = None
 

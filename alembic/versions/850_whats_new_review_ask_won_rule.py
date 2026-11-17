@@ -1,7 +1,7 @@
 """What's new: a review ask goes only to customers with a Closed Won deal at least 90 days old (a rule an admin can change or switch off).
 
-Revision ID: 895
-Revises: 834
+Revision ID: 850
+Revises: 849
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent: the row is skipped if the version is already there.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "895"
-down_revision = "834"
+revision = "850"
+down_revision = "849"
 branch_labels = None
 depends_on = None
 
