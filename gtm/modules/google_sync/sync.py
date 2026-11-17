@@ -278,8 +278,11 @@ async def sync_week(
         numbers = [
             (SC_SOURCE, m, sc_pages[key][m]) for m in ("clicks", "impressions", "ctr", "position") if key in sc_pages
         ]
+        # A page Google reported but with no non-brand queries that week had zero non-brand clicks: write the 0, so a tile can tell 'zero' from 'no data'.
         numbers += [
-            (SC_SOURCE, f"nonbrand_{m}", sc_brandless[key][m]) for m in ("clicks", "impressions") if key in sc_brandless
+            (SC_SOURCE, f"nonbrand_{m}", sc_brandless.get(key, {}).get(m, 0.0))
+            for m in ("clicks", "impressions")
+            if key in sc_pages or key in sc_brandless
         ]
         numbers += [(GA4_SOURCE, m, ga_pages[key][m]) for m in ("sessions", "key_events") if key in ga_pages]
         numbers += [(GA4_SOURCE, "page_views", ga_views[key])] if key in ga_views else []
@@ -294,6 +297,14 @@ async def sync_week(
                 "note": SYNC_NOTE,
             }
             for s, m, v in numbers
+        ]
+    # An asset on the site that Google reported nothing for this week had no impressions: its numbers are 0, not missing (the Pillar pages tile reads these).
+    for key, asset_id in addresses.items():
+        if asset_id is None or key in pages or not (key == SITE_HOST or key.startswith(SITE_HOST + "/")):
+            continue
+        entries += [
+            {"asset_id": asset_id, "author_id": None, "week_start": week, "source": SC_SOURCE, "metric": m, "value": Decimal(0), "note": SYNC_NOTE}
+            for m in ("clicks", "impressions", "nonbrand_clicks", "nonbrand_impressions")
         ]
     unmatched.sort(key=lambda u: (-(u.clicks + u.sessions), u.page))
 

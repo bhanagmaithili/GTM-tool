@@ -79,6 +79,7 @@ import type {
   PlanMotionHeader,
   PlanMotionPage,
   PlanOverview,
+  PlanPageNumbers,
   PlanSourceRow,
   PlanTileBody,
   PlanTileChange,
@@ -1050,6 +1051,107 @@ export const useControlChangeChannel = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The pages registered under this channel (matched by channel name, a trailing '(n)' ignored) with non-brand clicks, impressions, clicks and position for the latest synced week, as of that week's Sunday.
+ * @summary Control Channel Pages
+ */
+export const getControlChannelPagesUrl = (channelId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/channels/${channelId}/pages`
+}
+
+export const controlChannelPages = async (channelId: string, options?: RequestInit): Promise<PlanPageNumbers> => {
+  
+  return apiFetch<PlanPageNumbers>(getControlChannelPagesUrl(channelId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlChannelPagesQueryKey = (channelId?: string,) => {
+    return [
+    `/api/v2/marketing/control/channels/${channelId}/pages`
+    ] as const;
+    }
+
+    
+export const getControlChannelPagesQueryOptions = <TData = Awaited<ReturnType<typeof controlChannelPages>>, TError = HTTPValidationError>(channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlChannelPages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlChannelPagesQueryKey(channelId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlChannelPages>>> = ({ signal }) => controlChannelPages(channelId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(channelId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlChannelPages>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlChannelPagesQueryResult = NonNullable<Awaited<ReturnType<typeof controlChannelPages>>>
+export type ControlChannelPagesQueryError = HTTPValidationError
+
+
+export function useControlChannelPages<TData = Awaited<ReturnType<typeof controlChannelPages>>, TError = HTTPValidationError>(
+ channelId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlChannelPages>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlChannelPages>>,
+          TError,
+          Awaited<ReturnType<typeof controlChannelPages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlChannelPages<TData = Awaited<ReturnType<typeof controlChannelPages>>, TError = HTTPValidationError>(
+ channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlChannelPages>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlChannelPages>>,
+          TError,
+          Awaited<ReturnType<typeof controlChannelPages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlChannelPages<TData = Awaited<ReturnType<typeof controlChannelPages>>, TError = HTTPValidationError>(
+ channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlChannelPages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Channel Pages
+ */
+
+export function useControlChannelPages<TData = Awaited<ReturnType<typeof controlChannelPages>>, TError = HTTPValidationError>(
+ channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlChannelPages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlChannelPagesQueryOptions(channelId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Park, block, restart or move a channel. Parking or blocking needs a reason and reports the open action items under it.
  * @summary Control Set Channel State
  */

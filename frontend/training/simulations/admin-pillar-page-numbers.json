@@ -1,0 +1,31 @@
+{
+  "id": "admin-pillar-page-numbers",
+  "title": "Pillar pages: Search Console clicks per page",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 6"
+  ],
+  "release": "v5.91-pillarnums",
+  "version": "v5.91-pillarnums",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control"
+  ],
+  "summary": "Where the per-page clicks show and why a tile can be empty.",
+  "learned": [
+    "What the Pillar pages tile counts",
+    "Why it can say 'No Search Console numbers yet'"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/control",
+      "text": "Control panel, the Be found motion: the Pillar pages tile adds up the non-brand Search Console clicks of the five pages for the latest synced week, as of that week's Sunday. Non-brand means queries without the Beacon brand terms. The pages' own numbers sit behind it. If the pages are not registered as assets yet, or the Google sync has not run, the tile says so instead of showing zero. Read only.",
+      "action": "next"
+    }
+  ]
+}

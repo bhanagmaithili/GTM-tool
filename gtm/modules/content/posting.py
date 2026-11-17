@@ -95,12 +95,16 @@ async def apply_posted(session: DbSession, by_id: uuid.UUID | None, piece, addre
     asset = await session.get(AssetRecord, asset_id or piece.asset_id) if (asset_id or piece.asset_id) else None
     if (asset_id or piece.asset_id) and asset is None:
         raise Unprocessable("That asset doesn't exist.")
+    if asset is None and (found := await assets.find_by_address(session, url)) is not None:  # the page is already registered (an imported Pillar page): attach to it, never a second asset...
+        if await session.scalar(select(Piece.id).where(Piece.asset_id == found.id, Piece.id != piece.id).limit(1)) is None:  # ...unless another piece already posted at this address (that stays refused below)
+            asset = found
+            asset.channel, asset.program = asset.channel or piece.channel, asset.program or piece.program
     if asset is None:
         key = await assets._unique_key(session, assets.slug(piece.title) or "piece")
         asset = AssetRecord(id=uuid.uuid4(), asset_key=key, title=piece.title[:300], kind=ASSET_KIND.get(piece.kind, "other"), channel=piece.channel, program=piece.program,
                             author_id=piece.author_id, owner_id=piece.owner_id, created_by_id=by_id)  # fmt: skip
         session.add(asset)
-    asset.url = await assets._check_url(session, url, asset.id)
+    asset.url = asset.url if asset.url and await assets.find_by_address(session, url) is asset else await assets._check_url(session, url, asset.id)  # an attached page keeps its registered address
     asset.status, asset.posted_at = "posted", asset.posted_at or now
     await session.flush()
     piece.status, piece.posted_url, piece.posted_at, piece.asset_id, piece.owner_id = "posted", url, now, asset.id, None

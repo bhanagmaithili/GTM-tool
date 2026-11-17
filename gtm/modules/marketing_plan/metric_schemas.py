@@ -15,7 +15,7 @@ TileKind = Literal["manual", "metric", "asset_metric", "ads_spend", "crm_record"
 KIND_HELP = {
     "manual": "A number typed in here, with its source and date.",
     "metric": "The latest outside-tool number with this metric key (typed in or pulled in by a Studio run).",
-    "asset_metric": "Asset metrics from the uploads (Search Console, LinkedIn): the sum of one metric over the window, e.g. clicks or impressions.",
+    "asset_metric": "Asset metrics (Search Console sync or uploads, LinkedIn): the sum of one metric over the window, e.g. clicks or impressions. Scope it to one channel's pages with metric@channel:Name (e.g. nonbrand_clicks@channel:Pillar pages): then it is the latest synced week, as of that week's Sunday.",
     "ads_spend": "Ad spend from the ads exports, in the window. One currency only; several currencies show no total.",
     "crm_record": "Counted from CRM records by one named reader (Tier 1 accounts, meetings, pipeline, approved facts, permissions, expansion). Read-only; nothing to type.",
     "tasks": "Counted from Marketing tasks. Not connected yet.",
