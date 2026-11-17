@@ -14,7 +14,7 @@ from gtm.modules.events import accounts_match as match
 from gtm.modules.events import accounts_review_state as review
 from gtm.modules.events import accounts_vocab as v
 from gtm.modules.events.accounts_models import EventAccountRecord
-from gtm.modules.events.accounts_schemas import AccountList, AccountsSettings, EventAccount, OwnerChange
+from gtm.modules.events.accounts_schemas import AccountList, AccountsSettings, EventAccount, OwnerChange, ResearchView
 from gtm.modules.events.models import EventParticipationRecord, EventRecord
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform import workspace
@@ -96,7 +96,7 @@ async def items_of(session: AsyncSession, rows: list[_a], viewer_id: uuid.UUID |
         item = EventAccount(
             id=r.id, account_id=r.account_id, name=(account.name if account else r.raw_name) or r.raw_domain or "Unnamed company", abm_tier=account.abm_tier if account else None, segment=account.motion if account else None, domain=(account.domain if account else r.raw_domain), matched=account is not None, match_kind=r.match_kind,  # type: ignore[arg-type]
             suggested_id=suggested.id if suggested else None, suggested_name=suggested.name if suggested else None, group=v.NOT_ATTENDING if not r.attending else crm_group, crm_group=crm_group, attending=r.attending, role=r.role,  # type: ignore[arg-type]
-            source=r.source, ae=_person(names, ae_id), sdr=_person(names, sdr_id), owner_set_here=bool(account) and (r.owner_ae_id, r.owner_sdr_id) != (account.assigned_to_id, account.sdr_id) and bool(r.owner_ae_id or r.owner_sdr_id),
+            source=r.source, research=ResearchView(**r.research) if r.research else None, ae=_person(names, ae_id), sdr=_person(names, sdr_id), owner_set_here=bool(account) and (r.owner_ae_id, r.owner_sdr_id) != (account.assigned_to_id, account.sdr_id) and bool(r.owner_ae_id or r.owner_sdr_id),
             unowned=ae_id is None and sdr_id is None, mine=viewer_id is not None and viewer_id in (ae_id, sdr_id), status=state.status if state else None, rank_score=r.rank_score, rank_reason=r.rank_reason, offer_ticket=r.offer_ticket, deal_id=state.deal_id if state else None, deal_stage=state.deal_stage if state else None, deal_owner=_person(names, state.deal_owner_id) if state else None,
             review_state=r.review_state, review_comment=r.review_comment, reviewed_by=_person(names, r.reviewed_by_id), reviewed_at=r.reviewed_at,  # type: ignore[arg-type]
         )  # fmt: skip

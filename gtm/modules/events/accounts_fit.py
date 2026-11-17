@@ -63,7 +63,7 @@ async def fit_chunks(session: AsyncSession, event_id: uuid.UUID) -> int:
 
 
 async def queue_fit(session: AsyncSession, event: EventRecord, now: datetime, *, started_by: uuid.UUID | None = None) -> StudioRunRecord:
-    """Start scoring: the first chunk now, the rest one after another as each finishes. The caller commits."""
+    """DEPRECATED (retired for the fit check, see fit_research.queue; unreferenced by the UI, kept until nothing else calls it). Start scoring: the first chunk now, the rest one after another as each finishes. The caller commits."""
     return await queue(session, event, FIT_SLOT, now, started_by=started_by, extra={"chunk": 0, "chunks": await fit_chunks(session, event.id)})
 
 

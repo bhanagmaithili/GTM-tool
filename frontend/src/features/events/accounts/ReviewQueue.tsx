@@ -5,6 +5,8 @@ import { formatDay } from "@/shared/lib/format";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "@/shared/ui";
 
 import { GROUPS, GROUP_LABEL, GROUP_TONE } from "./labels";
+
+const EVIDENCE_LABEL: Record<string, string> = { named_person: "Named person", designation: "Job title only", company_only: "Company only" };
 import { BulkApprove } from "./BulkApprove";
 import { groupCounts } from "./format";
 import { ReviewDrawer } from "./ReviewDrawer";
@@ -50,6 +52,17 @@ export function ReviewQueue({ eventId, state }: { eventId: string; state: "pendi
                     <div className="min-w-[12rem] flex-1">
                       <div className="font-medium break-words text-fg">{item.name}</div>
                       <div className="text-xs break-words text-fg-muted">{item.domain}</div>
+                      {item.source === "fit_research" ? (
+                        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-xs text-fg-muted" data-testid="fit-research">
+                          <Badge tone="info">From fit research</Badge>
+                          {item.research?.evidence ? <Badge tone="neutral">{EVIDENCE_LABEL[item.research.evidence] ?? item.research.evidence}</Badge> : null}
+                          {item.research?.icp_verdict ? <span>ICP: {item.research.icp_verdict}</span> : null}
+                          {item.research?.persona_match ? <span>Persona: {item.research.persona_match}</span> : null}
+                          {item.research?.edition ? <span>{item.research.edition}</span> : null}
+                          {item.research?.source_url && /^https?:\/\//i.test(item.research.source_url) ? <a href={item.research.source_url} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">Source</a> : null}
+                          {item.research?.titles?.length ? <span className="min-w-0 break-words">{item.research.titles.join(", ")}</span> : null}
+                        </div>
+                      ) : null}
                       {!item.matched ? <Badge tone="warning" className="mt-1">Link the account first</Badge> : null}
                       {state === "ignored" ? (
                         <div className="text-xs text-fg-muted">
