@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.google_reporting import GoogleReportError, ReportingClient, parse_key
@@ -186,6 +186,12 @@ async def run_week(session: AsyncSession, client: ReportingClient, week: date, *
             started,
             result.model_dump(mode="json", exclude={"unmatched", "site"})
             | {"unmatched": len(result.unmatched), "indexing": indexing_counts},
+        )
+        now = utc_now_naive()  # a run succeeded: the one open failure task is done
+        await session.execute(
+            update(tasks)
+            .where(tasks.c.system_key == FAILURE_KEY, tasks.c.status == "open")
+            .values(status="completed", completed_at=now, updated_at=now)
         )
         await session.commit()
         return "ok"
