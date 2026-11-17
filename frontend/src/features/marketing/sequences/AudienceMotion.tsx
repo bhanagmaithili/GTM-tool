@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useChangeContentSequence } from "@/shared/api/generated/content/content";
 import { Button, Field, Input, toast } from "@/shared/ui";
@@ -10,20 +10,14 @@ interface Props {
   canEdit: boolean;
   approved: boolean;
   onSaved: () => void;
-  /** Tells the sequence page what is typed but not saved, so "Save steps" can save it too. */
-  onDraft?: (draft: { persona: string; motion: string } | null) => void;
 }
 
 /** Who the content is for and which marketing motion it serves: the Brief agent uses these words instead of its default audience and "unknown". A change to an approved sequence needs approving again. */
-export function AudienceMotion({ sequenceId, persona, motion, canEdit, approved, onSaved, onDraft }: Props) {
+export function AudienceMotion({ sequenceId, persona, motion, canEdit, approved, onSaved }: Props) {
   const change = useChangeContentSequence();
   const [who, setWho] = useState(persona ?? "");
   const [which, setWhich] = useState(motion ?? "");
   const dirty = who.trim() !== (persona ?? "").trim() || which.trim() !== (motion ?? "").trim();
-  useEffect(() => {
-    onDraft?.(dirty ? { persona: who.trim(), motion: which.trim() } : null);
-    return () => onDraft?.(null);
-  }, [dirty, who, which, onDraft]);
 
   const save = async () => {
     try {
@@ -58,11 +52,10 @@ export function AudienceMotion({ sequenceId, persona, motion, canEdit, approved,
         </Field>
       </div>
       {dirty ? (
-        <div className="flex flex-wrap items-center gap-3">
+        <div>
           <Button loading={change.isPending} onClick={() => void save()}>
             Save audience and motion
           </Button>
-          <span className="text-sm text-fg-muted">Not saved yet. Saving the steps saves it too.</span>
         </div>
       ) : null}
     </div>

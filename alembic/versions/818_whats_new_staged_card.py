@@ -1,7 +1,7 @@
 """What's new: the Staged - ready to go live card, and the Ready to go live in Framer row for the website owner.
 
-Revision ID: 819
-Revises: 818
+Revision ID: 818
+Revises: 817
 Create Date: 2026-11-17
 
 Only a What's new row (idempotent). The number is a PLACEHOLDER: Build renumbers it onto its train and re-parents it after the train head.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "819"
-down_revision = "818"
+revision = "818"
+down_revision = "817"
 branch_labels = None
 depends_on = None
 

@@ -124,8 +124,6 @@ async def change_content_sequence(sequence_id: uuid.UUID, body: ContentSequenceC
     seq = await service.get(session, sequence_id)
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can change it.")
     sent = body.model_dump(exclude_unset=True)
-    if "owner_id" in sent and sent["owner_id"] is None:
-        raise Unprocessable("A sequence needs an owner.")  # the drawer picks a person; an empty owner would leave nobody to approve for
     service.check_rhythm(sent.get("rhythm", seq.rhythm), sent.get("interval_days", seq.interval_days))
     await service.check_people(session, sent.get("owner_id"), sent.get("approver_id"), sent.get("second_approver_id"))
     for who, role in (("approver_id", "approver_role"), ("second_approver_id", "second_approver_role")):  # naming a person clears the role, and the other way round

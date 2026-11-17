@@ -1,7 +1,7 @@
 """What's new: Marketing My day is one list grouped by time.
 
-Revision ID: 821
-Revises: 820
+Revision ID: 820
+Revises: 819
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. Number 815, after 814 (tasks source).
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "821"
-down_revision = "820"
+revision = "820"
+down_revision = "819"
 branch_labels = None
 depends_on = None
 
