@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from gtm.platform.schemas import PersonRef
 
 
-class Unavailable(BaseModel):
+class MarketingReviewUnavailable(BaseModel):
     """A section whose source is not built yet: shown as "Not available yet", never an error."""
 
     available: bool = False
@@ -62,8 +62,8 @@ class ChannelReview(BaseModel):
     findings: list[FindingLine] = Field(default_factory=list)
     posted: list[PostedPiece] = Field(default_factory=list)
     overdue_tasks: int = 0
-    backlog: BacklogCounts | Unavailable
-    suggestions: SuggestionCounts | Unavailable
+    backlog: BacklogCounts | MarketingReviewUnavailable
+    suggestions: SuggestionCounts | MarketingReviewUnavailable
 
 
 class OwnerReview(BaseModel):
@@ -71,7 +71,7 @@ class OwnerReview(BaseModel):
     channels: list[ChannelReview]
 
 
-class Review(BaseModel):
+class MarketingReviewAnswer(BaseModel):
     period: str
     window_start: date
     window_end: date
@@ -79,11 +79,11 @@ class Review(BaseModel):
     owners: list[OwnerReview]
     session_id: uuid.UUID | None = Field(default=None, description="Empty until the first note or action item is saved: viewing writes nothing.")
     notes: str = ""
-    items: list[ItemView]
+    items: list[MarketingReviewItem]
     can_edit: bool = Field(default=True, description="False for a channel owner who is not a marketing admin: their own channels only, read-only, no notes box.")
 
 
-class ItemView(BaseModel):
+class MarketingReviewItem(BaseModel):
     id: uuid.UUID
     channel: str | None = None
     owner_user_id: uuid.UUID | None = None
@@ -93,7 +93,7 @@ class ItemView(BaseModel):
     has_task: bool = False
 
 
-class PastReview(BaseModel):
+class MarketingPastReview(BaseModel):
     session_id: uuid.UUID
     period: str
     period_start: date
@@ -101,4 +101,4 @@ class PastReview(BaseModel):
     has_notes: bool
 
 
-Review.model_rebuild()
+MarketingReviewAnswer.model_rebuild()

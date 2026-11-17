@@ -4,9 +4,9 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ChannelReviewPage from "./ChannelReviewPage";
-import type { Review } from "./api";
+import type { MarketingReviewAnswer } from "./api";
 
-const review: Review = {
+const review: MarketingReviewAnswer = {
   period: "weekly", window_start: "2026-11-16", window_end: "2026-11-22", label: "16 Nov to 22 Nov 2026", session_id: null, notes: "", items: [], can_edit: true,
   owners: [
     {

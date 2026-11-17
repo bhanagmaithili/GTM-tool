@@ -17,7 +17,7 @@ from gtm.modules.marketing_plan import period as period_mod, roles, tile_values
 from gtm.modules.marketing_plan.audit_models import FindingRecord
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_review import intel, sessions
-from gtm.modules.marketing_review.schemas import ChannelReview, FindingLine, OwnerReview, PostedPiece, Review, TileResult
+from gtm.modules.marketing_review.schemas import ChannelReview, FindingLine, OwnerReview, PostedPiece, MarketingReviewAnswer, TileResult
 from gtm.modules.tasks.repo import tasks
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -45,7 +45,7 @@ async def _owner_of(session: AsyncSession, channel: ChannelRecord) -> uuid.UUID 
     return channel.owner_user_id or await roles.resolve(session, channel.owner_role)
 
 
-async def build(session: AsyncSession, tab: str, which: str, *, now: datetime | None = None) -> Review:
+async def build(session: AsyncSession, tab: str, which: str, *, now: datetime | None = None) -> MarketingReviewAnswer:
     now = now or utc_now_naive()
     start, end = window(tab, which, now.date())
     motions = {m.id: m for m in (await session.scalars(select(MotionRecord))).all()}
@@ -75,5 +75,5 @@ async def build(session: AsyncSession, tab: str, which: str, *, now: datetime | 
     owners = [OwnerReview(owner=people.get(owner) if owner else None, channels=rows) for owner, rows in grouped.items()]
     owners.sort(key=lambda o: (o.owner is None, (o.owner.name if o.owner else "").lower()))
     saved = await sessions.find(session, tab, start.date())
-    return Review(period=tab, window_start=start.date(), window_end=(end - timedelta(days=1)).date(), label=period_mod.label(PERIOD[tab], start, end), owners=owners,
+    return MarketingReviewAnswer(period=tab, window_start=start.date(), window_end=(end - timedelta(days=1)).date(), label=period_mod.label(PERIOD[tab], start, end), owners=owners,
                   session_id=saved.id if saved else None, notes=saved.notes if saved else "", items=await sessions.items_of(session, saved) if saved else [])

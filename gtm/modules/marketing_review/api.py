@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from gtm.modules.marketing_assets.service import require_marketing
 from gtm.modules.marketing_plan.access import MarketingAdmin, is_marketing_admin
 from gtm.modules.marketing_review import recurring, service, sessions
-from gtm.modules.marketing_review.schemas import ItemView, PastReview, Review
+from gtm.modules.marketing_review.schemas import MarketingReviewItem, MarketingPastReview, MarketingReviewAnswer
 from gtm.platform import workspace
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -46,8 +46,8 @@ class NewItem(BaseModel):
     due_on: date | None = None
 
 
-@router.get("/past", response_model=list[PastReview])
-async def past_reviews(session: DbSession, actor: MarketingAdmin) -> list[PastReview]:
+@router.get("/past", response_model=list[MarketingPastReview])
+async def past_reviews(session: DbSession, actor: MarketingAdmin) -> list[MarketingPastReview]:
     """The reviews that have notes or action items, newest first."""
     return await sessions.past(session)
 
@@ -58,8 +58,8 @@ async def start_reviews(session: DbSession, actor: MarketingAdmin) -> recurring.
     return await recurring.start(session, actor)
 
 
-@router.get("/{tab}", response_model=Review)
-async def get_review(tab: Tab, session: DbSession, actor: MarketingMember, which: Which = Query("this", description="This week or month, or the last one.")) -> Review:
+@router.get("/{tab}", response_model=MarketingReviewAnswer)
+async def get_review(tab: Tab, session: DbSession, actor: MarketingMember, which: Which = Query("this", description="This week or month, or the last one.")) -> MarketingReviewAnswer:
     """Per channel owner: results against target with as-of, open audit findings, pieces posted, overdue tasks; the intelligence sections say "Not available yet" until they exist.
     A channel owner who is not a marketing admin sees only their own channels, and the notes and the action items assigned to them, read-only (``can_edit`` is false)."""
     review = await service.build(session, tab, which)
@@ -78,8 +78,8 @@ async def save_notes(tab: Tab, body: Notes, session: DbSession, actor: Marketing
     return {"saved": await sessions.save_notes(session, actor, tab, start.date(), body.notes)}
 
 
-@router.post("/{tab}/items", response_model=ItemView)
-async def add_item(tab: Tab, body: NewItem, session: DbSession, actor: MarketingAdmin, which: Which = "this") -> ItemView:
+@router.post("/{tab}/items", response_model=MarketingReviewItem)
+async def add_item(tab: Tab, body: NewItem, session: DbSession, actor: MarketingAdmin, which: Which = "this") -> MarketingReviewItem:
     """An action item for a channel owner: with an owner it is their task and bell at once; with none it waits and nothing is sent."""
     start, _ = service.window(tab, which, utc_now_naive().date())
     return await sessions.add_item(session, actor, tab, start.date(), text=body.text, channel=body.channel, owner_user_id=body.owner_user_id, due_on=body.due_on)

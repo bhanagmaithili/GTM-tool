@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 
 import { Button, Select, Textarea, toast } from "@/shared/ui";
 import { formatDay } from "@/shared/lib/format";
-import { useAddItem, useSaveNotes, type Review, type Tab, type Which } from "./api";
+import { useAddItem, useSaveNotes, type MarketingReviewAnswer, type Tab, type Which } from "./api";
 
 /** The Review notes box (kept for the period) and the action items: with an owner an item becomes their task and one bell; without, it waits and nothing is sent. */
-export function ReviewNotes({ review, tab, which }: { review: Review; tab: Tab; which: Which }) {
+export function ReviewNotes({ review, tab, which }: { review: MarketingReviewAnswer; tab: Tab; which: Which }) {
   const [notes, setNotes] = useState(review.notes);
   const [text, setText] = useState("");
   const [owner, setOwner] = useState("");

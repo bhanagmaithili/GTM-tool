@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.dealcycle import tell
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.marketing_review.models import ReviewItemRecord, ReviewSessionRecord
-from gtm.modules.marketing_review.schemas import ItemView, PastReview
+from gtm.modules.marketing_review.schemas import MarketingReviewItem, MarketingPastReview
 from gtm.modules.tasks.repo import tasks
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound, Unprocessable
@@ -37,11 +37,11 @@ async def _get_or_make(session: AsyncSession, actor: Actor, period: str, start: 
     return made
 
 
-def _view(item: ReviewItemRecord) -> ItemView:
-    return ItemView(id=item.id, channel=item.channel, owner_user_id=item.owner_user_id, owner_name=item.owner_name, text=item.text, due_on=item.due_on, has_task=item.task_id is not None)
+def _view(item: ReviewItemRecord) -> MarketingReviewItem:
+    return MarketingReviewItem(id=item.id, channel=item.channel, owner_user_id=item.owner_user_id, owner_name=item.owner_name, text=item.text, due_on=item.due_on, has_task=item.task_id is not None)
 
 
-async def items_of(session: AsyncSession, made: ReviewSessionRecord) -> list[ItemView]:
+async def items_of(session: AsyncSession, made: ReviewSessionRecord) -> list[MarketingReviewItem]:
     rows = (await session.scalars(select(ReviewItemRecord).where(ReviewItemRecord.session_id == made.id).order_by(ReviewItemRecord.created_at))).all()
     return [_view(r) for r in rows]
 
@@ -70,7 +70,7 @@ async def _task(session: AsyncSession, actor: Actor, item: ReviewItemRecord, mad
     await tell.bell(session, item.owner_user_id, "review_action", "An action from the channel review", item.text[:300], None, now, dedupe=f"{SOURCE}:{item.id}", side="marketing")
 
 
-async def add_item(session: AsyncSession, actor: Actor, period: str, start: date, *, text: str, channel: str | None, owner_user_id: uuid.UUID | None, due_on: date | None) -> ItemView:
+async def add_item(session: AsyncSession, actor: Actor, period: str, start: date, *, text: str, channel: str | None, owner_user_id: uuid.UUID | None, due_on: date | None) -> MarketingReviewItem:
     """An action item for a channel owner. With an owner it becomes their task and bell at once; with none it waits as "no owner yet" and nothing is sent."""
     if not text.strip():
         raise Unprocessable("Write the action item.")
@@ -87,7 +87,7 @@ async def add_item(session: AsyncSession, actor: Actor, period: str, start: date
     return _view(item)
 
 
-async def past(session: AsyncSession, limit: int = 30) -> list[PastReview]:
+async def past(session: AsyncSession, limit: int = 30) -> list[MarketingPastReview]:
     rows = (await session.scalars(select(ReviewSessionRecord).order_by(ReviewSessionRecord.period_start.desc()).limit(limit))).all()
     counts = dict((await session.execute(select(ReviewItemRecord.session_id, func.count()).group_by(ReviewItemRecord.session_id))).all())
-    return [PastReview(session_id=r.id, period=r.period, period_start=r.period_start, items=int(counts.get(r.id, 0)), has_notes=bool(r.notes.strip())) for r in rows]
+    return [MarketingPastReview(session_id=r.id, period=r.period, period_start=r.period_start, items=int(counts.get(r.id, 0)), has_notes=bool(r.notes.strip())) for r in rows]
