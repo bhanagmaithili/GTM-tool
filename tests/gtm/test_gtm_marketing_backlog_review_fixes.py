@@ -28,7 +28,7 @@ async def test_an_answer_for_another_channel_is_refused_and_the_key_comes_from_t
     await _slot(db_session)
     wrong = await intel.queue_for(db_session, channel, owner, NOW)
     await db_session.commit()
-    await results.receive(db_session, _answer(wrong, other, suggestions=[{"title": "Meant for the other channel", "fingerprint": "fp-x"}]), NOW)  # the run was queued for `channel`
+    await results.receive(db_session, _answer(wrong, other, suggestions=[{"title": "Meant for the other channel", "evidence": [{"url": "https://x.example/e", "type": "article", "note": "n"}], "fingerprint": "fp-x"}]), NOW)  # the run was queued for `channel`
     wrong = await db_session.get(StudioRunRecord, wrong.id)
     await db_session.refresh(wrong)
     assert wrong.status == "failed" and "different channel" in wrong.error
@@ -36,10 +36,10 @@ async def test_an_answer_for_another_channel_is_refused_and_the_key_comes_from_t
 
     one = await intel.queue_for(db_session, channel, owner, NOW)
     await db_session.commit()
-    await results.receive(db_session, _answer(one, channel, key="weekly", suggestions=[{"title": "First week idea", "fingerprint": "fp-1"}]), NOW)
+    await results.receive(db_session, _answer(one, channel, key="weekly", suggestions=[{"title": "First week idea", "evidence": [{"url": "https://x.example/e", "type": "article", "note": "n"}], "fingerprint": "fp-1"}]), NOW)
     two = await intel.queue_for(db_session, channel, owner, NOW)
     await db_session.commit()
-    await results.receive(db_session, _answer(two, channel, key="weekly", suggestions=[{"title": "Second week idea", "fingerprint": "fp-2"}]), NOW)  # the agent reused its key
+    await results.receive(db_session, _answer(two, channel, key="weekly", suggestions=[{"title": "Second week idea", "evidence": [{"url": "https://x.example/e", "type": "article", "note": "n"}], "fingerprint": "fp-2"}]), NOW)  # the agent reused its key
     titles = {i.title for i in (await db_session.scalars(select(Item).where(Item.source == "agent"))).all()}
     assert titles == {"First week idea", "Second week idea"}  # both runs were taken in
     assert {i.idempotency_key for i in (await db_session.scalars(select(Item))).all()} == {one.request["idempotency_key"], two.request["idempotency_key"]}
@@ -51,7 +51,7 @@ async def test_a_direct_call_on_an_ingested_run_changes_nothing_and_an_answer_wi
     await _slot(db_session)
     run = await intel.queue_for(db_session, channel, owner, NOW)
     await db_session.commit()
-    body = _answer(run, channel, suggestions=[{"title": "An idea", "fingerprint": "fp-1"}])
+    body = _answer(run, channel, suggestions=[{"title": "An idea", "evidence": [{"url": "https://x.example/e", "type": "article", "note": "n"}], "fingerprint": "fp-1"}])
     body.pop("channel_id")
     await results.receive(db_session, body, NOW)
     run = await db_session.get(StudioRunRecord, run.id)

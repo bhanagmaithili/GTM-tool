@@ -102,8 +102,15 @@ export interface SuggestStatus {
   message: string | null;
 }
 export const useSuggestStatus = () => useQuery({ queryKey: [...KEY, "suggest-status"], queryFn: () => apiFetch<SuggestStatus>(`${BASE}/suggest-status`), staleTime: 60_000 });
+/** Ask for ideas: a channel id alone, or with the person's own theme (<= 300 characters) and how many ideas (3 to 5). */
+export type SuggestAsk = string | { channelId: string; theme?: string; count?: number };
 export const useAskForSuggestions = () =>
-  useMutation({ mutationFn: (channelId: string) => apiFetch<{ queued: boolean; message: string }>(`${BASE}/channels/${channelId}/suggest`, json("POST")) });
+  useMutation({
+    mutationFn: (ask: SuggestAsk) => {
+      const { channelId, ...body } = typeof ask === "string" ? { channelId: ask } : ask;
+      return apiFetch<{ queued: boolean; message: string }>(`${BASE}/channels/${channelId}/suggest`, json("POST", Object.keys(body).length ? body : undefined));
+    },
+  });
 
 export interface AcceptStep {
   on: boolean;

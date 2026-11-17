@@ -9,6 +9,7 @@ import { type BacklogStatus, useAcceptStep, useAskForSuggestions, useBacklogChan
 import { BacklogRow } from "./BacklogRow";
 import { ItemDialog } from "./ItemDialog";
 import { NewItemDialog } from "./NewItemDialog";
+import { ThemeAsk } from "./ThemeAsk";
 
 /** Ideas for each channel (a content topic, an ad angle, an event, an outreach play). The channel's owner accepts, edits, rejects or adds; the next accepted idea becomes the theme of the channel's next run. Nothing is sent from here. */
 export function BacklogPage() {
@@ -25,10 +26,10 @@ export function BacklogPage() {
   const acceptStep = useAcceptStep();
   const ask = useAskForSuggestions();
   const canAsk = Boolean(channel?.can_manage && suggest.data?.ready);
-  const askNow = async () => {
+  const askNow = async (theme?: string) => {
     if (!channel) return;
     try {
-      toast.success((await ask.mutateAsync(channel.id)).message);
+      toast.success((await ask.mutateAsync(theme ? { channelId: channel.id, theme } : channel.id)).message);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The agent wasn't asked");
     }
@@ -90,6 +91,9 @@ export function BacklogPage() {
                 {channel.motion_name} · {channel.owner ? `Owner: ${channel.owner.name}` : (channel.owner_note ?? "No owner named yet")} · {acceptedLine(channel.counters)}
                 {channel.can_manage ? "" : " · You can read this backlog; its owner decides."}
               </p>
+            ) : null}
+            {/pillar/i.test(channel?.name ?? "") ? (
+              <ThemeAsk disabled={!canAsk} busy={ask.isPending} why={suggest.data?.ready ? (channel?.can_manage ? "Ask the Marketing agent for ideas on your theme." : "Only this channel's owner asks for ideas.") : (suggest.data?.message ?? "Suggestions from the Marketing agent aren't switched on yet.")} onAsk={askNow} />
             ) : null}
             {me?.is_admin && acceptStep.data ? <AcceptStepCard key={String(acceptStep.data.on) + (acceptStep.data.role ?? acceptStep.data.approver?.id ?? "")} step={acceptStep.data} /> : null}
             <div className="max-w-full min-w-0 self-start overflow-x-auto">

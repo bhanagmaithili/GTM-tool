@@ -78,14 +78,13 @@ async def test_the_request_has_the_contract_keys_empty_inputs_as_lists_and_never
     run = await intel.queue_for(db_session, channel, owner, NOW)
     await db_session.commit()
     payload = await intel.build(db_session, run, NOW)
-    assert {"crm_run_id", "idempotency_key", "channel_id", "channel_name", "motion", "channel_type", "target_output", "accepted_backlog", "recent_rejections", "inputs"} <= set(payload)
-    assert (payload["channel_name"], payload["channel_type"], payload["target_output"], payload["stage"]) == ("Pillar pages (5)", None, None, "suggest")
-    assert [i["title"] for i in payload["accepted_backlog"]] == ["Already accepted"] and payload["recent_rejections"] == [{"title": "Not this", "reason": "Off brand"}]
-    assert rejected.reject_reason == "Off brand"
-    given = payload["inputs"]
-    assert all(given[name] == [] for name in ("search_rows", "ai_answer_gaps", "deal_notes", "ad_performance", "social_trends", "community_threads", "competitor_claims", "call_mentions"))  # no CRM source yet: empty lists
-    assert {f["display_name"] for f in given["approved_facts"]} == {"a customer", "Encore Co"} and all(set(f) == {"id", "display_name", "wording"} for f in given["approved_facts"])
-    assert "keka" not in json.dumps(payload).lower() and not any("Not approved" in f["wording"] for f in given["approved_facts"])  # an anonymised customer is never named; a draft fact is never sent
+    assert {"crm_run_id", "channel", "format", "motion", "count", "approved_facts", "published_titles", "existing_suggestions"} <= set(payload)  # Studio's contract keys
+    assert (payload["channel"], payload["format"], payload["count"], payload["stage"]) == ("Pillar pages (5)", "page", 4, "suggest") and "theme" not in payload  # no body: 4 ideas, no theme
+    assert payload["existing_suggestions"] == ["Already accepted", "Not this"] and rejected.reject_reason == "Off brand"  # open ideas and the recently rejected ones, as plain titles
+    given = payload["approved_facts"]
+    assert {f["client"] for f in given} == {"a customer", "Encore Co"} and all(set(f) == {"id", "client", "statement", "anonymised"} for f in given)
+    assert {f["anonymised"] for f in given if f["client"] == "a customer"} == {True} and {f["anonymised"] for f in given if f["client"] == "Encore Co"} == {False}
+    assert "keka" not in json.dumps(payload).lower() and not any("Not approved" in f["statement"] for f in given)  # an anonymised customer is never named; a draft fact is never sent
 
 
 def test_a_call_mention_never_carries_a_quote_and_says_whether_the_call_was_sales_or_partner():
@@ -109,7 +108,7 @@ async def test_the_answer_makes_suggested_items_once_and_skips_what_the_channel_
     first = _answer(run, channel, suggestions=[
         {"title": "Pillar page: what is implementation automation?", "why_now": "Searches are rising", "evidence": [{"source": "Search Console", "ref": "https://x.example", "excerpt": "12 clicks"}], "target_phrase": "implementation automation", "audience": "VP of PS",
          "fact_ids": [str(real_fact), str(uuid.uuid4()), "not-a-uuid"], "suggested_format": "page", "priority": 9, "fingerprint": "fp-1"},
-        {"title": "Previously rejected idea", "fingerprint": "fp-2"}, {"title": "x"}, {"title": "A second fresh idea"}, {"title": "pillar page - what is implementation automation", "fingerprint": "fp-3"},
+        {"title": "Previously rejected idea", "fingerprint": "fp-2"}, {"title": "x"}, {"title": "A second fresh idea", "evidence": [{"url": "https://y.example/thread", "type": "forum_thread", "note": "asked twice"}]}, {"title": "pillar page - what is implementation automation", "fingerprint": "fp-3"},
     ])  # fmt: skip
     assert (await results.receive(db_session, first, NOW)) == {"ok": True}
     items = (await db_session.scalars(select(Item).where(Item.source == "agent", Item.status == "suggested").order_by(Item.title))).all()
@@ -160,7 +159,7 @@ async def test_the_idea_slot_endpoints_are_for_marketing_only(api, db_session):
 async def test_an_answer_in_the_contracts_top_level_shape_and_the_older_output_or_result_shapes_are_all_taken_in(api, db_session):
     owner, _ = await marketer(db_session)
     await _slot(db_session)
-    one = {"title": "Pillar page: what is implementation automation?", "fingerprint": "fp-top"}
+    one = {"title": "Pillar page: what is implementation automation?", "fingerprint": "fp-top", "evidence": [{"url": "https://x.example/a", "type": "article", "note": "n"}]}
     for shape, key in (("top", "k-top"), ("output", "k-out"), ("result", "k-res")):
         channel = await make_channel(db_session, owner=owner)
         run = await intel.queue_for(db_session, channel, owner, NOW)

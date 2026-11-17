@@ -107,6 +107,28 @@ describe("Backlog", () => {
     expect(api.ask).toHaveBeenCalledWith("c1");
   });
 
+  it("lets the owner type her own theme on Pillar pages, asks for ideas on it, and shows the box on no other channel", async () => {
+    api.ready.mockReturnValue({ ready: true, message: null });
+    show();
+    const box = screen.getByLabelText("Suggest for my theme");
+    const send = screen.getByRole("button", { name: /Suggest for this theme/ });
+    expect(send).toBeDisabled(); // nothing typed yet
+    await userEvent.type(box, "  Why PS margins shrink ");
+    await userEvent.click(send);
+    expect(api.ask).toHaveBeenCalledWith({ channelId: "c1", theme: "Why PS margins shrink" });
+    await userEvent.click(screen.getByRole("tab", { name: /Blog articles/ }));
+    expect(screen.queryByLabelText("Suggest for my theme")).toBeNull();
+  });
+
+  it("keeps the theme box switched off while the agent isn't on, and for someone who doesn't own the channel", () => {
+    show(); // the slot is off in beforeEach
+    expect(screen.getByLabelText("Suggest for my theme")).toBeDisabled();
+    api.ready.mockReturnValue({ ready: true, message: null });
+    api.channels.mockReturnValue([channel({ can_manage: false })]);
+    show();
+    expect(screen.getAllByLabelText("Suggest for my theme").every((el) => (el as HTMLInputElement).disabled)).toBe(true);
+  });
+
   it("shows an admin the approval step, and only an admin", () => {
     show();
     expect(screen.queryByLabelText("Approval step for suggestions")).toBeNull();

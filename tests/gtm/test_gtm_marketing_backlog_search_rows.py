@@ -56,16 +56,18 @@ async def test_the_request_carries_search_rows_and_a_note_only_when_there_is_no_
 
     monkeypatch.setattr(inputs, "_SEARCH_MODULE", "gtm.modules.google_sync.no_such_search_module")
     payload = await intel.build(db_session, run, NOW)
-    assert payload["inputs"]["search_rows"] == [] and payload["input_notes"] == {"search_rows": "no search data yet"}  # no data: an empty list AND a note saying so
+    assert "search_gaps" not in payload and payload["published_titles"] == []  # no data: Studio's optional key is left out, nothing invented
 
     monkeypatch.setattr(inputs, "_SEARCH_MODULE", "gtm.modules.google_sync.search_rows")
 
+    gap = {**ROW, "title": "B", "url": "https://beacon.li/b", "position": 8.0}
+
     async def rows(session):
-        return [ROW]
+        return [ROW, gap]
 
     async def has(session):
         return True
 
     _module(monkeypatch, search_rows=rows, has_search_data=has)
     payload = await intel.build(db_session, run, NOW)
-    assert payload["inputs"]["search_rows"] == [ROW] and payload["input_notes"] == {}  # data: rows pass through, no note
+    assert payload["published_titles"] == ["A", "B"] and payload["search_gaps"] == [{"query": "B", "impressions": 100, "position": 8.0, "url": "https://beacon.li/b"}]  # data: page titles, and only the page seen often but ranked low is a gap

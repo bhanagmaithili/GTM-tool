@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from gtm.modules.marketing_backlog import approval, fill_waiting, intel, service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
-from gtm.modules.marketing_backlog.schemas import AcceptStep, AcceptStepChange, BacklogChannel, BacklogItem, BacklogItemDetail, BacklogItemChange, BacklogItemCreate, Reject, Status, SuggestStarted, SuggestStatus
+from gtm.modules.marketing_backlog.schemas import AcceptStep, AcceptStepChange, BacklogChannel, BacklogItem, BacklogItemDetail, BacklogItemChange, BacklogItemCreate, BacklogSuggestAsk, Reject, Status, SuggestStarted, SuggestStatus
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Conflict, Forbidden
@@ -39,14 +39,14 @@ async def get_suggest_status(session: DbSession, actor: CurrentActor) -> Suggest
 
 
 @router.post("/channels/{channel_id}/suggest", response_model=SuggestStarted, status_code=202)
-async def ask_for_suggestions(channel_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SuggestStarted:
-    """'Suggest more': ask the Marketing agent for ideas for this channel (its owner, a Marketing head or an admin). The ideas arrive as Suggested items later; nothing is accepted for you."""
+async def ask_for_suggestions(channel_id: uuid.UUID, session: DbSession, actor: CurrentActor, ask: BacklogSuggestAsk | None = None) -> SuggestStarted:
+    """'Suggest more': ask the Marketing agent for ideas for this channel (its owner, a Marketing head or an admin). The ideas arrive as Suggested items later; nothing is accepted for you. An optional body ``{theme, count}`` asks for ideas that serve your own theme."""
     service.require_marketing(actor)
     channel = await service.channel_of(session, channel_id)
     await service.require_manage(session, actor, channel)
     if (why := await intel.unavailable(session)) is not None:
         raise Conflict(why)
-    if await intel.queue_for(session, channel, actor.user_id, utc_now_naive()) is None:
+    if await intel.queue_for(session, channel, actor.user_id, utc_now_naive(), theme=ask.theme if ask else None, count=ask.count if ask else None) is None:
         raise Conflict("The Marketing agent is already working on ideas for this channel.")
     await session.commit()
     return SuggestStarted(queued=True, message="Asked the Marketing agent. Its ideas appear here as Suggested when it is done.")
