@@ -37,6 +37,33 @@
    "context": "Lead count through the Visits from search and AI answers attribution rule"
   },
   {
+   "motion": "be-found",
+   "label": "Demo requests on the site (GA4, 7 days)",
+   "kind": "metric",
+   "ref": "ga4_event_book_a_demo",
+   "target": null,
+   "window_days": 7,
+   "context": "Weekly count of the book-a-demo event in Google Analytics (GA4), as of the Sunday; website total, not by source. The CRM count of demo leads is the tile above."
+  },
+  {
+   "motion": "be-found",
+   "label": "Leads on the site (GA4, 7 days)",
+   "kind": "metric",
+   "ref": "ga4_event_generate_lead",
+   "target": null,
+   "window_days": 7,
+   "context": "Weekly count of the generate-lead event in Google Analytics (GA4), as of the Sunday; website total, not by source."
+  },
+  {
+   "motion": "be-found",
+   "label": "ROI calculator completions on the site (GA4, 7 days)",
+   "kind": "metric",
+   "ref": "ga4_event_roi_calculator_submit",
+   "target": null,
+   "window_days": 7,
+   "context": "Weekly count of ROI calculator submissions in Google Analytics (GA4), as of the Sunday; website total."
+  },
+  {
    "motion": "be-there",
    "label": "LinkedIn followers",
    "kind": "metric",
