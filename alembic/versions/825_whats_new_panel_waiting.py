@@ -1,7 +1,7 @@
 """What's new: the Control panel's 'Waiting for approval' follows My day (Rakesh, 17 Nov).
 
-Revision ID: 824
-Revises: 822
+Revision ID: 825
+Revises: 824
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "824"
-down_revision = "822"
+revision = "825"
+down_revision = "824"
 branch_labels = None
 depends_on = None
 
