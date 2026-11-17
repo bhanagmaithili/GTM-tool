@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FitPanel, personaText, topAccounts } from "./FitPanel";
 import { FitSection } from "./FitSection";
 
-const api = vi.hoisted(() => ({ slots: [] as { slot: string; ready: boolean }[], fit: {} as unknown, can: ["manage_sourcing"], error: false }));
-vi.mock("@/shared/api/generated/events/events", () => ({ useGetEventSlotStatus: () => ({ data: api.slots, isError: false }) }));
+const api = vi.hoisted(() => ({ slots: [] as { slot: string; ready: boolean }[], fit: {} as unknown, research: { event_id: "e1", exists: false, running: false } as unknown, can: ["manage_sourcing"], error: false }));
+vi.mock("@/shared/api/generated/events/events", () => ({ useGetEventSlotStatus: () => ({ data: api.slots, isError: false }), useGetEventFitResearch: () => ({ data: api.research, isError: false }), getGetEventFitResearchQueryKey: (id: string) => ["fit-research", id], runEventFitCheck: vi.fn() }));
 vi.mock("@/shared/api/generated/event-accounts/event-accounts", () => ({ getGetEventFitQueryKey: (id: string) => ["fit", id], scoreEventFit: vi.fn(), useGetEventFit: () => ({ data: api.fit, isError: api.error }) }));
 vi.mock("@/shared/session/me", () => ({ useCan: (capability: string) => api.can.includes(capability), useMe: () => ({ data: null }) }));
 
@@ -32,7 +32,7 @@ const stored = () => ({
 });
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>);
 
-beforeEach(() => { api.slots = [{ slot: "events.fit_score", ready: true }]; api.fit = stored(); api.can = ["manage_sourcing"]; api.error = false; });
+beforeEach(() => { api.slots = [{ slot: "events.fit_research", ready: true }]; api.research = { event_id: "e1", exists: false, running: false }; api.fit = stored(); api.can = ["manage_sourcing"]; api.error = false; });
 afterEach(cleanup);
 
 describe("the fit panel", () => {
@@ -95,43 +95,81 @@ describe("the fit panel", () => {
   });
 });
 
+const researched = () => ({
+  event_id: "e1", exists: true, running: false, slot_ready: true, verdict: "go_small", why: "Two named buyers at ICP accounts, but a high cost per meeting.", confidence: "medium",
+  gates: [{ key: "icp_accounts_right_persona", label: "ICP accounts with the right persona", value: 7 }, { key: "cost_per_expected_meeting", label: "Cost per expected meeting", value: 1500, note: "limit not set" }],
+  evidence_mix: { named_person: 3, company_only: 9 },
+  companies: [
+    { name: "Acme", domain: "acme.com", role: "sponsor", edition: 2025, evidence: "named_person", titles: ["VP Services"], source_url: "https://example.com/a", icp_verdict: "fit", persona_match: "true", crm_status: "customer" },
+    { name: "Globex", domain: "globex.com", role: "attendee_company", edition: 2025, evidence: "company_only", titles: [], icp_verdict: "not_fit", crm_status: "none" },
+  ],
+  sources: [{ url: "https://example.com/agenda", title: "2025 agenda" }], scored_at: "2026-11-17T10:00:00Z", source: "run",
+});
+
 describe("the fit section's states", () => {
-  it("shows the panel and a Re-run button once scored", () => {
+  it("offers Run fit check and the empty state when nothing has run, with the old button gone", () => {
+    api.fit = { event_id: "e1", scored: false, running: false, summary: {}, accounts: [] };
     wrap(<FitSection eventId="e1" />);
-    expect(screen.getByTestId("fit-panel")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Re-run fit score" })).toBeEnabled();
-  });
-
-  it("says Scoring part 3 of 6 with a bar while it runs, and still shows what has landed", () => {
-    api.fit = { ...stored(), running: true, parts_done: 2, parts_total: 6 };
-    wrap(<FitSection eventId="e1" />);
-    expect(screen.getByRole("status")).toHaveTextContent("Scoring part 3 of 6");
-    expect(screen.getByTestId("fit-panel")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Re-run fit score" })).toBeDisabled();
-  });
-
-  it("explains the empty state and, with the agent not set up, disables the button saying so", () => {
-    api.fit = { event_id: "e1", scored: false, running: false, summary: {}, accounts: [], slot_ready: false };
-    api.slots = [{ slot: "events.fit_score", ready: false }];
-    wrap(<FitSection eventId="e1" />);
+    expect(screen.getByRole("button", { name: "Run fit check" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /fit score/ })).toBeNull();
     expect(screen.getByTestId("fit-empty")).toHaveTextContent("No fit summary yet");
+  });
+
+  it("shows the research verdict, why, gates, evidence mix and Re-run once there is a result", () => {
+    api.research = researched();
+    wrap(<FitSection eventId="e1" />);
+    expect(screen.getByRole("button", { name: "Re-run" })).toBeEnabled();
+    expect(screen.getByText("Go small")).toBeInTheDocument();
+    expect(screen.getByText(/high cost per meeting/)).toBeInTheDocument();
+    expect(screen.getByText("Cost per expected meeting")).toBeInTheDocument();
+    expect(screen.getByText(/1,500, limit not set/)).toBeInTheDocument();
+    expect(screen.getByText("Named person: 3")).toBeInTheDocument();
+    expect(screen.getByText("Medium confidence")).toBeInTheDocument();
+  });
+
+  it("filters the company list by evidence, ICP verdict and CRM status and links the sources", () => {
+    api.research = researched();
+    wrap(<FitSection eventId="e1" />);
+    const list = screen.getByTestId("fit-research-companies");
+    expect(within(list).getByText("Companies (2 of 2)")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Filter by evidence"), { target: { value: "named_person" } });
+    expect(within(list).getByText("Companies (1 of 2)")).toBeInTheDocument();
+    expect(within(list).getByText("Acme")).toBeInTheDocument();
+    expect(within(list).queryByText("Globex")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Filter by CRM status"), { target: { value: "none" } });
+    expect(within(list).getByText("No company matches these filters.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "2025 agenda" })).toHaveAttribute("href", "https://example.com/agenda");
+  });
+
+  it("keeps an earlier fit score visible, marked as retired, and disables the button while a check runs", () => {
+    api.research = { ...researched(), running: true };
+    wrap(<FitSection eventId="e1" />);
+    expect(screen.getByTestId("fit-earlier")).toHaveTextContent("Earlier fit score (retired");
+    expect(screen.getByTestId("fit-panel")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Re-run" })).toBeDisabled();
+    expect(screen.getByTestId("fit-progress")).toHaveTextContent("research agent");
+  });
+
+  it("with the agent not set up, disables the button saying so", () => {
+    api.fit = { event_id: "e1", scored: false, running: false, summary: {}, accounts: [], slot_ready: false };
+    api.slots = [{ slot: "events.fit_research", ready: false }];
+    wrap(<FitSection eventId="e1" />);
     expect(screen.getByTestId("fit-empty")).toHaveTextContent("The agent is not set up yet");
-    expect(screen.getByRole("button", { name: "Run fit score" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Run fit check" })).toBeDisabled();
     expect(screen.getAllByText("Agent not set up").length).toBeGreaterThan(0);
-    expect(screen.queryByTestId("fit-panel")).toBeNull();
   });
 
   it("shows people who cannot run it the empty state with no button", () => {
     api.can = [];
     api.fit = { event_id: "e1", scored: false, running: false, summary: {}, accounts: [] };
     wrap(<FitSection eventId="e1" />);
-    expect(screen.queryByRole("button", { name: /fit score/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /fit check|Re-run/ })).toBeNull();
     expect(screen.getByTestId("fit-empty")).toHaveTextContent("Someone who manages sourcing runs it.");
   });
 
-  it("shows a failed run's reason, and that the summary is from the part that finished", () => {
-    api.fit = { ...stored(), run_status: "failed", run_error: "Agent timed out" };
+  it("shows a failed check's reason", () => {
+    api.research = { event_id: "e1", exists: false, running: false, run_status: "failed", run_error: "Agent timed out" };
     wrap(<FitSection eventId="e1" />);
-    expect(screen.getByRole("alert")).toHaveTextContent("The last scoring run failed: Agent timed out The summary below is from the part that finished.");
+    expect(screen.getByRole("alert")).toHaveTextContent("The last fit check failed: Agent timed out");
   });
 });

@@ -223,7 +223,7 @@ async def get_event_fit(event_id: uuid.UUID, session: DbSession, _actor: Current
 
 @router.post("/{event_id}/fit/run", response_model=SlotRunStarted, status_code=status.HTTP_202_ACCEPTED)
 async def score_event_fit(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SlotRunStarted:
-    """Ask Studio how well the event's participants fit. Off until the events.fit_score slot is set up."""
+    """DEPRECATED (retired for the fit check: the UI calls POST /{event_id}/fit-check/run instead; kept until nothing else calls it). Ask Studio how well the event's participants fit. Off until the events.fit_score slot is set up."""
     _may_run_studio(actor)
     run = await fit.queue_fit(session, await service.event_of(session, event_id), utc_now_naive(), started_by=actor.user_id)
     await session.commit()

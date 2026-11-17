@@ -1998,7 +1998,7 @@ export function useGetEventFit<TData = Awaited<ReturnType<typeof getEventFit>>, 
 
 
 /**
- * Ask Studio how well the event's participants fit. Off until the events.fit_score slot is set up.
+ * DEPRECATED (retired for the fit check: the UI calls POST /{event_id}/fit-check/run instead; kept until nothing else calls it). Ask Studio how well the event's participants fit. Off until the events.fit_score slot is set up.
  * @summary Score Event Fit
  */
 export const getScoreEventFitUrl = (eventId: string,) => {
