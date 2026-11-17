@@ -16,7 +16,7 @@ describe("OwnerPicker", () => {
     const onSaved = vi.fn();
     render(<OwnerPicker sequence={sequence()} team={team} onSaved={onSaved} />);
     expect(screen.queryByRole("button", { name: "Save owner" })).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText("Owner"), "u2");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Owner" }), "u2");
     await userEvent.click(screen.getByRole("button", { name: "Save owner" }));
     expect(api.change).toHaveBeenCalledWith({ sequenceId: "s1", data: { owner_id: "u2" } });
     expect(onSaved).toHaveBeenCalled();
@@ -24,6 +24,7 @@ describe("OwnerPicker", () => {
 
   it("shows nothing to someone who cannot edit the sequence", () => {
     render(<OwnerPicker sequence={sequence({ can_edit: false })} team={team} onSaved={vi.fn()} />);
-    expect(screen.queryByLabelText("Owner")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Owner" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Owner" })).toBeNull();
   });
 });
