@@ -65,6 +65,7 @@ describe("Experiments", () => {
   });
 
   it("refuses a group whose page path does not start with /", async () => {
+    api.add.mockClear();  // an earlier test in this file saved an experiment through the same mock
     wrap(<ExperimentDialog motionKey="be-found" channels={[]} onClose={vi.fn()} />);
     await userEvent.type(screen.getByLabelText("Hypothesis"), "Comparison pages bring more demos");
     await userEvent.click(screen.getByRole("button", { name: "Add a group" }));
