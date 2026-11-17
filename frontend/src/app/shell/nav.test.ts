@@ -116,7 +116,7 @@ describe("the Marketing menu (X-12)", () => {
 
   it("keeps every existing route reachable: each old item is the first path of an item or sits in its `also`", () => {
     const reachable = new Set(items().flatMap((item) => [item.to, ...(item.also ?? [])]));
-    for (const path of ["/marketing/my-day", "/marketing/tasks", "/marketing", "/marketing/calendar", "/marketing/inbound", "/marketing/control", "/marketing/review-send", "/marketing/sequences", "/marketing/community", "/marketing/replies", "/marketing/tier1-report", "/events", "/events/during", "/approvals", "/events/spend", "/marketing/permissions", "/marketing/advocacy-asks", "/marketing/expansion", "/marketing/approved-facts", "/marketing/backlog", "/marketing/competitor-claims"]) expect(reachable.has(path)).toBe(true);
+    for (const path of ["/marketing/my-day", "/marketing", "/marketing/calendar", "/marketing/inbound", "/marketing/control", "/marketing/review-send", "/marketing/sequences", "/marketing/community", "/marketing/replies", "/marketing/tier1-report", "/events", "/events/during", "/approvals", "/events/spend", "/marketing/permissions", "/marketing/advocacy-asks", "/marketing/expansion", "/marketing/approved-facts", "/marketing/backlog", "/marketing/competitor-claims"]) expect(reachable.has(path)).toBe(true);
   });
 
   it("has no Tasks, Insights heading or Training item: Tasks is a My day tab, Training is the sidebar's own row", () => {
@@ -134,7 +134,7 @@ describe("the Marketing menu (X-12)", () => {
 
   it("lights an item on every page of its hub, and the Funnel item only on /marketing", () => {
     const by = (label: string) => items().find((item) => item.label === label)!;
-    expect(isActive(by("My day"), "/marketing/tasks")).toBe(true);
+    expect(isActive(by("My day"), "/marketing/my-day")).toBe(true);
     expect(isActive(by("Events"), "/events/12000000-0000-4000-8000-000000000301")).toBe(true);
     expect(isActive(by("Events"), "/events/spend")).toBe(true);
     expect(isActive(by("Events"), "/events/during")).toBe(true);

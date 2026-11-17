@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ContentSequenceItem } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
+import { MemoryRouter } from "react-router-dom";
 import { SequencesPage } from "./SequencesPage";
 
 const api = vi.hoisted(() => ({ list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false, agent_on: false, agent_ready: false } }, me: { data: { is_admin: false } }, put: vi.fn(), putDays: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
@@ -31,11 +32,13 @@ const SEQ = { id: "s1", name: "Weekly LinkedIn post", channel: "LinkedIn company
 
 function show() {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <TooltipProvider>
-        <SequencesPage />
-      </TooltipProvider>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <TooltipProvider>
+          <SequencesPage />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 

@@ -21,7 +21,7 @@ describe("what a marketing person sees of Sales", () => {
 
   it("sends a marketing person off a Sales page that isn't theirs, to its Marketing version where there is one", () => {
     expect(marketingRedirect("/my-day")).toBe("/marketing/my-day");
-    expect(marketingRedirect("/tasks")).toBe("/marketing/tasks");
+    expect(marketingRedirect("/tasks")).toBe("/marketing/my-day");
     for (const page of ["/deals", "/deals/1", "/meetings", "/review-send", "/sequences", "/sequences/1", "/sales-analytics", "/sales-review", "/plan", "/activity-history", "/day-review", "/ownership-health", "/sales-sourcing"]) {
       expect(marketingRedirect(page), page).toBe("/marketing");
     }

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { FINANCE_HUB, MARKETING_HUBS, hubFor, pageExists, tabsHere } from "./hubs";
+import { FINANCE_HUB, MARKETING_HUBS, hubFor, pageExists, tabActive, tabPath, tabsHere } from "./hubs";
 import { navFor } from "./nav";
 import { marketingRedirect } from "./marketingFence";
 
@@ -32,7 +32,7 @@ describe("Marketing hubs", () => {
   });
 
   it("never link a page this build has no route for", () => {
-    const links = [...MARKETING_HUBS, FINANCE_HUB].flatMap((hub) => tabsHere(hub).map((tab) => tab.to));
+    const links = [...MARKETING_HUBS, FINANCE_HUB].flatMap((hub) => tabsHere(hub).map((tab) => tabPath(tab.to)));
     for (const to of links) expect(hasRoute(to), `${to} has no <Route> in App.tsx`).toBe(true);
     for (const to of navFor(() => true, "marketing").flatMap((group) => group.items.map((item) => item.to))) expect(hasRoute(to), `${to} has no <Route>`).toBe(true);
   });
@@ -47,7 +47,7 @@ describe("Marketing hubs", () => {
 
   it("find the hub of a page by its longest path, and none for a one-page item", () => {
     expect(hubFor("/marketing/permissions")?.key).toBe("customers");
-    expect(hubFor("/marketing/tasks")?.key).toBe("my-day");
+    expect(hubFor("/marketing/my-day")?.key).toBe("my-day");
     expect(hubFor("/events/spend")?.key).toBe("events");
     expect(hubFor("/events/12000000-0000-4000-8000-000000000301")?.key).toBe("events");
     expect(hubFor("/marketing/sequences")).toBeNull();
@@ -73,5 +73,25 @@ describe("Marketing hubs", () => {
     // Marketing admins and admins: the Control panel too; Finance capability: the Finance group.
     expect(menu("marketing_admin")).toContain("Control panel");
     expect(menu("view_event_finance")).toEqual(expect.arrayContaining(["Approvals", "Event spend"]));
+  });
+
+  it("has a My day strip of My day, Upcoming, Done, Team, with no Tasks tab; Team is for leaders", () => {
+    const myDay = MARKETING_HUBS.find((hub) => hub.key === "my-day")!;
+    expect(myDay.tabs.map((tab) => tab.label)).toEqual(["My day", "Upcoming", "Done", "Team"]);
+    expect(myDay.tabs.filter((tab) => tab.leader).map((tab) => tab.label)).toEqual(["Team"]);
+    expect(MARKETING_HUBS.flatMap((hub) => hub.tabs.map((tab) => tab.label))).not.toContain("Tasks");
+    expect(hasRoute("/marketing/tasks")).toBe(true); // the old URL stays, as a redirect
+    expect(navFor(() => true, "marketing").flatMap((group) => group.items.map((item) => item.label))).not.toContain("Tasks");
+  });
+
+  it("lights the My day tab named in ?tab=, My day for none or an unknown one", () => {
+    const tabs = MARKETING_HUBS.find((hub) => hub.key === "my-day")!.tabs;
+    const lit = (search: string, shown = tabs) => shown.filter((tab) => tabActive(tab, "/marketing/my-day", search, shown)).map((tab) => tab.label);
+    expect(lit("")).toEqual(["My day"]);
+    expect(lit("?tab=upcoming")).toEqual(["Upcoming"]);
+    expect(lit("?tab=done&task=t1")).toEqual(["Done"]);
+    expect(lit("?tab=team")).toEqual(["Team"]);
+    expect(lit("?tab=team", tabs.filter((tab) => !tab.leader))).toEqual(["My day"]); // Team falls back to My day for everyone else
+    expect(tabActive(tabs[0], "/marketing/sequences", "", tabs)).toBe(false);
   });
 });

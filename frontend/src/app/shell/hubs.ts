@@ -18,6 +18,8 @@ export interface HubTab {
   anyCapability?: string[];
   /** Lit only on its own path. */
   exact?: boolean;
+  /** Shown only to leaders (marketing head and admins): the same rule as the My day Team tab. */
+  leader?: boolean;
 }
 
 export interface Hub {
@@ -36,7 +38,18 @@ const PAGE_FILES = Object.keys(import.meta.glob("/src/features/marketing/**/*Pag
 export const pageExists = (page: string | undefined): boolean => !page || PAGE_FILES.some((file) => file.endsWith(`/features/marketing/${page}.tsx`));
 
 export const MARKETING_HUBS: Hub[] = [
-  { key: "my-day", label: "My day", icon: Sun, tabs: [{ label: "My day", to: "/marketing/my-day" }, { label: "Tasks", to: "/marketing/tasks" }] },
+  {
+    key: "my-day",
+    label: "My day",
+    icon: Sun,
+    // One page, four views in the URL (?tab=). The old Tasks page redirects here (/marketing/tasks), so it has no tab of its own.
+    tabs: [
+      { label: "My day", to: "/marketing/my-day" },
+      { label: "Upcoming", to: "/marketing/my-day?tab=upcoming" },
+      { label: "Done", to: "/marketing/my-day?tab=done" },
+      { label: "Team", to: "/marketing/my-day?tab=team", leader: true },
+    ],
+  },
   {
     key: "plan",
     label: "Plan",
@@ -103,6 +116,21 @@ export const FINANCE_HUB: Hub = {
 };
 export const FINANCE_ICONS: Record<string, LucideIcon> = { "/approvals": BadgeCheck, "/events/spend": Coins, "/events/during": ScanLine };
 
+/** A tab's path without its ?query. */
+export const tabPath = (to: string): string => to.split("?")[0];
+const tabValue = (to: string): string | null => new URLSearchParams(to.split("?")[1] ?? "").get("tab");
+
+/** Is this tab the one on screen? Tabs that share a path (My day's views) are told apart by ?tab=; the one with no value is the default and also catches an unknown value. */
+export function tabActive(tab: HubTab, pathname: string, search: string, shown: HubTab[]): boolean {
+  const matches = [tab.to, ...(tab.also ?? [])].map(tabPath).some((path) => (tab.exact ? pathname === path : pathname === path || pathname.startsWith(`${path}/`)));
+  if (!matches) return false;
+  const current = new URLSearchParams(search).get("tab");
+  const own = tabValue(tab.to);
+  if (own) return current === own;
+  const siblings = shown.filter((other) => other !== tab && tabPath(other.to) === tabPath(tab.to) && tabValue(other.to));
+  return siblings.length === 0 || !siblings.some((other) => tabValue(other.to) === current);
+}
+
 /** The tabs of a hub this build has. A feed tab is kept here and hidden by the strip once it knows the feed is empty. */
 export const tabsHere = (hub: Hub): HubTab[] => hub.tabs.filter((tab) => pageExists(tab.page));
 
@@ -111,7 +139,7 @@ export function hubFor(pathname: string, hubs: Hub[] = MARKETING_HUBS): Hub | nu
   let best: { hub: Hub; length: number } | null = null;
   for (const hub of hubs) {
     for (const tab of tabsHere(hub)) {
-      for (const path of [tab.to, ...(tab.also ?? [])]) {
+      for (const path of [tab.to, ...(tab.also ?? [])].map(tabPath)) {
         const matches = tab.exact ? pathname === path : pathname === path || pathname.startsWith(`${path}/`);
         if (matches && (!best || path.length > best.length)) best = { hub, length: path.length };
       }

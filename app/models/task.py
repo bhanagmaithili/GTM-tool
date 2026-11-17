@@ -51,6 +51,10 @@ class Task(TaskBase, table=True):
     approved_at: Optional[datetime] = None
     approved_by_id: Optional[UUID] = Field(default=None, foreign_key="users.id")
     import_key: Optional[str] = Field(default=None, sa_column=Column(String(64), nullable=True))
+    # X-11: which thing a task is about, (source_kind, source_id), so one item is one row on My day. Null on every task made before and by
+    # creators that do not set it yet; the migration backfills from system_key. No unique index yet (see migration 818).
+    source_kind: Optional[str] = Field(default=None, sa_column=Column(String(32), nullable=True))
+    source_id: Optional[str] = Field(default=None, sa_column=Column(String(200), nullable=True))
     # Cadence context — set only when source="cadence" (an Outreach Sequence
     # step's task). Lets the step-completion hook find which enrollment/step
     # to advance when the rep saves the reused Call/LinkedIn/Email dialog.

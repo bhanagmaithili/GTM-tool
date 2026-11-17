@@ -2,7 +2,7 @@ import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, 
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
-import { FINANCE_HUB, FINANCE_ICONS, MARKETING_HUBS, tabsHere } from "./hubs";
+import { FINANCE_HUB, FINANCE_ICONS, MARKETING_HUBS, tabPath, tabsHere } from "./hubs";
 import { isMarketingRole, marketingSalesMenu } from "./marketingFence";
 
 export interface CreateAction {
@@ -166,7 +166,7 @@ export const MARKETING_NAV: NavGroup[] = [
     items: MARKETING_HUBS.map((hub): NavItem | null => {
       const tabs = tabsHere(hub);
       if (tabs.length === 0) return null;
-      return { label: hub.label, icon: hub.icon, to: tabs[0].to, also: tabs.slice(1).flatMap((tab) => [tab.to, ...(tab.also ?? [])]), hub: true, exact: tabs.length === 1 && tabs[0].exact, badge: hub.badge, capability: hub.capability, anyCapability: hub.anyCapability };
+      return { label: hub.label, icon: hub.icon, to: tabPath(tabs[0].to), also: [...new Set(tabs.slice(1).flatMap((tab) => [tab.to, ...(tab.also ?? [])]).map(tabPath))].filter((path) => path !== tabPath(tabs[0].to)), hub: true, exact: tabs.length === 1 && tabs[0].exact, badge: hub.badge, capability: hub.capability, anyCapability: hub.anyCapability };
     }).filter((item): item is NavItem => item !== null),
   },
   { label: "Finance", items: FINANCE_HUB.tabs.map((tab) => ({ label: tab.label, icon: FINANCE_ICONS[tab.to], to: tab.to, hub: true, capability: FINANCE_HUB.capability })) },

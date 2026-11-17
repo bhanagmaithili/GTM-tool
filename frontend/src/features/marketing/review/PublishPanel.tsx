@@ -3,6 +3,7 @@ import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
 import { Button, Tag } from "@/shared/ui";
 import { PUBLISH_STATE } from "./pieces";
+import { StagedCard } from "./StagedCard";
 import { type PublishExtras, useSendContentPieceToWebsite } from "./publishApi";
 
 interface Props {
@@ -20,6 +21,23 @@ export function PublishPanel({ piece, busy, run }: Props) {
   const extras = publish as typeof publish & PublishExtras;
   const blocked = extras.blocked ?? [];
   const unchecked = extras.gate === "unchecked";
+  const extra = (
+    <>
+      {blocked.length > 0 ? (
+        <p className="text-sm text-danger" role="status">
+          Not ready to go live. Blocked: {blocked.join("; ")}
+        </p>
+      ) : null}
+      {extras.can_send ? (
+        <div>
+          <Button disabled={busy || send.isPending} onClick={() => void run(() => send.mutateAsync({ pieceId: piece.id }), "Sent to the website staging area")}>
+            Send again
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+  if (publish.state === "staged" || publish.state === "edited" || publish.state === "live") return <StagedCard pieceId={piece.id} publish={publish} busy={busy} run={run}>{extra}</StagedCard>;
   const state = PUBLISH_STATE[publish.state];
   return (
     <section aria-label="Website" className="flex flex-col gap-2 rounded-lg border border-line p-3">

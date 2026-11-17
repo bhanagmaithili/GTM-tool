@@ -177,7 +177,7 @@ class ContentApprovalSettings(BaseModel):
     email_link_approval: bool = Field(description="Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way.")
     approvers: dict[str, PersonRef] = Field(description="The standing approver for each kind of piece; the New piece form offers them.")
     chains: dict[str, list[ChainStep]] = Field(description="Kinds with more than one approval step, in order. A kind not listed has one approval, as before.")
-    role_holders: dict[str, PersonRef] = Field(description="The person behind the product and named-answerer roles, if an admin named them.")
+    role_holders: dict[str, PersonRef] = Field(description="The person behind the product, named-answerer and website-owner roles, if an admin named them.")
     delegate: ChainDelegate = Field(description="The stand-in for an approver who is away, for the kinds an admin chose. Off by default.")
 
 
@@ -185,7 +185,7 @@ class ContentApprovalSettingsChange(BaseModel):
     email_link_approval: bool | None = None
     approvers: dict[str, uuid.UUID | None] | None = Field(None, description="Kind -> approver; null clears that kind.")
     chains: dict[str, list[ChainStepIn] | None] | None = Field(None, description="Kind -> approval steps in order (at most 5); null or an empty list clears that kind.")
-    role_holders: dict[Literal["product", "client", "named_answerer"], uuid.UUID | None] | None = Field(None, description="Role -> the person behind it; null clears it.")
+    role_holders: dict[Literal["product", "client", "named_answerer", "website_owner"], uuid.UUID | None] | None = Field(None, description="Role -> the person behind it; null clears it.")
     delegate: ChainDelegateIn | None = Field(None, description="Set or switch off the stand-in for an approver who is away.")
 
 

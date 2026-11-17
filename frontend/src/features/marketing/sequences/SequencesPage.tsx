@@ -1,5 +1,6 @@
 import { Plus, Repeat } from "lucide-react";
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { getGetContentSequenceSettingsQueryKey, useGetContentSequenceSettings, useListContentSequences, usePutContentSequenceSettings } from "@/shared/api/generated/content/content";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
@@ -23,6 +24,8 @@ export function SequencesPage() {
   const [adding, setAdding] = useState(false);
   const [fromTemplate, setFromTemplate] = useState(false);
   const me = useMe();
+  const [params] = useSearchParams();
+  const channelFilter = params.get("channel");  // from the My day review-load card
   const queryClient = useQueryClient();
   const sequences = useListContentSequences(undefined, { query: { staleTime: MINUTE } });
   const settings = useGetContentSequenceSettings({ query: { staleTime: MINUTE } });
@@ -83,6 +86,11 @@ export function SequencesPage() {
             <MeasureDays />
           </div>
         ) : null}
+        {channelFilter ? (
+          <p className="text-sm text-fg-muted">
+            Showing the sequences on {channelFilter}. <Link to="/marketing/sequences" className="underline">Show all</Link>
+          </p>
+        ) : null}
         <RunsInProgress onOpen={setOpen} />
         {sequences.isLoading ? (
           <Skeleton className="h-48" />
@@ -92,7 +100,7 @@ export function SequencesPage() {
           <EmptyState title="No sequences yet" description="Start one with New sequence: a weekly post, a monthly newsletter." />
         ) : (
           <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line bg-surface">
-            {sequences.data.map((sequence) => {
+            {sequences.data.filter((sequence) => !channelFilter || sequence.channel === channelFilter).map((sequence) => {
               const status = SEQ_STATUS[sequence.status] ?? { label: sequence.status, color: "gray" as const };
               return (
                 <li key={sequence.id}>

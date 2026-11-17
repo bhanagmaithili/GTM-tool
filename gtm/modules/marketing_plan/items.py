@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import ColumnElement
 
+from gtm.modules.marketing_plan.overdue import is_overdue
 from gtm.platform.types import utc_now_naive
 
 _OPTIONAL = ("program", "channel", "approver_id", "done_when", "approved_at")
@@ -56,8 +57,8 @@ class Item:
     updated_at: datetime | None = None
 
 
-async def read(session: AsyncSession, *, now: datetime | None = None) -> list[Item]:
-    """Every Marketing task that carries a program, newest due first. Dismissed ones are left out."""
+async def read(session: AsyncSession, *, now: datetime | None = None, unfiled: bool = False) -> list[Item]:
+    """Every Marketing task that carries a program (with ``unfiled``: also those with none, so the overdue list sees them). Dismissed ones are left out."""
     cols = await _present(session)
     now = now or utc_now_naive()
     t = table("tasks", column("id", UUID), column("title"), column("status"), column("due_at"), column("completed_at"), column("updated_at"), column("recurrence"), column("assigned_to_id", UUID), column("action_payload", JSONB), column("workspace"))
@@ -69,29 +70,28 @@ async def read(session: AsyncSession, *, now: datetime | None = None) -> list[It
     approved = column("approved_at") if "approved_at" in cols else literal(None)
     done_when = column("done_when", Text) if "done_when" in cols else literal(None)
     query = select(t.c.id, t.c.title, t.c.action_payload["item_type"].astext.label("item_type"), t.c.action_payload["source"].astext.label("source"), t.c.action_payload["source_ref"].astext.label("source_ref"), t.c.action_payload["plan_status"].astext.label("plan_status"), t.c.action_payload["published_link"].astext.label("published_link"), t.c.action_payload["campaign_ref"].astext.label("campaign_ref"), t.c.action_payload["owner_role"].astext.label("owner_role"), t.c.action_payload["approver_role"].astext.label("approver_role"), t.c.action_payload["account_id"].astext.label("account_id"), t.c.completed_at, t.c.updated_at, t.c.recurrence, t.c.status, t.c.due_at, t.c.assigned_to_id, program.label("program"), channel.label("channel"), approver.label("approver"), approved.label("approved"), done_when.label("done_when")).where(
-        t.c.workspace == "marketing", t.c.status != "dismissed", program.is_not(None))
+        t.c.workspace == "marketing", t.c.status != "dismissed", *([] if unfiled else [program.is_not(None)]))
     items = []
     for r in (await session.execute(query)).all():
         completed = r.status == "completed"
         waiting = completed and r.approver is not None and r.approved is None
         items.append(Item(r.id, r.title, r.program, r.channel, r.assigned_to_id, r.approver, r.due_at, completed and not waiting, waiting, r.done_when,
-                          overdue=not completed and r.due_at is not None and r.due_at < now, item_type=r.item_type, source=r.source, source_ref=r.source_ref,
+                          overdue=is_overdue(r.status, r.due_at, now), item_type=r.item_type, source=r.source, source_ref=r.source_ref,
                           plan_status=r.plan_status, published_link=r.published_link, done_at=r.completed_at if completed else None, campaign_ref=r.campaign_ref, owner_role=r.owner_role, approver_role=r.approver_role, account_id=r.account_id, recurrence=r.recurrence, updated_at=r.updated_at))
     return items
 
 
 def counts(items: list[Item], start: datetime, end: datetime) -> tuple[int, int, int]:
-    """Done, due and overdue among the items due in the period. Overdue = open and past due; due = open and still to come."""
+    """Done, due and overdue. Done and due are the items due in the period; overdue is every open past-due item, whatever the period (the My day rule)."""
     done = due = overdue = 0
     for i in items:
-        if i.due_at is None or not (start <= i.due_at < end):
-            continue
-        if i.completed or i.awaiting_approval:
-            done += 1
-        elif i.overdue:
+        if i.overdue:
             overdue += 1
-        else:
-            due += 1
+        elif i.due_at is not None and start <= i.due_at < end:
+            if i.completed or i.awaiting_approval:
+                done += 1
+            else:
+                due += 1
     return done, due, overdue
 
 

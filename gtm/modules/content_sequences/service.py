@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains, roles
+from gtm.modules.content import chains, one_row, roles
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.service import require_marketing  # noqa: F401  (every endpoint starts with it)
 from gtm.modules.events.checklist import due_at_for
@@ -44,7 +44,10 @@ def step_description(seq: Sequence, kind: str, note: str | None) -> str | None:
 
 
 async def make_step_task(session: AsyncSession, seq: Sequence, run: Run, st: Step, period: date, now: datetime, note: str | None = None) -> None:
-    """The Marketing task for one step of one run. Keyed on the run and the step, so making it twice makes one."""
+    """The Marketing task for one step of one run. Keyed on the run and the step, so making it twice makes one. X-11: a review/approve/publish step whose run has its piece in Review & send
+    makes no task (the piece is the row); theme_request and the agent's failure Draft task are still made."""
+    if one_row.ONE_ROW and st.kind in one_row.PIECE_ROW_KINDS and run.piece_id is not None:
+        return
     key = task_key(run.id, st.id)
     if await session.scalar(select(tasks.c.id).where(tasks.c.system_key == key)) is not None:
         return

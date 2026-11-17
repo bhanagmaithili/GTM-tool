@@ -1,0 +1,31 @@
+{
+  "id": "admin-my-day-tabs",
+  "title": "My day tabs",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-11"
+  ],
+  "release": "v5.96-mydaytabs",
+  "version": "v5.96-mydaytabs",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/my-day"
+  ],
+  "summary": "Where Tasks went and what each tab holds.",
+  "learned": [
+    "What each tab shows",
+    "Where Tasks moved"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "text": "Marketing, My day. Besides My day, Upcoming and Done there is a Team tab: each person's open, overdue, their own tasks awaiting approval and the approvals waiting on them, most overdue first. Under the table is the list of approvals that have waited more than 2 days: title, who is waiting, since when; click one to open the piece or task. No date items are at the bottom of My day and Upcoming.",
+      "action": "next"
+    }
+  ]
+}

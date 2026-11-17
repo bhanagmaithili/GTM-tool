@@ -14,7 +14,7 @@ export function marketingSalesMenu(groups: NavGroup[]): NavGroup[] {
 // Pages open to them by path: the read-only views and the pages every workspace shares. /approvals is the event approvals page (Events' Approvals tab): the server lets only view_event_finance, manage_events and manage_sourcing read it, the tab shows to the same three.
 const OPEN = ["/marketing", "/marketing-inbound", "/marketing-dashboard", "/data-room", "/pricing", "/accounts", "/account-sourcing", "/companies", "/prospects", "/contacts", "/events", "/approvals", "/training", "/content-approval", "/settings", "/inbox", "/feedback", "/partners"];
 // The Sales pages that have a Marketing version, which is where they go instead.
-const MOVED: Record<string, string> = { "/my-day": "/marketing/my-day", "/tasks": "/marketing/tasks" };
+const MOVED: Record<string, string> = { "/my-day": "/marketing/my-day", "/tasks": "/marketing/my-day" };
 const under = (pathname: string, root: string) => pathname === root || pathname.startsWith(`${root}/`);
 
 /** Where a marketing person is sent instead of a Sales page that isn't theirs, or null when the page is open to them. */

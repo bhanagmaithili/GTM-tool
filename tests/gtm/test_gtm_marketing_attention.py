@@ -46,13 +46,14 @@ async def test_overdue_item_and_approval_over_two_days_are_listed_others_are_not
     await _task(db_session, owner, "Not yet due", due=now + timedelta(days=3))
     await _task(db_session, owner, "Done long ago", status="completed", due=now - timedelta(days=9))
     await _task(db_session, owner, "Dismissed", status="dismissed", due=now - timedelta(days=9))
-    await _task(db_session, owner, "No program, overdue", due=now - timedelta(days=3), program=None)
+    noprog = await _task(db_session, owner, "No program, overdue", due=now - timedelta(days=3), program=None)
     old_wait = await _task(db_session, owner, "Old approval", status="needs_approval", due=now + timedelta(days=5), updated=now - timedelta(days=3))
     await _task(db_session, owner, "Fresh approval", status="needs_approval", updated=now - timedelta(days=1))
     body = (await api.get(URL, headers=head_h)).json()
-    assert body["count"] == 2
+    assert body["count"] == 3  # X-11: a task filed under no motion is overdue too (no program blind spot)
     by_id = {i["task_id"]: i for i in body["items"]}
-    assert set(by_id) == {late, old_wait}
+    assert set(by_id) == {late, old_wait, noprog}
+    assert by_id[noprog]["motion_key"] is None
     assert body["items"][0]["task_id"] == old_wait or body["items"][0]["days"] >= body["items"][1]["days"]  # longest-waiting first
     assert by_id[late]["reason"] == "overdue" and by_id[late]["motion_key"] == "be-found" and by_id[late]["days"] == 3
     assert by_id[late]["owner"]["name"] == "Asha Test"

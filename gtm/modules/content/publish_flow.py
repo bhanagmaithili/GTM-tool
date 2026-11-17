@@ -102,6 +102,7 @@ async def apply_result(session: AsyncSession, piece: Piece, result: dict[str, An
             await publish_follow.on_staged(session, piece, now)
     elif status == "live":
         piece.live_url, piece.publish_note = live_url, None
+        await publish_follow.close_task(session, piece, now)  # the Deploy in Framer task closes itself
         if piece.status == "approved":
             await live_asset.before_posted(session, piece, live_url)  # A3-3: an asset that already has this address is the page's asset, not a second one
             await posting.apply_posted(session, None, piece, live_url)  # the existing Mark as posted: asset, posted URL, so S3 Measure follows

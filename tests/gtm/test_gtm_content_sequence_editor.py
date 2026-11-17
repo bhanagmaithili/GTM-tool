@@ -6,6 +6,9 @@ from datetime import date
 
 from sqlalchemy import text
 
+import pytest
+
+from gtm.modules.content import one_row
 from gtm.modules.content_sequences import runner
 from gtm.platform import workspace
 from tests.gtm.factories import bearer, make_user, token_for
@@ -33,6 +36,11 @@ async def _approved(api, db_session, steps=STEPS, **extra):
     headers = {**bearer(token_for(admin, "admin")), **MARKETING}
     await api.put(f"{BASE}/settings", headers=headers, json={"runner_on": True})
     return sid, owner, approver, mine, theirs
+
+
+@pytest.fixture(autouse=True)
+def _step_tasks(monkeypatch):
+    monkeypatch.setattr(one_row, "ONE_ROW", False)  # these tests are about the step tasks, which X-11 stops making for a piece in Review & send
 
 
 async def test_a_program_and_channel_must_be_on_the_list_once_there_is_one_and_any_text_is_kept_before(api, db_session):

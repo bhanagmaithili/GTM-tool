@@ -18,6 +18,6 @@ export interface ContentApprovalSettings {
   delegate: ChainDelegate;
   /** Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way. */
   email_link_approval: boolean;
-  /** The person behind the product and named-answerer roles, if an admin named them. */
+  /** The person behind the product, named-answerer and website-owner roles, if an admin named them. */
   role_holders: ContentApprovalSettingsRoleHolders;
 }

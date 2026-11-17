@@ -72,8 +72,8 @@ async def test_overview_counts_the_period_and_names_whats_overdue_or_waiting(api
 
     month = (await api.get(URLS[0] + "?period=month", headers=headers)).json()
     assert month["plan_loaded"] and [m["key"] for m in month["motions"]] == ["be-found", "events"]
-    assert [i["title"] for i in month["overdue"]] == ["Late post"] and month["overdue"][0]["overdue"] is True
-    assert month["load"][0]["owner"]["name"] == "Harika" and month["load"][0]["open"] == 2
+    assert "Late post" in [i["title"] for i in month["overdue"]] and all(i["overdue"] is True for i in month["overdue"])  # X-11: "Not ours" (unknown program) is overdue too once past its time
+    assert month["load"][0]["owner"]["name"] == "Harika" and month["load"][0]["open"] == 3
     assert {c["name"]: c["group"] for c in month["channels"]} == {"Blog articles": "running", "Reddit": "parked", "Webinars": "planned"}
     week = (await api.get(URLS[0] + "?period=week", headers=headers)).json()
     blog = next(c for c in week["channels"] if c["name"] == "Blog articles")
