@@ -1,7 +1,7 @@
 """The reference pool (D41): customers who may be a reference, requests for one, the use log, and the Advocacy Agent's Studio slot (off).
 
-Revision ID: 795
-Revises: 794
+Revision ID: 800
+Revises: 799
 Create Date: 2026-11-17
 
 Marketing only. Three new tables; no existing table changes. The slot ``marketing.advocacy.reference_pool`` is seeded OFF with no Studio id: nothing is asked of an agent until an admin
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "795"
-down_revision = "794"
+revision = "800"
+down_revision = "799"
 branch_labels = None
 depends_on = None
 
