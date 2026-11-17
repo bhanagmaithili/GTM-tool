@@ -74,7 +74,7 @@ async def read(session: AsyncSession, *, now: datetime | None = None, unfiled: b
     items = []
     for r in (await session.execute(query)).all():
         completed = r.status == "completed"
-        waiting = completed and r.approver is not None and r.approved is None
+        waiting = r.status == "needs_approval"  # My day's rule: a task parked at Needs approval (flow.gate parks it there); the old rule read completed tasks with an approver and no approval date and could say 0 while My day showed some
         items.append(Item(r.id, r.title, r.program, r.channel, r.assigned_to_id, r.approver, r.due_at, completed and not waiting, waiting, r.done_when,
                           overdue=is_overdue(r.status, r.due_at, now), item_type=r.item_type, source=r.source, source_ref=r.source_ref,
                           plan_status=r.plan_status, published_link=r.published_link, done_at=r.completed_at if completed else None, campaign_ref=r.campaign_ref, owner_role=r.owner_role, approver_role=r.approver_role, account_id=r.account_id, recurrence=r.recurrence, updated_at=r.updated_at))

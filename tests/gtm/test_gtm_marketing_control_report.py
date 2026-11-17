@@ -21,7 +21,7 @@ async def test_the_friday_summary_lists_owners_waiting_escalations_and_verdict_s
     await _task(db_session, vinay, "Next post", monday + timedelta(days=6))
     await _task(db_session, vinay, "Old item", monday - timedelta(days=10))
     await db_session.execute(text("UPDATE tasks SET due_at = :d WHERE title = 'Old item'"), {"d": now - timedelta(days=10)})
-    await _task(db_session, harika, "Approve me", monday + timedelta(days=1), status="completed")
+    await _task(db_session, harika, "Approve me", monday + timedelta(days=1), status="needs_approval")
     await db_session.execute(text("UPDATE tasks SET approver_id = :a WHERE title = 'Approve me'"), {"a": vinay})
     await db_session.commit()
     summary = (await api.get(f"{BASE}/friday-summary?period=month", headers=ceo)).json()
