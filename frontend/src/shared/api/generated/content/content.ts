@@ -47,6 +47,7 @@ import type {
   ContentStepIn,
   ContentTemplateCreate,
   ContentTemplateItem,
+  GetReviewLoadParams,
   HTTPValidationError,
   LinkView,
   ListContentPiecesParams,
@@ -61,6 +62,7 @@ import type {
   PublishSlotView,
   PublishTargets,
   PublishTargetsChange,
+  ReviewLoad,
   Say,
   SendBackByLink,
   SuggestedChains,
@@ -3242,6 +3244,114 @@ export const usePutMeasureDays = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Per channel: pieces expected to start this week and pieces waiting for review.
+ * @summary Get Review Load
+ */
+export const getGetReviewLoadUrl = (params?: GetReviewLoadParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/content-sequences/review-load?${stringifiedParams}` : `/api/v2/content-sequences/review-load`
+}
+
+export const getReviewLoad = async (params?: GetReviewLoadParams, options?: RequestInit): Promise<ReviewLoad> => {
+  
+  return apiFetch<ReviewLoad>(getGetReviewLoadUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetReviewLoadQueryKey = (params?: GetReviewLoadParams,) => {
+    return [
+    `/api/v2/content-sequences/review-load`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetReviewLoadQueryOptions = <TData = Awaited<ReturnType<typeof getReviewLoad>>, TError = HTTPValidationError>(params?: GetReviewLoadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewLoad>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReviewLoadQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReviewLoad>>> = ({ signal }) => getReviewLoad(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReviewLoad>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReviewLoadQueryResult = NonNullable<Awaited<ReturnType<typeof getReviewLoad>>>
+export type GetReviewLoadQueryError = HTTPValidationError
+
+
+export function useGetReviewLoad<TData = Awaited<ReturnType<typeof getReviewLoad>>, TError = HTTPValidationError>(
+ params: undefined |  GetReviewLoadParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewLoad>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewLoad>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewLoad>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReviewLoad<TData = Awaited<ReturnType<typeof getReviewLoad>>, TError = HTTPValidationError>(
+ params?: GetReviewLoadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewLoad>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewLoad>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewLoad>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReviewLoad<TData = Awaited<ReturnType<typeof getReviewLoad>>, TError = HTTPValidationError>(
+ params?: GetReviewLoadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewLoad>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Review Load
+ */
+
+export function useGetReviewLoad<TData = Awaited<ReturnType<typeof getReviewLoad>>, TError = HTTPValidationError>(
+ params?: GetReviewLoadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewLoad>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReviewLoadQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Every period of an approved sequence that still has a step to do, overdue ones first. A run whose step has passed its day shows overdue here; the step's task is in its person's My day.
  * @summary List Runs In Progress
  */

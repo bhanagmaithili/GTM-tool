@@ -84380,6 +84380,82 @@
         "title": "ReviewLaterView",
         "type": "object"
       },
+      "ReviewLoad": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewLoadRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "week_end": {
+            "format": "date",
+            "title": "Week End",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "week_end",
+          "rows"
+        ],
+        "title": "ReviewLoad",
+        "type": "object"
+      },
+      "ReviewLoadRow": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "expected_runs": {
+            "description": "Pieces the approved sequences on this channel start in the week, by their rhythm or the channel's Target output.",
+            "title": "Expected Runs",
+            "type": "integer"
+          },
+          "in_review": {
+            "description": "Pieces of this channel waiting for review now.",
+            "title": "In Review",
+            "type": "integer"
+          },
+          "in_review_mine": {
+            "description": "Of those, the ones waiting for you.",
+            "title": "In Review Mine",
+            "type": "integer"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          }
+        },
+        "required": [
+          "expected_runs",
+          "in_review",
+          "in_review_mine"
+        ],
+        "title": "ReviewLoadRow",
+        "type": "object"
+      },
       "ReviewNumbers": {
         "properties": {
           "month": {
@@ -117351,6 +117427,59 @@
         "summary": "Put Measure Days",
         "tags": [
           "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/review-load": {
+      "get": {
+        "description": "Per channel: pieces expected to start this week and pieces waiting for review.",
+        "operationId": "get_review_load",
+        "parameters": [
+          {
+            "description": "Any day of the week wanted; the current week by default (Monday to Sunday).",
+            "in": "query",
+            "name": "week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Any day of the week wanted; the current week by default (Monday to Sunday).",
+              "title": "Week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewLoad"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Review Load",
+        "tags": [
           "content"
         ]
       }

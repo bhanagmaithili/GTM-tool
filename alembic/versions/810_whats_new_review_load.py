@@ -1,7 +1,7 @@
 """What's new: the review load on My day.
 
-Revision ID: 761
-Revises: 760
+Revision ID: 810
+Revises: 809
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "761"
-down_revision = "760"
+revision = "810"
+down_revision = "809"
 branch_labels = None
 depends_on = None
 
