@@ -26,7 +26,8 @@ def upgrade() -> None:
             "event_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("events.id", ondelete="CASCADE"), nullable=False
         ),
         sa.Column("workspace", sa.String(16), nullable=False, server_default="sales"),
-        sa.Column("verdict", sa.String(20)),
+        sa.Column("verdict", sa.String(20)),  # the FINAL verdict, computed by the CRM from the thresholds
+        sa.Column("research_verdict", sa.String(20)),  # what the research agent said before the CRM joined its own data
         sa.Column("why", sa.Text),
         sa.Column("gates", postgresql.JSONB, nullable=False, server_default=sa.text("'{}'::jsonb")),
         sa.Column("evidence_mix", postgresql.JSONB, nullable=False, server_default=sa.text("'{}'::jsonb")),
@@ -36,6 +37,12 @@ def upgrade() -> None:
         sa.Column("own_commitment", sa.Text),
         sa.Column("companies", postgresql.JSONB, nullable=False, server_default=sa.text("'[]'::jsonb")),
         sa.Column("sources", postgresql.JSONB, nullable=False, server_default=sa.text("'[]'::jsonb")),
+        sa.Column("conflicts", postgresql.JSONB, nullable=False, server_default=sa.text("'[]'::jsonb")),
+        sa.Column("competitors_present", postgresql.JSONB, nullable=False, server_default=sa.text("'[]'::jsonb")),
+        sa.Column("themes", postgresql.JSONB, nullable=False, server_default=sa.text("'[]'::jsonb")),
+        sa.Column("gaps", postgresql.JSONB, nullable=False, server_default=sa.text("'[]'::jsonb")),
+        sa.Column("issues", postgresql.JSONB, nullable=False, server_default=sa.text("'[]'::jsonb")),
+        sa.Column("thresholds", postgresql.JSONB, nullable=False, server_default=sa.text("'{}'::jsonb")),
         sa.Column("source", sa.String(10), nullable=False, server_default="run"),
         sa.Column("run_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("studio_run_log.id", ondelete="SET NULL")),
         sa.Column("scored_at", sa.DateTime, nullable=False, server_default=sa.func.now()),

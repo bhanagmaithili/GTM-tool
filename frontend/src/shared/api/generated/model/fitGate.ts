@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { FitGateNote } from './fitGateNote';
+import type { FitGateSmallTarget } from './fitGateSmallTarget';
 import type { FitGateTarget } from './fitGateTarget';
 import type { FitGateValue } from './fitGateValue';
 
@@ -12,6 +13,9 @@ export interface FitGate {
   key: string;
   label: string;
   note?: FitGateNote;
+  /** What Go small needs, where there is one. */
+  small_target?: FitGateSmallTarget;
+  /** What Go needs (the threshold, or the cost limit). */
   target?: FitGateTarget;
   value?: FitGateValue;
 }

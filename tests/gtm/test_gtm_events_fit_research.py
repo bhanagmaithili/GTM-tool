@@ -25,6 +25,7 @@ ANSWER = {
     "confidence": "medium",
     "complete": True,
     "audience_profile": "Mostly CS leaders.",
+    "own_commitment": "Summit partner and speaker.",
     "gates": {
         "icp_with_persona": 7,
         "tier1_or_deal": {"value": 3, "target": 5},
@@ -98,17 +99,26 @@ async def test_the_payload_carries_the_name_website_and_what_the_crm_holds(db_se
     db_session.add(run)
     await db_session.flush()
     data = json.loads((await fit_research.build(db_session, run, NOW))["data"])
-    assert (data["name"], data["website"], data["organiser"], data["location"], data["notes"]) == (
+    ev = data["event"]
+    assert (ev["name"], ev["website"], ev["organiser"], ev["location"], ev["notes"]) == (
         "CCO Summit London",
         "https://cco.example",
         "Gainsight",
         "London",
         "a note",
     )
-    assert (
-        data["expected_cost"] == {"amount_cents": 3_350_000, "currency": "GBP"}
-        and data["dates"]["start"] == event.date_start.isoformat()
-    )
+    assert ev["start_date"] == event.date_start.isoformat() and ev["end_date"] == event.date_end.isoformat()
+    assert data["event_id"] == str(event.id) and data["crm_run_id"] == str(run.id)
+    assert data["expected_cost"] == {"amount": 33500.0, "amount_cents": 3_350_000, "currency": "GBP"}
+    assert data["own_domain"] == "beacon.li" and data["max_qualify"] == 45
+    assert set(data) == {
+        "event",
+        "event_id",
+        "crm_run_id",
+        "expected_cost",
+        "own_domain",
+        "max_qualify",
+    }  # nothing of the CRM's own goes out
 
 
 async def test_the_answer_is_kept_once_in_one_row_and_a_replay_changes_nothing(db_session):
@@ -130,13 +140,17 @@ async def test_the_answer_is_kept_once_in_one_row_and_a_replay_changes_nothing(d
         db_session, run, status="succeeded", output={**ANSWER, "verdict": "skip"}, error=None, now=NOW
     )  # a replay
     row = (await db_session.scalars(select(EventFitResearchRecord))).one()
-    assert (row.verdict, row.confidence, row.workspace, row.source, row.complete) == (
+    assert (row.research_verdict, row.confidence, row.workspace, row.source, row.complete) == (
         "go_small",
         "medium",
         "sales",
         "run",
         True,
     )
+    assert (
+        row.verdict == "skip"
+    )  # the CRM's own verdict: 7 ICP accounts is under the Go small minimum (8), and no company is Tier 1 or in a deal
+    assert row.own_commitment == "Summit partner and speaker." and row.audience_profile == "Mostly CS leaders."
     assert [c["domain"] for c in row.companies] == [
         "acme.com",
         "globex.com",
@@ -144,7 +158,8 @@ async def test_the_answer_is_kept_once_in_one_row_and_a_replay_changes_nothing(d
     acme = row.companies[0]
     assert (
         acme["titles"] == ["VP Services"]
-        and acme["crm"] == {"in_crm": True, "status": "customer"}
+        and acme["crm"]
+        == {"in_crm": False}  # not an account here: the agent's own crm key is not trusted, the CRM joins its own
         and acme["icp_verdict"] == "M1"
         and acme["persona_match"] == "yes"
         and acme["name"] == "Acme"
@@ -152,12 +167,22 @@ async def test_the_answer_is_kept_once_in_one_row_and_a_replay_changes_nothing(d
     read = await fit_research.view(db_session, event)
     assert (
         read.exists
-        and read.verdict == "go_small"
+        and read.verdict == "skip"
+        and read.research_verdict == "go_small"
         and [g.key for g in read.gates]
         == ["icp_with_persona", "tier1_or_deal", "expected_meetings", "cost_per_meeting"]
     )
     gates = {g.key: g for g in read.gates}
-    assert gates["tier1_or_deal"].value == 3 and gates["tier1_or_deal"].target == 5
+    assert (
+        gates["tier1_or_deal"].value == 0
+        and gates["tier1_or_deal"].target == 3
+        and gates["tier1_or_deal"].small_target == 1
+    )
+    assert gates["icp_with_persona"].value == 7 and (
+        gates["icp_with_persona"].target,
+        gates["icp_with_persona"].small_target,
+    ) == (15, 8)
+    assert "Tier 1 list not loaded yet" in (gates["tier1_or_deal"].note or "")  # no account in the CRM has an ABM tier
     assert read.sources[0].url == "https://example.com/agenda" and len(read.sources) == 2
 
 
@@ -174,7 +199,7 @@ def test_tolerant_reading_each_rule():
         }
     )
     assert (
-        got["verdict"] == "not_enough_evidence"
+        got["research_verdict"] == "not_enough_evidence"
         and got["complete"] is False
         and got["confidence"] is None
         and got["evidence_mix"] == {}
@@ -183,8 +208,8 @@ def test_tolerant_reading_each_rule():
         and got["sources"] == []
     )
     assert (
-        fit_research.clean({"verdict": "maybe"})["verdict"] == "unknown"
-        or fit_research.clean({"verdict": "maybe"})["verdict"] is None
+        fit_research.clean({"verdict": "maybe"})["research_verdict"] == "unknown"
+        or fit_research.clean({"verdict": "maybe"})["research_verdict"] is None
     )  # an unknown verdict is never a decision
     assert fit_research.clean({})["complete"] is True  # a missing flag is not partial
     one = fit_research.clean(
@@ -207,7 +232,7 @@ def test_tolerant_reading_each_rule():
         "unknown",
         "unknown",
         [],
-        {"in_crm": None, "status": None},
+        {},
         None,
     )
     merged = fit_research.clean(
@@ -345,3 +370,184 @@ async def test_the_routes_need_a_service_token_or_sourcing_and_return_409_while_
     assert (
         await api.post(f"{V1}/{event_id}/fit-check/run", headers=bearer(token_for(ae, role="ae")))
     ).status_code == 403
+
+
+# ---- the new callback fields, the CRM's own join and the final verdict (Rakesh-approved 17 Nov) ----
+
+T = {"fit_go_icp": 15, "fit_go_tier1": 3, "fit_small_icp": 8, "fit_small_tier1": 1}
+
+
+def test_the_final_verdict_arithmetic_at_every_boundary():
+    fv = fit_research.final_verdict
+    assert fv("go", 15, 3, None, None, T) == "go"
+    assert fv("go", 14, 3, None, None, T) == "go_small"  # one ICP short of Go, still Go small
+    assert fv("go", 15, 2, None, None, T) == "go_small"  # one Tier 1 / deal short of Go
+    assert fv("go", 8, 1, None, None, T) == "go_small"
+    assert fv("go", 7, 1, None, None, T) == "skip" and fv("go", 8, 0, None, None, T) == "skip"
+    assert fv("go", None, 5, None, None, T) == "skip"  # no ICP figure counts as zero
+    assert fv("skip", 20, 5, None, None, T) == "go"  # the research's own word does not decide it: the CRM's figures do
+
+
+def test_the_cost_limit_blocks_go_only_when_it_is_set_and_the_cost_is_known_and_over_it():
+    fv = fit_research.final_verdict
+    assert fv("go", 20, 5, 1000.0, 1500.0, T) == "go" and fv("go", 20, 5, 1500.0, 1500.0, T) == "go"
+    assert fv("go", 20, 5, 1501.0, 1500.0, T) == "go_small"  # over the limit: falls to Go small, which has no cost test
+    assert fv("go", 20, 5, 9999.0, None, T) == "go"  # limit not set: never blocks
+    assert fv("go", 20, 5, None, 1500.0, T) == "go"  # cost not known: never blocks
+
+
+def test_not_enough_evidence_is_kept_whatever_the_figures_say():
+    assert fit_research.final_verdict("not_enough_evidence", 50, 9, None, None, T) == "not_enough_evidence"
+
+
+def test_conflicts_are_listed_both_ways():
+    rows = [
+        {
+            "name": "A",
+            "domain": "a.com",
+            "icp_verdict": "M1",
+            "crm": {"in_crm": True, "not_a_fit": True, "status": "none"},
+        },
+        {
+            "name": "B",
+            "domain": "b.com",
+            "icp_verdict": "partner_led",
+            "crm": {"in_crm": True, "status": "prospecting"},
+        },
+        {
+            "name": "C",
+            "domain": "c.com",
+            "icp_verdict": "not_fit",
+            "crm": {"in_crm": True, "open_deal": True, "status": "active_deal"},
+        },
+        {
+            "name": "D",
+            "domain": "d.com",
+            "icp_verdict": "M2",
+            "crm": {"in_crm": True, "status": "none"},
+        },  # agreed: nothing to flag
+        {"name": "E", "domain": "e.com", "icp_verdict": "M1", "crm": {"in_crm": False}},
+    ]
+    got = fit_research.conflicts_of(rows)
+    assert [(c["domain"], c["kind"]) for c in got] == [
+        ("a.com", "target_but_set_aside"),
+        ("b.com", "excluded_but_in_play"),
+        ("c.com", "excluded_but_in_play"),
+    ]
+    assert "not a fit" in got[0]["crm"] and "being prospected" in got[1]["crm"] and "open deal" in got[2]["crm"]
+
+
+def test_the_new_callback_fields_are_read_tolerantly():
+    got = fit_research.clean(
+        {
+            "evidence_mix": {"logo_wall_only": 4, "named_person": 1},
+            "competitors_present": ["Rival", 5, ""],
+            "themes": "nope",
+            "gaps": ["No 2024 list."],
+            "issues": ["A page failed."],
+            "own_commitment": "Summit partner.",
+            "companies": [
+                {
+                    "company": "L",
+                    "domain": "l.com",
+                    "evidence": "logo_wall_only",
+                    "logo_wall": True,
+                    "rule": "R1",
+                    "category": "SaaS",
+                    "icp_verdict": "review",
+                }
+            ],
+        }
+    )
+    assert (
+        got["evidence_mix"] == {"logo_wall_only": 4, "named_person": 1}
+        and got["competitors_present"] == ["Rival"]
+        and got["themes"] == []
+    )
+    assert (
+        got["gaps"] == ["No 2024 list."]
+        and got["issues"] == ["A page failed."]
+        and got["own_commitment"] == "Summit partner."
+    )
+    row = got["companies"][0]
+    assert (row["logo_wall"], row["rule"], row["category"], row["icp_verdict"], row["evidence"]) == (
+        True,
+        "R1",
+        "SaaS",
+        "review",
+        "logo_wall_only",
+    )
+
+
+async def test_the_crm_joins_its_own_data_counts_tier_1_or_deals_and_computes_the_verdict(db_session):
+    from sqlalchemy import text
+
+    from tests.gtm.factories import make_account, make_deal
+
+    event = await an_event(db_session)
+    owner = await make_user(db_session, role="ae")
+    names = []
+    for i in range(3):  # three Tier 1 accounts ...
+        a = await make_account(db_session, name=f"T{i}", domain=f"t{i}.com", assigned_to_id=owner)
+        await db_session.execute(text("UPDATE companies SET abm_tier = 'Tier 1' WHERE id = :id"), {"id": a})
+        names.append(f"t{i}.com")
+    d = await make_account(
+        db_session, name="Deal Co", domain="dealco.com", assigned_to_id=owner
+    )  # ... and one with an open deal
+    await make_deal(db_session, d, name="Deal Co - Beacon", stage="demo_done", assigned_to_id=owner)
+    answer = {
+        "verdict": "go",
+        "gates": {"icp_with_persona": 16, "expected_meetings": 8},
+        "companies": [
+            {"company": n, "domain": n, "evidence": "named_person", "icp_verdict": "M1", "persona_match": "yes"}
+            for n in [*names, "dealco.com", "ghost.example"]
+        ],
+    }
+    row = await fit_research.store(db_session, event.id, answer, NOW, run_id=None, source="run")
+    assert {g: v["value"] for g, v in row.gates.items() if isinstance(v, dict)}["tier1_or_deal"] == 4
+    assert row.verdict == "go"  # 16 >= 15 ICP and 4 >= 3 Tier 1 or deal; no limit set
+    by = {c["domain"]: c["crm"] for c in row.companies}
+    assert (
+        by["t0.com"]["tier1"] is True
+        and by["dealco.com"]["open_deal"] is True
+        and by["dealco.com"]["status"] == "active_deal"
+        and by["ghost.example"] == {"in_crm": False}
+    )
+    assert row.thresholds["tier1_list_loaded"] is True and row.thresholds["fit_go_icp"] == 15
+    read = await fit_research.view(db_session, event)
+    assert {g.key: g for g in read.gates}["tier1_or_deal"].note is None  # the Tier 1 list is loaded, so no note
+
+
+async def test_the_verdict_follows_the_thresholds_in_settings_and_the_limit_currency(db_session):
+    from gtm.modules.events import config
+
+    event = await an_event(db_session)
+    event.expected_cost_cents, event.currency = 4_000_000, "USD"
+    admin = await make_user(db_session, role="admin")
+    answer = {"verdict": "go", "gates": {"icp_with_persona": 9, "tier1_or_deal": None, "expected_meetings": 10}}
+    first = await fit_research.store(db_session, event.id, answer, NOW, run_id=None, source="run")
+    assert first.verdict == "skip"  # 9 ICP but no Tier 1 or deal
+    await config.save(
+        db_session,
+        admin,
+        approval_chain=None,
+        tasks_enabled=None,
+        now=NOW,
+        fit_thresholds_change={"fit_small_tier1": 0, "fit_small_icp": 9},
+    )
+    second = await fit_research.store(db_session, event.id, answer, NOW, run_id=None, source="run")
+    assert second.verdict == "go_small" and second.thresholds["fit_small_icp"] == 9
+    await config.save(
+        db_session,
+        admin,
+        approval_chain=None,
+        tasks_enabled=None,
+        now=NOW,
+        cost_per_meeting_limit={"amount": 100, "currency": "GBP"},
+    )
+    third = await fit_research.store(db_session, event.id, answer, NOW, run_id=None, source="run")
+    assert (
+        third.thresholds["cost_limit_comparable"] is False
+    )  # the limit is in pounds, the event in dollars: not compared
+    gate = {g.key: g for g in (await fit_research.view(db_session, event)).gates}["cost_per_meeting"]
+    assert gate.value == 4000.0 and "not compared" in (gate.note or "")

@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 SOURCE = "fit_research"
 EVIDENCE = frozenset(
     {"named_person", "designation", "company_only"}
-)  # anything else (none, empty) is "no evidence": not seeded
+)  # anything else (none, empty, logo wall only, audience profile only) is not seeded; nor is a company seen only on a logo wall
 _ROLES = frozenset(get_args(Role))
 
 
@@ -50,7 +50,7 @@ async def seed(session: AsyncSession, event: EventRecord, by: uuid.UUID | None, 
     companies = [
         c
         for c in await researched_companies(session, event.id)
-        if c.get("evidence") in EVIDENCE and (str(c.get("name") or "").strip() or root_domain(c.get("domain")))
+        if c.get("evidence") in EVIDENCE and not c.get("logo_wall") and (str(c.get("name") or "").strip() or root_domain(c.get("domain")))
     ]
     if not companies:
         return 0

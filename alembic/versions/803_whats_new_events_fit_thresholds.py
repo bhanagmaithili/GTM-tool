@@ -19,17 +19,17 @@ down_revision = "802"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.71-evcostlimit"
-_NOTE = "Settings > Events has a new card, Cost per meeting limit (admins): the most you will pay for each meeting an event is expected to book. The fit check compares an event's expected cost per meeting with it. Leave it empty and the cost gate says 'not set'. Saving it changes nothing else and sends nothing."
+VERSION = "v5.71-evfitthresh"
+_NOTE = "Settings > Events has a new card, Event fit thresholds (admins). It holds the numbers the fit check uses to turn research into a verdict: Go needs at least 15 ICP accounts with the right persona and 3 Tier 1 or active-deal accounts, and Go small needs 8 and 1 (change any of them), plus the most you will pay per expected meeting (leave it empty and the cost check says 'not set'). Saving changes no event and sends nothing; it applies to the next fit check."
 _NOTES = {"admin": _NOTE}
-_SIMULATIONS = {"events-cost-limit": ["admin"]}
+_SIMULATIONS = {"events-fit-thresholds": ["admin"]}
 
 
 def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'Events: cost per meeting limit', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'Events: fit check thresholds', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
         {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 17), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )

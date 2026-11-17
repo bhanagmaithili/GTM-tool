@@ -1,0 +1,32 @@
+{
+  "id": "events-fit-thresholds",
+  "title": "Setting the event fit thresholds",
+  "personas": [
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-fit-thresholds"
+  ],
+  "release": "v5.71-evfitthresh",
+  "version": "v5.71-evfitthresh",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Settings > Events has a card for the numbers the fit check uses to turn research into Go, Go small or Skip, and the most you will pay per expected meeting. Nothing is sent.",
+  "learned": [
+    "Finding the Event fit thresholds card",
+    "What Go and Go small need"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "target": "event-settings-fit-thresholds",
+      "text": "In Settings, under Events, the card Event fit thresholds holds the numbers the fit check uses: Go needs at least 15 ICP accounts with the right persona and 3 Tier 1 or active-deal accounts, Go small needs 8 and 1, and the cost limit is the most you will pay per expected meeting (empty means not set). Change any of them; they apply to the next fit check. Saving changes no event and sends nothing.",
+      "action": "next"
+    }
+  ]
+}

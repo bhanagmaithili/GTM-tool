@@ -89,3 +89,18 @@ async def test_a_domain_match_ties_the_row_to_the_account_and_events_already_pas
     assert (
         await db_session.scalars(select(EventAccountRecord).where(EventAccountRecord.event_id == old.id))
     ).all() == []
+
+
+async def test_a_company_seen_only_on_a_logo_wall_or_with_logo_wall_only_evidence_is_not_seeded(db_session):
+    admin = await make_user(db_session, role="admin")
+    event = await new_event(db_session, admin)
+    await grant_go(db_session, event)
+    rows = [
+        {"name": "Logo Co", "domain": "logo.example", "evidence": "company_only", "logo_wall": True},
+        {"name": "Logo Only", "domain": "logoonly.example", "evidence": "logo_wall_only"},
+        {"name": "Real Co", "domain": "real.example", "evidence": "designation", "logo_wall": False},
+    ]
+    await with_research(db_session, event, rows)
+    await stages.move(db_session, event, "Qualified", admin, NOW)
+    seeded = (await db_session.scalars(select(EventAccountRecord.raw_name).where(EventAccountRecord.event_id == event.id, EventAccountRecord.source == "fit_research"))).all()
+    assert list(seeded) == ["Real Co"]

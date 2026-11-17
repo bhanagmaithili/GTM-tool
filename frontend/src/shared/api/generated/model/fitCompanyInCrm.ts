@@ -6,6 +6,6 @@
  */
 
 /**
- * From the agent's own CRM check (F1).
+ * Joined by the CRM from its own data.
  */
 export type FitCompanyInCrm = boolean | null;

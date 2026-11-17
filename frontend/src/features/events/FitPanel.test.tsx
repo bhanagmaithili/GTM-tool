@@ -152,6 +152,33 @@ describe("the fit section's states", () => {
     expect(within(screen.getByTestId("fit-research-companies")).queryByText(/Beacon/)).toBeNull();
   });
 
+  it("shows the thresholds beside the gates, the CRM's own verdict against the research's, the Tier 1 note, the conflicts and the CRM facts per company", () => {
+    api.research = {
+      ...researched(),
+      verdict: "go_small",
+      research_verdict: "go",
+      gates: [
+        { key: "icp_with_persona", label: "ICP accounts with the right persona", value: 9, target: 15, small_target: 8 },
+        { key: "tier1_or_deal", label: "Tier 1 or active-deal accounts", value: 1, target: 3, small_target: 1, note: "Tier 1 list not loaded yet: only active and open deals are counted." },
+        { key: "cost_per_meeting", label: "Cost per expected meeting", value: 1500, target: 1200 },
+      ],
+      conflicts: [{ domain: "acme.com", name: "Acme", kind: "target_but_set_aside", research: "M1", crm: "Marked not a fit in the CRM." }],
+      competitors_present: ["Rival Co"],
+      gaps: ["No speaker list for 2024."],
+      issues: ["One page would not load."],
+      companies: [{ name: "Acme", domain: "acme.com", evidence: "named_person", icp_verdict: "M1", in_crm: true, crm_status: "active_deal", crm_tier1: true, crm_deal_stage: "demo_done", crm_deal_owner: "Dana", crm_not_a_fit: true, crm_recotap_tier: "hot", crm_recotap_score: 80, logo_wall: false, titles: [] }],
+    };
+    wrap(<FitSection eventId="e1" />);
+    expect(screen.getByText(/Go needs 15, Go small 8/)).toBeInTheDocument();
+    expect(screen.getByText(/Tier 1 list not loaded yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Go needs 1,200/)).toBeInTheDocument();
+    expect(screen.getByTestId("fit-research-said")).toHaveTextContent("The research agent said Go");
+    expect(within(screen.getByTestId("fit-conflicts")).getByText(/Target in the research, set aside in the CRM: Marked not a fit/)).toBeInTheDocument();
+    expect(screen.getByText("Rival Co")).toBeInTheDocument();
+    expect(screen.getByText("No speaker list for 2024.")).toBeInTheDocument();
+    expect(screen.getByTestId("fit-company-crm")).toHaveTextContent("Tier 1 · Deal: Demo done (Dana) · Not a fit · Recotap hot 80");
+  });
+
   it("keeps an earlier fit score visible, marked as retired, and disables the button while a check runs", () => {
     api.research = { ...researched(), running: true };
     wrap(<FitSection eventId="e1" />);

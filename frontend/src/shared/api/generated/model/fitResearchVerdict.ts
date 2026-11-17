@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * The FINAL verdict, computed by the CRM from the thresholds.
+ */
 export type FitResearchVerdict = 'go' | 'go_small' | 'skip' | 'not_enough_evidence' | null;

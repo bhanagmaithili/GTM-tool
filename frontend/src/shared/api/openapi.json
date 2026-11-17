@@ -29411,6 +29411,26 @@
             "$ref": "#/components/schemas/CostLimit-Output",
             "default": {}
           },
+          "fit_go_icp": {
+            "default": 15,
+            "title": "Fit Go Icp",
+            "type": "integer"
+          },
+          "fit_go_tier1": {
+            "default": 3,
+            "title": "Fit Go Tier1",
+            "type": "integer"
+          },
+          "fit_small_icp": {
+            "default": 8,
+            "title": "Fit Small Icp",
+            "type": "integer"
+          },
+          "fit_small_tier1": {
+            "default": 1,
+            "title": "Fit Small Tier1",
+            "type": "integer"
+          },
           "lead_end_statuses": {
             "default": [
               "converted to deal",
@@ -29516,6 +29536,58 @@
                 "type": "null"
               }
             ]
+          },
+          "fit_go_icp": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Go Icp"
+          },
+          "fit_go_tier1": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Go Tier1"
+          },
+          "fit_small_icp": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Small Icp"
+          },
+          "fit_small_tier1": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Small Tier1"
           },
           "lead_end_statuses": {
             "anyOf": [
@@ -35238,6 +35310,139 @@
       },
       "FitCompany": {
         "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "crm_abm_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Abm Tier"
+          },
+          "crm_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Account Id"
+          },
+          "crm_deal_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Deal Owner"
+          },
+          "crm_deal_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Deal Stage"
+          },
+          "crm_do_not_contact": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Do Not Contact"
+          },
+          "crm_do_not_target": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Do Not Target"
+          },
+          "crm_icp_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Icp Tier"
+          },
+          "crm_not_a_fit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Not A Fit"
+          },
+          "crm_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Owner"
+          },
+          "crm_recotap_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Recotap Score"
+          },
+          "crm_recotap_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Recotap Tier"
+          },
           "crm_status": {
             "anyOf": [
               {
@@ -35247,7 +35452,19 @@
                 "type": "null"
               }
             ],
+            "description": "customer, active_deal, prospecting or none.",
             "title": "Crm Status"
+          },
+          "crm_tier1": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Tier1"
           },
           "domain": {
             "anyOf": [
@@ -35307,8 +35524,20 @@
                 "type": "null"
               }
             ],
-            "description": "From the agent's own CRM check (F1).",
+            "description": "Joined by the CRM from its own data.",
             "title": "In Crm"
+          },
+          "logo_wall": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seen only on a sponsor/partner logo wall, with no person or title.",
+            "title": "Logo Wall"
           },
           "name": {
             "anyOf": [
@@ -35355,6 +35584,18 @@
             ],
             "title": "Role"
           },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ICP rule the research applied.",
+            "title": "Rule"
+          },
           "source_url": {
             "anyOf": [
               {
@@ -35378,6 +35619,70 @@
         "title": "FitCompany",
         "type": "object"
       },
+      "FitConflict": {
+        "description": "The research and the CRM disagree about a company.",
+        "properties": {
+          "crm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the CRM says, in words.",
+            "title": "Crm"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "kind": {
+            "enum": [
+              "target_but_set_aside",
+              "excluded_but_in_play"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "research": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The research's ICP verdict for the company.",
+            "title": "Research"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FitConflict",
+        "type": "object"
+      },
       "FitGate": {
         "properties": {
           "key": {
@@ -35399,6 +35704,18 @@
             ],
             "title": "Note"
           },
+          "small_target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What Go small needs, where there is one.",
+            "title": "Small Target"
+          },
           "target": {
             "anyOf": [
               {
@@ -35408,6 +35725,7 @@
                 "type": "null"
               }
             ],
+            "description": "What Go needs (the threshold, or the cost limit).",
             "title": "Target"
           },
           "value": {
@@ -35450,6 +35768,14 @@
             "title": "Companies",
             "type": "array"
           },
+          "competitors_present": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Competitors Present",
+            "type": "array"
+          },
           "complete": {
             "default": true,
             "title": "Complete",
@@ -35465,6 +35791,22 @@
               }
             ],
             "title": "Confidence"
+          },
+          "conflicts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FitConflict"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "icp_targets, icp_adjacent_persona and needs_review, as the research counted them.",
+            "title": "Counts",
+            "type": "object"
           },
           "event_id": {
             "format": "uuid",
@@ -35484,12 +35826,28 @@
             "title": "Exists",
             "type": "boolean"
           },
+          "gaps": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
           "gates": {
             "default": [],
             "items": {
               "$ref": "#/components/schemas/FitGate"
             },
             "title": "Gates",
+            "type": "array"
+          },
+          "issues": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
             "type": "array"
           },
           "own_commitment": {
@@ -35503,6 +35861,24 @@
             ],
             "description": "What Beacon itself is doing at the event: a note, never counted as an account.",
             "title": "Own Commitment"
+          },
+          "research_verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "go",
+                  "go_small",
+                  "skip",
+                  "not_enough_evidence"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the research agent said before the CRM joined its own data.",
+            "title": "Research Verdict"
           },
           "run_error": {
             "anyOf": [
@@ -35567,6 +35943,27 @@
             "title": "Sources",
             "type": "array"
           },
+          "themes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Themes",
+            "type": "array"
+          },
+          "thresholds": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The numbers the verdict was computed with: fit_go_icp, fit_go_tier1, fit_small_icp, fit_small_tier1.",
+            "title": "Thresholds",
+            "type": "object"
+          },
+          "tier1_list_loaded": {
+            "default": true,
+            "title": "Tier1 List Loaded",
+            "type": "boolean"
+          },
           "verdict": {
             "anyOf": [
               {
@@ -35582,6 +35979,7 @@
                 "type": "null"
               }
             ],
+            "description": "The FINAL verdict, computed by the CRM from the thresholds.",
             "title": "Verdict"
           },
           "why": {

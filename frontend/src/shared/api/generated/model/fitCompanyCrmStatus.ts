@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * customer, active_deal, prospecting or none.
+ */
 export type FitCompanyCrmStatus = string | null;

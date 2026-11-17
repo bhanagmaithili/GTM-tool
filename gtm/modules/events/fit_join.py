@@ -1,8 +1,8 @@
-"""F1: what the CRM knows about a list of company domains, for Studio's event fit research. Read only.
+"""What the CRM knows about a list of company domains: the CRM's side of the event fit check. Read only, and no HTTP: our CRM data never leaves the CRM.
 
-Studio's research agent finds who took part in past editions of an event, then asks the CRM how many of those companies are already known: existing, high intent,
-customers, deals, set aside. One grouped read per table whatever the number of domains; a domain the CRM does not hold is simply ``in_crm: false``.
-Nothing here creates an account, a deal or a task, and a field the CRM has no source for is ``null`` and named in ``missing`` (never guessed).
+Studio's research agent posts who took part in past editions; ON RECEIPT the CRM joins its own data to each company by registrable domain (``fit_research.store``): in the CRM or not, status, ICP tier, ABM tier,
+customer, open deal and its owner, set aside (not a fit, do not contact, do not target), Recotap intent. One grouped read per table whatever the number of domains; a domain the CRM does not hold is simply
+``in_crm: false``. Nothing here creates an account, a deal or a task, and a field the CRM has no source for is ``null`` (never guessed). Recotap is read from ``recotap_accounts``: a missing table or row reads as null.
 """
 
 from __future__ import annotations
@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import datetime
-from typing import Any
 
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -27,7 +26,7 @@ from gtm.platform.domains import OUR_DOMAINS
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import UtcDatetime
 
-MAX_DOMAINS = 500
+STATUS_OF = {v.NEW: "none", v.PROSPECTED: "prospecting", v.ACTIVE_DEAL: "active_deal", v.CUSTOMER: "customer"}
 # Public suffixes of two labels (co.uk, com.au, ...): the registrable domain is one label more than these, so shop.acme.co.uk is acme.co.uk and a.co.uk and b.co.uk stay different companies.
 # No public-suffix library is a dependency of the CRM, so these are the common ones, written out in full (a label like "co" or "id" is only a suffix under its own country).
 TWO_LEVEL_SUFFIXES = frozenset(
@@ -89,17 +88,8 @@ def registrable(value: object) -> str:
     keep = 3 if len(labels) >= 3 and ".".join(labels[-2:]) in TWO_LEVEL_SUFFIXES else 2
     return ".".join(labels[-keep:]) if len(labels) >= keep else ""
 
-
-# Fields the CRM has no source for on main: returned as null, and named here so the caller knows it is "no source", not "no".
+# Fields the CRM has no source for on main: null on every fact.
 MISSING = ["competitor"]
-
-
-class FitLookupBody(BaseModel):
-    domains: list[str] = Field(
-        min_length=1,
-        max_length=MAX_DOMAINS,
-        description="Company websites or domains, up to 500; a URL is reduced to its registrable domain.",
-    )
 
 
 class PersonOut(BaseModel):
@@ -112,6 +102,7 @@ class DomainFact(BaseModel):
     in_crm: bool = False
     account_id: uuid.UUID | None = None
     name: str | None = None
+    status: str | None = Field(default=None, description="customer, active_deal, prospecting or none (in the CRM, nothing under way); null when not in the CRM.")
     icp_tier: str | None = None
     icp_verdict: str | None = None
     motion: str | None = None
@@ -121,30 +112,19 @@ class DomainFact(BaseModel):
     do_not_contact: bool | None = None
     not_a_fit: bool | None = None
     do_not_target: bool | None = None
-    abm_tier: str | None = Field(
-        default=None, description="The account's ABM tier (for example Tier 1), as the CRM holds it."
-    )
+    abm_tier: str | None = Field(default=None, description="The account's ABM tier (for example Tier 1), as the CRM holds it.")
+    tier1: bool | None = None
     deal_owner: str | None = Field(default=None, description="Name of whoever owns the open deal, when there is one.")
-    competitor: bool | None = Field(default=None, description="No source in the CRM yet: always null (see missing).")
+    competitor: bool | None = Field(default=None, description="No source in the CRM yet: always null.")
     owner: PersonOut | None = None
-    recotap_tier: str | None = Field(
-        default=None,
-        description="hot, warm or cold from the best Recotap score; null when Recotap has not scored the account.",
-    )
+    recotap_tier: str | None = Field(default=None, description="hot, warm or cold from the best Recotap score; null when Recotap has not scored the account.")
     recotap_score: int | None = None
     last_touch: UtcDatetime | None = None
 
 
-class FitLookup(BaseModel):
-    facts: list[DomainFact]
-    missing: list[str] = Field(description="Fields the CRM has no source for yet; they are null on every row.")
-    left_out: list[str] = Field(
-        default_factory=list,
-        description="Domains of our own mail or outreach (never an account to research), not looked up.",
-    )
-    counts: dict[str, int] = Field(
-        description="How many of the domains are in the CRM, customers, open deals, hot or warm on Recotap, set aside (not a fit, do not contact, do not target)."
-    )
+def is_tier1(value: object) -> bool:
+    """Tier 1 as the Results tab reads it: "1", "Tier 1", "tier-1", "T1" in any case."""
+    return isinstance(value, str) and value.strip().lower().replace(" ", "").replace("-", "").replace("_", "") in {"1", "tier1", "t1"}
 
 
 def normalise(domains: list[str]) -> tuple[list[str], list[str]]:
@@ -159,11 +139,24 @@ def normalise(domains: list[str]) -> tuple[list[str], list[str]]:
     return list(seen), list(ours)
 
 
-async def lookup(session: AsyncSession, domains: list[str]) -> FitLookup:
-    wanted, ours = normalise(domains)
-    by_domain = await find_by_domains(
-        session, wanted
-    )  # primary and alias domains, live accounts only, one or two reads
+async def tier1_list_loaded(session: AsyncSession) -> bool:
+    """True when ANY live account in the CRM has an ABM tier. While none does, "Tier 1 accounts" cannot be counted and the gate says so."""
+    return bool(await session.scalar(select(AccountRecord.id).where(AccountRecord.deleted_at.is_(None), AccountRecord.abm_tier.is_not(None), AccountRecord.abm_tier != "").limit(1)))
+
+
+async def _scores(session: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, int | None]:
+    """Recotap's best score per account (recotap_accounts). A missing table or row is null, never an error."""
+    try:
+        async with session.begin_nested():
+            return dict((await session.execute(select(AccountRecord.id, intent_score_subquery(AccountRecord.id)).where(AccountRecord.id.in_(ids)))).tuples().all())
+    except Exception:  # noqa: BLE001  (no recotap table in this database)
+        return {}
+
+
+async def facts_for(session: AsyncSession, domains: list[str]) -> dict[str, DomainFact]:
+    """The CRM's facts for each registrable domain asked about (our own domains are left out): one grouped read per table, the same number of reads for 3 domains or 500."""
+    wanted, _ours = normalise(domains)
+    by_domain = await find_by_domains(session, wanted)  # primary and alias domains, live accounts only
     ids = sorted(set(by_domain.values()), key=str)
     accounts: dict[uuid.UUID, AccountRecord] = {}
     states: dict[uuid.UUID, match.State] = {}
@@ -171,68 +164,27 @@ async def lookup(session: AsyncSession, domains: list[str]) -> FitLookup:
     touched: dict[uuid.UUID, datetime | None] = {}
     owners: dict[uuid.UUID, str] = {}
     if ids:
-        accounts = {
-            a.id: a for a in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(ids)))).all()
-        }
+        accounts = {a.id: a for a in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(ids)))).all()}
         states = await match.states_of(session, ids)
-        scores = dict(
-            (
-                await session.execute(
-                    select(AccountRecord.id, intent_score_subquery(AccountRecord.id)).where(AccountRecord.id.in_(ids))
-                )
-            )
-            .tuples()
-            .all()
-        )
-        touched = dict(
-            (
-                await session.execute(
-                    select(AccountRecord.id, last_touch_subquery(AccountRecord.id)).where(AccountRecord.id.in_(ids))
-                )
-            )
-            .tuples()
-            .all()
-        )
-        people = {a.assigned_to_id for a in accounts.values() if a.assigned_to_id} | {
-            st.deal_owner_id for st in states.values() if st.deal_owner_id
-        }
-        owners = (
-            dict(
-                (await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(people))))
-                .tuples()
-                .all()
-            )
-            if people
-            else {}
-        )
-    facts: list[DomainFact] = []
+        scores = await _scores(session, ids)
+        touched = dict((await session.execute(select(AccountRecord.id, last_touch_subquery(AccountRecord.id)).where(AccountRecord.id.in_(ids)))).tuples().all())
+        people = {a.assigned_to_id for a in accounts.values() if a.assigned_to_id} | {st.deal_owner_id for st in states.values() if st.deal_owner_id}
+        owners = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(people)))).tuples().all()) if people else {}
+    out: dict[str, DomainFact] = {}
     for domain in wanted:
         account_id = by_domain.get(domain)
         account = accounts.get(account_id) if account_id else None
         if account is None:
-            facts.append(DomainFact(domain=domain))
+            out[domain] = DomainFact(domain=domain)
             continue
         state = states.get(account.id) or match.State(v.NEW)
         status = (state.status or account.account_status or "").lower()
         score = scores.get(account.id)
-        facts.append(DomainFact(
-            domain=domain, in_crm=True, account_id=account.id, name=account.name, icp_tier=account.icp_tier, icp_verdict=account.icp_verdict, motion=account.motion or account.icp_motion,
+        out[domain] = DomainFact(
+            domain=domain, in_crm=True, account_id=account.id, name=account.name, status=STATUS_OF.get(state.group, "none"), icp_tier=account.icp_tier, icp_verdict=account.icp_verdict, motion=account.motion or account.icp_motion,
             customer=state.group == v.CUSTOMER, open_deal=state.deal_id is not None, deal_stage=state.deal_stage, do_not_contact=status == "dnd", not_a_fit=status == "not_a_fit",
-            do_not_target=(account.disposition or "").lower() == "do_not_target", abm_tier=account.abm_tier, deal_owner=owners.get(state.deal_owner_id) if state.deal_owner_id else None,
+            do_not_target=(account.disposition or "").lower() == "do_not_target", abm_tier=account.abm_tier, tier1=is_tier1(account.abm_tier), deal_owner=owners.get(state.deal_owner_id) if state.deal_owner_id else None,
             owner=PersonOut(id=account.assigned_to_id, name=owners.get(account.assigned_to_id)) if account.assigned_to_id else None,
             recotap_tier=engagement_of(score), recotap_score=score if score and score > 0 else None, last_touch=touched.get(account.id),
-        ))  # fmt: skip
-    return FitLookup(facts=facts, missing=list(MISSING), left_out=ours, counts=_counts(facts))
-
-
-def _counts(facts: list[DomainFact]) -> dict[str, int]:
-    found = [f for f in facts if f.in_crm]
-    out: dict[str, Any] = {
-        "domains": len(facts),
-        "in_crm": len(found),
-        "customers": sum(bool(f.customer) for f in found),
-        "open_deals": sum(bool(f.open_deal) for f in found),
-        "recotap_hot_or_warm": sum(f.recotap_tier in ("hot", "warm") for f in found),
-        "set_aside": sum(bool(f.not_a_fit or f.do_not_contact or f.do_not_target) for f in found),
-    }
+        )  # fmt: skip
     return out

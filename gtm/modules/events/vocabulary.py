@@ -38,7 +38,10 @@ ACTIVITY_KINDS = ("note", "comment", "document", "change", "decision", "ask", "e
 # How an event lead can end (Events E3). The list is admin-editable (``lead_end_statuses`` in the events settings); this is its default. CONVERTED is always in the list: only "Convert to deal" sets it.
 CONVERTED = "converted to deal"
 LEAD_END_STATUSES = (CONVERTED, "not interested", "no response", "closed")
-SETTINGS_DEFAULTS: dict[str, Any] = {"lead_end_statuses": list(LEAD_END_STATUSES), "approval_chain": {}, "approval_mode": {}, "tasks_enabled": False, "approval_email_enabled": False, "approval_email_cc": [], "approval_email_reply_capture_enabled": False, "cost_per_meeting_limit": None}
+# The event fit check's verdict thresholds (editable in Settings > Events; Rakesh approved these defaults 17 Nov): GO needs at least go_icp ICP accounts with the right persona AND go_tier1 Tier 1 or active-deal
+# accounts (and cost per meeting within the limit, when one is set); GO SMALL needs small_icp AND small_tier1; anything less is SKIP. The cost limit is the separate ``cost_per_meeting_limit``.
+FIT_THRESHOLDS = ("fit_go_icp", "fit_go_tier1", "fit_small_icp", "fit_small_tier1")
+SETTINGS_DEFAULTS: dict[str, Any] = {"lead_end_statuses": list(LEAD_END_STATUSES), "approval_chain": {}, "approval_mode": {}, "tasks_enabled": False, "approval_email_enabled": False, "approval_email_cc": [], "approval_email_reply_capture_enabled": False, "cost_per_meeting_limit": None, "fit_go_icp": 15, "fit_go_tier1": 3, "fit_small_icp": 8, "fit_small_tier1": 1}
 
 
 def rank(status: str) -> int:

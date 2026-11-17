@@ -58,7 +58,31 @@ def clean_cost_limit(change: dict[str, Any]) -> dict[str, str] | None:
     return {"amount": format(value.quantize(Decimal("0.01")), "f"), "currency": currency}
 
 
-async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now, lead_end_statuses: list[str] | None = None, approval_mode: dict[str, str] | None = None, approval_email_enabled: bool | None = None, approval_email_cc: list[uuid.UUID] | None = None, approval_email_reply_capture_enabled: bool | None = None, cost_per_meeting_limit: dict[str, Any] | None = None) -> dict[str, Any]:
+def fit_thresholds(stored: dict[str, Any]) -> dict[str, int]:
+    """The fit check's four thresholds from the settings row; a missing or odd value reads as its default."""
+    out = {}
+    for key in v.FIT_THRESHOLDS:
+        value = stored.get(key)
+        out[key] = value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else v.SETTINGS_DEFAULTS[key]
+    return out
+
+
+def clean_fit_thresholds(change: dict[str, int | None], current: dict[str, int]) -> dict[str, int]:
+    """The thresholds after a change (a key not sent stays as it is): whole numbers of at least zero, and GO SMALL never asks for more than GO."""
+    merged = dict(current)
+    for key in v.FIT_THRESHOLDS:
+        value = change.get(key)
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0 or value > 100000:
+            raise Unprocessable("The fit thresholds are whole numbers, zero or more.")
+        merged[key] = value
+    if merged["fit_small_icp"] > merged["fit_go_icp"] or merged["fit_small_tier1"] > merged["fit_go_tier1"]:
+        raise Unprocessable("Go small can't ask for more than Go: lower the Go small numbers or raise the Go ones.")
+    return merged
+
+
+async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now, lead_end_statuses: list[str] | None = None, approval_mode: dict[str, str] | None = None, approval_email_enabled: bool | None = None, approval_email_cc: list[uuid.UUID] | None = None, approval_email_reply_capture_enabled: bool | None = None, cost_per_meeting_limit: dict[str, Any] | None = None, fit_thresholds_change: dict[str, int | None] | None = None) -> dict[str, Any]:
     row = await load_settings(session)
     stored = dict(row.event_sweeps or {})
     if approval_chain is not None:
@@ -104,6 +128,8 @@ async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: di
         stored["approval_email_cc"] = [str(u) for u in dict.fromkeys(approval_email_cc)]
     if cost_per_meeting_limit is not None:  # {"amount": null} clears it: the cost gate then shows "not set"
         stored["cost_per_meeting_limit"] = clean_cost_limit(cost_per_meeting_limit)
+    if fit_thresholds_change is not None:
+        stored.update(clean_fit_thresholds(fit_thresholds_change, fit_thresholds(stored)))
     row.event_sweeps = stored
     row.updated_by_id, row.updated_at = actor_id, now
     await session.commit()

@@ -15,6 +15,10 @@ export interface EventConfig {
   approval_email_reply_capture_enabled?: boolean;
   approval_mode?: EventConfigApprovalMode;
   cost_per_meeting_limit?: CostLimitOutput;
+  fit_go_icp?: number;
+  fit_go_tier1?: number;
+  fit_small_icp?: number;
+  fit_small_tier1?: number;
   lead_end_statuses?: string[];
   tasks_enabled?: boolean;
 }

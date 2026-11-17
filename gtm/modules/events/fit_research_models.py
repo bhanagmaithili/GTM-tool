@@ -21,7 +21,8 @@ class EventFitResearchRecord(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
     workspace: Mapped[str] = mapped_column(String(16), default="sales", server_default="sales")
-    verdict: Mapped[str | None] = mapped_column(String(20))  # go | go_small | skip | not_enough_evidence
+    verdict: Mapped[str | None] = mapped_column(String(20))  # the FINAL verdict, computed by the CRM: go | go_small | skip | not_enough_evidence
+    research_verdict: Mapped[str | None] = mapped_column(String(20))  # what the research agent said before the CRM joined its own data
     why: Mapped[str | None] = mapped_column(Text)
     gates: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     evidence_mix: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
@@ -35,6 +36,12 @@ class EventFitResearchRecord(Base):
     )  # what Beacon itself is doing at the event (from the Beacon company row); a note, never an account
     companies: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     sources: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    conflicts: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))  # research and CRM disagree about a company
+    competitors_present: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    themes: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    gaps: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    issues: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    thresholds: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))  # the numbers the verdict was computed with (and whether the Tier 1 list is loaded)
     source: Mapped[str] = mapped_column(
         String(10), default="run", server_default="run"
     )  # run: a Run fit check; intake: arrived with a Studio-suggested event

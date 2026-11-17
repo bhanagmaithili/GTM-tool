@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * What Go needs (the threshold, or the cost limit).
+ */
 export type FitGateTarget = number | null;

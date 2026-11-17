@@ -10,6 +10,10 @@ import type { EventConfigChangeApprovalEmailEnabled } from './eventConfigChangeA
 import type { EventConfigChangeApprovalEmailReplyCaptureEnabled } from './eventConfigChangeApprovalEmailReplyCaptureEnabled';
 import type { EventConfigChangeApprovalMode } from './eventConfigChangeApprovalMode';
 import type { EventConfigChangeCostPerMeetingLimit } from './eventConfigChangeCostPerMeetingLimit';
+import type { EventConfigChangeFitGoIcp } from './eventConfigChangeFitGoIcp';
+import type { EventConfigChangeFitGoTier1 } from './eventConfigChangeFitGoTier1';
+import type { EventConfigChangeFitSmallIcp } from './eventConfigChangeFitSmallIcp';
+import type { EventConfigChangeFitSmallTier1 } from './eventConfigChangeFitSmallTier1';
 import type { EventConfigChangeLeadEndStatuses } from './eventConfigChangeLeadEndStatuses';
 import type { EventConfigChangeTasksEnabled } from './eventConfigChangeTasksEnabled';
 
@@ -20,6 +24,10 @@ export interface EventConfigChange {
   approval_email_reply_capture_enabled?: EventConfigChangeApprovalEmailReplyCaptureEnabled;
   approval_mode?: EventConfigChangeApprovalMode;
   cost_per_meeting_limit?: EventConfigChangeCostPerMeetingLimit;
+  fit_go_icp?: EventConfigChangeFitGoIcp;
+  fit_go_tier1?: EventConfigChangeFitGoTier1;
+  fit_small_icp?: EventConfigChangeFitSmallIcp;
+  fit_small_tier1?: EventConfigChangeFitSmallTier1;
   lead_end_statuses?: EventConfigChangeLeadEndStatuses;
   tasks_enabled?: EventConfigChangeTasksEnabled;
 }
