@@ -1,0 +1,32 @@
+{
+  "id": "marketing-ideas-become-themes",
+  "title": "Accepted ideas become themes",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-8"
+  ],
+  "release": "v5.62-ideatheme",
+  "version": "v5.62-ideatheme",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/backlog"
+  ],
+  "summary": "When the daily runner makes a run for a sequence with no theme step, it takes the channel's next Accepted idea as the theme. The idea becomes Scheduled and gets a history line. Ideas waiting for approval are never taken. Nothing is sent or posted.",
+  "learned": [
+    "That an Accepted idea becomes the theme of the next run and shows as Scheduled",
+    "That ideas waiting for approval are never taken"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/backlog",
+      "text": "Accepted ideas are taken in order by the daily runner when a sequence has no theme step. The idea shows as Scheduled with a history line. Ideas waiting for approval are never taken. Nothing is sent or posted.",
+      "action": "next"
+    }
+  ]
+}

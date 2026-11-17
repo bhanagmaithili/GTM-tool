@@ -41,7 +41,9 @@ async def _make_run(session: AsyncSession, seq: Sequence, period: date, now: dat
     step = agent.agent_step(steps)
     if step is not None or any(st.kind in ("review", "approve", "publish") for st in steps):
         await agent.ensure_piece(session, seq, run, drafter, now)
-    taken = await backlog_theme.take_next(session, seq, run, now) if any(st.kind == "theme_request" for st in steps) else None  # X-8: the channel's next accepted idea is the theme; the person can still change it
+    taken = None
+    if any(st.kind == "theme_request" for st in steps):  # X-8: the channel's next accepted idea is the theme; the person can still change it
+        taken = await backlog_theme.take_next(session, seq, run, now) or await backlog_theme.scheduled_for(session, run)  # (theme_for above already took it when the seam found one)
     why = await agent.unavailable(session, step.agent) if step is not None else None
     if step is not None and why is None:
         run.agent_state, run.agent_message = "waiting", "Waiting for the agent: it drafts once the theme is in."
