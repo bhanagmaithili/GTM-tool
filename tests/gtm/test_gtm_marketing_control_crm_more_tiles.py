@@ -104,3 +104,20 @@ async def test_a_tile_with_no_source_says_so_and_the_lists_offer_the_new_readers
     tiles = {t["label"]: t for t in (await api.get(f"{BASE}/motions/be-found", headers=ceo)).json()["tiles"]}
     assert tiles["Typed, no value"]["bound"] is False and tiles["Typed, no value"]["value"] is None
     assert tiles["Bound"]["bound"] is True and tiles["Bound"]["value"] == 0  # a count of nothing is a real 0
+
+
+async def test_stories_live_says_how_many_are_named_as_the_source_asset_of_a_deal(db_session):
+    from gtm.modules.marketing_assets.models import AssetRecord
+
+    a = await make_account(db_session, name="Acme")
+    by_id, by_key, unused = AssetRecord(asset_key="story-one", title="One", kind="article"), AssetRecord(asset_key="story-two", title="Two", kind="article"), AssetRecord(asset_key="story-three", title="Three", kind="article")
+    db_session.add_all([by_id, by_key, unused])
+    await db_session.flush()
+    db_session.add_all([ContentPieceRecord(kind="case_study", title=t, posted_url=f"https://example.com/{t}", asset_id=x.id) for t, x in (("one", by_id), ("two", by_key), ("three", unused))]
+                       + [ContentPieceRecord(kind="case_study", title="Draft")])
+    await make_deal(db_session, a, name="Deal A", marketing_attribution={"asset_id": str(by_id.id)})
+    await make_deal(db_session, a, name="Deal B", marketing_attribution={"asset": "STORY-TWO"})  # by the asset key, any case
+    await make_deal(db_session, a, name="Deal C", marketing_attribution={"asset": "story-three"}, deleted_at=utc_now_naive())  # a deleted deal does not count
+    await db_session.commit()
+    value, why, _ = await more.stories_live(db_session, _tile("stories_live"))
+    assert value == 3 and "2 of 3 named as the source asset of at least one deal" in why

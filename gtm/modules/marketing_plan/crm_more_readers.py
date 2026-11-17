@@ -18,6 +18,7 @@ from gtm.modules.deals import stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.expansion.models import ExpansionPlayRecord
 from gtm.modules.intent.models import IntentSignalRecord
+from gtm.modules.marketing_assets.models import AssetRecord
 from gtm.modules.marketing_plan import crm_common as base
 from gtm.modules.marketing_plan.models import TileRecord
 from gtm.platform.types import utc_now_naive
@@ -69,8 +70,13 @@ async def numbers_signed_off(session: AsyncSession, tile: TileRecord) -> Result:
 
 
 async def stories_live(session: AsyncSession, tile: TileRecord) -> Result:
-    n = await session.scalar(select(func.count()).select_from(ContentPieceRecord).where(ContentPieceRecord.kind == "case_study", ContentPieceRecord.posted_url.is_not(None))) or 0
-    return Decimal(n), "CRM: case studies marked as posted with their link (use in deals needs the deal's asset, not read yet)", utc_now_naive()
+    """Case studies posted with a link. How many of them a deal names is said in the reason: a deal carries the marketing asset it came from in marketing_attribution (asset_id, or the asset key)."""
+    posted = ContentPieceRecord.kind == "case_study", ContentPieceRecord.posted_url.is_not(None)
+    n = await session.scalar(select(func.count()).select_from(ContentPieceRecord).where(*posted)) or 0
+    on_deal = exists().where(DealRecord.deleted_at.is_(None), or_(DealRecord.marketing_attribution["asset_id"].astext == func.cast(AssetRecord.id, String),
+                                                                   func.lower(DealRecord.marketing_attribution["asset"].astext) == func.lower(AssetRecord.asset_key)))
+    used = await session.scalar(select(func.count(func.distinct(ContentPieceRecord.id))).select_from(ContentPieceRecord).join(AssetRecord, AssetRecord.id == ContentPieceRecord.asset_id).where(*posted, on_deal)) or 0
+    return Decimal(n), f"CRM: case studies marked as posted with their link; {used} of {n} named as the source asset of at least one deal", utc_now_naive()
 
 
 async def _asks_done(session: AsyncSession, tile: TileRecord, kind: str) -> int:
