@@ -1,7 +1,7 @@
 """What's new: ideas become themes. A sequence with no theme step takes the channel's next Accepted idea as its theme.
 
-Revision ID: 835
-Revises: 834
+Revision ID: 838
+Revises: 837
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent: the row is skipped if the version is already there.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "835"
-down_revision = "834"
+revision = "838"
+down_revision = "837"
 branch_labels = None
 depends_on = None
 
