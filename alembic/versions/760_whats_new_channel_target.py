@@ -1,7 +1,7 @@
 """What's new: each channel has a Target output (Target output per channel).
 
-Revision ID: 725
-Revises: 724
+Revision ID: 760
+Revises: 759
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "725"
-down_revision = "724"
+revision = "760"
+down_revision = "759"
 branch_labels = None
 depends_on = None
 
