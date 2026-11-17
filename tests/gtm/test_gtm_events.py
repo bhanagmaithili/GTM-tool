@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from gtm.modules.events import brief, service, sweeps
 from gtm.modules.events.models import EventParticipationRecord, EventRecord
@@ -197,15 +197,22 @@ async def test_intent_checks_are_told_about_events(db_session, studio):
     assert item["external_signals"][0]["source"] == "events"
 
 
+async def settle_seeded_events(session) -> None:
+    """The four events the database starts with have no date or website, so the weekly sweep would take them; give them both (a date far out) so a test of the sweep counts only its own events."""
+    await session.execute(text("UPDATE events SET website = 'https://seeded.example', date_start = '2099-01-01' WHERE date_start IS NULL"))
+    await session.flush()
+
+
 async def set_weekly(session, on: bool = True) -> None:
     await service.save_settings(session, await make_user(session, role="admin"), on, NOW)
 
 
 async def test_the_weekly_sweep_is_off_by_default_and_covers_the_next_120_days(db_session):
     user = await make_user(db_session, role="admin")
+    await settle_seeded_events(db_session)
     near = await event(db_session, user, "Near", date_start=TODAY + timedelta(days=30))
-    await event(db_session, user, "Far", date_start=TODAY + timedelta(days=200))
-    await event(db_session, user, "Gone", date_start=TODAY - timedelta(days=5))
+    await event(db_session, user, "Far", date_start=TODAY + timedelta(days=200), website="https://far.example")
+    await event(db_session, user, "Gone", date_start=TODAY - timedelta(days=5), website="https://gone.example")
     for row in (await db_session.scalars(select(StudioRunRecord))).all():
         row.status = "succeeded"
     await db_session.flush()
@@ -313,7 +320,6 @@ async def test_the_alert_waits_for_a_sweep_thats_still_going(db_session, studio)
 
 
 async def test_the_classic_task_tells_each_attendee_once(db_session, studio):
-    from sqlalchemy import text
 
     from app.tasks.sourcing import send_pre_event_alerts
 

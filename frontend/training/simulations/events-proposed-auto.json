@@ -1,0 +1,33 @@
+{
+  "id": "events-proposed-auto",
+  "title": "A Proposed event fills itself in",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-proposed-auto"
+  ],
+  "release": "v5.83-evproposed",
+  "version": "v5.83-evproposed",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "The sweep fills a Proposed event's blank date and website, and the event fit check starts by itself once. It runs only while the event fit check is on.",
+  "learned": [
+    "Where the filled-in date and website show",
+    "Why the fit check appears without asking"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-fit",
+      "text": "On a Proposed event, the event fit check now starts by itself after the sweep, as long as it is switched on in Settings. The sweep also fills a blank date or website; anything someone typed is kept. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
