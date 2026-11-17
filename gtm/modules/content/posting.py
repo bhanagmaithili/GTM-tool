@@ -144,6 +144,8 @@ async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, sessi
     piece = await service.get(session, piece_id)
     service.need(service.may_edit(actor, piece), "Only its author or an admin can mark it as posted.")
     service.need_status(piece, "approved")
+    if piece.kind == "page":  # a Pillar page is never posted by hand, whatever its website section or the publish route (kind rule, not a switch)
+        raise Conflict("A page is marked as posted by the website check when it sees it live: there is no Mark as posted by hand for a page. Send it to the website staging area and a team member takes it live.")
     if publish.by_check_only(piece):
         raise Conflict("This one goes to the website: the website check marks it as posted when it sees it live. To post it by hand instead, clear its website section first.")
     if await tool_publish_flow.by_tool_only(session, piece):

@@ -28,6 +28,7 @@ import type { ContentPieceDetailPostedUrl } from './contentPieceDetailPostedUrl'
 import type { ContentPieceDetailProgram } from './contentPieceDetailProgram';
 import type { ContentPieceDetailPublish } from './contentPieceDetailPublish';
 import type { ContentPieceDetailPublishState } from './contentPieceDetailPublishState';
+import type { ContentPieceDetailStagingLink } from './contentPieceDetailStagingLink';
 import type { ContentPieceDetailStatus } from './contentPieceDetailStatus';
 
 export interface ContentPieceDetail {
@@ -82,6 +83,8 @@ export interface ContentPieceDetail {
   publish_state?: ContentPieceDetailPublishState;
   /** Which approval stage it is in. Only a video has a second one: the script first, then the final file. */
   stage?: number;
+  /** A page's staging preview address (http or https), when the website step wrote one; empty for every other piece. */
+  staging_link?: ContentPieceDetailStagingLink;
   status: ContentPieceDetailStatus;
   title: string;
   updated_at: string;
