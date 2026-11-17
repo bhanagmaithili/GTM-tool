@@ -4,7 +4,7 @@ Revision ID: 819
 Revises: 817
 Create Date: 2026-11-17
 
-Two notification rules (audit findings, content backlog running low; the content-staged event already exists on main and its rule is made by an admin). All OFF, with no chat space and no email: nothing is sent until an admin
+Two notification rules (audit findings, content backlog running low; the content-staged event already exists on main and its rule is made by an admin). All OFF, with no chat space and nobody named to email (an email rule with no recipients sends to no one; the switch is what turns it on, and a test goes only to whoever pressed it): nothing is sent until an admin
 switches one on and picks where it goes. No schema change. Number and parent are placeholders; Build renumbers on assembly.
 """
 import json
@@ -36,7 +36,7 @@ def upgrade() -> None:
         bind.execute(
             sa.text(
                 "INSERT INTO notification_rules (id, key, name, event, enabled, position, filters, chat_space_id, send_email, recipients, schedule, dedupe_hours, chat_template, email_subject, email_template) "
-                "SELECT :id, :key, :name, :event, false, :position, '{}'::jsonb, NULL, false, '{}'::jsonb, CAST(:schedule AS jsonb), 0, :template, '', '' "
+                "SELECT :id, :key, :name, :event, false, :position, '{}'::jsonb, NULL, true, '{}'::jsonb, CAST(:schedule AS jsonb), 0, :template, :name, :template "
                 "WHERE NOT EXISTS (SELECT 1 FROM notification_rules WHERE key = :key)"
             ),
             {"id": uuid.uuid4(), "key": key, "name": name, "event": event, "position": position, "template": template, "schedule": json.dumps({"time": "09:00", "timezone": "Asia/Kolkata", "weekday": 0} if weekly else {})},

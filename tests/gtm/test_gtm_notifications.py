@@ -466,7 +466,7 @@ async def test_the_marketing_alert_rules_start_off_and_send_nothing_until_switch
     keys = ("audit_findings", "content_backlog_low")
     for key in keys:
         rule = await rule_named(db_session, key)
-        assert rule.enabled is False and rule.chat_space_id is None and rule.send_email is False
+        assert rule.enabled is False and rule.chat_space_id is None and not rule.recipients
         assert render.unknown_tokens("\n".join([rule.chat_template or ""]), EVENTS[rule.event].tokens) == []
     assert await events.audit_findings(db_session, "AI answers monitor", uuid.uuid4(), ["Beacon missing"], "Vinay", NOW) == 0
     assert await events.content_backlog_low(db_session, 3, 6, 5, NOW) == 0
@@ -812,7 +812,7 @@ async def test_settings_are_for_people_who_manage_alerts(api, db_session):
     assert (await api.get("/api/v2/notifications", headers=bearer(token_for(ae, role="ae")))).status_code == 403
     headers = bearer(token_for(admin, role="admin"))
     view = (await api.get("/api/v2/notifications", headers=headers)).json()
-    assert view["can_edit"] is True and len(view["rules"]) == 35 and {event["key"] for event in view["events"]} >= {"intent.high_trigger", "demos.digest"}
+    assert view["can_edit"] is True and len(view["rules"]) == 37 and {event["key"] for event in view["events"]} >= {"intent.high_trigger", "demos.digest"}
 
     body = {**view["settings"], "paused": True, "fallback_emails": ["Annie@Beacon.li", "annie@beacon.li"]}
     saved = await api.put("/api/v2/notifications/settings", json=body, headers=headers)
