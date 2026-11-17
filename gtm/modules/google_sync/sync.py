@@ -103,6 +103,9 @@ CAMPAIGN_ROWS = 30
 NO_CAMPAIGN = frozenset({"(not set)", "(direct)", "(organic)", "(referral)", "(data deleted)", ""})
 
 
+TRACKED_EVENTS = ("book_a_demo", "generate_lead", "roi_calculator_submit")  # GA4 event names counted every week as ga4_event_<name>; the Google card's calculator event name is added to these
+
+
 def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:50]
 
@@ -110,7 +113,7 @@ def _slug(text: str) -> str:
 async def _ga4_extras(
     client: ReportingClient, prop: str, start: date, end: date, calculator_event: str | None
 ) -> dict[str, float]:
-    """Return visits (B16-3), key events per campaign (B16-3; these keys are DYNAMIC: one pair per campaign name, at most CAMPAIGN_ROWS a week, outside the Control panel key registry) and the calculator completion count (A9-3), as site numbers."""
+    """Return visits (B16-3), key events per campaign (B16-3; these keys are DYNAMIC: one pair per campaign name, at most CAMPAIGN_ROWS a week, outside the Control panel key registry) and the weekly count of each named event (demo requests, leads, the calculator: A9-3) as site numbers."""
     out: dict[str, float] = {}
     visits = {
         str(r.get("newVsReturning") or "").lower(): float(r.get("sessions") or 0)
@@ -137,12 +140,18 @@ async def _ga4_extras(
         if slug:
             out[f"ga4_campaign_{slug}_sessions"] = float(r.get("sessions") or 0)
             out[f"ga4_campaign_{slug}_key_events"] = float(r.get("keyEvents") or 0)
+    # The named events the team counts (book a demo, generate lead, the calculator): their own event counts for the week, whether or not GA4 marks them as key events (a mark
+    # only counts from the day it was set, so 'keyEvents' above can read 0 for weeks before it). A name absent from the week reads 0, not no value. Add a name here: no other change.
+    names = list(dict.fromkeys([*TRACKED_EVENTS, *([calculator_event] if calculator_event else [])]))
+    flt = {"filter": {"fieldName": "eventName", "inListFilter": {"values": names}}}
+    rows = await client.ga4_report(prop, start, end, dimensions=["eventName"], metrics=["eventCount"], dimension_filter=flt)
+    counts: dict[str, float] = {}
+    for r in rows:
+        counts[str(r.get("eventName"))] = counts.get(str(r.get("eventName")), 0.0) + float(r.get("eventCount") or 0)
+    for name in names:
+        out[f"ga4_event_{_slug(name)}"] = counts.get(name, 0.0)
     if calculator_event:
-        flt = {"filter": {"fieldName": "eventName", "stringFilter": {"matchType": "EXACT", "value": calculator_event}}}
-        rows = await client.ga4_report(
-            prop, start, end, dimensions=["eventName"], metrics=["eventCount"], dimension_filter=flt
-        )
-        out["ga4_calculator_completions"] = sum(float(r.get("eventCount") or 0) for r in rows)
+        out["ga4_calculator_completions"] = counts.get(calculator_event, 0.0)
     return out
 
 

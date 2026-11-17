@@ -70,8 +70,13 @@ class Fake:
                 {"sessionCampaignName": "(not set)", "sessions": 900.0, "keyEvents": 1.0},
             ]
         if dimensions == ["eventName"]:
-            assert dimension_filter["filter"]["stringFilter"]["value"] == "roi_calc_done"
-            return [{"eventName": "roi_calc_done", "eventCount": 12.0}]
+            values = dimension_filter["filter"]["inListFilter"]["values"]
+            assert {"book_a_demo", "generate_lead", "roi_calculator_submit"} <= set(values)
+            return [
+                {"eventName": "book_a_demo", "eventCount": 3.0},
+                {"eventName": "generate_lead", "eventCount": 5.0},
+                {"eventName": "roi_calc_done", "eventCount": 12.0},
+            ]
         if not dimensions:
             return [{"sessions": 700.0, "keyEvents": 14.0}]
         return [
@@ -135,13 +140,15 @@ async def test_week_lands_on_the_asset_and_the_site_and_a_rerun_changes_nothing(
     assert site["ga4_campaign_q4_launch_key_events"][0] == 5 and not any(
         "not_set" in k for k in site
     )  # per campaign, "(not set)" left out
-    assert "ga4_calculator_completions" not in site  # no event name saved: not counted
+    assert "ga4_calculator_completions" not in site  # no calculator event name saved
+    assert site["ga4_event_book_a_demo"][0] == 3 and site["ga4_event_generate_lead"][0] == 5  # the named events are counted whether or not GA4 marks them
+    assert site["ga4_event_roi_calculator_submit"][0] == 0  # a name with no event that week reads 0, not no value
     assert rows[("ga4", "page_views")] == 55  # C28-3: views of the asset's own page, "/big-book/" matched the asset
     again = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
     assert again.page_rows_written == first.page_rows_written and await _rows(db_session) == rows
     assert (
-        await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 12
-    )  # 7 totals + 3 return-visit numbers + 2 for the campaign; replaced in place, not added
+        await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 15
+    )  # 7 totals + 3 return-visit numbers + 2 for the campaign + 3 named events; replaced in place, not added
 
 
 async def test_the_calculator_event_the_indexing_check_and_a_refused_inspection(api, db_session):
