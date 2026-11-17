@@ -1,7 +1,7 @@
 """Daily event readiness reports (E46-4).
 
-Revision ID: 725
-Revises: 724
+Revision ID: 838
+Revises: 834
 Create Date: 2026-11-17
 
 One row per event per day in the event's last three weeks. The number is a placeholder until Build renumbers it onto its train.
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "725"
-down_revision = "724"
+revision = "838"
+down_revision = "834"
 branch_labels = None
 depends_on = None
 

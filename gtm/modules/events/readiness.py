@@ -1,7 +1,7 @@
 """E46-4: the event readiness check. Every day in an event's last three weeks the CRM reads what is still missing, keeps one report for the day, and gives each gap
 to the event's owner as one task (only while the Event tasks switch is on). Nothing is sent.
 
-The first report of an event is the transition into its pre-event window: that is when the "before event" audits are started (marketing_plan.audits_schedule), once.
+The first report of an event is the transition into its pre-event window: that is when the "before event" audits are started (marketing_plan.audit_hooks.before_event), once.
 A gap that is closed closes its task; a task a person ticked while the gap is still there is raised again the next day, as the checklist's own tasks are.
 """
 
@@ -147,12 +147,12 @@ async def gaps_of(session: AsyncSession, event: EventRecord, today: date) -> lis
 
 
 async def _start_audits(session: AsyncSession) -> list[str]:
-    """Start the audits set to run before an event (marketing_plan.audits_schedule). Skipped quietly where that module is not there yet."""
+    """Start the audits set to run before an event (marketing_plan.audit_hooks.before_event: starts nothing while audit runs are off, never sends). Skipped quietly where that module is not there yet."""
     try:
-        from gtm.modules.marketing_plan import audits_schedule
+        from gtm.modules.marketing_plan import audit_hooks
     except ImportError:
         return []
-    return list(await audits_schedule.trigger(session, "before_event"))
+    return list(await audit_hooks.before_event(session))
 
 
 async def _tasks(

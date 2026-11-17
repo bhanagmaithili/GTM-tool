@@ -1,7 +1,7 @@
 """What's new: the event readiness check (17 Nov).
 
-Revision ID: 726
-Revises: 725
+Revision ID: 839
+Revises: 838
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,12 +14,12 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "726"
-down_revision = "725"
+revision = "839"
+down_revision = "838"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.72-evready"
+VERSION = "v5.99-evready"
 _NOTE = "In the last three weeks before an approved event, the CRM now checks every morning what is still missing: overdue or unowned checklist items, nobody named to travel, travel not arranged, undecided booth items, late shipments, unfinished promotion, untested on-site checks, and no meetings booked. The event's Overview shows the latest report under Readiness. While the Event tasks switch is on, each gap becomes one task for the event's owner, and a gap that is closed closes its task. Nothing is sent."
 _NOTES = {"marketing": _NOTE, "admin": _NOTE}
 _SIMULATIONS = {"events-readiness": ["marketing", "admin"]}

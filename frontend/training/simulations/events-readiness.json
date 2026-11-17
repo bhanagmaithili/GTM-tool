@@ -9,8 +9,8 @@
   "spec_sections": [
     "events-readiness"
   ],
-  "release": "v5.72-evready",
-  "version": "v5.72-evready",
+  "release": "v5.99-evready",
+  "version": "v5.99-evready",
   "duration_min": 2,
   "sandbox": "events_v1",
   "routes": [

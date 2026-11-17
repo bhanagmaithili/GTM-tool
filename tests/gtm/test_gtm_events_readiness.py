@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import select, text
@@ -22,6 +23,7 @@ async def booked(session, owner, days_ahead: int, status: str = "Confirmed"):
         date_start=(DAY + timedelta(days=days_ahead)).date(),
         date_end=(DAY + timedelta(days=days_ahead + 2)).date(),
         owner_id=owner,
+        name=f"Example Summit {days_ahead} {status} {uuid.uuid4().hex[:6]}",  # a name and year are unique per event
     )
     event.status = status
     await session.flush()
