@@ -35,3 +35,7 @@ def upgrade() -> None:
         ),
         {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 17), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )
+
+
+def downgrade() -> None:
+    op.get_bind().execute(sa.text("DELETE FROM release WHERE version = :version"), {"version": VERSION})
