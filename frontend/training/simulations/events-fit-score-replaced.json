@@ -1,0 +1,33 @@
+{
+  "id": "events-fit-score-replaced",
+  "title": "The earlier fit score is replaced by Run fit check",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-fit-score-replaced"
+  ],
+  "release": "v5.82-evfitmoved",
+  "version": "v5.82-evfitmoved",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "The earlier fit score is gone from the Fit summary: Run fit check replaces it, with the verdict, gates, evidence and companies in one summary. Nothing was lost; nothing is sent.",
+  "learned": [
+    "Where the fit summary is now",
+    "Why the earlier score is gone"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-fit-run",
+      "text": "The earlier fit score block is gone from the Fit summary: the Run fit check summary replaces it. The old block rated only the companies the sweep found; the new summary shows the verdict with its reason, the gates, the evidence and the researched companies in one place. Press Run fit check (Re-run once there is a summary). Nothing was lost, and nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
