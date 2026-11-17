@@ -1,7 +1,8 @@
-import { ScanLine, GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins, SlidersHorizontal, HeartHandshake, MessagesSquare, Sprout, MessageSquareReply, Table2, Scale, Lightbulb, Library, Newspaper } from "lucide-react";
+import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins } from "lucide-react";
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
+import { FINANCE_HUB, FINANCE_ICONS, MARKETING_HUBS, tabsHere } from "./hubs";
 import { isMarketingRole, marketingSalesMenu } from "./marketingFence";
 
 export interface CreateAction {
@@ -39,6 +40,8 @@ export interface NavItem {
   anyCapability?: string[];
   /** Lit only on its own path, not on the pages under it (the Marketing home sits above its inbox). */
   exact?: boolean;
+  /** A Marketing hub: `also` holds its other tabs, so none of the Sales special cases below apply. */
+  hub?: boolean;
 }
 
 export interface NavGroup {
@@ -154,53 +157,19 @@ export const PARTNER_NAV: NavGroup[] = [
   },
 ];
 
-/** Marketing's menu (W1): the dashboard is home, the lead inbox beside it. Both read the same data as their Sales versions. */
+/**
+ * Marketing's menu (X-12): ten items, each the first tab of a hub (see hubs.ts), then Finance for Finance and admins. Training, Feedback, Ask Zippy, Team and Settings are the
+ * sidebar's own bottom rows. An item whose hub has no page in this build is left out, so the menu never links a page that is not there.
+ */
 export const MARKETING_NAV: NavGroup[] = [
   {
-    items: [
-      // My day (W2e): leads waiting on Sales and the person's own counts. Tasks has its own entry, so each lights only on its own page.
-      { label: "My day", icon: Sun, to: "/marketing/my-day" },
-      { label: "Tasks", icon: ListChecks, to: "/marketing/tasks" },
-      { label: "Dashboard", icon: Gauge, to: "/marketing", exact: true },
-      { label: "Calendar", icon: CalendarDays, to: "/marketing/calendar" },
-      { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
-      // The marketing plan: only for marketing admins (the CEO, and whoever is given the permission by name).
-      { label: "Control panel", icon: SlidersHorizontal, to: "/marketing/control", capability: "marketing_admin" },
-      { label: "Channel review", icon: CalendarCheck, to: "/marketing/review", capability: "marketing_admin" },
-      // Content pieces (posts, newsletters, pages) waiting for a look; a separate page from the email-draft Review & send (R1).
-      { label: "Review & send", icon: ClipboardCheck, to: "/marketing/review-send" },
-      // Paid campaigns: audience, program, ad platform, Ad copy approved, and the draft and budget steps behind switches.
-      { label: "Campaigns", icon: Megaphone, to: "/marketing/campaigns" },
-      // Repeating content jobs (a weekly post): steps, an approver, and a run per period (S1). Marketing only.
-      { label: "Sequences", icon: Repeat, to: "/marketing/sequences" },
-      // Ideas per channel, decided on by the channel's owner; the next accepted one becomes a run's theme (X-8). Marketing only.
-      { label: "Backlog", icon: Lightbulb, to: "/marketing/backlog" },
-      { label: "Community", icon: MessagesSquare, to: "/marketing/community" },
-      { label: "Directories", icon: Library, to: "/marketing/directories" },
-      // The analyst and press list (#21): who we pitch, status, owner, last contact. Marketing only; nothing is sent from it.
-      { label: "Press targets", icon: Newspaper, to: "/marketing/press-targets" },
-      { label: "Newsletter replies", icon: MessageSquareReply, to: "/marketing/replies" },
-      { label: "Tier 1 report", icon: Table2, to: "/marketing/tier1-report" },
-      // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
-      { label: "Events", icon: CalendarRange, to: "/events" },
-      // The booth phone screen (the same /events/during page the event's own button opens), for people who may capture leads; the hot-lead alert goes to whoever captured.
-      { label: "Booth capture", icon: ScanLine, to: "/events/during", capability: "work_event_leads" },
-      { label: "Approvals", icon: BadgeCheck, to: "/approvals", anyCapability: APPROVALS_CAPABILITIES },
-      { label: "Event spend", icon: Coins, to: "/events/spend", anyCapability: APPROVALS_CAPABILITIES },
-    ],
+    items: MARKETING_HUBS.map((hub): NavItem | null => {
+      const tabs = tabsHere(hub);
+      if (tabs.length === 0) return null;
+      return { label: hub.label, icon: hub.icon, to: tabs[0].to, also: tabs.slice(1).flatMap((tab) => [tab.to, ...(tab.also ?? [])]), hub: true, exact: tabs.length === 1 && tabs[0].exact, badge: hub.badge, capability: hub.capability, anyCapability: hub.anyCapability };
+    }).filter((item): item is NavItem => item !== null),
   },
-  // Customers, one group: what each has agreed to let us use (P-18), the asks we make to them (P-10), what happens after go-live (P-13), and the approved numbers and claims content may use (P-27).
-  {
-    label: "Customers",
-    items: [
-      { label: "Permissions", icon: ShieldCheck, to: "/marketing/permissions" },
-      { label: "Advocacy asks", icon: HeartHandshake, to: "/marketing/advocacy-asks" },
-      { label: "Expansion", icon: Sprout, to: "/marketing/expansion" },
-      { label: "Approved facts", icon: ClipboardCheck, to: "/marketing/approved-facts" },
-      { label: "Competitor claims", icon: Scale, to: "/marketing/competitor-claims" },
-    ],
-  },
-  { label: "Insights", items: [{ label: "Training", icon: GraduationCap, to: "/training" }] },
+  { label: "Finance", items: FINANCE_HUB.tabs.map((tab) => ({ label: tab.label, icon: FINANCE_ICONS[tab.to], to: tab.to, hub: true, capability: FINANCE_HUB.capability })) },
 ];
 
 /** The menu of every workspace in the registry. */
@@ -226,6 +195,7 @@ export const MORE_PAGES: NavItem[] = [
 
 export function isActive(item: NavItem, pathname: string): boolean {
   if (item.exact) return pathname === item.to;
+  if (item.hub) return [item.to, ...(item.also ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`));
   const paths = [item.to, ...(item.also ?? [])];
   // Prospect records live under /account-sourcing/contacts, which mustn't light up Accounts.
   if (item.to === "/accounts" && pathname.startsWith("/account-sourcing/contacts")) return false;

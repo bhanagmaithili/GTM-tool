@@ -2,7 +2,8 @@ import { useLayoutEffect, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
 import { useMe } from "@/shared/session/me";
-import { HOME, WORKSPACES, asWorkspace, pathIn, setWorkingIn, workingIn, type Workspace } from "@/shared/session/workspace";
+import { HubTabs } from "./shell/HubTabs";
+import { HOME, WORKSPACES, asWorkspace, pathIn, setWorkingIn, useWorkingIn, workingIn, type Workspace } from "@/shared/session/workspace";
 
 /** Says which workspace the page on screen is in, so the sidebar and shared pages follow it. */
 function InWorkspace({ workspace, children }: { workspace: Workspace; children: ReactNode }) {
@@ -38,7 +39,25 @@ export function WorkspacePage({ workspace, children }: { workspace: Workspace; c
     const sales = WORKSPACES[workspace].mirrored.length ? pathIn("sales", `${location.pathname}${location.search}`) : `${location.pathname}${location.search}`;
     return <Navigate to={sales === `${location.pathname}${location.search}` ? HOME.sales : sales} replace />;
   }
-  return <InWorkspace workspace={workspace}>{children}</InWorkspace>;
+  return (
+    <InWorkspace workspace={workspace}>
+      {workspace === "marketing" ? <HubTabs /> : null}
+      {children}
+    </InWorkspace>
+  );
+}
+
+/** A page both Sales and Marketing open (Events, Approvals, Event spend): in Marketing it carries its hub's tab strip, in Sales it is unchanged. */
+export function SharedHubPage({ children }: { children: ReactNode }) {
+  const { data: me } = useMe();
+  // The same answer the sidebar gives, so a page opened fresh (a bookmark) shows the strip beside the Marketing menu.
+  const workspace = useWorkingIn(asWorkspace(me?.home_workspace));
+  return (
+    <>
+      {workspace === "marketing" ? <HubTabs /> : null}
+      {children}
+    </>
+  );
 }
 
 /** A Partnerships page. */

@@ -103,32 +103,52 @@ describe("shell navigation", () => {
   });
 });
 
-describe("the Marketing menu", () => {
-  it("lists the dashboard as home, the inbox and Training, lighting only the page on screen", () => {
-    const items = navFor(() => true, "marketing").flatMap((group) => group.items);
-    expect(items.map((item) => item.to)).toEqual(["/marketing/my-day", "/marketing/tasks", "/marketing", "/marketing/calendar", "/marketing/inbound", "/marketing/control", "/marketing/review", "/marketing/review-send", "/marketing/campaigns", "/marketing/sequences", "/marketing/backlog", "/marketing/community", "/marketing/directories", "/marketing/press-targets", "/marketing/replies", "/marketing/tier1-report", "/events", "/events/during", "/approvals", "/events/spend", "/marketing/permissions", "/marketing/advocacy-asks", "/marketing/expansion", "/marketing/approved-facts", "/marketing/competitor-claims", "/training"]);
-    expect(isActive(items[0], "/marketing/my-day")).toBe(true);
-    expect(isActive(items[0], "/marketing/tasks")).toBe(false); // Tasks has its own entry now, so each lights only itself
-    expect(isActive(items[1], "/marketing/tasks")).toBe(true);
-    expect(isActive(items[2], "/marketing")).toBe(true);
-    expect(isActive(items[2], "/marketing/inbound")).toBe(false);
-    expect(isActive(items[3], "/marketing/calendar")).toBe(true);
-    expect(isActive(items[4], "/marketing/inbound")).toBe(true);
-    expect(isActive(items[5], "/marketing/control/be-found")).toBe(true);
-    expect(isActive(items[7], "/marketing/review-send")).toBe(true);
-    expect(isActive(items[9], "/marketing/sequences")).toBe(true);
-    expect(isActive(items[10], "/marketing/backlog")).toBe(true);
-    expect(isActive(items[11], "/marketing/community")).toBe(true);
-    expect(isActive(items[12], "/marketing/directories")).toBe(true);
-    expect(isActive(items[13], "/marketing/press-targets")).toBe(true);
-    expect(isActive(items[14], "/marketing/replies")).toBe(true);
-    expect(isActive(items[15], "/marketing/tier1-report")).toBe(true);
-    expect(isActive(items[16], "/events/12000000-0000-4000-8000-000000000301")).toBe(true);
-    expect(isActive(items[16], "/events/during")).toBe(false); // Booth capture lights alone
-    expect(items[17].label).toBe("Booth capture");
-    expect(isActive(items[17], "/events/during")).toBe(true);
-    // One Customers group holds Permissions, Advocacy asks, Expansion, Approved facts and Competitor claims.
-    expect(navFor(() => true, "marketing").filter((group) => group.label === "Customers").map((group) => group.items.map((item) => item.label))).toEqual([["Permissions", "Advocacy asks", "Expansion", "Approved facts", "Competitor claims"]]);
+describe("the Marketing menu (X-12)", () => {
+  const items = (can: (c: string) => boolean = () => true) => navFor(can, "marketing").flatMap((group) => group.items);
+  const has = (...caps: string[]) => (c: string) => caps.includes(c);
+
+  it("is ten items for someone who can open everything, then Finance", () => {
+    const groups = navFor(() => true, "marketing");
+    expect(groups[0].items.map((item) => item.label)).toEqual(["My day", "Plan", "Sequences", "Review & send", "Leads", "Events", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]);
+    expect(groups[1]).toMatchObject({ label: "Finance" });
+    expect(groups[1].items.map((item) => item.to)).toEqual(["/approvals", "/events/spend"]);
+  });
+
+  it("keeps every existing route reachable: each old item is the first path of an item or sits in its `also`", () => {
+    const reachable = new Set(items().flatMap((item) => [item.to, ...(item.also ?? [])]));
+    for (const path of ["/marketing/my-day", "/marketing/tasks", "/marketing", "/marketing/calendar", "/marketing/inbound", "/marketing/control", "/marketing/review-send", "/marketing/sequences", "/marketing/community", "/marketing/replies", "/marketing/tier1-report", "/events", "/events/during", "/approvals", "/events/spend", "/marketing/permissions", "/marketing/advocacy-asks", "/marketing/expansion", "/marketing/approved-facts", "/marketing/backlog", "/marketing/competitor-claims"]) expect(reachable.has(path)).toBe(true);
+  });
+
+  it("has no Tasks, Insights heading or Training item: Tasks is a My day tab, Training is the sidebar's own row", () => {
+    expect(items().map((item) => item.label)).not.toContain("Tasks");
+    expect(items().map((item) => item.label)).not.toContain("Training");
+    expect(navFor(() => true, "marketing").map((group) => group.label)).not.toContain("Insights");
+  });
+
+  it("shows an item only to someone who can open it: Control panel needs marketing_admin, Finance needs view_event_finance", () => {
+    expect(items(() => false).map((item) => item.label)).not.toContain("Control panel");
+    expect(items(has("marketing_admin")).map((item) => item.label)).toContain("Control panel");
+    expect(navFor(() => false, "marketing").map((group) => group.label)).not.toContain("Finance");
+    expect(navFor(has("view_event_finance"), "marketing").map((group) => group.label)).toContain("Finance");
+  });
+
+  it("lights an item on every page of its hub, and the Funnel item only on /marketing", () => {
+    const by = (label: string) => items().find((item) => item.label === label)!;
+    expect(isActive(by("My day"), "/marketing/tasks")).toBe(true);
+    expect(isActive(by("Events"), "/events/12000000-0000-4000-8000-000000000301")).toBe(true);
+    expect(isActive(by("Events"), "/events/spend")).toBe(true);
+    expect(isActive(by("Events"), "/events/during")).toBe(true);
+    expect(isActive(by("Leads"), "/marketing/replies")).toBe(true);
+    expect(isActive(by("Customers & advocacy"), "/marketing/permissions")).toBe(true);
+    expect(isActive(by("Control panel"), "/marketing/control/be-found")).toBe(true);
+    expect(isActive(by("Funnel & pipeline"), "/marketing")).toBe(true);
+    expect(isActive(by("Funnel & pipeline"), "/marketing/inbound")).toBe(false);
+  });
+
+  it("leaves Sales and Partnerships exactly as they were", () => {
+    expect(navFor(() => true, "sales").flatMap((group) => group.items.map((item) => item.label))).toContain("Marketing inbound");
+    expect(navFor(() => true, "partner").flatMap((group) => group.items.map((item) => item.label))).toContain("Marketing inbound");
+    expect(isActive(navFor(() => true, "sales").flatMap((g) => g.items).find((item) => item.label === "Events")!, "/events/spend")).toBe(false); // Sales' own special case
   });
 });
 
@@ -159,11 +179,9 @@ describe("the Approvals menu item", () => {
     expect(navFor(() => true).flatMap((group) => group.items.map((item) => item.to))).toContain("/approvals");
   });
 
-  it("sits beside Events in Sales and Marketing and not in Partnerships, and takes nothing else away", () => {
-    for (const workspace of ["sales", "marketing"] as const) {
-      const labels = items(["manage_events"], workspace);
-      expect(labels.indexOf("Approvals")).toBe(labels.indexOf("Events") + 1);
-    }
+  it("sits beside Events in Sales (Marketing has it as a tab of its Events item) and not in Partnerships, and takes nothing else away", () => {
+    const labels = items(["manage_events"], "sales");
+    expect(labels.indexOf("Approvals")).toBe(labels.indexOf("Events") + 1);
     expect(items(["manage_events"], "partner")).not.toContain("Approvals");
     // Everything a rep saw before is still there, in the same order.
     expect(items([])).toEqual(["My day", "Pipeline", "Meetings", "Accounts", "Prospects", "Review & send", "Sequences", "Marketing inbound", "Events", "Data room", "Pricing", "Analytics", "Sales plan", "Activity history", "Marketing dashboard"]);
@@ -193,15 +211,9 @@ describe("the Approvals menu item", () => {
 });
 
 
-describe("Booth capture in the Marketing menu", () => {
-  const labels = (capabilities: string[]) => navFor((c) => capabilities.includes(c), "marketing").flatMap((g) => g.items.map((i) => i.label));
-  it("is offered to people who may capture event leads, right after Events, and to no one else", () => {
-    const withIt = labels(["work_event_leads"]);
-    expect(withIt.indexOf("Booth capture")).toBe(withIt.indexOf("Events") + 1);
-    expect(labels([])).not.toContain("Booth capture");
-    expect(labels(["manage_events"])).not.toContain("Booth capture");
-  });
-  it("is not in Sales' marketing view or Partnerships", () => {
+describe("Booth capture", () => {
+  it("is a tab of the Marketing Events item, not a menu item, and is not in Sales' marketing view or Partnerships", () => {
+    expect(navFor(() => true, "marketing").flatMap((g) => g.items.map((i) => i.label))).not.toContain("Booth capture");
     expect(navFor(() => true, "sales", "marketing").flatMap((g) => g.items.map((i) => i.label))).not.toContain("Booth capture");
     expect(navFor(() => true, "partner").flatMap((g) => g.items.map((i) => i.label))).not.toContain("Booth capture");
   });

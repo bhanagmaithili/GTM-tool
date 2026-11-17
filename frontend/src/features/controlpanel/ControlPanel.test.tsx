@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import { MARKETING_NAV, navFor } from "@/app/shell/nav";
+import { MARKETING_HUBS } from "@/app/shell/hubs";
 import type { PlanMotionHeader, PlanOverview } from "@/shared/api/generated/model";
 import { meCan } from "@/shared/session/can";
 import { ConversionBody } from "./ConversionSection";
@@ -36,8 +37,11 @@ describe("who sees the Control panel", () => {
     expect(labels((c) => c !== "marketing_admin", "marketing")).not.toContain("Control panel");
     expect(labels(() => true, "sales")).not.toContain("Control panel");
     expect(labels(() => true, "partner")).not.toContain("Control panel");
-    expect(MARKETING_NAV.flatMap((g) => g.items).filter((i) => i.capability === "marketing_admin").map((i) => i.label)).toEqual(["Control panel", "Channel review"]); // Channel review (the monthly review page) is behind the same permission
-    expect(labels((c) => c !== "marketing_admin", "marketing")).not.toContain("Channel review");
+    expect(MARKETING_NAV.flatMap((g) => g.items).filter((i) => i.capability === "marketing_admin").map((i) => i.label)).toEqual(["Control panel"]);
+    // Channel review (the monthly review page) is a tab of the Control panel item (X-12), behind the same permission.
+    const review = MARKETING_HUBS.find((hub) => hub.key === "control")!.tabs.find((tab) => tab.label === "Channel review")!;
+    expect(review).toMatchObject({ to: "/marketing/review", capability: "marketing_admin" });
+    expect(labels(() => true, "marketing")).not.toContain("Channel review");
   });
 });
 

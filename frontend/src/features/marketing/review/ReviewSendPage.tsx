@@ -72,7 +72,7 @@ export function ReviewSendPage() {
           </IconMark>
         }
         title="Review & send"
-        description="Posts, newsletters and pages waiting for a look. Approve, or send back with a note; people post them by hand."
+        description="Posts, newsletters and pages waiting for a look. Approve, or send back with a note. A person makes an approved piece live."
         actions={
           <div className="flex gap-2">
             {waiting ? (

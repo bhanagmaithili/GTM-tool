@@ -13,7 +13,7 @@ import { BootScreen } from "@/app/BootScreen";
 import { RoleShell } from "@/app/shell/RoleShell";
 import { ErrorBoundary } from "@/app/ErrorBoundary";
 import ProtectedRoute from "@/app/ProtectedRoute";
-import { HomeRedirect, PartnerPage, SalesPage, WorkspacePage } from "@/app/workspaceRoutes";
+import { HomeRedirect, PartnerPage, SalesPage, SharedHubPage, WorkspacePage } from "@/app/workspaceRoutes";
 import {
   AccountRedirect,
   AccountsRedirect,
@@ -155,11 +155,11 @@ export default function App() {
                 >
                   <Route element={<RouteErrorBoundary />}>
                     <Route index element={<HomeRedirect />} />
-                    <Route path="approvals" element={<ApprovalsPage />} />
+                    <Route path="approvals" element={<SharedHubPage><ApprovalsPage /></SharedHubPage>} />
                     <Route path="approvals/:id" element={<ApprovalRequestPage />} />
-                    <Route path="events" element={<EventsPage />} />
-                    <Route path="events/spend" element={<EventSpendPage />} />
-                    <Route path="events/:id" element={<EventDetailPage />} />
+                    <Route path="events" element={<SharedHubPage><EventsPage /></SharedHubPage>} />
+                    <Route path="events/spend" element={<SharedHubPage><EventSpendPage /></SharedHubPage>} />
+                    <Route path="events/:id" element={<SharedHubPage><EventDetailPage /></SharedHubPage>} />
                     <Route path="my-day" element={<SalesPage><MyDayPage key="sales" /></SalesPage>} />
                     <Route path="pipeline" element={<PipelineRedirect />} />
                     <Route
@@ -329,7 +329,7 @@ export default function App() {
                     <Route path="inbox" element={<InboxPage />} />
                     <Route path="feedback" element={<FeedbackPage />} />
                     <Route path="tasks" element={<SalesPage><TasksPage key="sales" /></SalesPage>} />
-                    <Route path="events/during" element={<EventDuringPage />} />
+                    <Route path="events/during" element={<SharedHubPage><EventDuringPage /></SharedHubPage>} />
                     <Route path="data-room" element={<SalesPage><DataRoomPage key="sales" /></SalesPage>} />
                     <Route path="pricing" element={<SalesPage><PricingPage key="sales" /></SalesPage>} />
                     <Route

@@ -1,0 +1,33 @@
+{
+  "id": "marketing-menu-tabs",
+  "title": "A shorter Marketing menu",
+  "personas": [
+    "marketing",
+    "marketing_head",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "Ten menu items, with tabs for the pages grouped under Plan, Leads, Events and Customers & advocacy.",
+  "learned": [
+    "Where Tasks, Booth capture and Spend went",
+    "That the tabs along the top open the pages of one item"
+  ],
+  "routes": [
+    "/marketing/my-day"
+  ],
+  "spec_sections": [
+    "17 Nov"
+  ],
+  "release": "v5.71-mktmenu",
+  "version": "v5.71-mktmenu",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "The Marketing menu is shorter: ten items. Plan, Leads, Events and Customers & advocacy now open with tabs along the top for their pages (Tasks is a tab of My day, Booth capture and Spend are tabs of Events). Finance (Approvals, Event spend) shows only for Finance and admins. Nothing moved to another address: every old link still works.",
+      "action": "next",
+      "route": "/marketing/my-day"
+    }
+  ]
+}

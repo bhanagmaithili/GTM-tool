@@ -52,7 +52,7 @@ export function NewPieceDialog({ team, onClose, onMade }: Props) {
       open
       onOpenChange={(open) => !open && !create.isPending && onClose()}
       title="New piece"
-      description="A draft for review. It is sent for review when you say so, and posted by hand."
+      description="A draft for review. It is sent for review when you say so; once approved, a person makes it live."
       footer={
         <>
           {tried && problem ? <span className="min-w-0 flex-1 self-center text-sm text-danger">{problem}</span> : null}
