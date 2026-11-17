@@ -304,10 +304,22 @@ async def test_run_node_says_so_when_the_helper_never_answers(tmp_path, monkeypa
     fake = tmp_path / "silent.sh"
     fake.write_text("cat >/dev/null\nexec sleep 30\n")
     monkeypatch.setattr(mod, "BRIDGE", fake)
-    monkeypatch.setattr(mod, "_TIMEOUT", 0.5)
+    monkeypatch.setitem(mod._TIMEOUTS, "collections", 0.5)
+    monkeypatch.setitem(mod._TIMEOUTS, "upsert_draft", 0.5)
     monkeypatch.setenv("FRAMER_NODE", "/bin/sh")
     with pytest.raises(ToolError, match="did not answer"):
         await mod._run_node({"op": "collections"}, {})
+    with pytest.raises(ToolError, match="may or may not have been saved"):
+        await mod._run_node({"op": "upsert_draft"}, {})
+
+
+def test_the_crm_waits_longer_than_the_helpers_own_limits_for_every_operation():
+    from gtm.integrations import framer as mod
+
+    connect, step, save = 25, 20, 40  # the helper's limits (bridge.mjs); the most steps each operation can take in a row
+    worst = {"collections": connect + 2 * step, "find_item": connect + 3 * step, "upsert_draft": connect + 6 * step + save}
+    for op, seconds in worst.items():
+        assert mod._TIMEOUTS[op] > seconds
 
 
 async def test_a_stalled_helper_answer_reaches_the_card_in_the_helpers_own_words():

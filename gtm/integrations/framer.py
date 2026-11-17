@@ -23,7 +23,11 @@ from gtm.integrations.brevo import ToolError
 BRIDGE = Path(__file__).resolve().parents[2] / "tools" / "framer" / "bridge.mjs"
 NOT_INSTALLED = "The Framer connection isn't installed on this build yet (it needs the Node helper). Nothing was contacted."
 KEY_REFUSED = "Framer refused the key saved in Settings, Integrations."
-_TIMEOUT = 35  # longer than the helper's own stage limits (connect 25 s), so the card gets the helper's sentence; still inside the browser's limit
+# How long the CRM waits for the helper, per operation. Each is longer than the SUM of the helper's own limits for that operation
+# (open the project 25 s, then 20 s per read step, 40 s to save), so the helper's own sentence always arrives first and the CRM never cuts a write short.
+_TIMEOUTS = {"collections": 80, "find_item": 100, "upsert_draft": 210}
+_TIMEOUT_DEFAULT = 80
+SAVE_MAYBE = "Framer did not answer, so the draft may or may not have been saved. Check Framer before trying again (a retry matches the page by its CRM ID and will not make a second one)."
 OPS = ("collections", "find_item", "upsert_draft")  # the only things the helper is ever asked
 # The fields the "Pillar pages" collection has, by their exact Framer names (case-sensitive). A field the collection does not have is never written.
 REQUIRED_FIELDS = ("Title", "Slug", "Body", "Meta title", "Meta description", "CRM ID", "Author", "Published date")
@@ -54,11 +58,11 @@ async def _run_node(request: dict[str, Any], env: dict[str, str]) -> dict[str, A
         return await child.stdout.readline()  # the helper's one answer line; we do not wait for it to exit
 
     try:
-        out = await asyncio.wait_for(_first_line(), timeout=_TIMEOUT)
+        out = await asyncio.wait_for(_first_line(), timeout=_TIMEOUTS.get(str(request.get("op")), _TIMEOUT_DEFAULT))
     except TimeoutError:
         child.kill()  # our own child, by its handle
         await child.wait()
-        raise ToolError("Framer connected but did not answer: try again.") from None
+        raise ToolError(SAVE_MAYBE if request.get("op") == "upsert_draft" else "Framer did not answer: try again.") from None
     finally:
         if child.returncode is None:
             child.kill()  # our own child, by its handle; not waited for: the answer is already in hand
