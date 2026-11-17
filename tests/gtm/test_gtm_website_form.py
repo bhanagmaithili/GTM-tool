@@ -240,7 +240,7 @@ async def test_only_admins_change_the_secret_and_the_forms(api, db_session):
 async def test_a_form_left_out_of_the_table_is_switched_off_not_deleted(api, db_session):
     admin = await _setup(api, db_session)
     view = (await api.put("/api/v2/intake/website/forms", headers=bearer(admin), json={"forms": [{"form_key": "demo", "label": "Demo", "lead_type": "demo_request"}]})).json()
-    assert {f["form_key"]: f["active"] for f in view["forms"]} == {"demo": True, "ebook": False, "partners": False}
+    assert {f["form_key"]: f["active"] for f in view["forms"]} == {"demo": True, "ebook": False, "partners": False, "web-roi-form": False}
 
 
 # ---- the alert ----------------------------------------------------------------------------------------------------------------
