@@ -2,7 +2,7 @@ import { Plus, Repeat } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { getGetContentSequenceSettingsQueryKey, useGetContentSequenceSettings, useListContentSequences, usePutContentSequenceSettings } from "@/shared/api/generated/content/content";
+import { getGetContentSequenceSettingsQueryKey, getListContentSequencesQueryKey, useGetContentSequenceSettings, useListContentSequences, usePutContentSequenceSettings } from "@/shared/api/generated/content/content";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { formatDate } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
@@ -27,6 +27,12 @@ export function SequencesPage() {
   const [params] = useSearchParams();
   const channelFilter = params.get("channel");  // from the My day review-load card
   const queryClient = useQueryClient();
+  // A new sequence: the list is current before its drawer opens, so closing the drawer shows the new draft too.
+  const openMade = async (id: string, close: () => void) => {
+    await queryClient.refetchQueries({ queryKey: getListContentSequencesQueryKey() });
+    close();
+    setOpen(id);
+  };
   const sequences = useListContentSequences(undefined, { query: { staleTime: MINUTE } });
   const settings = useGetContentSequenceSettings({ query: { staleTime: MINUTE } });
   const saveSettings = usePutContentSequenceSettings();
@@ -127,22 +133,16 @@ export function SequencesPage() {
         <NewSequenceDialog
           team={team.data}
           onClose={() => setAdding(false)}
-          onMade={(id) => {
-            setAdding(false);
-            setOpen(id);
-          }}
+          onMade={(id) => void openMade(id, () => setAdding(false))}
         />
       ) : null}
       {fromTemplate ? (
         <TemplatePicker
           onClose={() => setFromTemplate(false)}
-          onMade={(id) => {
-            setFromTemplate(false);
-            setOpen(id);
-          }}
+          onMade={(id) => void openMade(id, () => setFromTemplate(false))}
         />
       ) : null}
-      {open ? <SequenceDetail id={open} team={team.data} onClose={() => setOpen(null)} /> : null}
+      {open ? <SequenceDetail key={open} id={open} team={team.data} onClose={() => setOpen(null)} /> : null}
     </Page>
   );
 }

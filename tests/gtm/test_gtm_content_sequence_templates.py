@@ -75,6 +75,26 @@ async def test_the_same_template_on_the_same_start_date_is_the_draft_that_is_alr
     assert other["id"] != first["id"]
 
 
+async def test_two_creates_in_flight_at_once_make_one_sequence_and_both_answer_with_it(api, db_session):
+    import asyncio
+
+    _, mine = await _marketer(db_session)
+    body = {"channel": "YouTube", "start_date": "2026-11-30"}
+    one, two = await asyncio.gather(api.post(f"{BASE}/youtube/create", headers=mine, json=body), api.post(f"{BASE}/youtube/create", headers=mine, json=body))
+    assert one.status_code == two.status_code == 201
+    assert one.json()["id"] == two.json()["id"]  # the second waited for the first's row (the advisory lock), then found it
+    assert (await db_session.execute(text("SELECT count(*) FROM content_sequences WHERE channel = 'YouTube' AND start_date = '2026-11-30'"))).scalar() == 1
+
+
+def test_the_create_takes_the_advisory_lock_before_it_looks_for_the_existing_draft():
+    import inspect
+
+    from gtm.modules.content_sequence_templates import api as templates_api
+
+    source = inspect.getsource(templates_api.create_content_sequence_from_template)
+    assert source.index("pg_advisory_xact_lock") < source.index("existing = await session.scalar")
+
+
 async def test_the_head_seat_is_whoever_an_admin_put_on_the_chains_and_the_owner_cannot_approve_alone(api, db_session):
     from gtm.modules.content import chains
     from gtm.modules.sourcing.settings import load as load_settings

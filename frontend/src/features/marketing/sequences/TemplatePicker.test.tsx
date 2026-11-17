@@ -8,11 +8,13 @@ import { TemplatePicker } from "./TemplatePicker";
 
 const api = vi.hoisted(() => ({
   create: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn() },
   items: [
     { key: "pillar_pages", title: "Pillar pages", channel: "Pillar pages", piece_kind: "page", rhythm: "custom", interval_days: 14, note: null, approver_ready: false, steps: [{ kind: "theme_request", label: "Give the theme", offset_days: 0 }, { kind: "approve", label: "Approve", offset_days: 4 }] },
     { key: "newsletter", title: "Newsletter", channel: "Newsletter", piece_kind: "post", rhythm: "custom", interval_days: 14, note: "Uses the post chain.", approver_ready: true, steps: [{ kind: "review", label: "Review", offset_days: 3 }] },
   ] as Record<string, unknown>[],
 }));
+vi.mock("@/shared/ui", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/shared/ui")>()), toast: api.toast }));
 vi.mock("./templateApi", () => ({
   useContentTemplates: () => ({ data: api.items, isLoading: false }),
   useCreateFromTemplate: () => ({ mutateAsync: api.create, isPending: false }),
@@ -64,5 +66,27 @@ describe("TemplatePicker", () => {
     await userEvent.selectOptions(screen.getByLabelText("Plan channel"), "Review sites (Capterra)");
     await userEvent.click(screen.getByRole("button", { name: "Make the draft" }));
     expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ key: "review_sites", channel: "Review sites (Capterra)" }));
+  });
+
+  it("opens the draft the server answered with, and only when it is this template's (same kind and channel)", async () => {
+    api.toast.success.mockClear();
+    api.create.mockResolvedValue({ id: "s11", piece_kind: "page", channel: "Pillar pages" });
+    const made = show();
+    await userEvent.click(screen.getByRole("button", { name: /Pillar pages/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Make the draft" }));
+    expect(made).toHaveBeenCalledWith("s11");
+    expect(api.toast.success).toHaveBeenCalled();
+  });
+
+  it("opens nothing and says so when the answer is another sequence (a different kind), never 'The draft is made'", async () => {
+    api.toast.success.mockClear();
+    api.toast.error.mockClear();
+    api.create.mockResolvedValue({ id: "s12", piece_kind: "case_study", channel: "Case studies" });
+    const made = show();
+    await userEvent.click(screen.getByRole("button", { name: /Pillar pages/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Make the draft" }));
+    expect(made).not.toHaveBeenCalled();
+    expect(api.toast.success).not.toHaveBeenCalled();
+    expect(api.toast.error).toHaveBeenCalledWith(expect.stringContaining("is not the Pillar pages one"));
   });
 });

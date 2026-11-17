@@ -1,5 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { getListContentSequencesQueryKey } from "@/shared/api/generated/content/content";
 import { ApiError } from "@/shared/api/http";
 import { Button, Dialog, EmptyState, Field, Input, Skeleton, toast } from "@/shared/ui";
 import { rhythmText, stepLabel } from "./sequences";
@@ -11,6 +13,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function TemplatePicker({ onClose, onMade }: { onClose: () => void; onMade: (id: string) => void }) {
   const templates = useContentTemplates();
   const create = useCreateFromTemplate();
+  const client = useQueryClient();
   const [key, setKey] = useState<string | null>(null);
   const [program, setProgram] = useState("");
   const [start, setStart] = useState(today());
@@ -24,6 +27,12 @@ export function TemplatePicker({ onClose, onMade }: { onClose: () => void; onMad
     if (!chosen) return;
     try {
       const made = await create.mutateAsync({ key: chosen.key, channel, program: program.trim() || null, start_date: start });
+      // What came back must be this template's draft: never say 'made' (or open anything) for another sequence.
+      if ((made.piece_kind && made.piece_kind !== chosen.piece_kind) || (made.channel && made.channel !== channel)) {
+        toast.error(`The draft that came back is not the ${chosen.title} one. Close this and look in the list.`);
+        await client.refetchQueries({ queryKey: getListContentSequencesQueryKey() });
+        return;
+      }
       toast.success("The draft is made. Send it for approval when the steps look right.");
       onMade(made.id);
     } catch (error) {

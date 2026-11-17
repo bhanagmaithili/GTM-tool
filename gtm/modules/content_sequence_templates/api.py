@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from gtm.modules.content import chains
 from gtm.modules.content_sequence_templates import plan_match, templates
@@ -99,6 +99,8 @@ async def create_content_sequence_from_template(key: str, body: ContentTemplateC
     await service.check_channel(session, program, channel)
     await service.check_people(session, body.owner_id)
     name = (body.name or "").strip() or t.title
+    # One create at a time per template, channel and start date: a second POST in flight (a retry, a double submit) waits here, then sees the first's row below. The lock ends at the commit.
+    await session.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"x5:{name}|{channel}|{body.start_date}|{t.piece_kind}"})
     existing = await session.scalar(select(Seq).where(Seq.name == name, Seq.channel == channel, Seq.start_date == body.start_date, Seq.piece_kind == t.piece_kind).limit(1))
     if existing is not None:
         return await service.detail(session, actor, existing, utc_now_naive().date())  # the same template on the same start date: the draft that is already there
