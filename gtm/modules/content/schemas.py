@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from gtm.modules.content.publish_schemas import PublishBlock, PublishState
 from gtm.modules.content.site_fix_schemas import FindingBlock
@@ -37,16 +37,6 @@ class LinkedClaim(BaseModel):
     status: Literal["draft", "approved", "retired", "expired"] = Field(description="What the claim is today; only an approved one can go into approved content.")
 
 
-def _web_link(value: str | None) -> str | None:
-    """A draft or final-file link must be an http(s) address (it opens from the piece drawer); empty clears it."""
-    if value is None or not value.strip():
-        return None
-    value = value.strip()
-    if not value.lower().startswith(("http://", "https://")) or " " in value:
-        raise ValueError("The link must be a web address starting with http:// or https://.")
-    return value
-
-
 class ContentPieceCreate(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     kind: Kind = "post"
@@ -59,8 +49,6 @@ class ContentPieceCreate(BaseModel):
     byline_id: uuid.UUID | None = Field(None, description="Who a founder or leader post is written for: the byline step of its approval chain goes to them.")
     fact_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved facts about that customer it uses; each must be approved and unexpired when it is approved.")
     claim_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved competitor claims it uses (a comparison page); each must be approved and unexpired when the piece is approved.")
-
-    _link_ok = field_validator("link")(_web_link)
 
 
 class ContentPieceChange(BaseModel):
@@ -76,8 +64,6 @@ class ContentPieceChange(BaseModel):
     account_id: uuid.UUID | None = None
     byline_id: uuid.UUID | None = None
     fact_ids: list[uuid.UUID] | None = Field(None, max_length=30)
-
-    _link_ok = field_validator("link")(_web_link)
     claim_ids: list[uuid.UUID] | None = Field(None, max_length=30)
 
 
