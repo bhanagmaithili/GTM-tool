@@ -184,6 +184,22 @@ async def test_an_address_that_must_not_be_contacted_gets_no_draft(api, db_sessi
     assert GMAIL.made == []
 
 
+async def test_a_test_lead_or_a_marked_test_address_gets_no_draft_and_a_normal_address_still_does(api, db_session):
+    await _on(api, db_session)
+    await make_prospect(db_session, None, email="Dana@Analyst.example", lead_origin="marketing_test")  # a prospect made from a test lead
+    pid, mine = await _pitch(api, db_session)
+    view = await _view(api, pid, mine)
+    assert view["state"] == "failed" and view["note"] == f"No draft was made: {TO} is a test lead."
+    assert GMAIL.made == []
+    marked = "marketing+zztest-acme@beacon.li"  # no prospect row at all: the address itself is the mark
+    pid, mine = await _pitch(api, db_session, to=marked)
+    view = await _view(api, pid, mine)
+    assert view["state"] == "failed" and view["note"] == f"No draft was made: {marked} is a test lead."
+    assert GMAIL.made == []
+    pid, mine = await _pitch(api, db_session, to="kim@clean.example")  # an ordinary address is untouched
+    assert (await _view(api, pid, mine))["state"] == "staged" and len(GMAIL.made) == 1
+
+
 async def test_no_mailbox_and_no_draft_permission_are_said_plainly(api, db_session):
     await _on(api, db_session)
     pid, mine = await _pitch(api, db_session, mailbox=False)
