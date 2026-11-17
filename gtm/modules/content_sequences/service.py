@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.advocacy import case_study_clients
 from gtm.modules.content import chains, one_row, roles
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.service import require_marketing  # noqa: F401  (every endpoint starts with it)
@@ -51,6 +52,8 @@ async def make_step_task(session: AsyncSession, seq: Sequence, run: Run, st: Ste
     key = task_key(run.id, st.id)
     if await session.scalar(select(tasks.c.id).where(tasks.c.system_key == key)) is not None:
         return
+    if st.kind == "theme_request" and seq.piece_kind == "case_study":  # D39-2: the theme request offers only customers whose case-study permission is in force
+        note = "\n\n".join(p for p in (note, case_study_clients.sentence(await case_study_clients.names(session))) if p)
     task_id = uuid.uuid4()
     who = st.user_id or seq.owner_id
     due_at = await due_at_for(session, who, period + timedelta(days=st.offset_days))  # the END of the day in the assignee's own zone, not midnight UTC

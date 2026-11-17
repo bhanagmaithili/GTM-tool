@@ -1,0 +1,31 @@
+{
+  "id": "marketing-case-study-clients",
+  "title": "Case study clients",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "D39"
+  ],
+  "release": "v5.63-csclients",
+  "version": "v5.63-csclients",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/tasks"
+  ],
+  "summary": "The Give the theme task of a Case studies sequence lists the customers you may write a case study about: only those whose case-study permission is in force. With none, it says so. Nothing is sent or posted.",
+  "learned": [
+    "That the theme task lists only customers with a case-study permission in force",
+    "That a case study still can't be approved without the customer's sign-off"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/tasks",
+      "text": "Open the Give the theme task of a Case studies sequence. It lists the customers you may write about: only those whose case-study permission is in force. With none, it says so. Nothing is sent or posted.",
+      "action": "next"
+    }
+  ]
+}
