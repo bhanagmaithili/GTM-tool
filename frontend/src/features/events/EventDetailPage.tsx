@@ -20,6 +20,7 @@ import { ChecklistPanel } from "./ChecklistPanel";
 import { BriefPackSection } from "./BriefPackSection";
 import { FitSection } from "./FitSection";
 import { ProgressPanel, progressDone } from "./ProgressPanel";
+import { ReadinessPanel, readinessCount } from "./ReadinessPanel";
 import { plural, SectionStack, type StackSection } from "./SectionStack";
 import { DocumentsPanel } from "./DocumentsPanel";
 import { money, TYPE_LABELS } from "./labels";
@@ -66,6 +67,7 @@ export default function EventDetailPage() {
   // Add a section here and it gets its jump link, header, count and fold control with no other change.
   const sections: StackSection[] = [
     { id: "fit", title: "Fit summary", tour: "event-fit", count: fitResearch.data?.running ? "Checking" : fitResearch.data?.exists ? ({ go: "Go", go_small: "Go small", skip: "Skip", not_enough_evidence: "Not enough evidence" } as Record<string, string>)[fitResearch.data.verdict ?? ""] ?? "Checked" : fit.data?.scored ? plural((fit.data.accounts ?? []).length, "account") + " rated (earlier score)" : "Not run yet", render: () => <FitSection eventId={id} /> },
+    ...(detail.readiness ? [{ id: "readiness", title: "Readiness", tour: "event-readiness-section", count: readinessCount(detail.readiness), render: () => <ReadinessPanel readiness={detail.readiness!} /> }] : []),
     ...(detail.progress ? [{ id: "progress", title: "Progress", count: progressDone(detail.progress), render: () => <ProgressPanel progress={detail.progress!} stageLabels={detail.stage_labels} /> }] : []),
     { id: "approvals", title: "Approvals", count: plural((detail.approvals ?? []).length, "request"), done: (detail.approvals ?? []).length ? `${decided} of ${(detail.approvals ?? []).length} decided` : undefined, render: () => <div className={FLATTEN}><ApprovalsPanel eventId={id} currency={event.currency ?? undefined} organiser={event.organiser} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} /></div> },
     { id: "documents", title: "Documents", count: plural((detail.documents ?? []).length, "document"), render: () => <div className={FLATTEN}><DocumentsPanel eventId={id} canEdit={detail.can_edit} documents={detail.documents ?? []} onChange={refresh} /></div> },

@@ -7,7 +7,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.events import approvals, checklist, documents, service, stages
+from gtm.modules.events import approvals, checklist, documents, readiness, service, stages
 from gtm.modules.events import vocabulary as v
 from gtm.modules.events.models import EventChecklistItemHistoryRecord, EventApprovalRecord, EventChecklistItemRecord, EventDocumentRecord, EventPayableRecord, EventRecord, EventStatusHistoryRecord
 from gtm.modules.events.schemas import ApprovalView, ChecklistItemView, EventProgress, ItemHistoryView, DecisionView, DocumentView, EventDetail, EventTab, PayableView, EventStatusChange
@@ -107,5 +107,5 @@ async def build(session: AsyncSession, event_id: uuid.UUID, actor: Actor, today:
         confirm_blockers=await stages.confirmed_gate(session, record) if current != v.CONFIRMED and current != v.STATUSES[-1] else [],
         history=[EventStatusChange(id=h.id, from_status=h.from_status, to_status=h.to_status, changed_by=_person(names, h.changed_by_id), changed_at=h.changed_at, reason=h.reason) for h in history],
         approvals=await approval_views(session, approval_rows, actor), documents=[document_view(d) for d in await documents.listing(session, event_id)],
-        checklist=await checklist_views(session, record, today), tabs=TABS, fit_summary=None, progress=EventProgress(**done),
+        checklist=await checklist_views(session, record, today), tabs=TABS, fit_summary=None, progress=EventProgress(**done), readiness=await readiness.view(session, event_id),
     )  # fmt: skip

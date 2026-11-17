@@ -1,0 +1,33 @@
+{
+  "id": "events-readiness",
+  "title": "The event readiness check",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-readiness"
+  ],
+  "release": "v5.99-evready",
+  "version": "v5.99-evready",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "In an event's last three weeks the CRM reports daily what is still missing and gives each gap to the event's owner as a task.",
+  "learned": [
+    "Where the readiness report shows",
+    "How a gap becomes a task"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-readiness",
+      "text": "In the last three weeks before an approved event, the Overview shows a Readiness report: what is still missing today. While the Event tasks switch is on, each gap is also a task for the event's owner, and closing the gap closes the task. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

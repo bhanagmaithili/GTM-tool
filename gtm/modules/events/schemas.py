@@ -314,8 +314,24 @@ class EventProgress(BaseModel):
     by_area: dict[str, Progress]
 
 
+class ReadinessGap(BaseModel):
+    key: str
+    label: str
+    detail: str
+
+
+class ReadinessView(BaseModel):
+    """The latest daily readiness report of an event in its last three weeks: what is still missing."""
+
+    day: date
+    days_to_go: int
+    ready: bool
+    gaps: list[ReadinessGap] = []
+
+
 class EventDetail(BaseModel):
     progress: EventProgress | None = None
+    readiness: ReadinessView | None = None
     event: EventRow
     can_edit: bool
     stages: list[str]
