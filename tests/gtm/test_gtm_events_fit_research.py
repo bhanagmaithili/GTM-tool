@@ -109,13 +109,15 @@ async def test_the_payload_carries_the_name_website_and_what_the_crm_holds(db_se
     )
     assert ev["start_date"] == event.date_start.isoformat() and ev["end_date"] == event.date_end.isoformat()
     assert data["event_id"] == str(event.id) and data["crm_run_id"] == str(run.id)
-    assert data["expected_cost"] == {"amount": 33500.0, "amount_cents": 3_350_000, "currency": "GBP"}
+    assert data["expected_cost"] == 33500.0 and isinstance(data["expected_cost"], float)  # a plain number: Studio reads Number(expected_cost)
+    assert data["expected_cost_detail"] == {"amount": 33500.0, "amount_cents": 3_350_000, "currency": "GBP"}
     assert data["own_domain"] == "beacon.li" and data["max_qualify"] == 60
     assert set(data) == {
         "event",
         "event_id",
         "crm_run_id",
         "expected_cost",
+        "expected_cost_detail",
         "own_domain",
         "max_qualify",
     }  # nothing of the CRM's own goes out
@@ -609,3 +611,17 @@ async def test_the_fit_slot_must_be_a_workflow_an_agent_id_is_refused_and_the_sl
     assert WRONG_KIND_MESSAGE.startswith("This slot needs type Workflow")
     await slot_settings.save_slot(db_session, admin, fit_research.SLOT, SlotChange(kind="workflow"))  # setting the right type is allowed
     assert (await db_session.get(StudioJobSlotRecord, fit_research.SLOT)).kind == "workflow"
+
+
+async def test_the_payload_sends_expected_cost_as_a_number_and_null_stays_null(db_session):
+    event = await an_event(db_session)
+    event.expected_cost_cents, event.currency = 4_000_000, "USD"
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot=fit_research.SLOT, status="queued", is_test=False, queued_at=NOW, counts={}, skipped=[], request={"event_id": str(event.id)})
+    db_session.add(run)
+    await db_session.flush()
+    data = json.loads((await fit_research.build(db_session, run, NOW))["data"])
+    assert data["expected_cost"] == 40000.0 and not isinstance(data["expected_cost"], dict)
+    assert data["expected_cost_detail"]["amount_cents"] == 4_000_000 and data["expected_cost_detail"]["currency"] == "USD"
+    event.expected_cost_cents = None
+    data = json.loads((await fit_research.build(db_session, run, NOW))["data"])
+    assert data["expected_cost"] is None and data["expected_cost_detail"]["amount"] is None

@@ -3,7 +3,7 @@
 Marketing gives the event's name and website. The CRM sends them with what it holds (organiser, dates, place, expected cost, notes); Studio researches, grades each company's
 evidence, runs the ICP and persona verdict and answers; the CRM stores the answer as the event's fit summary (event_fit_research) and shows it. It never proposes accounts and
 changes no event, stage, account or owner. A Studio-suggested event can also arrive already carrying its answer (``intake``).
-Payload (``data`` is a JSON string): ``{event:{name, website, organiser, start_date, end_date, location, notes}, event_id, crm_run_id, expected_cost{amount, amount_cents, currency}, own_domain:'beacon.li', max_qualify: 45}``.
+Payload (``data`` is a JSON string): ``{event:{name, website, organiser, start_date, end_date, location, notes}, event_id, crm_run_id, expected_cost (a plain number in the event's currency, null when none), expected_cost_detail{amount, amount_cents, currency}, own_domain:'beacon.li', max_qualify: 45}``.
 Answer shape: see fit_research_schemas. On receipt the CRM joins its own data to each company (fit_join: our CRM data never leaves the CRM), computes who is Tier 1 or in an active deal, lists conflicts and computes the FINAL verdict from the thresholds
 in Settings > Events (``final_verdict``); the research agent's own verdict is kept as ``research_verdict``.
 The old events.fit_score (participations, chunks of 50) is retired for this check; its endpoint and result stay readable (accounts_fit).
@@ -78,7 +78,10 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         },
         "event_id": str(event.id),
         "crm_run_id": str(run.id),
-        "expected_cost": {
+        # Studio's 'Run input' reads expected_cost as a plain NUMBER (Number(expected_cost) || null): an object became NaN -> null and no cost per meeting was ever worked out.
+        # So the amount is a top-level number in the event's own currency (major units, null when none), and the detail keeps the old object under its own key.
+        "expected_cost": round(event.expected_cost_cents / 100, 2) if event.expected_cost_cents is not None else None,
+        "expected_cost_detail": {
             "amount": round(event.expected_cost_cents / 100, 2) if event.expected_cost_cents is not None else None,
             "amount_cents": event.expected_cost_cents,
             "currency": event.currency,
