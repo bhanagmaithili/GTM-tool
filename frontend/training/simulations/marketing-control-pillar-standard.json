@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-pillar-standard",
+  "title": "Read the Standard for a page channel",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.99-pillarstd",
+  "version": "v5.99-pillarstd",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control"
+  ],
+  "summary": "See whether a channel's pages were staged, made live, checked and measured.",
+  "learned": [
+    "What the publish, status and measure points of the Standard read"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "On a motion's channels, the Standard strip now reads publish, status and measure from real pages: a page staged and made live by a person, its status read back by the tool check, and the Google numbers for its pages. Each point says why. Where no publish slot is on, it says Not built.",
+      "action": "next"
+    }
+  ]
+}

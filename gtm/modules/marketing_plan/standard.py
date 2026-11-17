@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.content_sequences.models import ContentStepRecord
-from gtm.modules.marketing_plan import gates, shared
+from gtm.modules.marketing_plan import evidence, gates, shared
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanStandard, PlanStandardPoint
 from gtm.platform.types import utc_now_naive
@@ -36,10 +36,39 @@ def draft_point(seqs: list, drafting: set, key: tuple, cited: set, checker: dict
     return _p("draft", "yes", f"An agent drafts it and the Checker gave a verdict on {checked} {'piece' if checked == 1 else 'pieces'}; {flags} with an open flag or fail.")
 
 
-def _measure_point(r: PlanChannelRow, measured: set, synced: dict) -> PlanStandardPoint:
-    """A number for this channel from the last 30 days: typed or imported against the channel, or synced by its tool's connection (a sync writes site totals, not channel rows, so its health counts)."""
+def publish_point(pages: list, slot_on: bool) -> PlanStandardPoint:
+    """Staged by a tool, made live by a person: yes only when a page of the channel is live. Nothing built until a publish slot (Studio Publisher or Framer) is on or a page has been through one."""
+    if not pages and not slot_on:
+        return _p("publish", "not_built", "No publish slot is on for pages (the Studio Publisher or the Framer slot), so no page of this channel can be staged.")
+    live = [p for p in pages if p.state == "live"]
+    if live:
+        where = f" at {live[0].url}" if live[0].url else ""
+        return _p("publish", "yes", f"A page of this channel was put in the tool's staging area and a person made it live{where}.")
+    if any(p.state in ("staged", "edited", "ready", "publishing") for p in pages):
+        return _p("publish", "no", "A page of this channel is staged (or waiting for the click) but no person has made it live yet.")
+    return _p("publish", "no", "The publish slot is on, but no page of this channel has reached staging yet." if not pages else "A page of this channel went to the tool and failed or was removed; none is live.")
+
+
+def status_point(pages: list, slot_on: bool, now) -> PlanStandardPoint:
+    """The tool's status read back by the hourly check, without typing: a staged page checked in the last 3 days, or a live page whose last check is within 30 days."""
+    if not pages and not slot_on:
+        return _p("status", "not_built", "No publish slot is on for pages, so no status check can run for this channel.")
+    fresh = [p for p in pages if p.checked_at and p.state in ("staged", "edited", "live") and p.checked_at >= now - timedelta(days=evidence.STAGED_CHECK_DAYS if p.state != "live" else evidence.LIVE_CHECK_DAYS)]
+    if fresh:
+        newest = max(p.checked_at for p in fresh)
+        return _p("status", "yes", f"The tool's status for a page of this channel was read back automatically on {newest:%-d %b %H:%M}.")
+    if any(p.state in ("staged", "edited", "live") for p in pages):
+        return _p("status", "no", "A page is staged or live but its status was not read back recently (the hourly check has not run on it).")
+    return _p("status", "no", "No page of this channel has been staged yet, so there is no status to read back.")
+
+
+def _measure_point(r: PlanChannelRow, measured: set, synced: dict, assets: dict | None = None) -> PlanStandardPoint:
+    """A number for this channel from the last 30 days: typed or imported against the channel, written by the Google sync for pages of this channel, or synced by its tool's connection (a sync writes site totals, not channel rows, so its health counts)."""
     if r.id in measured:
         return _p("measure", "yes", f"A synced or entered number for this channel is from the last {MEASURE_DAYS} days.")
+    found = (assets or {}).get(evidence.plain(r.name))
+    if found:
+        return _p("measure", "yes", f"The Google sync wrote per-page numbers for {found[0]} {'page' if found[0] == 1 else 'pages'} of this channel; the latest week starts {found[1]:%-d %b}.")
     key = gates.tool_key(r.tool)
     sync = synced.get(key) if key else None
     if sync and sync[0] and sync[2] == "ok" and sync[1] is not None and sync[1].replace(tzinfo=None) >= utc_now_naive() - timedelta(days=MEASURE_DAYS):
@@ -97,6 +126,9 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
     recurring = {key_of(i.program, i.channel) for i in await shared.items(session) if i.recurrence and i.channel and not i.completed}
     chain_of, held = await shared.chain_state(session)
     synced = await shared.memo(session, "syncs", gates.syncs)
+    proof = await evidence.pages(session, key_of)
+    assets = await evidence.measured(session)
+    now = utc_now_naive()
     measured = set((await session.scalars(select(MetricValueRecord.channel_id).where(MetricValueRecord.channel_id.is_not(None), MetricValueRecord.as_of >= utc_now_naive() - timedelta(days=MEASURE_DAYS)))).all())
     for r in rows:
         key = key_of(program.get(r.motion_key, r.motion_key), r.name)
@@ -116,7 +148,6 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
             ready = [k for k in sorted(kinds) if chain_of.get(k) and all(s.approver is not None or (s.role is not None and (s.role not in ROLE_HOLDERS or s.role in held)) for s in chain_of[k] if not s.optional)]
             points.append(_p("chain", "yes", f"The {ready[0]} approval chain has steps and every required step has someone.") if ready else
                           _p("chain", "no", "Its content kind has no approval chain, or a required step has nobody."))
-        points += [_p("publish", "not_built", "No publish slot for this tool yet (waits for X-2 / CF-2)."), _p("status", "not_built", "No scheduled status check from the tool yet (waits for X-1)."),
-                   _measure_point(r, measured, synced)]
+        points += [publish_point(proof.pages.get(key, []), proof.slot_on), status_point(proof.pages.get(key, []), proof.slot_on, now), _measure_point(r, measured, synced, assets)]
         counts = checker.get(key, (0, 0)) if checker is not None else (None, None)
         r.standard = PlanStandard(points=points, ticks=sum(1 for p in points if p.state == "yes"), checked=counts[0], open_flags=counts[1])
