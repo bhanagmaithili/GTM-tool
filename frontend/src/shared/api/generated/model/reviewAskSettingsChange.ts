@@ -8,6 +8,8 @@ import type { ReviewAskSettingsChangeAgentOn } from './reviewAskSettingsChangeAg
 import type { ReviewAskSettingsChangeLinks } from './reviewAskSettingsChangeLinks';
 import type { ReviewAskSettingsChangeMonthlyOn } from './reviewAskSettingsChangeMonthlyOn';
 import type { ReviewAskSettingsChangeSendOn } from './reviewAskSettingsChangeSendOn';
+import type { ReviewAskSettingsChangeWonDays } from './reviewAskSettingsChangeWonDays';
+import type { ReviewAskSettingsChangeWonRuleOn } from './reviewAskSettingsChangeWonRuleOn';
 
 export interface ReviewAskSettingsChange {
   agent_on?: ReviewAskSettingsChangeAgentOn;
@@ -15,4 +17,6 @@ export interface ReviewAskSettingsChange {
   links?: ReviewAskSettingsChangeLinks;
   monthly_on?: ReviewAskSettingsChangeMonthlyOn;
   send_on?: ReviewAskSettingsChangeSendOn;
+  won_days?: ReviewAskSettingsChangeWonDays;
+  won_rule_on?: ReviewAskSettingsChangeWonRuleOn;
 }

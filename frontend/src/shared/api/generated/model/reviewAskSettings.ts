@@ -19,4 +19,8 @@ export interface ReviewAskSettings {
   slot_ready: boolean;
   /** The wording a draft starts from (with {name} and {link} where the customer's name and the tracked review link go): read-only, so an admin can see what a draft says before any is made. */
   standard_wording?: string;
+  /** How many days old the Closed Won deal must be. */
+  won_days?: number;
+  /** The eligible-client rule: only a customer with a Closed Won deal at least 'won_days' old may be asked. ON unless switched off. */
+  won_rule_on?: boolean;
 }

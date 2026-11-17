@@ -17,15 +17,18 @@ export interface ReviewAskSettingsView {
   monthly_on: boolean;
   send_on: boolean;
   agent_on: boolean;
+  won_rule_on: boolean;
+  won_days: number;
   links: Record<string, string>;
   slot_ready: boolean;
   standard_wording: string;
 }
-type Change = Partial<Pick<ReviewAskSettingsView, "monthly_on" | "send_on" | "agent_on">> & { links?: Record<string, string> };
+type Change = Partial<Pick<ReviewAskSettingsView, "monthly_on" | "send_on" | "agent_on" | "won_rule_on" | "won_days">> & { links?: Record<string, string> };
 
 const ROWS = [
   { key: "monthly_on", label: "Monthly check", help: "Drafts up to 10 review asks on the 1st of the month, for customers with a permission on record. It never sends anything." },
   { key: "send_on", label: "Sending", help: "Lets the account owner send an approved ask one-to-one from their inbox. Off means nothing is sent." },
+  { key: "won_rule_on", label: "Closed Won rule", help: "Only a customer with a Closed Won deal at least this many days old is asked. Off means any customer with a permission on record can be asked." },
   { key: "agent_on", label: "Agent wording", help: "Asks Studio for the wording of a draft (tags only, never a customer name). Off means the standard wording is used." },
 ] as const;
 
@@ -52,6 +55,7 @@ export function ReviewAskSettings() {
   const [links, setLinks] = useState<Record<string, string>>({});
   const [showWording, setShowWording] = useState(false);
   const [confirmSend, setConfirmSend] = useState(false);
+  const [days, setDays] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: (change: Change) => apiFetch<ReviewAskSettingsView>(SETTINGS_URL, { method: "PUT", body: JSON.stringify(change), headers: { "Content-Type": "application/json" } }),
     onSuccess: (data) => {
@@ -82,6 +86,17 @@ export function ReviewAskSettings() {
             <span>
               <span className="font-medium">{row.label}</span>
               <span className="block text-fg-muted">{row.help}</span>
+              {row.key === "won_rule_on" && data.won_rule_on ? (
+                <span className="mt-1 flex items-center gap-2 text-fg-muted">
+                  Days since won
+                  <Input aria-label="Days since the deal was won" className="w-20" type="number" min={1} max={730} value={days ?? String(data.won_days)} disabled={!admin} onChange={(event) => setDays(event.target.value)} />
+                  {admin ? (
+                    <Button size="sm" variant="secondary" disabled={save.isPending || days === null || Number(days) === data.won_days || !(Number(days) >= 1 && Number(days) <= 730)} onClick={() => save.mutate({ won_days: Number(days) }, { onSuccess: () => setDays(null) })}>
+                      Save days
+                    </Button>
+                  ) : null}
+                </span>
+              ) : null}
               {row.key === "agent_on" && data.agent_on && !data.slot_ready ? <span className="block text-fg-muted">Studio's slot is not ready yet, so the standard wording is still used.</span> : null}
             </span>
             <Switch label={row.label} checked={data[row.key]} disabled={!admin || save.isPending} onChange={(next) => toggle(row.key, next)} />
