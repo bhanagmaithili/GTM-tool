@@ -24,11 +24,16 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AnswerCounts,
   AnsweredBody,
   CardSummary,
   CommunityCard,
   CommunityCardChange,
   CommunityCardCreate,
+  CommunityWatchChange,
+  CommunityWatchCreate,
+  CommunityWatchList,
+  GetAnswerCountsParams,
   GetCommunitySummaryParams,
   HTTPValidationError,
   ListCommunityCardsParams,
@@ -546,6 +551,429 @@ export const useSkipCommunityCard = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSkipCommunityCardMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The community watch list, active ones first.
+ * @summary List Watch
+ */
+export const getListWatchUrl = () => {
+
+
+  
+
+  return `/api/v2/community-watch`
+}
+
+export const listWatch = async ( options?: RequestInit): Promise<CommunityWatchList> => {
+  
+  return apiFetch<CommunityWatchList>(getListWatchUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListWatchQueryKey = () => {
+    return [
+    `/api/v2/community-watch`
+    ] as const;
+    }
+
+    
+export const getListWatchQueryOptions = <TData = Awaited<ReturnType<typeof listWatch>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWatchQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWatch>>> = ({ signal }) => listWatch({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWatch>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWatchQueryResult = NonNullable<Awaited<ReturnType<typeof listWatch>>>
+export type ListWatchQueryError = unknown
+
+
+export function useListWatch<TData = Awaited<ReturnType<typeof listWatch>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWatch>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWatch>>,
+          TError,
+          Awaited<ReturnType<typeof listWatch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListWatch<TData = Awaited<ReturnType<typeof listWatch>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWatch>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWatch>>,
+          TError,
+          Awaited<ReturnType<typeof listWatch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListWatch<TData = Awaited<ReturnType<typeof listWatch>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Watch
+ */
+
+export function useListWatch<TData = Awaited<ReturnType<typeof listWatch>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListWatchQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Add Watch
+ */
+export const getAddWatchUrl = () => {
+
+
+  
+
+  return `/api/v2/community-watch`
+}
+
+export const addWatch = async (communityWatchCreate: CommunityWatchCreate, options?: RequestInit): Promise<CommunityWatchList> => {
+  
+  return apiFetch<CommunityWatchList>(getAddWatchUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      communityWatchCreate,)
+  }
+);}
+
+
+
+
+export const getAddWatchMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addWatch>>, TError,{data: CommunityWatchCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addWatch>>, TError,{data: CommunityWatchCreate}, TContext> => {
+
+const mutationKey = ['addWatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addWatch>>, {data: CommunityWatchCreate}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addWatch(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddWatchMutationResult = NonNullable<Awaited<ReturnType<typeof addWatch>>>
+    export type AddWatchMutationBody = CommunityWatchCreate
+    export type AddWatchMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Watch
+ */
+export const useAddWatch = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addWatch>>, TError,{data: CommunityWatchCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addWatch>>,
+        TError,
+        {data: CommunityWatchCreate},
+        TContext
+      > => {
+
+      const mutationOptions = getAddWatchMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Answered community cards per week, with how many were verified live by the check. This week first.
+ * @summary Get Answer Counts
+ */
+export const getGetAnswerCountsUrl = (params?: GetAnswerCountsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/community-watch/answer-counts?${stringifiedParams}` : `/api/v2/community-watch/answer-counts`
+}
+
+export const getAnswerCounts = async (params?: GetAnswerCountsParams, options?: RequestInit): Promise<AnswerCounts> => {
+  
+  return apiFetch<AnswerCounts>(getGetAnswerCountsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAnswerCountsQueryKey = (params?: GetAnswerCountsParams,) => {
+    return [
+    `/api/v2/community-watch/answer-counts`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAnswerCountsQueryOptions = <TData = Awaited<ReturnType<typeof getAnswerCounts>>, TError = HTTPValidationError>(params?: GetAnswerCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnswerCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnswerCountsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnswerCounts>>> = ({ signal }) => getAnswerCounts(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnswerCounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnswerCountsQueryResult = NonNullable<Awaited<ReturnType<typeof getAnswerCounts>>>
+export type GetAnswerCountsQueryError = HTTPValidationError
+
+
+export function useGetAnswerCounts<TData = Awaited<ReturnType<typeof getAnswerCounts>>, TError = HTTPValidationError>(
+ params: undefined |  GetAnswerCountsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnswerCounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnswerCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getAnswerCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnswerCounts<TData = Awaited<ReturnType<typeof getAnswerCounts>>, TError = HTTPValidationError>(
+ params?: GetAnswerCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnswerCounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnswerCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getAnswerCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnswerCounts<TData = Awaited<ReturnType<typeof getAnswerCounts>>, TError = HTTPValidationError>(
+ params?: GetAnswerCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnswerCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Answer Counts
+ */
+
+export function useGetAnswerCounts<TData = Awaited<ReturnType<typeof getAnswerCounts>>, TError = HTTPValidationError>(
+ params?: GetAnswerCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnswerCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnswerCountsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Take a community off the list. Cards already made from it stay.
+ * @summary Remove Watch
+ */
+export const getRemoveWatchUrl = (watchId: string,) => {
+
+
+  
+
+  return `/api/v2/community-watch/${watchId}`
+}
+
+export const removeWatch = async (watchId: string, options?: RequestInit): Promise<CommunityWatchList> => {
+  
+  return apiFetch<CommunityWatchList>(getRemoveWatchUrl(watchId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getRemoveWatchMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeWatch>>, TError,{watchId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeWatch>>, TError,{watchId: string}, TContext> => {
+
+const mutationKey = ['removeWatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeWatch>>, {watchId: string}> = (props) => {
+          const {watchId} = props ?? {};
+
+          return  removeWatch(watchId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveWatchMutationResult = NonNullable<Awaited<ReturnType<typeof removeWatch>>>
+    
+    export type RemoveWatchMutationError = HTTPValidationError
+
+    /**
+ * @summary Remove Watch
+ */
+export const useRemoveWatch = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeWatch>>, TError,{watchId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeWatch>>,
+        TError,
+        {watchId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRemoveWatchMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Change Watch
+ */
+export const getChangeWatchUrl = (watchId: string,) => {
+
+
+  
+
+  return `/api/v2/community-watch/${watchId}`
+}
+
+export const changeWatch = async (watchId: string,
+    communityWatchChange: CommunityWatchChange, options?: RequestInit): Promise<CommunityWatchList> => {
+  
+  return apiFetch<CommunityWatchList>(getChangeWatchUrl(watchId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      communityWatchChange,)
+  }
+);}
+
+
+
+
+export const getChangeWatchMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeWatch>>, TError,{watchId: string;data: CommunityWatchChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeWatch>>, TError,{watchId: string;data: CommunityWatchChange}, TContext> => {
+
+const mutationKey = ['changeWatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeWatch>>, {watchId: string;data: CommunityWatchChange}> = (props) => {
+          const {watchId,data} = props ?? {};
+
+          return  changeWatch(watchId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeWatchMutationResult = NonNullable<Awaited<ReturnType<typeof changeWatch>>>
+    export type ChangeWatchMutationBody = CommunityWatchChange
+    export type ChangeWatchMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Watch
+ */
+export const useChangeWatch = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeWatch>>, TError,{watchId: string;data: CommunityWatchChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeWatch>>,
+        TError,
+        {watchId: string;data: CommunityWatchChange},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeWatchMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

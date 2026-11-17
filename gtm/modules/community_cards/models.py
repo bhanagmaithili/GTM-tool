@@ -36,6 +36,12 @@ class CommunityCardRecord(Base):
     answered_by_id: Mapped[uuid.UUID | None] = _user()
     skip_reason: Mapped[str | None] = mapped_column(Text)
     task_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # (a tasks.id: the foreign key is in the migration; tasks are not in this metadata) the owner's Marketing task for it
+    # W1: the check that the answer link is live. not_checked (default; never shown as verified), waiting, verified, unverified. Only the Studio answer check sets verified.
+    verify_status: Mapped[str] = mapped_column(String(12), server_default="not_checked", default="not_checked")
+    verify_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the audit run now checking it (mp_audit_run.id)
+    verify_note: Mapped[str | None] = mapped_column(Text)  # why it was not checked, or what the check said
+    verify_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    watch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the watch list entry the thread came from (community_watch.id)
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

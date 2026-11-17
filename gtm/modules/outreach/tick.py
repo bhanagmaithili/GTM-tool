@@ -11,6 +11,7 @@ from gtm.modules.linkedin_send import loop as linkedin_loop
 from gtm.modules.linkedin_send import queue as linkedin_queue
 from gtm.modules.linkedin_send import seen as linkedin_seen
 from gtm.modules.linkedin_send import verify as linkedin_verify
+from gtm.modules.marketing_plan import review_reminder
 from gtm.modules.rep_tags import sweep as rep_tags_sweep
 from gtm.modules.outreach import campaign, drafter, overdue_reminder, partner_starts, pieces, rep_learning, reply_tone, scheduled_held, signals
 
@@ -29,6 +30,7 @@ async def run(session: AsyncSession, now: datetime, *, allowed: bool) -> dict[st
     # Last, and each handles its own errors, so nothing above can be held up by it.
     reminded = await overdue_reminder.sweep(session, now)
     partner_started = await partner_starts.sweep(session, now)
+    await review_reminder.sweep(session, now)  # A6-3: the monthly review-site numbers task (one per month, its own row only)
     expectations = await linkedin_loop.sweep(session, now)
     not_accepted_ended = await not_accepted.expire_waiting(session, now)
     intake_archived = await intake_archive.archive_old(session, now)

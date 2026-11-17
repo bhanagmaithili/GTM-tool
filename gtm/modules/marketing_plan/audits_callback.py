@@ -11,6 +11,8 @@ from typing import Any
 from fastapi import APIRouter, Body, Header, HTTPException, status
 from sqlalchemy import select
 
+from gtm.modules.marketing_abm import proposals
+from gtm.modules.directories import check as listing_check
 from gtm.modules.marketing_plan import findings
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
 from gtm.modules.sourcing import connection
@@ -56,12 +58,25 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
     else:
         try:
             async with session.begin_nested():
-                await findings.apply(session, audit, run, out, complete=True)
+                if audit.key == proposals.KEY:  # Propose Tier 1 changes: suggestions for John to decide, not findings
+                    run.new_found, run.found = (await proposals.take_in(session, run.id, out))[0], len(out.get("proposals") or out.get("findings") or [])
+                elif audit.key == listing_check.KEY:  # the weekly directory check: it marks listings Posted, it does not file findings
+                    await listing_check.take_in(session, audit, run, out)
+                else:
+                    await findings.apply(session, audit, run, out, complete=out.get("complete") is True, checked={r for r in (findings.norm_ref(x) for x in (out.get("checked") or [])) if r})  # nothing is closed unless the agent says it checked everything (or names what it checked)
         except Exception as problem:  # noqa: BLE001  the answer must never be lost to a bug in taking it in
             logger.exception("Audit result for run %s could not be taken in", run.id)
             run.status, run.ended_at, run.error, run.output = "failed", now, f"The CRM could not take the answer in ({type(problem).__name__}). It is kept on the run.", body
         else:
             run.status, run.ended_at, run.error, run.output = "succeeded", now, None, out
             run.summary = str(out.get("summary") or "")[:1000] or None
+    if run.status == "failed" and audit is not None and audit.key == "answer_check":
+        from gtm.modules.community_watch import answer_check
+
+        await answer_check.release(session, run.id, run.error)  # its cards go back to Not checked, to be tried again
     await session.commit()
+    if audit is not None and audit.key == "answer_check":
+        from gtm.modules.community_watch import answer_check
+
+        await answer_check.follow_up(session, audit)  # cards marked while this run was in flight
     return {"ok": True}

@@ -31,6 +31,9 @@ import type {
   HTTPValidationError,
   HuntList,
   LogLine,
+  ProposalDecision,
+  ProposalList,
+  ProposalRow,
   SetupResult,
   TierChange
 } from '.././model';
@@ -460,6 +463,251 @@ export function useGetHuntList<TData = Awaited<ReturnType<typeof getHuntList>>, 
 
 
 /**
+ * What Propose Tier 1 changes suggested and nobody has decided yet.
+ * @summary Get Proposals
+ */
+export const getGetProposalsUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/abm/proposals`
+}
+
+export const getProposals = async ( options?: RequestInit): Promise<ProposalList> => {
+  
+  return apiFetch<ProposalList>(getGetProposalsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProposalsQueryKey = () => {
+    return [
+    `/api/v2/marketing/abm/proposals`
+    ] as const;
+    }
+
+    
+export const getGetProposalsQueryOptions = <TData = Awaited<ReturnType<typeof getProposals>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProposals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProposalsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProposals>>> = ({ signal }) => getProposals({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProposals>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProposalsQueryResult = NonNullable<Awaited<ReturnType<typeof getProposals>>>
+export type GetProposalsQueryError = unknown
+
+
+export function useGetProposals<TData = Awaited<ReturnType<typeof getProposals>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProposals>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProposals>>,
+          TError,
+          Awaited<ReturnType<typeof getProposals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProposals<TData = Awaited<ReturnType<typeof getProposals>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProposals>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProposals>>,
+          TError,
+          Awaited<ReturnType<typeof getProposals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProposals<TData = Awaited<ReturnType<typeof getProposals>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProposals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Proposals
+ */
+
+export function useGetProposals<TData = Awaited<ReturnType<typeof getProposals>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProposals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProposalsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Ask Studio for keep, replace and add suggestions. Changes no tier; the suggestions wait for a decision.
+ * @summary Run Proposals
+ */
+export const getRunProposalsUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/abm/proposals/run`
+}
+
+export const runProposals = async ( options?: RequestInit): Promise<ProposalList> => {
+  
+  return apiFetch<ProposalList>(getRunProposalsUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRunProposalsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runProposals>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runProposals>>, TError,void, TContext> => {
+
+const mutationKey = ['runProposals'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runProposals>>, void> = () => {
+          
+
+          return  runProposals(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunProposalsMutationResult = NonNullable<Awaited<ReturnType<typeof runProposals>>>
+    
+    export type RunProposalsMutationError = unknown
+
+    /**
+ * @summary Run Proposals
+ */
+export const useRunProposals = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runProposals>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runProposals>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getRunProposalsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Approve (this sets the tier, with the reason in the tier log) or decline one suggestion.
+ * @summary Decide Proposal
+ */
+export const getDecideProposalUrl = (rowId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/abm/proposals/${rowId}/decision`
+}
+
+export const decideProposal = async (rowId: string,
+    proposalDecision: ProposalDecision, options?: RequestInit): Promise<ProposalRow> => {
+  
+  return apiFetch<ProposalRow>(getDecideProposalUrl(rowId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      proposalDecision,)
+  }
+);}
+
+
+
+
+export const getDecideProposalMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideProposal>>, TError,{rowId: string;data: ProposalDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideProposal>>, TError,{rowId: string;data: ProposalDecision}, TContext> => {
+
+const mutationKey = ['decideProposal'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideProposal>>, {rowId: string;data: ProposalDecision}> = (props) => {
+          const {rowId,data} = props ?? {};
+
+          return  decideProposal(rowId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideProposalMutationResult = NonNullable<Awaited<ReturnType<typeof decideProposal>>>
+    export type DecideProposalMutationBody = ProposalDecision
+    export type DecideProposalMutationError = HTTPValidationError
+
+    /**
+ * @summary Decide Proposal
+ */
+export const useDecideProposal = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideProposal>>, TError,{rowId: string;data: ProposalDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideProposal>>,
+        TError,
+        {rowId: string;data: ProposalDecision},
+        TContext
+      > => {
+
+      const mutationOptions = getDecideProposalMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Approve Account
  */
 export const getApproveAccountUrl = (accountId: string,) => {

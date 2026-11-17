@@ -35,11 +35,15 @@ export interface PlanChannelRow {
   counts: PlanCounts;
   /** running, planned or parked: the filter group. */
   group: string;
+  /** Of those, the high-severity ones. */
+  high_findings?: number;
   id: string;
   measured_by: PlanChannelRowMeasuredBy;
   motion_key: string;
   motion_name: string;
   name: string;
+  /** Open audit findings filed under this channel. */
+  open_findings?: number;
   owner: PlanChannelRowOwner;
   owner_note: PlanChannelRowOwnerNote;
   owner_role?: PlanChannelRowOwnerRole;

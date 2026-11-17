@@ -7,12 +7,13 @@ One a later successful run no longer shows is marked Fixed and flagged, and its 
 from __future__ import annotations
 
 import hashlib
+from urllib.parse import urlsplit
 import re
 import uuid
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.marketing_plan import audits_scout
@@ -39,6 +40,20 @@ def _hash(detail: str | None) -> str:
     return hashlib.sha1((detail or "").strip().encode()).hexdigest()
 
 
+def norm_ref(value: Any) -> str | None:
+    """A page address or asset id in one form, so 'https://Beacon.li/a/?utm=x', 'http://www.beacon.li/a' and 'beacon.li/a' are the same page. Anything that is not an address is kept as given."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    probe = text if "://" in text else ("https://" + text if "." in text.split("/")[0] and " " not in text else None)
+    if probe is None:
+        return text[:2000]
+    parts = urlsplit(probe)
+    host = parts.netloc.lower().removeprefix("www.")
+    path = parts.path.rstrip("/") or ""
+    return f"{host}{path}"[:2000]
+
+
 def read(raw: Any) -> list[dict[str, Any]]:
     """The findings in what Studio sent: a list of {title, detail, channel, severity, fingerprint}. Rows with no title are skipped."""
     rows = raw.get("findings") if isinstance(raw, dict) else raw if isinstance(raw, list) else []
@@ -48,24 +63,39 @@ def read(raw: Any) -> list[dict[str, Any]]:
             continue
         severity = str(row.get("severity") or "medium").lower()
         out.append({"title": str(row["title"]).strip()[:300], "detail": (str(row["detail"]).strip() if row.get("detail") else None), "channel": (str(row["channel"]).strip()[:200] or None) if row.get("channel") else None,
-                    "severity": severity if severity in SEVERITIES else "medium", "fingerprint": row.get("fingerprint"), "raw": row})  # fmt: skip
+                    "severity": severity if severity in SEVERITIES else "medium", "fingerprint": row.get("fingerprint"), "raw": row,
+                    "asset_ref": norm_ref(row.get("asset_ref") or row.get("asset") or row.get("url")), "screenshot_url": (str(row.get("screenshot_url") or "").strip()[:2000] or None)})  # fmt: skip
     return out
 
 
 async def _owner(session: AsyncSession, motion: MotionRecord | None, channel: str | None, fallback: uuid.UUID | None, named: uuid.UUID | None = None) -> uuid.UUID | None:
-    if named is not None and await _active(session, named):
-        return named
+    """The first person who works in Marketing (a task for anyone else would not show in their My day): the named owner, the channel's owner, the motion's leads, the person who ran it,
+    and last the marketing head or an admin, so a finding is never left with nobody."""
+    candidates: list[uuid.UUID | None] = [named]
     if motion is not None and channel:
-        owner = await session.scalar(select(ChannelRecord.owner_user_id).where(ChannelRecord.motion_id == motion.id, ChannelRecord.name == channel))
-        if owner:
-            return owner
+        candidates.append(await session.scalar(select(ChannelRecord.owner_user_id).where(ChannelRecord.motion_id == motion.id, ChannelRecord.name == channel)))
     if motion is not None:
         for raw in motion.lead_user_ids or []:
             try:
-                return uuid.UUID(str(raw))
+                candidates.append(uuid.UUID(str(raw)))
             except ValueError:
                 continue
-    return fallback
+    candidates.append(fallback)
+    for candidate in candidates:
+        if candidate is not None and await _active(session, candidate):
+            return candidate
+    return await _fallback_owner(session)
+
+
+async def _fallback_owner(session: AsyncSession) -> uuid.UUID | None:
+    """Nobody named or running it: the first active marketing head, else the first active admin who works in Marketing."""
+    from gtm.platform.identity import UserRecord
+
+    for role in ("marketing_head", "admin", "ceo"):
+        for user_id in await session.scalars(select(UserRecord.id).where(UserRecord.role == role, UserRecord.is_active.is_(True)).order_by(UserRecord.name).limit(5)):
+            if await _active(session, user_id):
+                return user_id
+    return None
 
 
 async def owner_for(session: AsyncSession, audit: AuditRecord, channel: str | None, by: uuid.UUID | None) -> uuid.UUID | None:
@@ -98,14 +128,17 @@ async def _task_is_open(session: AsyncSession, task_id: uuid.UUID | None) -> boo
     return (await session.scalar(select(tasks.c.status).where(tasks.c.id == task_id))) == "open"
 
 
-async def _task(session: AsyncSession, audit: AuditRecord, finding: FindingRecord, by: uuid.UUID | None) -> uuid.UUID | None:
+async def _task(session: AsyncSession, audit: AuditRecord, finding: FindingRecord, by: uuid.UUID | None, about: str | None = None) -> uuid.UUID | None:
     """The Marketing task for a finding, under the audit's motion. None while tasks cannot carry a program (the finding is kept either way)."""
     if not await items_mod.writable(session) or audit.motion_id is None:
         return None
     from gtm.modules.tasks.repo import tasks
 
     motion = await session.get(MotionRecord, audit.motion_id)
-    owner = await _owner(session, motion, finding.channel or audit.channel, by, audit.owner_user_id)
+    named = audit.owner_user_id
+    if about:  # a finding about another audit (did not run on schedule) goes to that audit's named owner
+        named = await session.scalar(select(AuditRecord.owner_user_id).where(AuditRecord.key == about)) or named
+    owner = await _owner(session, motion, finding.channel or audit.channel, by, named)
     if owner is None:
         return None
     channel = finding.channel or audit.channel
@@ -119,8 +152,14 @@ async def _task(session: AsyncSession, audit: AuditRecord, finding: FindingRecor
     return task_id
 
 
-async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, raw: Any, *, complete: bool) -> None:
-    """Take a run's findings in. ``complete`` is true when the run finished cleanly, so findings it did not show can be marked Fixed."""
+async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, raw: Any, *, complete: bool, checked: set[str] | None = None) -> None:
+    """Take a run's findings in. ``complete`` is true only when the run says it looked at everything it was sent (a CRM report that was not capped, or an agent answering ``complete: true``):
+    then findings it did not show are marked Fixed. Otherwise only findings about a page or asset the run names in ``checked`` can be closed; an empty or partial answer closes nothing."""
+    if audit.key == "answer_check":  # W1: the result marks community cards Verified / Not verified; it makes no findings or tasks
+        from gtm.modules.community_watch import answer_check
+
+        await answer_check.take_in(session, run, raw)
+        return
     now = utc_now_naive()
     rows = read(raw)
     existing = {f.fingerprint: f for f in await session.scalars(select(FindingRecord).where(FindingRecord.audit_id == audit.id))}
@@ -134,26 +173,30 @@ async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, 
         found = existing.get(fp)
         reopen = found is not None and (found.status == "fixed" or (found.status == "dismissed" and found.detail_hash != _hash(row["detail"])))
         if found is None:
-            found = FindingRecord(audit_id=audit.id, run_id=run.id, fingerprint=fp, title=row["title"], detail=row["detail"], channel=row["channel"], severity=row["severity"], first_seen_at=now)
+            found = FindingRecord(audit_id=audit.id, run_id=run.id, fingerprint=fp, title=row["title"], detail=row["detail"], channel=row["channel"], severity=row["severity"], first_seen_at=now,
+                                  asset_ref=row["asset_ref"], screenshot_url=row["screenshot_url"])  # fmt: skip
             session.add(found)
             await session.flush()
             new += 1
         elif reopen:
             found.status, found.closed_at, found.closed_by_id, found.flagged = "open", None, None, False
             found.title, found.detail, found.channel, found.severity = row["title"], row["detail"], row["channel"], row["severity"]
+            found.asset_ref, found.screenshot_url = row["asset_ref"], row["screenshot_url"]
             new += 1
         elif found.status == "open":
             found.detail, found.severity = row["detail"] or found.detail, row["severity"]
+            found.asset_ref, found.screenshot_url = row["asset_ref"] or found.asset_ref, row["screenshot_url"] or found.screenshot_url
         found.last_run_id, found.last_seen_at = run.id, now
         if audit.key == audits_scout.KEY:  # the scout's finding is a thread to answer: a community card with the answerer's task, not a generic audit task
             if found.status == "open" and found.task_id is None:
                 found.task_id = await audits_scout.card_for(session, audit, row["raw"], run.started_by_id)
         elif found.status == "open" and (found.task_id is None or (reopen and not await _task_is_open(session, found.task_id))):  # one task per finding; a person closing it does not make a new one each run
-            found.task_id = await _task(session, audit, found, run.started_by_id)
+            found.task_id = await _task(session, audit, found, run.started_by_id, str(row["raw"].get("owner_audit") or "") or None)
     fixed = 0
-    if complete:
+    if complete or checked:
         for fp, found in existing.items():
-            if fp not in seen and found.status == "open":
+            looked = complete or (checked is not None and found.asset_ref is not None and found.asset_ref in checked)
+            if looked and fp not in seen and found.status == "open":
                 found.status, found.flagged, found.closed_at = "fixed", True, now
                 if audit.key != audits_scout.KEY:  # a card's task is closed by answering or skipping the card, not by the thread leaving the scout's results
                     await close_task(session, found)
@@ -165,3 +208,49 @@ async def dismiss(session: AsyncSession, finding: FindingRecord, by: uuid.UUID) 
     if finding.status == "dismissed":
         return
     finding.status, finding.closed_at, finding.closed_by_id, finding.detail_hash = "dismissed", utc_now_naive(), by, _hash(finding.detail)
+
+
+BLOCKING_AUDITS = ("claims", "claims_site", "website_sanity")
+
+
+async def open_blocking_findings(session: AsyncSession, *, urls: tuple[str, ...] | list[str] = (), asset_ids: tuple[str, ...] | list[str] = ()) -> list[FindingRecord]:
+    """Open high-severity findings of the claims and website-sanity audits about these pages or assets (addresses compared in one normal form).
+
+    An empty list does NOT mean Assured: use ``gate`` for that, which also knows whether anything was checked.
+    """
+    refs = {r for r in (norm_ref(x) for x in (*urls, *asset_ids)) if r}
+    if not refs:
+        return []
+    keys = list(await session.scalars(select(AuditRecord.id).where(AuditRecord.key.in_(BLOCKING_AUDITS))))
+    if not keys:
+        return []
+    return list(await session.scalars(select(FindingRecord).where(FindingRecord.audit_id.in_(keys), FindingRecord.status == "open", FindingRecord.severity == "high", FindingRecord.asset_ref.in_(refs)).order_by(FindingRecord.first_seen_at)))
+
+
+CHECK_WITHIN = {"website_sanity": timedelta(days=8), "claims": timedelta(days=35), "claims_site": timedelta(days=35)}
+
+
+async def gate(session: AsyncSession, *, urls: tuple[str, ...] | list[str] = (), asset_ids: tuple[str, ...] | list[str] = ()) -> dict[str, Any]:
+    """Gate G10 'Assured', three ways: ``blocked`` (a serious finding is open about the page), ``assured`` (checked recently, nothing serious open) or ``unchecked``
+    (nothing to look at, a serious finding that names no page, or the checks have not run lately). Only ``assured`` may show 'Staged - ready to go live'."""
+    from gtm.modules.marketing_plan.audit_models import AuditRunRecord
+
+    if not [r for r in (norm_ref(x) for x in (*urls, *asset_ids)) if r]:
+        return {"status": "unchecked", "reason": "Nothing was given to check.", "findings": []}
+    blocking = await open_blocking_findings(session, urls=urls, asset_ids=asset_ids)
+    if blocking:
+        return {"status": "blocked", "reason": f"{len(blocking)} serious finding(s) open.", "findings": blocking}
+    ids = {a.key: a.id for a in await session.scalars(select(AuditRecord).where(AuditRecord.key.in_(BLOCKING_AUDITS)))}
+    nameless = await session.scalar(select(func.count()).select_from(FindingRecord).where(FindingRecord.audit_id.in_(list(ids.values())), FindingRecord.status == "open", FindingRecord.severity == "high", FindingRecord.asset_ref.is_(None))) if ids else 0
+    if nameless:
+        return {"status": "unchecked", "reason": "A serious finding does not say which page it is about.", "findings": []}
+    now = utc_now_naive()
+    for key, within in CHECK_WITHIN.items():
+        if key not in ids:
+            continue
+        ran = await session.scalar(select(AuditRunRecord.id).where(AuditRunRecord.audit_id == ids[key], AuditRunRecord.status == "succeeded", AuditRunRecord.started_at >= now - within).limit(1))
+        if not ran:
+            return {"status": "unchecked", "reason": f"The {key.replace('_', ' ')} audit has not run lately.", "findings": []}
+    if not ids:
+        return {"status": "unchecked", "reason": "The claims and website checks are not set up.", "findings": []}
+    return {"status": "assured", "reason": "Checked recently, nothing serious open.", "findings": []}

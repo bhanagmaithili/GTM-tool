@@ -42,7 +42,7 @@ describe("who sees the Control panel", () => {
 
 describe("Overview", () => {
   it("lists every channel and filters them by state group with counts", async () => {
-    render(<MemoryRouter><OverviewTab data={data} periodText="this week" period="week" /></MemoryRouter>);
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><OverviewTab data={data} periodText="this week" period="week" /></MemoryRouter></QueryClientProvider>);
     expect(screen.getByRole("button", { name: "All (2)" })).toBeInTheDocument();
     expect(screen.getByText("Blog articles")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Parked or blocked (1)" }));
@@ -51,7 +51,7 @@ describe("Overview", () => {
   });
 
   it("says so when the plan has not been loaded yet", () => {
-    render(<MemoryRouter><OverviewTab data={{ ...data, plan_loaded: false, motions: [], channels: [] }} periodText="this week" period="week" /></MemoryRouter>);
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><OverviewTab data={{ ...data, plan_loaded: false, motions: [], channels: [] }} periodText="this week" period="week" /></MemoryRouter></QueryClientProvider>);
     expect(screen.getByText("The plan is not loaded yet")).toBeInTheDocument();
   });
 });

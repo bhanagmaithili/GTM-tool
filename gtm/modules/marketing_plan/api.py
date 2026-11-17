@@ -13,6 +13,7 @@ from gtm.modules.marketing_plan.sources_api import router as sources_router
 from gtm.modules.marketing_plan.experiments_api import router as experiments_router
 from gtm.modules.marketing_plan.metrics_api import router as metrics_router
 from gtm.modules.marketing_plan.import_api import router as import_router
+from gtm.modules.marketing_plan.review_numbers_api import router as review_numbers_router
 from gtm.modules.marketing_plan.schemas import PlanMotionPage, PlanOverview, PlanUnassigned, Period
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound
@@ -26,6 +27,7 @@ router.include_router(experiments_router)
 router.include_router(metrics_router)
 router.include_router(audits_router)
 router.include_router(import_router)
+router.include_router(review_numbers_router)
 
 
 @router.get("/overview", response_model=PlanOverview)

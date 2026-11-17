@@ -8,6 +8,7 @@ import type { ExperimentChangeChange } from './experimentChangeChange';
 import type { ExperimentChangeChannelId } from './experimentChangeChannelId';
 import type { ExperimentChangeDecision } from './experimentChangeDecision';
 import type { ExperimentChangeEndsOn } from './experimentChangeEndsOn';
+import type { ExperimentGroup } from './experimentGroup';
 import type { ExperimentChangeHypothesis } from './experimentChangeHypothesis';
 import type { ExperimentChangeMetric } from './experimentChangeMetric';
 import type { ExperimentChangeOwnerUserId } from './experimentChangeOwnerUserId';
@@ -29,4 +30,10 @@ export interface ExperimentChange {
   /** What came out. */
   result?: ExperimentChangeResult;
   starts_on?: ExperimentChangeStartsOn;
+  /** A short name shown where the hypothesis is; empty keeps the hypothesis text. */
+  name?: string | null;
+  /** Two comparison groups, A then B. */
+  groups?: ExperimentGroup[] | null;
+  /** A CRM-record reader id, e.g. leads_by_landing_page. */
+  crm_measure?: string | null;
 }

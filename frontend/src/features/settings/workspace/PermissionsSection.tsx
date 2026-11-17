@@ -12,6 +12,7 @@ import { ROLE_INFO } from "../team/roles";
 import { SettingsCard } from "../ui/SettingsCard";
 import { useDraft } from "../useDraft";
 import { MarketingAdminCard } from "./MarketingAdminCard";
+import { Tier1ApproveCard } from "./Tier1ApproveCard";
 import { PermissionRow } from "./PermissionRow";
 import { PersonalPermissions } from "./PersonalPermissions";
 
@@ -114,6 +115,7 @@ export function PermissionsSection({ canEdit }: SectionProps) {
         </div>
       </SettingsCard>
       <MarketingAdminCard view={view} editable={editable} />
+      <Tier1ApproveCard view={view} editable={editable} />
       <PersonalPermissions view={view} editable={editable} />
       <SettingsCard
         title="How the team works"

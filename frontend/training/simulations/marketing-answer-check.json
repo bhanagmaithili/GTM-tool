@@ -1,0 +1,37 @@
+{
+  "id": "marketing-answer-check",
+  "title": "See whether an answer is verified live",
+  "personas": [
+    "admin",
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W1"
+  ],
+  "release": "v5.76-watch",
+  "version": "v5.76-watch",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/community"
+  ],
+  "summary": "Mark a card answered and read what the check says about the link.",
+  "learned": [
+    "What Waiting for check means",
+    "What Not checked means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/community",
+      "text": "On Community, press Mark as answered and paste the link to your reply. The card then says Waiting for check until the answer check has opened the link. When it is back the card says Verified live, or Not verified with the reason.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "If the check is off, the card says Not checked (check is off). It never shows Verified without a check result. The weekly answered count also shows how many of those were verified.",
+      "action": "next"
+    }
+  ]
+}

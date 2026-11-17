@@ -54,17 +54,22 @@ async def _plan(session, owner):
     await session.commit()
 
 
-def _answer(run_id, findings, summary="done"):
-    return {"requestMetadata": {"metadata": {"crm_run_id": run_id}}, "agent_response": {"result": json.dumps({"findings": findings, "summary": summary})}}
+def _answer(run_id, findings, summary="done", complete=True):
+    return {"requestMetadata": {"metadata": {"crm_run_id": run_id}}, "agent_response": {"result": json.dumps({"findings": findings, "summary": summary, "complete": complete})}}
 
 
 async def test_load_list_switch_and_why_a_run_is_blocked(api, db_session):
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)
     listed = (await api.post(f"{BASE}/audits/load", headers=ceo)).json()
-    assert len(listed["audits"]) == 15 and listed["enabled"] is False
     new = {a["key"]: a for a in listed["audits"]}
+    mine = {"site", "capture", "recotap_signals", "list_reconcile", "newsletter", "social", "links", "ai_answers", "tier1_list", "community_scout", "claims", "reference_pool", "expansion_triggers", "search_gaps", "live_page", "ads", "event_fit_score",
+            "event_review", "event_readiness", "claims_site", "website_sanity", "assurance_schedule", "tier1_propose", "abm_coverage", "advocacy_ask_outcome"}  # this branch's own audits; other branches add theirs, so the total is not asserted
+    assert mine <= set(new) and listed["enabled"] is False
     assert all(new[k]["enabled"] is False and new[k]["slot"] for k in ("ai_answers", "tier1_list", "community_scout", "claims", "reference_pool", "expansion_triggers"))  # the new slots are registered OFF
+    assert new["claims"]["agent_id"] == "6ae9ae0e89eff3b0256cbd9b" and new["tier1_list"]["mode"] == "TIER_PLAN" and new["search_gaps"]["schedule_day"] == 1 and new["live_page"]["schedule"] == "after_posted"
+    assert new["event_readiness"]["kind"] == "crm_report" and new["event_readiness"]["can_run"] is False
+    assert (new["site"]["mode"], new["claims"]["mode"], new["claims_site"]["mode"], new["links"]["mode"]) == ("FULL", "CLAIMS", "CLAIMS_ONLY", "LINK_TAG") and new["claims"]["enabled"] is False  # modes go in every request; claims stays off
     assert new["site"]["slot"] == "marketing.audit.site" and new["site"]["schedule"] == "weekly" and new["site"]["schedule_day"] == 0
     assert (await api.post(f"{BASE}/audits/load", headers=ceo)).json()["audits"] == listed["audits"]  # again: nothing added or changed
     site = next(a for a in listed["audits"] if a["key"] == "site")
@@ -86,7 +91,7 @@ async def test_a_studio_run_comes_back_as_findings_and_tasks_once_each(api, db_s
     run = await api.post(f"{BASE}/audits/links/run", headers=ceo)
     assert run.status_code == 202 and run.json()["status"] == "running"
     call = studio.calls[0]
-    assert call["agent_id"] == "6ae9ae0e89eff3b0256cbd9b" and call["query"]["mode"] == "LINK TAG" and call["metadata"]["crm_run_id"] == run.json()["id"]
+    assert call["agent_id"] == "6ae9ae0e89eff3b0256cbd9b" and call["query"]["mode"] == "LINK_TAG" and call["metadata"]["crm_run_id"] == run.json()["id"]
     assert call["callback"].endswith("/api/v2/marketing/control/audits/callback")
     assert (await api.post(f"{BASE}/audits/links/run", headers=ceo)).status_code == 422  # already running
 
@@ -269,3 +274,156 @@ async def test_the_community_scout_makes_one_card_and_task_per_thread_and_leaves
     await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], []), headers=TOKEN)
     await db_session.commit()
     assert (await db_session.execute(text("SELECT status FROM tasks WHERE id = :t"), {"t": cards[0][2]})).scalar() == "open"
+
+
+async def test_the_reference_pool_check_is_exact_date_and_count_rules_in_the_crm(api, db_session):
+    from gtm.modules.advocacy.models import AdvocacyAskRecord, ClientPermissionRecord
+    from gtm.modules.marketing_plan import audits_advocacy
+
+    today = utc_now_naive().date()
+    good = await make_account(db_session, name="Good Co", domain="good.com")
+    nope = await make_account(db_session, name="Nope Co", domain="nope.com")
+    tired = await make_account(db_session, name="Tired Co", domain="tired.com")
+    old = await make_account(db_session, name="Old Co", domain="old.com")
+    db_session.add_all([
+        ClientPermissionRecord(account_id=good, kind="reference", status="granted", granted_on=today - timedelta(days=30)),
+        ClientPermissionRecord(account_id=tired, kind="reference", status="granted", granted_on=today - timedelta(days=30)),
+        ClientPermissionRecord(account_id=old, kind="reference", status="granted", granted_by_name="Ann", granted_on=today - timedelta(days=500)),
+        ClientPermissionRecord(account_id=nope, kind="reference", status="requested"),
+        *[AdvocacyAskRecord(account_id=tired, kind="reference", asked_on=today - timedelta(days=d)) for d in (1, 5, 9)],
+        AdvocacyAskRecord(account_id=nope, kind="reference", asked_on=today - timedelta(days=3)),
+    ])
+    await db_session.commit()
+    out = await audits_advocacy.reference_pool(db_session)
+    got = {(r["title"].split(":")[1].strip(), r["fingerprint"].split(":")[2]): r["severity"] for r in out["findings"]}
+    assert got[("Nope Co", "no_permission")] == "high"  # asked for, and no permission in force
+    assert ("Tired Co", "overused") in got and ("Old Co", "stale_contact") in got
+    assert not any(name == "Good Co" and issue != "missing_owner" for name, issue in got)  # a clean customer has only the owner rule to answer to
+
+
+async def test_the_expansion_sweep_leaves_out_customers_with_an_open_deal_or_a_play_in_hand_before_the_agent_is_called(api, db_session, studio):
+    from gtm.modules.expansion.models import ExpansionMilestoneRecord, ExpansionPlayRecord
+    from gtm.modules.marketing_plan import audits_advocacy
+    from tests.gtm.factories import make_deal
+
+    free = await make_account(db_session, name="Free Co", domain="free.com")
+    open_deal = await make_account(db_session, name="Busy Co", domain="busy.com")
+    played = await make_account(db_session, name="Played Co", domain="played.com")
+    miles = {}
+    for account in (free, open_deal, played):
+        await make_deal(db_session, account, name=f"Won {account}", stage="closed_won")
+        miles[account] = ExpansionMilestoneRecord(account_id=account, kind="go_live", title="Live")
+        db_session.add(miles[account])
+    await db_session.flush()
+    await make_deal(db_session, open_deal, name="Upsell", stage="demo_done")
+    db_session.add(ExpansionPlayRecord(account_id=played, milestone_id=miles[played].id, title="Play", status="proposed"))
+    await db_session.commit()
+    assert [c["name"] for c in await audits_advocacy.expansion_clients(db_session)] == ["Free Co"]
+
+
+async def test_a_high_finding_about_a_page_blocks_it_until_dismissed_and_the_assurance_report_and_late_check_say_what_ran(api, db_session, studio):
+    from gtm.modules.marketing_plan import audits_assurance, findings
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/website_sanity", json={"agent_id": "san1", "enabled": True}, headers=ceo)
+    run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
+    assert studio.calls[-1]["query"]["idempotency_key"] == run["id"]
+    rows = [{"url": "https://beacon.li/a", "check": "broken_link", "title": "Broken link on /a", "severity": "high", "excerpt": "404", "screenshot_url": "https://shots/1.png", "fingerprint": "a|broken_link"},
+            {"url": "https://beacon.li/b", "title": "Typo on /b", "severity": "low", "fingerprint": "b|typo"}]
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], rows), headers=TOKEN)
+    await db_session.commit()
+    blocking = await findings.open_blocking_findings(db_session, urls=["https://beacon.li/a", "https://beacon.li/b"])
+    assert [f.asset_ref for f in blocking] == ["beacon.li/a"] and blocking[0].screenshot_url == "https://shots/1.png"  # only the high one, about a page asked about
+    assert await findings.open_blocking_findings(db_session, urls=["https://beacon.li/other"]) == [] and await findings.open_blocking_findings(db_session) == []
+    variants = await findings.open_blocking_findings(db_session, urls=["http://www.Beacon.li/a/?utm_source=x#top"])
+    assert [f.id for f in variants] == [blocking[0].id]  # trailing slash, case, www, http, query and fragment make no difference
+    assert (await findings.gate(db_session, urls=["https://beacon.li/a/"]))["status"] == "blocked"
+    assert (await findings.gate(db_session))["status"] == "unchecked"  # nothing given is not 'assured'
+    assert (await findings.gate(db_session, urls=["https://beacon.li/other"]))["status"] == "unchecked"  # no claims run yet: unknown, not assured
+    await api.post(f"{BASE}/findings/{blocking[0].id}/dismiss", headers=ceo)
+    assert await findings.open_blocking_findings(db_session, urls=["https://beacon.li/a"]) == []  # dismissed: unblocked
+    assert (await findings.gate(db_session, urls=["https://beacon.li/a"]))["status"] == "unchecked"  # the claims audit has still never run lately
+    from gtm.modules.marketing_plan.audit_models import AuditRunRecord as _Run
+
+    for key in ("claims", "claims_site"):
+        await db_session.execute(text("INSERT INTO mp_audit_run (id, audit_id, status) SELECT gen_random_uuid(), id, 'succeeded' FROM mp_audit WHERE key = :k"), {"k": key})
+    await db_session.commit()
+    assert (await findings.gate(db_session, urls=["https://beacon.li/a"]))["status"] == "assured" and _Run
+    report = (await api.get(f"{BASE}/audits/assurance", headers=ceo)).json()
+    sanity = next(r for r in report["rows"] if r["key"] == "website_sanity")
+    assert sanity["new"] == 2 and sanity["open"] == 1 and sanity["low"] == 1 and sanity["runs_this_week"] == 1
+    _, ae = await _person(db_session, "ae")
+    assert (await api.get(f"{BASE}/audits/assurance", headers=ae)).status_code == 403
+    # a weekly audit with an agent but no run this period is late once the grace has passed
+    await api.patch(f"{BASE}/audits/ads", json={"agent_id": "ads1", "enabled": True, "schedule": "daily"}, headers=ceo)
+    ads = await db_session.scalar(text("SELECT id FROM mp_audit WHERE key = 'ads'"))
+    assert ads is not None
+    from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
+    from sqlalchemy import select
+
+    audit = await db_session.scalar(select(AuditRecord).where(AuditRecord.key == "ads"))
+    now = utc_now_naive()
+    assert await audits_assurance.missed(db_session, audit, now) is True  # no run in the day it is owed
+    db_session.add(AuditRunRecord(audit_id=audit.id, status="succeeded", started_at=now - timedelta(hours=1)))
+    await db_session.commit()
+    assert await audits_assurance.missed(db_session, audit, now) is False
+
+
+async def test_an_answer_that_does_not_say_it_checked_everything_closes_nothing(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], [{"title": "Tag missing", "url": "https://beacon.li/a"}]), headers=TOKEN)
+    await db_session.commit()
+    run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], [], complete=False), headers=TOKEN)  # an empty answer from an agent that could not load pages
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT status FROM mp_finding"))).scalar() == "open"
+    assert (await db_session.execute(text("SELECT status FROM tasks WHERE source = 'audit_finding'"))).scalar() == "open"
+    run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+    body = _answer(run["id"], [], complete=False)
+    body["agent_response"]["result"] = json.dumps({"findings": [], "summary": "ok", "checked": ["https://Beacon.li/a/"]})  # names the page it did check
+    await api.post(f"{BASE}/audits/callback", json=body, headers=TOKEN)
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT status FROM mp_finding"))).scalar() == "fixed"
+
+
+async def test_a_late_audit_is_not_late_while_audits_are_off_and_one_broken_audit_does_not_stop_the_others_or_retry_every_hour(api, db_session, studio, monkeypatch):
+    from sqlalchemy import select
+
+    from gtm.modules.marketing_plan import audits_assurance, audits_reports, audits_schedule
+    from gtm.modules.marketing_plan.audit_models import AuditRecord
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.patch(f"{BASE}/audits/links", json={"agent_id": "abc", "schedule": "daily"}, headers=ceo)
+    await api.patch(f"{BASE}/audits/abm_coverage", json={"schedule": "daily"}, headers=ceo)
+    links = await db_session.scalar(select(AuditRecord).where(AuditRecord.key == "links"))
+    assert await audits_assurance.missed(db_session, links) is False  # the audit switch is off: nothing could run
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+
+    async def boom(session, audit):
+        raise RuntimeError("odd data")
+
+    monkeypatch.setattr(audits_reports, "compute", boom)
+    started = await audits_schedule.run_due(db_session)
+    assert "links" in started  # the audit after the broken one still started
+    failed = (await db_session.execute(text("SELECT status, error FROM mp_audit_run r JOIN mp_audit a ON a.id = r.audit_id WHERE a.key = 'abm_coverage'"))).all()
+    assert len(failed) == 1 and failed[0][0] == "failed" and "RuntimeError" in failed[0][1]
+    again = await audits_schedule.run_due(db_session)
+    assert "abm_coverage" not in again and "links" not in again  # a failed run counts for the period: no retry every hour
+
+
+async def test_a_finding_with_nobody_named_goes_to_the_marketing_head_not_to_nobody(api, db_session):
+    from gtm.modules.marketing_plan import findings
+
+    owner, ceo = await _person(db_session, "ceo")
+    head, _ = await _person(db_session, "marketing_head")
+    await db_session.commit()
+    assert await findings._owner(db_session, None, None, None, None) == head

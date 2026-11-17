@@ -39,7 +39,7 @@ function show() {
 
 describe("Community", () => {
   beforeEach(() => {
-    api.list.mockReset().mockReturnValue([card(), card({ id: "c2", status: "answered", can_change: false, answer_url: "https://reddit.com/r/sales/abc/def", answered_at: "2026-11-11T10:00:00", question: "Best CPQ tool?" })]);
+    api.list.mockReset().mockReturnValue([card(), card({ id: "c2", status: "answered", can_change: false, answer_url: "https://reddit.com/r/sales/abc/def", answered_at: "2026-11-11T10:00:00", question: "Best CPQ tool?", check_status: "not_checked", check_label: "Not checked (check is off)" })]);
     api.summary.mockReset().mockReturnValue({ open: 1, answered_this_week: 3, weeks: [{ week_start: "2026-11-09", answered: 3 }, { week_start: "2026-11-02", answered: 2 }] });
     api.answered.mockReset().mockResolvedValue({});
     api.skip.mockReset().mockResolvedValue({});
@@ -52,6 +52,12 @@ describe("Community", () => {
     expect(screen.getByText("How do we shorten implementation timelines?")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Our answer/ })).toHaveAttribute("href", "https://reddit.com/r/sales/abc/def");
     expect(screen.getAllByRole("button", { name: "Mark as answered" })).toHaveLength(1); // only the card this person may change
+  });
+
+  it("says Not checked (check is off) on an answered card, never Verified", () => {
+    show();
+    expect(screen.getByTestId("answer-check")).toHaveTextContent("Not checked (check is off)");
+    expect(screen.queryByText("Verified live")).not.toBeInTheDocument();
   });
 
   it("will not mark a card answered without a web link, then sends the link", async () => {

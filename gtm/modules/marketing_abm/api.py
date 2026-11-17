@@ -6,8 +6,8 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Response
 
-from gtm.modules.marketing_abm import report, service
-from gtm.modules.marketing_abm.schemas import CoverageReport, Exclusion, HuntList, LogLine, SetupResult, TierChange
+from gtm.modules.marketing_abm import proposal_service, report, service
+from gtm.modules.marketing_abm.schemas import CoverageReport, Exclusion, HuntList, LogLine, ProposalDecision, ProposalList, ProposalRow, SetupResult, TierChange
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
@@ -40,6 +40,24 @@ async def get_coverage(session: DbSession, actor: CurrentActor, week: date | Non
 async def export_coverage(session: DbSession, actor: CurrentActor, week: date | None = None) -> Response:
     data = await report.coverage(session, week)
     return Response(content="\ufeff" + report.to_csv(data), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="tier-1-coverage-{data.week}.csv"'})
+
+
+@router.get("/proposals", response_model=ProposalList, dependencies=[Depends(reads_sales_view)])
+async def get_proposals(session: DbSession, actor: CurrentActor) -> ProposalList:
+    """What Propose Tier 1 changes suggested and nobody has decided yet."""
+    return await proposal_service.listing(session, actor)
+
+
+@router.post("/proposals/run", response_model=ProposalList, status_code=202)
+async def run_proposals(session: DbSession, actor: CurrentActor) -> ProposalList:
+    """Ask Studio for keep, replace and add suggestions. Changes no tier; the suggestions wait for a decision."""
+    return await proposal_service.run(session, actor)
+
+
+@router.post("/proposals/{row_id}/decision", response_model=ProposalRow)
+async def decide_proposal(row_id: uuid.UUID, body: ProposalDecision, session: DbSession, actor: CurrentActor) -> ProposalRow:
+    """Approve (this sets the tier, with the reason in the tier log) or decline one suggestion."""
+    return await proposal_service.decide(session, actor, row_id, body.approve)
 
 
 @router.put("/{account_id}/tier", response_model=SetupResult)

@@ -1,0 +1,37 @@
+{
+  "id": "marketing-audit-assurance",
+  "title": "Read the weekly audit assurance",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-10"
+  ],
+  "release": "v5.77-assurance",
+  "version": "v5.77-assurance",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control"
+  ],
+  "summary": "See which audits ran, what they found and whether things improved.",
+  "learned": [
+    "Where the assurance report is",
+    "What a late audit means",
+    "What blocks a staged piece"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/control",
+      "text": "On the Control panel overview, the Assurance card lists each audit that ran this week: when, new, open and fixed findings, open ones by severity, and the change since last week.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "An audit that did not run on time, or failed twice in a row, becomes an action item for its owner. A high-severity claims or website finding about a page blocks it from Staged - ready to go live until fixed or dismissed with a reason. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

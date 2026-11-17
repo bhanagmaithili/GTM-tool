@@ -1,0 +1,37 @@
+{
+  "id": "marketing-community-watch",
+  "title": "Set the communities the scout watches",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W1"
+  ],
+  "release": "v5.76-watch",
+  "version": "v5.76-watch",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/marketing"
+  ],
+  "summary": "Add a community, its topics and who answers there.",
+  "learned": [
+    "Where the watch list is",
+    "Who answers a thread",
+    "What a card is"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/marketing",
+      "text": "In Settings, open Marketing. The Community watch list holds each place the community scout reads: a name, what kind it is (subreddit, forum, Slack or LinkedIn group), its link, the topics to look for, and who answers there (a person, or a role such as the named answerer). Add or edit a row; switch Active off to stop watching it without losing it.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Each question the scout finds becomes one card on the Community page for that answerer. A thread that already has a card is never added twice. The scout stays off until you switch it on in the Control panel, and nothing is posted anywhere.",
+      "action": "next"
+    }
+  ]
+}

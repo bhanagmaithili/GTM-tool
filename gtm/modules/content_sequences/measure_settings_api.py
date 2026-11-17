@@ -11,7 +11,7 @@ from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
 
 router = APIRouter(tags=["content"])  # included by gtm.modules.content_sequences.api, before its /{sequence_id} routes
-LABELS = {"post": "Post", "founder_post": "Founder post", "newsletter": "Newsletter", "article": "Article", "page": "Page", "comparison_page": "Comparison page", "case_study": "Case study"}
+LABELS = {"post": "Post", "founder_post": "Founder post", "newsletter": "Newsletter", "article": "Article", "page": "Page", "comparison_page": "Comparison page", "case_study": "Case study", "listing": "Directory listing"}
 
 
 class MeasureDay(BaseModel):

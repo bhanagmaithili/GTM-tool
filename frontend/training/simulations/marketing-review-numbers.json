@@ -1,0 +1,31 @@
+{
+  "id": "marketing-review-numbers",
+  "title": "Enter the review-site numbers",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "A6-3"
+  ],
+  "release": "v5.50-mktrevnums",
+  "version": "v5.50-mktrevnums",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing-dashboard"
+  ],
+  "summary": "Type each month's Capterra, Gartner and G2 review numbers in one card.",
+  "learned": [
+    "Where to enter the monthly review count, rating and new reviews",
+    "That a synced number is never replaced by a typed one"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-dashboard",
+      "text": "On the Marketing page the new card Enter this month's numbers has a box for each review site (G2, Capterra, Gartner Peer Insights): review count, average rating and new reviews. Pick the month, type what the site shows and press Save numbers. A month already filled by a synced number stays locked; a number you typed can be changed and the change is logged with your name. On the 1st you also get a task reminding you. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

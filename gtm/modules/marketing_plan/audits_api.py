@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 
 from fastapi import APIRouter
 from sqlalchemy import func, select
 
-from gtm.modules.marketing_plan import audits_run, findings
+from gtm.modules.marketing_plan import audits_assurance, audits_run, findings
 from gtm.modules.marketing_plan.access import MarketingAdmin
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord, FindingRecord
 from gtm.modules.marketing_plan.audits_callback import router as callback_router
-from gtm.modules.marketing_plan.audits_schemas import AuditEdit, AuditList, AuditRow, AuditRunView, AuditSwitch, FindingRow, RunAllItem, RunAllResult
+from gtm.modules.marketing_plan.audits_schemas import AssuranceReport, AssuranceRow, AuditEdit, AuditList, AuditRow, AuditRunView, AuditSwitch, FindingRow, RunAllItem, RunAllResult
 from gtm.modules.marketing_plan.models import MotionRecord
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound
@@ -57,6 +58,17 @@ async def list_audits(session: DbSession, actor: MarketingAdmin) -> AuditList:
     result = await _list(session)
     await session.commit()
     return result
+
+
+@router.get("/audits/assurance", response_model=AssuranceReport)
+async def assurance(session: DbSession, actor: MarketingAdmin, week: date | None = None) -> AssuranceReport:
+    """The weekly assurance report: every audit that ran, when, findings new, still open and fixed, severity and the trend since last week."""
+    from gtm.platform.identity import UserRecord
+
+    data = await audits_assurance.report(session, week)
+    ids = {r["owner_id"] for r in data["rows"] if r["owner_id"]}
+    names = {u.id: u.name for u in await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))} if ids else {}
+    return AssuranceReport(week_start=data["week_start"], rows=[AssuranceRow(owner_name=names.get(r["owner_id"]), **{k: v for k, v in r.items() if k != "owner_id"}) for r in data["rows"]])  # type: ignore[arg-type]
 
 
 @router.post("/audits/load", response_model=AuditList)
@@ -136,7 +148,7 @@ async def run_audit(key: str, session: DbSession, actor: MarketingAdmin) -> Audi
 async def audit_findings(key: str, session: DbSession, actor: MarketingAdmin) -> list[FindingRow]:
     audit = await _audit(session, key)
     rows = (await session.scalars(select(FindingRecord).where(FindingRecord.audit_id == audit.id).order_by(FindingRecord.status.asc(), FindingRecord.last_seen_at.desc()))).all()
-    return [FindingRow(id=f.id, title=f.title, detail=f.detail, channel=f.channel, severity=f.severity, status=f.status, flagged=f.flagged, task_id=f.task_id,  # type: ignore[arg-type]
+    return [FindingRow(id=f.id, title=f.title, detail=f.detail, channel=f.channel, severity=f.severity, status=f.status, flagged=f.flagged, task_id=f.task_id, asset_ref=f.asset_ref, screenshot_url=f.screenshot_url,  # type: ignore[arg-type]
                        first_seen_at=f.first_seen_at, last_seen_at=f.last_seen_at) for f in rows]  # fmt: skip
 
 

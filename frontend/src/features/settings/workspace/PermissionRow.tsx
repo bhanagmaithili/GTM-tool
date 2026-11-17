@@ -3,7 +3,7 @@ import { Switch } from "@/shared/ui";
 import { ROLE_INFO } from "../team/roles";
 
 /** Rights kept for named people: not given by any role, not even to admins. The Control panel's "Run the marketing plan" is the one today. */
-export const BY_NAME_ONLY = ["marketing_admin"];
+export const BY_NAME_ONLY = ["marketing_admin", "tier1_approve"];
 const BY_NAME_TEXT = "The CEO has it by role. Everyone else, admins included, only by a personal grant by name (see Control panel access below).";
 
 /** One row of the role matrix: the permission, the Admin cell, and a switch per editable role. A right kept for named people shows no switches, because none of them can change it. */

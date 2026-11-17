@@ -32,6 +32,8 @@ class CommunityCard(BaseModel):
     answered_by: PersonRef | None
     skip_reason: str | None
     task_id: uuid.UUID | None
+    check_status: Literal["not_checked", "waiting", "verified", "unverified"] = Field("not_checked", description="Whether the answer link was checked live. Only a check result makes it verified.")
+    check_label: str | None = Field(None, description="What to show about the answer link: Waiting for check, Verified live, Not verified: why, or Not checked (check is off). Null until answered.")
     created_at: datetime
     can_change: bool = Field(description="You are its owner (or an admin) and it is still new.")
 
@@ -69,6 +71,7 @@ class SkipBody(BaseModel):
 class CardWeek(BaseModel):
     week_start: date
     answered: int
+    verified: int = Field(0, description="Of those answered, how many the check found live.")
 
 
 class CardSummary(BaseModel):

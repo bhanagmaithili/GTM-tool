@@ -1,6 +1,6 @@
 """When audits run by themselves. One hourly beat asks which audits are due; the run itself is the ordinary ``audits_run.start``.
 
-Schedules: daily, weekly (on ``schedule_day``, 0 = Monday), monthly (the first), and the two event ones (``before_event``, ``before_publish``) that run only when
+Schedules: daily, weekly (on ``schedule_day``, 0 = Monday), monthly (the first), and the event ones (``before_event``, ``before_publish``, ``after_posted``, ``after_import``, ``after_event``, ``after_deploy``) that run only when
 that part of the CRM calls ``trigger``. An audit is due once per period: any run since the period began, however it ended, counts, so a failing audit does not
 retry every hour and spend Studio. Everything here is behind the audit switch and the audit's own switch, both OFF until Rakesh turns them on. Nothing is sent.
 """
@@ -18,7 +18,8 @@ from gtm.platform.errors import Unprocessable
 from gtm.platform.types import utc_now_naive
 
 logger = logging.getLogger(__name__)
-SCHEDULES = ("manual", "daily", "weekly", "monthly", "before_event", "before_publish")
+EVENT_SCHEDULES = ("before_event", "before_publish", "after_posted", "after_import", "after_event", "after_deploy")  # run only when that part of the CRM calls trigger
+SCHEDULES = ("manual", "daily", "weekly", "monthly", *EVENT_SCHEDULES)
 TIMED = ("daily", "weekly", "monthly")
 
 
@@ -50,13 +51,19 @@ async def due(session: AsyncSession, now: datetime | None = None) -> list[AuditR
 async def _start_all(session: AsyncSession, audits: list[AuditRecord]) -> list[str]:
     started = []
     for audit in audits:
-        key = audit.key
+        key, audit_id = audit.key, audit.id
         try:
             await audits_run.start(session, audit, None)
             started.append(key)
         except Unprocessable as why:  # switched off, no agent id yet, already running: skipped without noise
             await session.rollback()
             logger.info("Audit %s not started: %s", key, why.detail)
+        except Exception as problem:  # noqa: BLE001  one audit that breaks must not stop the others, nor be retried every hour: a failed run row counts as this period's run
+            await session.rollback()
+            logger.exception("Audit %s could not be started", key)
+            now = utc_now_naive()
+            session.add(AuditRunRecord(audit_id=audit_id, status="failed", started_at=now, ended_at=now, error=f"It could not be started ({type(problem).__name__}). The cause is in the server log."))
+            await session.commit()
     return started
 
 
@@ -68,8 +75,8 @@ async def run_due(session: AsyncSession, now: datetime | None = None) -> list[st
 
 
 async def trigger(session: AsyncSession, schedule: str) -> list[str]:
-    """Start the audits set to run ``before_event`` or ``before_publish``. Called by the Events or publish code when that moment comes."""
-    if schedule not in ("before_event", "before_publish") or not await audits_run.enabled(session):
+    """Start the audits set to run at an event moment (``before_event``, ``before_publish``, ``after_posted``, ``after_import``, ``after_event``, ``after_deploy``). Called by the Events or publish code when that moment comes."""
+    if schedule not in EVENT_SCHEDULES or not await audits_run.enabled(session):
         return []
     audits = list(await session.scalars(select(AuditRecord).where(AuditRecord.schedule == schedule, AuditRecord.enabled.is_(True)).order_by(AuditRecord.sort_order)))
     return await _start_all(session, audits)

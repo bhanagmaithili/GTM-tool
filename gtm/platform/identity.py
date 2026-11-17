@@ -90,9 +90,11 @@ PERMISSIONS: tuple[Permission, ...] = (
                ("marketing", "marketing_head")),
     Permission("marketing_admin", "Run the marketing plan", "Open the Control panel in Marketing: the plan's motions, channels and action items, the verdicts and the audits. The CEO has it by role; "
                "everyone else, admins included, only by a personal grant by name (Control panel access, below).", "Marketing", ()),
+    Permission("tier1_approve", "Approve Tier 1 changes", "Approve or decline the suggested keep, replace and add changes to the Tier 1 hunt list. The CEO has it by role; "
+               "everyone else, admins included, only by a personal grant by name (Tier 1 approvers, below). Until forty accounts are Tier 1, only the owner approves.", "Marketing", ()),
 )
 CAPABILITIES = tuple(p.key for p in PERMISSIONS)
-NAMED_ONLY = frozenset({"marketing_admin"})  # the CEO has it by role; everyone else only by a grant made by name
+NAMED_ONLY = frozenset({"marketing_admin", "tier1_approve"})  # the CEO has these by role; everyone else only by a grant by name
 BY_KEY = {p.key: p for p in PERMISSIONS}
 CAPABILITY_DEFAULTS: dict[str, dict[str, bool]] = {role: {p.key: role in p.roles for p in PERMISSIONS} for role in (*EDITABLE_ROLES, FINANCE_ROLE)}
 # The old all-in-one "manage the team" power, split on 2026-10-27; a role that still only has it gets every part.

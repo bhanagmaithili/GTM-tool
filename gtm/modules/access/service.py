@@ -20,7 +20,7 @@ from gtm.platform.schemas import PersonRef
 
 # Admins can already do everything, so a permission of their own only says something about their job: reviewing (My Day leads with it), or
 # working in Partnerships, which makes Partnerships where they open (spec 46.3).
-ADMIN_JOBS = frozenset({"review_sales_sourcing", "review_partner_sourcing", "partner_workspace", "marketing_workspace", "marketing_admin"})
+ADMIN_JOBS = frozenset({"review_sales_sourcing", "review_partner_sourcing", "partner_workspace", "marketing_workspace", "marketing_admin", "tier1_approve"})
 
 
 def can_edit(actor: Actor) -> bool:
@@ -89,7 +89,7 @@ async def save_personal(session: AsyncSession, actor: Actor, user_id: uuid.UUID,
         raise Unprocessable(f"No such permission: {body.capability}.")
     if body.capability in NAMED_ONLY:
         if not (actor.role == "ceo" or "marketing_admin" in actor.capabilities):
-            raise Forbidden("Only the CEO, or someone who runs the marketing plan, gives or takes this permission.")
+            raise Forbidden("Only the CEO, or someone who runs the marketing plan, gives or takes these permissions.")
         if user_id == actor.user_id and actor.role != "ceo":  # a holder may give or take it for other people, never for themselves: only the CEO changes their own
             raise Forbidden("You cannot give or take this permission for yourself.")
     user = await session.get(UserRecord, user_id)

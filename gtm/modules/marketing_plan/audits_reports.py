@@ -20,6 +20,14 @@ ROLES = {"economic_buyer": "an economic buyer", "champion": "a champion"}
 async def compute(session: AsyncSession, audit: AuditRecord) -> dict[str, Any]:
     if audit.key == "abm_coverage":
         return await abm_coverage(session)
+    if audit.key == "assurance_schedule":
+        from gtm.modules.marketing_plan import audits_assurance
+
+        return await audits_assurance.schedule_findings(session)
+    if audit.key == "reference_pool":
+        from gtm.modules.marketing_plan import audits_advocacy
+
+        return await audits_advocacy.reference_pool(session)
     raise Unprocessable("This report is not built yet.")
 
 
@@ -41,4 +49,4 @@ async def abm_coverage(session: AsyncSession) -> dict[str, Any]:
         for role, label in ROLES.items():
             if role not in roles.get(account.id, set()):
                 rows.append({"title": f"No {role.replace('_', ' ')} on {account.name}", "detail": f"This Tier 1 account has no contact tagged as {label}.", "severity": "low"})
-    return {"findings": rows, "summary": f"{len(accounts)} Tier 1 accounts checked, {len(rows)} findings."}
+    return {"findings": rows, "summary": f"{len(accounts)} Tier 1 accounts checked, {len(rows)} findings.", "complete": len(accounts) < CAP}  # a capped list is not everything: nothing is closed then

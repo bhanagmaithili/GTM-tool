@@ -24,6 +24,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AssuranceParams,
+  AssuranceReport,
   AuditEdit,
   AuditList,
   AuditRow,
@@ -291,6 +293,114 @@ export function useListAudits<TData = Awaited<ReturnType<typeof listAudits>>, TE
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListAuditsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The weekly assurance report: every audit that ran, when, findings new, still open and fixed, severity and the trend since last week.
+ * @summary Assurance
+ */
+export const getAssuranceUrl = (params?: AssuranceParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/control/audits/assurance?${stringifiedParams}` : `/api/v2/marketing/control/audits/assurance`
+}
+
+export const assurance = async (params?: AssuranceParams, options?: RequestInit): Promise<AssuranceReport> => {
+  
+  return apiFetch<AssuranceReport>(getAssuranceUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getAssuranceQueryKey = (params?: AssuranceParams,) => {
+    return [
+    `/api/v2/marketing/control/audits/assurance`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getAssuranceQueryOptions = <TData = Awaited<ReturnType<typeof assurance>>, TError = HTTPValidationError>(params?: AssuranceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof assurance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAssuranceQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof assurance>>> = ({ signal }) => assurance(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof assurance>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AssuranceQueryResult = NonNullable<Awaited<ReturnType<typeof assurance>>>
+export type AssuranceQueryError = HTTPValidationError
+
+
+export function useAssurance<TData = Awaited<ReturnType<typeof assurance>>, TError = HTTPValidationError>(
+ params: undefined |  AssuranceParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof assurance>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof assurance>>,
+          TError,
+          Awaited<ReturnType<typeof assurance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAssurance<TData = Awaited<ReturnType<typeof assurance>>, TError = HTTPValidationError>(
+ params?: AssuranceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof assurance>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof assurance>>,
+          TError,
+          Awaited<ReturnType<typeof assurance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAssurance<TData = Awaited<ReturnType<typeof assurance>>, TError = HTTPValidationError>(
+ params?: AssuranceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof assurance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Assurance
+ */
+
+export function useAssurance<TData = Awaited<ReturnType<typeof assurance>>, TError = HTTPValidationError>(
+ params?: AssuranceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof assurance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAssuranceQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

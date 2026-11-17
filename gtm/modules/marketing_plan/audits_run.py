@@ -53,12 +53,21 @@ def blocked(audit: AuditRecord, on: bool) -> str | None:
 
 async def load_known(session: AsyncSession) -> int:
     """Add the audits that are missing, by key. Returns how many were added."""
-    have = set(await session.scalars(select(AuditRecord.key)))
+    existing = {a.key: a for a in await session.scalars(select(AuditRecord))}
+    have = set(existing)
+    for row in audits_known.KNOWN:  # only blanks are filled: the agent id and mode the Marketing agent gave, never an admin's edit
+        found = existing.get(row["key"])
+        if found is not None:
+            found.agent_id = found.agent_id or row.get("agent_id")
+            found.mode = found.mode or row.get("mode") or None
+            if found.mode == "LINK TAG" and row.get("mode") == "LINK_TAG":  # the Marketing agent's spelling of 17 Nov; any other edit stays
+                found.mode = "LINK_TAG"
+            found.slot = found.slot or row.get("slot")
     motions = {m.key: m.id for m in await session.scalars(select(MotionRecord))}
     added = 0
     for order, row in enumerate(audits_known.KNOWN):
         if row["key"] in have:
-            continue  # an existing audit is never touched, so an edit stays
+            continue  # an existing audit is never touched, so an edit stays (an empty agent id or mode is filled below)
         session.add(AuditRecord(key=row["key"], name=row["name"], kind=row["kind"], agent_id=row.get("agent_id"), mode=row.get("mode"), motion_id=motions.get(row["motion"]),
                                 blocked_reason=row.get("blocked_reason"), sort_order=order,
                                 slot=row.get("slot"), schedule=row.get("schedule", "manual"), schedule_day=row.get("day"), enabled=not row.get("off", False)))  # fmt: skip
@@ -72,6 +81,9 @@ async def expire(session: AsyncSession, now: datetime | None = None) -> int:
     stale = (await session.scalars(select(AuditRunRecord).where(AuditRunRecord.status == "running", AuditRunRecord.started_at < now - TIMEOUT))).all()
     for run in stale:
         run.status, run.ended_at, run.error = "failed", now, "Studio did not answer within 30 minutes. Run it again."
+        from gtm.modules.community_watch import answer_check
+
+        await answer_check.release(session, run.id, "the check did not answer in time")  # its cards go back to Not checked, never stay Waiting
     return len(stale)
 
 
@@ -89,6 +101,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
     reason = blocked(audit, await enabled(session))
     if reason:
         raise Unprocessable(reason)
+    await session.execute(select(AuditRecord.id).where(AuditRecord.id == audit.id).with_for_update())  # one start at a time: a beat tick and a Run now cannot both pass the check below
     if await _running(session, audit):
         raise Unprocessable("This audit is already running.")
     run = AuditRunRecord(audit_id=audit.id, status="running", started_by_id=by, started_at=utc_now_naive())
@@ -98,7 +111,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
         from gtm.modules.marketing_plan import audits_reports
 
         out = await audits_reports.compute(session, audit)
-        await findings.apply(session, audit, run, out, complete=True)
+        await findings.apply(session, audit, run, out, complete=bool(out.get("complete", True)))
         run.status, run.ended_at, run.summary, run.output = "succeeded", utc_now_naive(), out.get("summary"), out
         await session.commit()
         return run
@@ -106,9 +119,46 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
         access = dataclasses.replace(await connection.agent_access(session), callback_url=_callback_url())
     except StudioError as problem:
         raise Unprocessable(str(problem)) from None
+    clients, pages = None, None
+    if audit.key == "website_sanity":  # the pages the CRM knows; Studio adds the sitemap
+        from gtm.modules.marketing_plan import audits_sanity
+
+        pages = await audits_sanity.pages(session)
+    if audit.key == "expansion_triggers":  # the CRM picks who the agent may look at: holds, open deals and plays already in hand are left out here, not by the model
+        from gtm.modules.marketing_plan import audits_advocacy
+
+        clients = await audits_advocacy.expansion_clients(session)
+        if not clients:
+            out = {"findings": [], "summary": "No customer is free to check (all are on hold, in an open deal or already have a play)."}
+            await findings.apply(session, audit, run, out, complete=False)  # nobody was checked, so nothing found before is called fixed
+            run.status, run.ended_at, run.summary, run.output = "succeeded", utc_now_naive(), out["summary"], out
+            await session.commit()
+            return run
+    answers = None
+    if audit.key == "answer_check":  # W1: the answer links of cards still waiting or not checked
+        from gtm.modules.community_watch import answer_check
+
+        answers = await answer_check.attach(session, run)
+        if not answers:
+            out = {"findings": [], "summary": "No answered card is waiting for a check."}
+            run.status, run.ended_at, run.summary, run.output = "succeeded", utc_now_naive(), out["summary"], out
+            await session.commit()
+            return run
+    watch_rows: list = []
+    if audit.key == "community_scout":  # W1: the watch list in Settings (the audit's plain watch text is used only while the list is empty)
+        from gtm.modules.community_watch import service as watch_service
+
+        watch_rows = await watch_service.for_scout(session)
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
-    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": [w for w in (audit.watch or "").splitlines() if w.strip()], "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?}], summary}"}
+    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": watch_rows or [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "answers": answers, "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
+    if audit.key == "answer_check":
+        query["callback"] = "For each item in answers, open answer_url and check it is live and answers thread_url. Answer with {findings:[{card_id, answer_url, verified: true|false, reason}], summary}. Never say verified: true without opening the link."
+    if audit.key == "listing_check":  # the weekly directory check is told which listings to open
+        from gtm.modules.directories import check as listing_check
+
+        query["listings"] = await listing_check.studio_listings(session)
+        await session.commit()
     try:
         await studio_client().run_agent(access, agent_id=audit.agent_id or "", query=json.dumps({k: v for k, v in query.items() if v}), metadata={"crm_run_id": str(run.id), "job": "marketing_audit", "entity_type": "", "entity_id": ""})
     except StudioError as problem:

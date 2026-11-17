@@ -1,0 +1,31 @@
+{
+  "id": "admin-press-mentions",
+  "title": "Enter this month's mentions",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "B21-3"
+  ],
+  "release": "v5.52-mktment",
+  "version": "v5.52-mktment",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/press-targets"
+  ],
+  "summary": "Type each month's analyst and press mention counts and list the links.",
+  "learned": [
+    "Where to enter the monthly mentions",
+    "That a synced count is never replaced by a typed one"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/press-targets",
+      "text": "On Press targets, the card Enter this month's mentions holds the monthly analyst and press mention counts. Typed counts are marked manual, never overwrite a synced value, and every change is logged with who made it. Listed outlet and link rows can be linked to a press target by a person; the CRM only suggests. Future months are refused. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
