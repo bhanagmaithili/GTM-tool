@@ -121,3 +121,23 @@ async def test_stories_live_says_how_many_are_named_as_the_source_asset_of_a_dea
     await db_session.commit()
     value, why, _ = await more.stories_live(db_session, _tile("stories_live"))
     assert value == 3 and "2 of 3 named as the source asset of at least one deal" in why
+
+
+async def test_referrals_by_listing_counts_directory_leads_and_shows_no_value_with_nothing_to_count(db_session):
+    from gtm.modules.directories.models import DirectoryListingRecord
+    from gtm.modules.marketing_assets.models import AssetRecord
+
+    tile = _tile("referrals_by_listing")
+    assert await more.referrals_by_listing(db_session, tile) is None  # no listing, no directory lead
+    asset = AssetRecord(asset_key="g2-listing", title="G2", kind="listing", utm_content="g2-listing")
+    db_session.add(asset)
+    await db_session.flush()
+    db_session.add(DirectoryListingRecord(name="G2", asset_id=asset.id))
+    now = datetime.now(timezone.utc)
+    mk = lambda content, **kw: InboundLeadRecord(source="api", status="accepted", received_at=now, raw={}, attribution={"utm_source": "directory", "utm_content": content}, **kw)  # noqa: E731
+    db_session.add_all([mk("g2-listing"), mk("g2-listing"), mk("some-old-link"),
+                        InboundLeadRecord(source="api", status="accepted", received_at=now, raw={}, attribution={"utm_source": "linkedin"}),
+                        InboundLeadRecord(source="api", status="accepted", received_at=now - timedelta(days=90), raw={}, attribution={"utm_source": "directory", "utm_content": "g2-listing"})])
+    await db_session.commit()
+    value, why, _ = await more.referrals_by_listing(db_session, tile)
+    assert value == 3 and "across 1 listings" in why and "1 on a link not matched" in why  # 2 on the listing + 1 unmatched; the 90-day-old and the LinkedIn lead are out
