@@ -90,7 +90,6 @@ class Adapter:
     slot: str
     label: str  # as people read it: "LinkedIn post"
     kinds: tuple[str, ...]
-    channels: tuple[str, ...] = ()  # empty: every piece of these kinds. Else only a piece whose plan channel is one of these (matched loosely: "Pillar pages (5)" is "Pillar pages"); a kind shared by several channels needs it
     first_state: str  # 'ready' (a person clicks here) or 'staged' (a draft is made in the tool on approval)
     connect: Callable[[AsyncSession, Piece, dict[str, Any], datetime], Awaitable[Any]]  # the tool's client for this piece; raises NotConnected
     check: Step  # read-only: is it live, still up, answered
@@ -100,6 +99,7 @@ class Adapter:
     setting_names: tuple[str, ...] = ()  # the non-secret settings an admin may save on the slot
     detail_names: tuple[str, ...] = ()  # what the author fills in on the piece for this tool before it goes out (who the mail is to, a subject line)
     words: dict[str, str] = field(default_factory=dict)  # state -> what the piece shows ("Ready to post", "Sent")
+    channels: tuple[str, ...] = ()  # empty: every piece of these kinds. Else only a piece whose plan channel is one of these (matched loosely: "Pillar pages (5)" is "Pillar pages"); a kind shared by several channels needs it
     no_hand_posting: bool = False  # True: while the slot is on, a piece of this kind is never marked posted by hand (the tool's own check does it), even when its row failed or has not started
     before_live: Callable[[AsyncSession, Piece, str], Awaitable[None]] | None = None  # a website page: take the asset that already has its address, before the piece is marked posted
     after_live: Callable[[AsyncSession, Piece], Awaitable[Any]] | None = None  # a website page: its tracked link, once, after it is marked posted
