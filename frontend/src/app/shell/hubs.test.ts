@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { FINANCE_HUB, MARKETING_HUBS, hubFor, pageExists, tabsHere } from "./hubs";
 import { navFor } from "./nav";
+import { marketingRedirect } from "./marketingFence";
 
 const appSource = readFileSync(resolve(__dirname, "../../App.tsx"), "utf8");
 const routePaths = [...appSource.matchAll(/<Route\s+path="([^"]+)"/g), ...appSource.matchAll(/\n\s+path="([^"]+)"/g)].map((match) => `/${match[1]}`);
@@ -12,6 +13,13 @@ const hasRoute = (to: string) => routePaths.some((path) => path === to || (path.
 const redirects = [...appSource.matchAll(/<Navigate to="([^"]+)"/g)].map((match) => match[1]);
 
 describe("Marketing hubs", () => {
+  it("never show a tab or item that a marketing person is bounced from: every one passes the Marketing fence", () => {
+    const paths = [...MARKETING_HUBS, FINANCE_HUB].flatMap((hub) => tabsHere(hub).flatMap((tab) => [tab.to, ...(tab.also ?? [])]));
+    const items = navFor(() => true, "marketing").flatMap((group) => group.items.flatMap((item) => [item.to, ...(item.also ?? [])]));
+    for (const path of [...paths, ...items]) expect(marketingRedirect(path), `${path} is redirected for a marketing person`).toBeNull();
+  });
+
+
   it("send every redirect to an address that has a Route", () => {
     for (const to of redirects) expect(hasRoute(to) || hasRoute(to.replace(/\/[^/]*$/, "/:tab")) || /^\/settings/.test(to), `${to} has no <Route>`).toBe(true);
     expect(redirects).toContain("/marketing/replies");
