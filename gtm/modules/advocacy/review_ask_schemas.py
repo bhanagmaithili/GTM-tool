@@ -61,7 +61,7 @@ class ReviewAskSent(BaseModel):
 Issue = Literal["no_outcome", "agreed_not_done", "cooldown_broken", "approved_not_sent"]
 
 
-class AuditRow(BaseModel):
+class ReviewAskAuditRow(BaseModel):
     issue: Issue
     account: CustomerRef
     since: date | datetime | None
@@ -72,5 +72,5 @@ class AuditRow(BaseModel):
 
 
 class AskAudit(BaseModel):
-    rows: list[AuditRow]
+    rows: list[ReviewAskAuditRow]
     counts: dict[str, int]

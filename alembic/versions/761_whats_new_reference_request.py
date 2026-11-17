@@ -1,7 +1,7 @@
 """What's new: a customer's owner gets a bell when someone asks to use that customer as a reference (D41).
 
-Revision ID: 753
-Revises: 752
+Revision ID: 761
+Revises: 760
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. Placeholder number: Build renumbers it onto its train.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "753"
-down_revision = "752"
+revision = "761"
+down_revision = "760"
 branch_labels = None
 depends_on = None
 
