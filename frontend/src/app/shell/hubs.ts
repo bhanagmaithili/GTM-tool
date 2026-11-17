@@ -16,8 +16,6 @@ export interface HubTab {
   page?: string;
   capability?: string;
   anyCapability?: string[];
-  /** Shown only when this feed has something in it (Replies, Community): it is hidden until the data exists. */
-  feed?: "replies" | "community";
   /** Lit only on its own path. */
   exact?: boolean;
 }
@@ -60,8 +58,8 @@ export const MARKETING_HUBS: Hub[] = [
     icon: Megaphone,
     tabs: [
       { label: "Inbox", to: "/marketing/inbound" },
-      { label: "Replies", to: "/marketing/replies", feed: "replies" },
-      { label: "Community", to: "/marketing/community", feed: "community" },
+      { label: "Replies", to: "/marketing/replies", also: ["/marketing/newsletter", "/marketing/newsletter-replies"] },
+      { label: "Community", to: "/marketing/community" },
     ],
   },
   {
