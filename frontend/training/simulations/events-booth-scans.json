@@ -1,0 +1,33 @@
+{
+  "id": "events-booth-scans",
+  "title": "Importing the organiser's scan file",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-booth-scans"
+  ],
+  "release": "v5.83-evscans",
+  "version": "v5.83-evscans",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "The Leads tab imports the organiser's badge-scan file (checked first, then imported).",
+  "learned": [
+    "Checking a scan file before importing",
+    "Where scans not in the CRM are listed"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-scan-import",
+      "text": "On an event's Leads tab, Import scan file checks the organiser's CSV first and saves nothing. Then Import adds each scan as a lead tagged with the event, and lists the scans whose company is not in the CRM. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

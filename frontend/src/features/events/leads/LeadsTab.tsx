@@ -8,6 +8,7 @@ import { Badge, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Segm
 
 import type { EventLead } from "../during/api";
 import { humanise } from "../logistics/shared";
+import { ScanImport } from "./ScanImport";
 import { useCapturedLeads, useConvertLead, useEndStatuses, useSetEndStatus } from "./api";
 
 const CONVERTED = "converted to deal";
@@ -30,6 +31,8 @@ export function LeadsTab({ eventId }: { eventId: string }) {
   const setEnd = useSetEndStatus(eventId);
   const convert = useConvertLead(eventId);
   const [show, setShow] = useState<Show>("open");
+  const [importing, setImporting] = useState(false);
+  const importUi = mayWork ? (importing ? <ScanImport eventId={eventId} onClose={() => setImporting(false)} /> : <div><Button size="sm" variant="secondary" onClick={() => setImporting(true)}>Import scan file</Button></div>) : null;
   const fail = (problem: unknown) => toast.error(isApiError(problem) ? problem.message : "That didn't save.");
   if (query.isLoading) return <Skeleton className="h-48" />;
   if (query.error) return <ErrorState title="Couldn't load the leads. Try again." action={<Button size="sm" variant="secondary" onClick={() => void query.refetch()}>Try again</Button>} />;
@@ -37,9 +40,11 @@ export function LeadsTab({ eventId }: { eventId: string }) {
   const endedCount = everyLead.filter((lead) => lead.end_status).length;
   const leads = everyLead.filter((lead) => (show === "all" ? true : show === "ended" ? Boolean(lead.end_status) : !lead.end_status));
   if (!everyLead.length) {
-    return <EmptyState title="No leads yet" description="Leads captured at the booth appear here." action={<Link to="/events/during"><Button size="sm" variant="secondary">Booth capture</Button></Link>} />;
+    return <div className="flex min-w-0 flex-col gap-3">{importUi}<EmptyState title="No leads yet" description="Leads captured at the booth appear here." action={<Link to="/events/during"><Button size="sm" variant="secondary">Booth capture</Button></Link>} /></div>;
   }
   return (
+    <div className="flex min-w-0 flex-col gap-3">
+      {importUi}
     <Card data-tour="event-leads-list">
       <CardHeader
         title={`Leads captured (${everyLead.length})`}
@@ -138,6 +143,7 @@ export function LeadsTab({ eventId }: { eventId: string }) {
         </table>
       </CardBody>
     </Card>
+    </div>
   );
 }
 
