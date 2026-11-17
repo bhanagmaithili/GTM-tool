@@ -4,16 +4,32 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { BacklogChannelCadence } from './backlogChannelCadence';
 import type { Counters } from './counters';
+import type { BacklogChannelNextRun } from './backlogChannelNextRun';
 import type { BacklogChannelOwner } from './backlogChannelOwner';
 import type { BacklogChannelOwnerNote } from './backlogChannelOwnerNote';
 
 export interface BacklogChannel {
+  /** How often it makes something, in words ("1 per week"); empty when none is set. */
+  cadence?: BacklogChannelCadence;
   can_manage: boolean;
   counters: Counters;
   id: string;
+  /** The signed-in person is this channel's owner (or holds its owner role); a head or admin who is not the owner is False. */
+  is_mine?: boolean;
   motion_name: string;
   name: string;
+  /** The approved content sequence of this channel and the run its next idea feeds; empty when it has none. */
+  next_run?: BacklogChannelNextRun;
   owner: BacklogChannelOwner;
   owner_note: BacklogChannelOwnerNote;
+  /** The channel is parked in the Marketing plan: the page hides it unless asked. */
+  parked?: boolean;
+  /** The Marketing agent is already working on ideas for this channel. */
+  running?: boolean;
+  /** Ideas waiting for the owner's decision (Suggested). */
+  to_review?: number;
+  /** Accepted ideas waiting for a run, in order. */
+  up_next?: number;
 }

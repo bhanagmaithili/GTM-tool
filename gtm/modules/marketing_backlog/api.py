@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.marketing_backlog import approval, fill_waiting, intel, service
+from gtm.modules.marketing_backlog import approval, fill_waiting, intel, ordering, service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
 from gtm.modules.marketing_backlog.schemas import AcceptStep, AcceptStepChange, BacklogChannel, BacklogItem, BacklogItemDetail, BacklogItemChange, BacklogItemCreate, BacklogSuggestAsk, Reject, Status, SuggestStarted, SuggestStatus
 from gtm.platform.auth import CurrentActor
@@ -27,7 +27,7 @@ async def _shown(session: DbSession, actor: CurrentActor, item: Item) -> Backlog
 async def list_backlog_channels(session: DbSession, actor: CurrentActor) -> list[BacklogChannel]:
     """Every channel of the Marketing plan with who decides on it and what its backlog holds."""
     service.require_marketing(actor)
-    return await service.channel_list(session, actor)
+    return await ordering.channel_list(session, actor)
 
 
 @router.get("/suggest-status", response_model=SuggestStatus)
@@ -120,6 +120,26 @@ async def reopen_backlog_item(item_id: uuid.UUID, session: DbSession, actor: Cur
     service.require_marketing(actor)
     item = await service.get(session, item_id, for_update=True)
     await service.reopen(session, actor, item, utc_now_naive())
+    await session.commit()
+    return await _shown(session, actor, item)
+
+
+@router.post("/items/{item_id}/move-up", response_model=BacklogItemDetail)
+async def move_up_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+    """Up next: put the idea one place higher (the top one feeds the next run). Owner, head or admin."""
+    service.require_marketing(actor)
+    item = await service.get(session, item_id, for_update=True)
+    await ordering.move_up(session, actor, item, utc_now_naive())
+    await session.commit()
+    return await _shown(session, actor, item)
+
+
+@router.post("/items/{item_id}/back-to-review", response_model=BacklogItemDetail)
+async def back_to_review_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+    """Up next: take an idea no run has taken back to To review. Owner, head or admin."""
+    service.require_marketing(actor)
+    item = await service.get(session, item_id, for_update=True)
+    await ordering.back_to_review(session, actor, item, utc_now_naive())
     await session.commit()
     return await _shown(session, actor, item)
 

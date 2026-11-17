@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -104,6 +104,12 @@ class Counters(BaseModel):
     accept_rate: float | None = Field(description="ever_accepted / (ever_accepted + ever_rejected) over decided suggestions; empty until one is decided.")
 
 
+class NextRun(BaseModel):
+    sequence_name: str
+    needs_theme_by: date | None = Field(description="The period start of the run that takes the next idea.")
+    takes_item_id: uuid.UUID | None = Field(description="The top idea of Up next, the one that feeds this run; empty when Up next is empty.")
+
+
 class BacklogChannel(BaseModel):
     id: uuid.UUID
     name: str
@@ -112,6 +118,13 @@ class BacklogChannel(BaseModel):
     owner_note: str | None
     can_manage: bool
     counters: Counters
+    parked: bool = Field(False, description="The channel is parked in the Marketing plan: the page hides it unless asked.")
+    cadence: str | None = Field(None, description='How often it makes something, in words ("1 per week"); empty when none is set.')
+    next_run: NextRun | None = Field(None, description="The approved content sequence of this channel and the run its next idea feeds; empty when it has none.")
+    to_review: int = Field(0, description="Ideas waiting for the owner's decision (Suggested).")
+    up_next: int = Field(0, description="Accepted ideas waiting for a run, in order.")
+    is_mine: bool = Field(False, description="The signed-in person is this channel's owner (or holds its owner role); a head or admin who is not the owner is False.")
+    running: bool = Field(False, description="The Marketing agent is already working on ideas for this channel.")
 
 
 class SuggestStatus(BaseModel):

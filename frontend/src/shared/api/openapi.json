@@ -9606,6 +9606,18 @@
       },
       "BacklogChannel": {
         "properties": {
+          "cadence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often it makes something, in words (\"1 per week\"); empty when none is set.",
+            "title": "Cadence"
+          },
           "can_manage": {
             "title": "Can Manage",
             "type": "boolean"
@@ -9618,6 +9630,12 @@
             "title": "Id",
             "type": "string"
           },
+          "is_mine": {
+            "default": false,
+            "description": "The signed-in person is this channel's owner (or holds its owner role); a head or admin who is not the owner is False.",
+            "title": "Is Mine",
+            "type": "boolean"
+          },
           "motion_name": {
             "title": "Motion Name",
             "type": "string"
@@ -9625,6 +9643,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "next_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextRun"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved content sequence of this channel and the run its next idea feeds; empty when it has none."
           },
           "owner": {
             "anyOf": [
@@ -9646,6 +9675,30 @@
               }
             ],
             "title": "Owner Note"
+          },
+          "parked": {
+            "default": false,
+            "description": "The channel is parked in the Marketing plan: the page hides it unless asked.",
+            "title": "Parked",
+            "type": "boolean"
+          },
+          "running": {
+            "default": false,
+            "description": "The Marketing agent is already working on ideas for this channel.",
+            "title": "Running",
+            "type": "boolean"
+          },
+          "to_review": {
+            "default": 0,
+            "description": "Ideas waiting for the owner's decision (Suggested).",
+            "title": "To Review",
+            "type": "integer"
+          },
+          "up_next": {
+            "default": 0,
+            "description": "Accepted ideas waiting for a run, in order.",
+            "title": "Up Next",
+            "type": "integer"
           }
         },
         "required": [
@@ -64346,6 +64399,47 @@
           "currency"
         ],
         "title": "NextApproval",
+        "type": "object"
+      },
+      "NextRun": {
+        "properties": {
+          "needs_theme_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The period start of the run that takes the next idea.",
+            "title": "Needs Theme By"
+          },
+          "sequence_name": {
+            "title": "Sequence Name",
+            "type": "string"
+          },
+          "takes_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The top idea of Up next, the one that feeds this run; empty when Up next is empty.",
+            "title": "Takes Item Id"
+          }
+        },
+        "required": [
+          "sequence_name",
+          "needs_theme_by",
+          "takes_item_id"
+        ],
+        "title": "NextRun",
         "type": "object"
       },
       "NoCampaign": {
@@ -139336,6 +139430,50 @@
         ]
       }
     },
+    "/api/v2/marketing-backlog/items/{item_id}/back-to-review": {
+      "post": {
+        "description": "Up next: take an idea no run has taken back to To review. Owner, head or admin.",
+        "operationId": "back_to_review_backlog_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Back To Review Backlog Item",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
     "/api/v2/marketing-backlog/items/{item_id}/decline": {
       "post": {
         "description": "The approver (or an admin) declines it, with a reason that is kept so the idea is not suggested again.",
@@ -139385,6 +139523,50 @@
           }
         },
         "summary": "Decline Backlog Item",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/items/{item_id}/move-up": {
+      "post": {
+        "description": "Up next: put the idea one place higher (the top one feeds the next run). Owner, head or admin.",
+        "operationId": "move_up_backlog_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogItemDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Up Backlog Item",
         "tags": [
           "marketing-backlog"
         ]
