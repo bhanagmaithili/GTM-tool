@@ -1,0 +1,40 @@
+{
+  "id": "marketing-tool-publish",
+  "title": "Send an approved piece to its tool",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-2"
+  ],
+  "release": "v5.88-toolpub",
+  "version": "v5.88-toolpub",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send",
+    "/marketing/publish-slots"
+  ],
+  "summary": "An approved LinkedIn post, newsletter or pitch shows where it stands in its tool, with a button named for what it does. Admins switch the tools on.",
+  "learned": [
+    "Where an approved piece stands in its tool",
+    "What each button does before you press it",
+    "That admins switch each tool on, and every one starts off"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Open an approved LinkedIn post, newsletter issue or pitch: the tool card shows where it stands in the tool, in the tool's own words. A button says what it will do, such as Post to LinkedIn now or Send a test to the internal address, and acts on this one piece only. While the tool is off you post by hand as before.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/publish-slots",
+      "text": "Admins: Publish slots lists each tool with its switch, whether it is connected, and its non-secret settings. Turning one on asks first: external sends are held until Rakesh approves, and keys stay in Settings > Integrations. Every slot starts off.",
+      "action": "next"
+    }
+  ]
+}
