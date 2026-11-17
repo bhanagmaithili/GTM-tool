@@ -33,6 +33,8 @@ tmp/
 
 # Frontend dependencies and build output
 frontend/node_modules/
+# Test caches that vitest writes at the repo root when run from there; never source.
+/node_modules/
 frontend/dist/
 frontend/.vite/
 
