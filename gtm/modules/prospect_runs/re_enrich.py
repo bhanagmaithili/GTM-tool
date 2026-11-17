@@ -13,7 +13,8 @@ from typing import Any
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.accounts import gone
+from gtm.modules.accounts import excluded, gone
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.enrichment import providers
 from gtm.modules.prospect_runs import queueing, re_enrich_claims as claims
 from gtm.modules.prospect_runs.re_enrich_schemas import MissingData, ReEnrichPlan, ReEnrichStarted, ReEnrichStatus
@@ -47,7 +48,8 @@ def lacking(which: str):
 
 
 def _in_play(sequence_id: uuid.UUID):
-    return and_(EnrollmentRecord.sequence_id == sequence_id, EnrollmentRecord.status.in_(OPEN_ENROLLMENT), gone.not_gone(EnrollmentRecord.contact_id), _p.do_not_contact.is_not(True), _p.prospect_status != "rejected")
+    return and_(EnrollmentRecord.sequence_id == sequence_id, EnrollmentRecord.status.in_(OPEN_ENROLLMENT), gone.not_gone(EnrollmentRecord.contact_id), _p.do_not_contact.is_not(True), _p.prospect_status != "rejected",
+               or_(EnrollmentRecord.workspace != workspace.SALES, _p.company_id.not_in(select(AccountRecord.id).where(excluded.company_clause()))))  # an excluded company is not looked up again for Sales
 
 
 async def _sequence(session: AsyncSession, sequence_id: uuid.UUID) -> str:

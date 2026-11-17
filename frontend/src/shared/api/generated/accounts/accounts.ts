@@ -35,6 +35,10 @@ import type {
   AccountTermFound,
   CampaignPeople,
   CampaignPeopleIn,
+  ExcludedAddMany,
+  ExcludedAdded,
+  ExcludedList,
+  ExcludedRemoved,
   ExportAccountsParams,
   GetAccountReviewLater200,
   GetAccountSearchTermsParams,
@@ -2698,3 +2702,248 @@ export function useGetAccountSourcing<TData = Awaited<ReturnType<typeof getAccou
 
 
 
+/**
+ * Anyone who can open the Settings page may read the list; only admins change it.
+ * @summary List Excluded Companies
+ */
+export const getListExcludedCompaniesUrl = () => {
+
+
+  
+
+  return `/api/v2/excluded-companies`
+}
+
+export const listExcludedCompanies = async ( options?: RequestInit): Promise<ExcludedList> => {
+  
+  return apiFetch<ExcludedList>(getListExcludedCompaniesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListExcludedCompaniesQueryKey = () => {
+    return [
+    `/api/v2/excluded-companies`
+    ] as const;
+    }
+
+    
+export const getListExcludedCompaniesQueryOptions = <TData = Awaited<ReturnType<typeof listExcludedCompanies>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExcludedCompanies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListExcludedCompaniesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listExcludedCompanies>>> = ({ signal }) => listExcludedCompanies({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listExcludedCompanies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListExcludedCompaniesQueryResult = NonNullable<Awaited<ReturnType<typeof listExcludedCompanies>>>
+export type ListExcludedCompaniesQueryError = unknown
+
+
+export function useListExcludedCompanies<TData = Awaited<ReturnType<typeof listExcludedCompanies>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExcludedCompanies>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listExcludedCompanies>>,
+          TError,
+          Awaited<ReturnType<typeof listExcludedCompanies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListExcludedCompanies<TData = Awaited<ReturnType<typeof listExcludedCompanies>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExcludedCompanies>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listExcludedCompanies>>,
+          TError,
+          Awaited<ReturnType<typeof listExcludedCompanies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListExcludedCompanies<TData = Awaited<ReturnType<typeof listExcludedCompanies>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExcludedCompanies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Excluded Companies
+ */
+
+export function useListExcludedCompanies<TData = Awaited<ReturnType<typeof listExcludedCompanies>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listExcludedCompanies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListExcludedCompaniesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * One or many (a pasted list). A domain already excluded, or not a domain, is named and left out; the rest are added.
+ * @summary Add Excluded Companies
+ */
+export const getAddExcludedCompaniesUrl = () => {
+
+
+  
+
+  return `/api/v2/excluded-companies`
+}
+
+export const addExcludedCompanies = async (excludedAddMany: ExcludedAddMany, options?: RequestInit): Promise<ExcludedAdded> => {
+  
+  return apiFetch<ExcludedAdded>(getAddExcludedCompaniesUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      excludedAddMany,)
+  }
+);}
+
+
+
+
+export const getAddExcludedCompaniesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addExcludedCompanies>>, TError,{data: ExcludedAddMany}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addExcludedCompanies>>, TError,{data: ExcludedAddMany}, TContext> => {
+
+const mutationKey = ['addExcludedCompanies'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addExcludedCompanies>>, {data: ExcludedAddMany}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addExcludedCompanies(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddExcludedCompaniesMutationResult = NonNullable<Awaited<ReturnType<typeof addExcludedCompanies>>>
+    export type AddExcludedCompaniesMutationBody = ExcludedAddMany
+    export type AddExcludedCompaniesMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Excluded Companies
+ */
+export const useAddExcludedCompanies = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addExcludedCompanies>>, TError,{data: ExcludedAddMany}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addExcludedCompanies>>,
+        TError,
+        {data: ExcludedAddMany},
+        TContext
+      > => {
+
+      const mutationOptions = getAddExcludedCompaniesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Take it off. People the Data tool rejected for it come back as they were, unless someone decided them since.
+ * @summary Remove Excluded Company
+ */
+export const getRemoveExcludedCompanyUrl = (excludedId: string,) => {
+
+
+  
+
+  return `/api/v2/excluded-companies/${excludedId}`
+}
+
+export const removeExcludedCompany = async (excludedId: string, options?: RequestInit): Promise<ExcludedRemoved> => {
+  
+  return apiFetch<ExcludedRemoved>(getRemoveExcludedCompanyUrl(excludedId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getRemoveExcludedCompanyMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeExcludedCompany>>, TError,{excludedId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeExcludedCompany>>, TError,{excludedId: string}, TContext> => {
+
+const mutationKey = ['removeExcludedCompany'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeExcludedCompany>>, {excludedId: string}> = (props) => {
+          const {excludedId} = props ?? {};
+
+          return  removeExcludedCompany(excludedId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveExcludedCompanyMutationResult = NonNullable<Awaited<ReturnType<typeof removeExcludedCompany>>>
+    
+    export type RemoveExcludedCompanyMutationError = HTTPValidationError
+
+    /**
+ * @summary Remove Excluded Company
+ */
+export const useRemoveExcludedCompany = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeExcludedCompany>>, TError,{excludedId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeExcludedCompany>>,
+        TError,
+        {excludedId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRemoveExcludedCompanyMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

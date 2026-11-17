@@ -18,13 +18,14 @@ from typing import Any
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.accounts import gone, not_a_fit
+from gtm.modules.accounts import excluded, gone, not_a_fit
 from gtm.modules.accounts.models import AccountRecord, CompanyWorkspaceRecord
 from gtm.modules.outreach import delivery
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import NOT_A_PERSONA, is_finance_title
 from gtm.modules.sequences import deal_people, rules
+from gtm.platform import workspace
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 
 CODE = "not_a_fit"
@@ -37,6 +38,7 @@ PERSON_NOTE = NOTE_START + "this person was rejected." + NOTE_END
 PARTNER_NOTE = NOTE_START + "{account} is marked {status} in Partnerships." + NOTE_END
 FINANCE_END = " End the campaign."
 FINANCE_NOTE = NOTE_START + "finance titles aren't targeted." + FINANCE_END
+EXCLUDED_NOTE = NOTE_START + "{account} is marked Excluded ({code})." + NOTE_END  # account-level: one card for the account (fit_accounts), the rep ends the campaign
 GONE_NOTE = NOTE_START + "their account was deleted." + FINANCE_END
 # An account with a deal on hold (sequences/deal_people.py): every due step is held, never ended, and goes back to the rep to approve again
 # once the deal leaves On hold. No override lets it past.
@@ -96,7 +98,7 @@ async def notes_for(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]
         # An override lets someone past Not a fit, never past a finance title or a deleted account.
         held = {enrollment_id: note for enrollment_id, contact, account, here in rows if (note := lasting_note(contact, account) if enrollment_id in let_past else note_for(contact, account, here=here))}
     on_hold = dict.fromkeys(await deal_people.paused_enrollments(session, enrollment_ids), ON_HOLD_NOTE)
-    return {**on_hold, **await _partner_holds(session, enrollment_ids), **held}
+    return {**on_hold, **await _partner_holds(session, enrollment_ids), **await _excluded_holds(session, enrollment_ids), **held}
 
 
 async def _partner_holds(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
@@ -107,6 +109,16 @@ async def _partner_holds(session: AsyncSession, enrollment_ids: Collection[uuid.
         .where(_e.id.in_(list(enrollment_ids)), _e.workspace == "partner", CompanyWorkspaceRecord.status.in_(("not_a_fit", "dnd")))
     )).all()  # fmt: skip
     return {enrollment_id: PARTNER_NOTE.format(account=name or "The account", status="Do not contact" if status == "dnd" else "Not a fit") for enrollment_id, status, name in rows}
+
+
+async def _excluded_holds(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """A Sales campaign step to someone at an excluded company (a competitor, a partner-led company) is held, never ended: the rep ends the campaign (Rakesh, 17 Nov). No override lets it past; Partnerships' campaigns never match."""
+    rows = (await session.execute(
+        select(_e.id, AccountRecord.name, excluded.ExcludedRecord.code).join(ProspectRecord, ProspectRecord.id == _e.contact_id).join(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
+        .join(excluded.ExcludedRecord, excluded.live() & ((excluded.ExcludedRecord.company_id == AccountRecord.id) | (func.lower(excluded.ExcludedRecord.domain) == func.lower(AccountRecord.domain))))
+        .where(_e.id.in_(list(enrollment_ids)), _e.workspace == workspace.SALES)
+    )).all()  # fmt: skip
+    return {enrollment_id: EXCLUDED_NOTE.format(account=name or "The account", code=excluded.note_text(code)) for enrollment_id, name, code in rows}
 
 
 async def note_of(session: AsyncSession, enrollment_id: uuid.UUID | None) -> str | None:

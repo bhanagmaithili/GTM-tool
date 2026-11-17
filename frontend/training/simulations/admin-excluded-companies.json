@@ -1,0 +1,22 @@
+{
+  "id": "admin-excluded-companies",
+  "title": "Excluded companies",
+  "personas": ["admin", "annie", "sdr"],
+  "feature": "settings",
+  "spec_sections": ["17 Nov"],
+  "release": "v5.83-excluded",
+  "version": "v5.83-excluded",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": ["/settings/pipeline"],
+  "summary": "Keep a competitor or a partner-led company out of Sales.",
+  "learned": ["Where the list is", "What an excluded company stops", "What a rep does with a held step"],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/pipeline",
+      "text": "Settings > Sales process has an Excluded companies card. An admin lists a company by its domain with a reason: Competitor, Partner-led or Other. Sales then stops sourcing, researching, prospecting and emailing it. Deals and history stay, and Partnerships is not affected. Campaign steps already due are not sent: they wait in Needs you, and the rep ends the campaign. Removing a company from the list lets Sales work it again.",
+      "action": "next"
+    }
+  ]
+}

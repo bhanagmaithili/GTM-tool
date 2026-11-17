@@ -36127,6 +36127,240 @@
         "title": "EventsOverview",
         "type": "object"
       },
+      "ExcludedAddMany": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExcludedIn"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ExcludedAddMany",
+        "type": "object"
+      },
+      "ExcludedAdded": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "skipped": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added"
+        ],
+        "title": "ExcludedAdded",
+        "type": "object"
+      },
+      "ExcludedIn": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "domain": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Domain",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "domain",
+          "code"
+        ],
+        "title": "ExcludedIn",
+        "type": "object"
+      },
+      "ExcludedList": {
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ExcludedView"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "live": {
+            "items": {
+              "$ref": "#/components/schemas/ExcludedView"
+            },
+            "title": "Live",
+            "type": "array"
+          }
+        },
+        "required": [
+          "live",
+          "history"
+        ],
+        "title": "ExcludedList",
+        "type": "object"
+      },
+      "ExcludedRemoved": {
+        "properties": {
+          "people_restored": {
+            "title": "People Restored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people_restored"
+        ],
+        "title": "ExcludedRemoved",
+        "type": "object"
+      },
+      "ExcludedView": {
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "added_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "code_label": {
+            "title": "Code Label",
+            "type": "string"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "in_crm": {
+            "title": "In Crm",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "people_open": {
+            "description": "People at the account not rejected yet (rejected by the Data tool, never by this screen).",
+            "title": "People Open",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "removed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed By"
+          }
+        },
+        "required": [
+          "id",
+          "domain",
+          "name",
+          "code",
+          "code_label",
+          "reason",
+          "company_id",
+          "in_crm",
+          "people_open",
+          "added_by",
+          "added_at"
+        ],
+        "title": "ExcludedView",
+        "type": "object"
+      },
       "Exclusion": {
         "properties": {
           "reason": {
@@ -129227,6 +129461,112 @@
         "summary": "Sweep Crm Event",
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/v2/excluded-companies": {
+      "get": {
+        "description": "Anyone who can open the Settings page may read the list; only admins change it.",
+        "operationId": "list_excluded_companies",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcludedList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Excluded Companies",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "post": {
+        "description": "One or many (a pasted list). A domain already excluded, or not a domain, is named and left out; the rest are added.",
+        "operationId": "add_excluded_companies",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExcludedAddMany"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcludedAdded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Excluded Companies",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/excluded-companies/{excluded_id}": {
+      "delete": {
+        "description": "Take it off. People the Data tool rejected for it come back as they were, unless someone decided them since.",
+        "operationId": "remove_excluded_company",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "excluded_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Excluded Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcludedRemoved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Excluded Company",
+        "tags": [
+          "accounts"
         ]
       }
     },
