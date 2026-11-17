@@ -56,4 +56,10 @@ describe("ContentApprovalLinkPage", () => {
     expect(screen.getByText("This link has no approval in it")).toBeInTheDocument();
     expect(api.fetch).not.toHaveBeenCalled();
   });
+
+  it("keeps the card inside the page gutter", async () => {
+    open("/content-approval?approve=TOKEN-TOKEN-TOKEN-TOKEN");
+    const title = await screen.findByText("Encore page");
+    expect(title.closest("div.px-4")).not.toBeNull();
+  });
 });

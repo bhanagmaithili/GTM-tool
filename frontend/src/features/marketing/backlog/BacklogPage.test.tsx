@@ -131,4 +131,9 @@ describe("Backlog", () => {
     expect(api.items).toHaveBeenLastCalledWith("c2", "suggested");
     expect(screen.getByText(/Content lead/)).toBeInTheDocument();
   });
+
+  it("keeps the status filter inside a scrolling wrapper so a narrow screen does not widen the page", () => {
+    show();
+    expect(screen.getByRole("radiogroup", { name: "Show" }).parentElement?.className).toContain("overflow-x-auto");
+  });
 });

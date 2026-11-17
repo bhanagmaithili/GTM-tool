@@ -28,6 +28,11 @@ export function PublishPanel({ piece, busy, run }: Props) {
           Not ready to go live. Blocked: {blocked.join("; ")}
         </p>
       ) : null}
+      {unchecked && blocked.length === 0 ? (
+        <p className="text-sm text-fg-muted" role="status">
+          Not yet checked{extras.gate_reason ? `: ${extras.gate_reason}` : ""}. You can still deploy it.
+        </p>
+      ) : null}
       {extras.can_send ? (
         <div>
           <Button disabled={busy || send.isPending} onClick={() => void run(() => send.mutateAsync({ pieceId: piece.id }), "Sent to the website staging area")}>
