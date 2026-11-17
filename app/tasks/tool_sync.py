@@ -8,6 +8,10 @@ from datetime import UTC, datetime
 from app.celery_app import celery_app
 from app.tasks._runner import run_async_task as _run_async_task
 
+# A Celery worker only imports the models its tasks name, but these syncs write rows whose foreign keys point at other tables (mp_metric_value -> mp_motion, asset_metrics -> marketing_assets, users).
+# Without every table known, the first write fails with NoReferencedTableError (the first live Brevo run, 17 Nov). The tools do the same.
+import gtm.app  # noqa: E402,F401
+
 logger = logging.getLogger(__name__)
 
 
