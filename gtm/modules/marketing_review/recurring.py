@@ -29,7 +29,7 @@ RHYTHMS = {
 }
 
 
-class Started(BaseModel):
+class MarketingReviewStarted(BaseModel):
     made: int
     already_running: int
     owners: int
@@ -54,7 +54,7 @@ def monthly_due(today: date) -> date:
     return last_friday(today.year + (today.month == 12), today.month % 12 + 1)
 
 
-async def start(session: AsyncSession, actor: Actor, *, now: datetime | None = None) -> Started:
+async def start(session: AsyncSession, actor: Actor, *, now: datetime | None = None) -> MarketingReviewStarted:
     """Make the weekly and monthly review task for every channel owner who has none open. Nothing is sent."""
     now = now or utc_now_naive()
     owners: dict[uuid.UUID, ChannelRecord] = {}
@@ -84,4 +84,4 @@ async def start(session: AsyncSession, actor: Actor, *, now: datetime | None = N
                 action_payload={"item_type": SOURCE, "link": link}, created_at=now, updated_at=now, workspace="marketing",
             ))  # fmt: skip
             made += 1
-    return Started(made=made, already_running=already, owners=len(names), skipped_no_owner=orphans)
+    return MarketingReviewStarted(made=made, already_running=already, owners=len(names), skipped_no_owner=orphans)

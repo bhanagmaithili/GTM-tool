@@ -50,13 +50,13 @@ export function useAddItem(tab: Tab, which: Which) {
   });
 }
 
-export interface Started { made: number; already_running: number; owners: number; skipped_no_owner: number }
+export interface MarketingReviewStarted { made: number; already_running: number; owners: number; skipped_no_owner: number }
 
 /** Start the Friday weekly and monthly review tasks for each channel owner; only when pressed, one open task per owner and rhythm. */
 export function useStartReviews() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => apiFetch<Started>(`${base}/start`, { method: "POST" }),
+    mutationFn: () => apiFetch<MarketingReviewStarted>(`${base}/start`, { method: "POST" }),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["tasks"] }),
   });
 }

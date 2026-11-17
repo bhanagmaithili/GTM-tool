@@ -7,11 +7,11 @@ import { formatDay } from "@/shared/lib/format";
 import { ChannelCard } from "./ChannelCard";
 import { PastChannelReviews } from "./PastChannelReviews";
 import { ReviewNotes } from "./ReviewNotes";
-import { useChannelReview, useStartReviews, type Started, type Tab, type Which } from "./api";
+import { useChannelReview, useStartReviews, type MarketingReviewStarted, type Tab, type Which } from "./api";
 
 const TABS: Tab[] = ["weekly", "monthly"];
 
-function startedText(r: Started): string {
+function startedText(r: MarketingReviewStarted): string {
   if (!r.made) return r.already_running ? "Every owner already has the weekly and monthly review open." : "No channel owner to start reviews for yet.";
   return `Started ${r.made} review task${r.made === 1 ? "" : "s"} for ${r.owners} owner${r.owners === 1 ? "" : "s"}${r.skipped_no_owner ? `; ${r.skipped_no_owner} channel${r.skipped_no_owner === 1 ? " has" : "s have"} no owner yet` : ""}.`;
 }

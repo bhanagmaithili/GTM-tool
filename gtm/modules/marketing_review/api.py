@@ -39,7 +39,7 @@ class Notes(BaseModel):
     notes: str
 
 
-class NewItem(BaseModel):
+class MarketingReviewNewItem(BaseModel):
     text: str
     channel: str | None = None
     owner_user_id: uuid.UUID | None = None
@@ -52,8 +52,8 @@ async def past_reviews(session: DbSession, actor: MarketingAdmin) -> list[Market
     return await sessions.past(session)
 
 
-@router.post("/start", response_model=recurring.Started)
-async def start_reviews(session: DbSession, actor: MarketingAdmin) -> recurring.Started:
+@router.post("/start", response_model=recurring.MarketingReviewStarted)
+async def start_reviews(session: DbSession, actor: MarketingAdmin) -> recurring.MarketingReviewStarted:
     """Start the Friday weekly review and the monthly cadence review as repeating tasks for each channel owner. Only when pressed, one open task per owner and rhythm."""
     return await recurring.start(session, actor)
 
@@ -79,7 +79,7 @@ async def save_notes(tab: Tab, body: Notes, session: DbSession, actor: Marketing
 
 
 @router.post("/{tab}/items", response_model=MarketingReviewItem)
-async def add_item(tab: Tab, body: NewItem, session: DbSession, actor: MarketingAdmin, which: Which = "this") -> MarketingReviewItem:
+async def add_item(tab: Tab, body: MarketingReviewNewItem, session: DbSession, actor: MarketingAdmin, which: Which = "this") -> MarketingReviewItem:
     """An action item for a channel owner: with an owner it is their task and bell at once; with none it waits and nothing is sent."""
     start, _ = service.window(tab, which, utc_now_naive().date())
     return await sessions.add_item(session, actor, tab, start.date(), text=body.text, channel=body.channel, owner_user_id=body.owner_user_id, due_on=body.due_on)
