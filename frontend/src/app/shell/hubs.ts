@@ -61,6 +61,7 @@ export const MARKETING_HUBS: Hub[] = [
       { label: "Competitor claims", to: "/marketing/competitor-claims", page: "claims/ClaimsPage" },
       { label: "Directories", to: "/marketing/directories", page: "directories/DirectoriesPage" },
       { label: "Press targets", to: "/marketing/press-targets", page: "press/PressTargetsPage" },
+      { label: "Share kit", to: "/marketing/share-kit", page: "sharekit/ShareKitPage" },
     ],
   },
   { key: "sequences", label: "Sequences", icon: Repeat, tabs: [{ label: "Sequences", to: "/marketing/sequences" }] },

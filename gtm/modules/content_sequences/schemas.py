@@ -11,7 +11,7 @@ from gtm.platform.schemas import PersonRef
 
 ContentRhythm = Literal["weekly", "monthly", "custom"]
 ContentSeqStatus = Literal["draft", "awaiting_approval", "approved", "paused"]
-ContentStepKind = Literal["theme_request", "agent", "review", "approve", "publish", "measure"]
+ContentStepKind = Literal["theme_request", "agent", "review", "approve", "publish", "share_kit", "measure"]
 ContentStepAgent = Literal["pipeline", "sequence_run"]
 ApproverRole = Literal["product", "client", "named_answerer"]  # the roles an admin names a person for in Review and send > Approval settings
 

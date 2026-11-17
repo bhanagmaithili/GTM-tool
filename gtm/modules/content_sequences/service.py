@@ -27,11 +27,12 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
-S1_KINDS = ("theme_request", "agent", "review", "approve", "publish")  # measuring comes later (S3)
+S1_KINDS = ("theme_request", "agent", "review", "approve", "publish", "share_kit")  # measuring comes later (S3)
 TASK_SOURCE = "content_sequence"
+SHARE_KIT_ASK = "Put the approved piece into the Share kit (Marketing > Share kit), then post it to the staff Chat space with Post to Chat. Nothing is posted until you press it."
 
 
-STEP_TITLES = {"theme_request": "Give the theme for", "agent": "Draft", "review": "Review", "approve": "Approve", "publish": "Publish and mark as posted:"}
+STEP_TITLES = {"theme_request": "Give the theme for", "agent": "Draft", "review": "Review", "approve": "Approve", "publish": "Publish and mark as posted:", "share_kit": "Share kit for"}
 
 
 def step_title(seq: Sequence, kind: str, label: str | None, period: date) -> str:
@@ -41,6 +42,8 @@ def step_title(seq: Sequence, kind: str, label: str | None, period: date) -> str
 def step_description(seq: Sequence, kind: str, note: str | None) -> str | None:
     """A theme task says what the sequence's theme request asks for (the standard wording when it has none); any note follows it."""
     ask = (seq.theme_request or "").strip() if kind == "theme_request" else ""
+    if kind == "share_kit":
+        ask = SHARE_KIT_ASK
     return "\n\n".join(p for p in (ask, note) if p) or None
 
 

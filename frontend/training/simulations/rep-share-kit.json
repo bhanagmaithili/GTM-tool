@@ -1,0 +1,32 @@
+{
+  "id": "rep-share-kit",
+  "title": "Share kit: share Marketing's posts",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "share_kit",
+  "spec_sections": [
+    "B14"
+  ],
+  "release": "v5.51-mktshare",
+  "version": "v5.51-mktshare",
+  "duration_min": 1,
+  "sandbox": "dashboard_v1",
+  "routes": [
+    "/share-kit"
+  ],
+  "summary": "Copy an approved post and your own tracked link, share it, say you did.",
+  "learned": [
+    "Where the share kit is and what I shared it does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/share-kit",
+      "target": "nav-share-kit",
+      "text": "Share kit is under Tools. It lists posts Marketing approved for staff to share. Copy text puts the post on your clipboard; Copy my link adds a link that carries your name, so Marketing can see what your sharing brings in. Post it from your own LinkedIn, then press I shared it. The page is read-only: nothing is posted for you.",
+      "action": "next"
+    }
+  ]
+}
