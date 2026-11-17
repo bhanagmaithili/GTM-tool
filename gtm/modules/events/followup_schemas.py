@@ -22,7 +22,7 @@ class FollowupRating(BaseModel):
     people_left_out: int = 0
 
 
-class Followup(BaseModel):
+class EventFollowup(BaseModel):
     """The reviewed sequence named for each rating, and what starting it did so far. Every email waits for a person in Review and send."""
 
     can_edit: bool

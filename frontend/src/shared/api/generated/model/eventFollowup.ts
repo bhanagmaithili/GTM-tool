@@ -9,7 +9,7 @@ import type { FollowupRating } from './followupRating';
 /**
  * The reviewed sequence named for each rating, and what starting it did so far. Every email waits for a person in Review and send.
  */
-export interface Followup {
+export interface EventFollowup {
   can_edit: boolean;
   ratings?: FollowupRating[];
 }

@@ -87,7 +87,7 @@ async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID) -> dic
     for row in chosen:
         leads = (
             await session.execute(
-                select(Lead.id, Lead.name, Lead.prospect_id)
+                select(Lead.id, Lead.first_name, Lead.last_name, Lead.prospect_id)
                 .join(D, D.lead_id == Lead.id)
                 .where(D.event_id == event_id, D.rating == row.rating, D.end_status.is_(None))
             )
@@ -95,7 +95,7 @@ async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID) -> dic
         ids: list[uuid.UUID] = []
         for lead in leads:
             if lead.prospect_id is None:
-                out["left_out"].append({"name": lead.name or "A lead", "reason": "No person record in the CRM yet."})
+                out["left_out"].append({"name": " ".join(p for p in (lead.first_name, lead.last_name) if p) or "A lead", "reason": "No person record in the CRM yet."})
             else:
                 ids.append(lead.prospect_id)
         company_ids = (

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from gtm.modules.events import accounts_service as service
 from gtm.modules.events import followup, post_review
 from gtm.modules.events.followup_schemas import (
-    Followup,
+    EventFollowup,
     FollowupChange,
     FollowupRating,
     FollowupStarted,
@@ -34,7 +34,7 @@ def _marketing(actor: Actor) -> None:
         raise Forbidden("Follow-up from the event is for the Marketing team.")
 
 
-async def _view(session, actor: Actor, event_id: uuid.UUID) -> Followup:
+async def _view(session, actor: Actor, event_id: uuid.UUID) -> EventFollowup:
     rows = await followup.mapping(session, event_id)
     names = (
         dict(
@@ -51,7 +51,7 @@ async def _view(session, actor: Actor, event_id: uuid.UUID) -> Followup:
         if rows
         else {}
     )
-    return Followup(
+    return EventFollowup(
         can_edit=actor.can("marketing_workspace"),
         ratings=[
             FollowupRating(
@@ -67,16 +67,16 @@ async def _view(session, actor: Actor, event_id: uuid.UUID) -> Followup:
     )  # type: ignore[arg-type]
 
 
-@router.get("/{event_id}/followup", response_model=Followup)
-async def event_followup(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> Followup:
+@router.get("/{event_id}/followup", response_model=EventFollowup)
+async def event_followup(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> EventFollowup:
     await service.event_of(session, event_id)
     return await _view(session, actor, event_id)
 
 
-@router.put("/{event_id}/followup", response_model=Followup)
+@router.put("/{event_id}/followup", response_model=EventFollowup)
 async def event_followup_save(
     event_id: uuid.UUID, body: FollowupChange, session: DbSession, actor: CurrentActor
-) -> Followup:
+) -> EventFollowup:
     """Name the reviewed sequence for each rating (a rating left out is cleared). A sequence that is not reviewed is refused."""
     _marketing(actor)
     await followup.save_mapping(session, actor, event_id, {"hot": body.hot, "warm": body.warm, "cold": body.cold})

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from datetime import date, timedelta
 
 import pytest
@@ -69,7 +70,7 @@ async def test_the_sweep_asks_on_the_day_only_while_the_slot_is_on_and_keeps_the
     await results_review.finish(
         db_session,
         run,
-        status="completed",
+        status="succeeded",
         output={"summary": "Good event", "recommendation": "repeat", "what_worked": ["Booth"], "reasons": ["Meetings"]},
         error=None,
         now=day,
@@ -91,18 +92,20 @@ async def test_cost_per_meeting_is_shown_for_every_currency_never_converted(db_s
             EventSpendLineRecord(
                 id=uuid.uuid4(),
                 event_id=event.id,
+                description="Booth",
                 category="booth",
-                amount_cents=100_000,
+                amount=Decimal("1000"),
                 currency="USD",
-                incurred_on=date(2026, 11, 10),
+                spent_on=date(2026, 11, 10),
             ),
             EventSpendLineRecord(
                 id=uuid.uuid4(),
                 event_id=event.id,
+                description="Travel",
                 category="travel",
-                amount_cents=60_000,
+                amount=Decimal("600"),
                 currency="GBP",
-                incurred_on=date(2026, 11, 10),
+                spent_on=date(2026, 11, 10),
             ),
         ]
     )
@@ -169,8 +172,9 @@ async def test_a_follow_up_enrols_by_rating_and_no_event_run_is_scheduled_withou
     sequence = uuid.UUID(await live(api, token, [CALL]))
     await db_session.execute(update(SequenceRecord).where(SequenceRecord.id == sequence).values(reviewed=True))
     account = await make_account(db_session, name="Hotco", domain="hotco.example")
+    sdr = await make_user(db_session, role="sdr")
     person = await make_prospect(
-        db_session, account, first_name="Hana", email="hana@hotco.example", phone="+14155550122"
+        db_session, account, first_name="Hana", email="hana@hotco.example", phone="+14155550122", sdr_id=sdr
     )
     hot = await lead(api, db_session, event, token, rating="hot", company="Hotco", email="hana@hotco.example")
     await db_session.execute(update(Lead).where(Lead.id == hot).values(prospect_id=person, account_id=account))

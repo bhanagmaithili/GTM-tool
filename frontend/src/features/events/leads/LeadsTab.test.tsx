@@ -18,6 +18,7 @@ vi.mock("./api", () => ({
   useConvertLead: () => ({ mutate: api.convert, isPending: false }),
 }));
 vi.mock("@/shared/session/me", () => ({ useCan: () => api.can, useMe: () => ({ data: null, isLoading: false }) }));
+vi.mock("./FollowupCard", () => ({ FollowupCard: () => null }));
 
 const lead = (fields: object) => ({ lead_id: "l1", name: "Cy Foe", company: "Northwind", title: "CCO", status: "pending", rating: "hot", next_step: "Send the demo link", next_step_due: "2026-12-04", outcome: "demo_scheduled", source: "phone", captured_at: "2026-12-01T15:00:00Z", captured_by: "Ada", ...fields });
 const show = () => render(<MemoryRouter><LeadsTab eventId="e1" /></MemoryRouter>);
