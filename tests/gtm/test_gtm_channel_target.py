@@ -138,3 +138,25 @@ async def test_the_review_load_counts_the_pieces_a_week_will_start_and_those_wai
     assert other["week_start"] == "2026-11-02"  # any day of the week names the week (Monday to Sunday)
     outsider = await make_user(db_session, role="ae")
     assert (await api.get(f"{SEQ}/review-load", headers={**bearer(token_for(outsider, "ae")), **MARKETING})).status_code == 403
+
+
+def test_the_events_row_seeds_as_see_events_tab_not_on_track():
+    from gtm.modules.marketing_plan import seed
+
+    assert seed.state_of("See Events tab") == ("see_events", "See the Events tab") and seed.state_of("Blocked: client numbers") == ("blocked", "client numbers")
+
+
+async def test_a_step_task_is_due_at_the_end_of_its_day_in_the_assignees_own_zone(api, db_session):
+    from datetime import UTC, datetime, time
+    from zoneinfo import ZoneInfo
+
+    from gtm.modules.events.checklist import due_at_for, local_due_date
+
+    la = await make_user(db_session, role="marketing")
+    await db_session.execute(text("UPDATE users SET work_timezone = 'America/Los_Angeles' WHERE id = :u"), {"u": la})
+    await db_session.commit()
+    due = await due_at_for(db_session, la, date(2026, 11, 20))
+    assert due == datetime(2026, 11, 21, 7, 59, 59)  # 23:59:59 on Friday 20 in Los Angeles is Saturday in UTC
+    assert local_due_date(due, ZoneInfo("America/Los_Angeles")) == date(2026, 11, 20)  # the page shows Friday, not Saturday
+    assert local_due_date(datetime.combine(date(2026, 11, 20), time.min), ZoneInfo("America/Los_Angeles")) == date(2026, 11, 20)  # a task made the old way keeps its date
+    assert due.replace(tzinfo=UTC).astimezone(ZoneInfo("Asia/Kolkata")).date() == date(2026, 11, 21)
