@@ -471,9 +471,12 @@ async def test_the_claims_audit_is_sent_the_facts_and_who_may_be_named_and_never
     assert (await api.post(f"{BASE}/audits/claims/run", headers=ceo)).status_code == 202
     query = studio.calls[0]["query"]
     facts, clients = query["approved_facts"], query["client_permissions"]
-    assert len(facts) == 3 and all(set(f) == {"fact_id", "expires_on", "approved_wording", "display_name"} for f in facts)  # the draft is not sent
+    assert len(facts) == 3 and all(set(f) == {"fact_id", "text", "source_id", "expires_on", "approved_wording", "display_name"} and f["source_id"] == f"fact:{f['fact_id']}" for f in facts)  # the draft is not sent
     assert sorted(f["expires_on"] or "" for f in facts)[0] == "" and any(f["expires_on"] == (today - timedelta(days=5)).isoformat() for f in facts)
     assert {c["display_name"]: c["named"] for c in clients} == {"Encore Co": True, "a UK payroll provider": False}
+    flags = {c["display_name"]: c for c in clients}
+    assert all({"name_ok", "quote_ok", "numbers_ok", "logo_ok", "notes"} <= set(c) for c in clients)
+    assert flags["Encore Co"]["numbers_ok"] is True and flags["a UK payroll provider"]["name_ok"] is False  # a fact signs off its numbers; an anonymised client is never allowed by name
     assert "keka" not in json.dumps(query).lower()  # the anonymised customer's real name is nowhere in what leaves
     assert "approved_facts_truncated" not in query
     other = await api.post(f"{BASE}/audits/links/run", headers=ceo)
