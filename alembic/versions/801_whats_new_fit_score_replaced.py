@@ -1,7 +1,7 @@
 """What's new: the earlier fit score is gone from the Fit summary, replaced by Run fit check (17 Nov).
 
-Revision ID: 795
-Revises: 794
+Revision ID: 801
+Revises: 800
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "795"
-down_revision = "794"
+revision = "801"
+down_revision = "800"
 branch_labels = None
 depends_on = None
 
