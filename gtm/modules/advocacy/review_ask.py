@@ -21,7 +21,7 @@ from gtm.modules.advocacy import asks, permissions
 from gtm.modules.advocacy.models import AdvocacyAskRecord as Ask
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
 from gtm.modules.advocacy.review_ask_schemas import (
-    AskAudit, AuditRow, ReviewAskCandidate, ReviewAskDraft, ReviewAskSendIn, ReviewAskSent, ReviewAskSettings, ReviewAskSettingsChange, Site,
+    AskAudit, ReviewAskAuditRow, ReviewAskCandidate, ReviewAskDraft, ReviewAskSendIn, ReviewAskSent, ReviewAskSettings, ReviewAskSettingsChange, Site,
 )  # fmt: skip
 from gtm.modules.advocacy.schemas import CustomerRef
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
@@ -276,26 +276,26 @@ async def audit(session: AsyncSession, today: date | None = None) -> AskAudit:
     """The ask outcome audit (D40-4, R-134): asks nobody closed, agreed asks that never finished, asks inside another's cool-down, approved asks never sent. Read at view time."""
     today = today or permissions.today()
     days = await asks.cooldown_days(session)
-    rows: list[AuditRow] = []
+    rows: list[ReviewAskAuditRow] = []
     names: dict[uuid.UUID, str] = {r.id: r.name for r in (await session.execute(select(companies.c.id, companies.c.name))).all()}
     ref = lambda a: CustomerRef(id=a, name=names.get(a, "An account"))  # noqa: E731
     every = (await session.scalars(select(Ask).order_by(Ask.account_id, Ask.asked_on))).all()
     for ask in every:
         age = (today - ask.asked_on).days
         if ask.kind == "review" and ask.status == "asked" and age >= STALE_DAYS:
-            rows.append(AuditRow(issue="no_outcome", account=ref(ask.account_id), since=ask.asked_on, days=age, detail=f"Asked {age} days ago and nobody recorded how it ended.", ask_id=ask.id))
+            rows.append(ReviewAskAuditRow(issue="no_outcome", account=ref(ask.account_id), since=ask.asked_on, days=age, detail=f"Asked {age} days ago and nobody recorded how it ended.", ask_id=ask.id))
         if ask.kind == "review" and ask.status == "agreed" and age >= STALE_DAYS:
-            rows.append(AuditRow(issue="agreed_not_done", account=ref(ask.account_id), since=ask.asked_on, days=age, detail=f"They agreed {age} days ago and no review is marked done.", ask_id=ask.id))
+            rows.append(ReviewAskAuditRow(issue="agreed_not_done", account=ref(ask.account_id), since=ask.asked_on, days=age, detail=f"They agreed {age} days ago and no review is marked done.", ask_id=ask.id))
     previous: Ask | None = None
     for ask in every:
         if days and previous is not None and previous.account_id == ask.account_id and (ask.asked_on - previous.asked_on).days < days:
-            rows.append(AuditRow(issue="cooldown_broken", account=ref(ask.account_id), since=ask.asked_on, days=(ask.asked_on - previous.asked_on).days,
+            rows.append(ReviewAskAuditRow(issue="cooldown_broken", account=ref(ask.account_id), since=ask.asked_on, days=(ask.asked_on - previous.asked_on).days,
                                  detail=f"Asked again {(ask.asked_on - previous.asked_on).days} days after the last ask ({days}-day rule).", ask_id=ask.id))  # fmt: skip
         previous = ask
     for piece in (await session.scalars(select(Piece).where(Piece.kind == "review_ask", Piece.status == "approved", Piece.account_id.is_not(None)))).all():
         age = (today - (piece.approved_at or piece.updated_at).date()).days
         if age >= 14:
-            rows.append(AuditRow(issue="approved_not_sent", account=ref(piece.account_id), since=(piece.approved_at or piece.updated_at).date(), days=age, detail=f"Approved {age} days ago and not sent.", piece_id=piece.id))  # type: ignore[arg-type]
+            rows.append(ReviewAskAuditRow(issue="approved_not_sent", account=ref(piece.account_id), since=(piece.approved_at or piece.updated_at).date(), days=age, detail=f"Approved {age} days ago and not sent.", piece_id=piece.id))  # type: ignore[arg-type]
     rows.sort(key=lambda r: (-r.days, r.account.name))
     counts: dict[str, int] = {}
     for row in rows:

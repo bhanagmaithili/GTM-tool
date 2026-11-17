@@ -14,7 +14,7 @@ from gtm.modules.advocacy import permissions, reference as service
 from gtm.modules.advocacy.reference_models import ReferencePoolRecord as Pool
 from gtm.modules.advocacy.reference_models import ReferenceRequestRecord as Request
 from gtm.modules.advocacy.reference_schemas import (
-    CallGivenBody, ChooseBody, DecisionBody, PoolChange, PoolCreate, PoolEntry, PoolStatus, ReferenceRequest, ReferenceRequestDetail, RequestCreate, RequestStatus, Tally,
+    CallGivenBody, ChooseBody, DecisionBody, PoolChange, PoolCreate, PoolEntry, PoolStatus, ReferenceRequest, ReferenceRequestDetail, RequestCreate, RequestStatus, ReferenceTally,
 )  # fmt: skip
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -29,8 +29,8 @@ def _see(actor: Actor, request: Request) -> None:
         raise Forbidden("Reference requests are for the Marketing team, and the account owner they're addressed to.")
 
 
-@router.get("/tally", response_model=Tally)
-async def get_reference_tally(session: DbSession, actor: CurrentActor) -> Tally:
+@router.get("/tally", response_model=ReferenceTally)
+async def get_reference_tally(session: DbSession, actor: CurrentActor) -> ReferenceTally:
     """Customers in the pool, how many are usable today, requests still open, and calls given: what the program's tiles read."""
     permissions.require_marketing(actor)
     return await service.tally(session)

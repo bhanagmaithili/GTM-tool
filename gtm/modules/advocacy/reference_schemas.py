@@ -54,7 +54,7 @@ class PoolChange(BaseModel):
     notes: str | None = Field(None, max_length=2000)
 
 
-class Candidate(BaseModel):
+class ReferenceCandidate(BaseModel):
     pool_id: uuid.UUID
     account: CustomerRef
     score: float
@@ -81,8 +81,8 @@ class ReferenceRequest(BaseModel):
     for_account: CustomerRef | None
     requested_by: PersonRef | None
     agent_message: str | None = Field(description="What the agent (or the fallback) did, in plain words.")
-    candidates: list[Candidate]
-    chosen: Candidate | None
+    candidates: list[ReferenceCandidate]
+    chosen: ReferenceCandidate | None
     owner: PersonRef | None
     decision_note: str | None
     decided_at: datetime | None
@@ -118,7 +118,7 @@ class CallGivenBody(BaseModel):
     on: date | None = Field(None, description="The day the call happened; today if left out, never in the future.")
 
 
-class Tally(BaseModel):
+class ReferenceTally(BaseModel):
     pool: int
     usable: int
     requests_open: int

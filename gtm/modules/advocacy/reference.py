@@ -20,7 +20,7 @@ from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
 from gtm.modules.advocacy.reference_models import ReferencePoolRecord as Pool
 from gtm.modules.advocacy.reference_models import ReferenceRequestRecord as Request
 from gtm.modules.advocacy.reference_models import ReferenceUseRecord as Use
-from gtm.modules.advocacy.reference_schemas import Candidate, PoolEntry, ReferenceRequest, ReferenceRequestDetail, Tally, UseLine
+from gtm.modules.advocacy.reference_schemas import ReferenceCandidate, PoolEntry, ReferenceRequest, ReferenceRequestDetail, ReferenceTally, UseLine
 from gtm.modules.advocacy.schemas import CustomerRef
 from gtm.modules.marketing.tables import companies
 from gtm.platform import workspace
@@ -109,12 +109,12 @@ async def usable_entries(session: AsyncSession) -> list[Pool]:
     return [r for r in rows if why_not(r, perms.get(r.account_id)) is None]
 
 
-async def tally(session: AsyncSession) -> Tally:
+async def tally(session: AsyncSession) -> ReferenceTally:
     """The numbers the tiles read (the control panel binds them): customers in the pool, usable, requests still open, calls given."""
     rows = list((await session.scalars(select(Pool))).all())
     usable = len(await usable_entries(session))
     open_requests = len((await session.scalars(select(Request.id).where(Request.status.in_(OPEN)))).all())
-    return Tally(pool=len([r for r in rows if r.status != "retired"]), usable=usable, requests_open=open_requests, calls_given=sum(r.calls_given for r in rows))
+    return ReferenceTally(pool=len([r for r in rows if r.status != "retired"]), usable=usable, requests_open=open_requests, calls_given=sum(r.calls_given for r in rows))
 
 
 # ── ranking: the plain fallback, and the check on whatever the agent proposes ───────────────
@@ -193,12 +193,12 @@ async def request_items(session: AsyncSession, actor: Actor, rows: list[Request]
     user_ids = {u for u in [*(r.requested_by_id for r in rows), *(r.owner_id for r in rows), *[await owner_of(session, p.account_id) for p in pool.values()]] if u}
     people = {u.id: PersonRef(id=u.id, name=u.name) for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(user_ids)))).all()} if user_ids else {}
 
-    async def candidate(item: dict[str, Any]) -> Candidate | None:
+    async def candidate(item: dict[str, Any]) -> ReferenceCandidate | None:
         entry = pool.get(uuid.UUID(item["pool_id"]))
         if entry is None:
             return None
         boss = await owner_of(session, entry.account_id)
-        return Candidate(pool_id=entry.id, account=CustomerRef(id=entry.account_id, name=names.get(entry.account_id, "An account")), score=float(item.get("score") or 0), why=str(item.get("why") or ""),
+        return ReferenceCandidate(pool_id=entry.id, account=CustomerRef(id=entry.account_id, name=names.get(entry.account_id, "An account")), score=float(item.get("score") or 0), why=str(item.get("why") or ""),
                          owner=people.get(boss) if boss in people else None, times_used=entry.times_used, last_used_on=entry.last_used_on)  # fmt: skip
 
     out = []
