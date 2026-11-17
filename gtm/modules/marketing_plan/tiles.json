@@ -250,7 +250,7 @@
    "ref": "stories_live",
    "target": null,
    "window_days": null,
-   "context": "Case studies posted with a link; use in deals needs the deal's asset (not read yet)"
+   "context": "Case studies posted with a link; the reason says how many a deal names as its source asset"
   },
   {
    "motion": "advocacy",
