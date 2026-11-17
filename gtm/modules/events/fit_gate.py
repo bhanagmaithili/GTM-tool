@@ -1,18 +1,16 @@
 """What an event needs before it can be Qualified: a fit summary and the CEO's recorded decision (Go, Go small or Skip).
 
-The fit summary lives in ``event_fit_research`` (the research-first fit check, F3). Until that table exists in a database the old ``event_fit`` row (the earlier
-fit score) counts, so this works on both shapes: F3 adds the table and nothing here changes. ``fit_summary_exists`` is the one place that says "a fit summary exists".
+The fit summary lives in ``event_fit_research`` (the research-first fit check). Only a usable row counts: the retired earlier fit score (``event_fit``) does not.
 """
 
 from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.events import approvals
-from gtm.modules.events.accounts_models import EventFitRecord
 
 # The fit verdict is stored as its own value; when it is recorded as the decision on the qualification approval it becomes this answer.
 FIT_VERDICT_DECISION = {"go": "go", "go_small": "go_with_changes", "skip": "no_go"}
@@ -20,18 +18,18 @@ DECIDER_ROLE = "ceo"  # only the CEO records the decision; the other approvers c
 
 
 async def fit_summary_exists(session: AsyncSession, event_id: uuid.UUID) -> bool:
-    """True when the event has a fit summary: a row in event_fit_research, or (while that table is not there) the earlier event_fit row."""
-    if await session.scalar(text("SELECT to_regclass('event_fit_research') IS NOT NULL")):
-        if await session.scalar(
+    """True when the event has a USABLE fit summary: a row in event_fit_research naming at least one company or giving a reason. The retired earlier fit score
+    (event_fit, which rated only the companies the sweep found) no longer counts, and an empty answer with no reason is 'no usable result'."""
+    if not await session.scalar(text("SELECT to_regclass('event_fit_research') IS NOT NULL")):
+        return False
+    return bool(
+        await session.scalar(
             text(
                 "SELECT EXISTS (SELECT 1 FROM event_fit_research WHERE event_id = :e "
-                "AND (jsonb_array_length(companies) > 0 OR btrim(coalesce(why, '')) <> ''))"  # an empty answer with no reason is not a fit summary
+                "AND (jsonb_array_length(companies) > 0 OR btrim(coalesce(why, '')) <> ''))"
             ),
             {"e": event_id},
-        ):
-            return True
-    return (
-        await session.scalar(select(EventFitRecord.id).where(EventFitRecord.event_id == event_id).limit(1)) is not None
+        )
     )
 
 
