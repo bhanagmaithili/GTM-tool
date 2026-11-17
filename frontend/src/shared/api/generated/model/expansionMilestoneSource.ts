@@ -6,7 +6,7 @@
  */
 
 /**
- * 'closed_won' when a Closed Won deal raised it; 'roster' when the client roster loaded it.
+ * 'closed_won' when a Closed Won deal raised it.
  */
 export type ExpansionMilestoneSource = typeof ExpansionMilestoneSource[keyof typeof ExpansionMilestoneSource];
 
@@ -15,5 +15,4 @@ export type ExpansionMilestoneSource = typeof ExpansionMilestoneSource[keyof typ
 export const ExpansionMilestoneSource = {
   manual: 'manual',
   closed_won: 'closed_won',
-  roster: 'roster',
 } as const;

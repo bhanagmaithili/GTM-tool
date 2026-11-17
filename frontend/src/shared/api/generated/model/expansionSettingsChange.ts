@@ -5,9 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ExpansionSettingsChangeAutoSync } from './expansionSettingsChangeAutoSync';
-import type { ExpansionSettingsChangeDailyCheck } from './expansionSettingsChangeDailyCheck';
 
 export interface ExpansionSettingsChange {
   auto_sync?: ExpansionSettingsChangeAutoSync;
-  daily_check?: ExpansionSettingsChangeDailyCheck;
 }

@@ -616,7 +616,7 @@ export function useGetExpansionPlay<TData = Awaited<ReturnType<typeof getExpansi
 
 
 /**
- * Accept a play card: it is final and closes its task. It hands the customer to its AE: an expansion deal, and a draft email on their Review & send. Nothing is sent.
+ * Accept a play card: it is final and closes its task. It creates no deal; handing it to the account owner is a Sales-side step that is not built yet.
  * @summary Accept Expansion Play
  */
 export const getAcceptExpansionPlayUrl = (playId: string,) => {
@@ -862,7 +862,7 @@ export function useGetExpansionSettings<TData = Awaited<ReturnType<typeof getExp
 
 
 /**
- * An admin turns the daily Closed Won sweep, and the daily check for anniversaries and coming renewals, on or off (both off until turned on).
+ * An admin turns the daily Closed Won sweep on or off (off until turned on).
  * @summary Change Expansion Settings
  */
 export const getChangeExpansionSettingsUrl = () => {

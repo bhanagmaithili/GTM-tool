@@ -5,11 +5,9 @@
  * OpenAPI spec version: 2
  */
 import type { ExpansionCustomer } from './expansionCustomer';
-import type { ExpansionPlayDealId } from './expansionPlayDealId';
 import type { ExpansionPlayDecidedBy } from './expansionPlayDecidedBy';
 import type { ExpansionPlayDecidedOn } from './expansionPlayDecidedOn';
 import type { ExpansionPlayDecisionNote } from './expansionPlayDecisionNote';
-import type { ExpansionPlayDraftId } from './expansionPlayDraftId';
 import type { ExpansionMilestone } from './expansionMilestone';
 import type { ExpansionPlayStatus } from './expansionPlayStatus';
 import type { ExpansionPlayTaskId } from './expansionPlayTaskId';
@@ -17,18 +15,12 @@ import type { ExpansionPlayTaskId } from './expansionPlayTaskId';
 export interface ExpansionPlay {
   account: ExpansionCustomer;
   created_at: string;
-  /** The expansion deal accepting made, for the account's owner. */
-  deal_id?: ExpansionPlayDealId;
   decided_by: ExpansionPlayDecidedBy;
   decided_on: ExpansionPlayDecidedOn;
   decision_note: ExpansionPlayDecisionNote;
-  /** The draft email waiting on the owner's Review & send. Never sent by itself. */
-  draft_id?: ExpansionPlayDraftId;
   id: string;
   milestone: ExpansionMilestone;
   status: ExpansionPlayStatus;
   task_id: ExpansionPlayTaskId;
   title: string;
-  /** What raised the card: the go-live, or a later moment the daily check found. */
-  trigger?: string;
 }

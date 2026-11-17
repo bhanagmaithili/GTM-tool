@@ -20,7 +20,6 @@ vi.mock("@/shared/api/generated/advocacy/advocacy", () => ({
   getGetAskReportQueryKey: () => ["ask-report"],
   getGetAdvocacySettingsQueryKey: () => ["advocacy-settings"],
 }));
-vi.mock("./ReviewAsksPanel", () => ({ ReviewAsksPanel: () => null }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: api.me() }) }));
 
 const ask = (over = {}) => ({

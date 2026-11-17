@@ -84,7 +84,6 @@ const MarketingCalendarPage = lazy(() => import("@/features/marketing/calendar/C
 const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const SalesReviewPage = lazy(() => import("@/features/salesreview/SalesReviewPage"));
 const OwnershipHealthPage = lazy(() => import("@/features/ownershiphealth/OwnershipHealthPage"));
-const ReferenceRequestsPage = lazy(() => import("@/features/advocacy/ReferenceRequestsPage"));
 const MyDayPage = lazy(() => import("@/features/myday/MyDayPage"));
 const EventDuringPage = lazy(() => import("@/features/events/during/DuringPage"));
 const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
@@ -312,7 +311,6 @@ export default function App() {
                     <Route path="sales-analytics" element={<AnalyticsPage />} />
                     <Route path="sales-review" element={<SalesReviewPage />} />
                     <Route path="ownership-health" element={<OwnershipHealthPage />} />
-                    <Route path="reference-requests" element={<ReferenceRequestsPage />} />
                     <Route
                       path="sales-analytics/:tab"
                       element={<AnalyticsPage />}
