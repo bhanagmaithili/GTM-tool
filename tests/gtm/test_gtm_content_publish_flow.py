@@ -288,11 +288,11 @@ async def test_the_deploy_task_goes_to_the_named_website_owner_before_the_author
 
     owner = await make_user(db_session, role="marketing")
     row_settings = await load_settings(db_session)
-    row_settings.event_sweeps = {**(row_settings.event_sweeps or {}), chains.HOLDERS_KEY: {"website_owner": str(owner.id)}}
+    row_settings.event_sweeps = {**(row_settings.event_sweeps or {}), chains.HOLDERS_KEY: {"website_owner": str(owner)}}
     await db_session.flush()
     _, _, row = await _staged(api, db_session, monkeypatch)
     task = (await db_session.execute(select(tasks).where(tasks.c.system_key.like(f"content_staged:{row.id}:%")))).one()
-    assert task.assigned_to_id == owner.id and task.status == "open" and task.workspace == "marketing" and task.title.startswith("Deploy in Framer")
+    assert task.assigned_to_id == owner and task.status == "open" and task.workspace == "marketing" and task.title.startswith("Deploy in Framer")
 
 
 async def test_the_deploy_task_closes_itself_when_the_piece_turns_live_and_only_then(api, db_session, monkeypatch):
