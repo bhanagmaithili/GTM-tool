@@ -27,7 +27,7 @@ UNDO_DAYS = 7
 # Tables whose rows hang on a deal by ``deal_id`` and have an ``id``: moved whole. (Tasks hang on it by entity, below.)
 MOVED = (
     "activities", "call_recordings", "campaign_pause", "company_stage_milestones", "custom_demos", "deal_commitment", "deal_cycle_documents", "deal_cycle_drafts",
-    "deal_cycle_meetings", "deal_cycle_reminders", "deal_documents", "deal_stage_history", "deal_stage_note", "deal_stage_requests", "event_lead_details", "event_participations",
+    "deal_cycle_meetings", "deal_cycle_reminders", "deal_documents", "deal_stage_history", "deal_stage_note", "deal_stage_requests", "event_lead_details", "event_participations", "expansion_plays",
     "intent_alerts", "intent_signal", "intent_watch", "meetings", "salesnav_watch_queue",
 )  # fmt: skip
 # Every other table with a deal_id, and why it isn't moved. A new table with a deal_id must be in one list or the other (a test checks).
