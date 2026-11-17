@@ -88,6 +88,26 @@ export async function run(request, framer) {
   return summary(item, names)
 }
 
+// What Framer's own errors carry besides the message (never the key): a code, a short reference to quote to Framer, and whether trying again is expected to work.
+export function details(error) {
+  const out = {}
+  if (error && typeof error.code === "string") out.code = error.code.slice(0, 60)
+  if (error && typeof error.ref === "string") out.ref = error.ref.slice(0, 80)
+  if (error && typeof error.retryable === "boolean") out.retryable = error.retryable
+  return out
+}
+
+// Open the project; when Framer says a fresh try is expected to work, try once more after 3 s (the caller's limit covers both tries).
+export async function openProject(connect, url, key, wait = 3000) {
+  try {
+    return await connect(url, key)
+  } catch (error) {
+    if (error?.retryable !== true) throw error
+    await new Promise((done) => setTimeout(done, wait))
+    return await connect(url, key)
+  }
+}
+
 const ACCESS = /unauthori[sz]ed|forbidden|invalid.*(key|token)|api key|permission|401|403/i
 
 async function main() {
@@ -101,7 +121,7 @@ async function main() {
     const request = JSON.parse(input)
     if (!OPS.includes(request.op)) throw new Error("That is not something this helper does.")
     const { connect } = await import("framer-api")
-    const opening = connect(process.env.FRAMER_PROJECT_URL, key)
+    const opening = openProject(connect, process.env.FRAMER_PROJECT_URL, key)
     opening.then((f) => (framer = f), () => {}) // a connection that arrives late is still closed on exit
     framer = await within("opening the project", opening, 25000).catch((error) => {
       if (error?.stalled) throw Object.assign(new Error(NOT_READY), { stalled: true })
@@ -112,7 +132,9 @@ async function main() {
     process.exit(0) // the answer is out: never wait for the connection to close (a live disconnect can hang)
   } catch (error) {
     const text = scrub(error?.message || "unknown error")
-    say({ ok: false, error: text.slice(0, 300), access: error?.stalled ? false : ACCESS.test(text), ...(error?.stalled ? { stalled: true } : {}) })
+    const extra = details(error)
+    if (extra.ref) extra.ref = scrub(extra.ref)
+    say({ ok: false, error: text.slice(0, 300), access: error?.stalled ? false : ACCESS.test(text), ...(error?.stalled ? { stalled: true } : {}), ...extra })
   } finally {
     try {
       await Promise.race([framer?.disconnect(), new Promise((done) => setTimeout(done, 2000))])

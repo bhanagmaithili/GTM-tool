@@ -94,6 +94,9 @@ class Framer:
         words = str(answer.get("error") or "").replace(self._key, "[key]") if self._key else str(answer.get("error") or "")
         if answer.get("stalled"):
             raise ToolError(str(answer.get("error") or "Framer did not answer in time.")[:300])  # the helper names the stage that stalled
+        if answer.get("ref") or answer.get("code"):  # Framer's own error: its words and the reference a person can send to Framer
+            said = f"Framer said: {words[:200]}" if words.strip() else "Framer sent an error."
+            raise ToolError(said + (f" (ref {str(answer['ref'])[:80]})" if answer.get("ref") else ""))
         raise ToolError(f"Framer couldn't {doing}" + (f": {words[:200]}" if words.strip() else "."))
 
     async def collections(self) -> list[dict[str, Any]]:
