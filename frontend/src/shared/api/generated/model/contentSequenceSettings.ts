@@ -10,6 +10,8 @@ export interface ContentSequenceSettings {
   agent_on?: boolean;
   /** Whether both Studio slots (marketing.content_pipeline, marketing.content_sequence_run) are on in Settings. */
   agent_ready?: boolean;
+  /** Pillar pages: when on, an agent's draft of a page lands with its author (a draft, theirs) to edit or replace, and goes on to the approval steps only when they Send for review. Off: it goes straight to the approver. */
+  author_reviews_on?: boolean;
   /** Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on. */
   runner_on: boolean;
 }

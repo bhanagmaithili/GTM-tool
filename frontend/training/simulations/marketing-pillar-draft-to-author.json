@@ -1,0 +1,30 @@
+{
+  "id": "marketing-pillar-draft-to-author",
+  "title": "Your agent page draft",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.61-mktpillar",
+  "version": "v5.61-mktpillar",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "An agent-drafted page waits with you before anyone reviews it.",
+  "learned": [
+    "That you edit or replace the agent's page draft, then Send for review"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "When the switch is on, a page the agent drafted shows up in your Review & send list as a draft of your own, with a note that the agent wrote it. Edit it, or type your own over it (the agent's original stays in the piece's history), then press Send for review. Only then does it go to the approval steps. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}

@@ -5,9 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { ContentSequenceSettingsChangeAgentOn } from './contentSequenceSettingsChangeAgentOn';
+import type { ContentSequenceSettingsChangeAuthorReviewsOn } from './contentSequenceSettingsChangeAuthorReviewsOn';
 import type { ContentSequenceSettingsChangeRunnerOn } from './contentSequenceSettingsChangeRunnerOn';
 
 export interface ContentSequenceSettingsChange {
   agent_on?: ContentSequenceSettingsChangeAgentOn;
+  author_reviews_on?: ContentSequenceSettingsChangeAuthorReviewsOn;
   runner_on?: ContentSequenceSettingsChangeRunnerOn;
 }

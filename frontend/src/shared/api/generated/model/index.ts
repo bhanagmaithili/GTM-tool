@@ -1495,6 +1495,7 @@ export * from './contentSequenceNoteNote';
 export * from './contentSequenceSettings';
 export * from './contentSequenceSettingsChange';
 export * from './contentSequenceSettingsChangeAgentOn';
+export * from './contentSequenceSettingsChangeAuthorReviewsOn';
 export * from './contentSequenceSettingsChangeRunnerOn';
 export * from './contentStep';
 export * from './contentStepAgent';

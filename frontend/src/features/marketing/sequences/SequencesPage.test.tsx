@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { MemoryRouter } from "react-router-dom";
 import { SequencesPage } from "./SequencesPage";
 
-const api = vi.hoisted(() => ({ create: vi.fn(), opened: vi.fn(), list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false, agent_on: false, agent_ready: false } }, me: { data: { is_admin: false } }, put: vi.fn(), putDays: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
+const api = vi.hoisted(() => ({ create: vi.fn(), opened: vi.fn(), list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false, agent_on: false, agent_ready: false, author_reviews_on: false } }, me: { data: { is_admin: false } }, put: vi.fn(), putDays: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useListContentSequences: () => api.list,
   useGetContentSequenceSettings: () => api.settings,
@@ -83,6 +83,15 @@ describe("Marketing Sequences", () => {
     expect(screen.getByText(/slots .* are not both on yet/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("switch", { name: "Agent drafting" }));
     expect(api.put).toHaveBeenCalledWith({ data: { agent_on: true } });
+  });
+
+  it("shows an admin the Author reads the agent's page draft first switch, off, and saves only that key", async () => {
+    api.me.data = { is_admin: true };
+    api.list.data = [SEQ];
+    show();
+    expect(screen.getByRole("switch", { name: "Author reads the agent's page draft first" })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("switch", { name: "Author reads the agent's page draft first" }));
+    expect(api.put).toHaveBeenCalledWith({ data: { author_reviews_on: true } });
   });
 
   it("lets an admin change the Measure days for a kind and saves only what changed; non-admins do not see it", async () => {
