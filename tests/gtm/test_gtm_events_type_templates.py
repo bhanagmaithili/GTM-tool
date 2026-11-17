@@ -12,6 +12,7 @@ from gtm.modules.events import vocabulary as v
 from gtm.modules.events.logistics_overview import overview
 from gtm.modules.events.schemas import EventChange
 from gtm.platform.errors import Unprocessable
+from tests.gtm.events_go import grant_go
 from tests.gtm.factories import bearer, make_user, token_for
 from tests.gtm.test_gtm_events_foundation import actor_of, approved_finance, new_event
 
@@ -28,6 +29,7 @@ async def run_through_the_stages(session, event, admin_id):
     """Close each stage's required items, finance-approve it, and move it up to Done. Returns the stages it went through."""
     admin = await actor_of(session, admin_id)
     seen = []
+    await grant_go(session, event)
     for target in v.STATUSES[1:]:
         for item in checklist.open_required(await checklist.items(session, event.id), event.status):
             await checklist.change(session, event, item.id, {"status": "done"}, NOW)

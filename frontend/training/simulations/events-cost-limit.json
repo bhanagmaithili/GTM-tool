@@ -1,0 +1,32 @@
+{
+  "id": "events-cost-limit",
+  "title": "Setting the cost per meeting limit",
+  "personas": [
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-cost-limit"
+  ],
+  "release": "v5.71-evcostlimit",
+  "version": "v5.71-evcostlimit",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Settings > Events has a card for the most you will pay per meeting an event is expected to book. Empty means not set. Nothing is sent.",
+  "learned": [
+    "Finding the cost per meeting limit card",
+    "What empty means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "target": "event-settings-cost-limit",
+      "text": "In Settings, under Events, the card Cost per meeting limit holds the most you will pay for each meeting an event is expected to book. The fit check compares each event's expected cost per meeting with it. If it is empty the cost gate shows 'not set'. Saving it changes nothing else and sends nothing.",
+      "action": "next"
+    }
+  ]
+}

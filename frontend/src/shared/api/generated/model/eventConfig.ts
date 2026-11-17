@@ -6,6 +6,7 @@
  */
 import type { EventConfigApprovalChain } from './eventConfigApprovalChain';
 import type { EventConfigApprovalMode } from './eventConfigApprovalMode';
+import type { CostLimitOutput } from './costLimitOutput';
 
 export interface EventConfig {
   approval_chain?: EventConfigApprovalChain;
@@ -13,6 +14,7 @@ export interface EventConfig {
   approval_email_enabled?: boolean;
   approval_email_reply_capture_enabled?: boolean;
   approval_mode?: EventConfigApprovalMode;
+  cost_per_meeting_limit?: CostLimitOutput;
   lead_end_statuses?: string[];
   tasks_enabled?: boolean;
 }

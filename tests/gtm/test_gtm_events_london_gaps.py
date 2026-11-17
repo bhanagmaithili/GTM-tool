@@ -9,6 +9,7 @@ from gtm.modules.events import documents, stages
 from gtm.modules.events import vocabulary as v
 from gtm.platform.errors import Unprocessable
 from tests.gtm.test_gtm_events_accounts import make_event, who
+from tests.gtm.events_go import grant_go
 from tests.gtm.test_gtm_events_foundation import NOW, actor_of, approved_finance, new_event
 
 ROLES_THAT_MAY = ("marketing", "marketing_head", "admin", "sales_head")
@@ -51,6 +52,7 @@ async def test_an_order_is_a_document_kind_and_never_the_agreement(api, db_sessi
     admin_id, token = await who(db_session)
     admin = await actor_of(db_session, admin_id)
     event = await new_event(db_session, admin_id)
+    await grant_go(db_session, event)
     for status in ("Qualified", "Quoted", "Approved"):
         await stages.move(db_session, event, status, admin_id, NOW)
     await approved_finance(db_session, event, admin)
