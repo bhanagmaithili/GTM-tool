@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-rule-picker",
+  "title": "Set how a lead source is counted",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.82-rulepicker",
+  "version": "v5.82-rulepicker",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control"
+  ],
+  "summary": "Pick the lead fields a source is counted by.",
+  "learned": [
+    "How to count a lead source with the Counted by picker"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "On a motion page, open Conversion, Edit plan, then Edit or map a source. Under Counted by choose Count by a lead field, pick the field, then its value or values. Add a condition when all of them must hold. Lead type offers only its fixed values, and a page path like /case-study/* counts by landing page.",
+      "action": "next"
+    }
+  ]
+}
