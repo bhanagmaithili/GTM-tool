@@ -4,6 +4,7 @@ standard.attach starts every page read (the two call sites in service.py) and re
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -39,6 +40,25 @@ async def has_column(session: AsyncSession, table_name: str, column_name: str) -
 
 async def motions(session: AsyncSession) -> list[MotionRecord]:
     return await memo(session, "motions", lambda s: _all(s.scalars(select(MotionRecord))))
+
+
+def _norm(text_: str | None) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (text_ or "").lower()).strip()
+
+
+async def keyer(session: AsyncSession) -> Callable[[str | None, str | None], tuple[str, str]]:
+    """One key for a (program, channel) however each table wrote it: content sequences, pieces and action items say "A Be found" where the motion's program value is "be-found".
+
+    A program text that is a motion's program value, key, name, or "<letter> <name>" maps to that motion's program value (case and punctuation ignored); any other text stays as it is.
+    The channel is compared with case and spacing ignored.
+    """
+    alias: dict[str, str] = {}
+    for m in await motions(session):
+        canon = m.program_value or m.key
+        for text_ in (m.program_value, m.key, m.name, f"{m.letter} {m.name}"):
+            if _norm(text_):
+                alias.setdefault(_norm(text_), canon)
+    return lambda program, channel: (alias.get(_norm(program), program or ""), _norm(channel))
 
 
 async def sequences(session: AsyncSession) -> list[ContentSequenceRecord]:

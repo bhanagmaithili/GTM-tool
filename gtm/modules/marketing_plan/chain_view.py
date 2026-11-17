@@ -22,9 +22,10 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
     chain_of, held = await shared.chain_state(session)
     program = {m.key: (m.program_value or m.key) for m in await shared.motions(session)}
     kinds = await standard.channel_kinds(session)
+    key_of = await shared.keyer(session)
     for r in rows:
         out = []
-        for kind in sorted(kinds.get((program.get(r.motion_key, r.motion_key), r.name), set())):
+        for kind in sorted(kinds.get(key_of(program.get(r.motion_key, r.motion_key), r.name), set())):
             steps = []
             for s in chain_of.get(kind, []):
                 role_label = WORDS.get(s.role) if s.role else None

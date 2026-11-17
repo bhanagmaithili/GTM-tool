@@ -72,3 +72,25 @@ async def test_a_role_step_shows_its_holder_or_nobody_and_the_author_step_reads_
 async def db_session_inactive(session, user_id):
     await session.execute(text("UPDATE users SET is_active = false WHERE id = :i"), {"i": user_id})
     await session.commit()
+
+
+async def test_a_sequence_written_as_a_be_found_program_still_gives_its_plan_channel_the_chain(api, db_session):
+    """Production's one sequence says program 'A Be found' and channel 'Pillar pages (5)'; the motion's program value is 'be-found'."""
+    from datetime import date
+
+    from gtm.modules.content_sequences.models import ContentSequenceRecord
+    from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
+    from sqlalchemy import select
+
+    _, ceo = await _person(db_session, "ceo")
+    harika, _ = await _person(db_session, "marketing", name="Harika")
+    raghav, _ = await _person(db_session, "marketing_head", name="Raghav")
+    await _plan(db_session, harika)
+    motion = await db_session.scalar(select(MotionRecord).where(MotionRecord.key == "be-found"))
+    db_session.add_all([ChannelRecord(motion_id=motion.id, name="Pillar pages (5)", state="on_track"),
+                        ContentSequenceRecord(name="Pillar run", channel="pillar pages (5)", program="A Be found", piece_kind="page", status="awaiting_approval", interval_days=14, start_date=date(2026, 11, 20))])
+    await _set(db_session, chain={"page": [{"label": "Review", "approver_id": str(harika)}, {"label": "Approve", "approver_id": str(raghav)}]})
+    page = (await api.get(f"{BASE}/motions/be-found", headers=ceo)).json()
+    [chain] = _channel(page, "Pillar pages (5)")["approval_chains"]
+    assert chain["kind"] == "page" and [s["who"] for s in chain["steps"]] == ["Harika", "Raghav"]
+    assert _channel(page, "Blog articles")["approval_chains"] == []  # no sequence: still the single approver
