@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   refresh: vi.fn(),
   refreshAll: vi.fn(),
   linksOn: { current: false },
+  tool: { current: undefined as unknown },
 }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useListContentPieces: (params: { scope: string }) => ({ data: api.list(params.scope), isLoading: false, error: null }),
@@ -41,7 +42,7 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   useGetContentApprovalSettings: () => ({ data: { email_link_approval: api.linksOn.current, approvers: {}, chains: {}, role_holders: {} }, isLoading: false }),
   getGetContentApprovalSettingsQueryKey: () => ["approval-settings"],
   // The tool publish card (X-2) reads its piece's tool state: none here, so it shows nothing.
-  useGetContentPieceToolPublish: () => ({ data: undefined, isLoading: false, error: null }),
+  useGetContentPieceToolPublish: () => ({ data: api.tool.current, isLoading: false, error: null }),
   useActOnContentPieceToolPublish: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useChangeContentPieceToolDetails: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRefreshContentPieceToolStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -80,6 +81,7 @@ describe("Marketing Review & send", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.linksOn.current = false;
+    api.tool.current = undefined;
     api.list.mockReturnValue([piece()]);
     api.detail.mockReturnValue(piece());
   });
@@ -129,6 +131,20 @@ describe("Marketing Review & send", () => {
     expect(api.approve).toHaveBeenCalledWith({ pieceId: "p1" });
     expect(open).toHaveBeenCalledWith("https://docs.example.com/draft", "_blank", "noopener,noreferrer");
     open.mockRestore();
+  });
+
+  it("mounts the tool publish card on an approved piece, and not on one still in review", async () => {
+    api.tool.current = { slot: "marketing.social_publish", tool: "LinkedIn post", on: true, state: "ready", words: "Ready to post", url: null, note: null, details: {}, live_at: null, checked_at: null, detail_names: [], can_edit_details: false, actions: [], can_refresh: false };
+    const user = userEvent.setup();
+    api.detail.mockReturnValue(piece({ status: "approved", can_review: false, can_post: true }));
+    const first = show();
+    await user.click(screen.getByText("Encore launch post"));
+    expect(screen.getByText("Ready to post")).toBeInTheDocument();
+    first.unmount();
+    api.detail.mockReturnValue(piece({ status: "in_review" }));
+    show();
+    await user.click(screen.getByText("Encore launch post"));
+    expect(screen.queryByText("Ready to post")).not.toBeInTheDocument();
   });
 
   it("needs a real address before an approved piece can be marked as posted", async () => {
