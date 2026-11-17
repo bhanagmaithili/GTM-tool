@@ -1,7 +1,7 @@
 """What's new: the cost per meeting limit setting (17 Nov).
 
-Revision ID: 803
-Revises: 802
+Revision ID: 769
+Revises: 768
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "803"
-down_revision = "802"
+revision = "769"
+down_revision = "768"
 branch_labels = None
 depends_on = None
 

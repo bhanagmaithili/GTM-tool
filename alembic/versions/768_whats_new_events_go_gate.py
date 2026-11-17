@@ -1,7 +1,7 @@
 """What's new: an event needs a fit summary and the CEO's recorded decision before it is Qualified (17 Nov).
 
-Revision ID: 802
-Revises: 801
+Revision ID: 768
+Revises: 767
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "802"
-down_revision = "801"
+revision = "768"
+down_revision = "767"
 branch_labels = None
 depends_on = None
 

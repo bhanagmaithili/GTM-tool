@@ -1,7 +1,7 @@
 """event_accounts.research: why a company found by the fit research is on an event's list (F6).
 
-Revision ID: 804
-Revises: 803
+Revision ID: 770
+Revises: 769
 Create Date: 2026-11-17
 
 ADD COLUMN event_accounts.research JSONB NULL (evidence label, titles, source link, ICP verdict, persona match, role, edition). The numbers are placeholders;
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "804"
-down_revision = "803"
+revision = "770"
+down_revision = "769"
 branch_labels = None
 depends_on = None
 
