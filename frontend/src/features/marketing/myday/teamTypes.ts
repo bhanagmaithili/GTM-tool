@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiFetch } from "@/shared/api/http";
+import { myDayUrl } from "./useMarketingMyDay";
 import type { MyDayStaleApproval, MyDayTab } from "./types";
 
 // Hand-written from the X-11 contract (GET /marketing/my-day). Swap for the generated client once it is regenerated.
@@ -49,7 +50,7 @@ export function useMyDayTab(tab: "done" | "team") {
   return useQuery({
     queryKey: ["marketing-my-day", tab, TZ],
     staleTime: MINUTE,
-    queryFn: () => apiFetch<MyDayTabAnswer>(`/marketing/my-day?tab=${tab}&tz=${encodeURIComponent(TZ)}`),
+    queryFn: () => apiFetch<MyDayTabAnswer>(myDayUrl(tab, TZ)),
   });
 }
 
