@@ -60,12 +60,12 @@ export function NewClaimDialog({ onClose, onMade }: { onClose: () => void; onMad
       >
         <Field label="Competitor" hint="Type it once; it is offered next time.">
           <Input list="competitor-names" value={competitor} onChange={(event) => setCompetitor(event.target.value)} placeholder="Rival Co" />
-          <datalist id="competitor-names">
-            {(competitors.data ?? []).map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
         </Field>
+        <datalist id="competitor-names">
+          {(competitors.data ?? []).map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
         <Field label="The claim, as it may be printed">
           <Input maxLength={500} value={claim} onChange={(event) => setClaim(event.target.value)} placeholder="Rival Co charges per seat" />
         </Field>

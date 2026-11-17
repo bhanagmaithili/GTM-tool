@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 
 import { getGetContentApprovalSettingsQueryKey, useGetContentApprovalSettings, usePutContentApprovalSettings } from "@/shared/api/generated/content/content";
-import type { TeamMember } from "@/shared/api/generated/model";
+import type { ContentApprovalSettingsChange, TeamMember } from "@/shared/api/generated/model";
 import { Button, Dialog, Select, Skeleton, Switch, toast } from "@/shared/ui";
 import { ChainEditor, type RoleHolders, type SavedStep } from "./ChainEditor";
 import { KINDS } from "./pieces";
@@ -15,7 +15,7 @@ export function ApprovalSettingsDialog({ team, onClose }: { team: TeamMember[] |
   const save = usePutContentApprovalSettings();
   const apply = async (data: { email_link_approval?: boolean; approvers?: Record<string, string | null>; chains?: Record<string, SavedStep[] | null>; role_holders?: RoleHolders; delegate?: StandInChange }) => {
     try {
-      await save.mutateAsync({ data });
+      await save.mutateAsync({ data: data as ContentApprovalSettingsChange }); // the stand-in kinds are plain strings here; the server checks them
       await queryClient.invalidateQueries({ queryKey: getGetContentApprovalSettingsQueryKey() });
       toast.success("Saved");
     } catch (error) {

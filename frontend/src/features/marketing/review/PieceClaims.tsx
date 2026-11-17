@@ -45,7 +45,7 @@ export function PieceClaims({ piece, busy, save }: { piece: ContentPieceDetail; 
         {options.length === 0 ? <p className="text-sm text-fg-muted">No approved competitor claims yet. Add and approve one under Customers › Competitor claims.</p> : null}
         {options.map((claim) => (
           <div key={claim.id} className="flex items-start gap-2 text-sm">
-            <Checkbox checked={chosen.has(claim.id)} disabled={busy} label={`${claim.competitor}: ${claim.claim}`} onChange={(on) => toggle(claim.id, on)} />
+            <Checkbox checked={chosen.has(claim.id)} label={`${claim.competitor}: ${claim.claim}`} onChange={(on) => !busy && toggle(claim.id, on)} />
             <span>
               <span className="font-medium">{claim.competitor}</span>: {claim.claim}
             </span>
