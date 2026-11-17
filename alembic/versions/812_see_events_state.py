@@ -1,7 +1,7 @@
 """Control panel: the Be there Events channel shows 'See Events tab' as its state (B20-1).
 
-Revision ID: 811
-Revises: 810
+Revision ID: 812
+Revises: 811
 Create Date: 2026-11-17
 
 Data only. A channel that points at another motion and was seeded as 'On track' gets the state it was meant to show. Idempotent. The number is a placeholder until Build
@@ -10,8 +10,8 @@ renumbers it onto its train.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "811"
-down_revision = "810"
+revision = "812"
+down_revision = "811"
 branch_labels = None
 depends_on = None
 
