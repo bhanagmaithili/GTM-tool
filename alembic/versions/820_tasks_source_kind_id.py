@@ -1,7 +1,7 @@
 """Tasks: which item a task is about (source_kind, source_id), backfilled from system_key (X-11, Marketing My day).
 
-Revision ID: 818
-Revises: 817
+Revision ID: 820
+Revises: 819
 Create Date: 2026-11-17
 
 Placeholder number until Build renumbers it onto its train. Two nullable columns and a backfill; nothing is deleted, dismissed or changed besides these two columns.
@@ -19,8 +19,8 @@ The read model (gtm.modules.myday.marketing) resolves content_step rows to their
 import sqlalchemy as sa
 from alembic import op
 
-revision = "818"
-down_revision = "817"
+revision = "820"
+down_revision = "819"
 branch_labels = None
 depends_on = None
 

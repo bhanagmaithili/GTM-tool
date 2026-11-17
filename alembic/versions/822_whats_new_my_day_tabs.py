@@ -1,7 +1,7 @@
 """What's new: Marketing My day has tabs (My day, Upcoming, Done, Team) and the Tasks page moved into it.
 
-Revision ID: 820
-Revises: 819
+Revision ID: 822
+Revises: 821
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "820"
-down_revision = "819"
+revision = "822"
+down_revision = "821"
 branch_labels = None
 depends_on = None
 

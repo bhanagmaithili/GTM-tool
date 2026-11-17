@@ -1,7 +1,7 @@
 """What's new: the Control panel's Overdue now counts every open past-due task, the same as My day (X-11).
 
-Revision ID: 821
-Revises: 820
+Revision ID: 823
+Revises: 822
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "821"
-down_revision = "820"
+revision = "823"
+down_revision = "822"
 branch_labels = None
 depends_on = None
 
