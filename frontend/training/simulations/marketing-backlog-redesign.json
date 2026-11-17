@@ -1,0 +1,46 @@
+{
+  "id": "marketing-backlog-redesign",
+  "title": "The Backlog by channel",
+  "personas": [
+    "marketing",
+    "marketing_head",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "The Backlog lists channels on the left and keeps each channel's ideas in three tabs: To review, Up next (in order) and Used & rejected. One Get ideas box asks the Marketing agent. Nothing is sent or posted.",
+  "learned": [
+    "Where a channel's ideas to review and its up next list are",
+    "That the top Up next idea is the theme of the channel's next run",
+    "That Accept, Edit and Reject work only on channels you own, unless you are a head or admin"
+  ],
+  "routes": [
+    "/marketing/backlog"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-backlog2",
+  "version": "v5.99-backlog2",
+  "duration_min": 2,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Pick a channel in the list on the left. The two counts show how many ideas wait for your review and how many are up next. My channels is the default; heads and admins see All.",
+      "action": "next",
+      "route": "/marketing/backlog"
+    },
+    {
+      "id": "s2",
+      "text": "On To review, Accept an idea, Edit it in place, or Reject it with a reason (the reason is kept so the same idea is not suggested again). Only the channel's owner, a head or an admin can; everyone else reads.",
+      "action": "next",
+      "route": "/marketing/backlog"
+    },
+    {
+      "id": "s3",
+      "text": "Up next is in order. The top idea feeds the channel's next run. Use Move up to change the order, or Back to review to take an idea out. Nothing is sent or posted from here.",
+      "action": "next",
+      "route": "/marketing/backlog"
+    }
+  ]
+}

@@ -1,67 +1,75 @@
-import { Lightbulb, Plus, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { Lightbulb, Settings } from "lucide-react";
+import { useMemo, useState } from "react";
 
-import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, toast, Tooltip } from "@/shared/ui";
-import { acceptedLine, FILTERS, STATUS } from "./backlog";
+import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton } from "@/shared/ui";
 import { useMe } from "@/shared/session/me";
-import { AcceptStepCard } from "./AcceptStepCard";
-import { type BacklogStatus, useAcceptStep, useAskForSuggestions, useBacklogChannels, useBacklogItems, useSuggestStatus } from "./backlogApi";
-import { BacklogRow } from "./BacklogRow";
+import { type BacklogChannel, useAskForSuggestions, useBacklogChannels, useSuggestStatus } from "./backlogApi";
+import { ChannelHeader } from "./ChannelHeader";
+import { ChannelSettingsDrawer } from "./ChannelSettingsDrawer";
+import { ChannelRail, type RailView } from "./ChannelRail";
+import { GetIdeasBox } from "./GetIdeasBox";
+import { IdeaTabs } from "./IdeaTabs";
 import { ItemDialog } from "./ItemDialog";
 import { NewItemDialog } from "./NewItemDialog";
-import { ThemeAsk } from "./ThemeAsk";
 
-/** Ideas for each channel (a content topic, an ad angle, an event, an outreach play). The channel's owner accepts, edits, rejects or adds; the next accepted idea becomes the theme of the channel's next run. Nothing is sent from here. */
+const OFF = "Suggestions from the Marketing agent aren't switched on yet.";
+
+/** Ideas for each channel (a content topic, an ad angle, an event, an outreach play). A rail of channels on the left, the picked channel's header, one Get ideas box and its ideas on the right. The channel's owner accepts, edits, rejects or adds; the next accepted idea becomes the theme of the channel's next run. Nothing is sent from here. */
 export function BacklogPage() {
   const channels = useBacklogChannels();
-  const [picked, setPicked] = useState<string | null>(null);
-  const wanted = new URLSearchParams(window.location.search).get("channel")?.toLowerCase(); // a link such as /marketing/backlog?channel=Pillar%20pages opens on that channel (its id or its name)
-  const [status, setStatus] = useState<BacklogStatus>("suggested");
-  const [open, setOpen] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const channel = channels.data?.find((c) => c.id === picked) ?? channels.data?.find((c) => c.id.toLowerCase() === wanted || c.name.toLowerCase() === wanted) ?? channels.data?.[0];
-  const items = useBacklogItems(channel?.id ?? null, status);
-  const suggest = useSuggestStatus();
   const { data: me } = useMe();
-  const acceptStep = useAcceptStep();
+  const suggest = useSuggestStatus();
   const ask = useAskForSuggestions();
+  const wanted = new URLSearchParams(window.location.search).get("channel")?.toLowerCase(); // a link such as /marketing/backlog?channel=Pillar%20pages opens on that channel (its id or its name)
+  const [picked, setPicked] = useState<string | null>(null);
+  const [chosenView, setChosenView] = useState<RailView | null>(null);
+  const [query, setQuery] = useState("");
+  const [showParked, setShowParked] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [made, setMade] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
+  const [settings, setSettings] = useState(false);
+
+  const all = channels.data ?? [];
+  const mine = (c: BacklogChannel) => c.is_mine ?? Boolean(me && c.owner?.id === me.id);
+  const isHead = me?.is_admin || me?.role === "marketing_head";
+  const deepLinked = all.find((c) => c.id.toLowerCase() === wanted || c.name.toLowerCase() === wanted);
+  const view: RailView = chosenView ?? (isHead || !all.some(mine) || (deepLinked && !mine(deepLinked)) ? "all" : "mine");
+  const shown = useMemo(() => all.filter((c) => (showParked || !c.parked || c.id === picked || c === deepLinked) && (view === "all" || mine(c)) && c.name.toLowerCase().includes(query.trim().toLowerCase())), [all, showParked, view, query, picked, me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const channel = shown.find((c) => c.id === picked) ?? shown.find((c) => c === deepLinked) ?? shown[0];
+
+  // Falling back to another channel is never silent: a link or a pick that matches nothing says which channel is shown instead.
+  const missing = (picked && !shown.some((c) => c.id === picked)) || (wanted && !picked && !deepLinked);
+  const fallbackNotice = missing && channel ? `Channel not found: showing ${channel.name}` : null;
+
   const canAsk = Boolean(channel?.can_manage && suggest.data?.ready);
+  // The button is never silently grey: the line under it always says why.
+  const hint = !channel?.can_manage
+    ? "You can read this backlog; its owner decides."
+    : suggest.error
+      ? `Couldn't check whether the Marketing agent is ready: ${suggest.error instanceof Error ? suggest.error.message : "request failed"}`
+      : !suggest.data
+        ? "Checking…"
+        : suggest.data.ready
+          ? "Ask the Marketing agent for ideas."
+          : (suggest.data.message ?? OFF);
   const askNow = async (theme?: string) => {
     if (!channel) return;
+    setNotice(null);
+    setAskError(null);
     try {
-      toast.success((await ask.mutateAsync(theme ? { channelId: channel.id, theme } : channel.id)).message);
+      setNotice((await ask.mutateAsync(theme ? { channelId: channel.id, theme } : channel.id)).message);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The agent wasn't asked");
+      const message = error instanceof Error ? error.message : "The agent wasn't asked";
+      if (/already/i.test(message)) setNotice(message);
+      else setAskError(message);
     }
   };
 
   return (
     <Page>
-      <PageHeader
-        icon={
-          <IconMark>
-            <Lightbulb />
-          </IconMark>
-        }
-        title="Backlog"
-        description="Ideas for each channel. The channel's owner accepts, edits or rejects them, and the next accepted one becomes the theme of its next run."
-        actions={
-          channel ? (
-            <>
-              <Tooltip content={suggest.data?.ready ? (channel.can_manage ? "Ask the Marketing agent for ideas for this channel." : "Only this channel's owner asks for ideas.") : (suggest.data?.message ?? "Suggestions from the Marketing agent aren't switched on yet.")}>
-                <span>
-                  <Button size="sm" disabled={!canAsk} loading={ask.isPending} onClick={() => void askNow()}>
-                    <Sparkles /> Suggest more
-                  </Button>
-                </span>
-              </Tooltip>
-              <Button size="sm" variant="primary" disabled={!channel.can_manage} onClick={() => setAdding(true)}>
-                <Plus /> Add an idea
-              </Button>
-            </>
-          ) : null
-        }
-      />
+      <PageHeader icon={<IconMark><Lightbulb /></IconMark>} title="Backlog" description="Ideas for each channel. The channel's owner accepts, edits or rejects them, and the next accepted one becomes the theme of its next run." />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
         {channels.isLoading ? (
           <Skeleton className="h-48" />
@@ -70,66 +78,26 @@ export function BacklogPage() {
         ) : channels.data.length === 0 ? (
           <EmptyState title="No channels yet" description="The Marketing plan has no channels, so there is nothing to keep a backlog for." />
         ) : (
-          <>
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Channel">
-              {channels.data.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={c.id === channel?.id}
-                  onClick={() => setPicked(c.id)}
-                  className={`rounded-md border px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${c.id === channel?.id ? "border-accent bg-surface-raised font-medium" : "border-line-subtle bg-surface hover:bg-surface-raised"}`}
-                >
-                  {c.name}
-                  <span className="ml-2 text-fg-muted">{c.counters.accepted} ready</span>
-                </button>
-              ))}
+          <div className="flex flex-col gap-5 md:flex-row md:items-start">
+            <ChannelRail channels={shown} selectedId={channel?.id} view={view} onView={setChosenView} query={query} onQuery={setQuery} showParked={showParked} onShowParked={setShowParked} hasParked={all.some((c) => c.parked)} onPick={(id) => { setPicked(id); setNotice(null); setAskError(null); }} />
+            <div className="flex min-w-0 flex-1 flex-col gap-4">
+              {channel ? (
+                <>
+                  {fallbackNotice ? <p role="status" className="rounded-md bg-surface-raised px-3 py-2 text-sm">{fallbackNotice}</p> : null}
+                  <ChannelHeader channel={channel} actions={<Button size="sm" onClick={() => setSettings(true)}><Settings /> Channel settings</Button>} />
+                  <GetIdeasBox disabled={!canAsk} busy={ask.isPending} hint={hint} error={askError} running={Boolean(channel.running)} notice={notice} canAdd={channel.can_manage} onAsk={askNow} onAdd={() => setAdding(true)} />
+                  <IdeaTabs key={channel.id} channel={channel} canAct={channel.can_manage} />
+                </>
+              ) : (
+                <EmptyState title="No channel to show" description="Nothing matches. Clear the search or switch to All." />
+              )}
             </div>
-            {channel ? (
-              <p className="text-sm text-fg-muted">
-                {channel.motion_name} · {channel.owner ? `Owner: ${channel.owner.name}` : (channel.owner_note ?? "No owner named yet")} · {acceptedLine(channel.counters)}
-                {channel.can_manage ? "" : " · You can read this backlog; its owner decides."}
-              </p>
-            ) : null}
-            {/pillar/i.test(channel?.name ?? "") ? (
-              <ThemeAsk disabled={!canAsk} busy={ask.isPending} why={suggest.data?.ready ? (channel?.can_manage ? "Ask the Marketing agent for ideas on your theme." : "Only this channel's owner asks for ideas.") : (suggest.data?.message ?? "Suggestions from the Marketing agent aren't switched on yet.")} onAsk={askNow} />
-            ) : null}
-            {me?.is_admin && acceptStep.data ? <AcceptStepCard key={String(acceptStep.data.on) + (acceptStep.data.role ?? acceptStep.data.approver?.id ?? "")} step={acceptStep.data} /> : null}
-            <div className="max-w-full min-w-0 self-start overflow-x-auto">
-              <Segmented label="Show" options={FILTERS.map((f) => ({ ...f, label: `${f.label} (${channel?.counters[f.value] ?? 0})` }))} value={status} onChange={setStatus} />
-            </div>
-            {items.isLoading ? (
-              <Skeleton className="h-40" />
-            ) : items.error || !items.data ? (
-              <ErrorState title="Couldn't load the ideas" />
-            ) : items.data.length === 0 ? (
-              <EmptyState title={`Nothing ${STATUS[status].label.toLowerCase()}`} description={status === "accepted" ? "Accept a suggestion or add an idea: the next accepted idea is the theme of the next run." : "Nothing here at the moment."} />
-            ) : (
-              <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line-subtle bg-surface">
-                {items.data.map((item) => (
-                  <li key={item.id}>
-                    <BacklogRow item={item} onOpen={() => setOpen(item.id)} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+          </div>
         )}
       </div>
-      {adding && channel ? (
-        <NewItemDialog
-          channelId={channel.id}
-          channelName={channel.name}
-          onClose={() => setAdding(false)}
-          onMade={(id) => {
-            setAdding(false);
-            setStatus("accepted");
-            setOpen(id);
-          }}
-        />
-      ) : null}
-      {open ? <ItemDialog id={open} onClose={() => setOpen(null)} /> : null}
+      {settings && channel ? <ChannelSettingsDrawer channel={channel} open onOpenChange={setSettings} /> : null}
+      {adding && channel ? <NewItemDialog channelId={channel.id} channelName={channel.name} onClose={() => setAdding(false)} onMade={(id) => { setAdding(false); setMade(id); }} /> : null}
+      {made ? <ItemDialog id={made} onClose={() => setMade(null)} /> : null}
     </Page>
   );
 }

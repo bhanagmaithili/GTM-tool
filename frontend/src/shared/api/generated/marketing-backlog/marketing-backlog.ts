@@ -887,6 +887,77 @@ export const useApproveBacklogItem = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Up next: take an idea no run has taken back to To review. Owner, head or admin.
+ * @summary Back To Review Backlog Item
+ */
+export const getBackToReviewBacklogItemUrl = (itemId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing-backlog/items/${itemId}/back-to-review`
+}
+
+export const backToReviewBacklogItem = async (itemId: string, options?: RequestInit): Promise<BacklogItemDetail> => {
+  
+  return apiFetch<BacklogItemDetail>(getBackToReviewBacklogItemUrl(itemId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getBackToReviewBacklogItemMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof backToReviewBacklogItem>>, TError,{itemId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof backToReviewBacklogItem>>, TError,{itemId: string}, TContext> => {
+
+const mutationKey = ['backToReviewBacklogItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof backToReviewBacklogItem>>, {itemId: string}> = (props) => {
+          const {itemId} = props ?? {};
+
+          return  backToReviewBacklogItem(itemId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BackToReviewBacklogItemMutationResult = NonNullable<Awaited<ReturnType<typeof backToReviewBacklogItem>>>
+    
+    export type BackToReviewBacklogItemMutationError = HTTPValidationError
+
+    /**
+ * @summary Back To Review Backlog Item
+ */
+export const useBackToReviewBacklogItem = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof backToReviewBacklogItem>>, TError,{itemId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof backToReviewBacklogItem>>,
+        TError,
+        {itemId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getBackToReviewBacklogItemMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The approver (or an admin) declines it, with a reason that is kept so the idea is not suggested again.
  * @summary Decline Backlog Item
  */
@@ -956,6 +1027,77 @@ export const useDeclineBacklogItem = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDeclineBacklogItemMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Up next: put the idea one place higher (the top one feeds the next run). Owner, head or admin.
+ * @summary Move Up Backlog Item
+ */
+export const getMoveUpBacklogItemUrl = (itemId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing-backlog/items/${itemId}/move-up`
+}
+
+export const moveUpBacklogItem = async (itemId: string, options?: RequestInit): Promise<BacklogItemDetail> => {
+  
+  return apiFetch<BacklogItemDetail>(getMoveUpBacklogItemUrl(itemId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getMoveUpBacklogItemMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveUpBacklogItem>>, TError,{itemId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof moveUpBacklogItem>>, TError,{itemId: string}, TContext> => {
+
+const mutationKey = ['moveUpBacklogItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveUpBacklogItem>>, {itemId: string}> = (props) => {
+          const {itemId} = props ?? {};
+
+          return  moveUpBacklogItem(itemId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MoveUpBacklogItemMutationResult = NonNullable<Awaited<ReturnType<typeof moveUpBacklogItem>>>
+    
+    export type MoveUpBacklogItemMutationError = HTTPValidationError
+
+    /**
+ * @summary Move Up Backlog Item
+ */
+export const useMoveUpBacklogItem = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveUpBacklogItem>>, TError,{itemId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof moveUpBacklogItem>>,
+        TError,
+        {itemId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getMoveUpBacklogItemMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

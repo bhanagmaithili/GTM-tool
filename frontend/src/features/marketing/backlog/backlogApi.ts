@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiFetch } from "@/shared/api/http";
+import { useAuth } from "@/shared/session/auth";
 
 /** The Marketing backlog API (gtm/modules/marketing_backlog), hand-typed until the generated client is regenerated. */
 export type BacklogStatus = "suggested" | "accepted" | "scheduled" | "done" | "rejected";
@@ -26,6 +27,19 @@ export interface BacklogChannel {
   owner_note: string | null;
   can_manage: boolean;
   counters: Counters;
+  /** Added by the Backlog redesign (P1); the page falls back to the counters while the API does not send them. */
+  parked?: boolean;
+  cadence?: string | null;
+  is_mine?: boolean;
+  running?: boolean;
+  to_review?: number;
+  up_next?: number;
+  next_run?: NextRun | null;
+}
+export interface NextRun {
+  sequence_name?: string | null;
+  needs_theme_by?: string | null;
+  takes_item_id?: string | null;
 }
 export interface Evidence {
   source?: string | null;
@@ -78,7 +92,12 @@ const BASE = "/api/v2/marketing-backlog";
 const KEY = [BASE];
 const json = (method: string, body?: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
-export const useBacklogChannels = () => useQuery({ queryKey: [...KEY, "channels"], queryFn: () => apiFetch<BacklogChannel[]>(`${BASE}/channels`), staleTime: 30_000 });
+/** Who is looking: the effective user (the person being viewed under view-as). Answers that depend on the viewer are keyed by it, so switching view-as never shows the last person's answer. */
+const useViewer = () => useAuth().user?.id ?? "anonymous";
+export const useBacklogChannels = () => {
+  const viewer = useViewer();
+  return useQuery({ queryKey: [...KEY, "channels", viewer], queryFn: () => apiFetch<BacklogChannel[]>(`${BASE}/channels`), staleTime: 10_000, refetchOnWindowFocus: true });
+};
 export const useBacklogItems = (channelId: string | null, status: BacklogStatus | null) =>
   useQuery({
     queryKey: [...KEY, "items", channelId, status],
@@ -101,7 +120,11 @@ export interface SuggestStatus {
   ready: boolean;
   message: string | null;
 }
-export const useSuggestStatus = () => useQuery({ queryKey: [...KEY, "suggest-status"], queryFn: () => apiFetch<SuggestStatus>(`${BASE}/suggest-status`), staleTime: 60_000 });
+/** Is the suggest slot ready? Keyed by the viewed user, fresh for 10 s at most and refetched when the window regains focus, so a stale answer can't leave Get ideas grey. */
+export const useSuggestStatus = () => {
+  const viewer = useViewer();
+  return useQuery({ queryKey: [...KEY, "suggest-status", viewer], queryFn: () => apiFetch<SuggestStatus>(`${BASE}/suggest-status`), staleTime: 10_000, refetchOnWindowFocus: true });
+};
 /** Ask for ideas: a channel id alone, or with the person's own theme (<= 300 characters) and how many ideas (3 to 5). */
 export type SuggestAsk = string | { channelId: string; theme?: string; count?: number };
 export const useAskForSuggestions = () =>

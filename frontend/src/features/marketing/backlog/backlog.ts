@@ -23,3 +23,25 @@ export function acceptedLine(c: Counters): string {
   if (!decided || c.accept_rate === null) return "No suggestion decided yet";
   return `${c.ever_accepted} of ${decided} suggestions accepted (${Math.round(c.accept_rate * 100)}%)`;
 }
+
+type Channel = import("./backlogApi").BacklogChannel;
+
+/** The two counts the rail shows: ideas waiting for the owner, and ideas queued for the next runs. */
+export const toReview = (c: Channel) => c.to_review ?? c.counters.suggested;
+export const upNext = (c: Channel) => c.up_next ?? c.counters.accepted + c.counters.scheduled;
+
+/** Channels grouped by motion, in the order the motions first appear. */
+export function groupByMotion(channels: Channel[]): { motion: string; channels: Channel[] }[] {
+  const groups = new Map<string, Channel[]>();
+  for (const c of channels) groups.set(c.motion_name, [...(groups.get(c.motion_name) ?? []), c]);
+  return [...groups].map(([motion, list]) => ({ motion, channels: list }));
+}
+
+/** One line for the Next run banner. Falls back to the counts while the API sends no next-run detail. */
+export function nextRunLine(c: Channel): string {
+  const run = c.next_run;
+  const next = upNext(c);
+  const by = run?.needs_theme_by ? new Date(run.needs_theme_by).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : null;
+  const head = run?.sequence_name ? `${run.sequence_name}${by ? ` needs a theme by ${by}` : ""}. ` : "";
+  return `${head}${next > 0 ? "The top idea in Up next becomes the theme of the next run." : "Nothing is in Up next yet: accept an idea so the next run has a theme."}`;
+}
