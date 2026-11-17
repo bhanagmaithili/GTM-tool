@@ -14,8 +14,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.integrations.framer import TEST_SLUG, Framer, missing_fields
+from gtm.integrations.brevo import ToolError
+from gtm.integrations.framer import TEST_SLUG, Framer
 from gtm.modules.content import live_asset, page_html
+from gtm.modules.content.tool_publish_framer_channels import BY_SLOT, CHANNELS, FRAMER_SLOTS, Channel
 from gtm.modules.content import tool_publish as rules
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.publish import address_end
@@ -24,10 +26,7 @@ from gtm.modules.content.tool_publish_connect import values_for
 from gtm.modules.content.tool_publish_models import ToolPublishRecord as Row
 from gtm.platform.identity import UserRecord
 
-SLOT = "marketing.framer_publish"
 TOOL = "framer"
-DEFAULT_COLLECTION = "Pillar pages"
-NEEDED = {"live_page_base": "the live page address (for example https://www.beacon.li/pillar/)"}
 GONE = "The item is no longer in Framer. Try again makes a new one."
 NOT_YET = "The item is not a draft in Framer any more, but the page isn't up on the website yet. The check looks again every hour."
 
@@ -36,10 +35,9 @@ def _text(settings: dict[str, Any], name: str) -> str:
     return str(settings.get(name) or "").strip()
 
 
-def _missing_settings(settings: dict[str, Any]) -> str | None:
-    lacking = [words for name, words in NEEDED.items() if not _text(settings, name)]
-    if lacking:
-        return f"An admin needs to set {', '.join(lacking)} on the Framer slot."
+def _missing_settings(settings: dict[str, Any], channel: Channel) -> str | None:
+    if not _text(settings, "live_page_base"):
+        return f"An admin needs to set the live page address (for example {channel.live_example}) on the Framer slot."
     for name in ("live_page_base", "staging_base"):
         if _text(settings, name) and not _text(settings, name).lower().startswith("https://"):
             return f"The {name.replace('_', ' ')} on the Framer slot must start with https://."
@@ -56,21 +54,32 @@ async def _connect(session: AsyncSession, piece: Piece, settings: dict[str, Any]
     return Framer(values["api_key"], values["project_url"])
 
 
-async def _why_not(session: AsyncSession, settings: dict[str, Any]) -> str | None:
+async def _asking(coro: Any) -> Any:
+    """Framer's own refusals reach the piece as plain words (the helper's error text, never the key), not as an unexpected error."""
     try:
-        await values_for(session, TOOL, ("api_key", "project_url"))
-    except NotConnected as error:
-        return rules.words_of(error)
-    return _missing_settings(settings)
+        return await coro
+    except ToolError as error:
+        raise ToolSaysNo(str(error)) from None
 
 
-async def _collection(call: Call) -> dict[str, Any]:
+def _why_not(channel: Channel):
+    async def why_not(session: AsyncSession, settings: dict[str, Any]) -> str | None:
+        try:
+            await values_for(session, TOOL, ("api_key", "project_url"))
+        except NotConnected as error:
+            return rules.words_of(error)
+        return _missing_settings(settings, channel)
+
+    return why_not
+
+
+async def _collection(call: Call, channel: Channel) -> dict[str, Any]:
     """The slot's collection (by name or id), with every field the CRM fills in. Anything missing or mistyped is said in plain words."""
-    wanted = _text(call.settings, "collection") or DEFAULT_COLLECTION
-    found = next((c for c in await call.client.collections() if wanted in (c["name"], c["id"])), None)
+    wanted = _text(call.settings, "collection") or channel.collection
+    found = next((c for c in await _asking(call.client.collections()) if wanted in (c["name"], c["id"])), None)
     if found is None:
         raise ToolSaysNo(f'There is no CMS collection called "{wanted}" in the Framer project.')
-    if lacking := missing_fields(found["fields"]):
+    if lacking := [name for name in channel.required if name not in found["fields"]]:
         raise ToolSaysNo(f'The Framer collection "{found["name"]}" is missing: {", ".join(lacking)}. The names must match exactly.')
     return found
 
@@ -80,29 +89,14 @@ async def _author(session: AsyncSession, piece: Piece) -> str:
     return (user.name or user.email) if user else ""
 
 
-async def _fields(call: Call, piece: Piece, available: list[str]) -> tuple[dict[str, Any], str]:
-    """The item's fields by their exact Framer names, only those the collection has, and what happened to the FAQ ("filled", "empty" or "no field").
-    A "## FAQ" section in the text goes into the FAQ field and out of the Body; with none, FAQ stays empty."""
-    body, faq = page_html.split_faq(piece.body or "") if "FAQ" in available else (piece.body or "", "")
-    fields: dict[str, Any] = {
-        "Title": piece.title.strip(), "Slug": address_end(piece), "Body": page_html.render(body),
-        "Meta title": piece.publish_meta_title, "Meta description": piece.publish_meta_description, "Author": await _author(call.session, piece),
-        "Published date": call.now.date().isoformat(),
-    }  # fmt: skip
-    if "FAQ" not in available:
-        return fields, "no field"
-    if not faq:
-        return fields, "empty"
-    fields["FAQ"] = page_html.render(faq)
-    return fields, "filled"
-
-
-async def _check_ready(call: Call, piece: Piece) -> None:
-    if lacking := _missing_settings(call.settings):
+async def _check_ready(call: Call, piece: Piece, row: Row, channel: Channel) -> None:
+    if lacking := _missing_settings(call.settings, channel):
         raise ToolSaysNo(lacking)
     missing = [words for name, words in (("meta_title", "a meta title"), ("meta_description", "a meta description")) if not getattr(piece, f"publish_{name}")]
     if missing:
         raise ToolSaysNo(f"The page still needs {' and '.join(missing)} before it goes to Framer.")
+    if lacking_details := [words for name, words in channel.details if not str((row.details or {}).get(name) or "").strip()]:
+        raise ToolSaysNo(f"The page still needs {' and '.join(lacking_details)} before it goes to Framer.")
     if address_end(piece) == TEST_SLUG:
         raise ToolSaysNo("That address belongs to the Framer test item, so nothing was put in Framer. Give the page its own address.")
     if not (piece.body or "").strip():
@@ -117,33 +111,38 @@ async def _check_ready(call: Call, piece: Piece) -> None:
             raise ToolSaysNo("Can't put it in Framer yet: " + "; ".join(said.reasons) + ".")
 
 
-async def _start(call: Call, piece: Piece, row: Row) -> Outcome:
-    """On final approval: one draft item in the collection. An item the row already knows of is never made twice (and Framer is asked by CRM ID, so even a lost row finds its item)."""
-    await _check_ready(call, piece)
-    if row.external_id:
-        return Outcome(state="staged")
-    collection = await _collection(call)
-    fields, faq = await _fields(call, piece, collection["fields"])
-    item = await call.client.upsert_draft(collection["id"], str(piece.id), {k: v for k, v in fields.items() if k in collection["fields"]})
-    sent: dict[str, Any] = {"collection_id": collection["id"], "sent_title": fields["Title"], "sent_slug": fields["Slug"], "framer": "draft", "faq": faq}
-    if faq == "empty":
-        sent["faq_note"] = "The text has no ## FAQ section, so the FAQ field was left empty."
-    staging = _text(call.settings, "staging_base")
-    link = page_url(call.settings, fields["Slug"], "staging_base") if staging else str(getattr(call.client, "project_url", "") or "")
-    if link:
-        piece.staging_url = link
-        sent["staging_url"] = link
-        sent["staging_words"] = "Staging preview" if staging else "A draft in Framer: open it there"
-    return Outcome(state="staged", external_id=str(item["id"]), note=None, details=sent)
+def _start(channel: Channel):
+    async def start(call: Call, piece: Piece, row: Row) -> Outcome:
+        """On final approval: one draft item in the channel's collection. An item the row already knows of is never made twice (and Framer is asked by CRM ID, so even a lost row finds its item)."""
+        await _check_ready(call, piece, row, channel)
+        if row.external_id:
+            return Outcome(state="staged")
+        collection = await _collection(call, channel)
+        extra = {**(row.details or {}), "author": await _author(call.session, piece)}
+        built = channel.build(piece.title.strip(), address_end(piece), piece.body or "", piece.publish_meta_title or "", piece.publish_meta_description or "", call.now.date(), collection["fields"], extra)
+        item = await _asking(call.client.upsert_draft(collection["id"], str(piece.id), {k: v for k, v in built.fields.items() if k in collection["fields"]}))
+        slug = built.fields["Slug"]
+        sent: dict[str, Any] = {"collection_id": collection["id"], "sent_title": built.fields["Title"], "sent_slug": slug, "framer": "draft", "faq": built.faq}
+        if built.note:
+            sent["faq_note"] = built.note
+        staging = _text(call.settings, "staging_base")
+        link = page_url(call.settings, slug, "staging_base") if staging else str(getattr(call.client, "project_url", "") or "")
+        if link:
+            piece.staging_url = link
+            sent["staging_url"] = link
+            sent["staging_words"] = "Staging preview" if staging else "A draft in Framer: open it there"
+        return Outcome(state="staged", external_id=str(item["id"]), note=None, details=sent)
+
+    return start
 
 
 async def _check(call: Call, piece: Piece, row: Row) -> Outcome | None:
-    """Read-only. Draft in Framer: nothing. Not a draft and the page is up with its own title: live. Item gone: failed (Try again makes a new one)."""
+    """Read-only. Draft in Framer: nothing. Not a draft and the page is up with its own title: live. Item gone: failed (Try again makes a new item)."""
     details = row.details or {}
     collection_id = str(details.get("collection_id") or "")
     if not row.external_id or not collection_id:
         return Outcome(state="failed", note=GONE)
-    item = await call.client.find_item(collection_id, str(piece.id))
+    item = await _asking(call.client.find_item(collection_id, str(piece.id)))
     if item is None:
         row.external_id = None  # an Outcome can't clear it; with it gone, Try again makes a new item
         return Outcome(state="failed", note=GONE)
@@ -159,9 +158,16 @@ async def _check(call: Call, piece: Piece, row: Row) -> Outcome | None:
     return Outcome(state="live", url=url, at=None, note=None, details={"framer": "live", "live_seen_by_check": True})  # the time is when the check first saw it
 
 
-ADAPTER = Adapter(
-    slot=SLOT, label="Framer (website)", kinds=("page",), first_state="staged", connect=_connect, check=_check, start=_start, why_not=_why_not,
-    actions=(),  # deliberately nothing that makes a page live: a person does that in Framer
-    setting_names=("collection", "live_page_base", "staging_base"), detail_names=(), no_hand_posting=True,
-    words={"staged": "Draft in Framer", "live": "Live on the website", "failed": "Not in Framer"}, before_live=live_asset.before_posted, after_live=live_asset.after_posted,  # A3-3, as the Studio route does it
-)  # fmt: skip
+def make_adapter(channel: Channel) -> Adapter:
+    """One adapter per Framer channel: its own slot (own switch and settings), its own kind and plan channel names, the same draft-only behaviour."""
+    return Adapter(
+        slot=channel.slot, label=channel.label, kinds=(channel.kind,), channels=channel.channels, first_state="staged", connect=_connect, check=_check, start=_start(channel), why_not=_why_not(channel),
+        actions=(),  # deliberately nothing that makes a page live: a person does that in Framer
+        setting_names=("collection", "live_page_base", "staging_base"), detail_names=tuple(name for name, _ in channel.details), no_hand_posting=True,
+        words={"staged": "Draft in Framer", "live": "Live on the website", "failed": "Not in Framer"}, before_live=live_asset.before_posted, after_live=live_asset.after_posted,  # A3-3, as the Studio route does it
+    )  # fmt: skip
+
+
+ADAPTERS: tuple[Adapter, ...] = tuple(make_adapter(c) for c in CHANNELS)  # the registry reads this
+ADAPTER = ADAPTERS[0]  # the Pillar pages adapter (kept for callers that name one)
+__all__ = ["ADAPTER", "ADAPTERS", "FRAMER_SLOTS", "BY_SLOT", "make_adapter", "page_url"]

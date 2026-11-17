@@ -110,4 +110,15 @@ describe("ToolPublishPanel", () => {
     expect(screen.getByRole("link", { name: "Open the live page" })).toHaveAttribute("href", "https://www.beacon.li/pillar/a-page");
     expect(screen.getByText(/first saw it live/)).toBeInTheDocument();
   });
+
+  it("treats every Framer channel the same: a comparison page asks for its competitor and offers no button that makes it live", async () => {
+    api.view.mockReturnValue({
+      ...base, slot: "marketing.framer_comparison", tool: "Framer (Comparison pages)", state: "failed", words: "Not in Framer", note: "The page still needs the competitor's name before it goes to Framer.",
+      detail_names: ["competitor"], can_edit_details: true, actions: [], can_refresh: false, by_tool_only: true, details: {},
+    });
+    show();
+    expect(screen.getByLabelText("Competitor")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("the competitor's name");
+    expect(screen.queryByRole("button", { name: /post|live/i })).toBeNull();
+  });
 });

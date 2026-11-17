@@ -118,7 +118,7 @@ async def test_the_card_keeps_the_key_sealed_and_the_switch_needs_both_fields(ap
     ("collections", "words"),
     [
         ([], "no CMS collections yet"),
-        ([{"id": "c9", "name": "Blog", "fields": []}], 'none is named "Pillar pages"'),
+        ([{"id": "c9", "name": "Blog", "fields": []}], 'no collection named "Pillar pages" yet'),
         ([{"id": "c1", "name": "Pillar pages", "fields": ["Title", "Slug"]}], "is missing: Body, Meta title, Meta description, CRM ID, Author, Published date"),
         (None, "with every field the CRM fills in"),
     ],

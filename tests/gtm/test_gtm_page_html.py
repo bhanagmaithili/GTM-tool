@@ -55,3 +55,14 @@ def test_a_faq_section_is_taken_out_of_the_body_and_ends_at_the_next_heading():
     assert ph.split_faq("## Frequently asked questions\n\nQ") == ("", "Q")
     assert ph.split_faq("No section here.\n\n## Other") == ("No section here.\n\n## Other", "")
     assert ph.split_faq("") == ("", "")
+
+
+def test_plain_drops_markdown_marks_and_keeps_the_words():
+    assert ph.plain("A [link](https://x.y) and **bold** and *soft* and `code`.") == "A link and bold and soft and code."
+
+
+def test_faq_pairs_read_headings_bold_questions_and_q_a_lines_and_skip_what_is_not_a_pair():
+    assert ph.faq_pairs("### Why?\n\nBecause **it** works.\n\n### How long?\n\nA week, see [docs](https://x.y).") == [("Why?", "Because it works."), ("How long?", "A week, see docs.")]
+    assert ph.faq_pairs("**Why?** Because.\n\n**How?**\n\nLike this.\n\nnot a pair") == [("Why?", "Because."), ("How?", "Like this.")]
+    assert ph.faq_pairs("Q: Why?\nA: Because.\n\nQ: How?\n\nA: Like this.") == [("Why?", "Because."), ("How?", "Like this.")]
+    assert ph.faq_pairs("") == []

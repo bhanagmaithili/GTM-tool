@@ -82,7 +82,7 @@ async def _on(api, db_session, **changed):
 async def _approved(api, db_session, body=BODY, meta=True):
     author, mine = await _marketer(db_session)
     approver, theirs = await _marketer(db_session)
-    pid = (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Why onboarding stalls", "kind": "page", "body": body, "approver_id": str(approver)})).json()["id"]
+    pid = (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Why onboarding stalls", "kind": "page", "channel": "Pillar pages (5)", "body": body, "approver_id": str(approver)})).json()["id"]
     if meta:
         await db_session.execute(text("UPDATE content_pieces SET publish_meta_title = 'Why onboarding stalls | Beacon', publish_meta_description = 'What stalls it.' WHERE id = :id"), {"id": pid})
         await db_session.commit()
@@ -230,7 +230,7 @@ async def test_the_framer_test_item_is_never_written_to(api, db_session):
     await _on(api, db_session)
     author, mine = await _marketer(db_session)
     approver, theirs = await _marketer(db_session)
-    pid = (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Test", "kind": "page", "body": "Text.", "approver_id": str(approver)})).json()["id"]
+    pid = (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Test", "kind": "page", "channel": "Pillar pages", "body": "Text.", "approver_id": str(approver)})).json()["id"]
     await db_session.execute(text("UPDATE content_pieces SET publish_slug = :s, publish_meta_title = 'm', publish_meta_description = 'd' WHERE id = :id"), {"s": TEST_SLUG, "id": pid})
     await db_session.commit()
     await api.post(f"/api/v2/content-pieces/{pid}/submit", headers=mine)
@@ -259,7 +259,7 @@ async def test_no_mark_as_posted_by_hand_for_a_page_while_the_slot_is_on_in_any_
     assert (await _row(db_session, pid)).state == "failed"
     assert (await api.get(f"/api/v2/content-pieces/{pid}/tool-publish", headers=mine)).json()["by_tool_only"] is True
     refused = await api.post(f"/api/v2/content-pieces/{pid}/mark-posted", headers=mine, json={"url": "https://www.beacon.li/pillar/by-hand"})
-    assert refused.status_code == 409 and "goes out through its tool" in refused.text
+    assert refused.status_code == 409 and ("Mark as posted by hand" in refused.text or "goes out through its tool" in refused.text)  # a page: the kind rule says so; either way no hand-posting
     pid_staged, mine2 = await _approved(api, db_session)
     assert (await api.post(f"/api/v2/content-pieces/{pid_staged}/mark-posted", headers=mine2, json={"url": "https://www.beacon.li/pillar/x"})).status_code == 409
 

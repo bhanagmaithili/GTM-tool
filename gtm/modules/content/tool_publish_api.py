@@ -10,7 +10,7 @@ from gtm.modules.content import service, tool_publish_flow as flow
 from gtm.modules.content import tool_publish as rules
 from gtm.modules.content.schemas import ContentPieceDetail
 from gtm.modules.content.tool_publish_models import PublishSlotRecord as Slot
-from gtm.modules.content.tool_publish_registry import ADAPTERS, for_kind
+from gtm.modules.content.tool_publish_registry import ADAPTERS, for_piece
 from gtm.modules.content.tool_publish_schemas import PublishSlotChange, PublishSlotView, ToolPublishAction, ToolPublishDetailsIn, ToolPublishRefreshed, ToolPublishView
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -62,9 +62,9 @@ async def change_content_publish_slot(key: str, body: PublishSlotChange, session
 
 
 async def view(session: DbSession, actor: Actor, piece) -> ToolPublishView:
-    adapter = for_kind(piece.kind)
+    adapter = for_piece(piece)
     row = await flow.row_of(session, piece.id)
-    on = await flow.adapter_on(session, piece.kind) is not None
+    on = await flow.adapter_on(session, piece) is not None
     state = row.state if row else "none"
     actions: list[ToolPublishAction] = []
     if adapter and row and on:

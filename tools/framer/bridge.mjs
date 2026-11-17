@@ -68,6 +68,7 @@ export async function run(request, framer) {
   const change = { fieldData, ...(slug ? { slug: String(slug) } : {}), ...(existing ? { id: existing.id } : { draft: true }) }
   if (!existing && !slug) throw new Error("A new item needs a slug.")
   if (slug === TEST_SLUG) throw new Error("That address belongs to the Framer test item.")
+  if (!existing && slug && (await collection.getItems()).some((i) => i.slug === slug)) throw new Error("An item with that address already exists in Framer and was not made by the CRM, so nothing was written.")
   if (existing && existing.slug === TEST_SLUG) throw new Error("That item is the Framer test item.")
   await collection.addItems([change])
   const { item, byName: names } = await findByCrmId(collection, String(request.crm_id))

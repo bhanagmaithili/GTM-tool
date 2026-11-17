@@ -1,6 +1,6 @@
 """Framer (website): a place for the Framer project's key, so a page can be put in a CMS collection as a DRAFT. It reads no numbers.
 
-Test connection reads the project's collections only and says, in plain words, whether a "Pillar pages" collection is there and which of its fields are missing or mistyped.
+Test connection reads the project's collections only and says, in plain words, for each Framer channel (Pillar pages, Comparison pages, Blog articles) whether its collection is there and which fields are missing or mistyped.
 Switched on or off here, it writes no metric value. Putting a page in Framer is the publish slot's job (the piece's own card), and a person makes it live in Framer.
 """
 
@@ -8,10 +8,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from gtm.integrations.framer import Framer, ToolError, missing_fields
+from gtm.integrations.framer import Framer, ToolError
+from gtm.modules.content.tool_publish_framer_channels import CHANNELS
 from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
-
-COLLECTION = "Pillar pages"
 
 
 def _client(values: dict[str, str]) -> Framer:
@@ -20,15 +19,18 @@ def _client(values: dict[str, str]) -> Framer:
 
 async def _test(client: Framer) -> str:
     found = await client.collections()
-    names = [c["name"] for c in found]
     if not found:
         return "working: the project has no CMS collections yet."
-    pillar = next((c for c in found if c["name"] == COLLECTION), None)
-    if pillar is None:
-        return f'working: {len(found)} collection(s) found ({", ".join(names[:5])}), but none is named "{COLLECTION}" yet.'
-    if lacking := missing_fields(pillar["fields"]):
-        return f'working: "{COLLECTION}" is there but is missing: {", ".join(lacking)}. Names must match exactly.'
-    return f'working: "{COLLECTION}" is there with every field the CRM fills in' + ("." if "FAQ" in pillar["fields"] else " (it has no FAQ field, which is optional).")
+    parts = []
+    for channel in CHANNELS:
+        collection = next((c for c in found if c["name"] == channel.collection), None)
+        if collection is None:
+            parts.append(f'no collection named "{channel.collection}" yet ({channel.label}).')
+        elif lacking := [name for name in channel.required if name not in collection["fields"]]:
+            parts.append(f'"{channel.collection}" is there but is missing: {", ".join(lacking)}. Names must match exactly.')
+        else:
+            parts.append(f'"{channel.collection}" is there with every field the CRM fills in.')
+    return "working: " + " ".join(parts)
 
 
 async def _fetch(client: Framer, day: date) -> list[Site]:

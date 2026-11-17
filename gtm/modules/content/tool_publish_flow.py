@@ -23,7 +23,7 @@ from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.tool_publish import Adapter, Call, NotConnected, Outcome, ToolSaysNo
 from gtm.modules.content.tool_publish_models import PublishSlotRecord as Slot
 from gtm.modules.content.tool_publish_models import ToolPublishRecord as Row
-from gtm.modules.content.tool_publish_registry import ADAPTERS, for_kind
+from gtm.modules.content.tool_publish_registry import ADAPTERS, for_kind, for_piece
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, Problem
 from gtm.platform.types import utc_now_naive
@@ -37,9 +37,9 @@ async def row_of(session: AsyncSession, piece_id: uuid.UUID) -> Row | None:
     return await session.scalar(select(Row).where(Row.piece_id == piece_id))
 
 
-async def adapter_on(session: AsyncSession, kind: str) -> tuple[Adapter, Slot] | None:
-    """The adapter for this kind of piece, only while its slot is on."""
-    adapter = for_kind(kind)
+async def adapter_on(session: AsyncSession, piece: Piece | str) -> tuple[Adapter, Slot] | None:
+    """The adapter for this piece (its kind and its plan channel), only while its slot is on. A bare kind (no piece at hand) takes the first adapter for the kind."""
+    adapter = for_kind(piece) if isinstance(piece, str) else for_piece(piece)
     slot = await session.get(Slot, adapter.slot) if adapter else None
     return (adapter, slot) if adapter and slot is not None and rules.slot_on(slot) else None
 
@@ -47,7 +47,7 @@ async def adapter_on(session: AsyncSession, kind: str) -> tuple[Adapter, Slot] |
 async def by_tool_only(session: AsyncSession, piece: Piece) -> bool:
     """True while the tool reports on this piece (its slot is on and it is ready or staged): then there is no Mark as posted by hand."""
     row = await row_of(session, piece.id)
-    found = await adapter_on(session, piece.kind)
+    found = await adapter_on(session, piece)
     if found is not None and found[0].no_hand_posting and piece.status == "approved":
         return True  # a website page through its tool: Posted comes only from the tool's check, in any state of its row
     return row is not None and row.state in rules.OPEN_STATES and found is not None
@@ -127,7 +127,7 @@ async def _run(session: AsyncSession, piece: Piece, row: Row, step, call: Call, 
 
 async def on_approved(session: AsyncSession, piece: Piece, now: datetime | None = None, client: Any = None) -> Row | None:
     """Called when a piece gets its final approval. With no adapter for its kind, or the slot off, nothing happens (the person posts by hand as before). Never raises."""
-    found = await adapter_on(session, piece.kind)
+    found = await adapter_on(session, piece)
     if found is None or piece.status != "approved":
         return None
     adapter, slot = found
@@ -158,7 +158,7 @@ async def on_approved(session: AsyncSession, piece: Piece, now: datetime | None 
 
 async def act(session: AsyncSession, actor: Actor, piece: Piece, name: str, client: Any = None, now: datetime | None = None) -> Row:
     """A person's button. 'retry' starts a failed piece again; anything else is one of the adapter's actions."""
-    found = await adapter_on(session, piece.kind)
+    found = await adapter_on(session, piece)
     row = await row_of(session, piece.id)
     if found is None:
         raise NotConnected("This publish slot is switched off.")
@@ -180,7 +180,7 @@ async def act(session: AsyncSession, actor: Actor, piece: Piece, name: str, clie
 
 async def check_one(session: AsyncSession, piece: Piece, row: Row, client: Any = None, now: datetime | None = None) -> bool:
     """Ask the tool about one piece (read-only toward the tool) and apply the answer. A tool that cannot be reached is a note, never a failure; only an adapter finding its draft gone sets failed."""
-    found = await adapter_on(session, piece.kind)
+    found = await adapter_on(session, piece)
     if found is None:
         raise NotConnected("This publish slot is switched off.")
     if row.state not in rules.CHECKED_STATES:
@@ -222,7 +222,7 @@ async def check_all(session: AsyncSession, clients: dict[str, Any] | None = None
 
 async def set_details(session: AsyncSession, actor: Actor, piece: Piece, given: dict[str, str | None], now: datetime | None = None) -> Row:
     """What the author fills in for the tool before it goes out. Its author or an admin, until the piece is with the tool (or after a failure)."""
-    adapter = for_kind(piece.kind)
+    adapter = for_piece(piece)
     if adapter is None or not adapter.detail_names:
         raise Conflict("This kind of piece has nothing to fill in for a tool.")
     if unknown := sorted(set(given) - set(adapter.detail_names)):

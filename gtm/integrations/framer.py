@@ -33,9 +33,9 @@ TEST_SLUG = "test-do-not-publish"  # the Marketing team's own test item in the c
 Runner = Callable[[dict[str, Any], dict[str, str]], Awaitable[dict[str, Any]]]
 
 
-def missing_fields(names: list[str]) -> list[str]:
+def missing_fields(names: list[str], required: tuple[str, ...] = REQUIRED_FIELDS) -> list[str]:
     """Which required field names a collection lacks (exact match: Framer names are case-sensitive)."""
-    return [name for name in REQUIRED_FIELDS if name not in names]
+    return [name for name in required if name not in names]
 
 
 async def _run_node(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
