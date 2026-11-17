@@ -1,7 +1,7 @@
 """Review asks (D40): the Studio slot marketing.advocacy.review_ask (off) and the What's new row 'Review asks'.
 
-Revision ID: 759
-Revises: 758
+Revision ID: 794
+Revises: 787
 Create Date: 2026-11-17
 
 No new table: the ask log, permissions and content pieces already exist. The slot is seeded OFF with no Studio ID (an admin fills both in Settings). The monthly check and the sending switch
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "759"
-down_revision = "758"
+revision = "794"
+down_revision = "787"
 branch_labels = None
 depends_on = None
 
