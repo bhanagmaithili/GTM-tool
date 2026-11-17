@@ -207,8 +207,10 @@ describe("Approval request page layout", () => {
   });
 
   it("writes dates as people read them, with a zone, never the raw timestamp", () => {
+    // Three days before today, whatever today is: a fixed date reads "last week" once it is seven days old, and "ago" is gone.
+    state.data = request({ created_at: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString() });
     open();
-    expect(document.body.textContent).not.toMatch(/2026-11-1\dT/);
+    expect(document.body.textContent).not.toMatch(/\d{4}-\d\d-\d\dT/);
     expect(screen.getByText(/Asked by Abhinav, .* ago \(.*\d.*\)/)).toBeInTheDocument();
   });
 
