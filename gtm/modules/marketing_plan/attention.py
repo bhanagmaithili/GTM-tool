@@ -14,7 +14,7 @@ from sqlalchemy import and_, or_, select
 
 from gtm.modules.marketing_plan.access import is_marketing_admin
 from gtm.modules.marketing_plan.models import MotionRecord
-from gtm.modules.marketing_plan.overdue import overdue_open_filter
+from gtm.modules.marketing_plan.overdue import is_overdue, overdue_open_filter
 from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
@@ -65,12 +65,13 @@ async def build(session: DbSession, actor: CurrentActor, now: datetime | None = 
     items: list[tuple[datetime, NeedsAttentionItem]] = []
     for r in rows:
         motion = motions.get(r.program or "")
-        waiting = r.status == "needs_approval"
+        late = is_overdue(r.status, r.due_at, now)  # the one rule: an overdue row is listed as overdue even when it is also waiting for approval, so the count equals the panel's overdue list
+        waiting = r.status == "needs_approval" and not late
         since = r.updated_at if waiting else r.due_at
         items.append((since, NeedsAttentionItem(
-            task_id=r.id, title=r.title, reason="approval" if waiting else "overdue", reason_label="Waiting for approval" if waiting else "Past its due date",
+            task_id=r.id, title=r.title, reason="approval" if waiting else "overdue", reason_label="Waiting for approval" if waiting else "Past its due date, waiting for approval" if r.status == "needs_approval" else "Past its due date",
             owner=people.get(r.assigned_to_id) if r.assigned_to_id else None, approver=people.get(r.approver_id) if r.approver_id else None, due_at=r.due_at,
-            waiting_since=r.updated_at if waiting else None, days=_days(since, now), motion_key=motion.key if motion else None, motion_name=motion.name if motion else None)))
+            waiting_since=r.updated_at if r.status == "needs_approval" else None, days=_days(since, now), motion_key=motion.key if motion else None, motion_name=motion.name if motion else None)))
     items.sort(key=lambda pair: pair[0])  # longest-waiting first
     return NeedsAttention(count=len(items), items=[i for _, i in items], control_panel=is_marketing_admin(actor))
 

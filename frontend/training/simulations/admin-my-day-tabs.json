@@ -24,7 +24,7 @@
     {
       "id": "s1",
       "route": "/marketing/my-day",
-      "text": "Marketing, My day. Besides My day, Upcoming and Done there is a Team tab: each person's open, overdue and waiting-for-approval counts, most overdue first.",
+      "text": "Marketing, My day. Besides My day, Upcoming and Done there is a Team tab: each person's open, overdue, their own tasks awaiting approval and the approvals waiting on them, most overdue first. Under the table is the list of approvals that have waited more than 2 days: title, who is waiting, since when; click one to open the piece or task. No date items are at the bottom of My day and Upcoming.",
       "action": "next"
     }
   ]

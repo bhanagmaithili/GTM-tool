@@ -25,7 +25,7 @@
     {
       "id": "s1",
       "route": "/marketing/my-day",
-      "text": "My day is now one list: Overdue, Today, This week and Later. Each row has a tag (London event with its event name, Review, Lead, Audit finding, Measure or Task), an owner and a due date. Click a row to open the task, piece, event or finding. Use the chips above to show one kind only. Event deliverables and the second Overdue list now live in this one list.",
+      "text": "My day is now one list: Overdue, Today, This week and Later, and last a No date group for items without a due date (so an event task with no date does not disappear). Each row has a tag (London event with its event name, Review, Lead, Audit finding, Measure or Task), an owner and a due date. Click a row to open the task, piece, event or finding. Use the chips above to show one kind only. Event deliverables and the second Overdue list now live in this one list.",
       "action": "next"
     }
   ]

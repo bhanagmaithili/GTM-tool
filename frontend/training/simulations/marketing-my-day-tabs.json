@@ -24,7 +24,7 @@
     {
       "id": "s1",
       "route": "/marketing/my-day",
-      "text": "Marketing, My day. The tabs are My day (overdue, today, this week), Upcoming (later) and Done (newest first). Tasks is no longer in the menu: it lives here. Each item shows once.",
+      "text": "Marketing, My day. The tabs are My day (overdue, today, this week), Upcoming (later) and Done (newest first). Items with no date are in a No date group at the bottom of My day and of Upcoming. Tasks is no longer in the menu: it lives here. Each item shows once.",
       "action": "next"
     }
   ]

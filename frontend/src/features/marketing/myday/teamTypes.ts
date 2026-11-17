@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiFetch } from "@/shared/api/http";
-import type { MyDayTab } from "./types";
+import type { MyDayStaleApproval, MyDayTab } from "./types";
 
 // Hand-written from the X-11 contract (GET /marketing/my-day). Swap for the generated client once it is regenerated.
-export type { MyDayTab };
+export type { MyDayStaleApproval, MyDayTab };
 
 export interface DoneItem {
   key: string;
@@ -27,7 +27,10 @@ export interface TeamRow {
   name: string;
   open: number;
   overdue: number;
+  /** Their own tasks awaiting approval. */
   waiting_approval: number;
+  /** Approvals waiting on them. */
+  approvals_waiting: number;
 }
 
 export interface MyDayTabAnswer {
@@ -35,6 +38,7 @@ export interface MyDayTabAnswer {
   today: string;
   items: DoneItem[];
   team: TeamRow[] | null;
+  stale_approvals?: MyDayStaleApproval[] | null;
 }
 
 const MINUTE = 60_000;

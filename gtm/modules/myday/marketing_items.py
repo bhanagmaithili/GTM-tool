@@ -2,7 +2,7 @@
 
 One row per (source_kind, source_id). The PIECE is the row for a content step's review / approve / publish and for a staged page; an open task is hidden
 only when that piece row is in the same list (never deleted). The TASK is the row for events, measure checks, audit findings and lead follow-ups.
-An item without a date is not listed (except on Done); a piece with no task to borrow a date from is due today, since it is waiting on the person now.
+An item without a date is listed last in the group "no_date" (open ones; Done is unchanged); a piece with no task to borrow a date from is due today, since it is waiting on the person now.
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Awaitable, Callable
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content import chains
@@ -21,15 +21,16 @@ from gtm.modules.events import checklist
 from gtm.modules.events import vocabulary as event_vocab
 from gtm.modules.events.models import EventChecklistItemRecord as Item
 from gtm.modules.events.models import EventRecord
+from gtm.modules.myday.marketing_team import team_load  # noqa: F401  (re-exported: the Control panel and the endpoint import it from here)
 from gtm.modules.myday.marketing_keys import STEP_KINDS_ON_THE_PIECE, source_of, tag_of
 from gtm.modules.myday.marketing_schemas import TAG_LABELS, MyDayItem
 from gtm.modules.tasks.repo import listed, tasks
-from gtm.platform import workspace
 from gtm.platform.clock import local_day, zone_for
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
-GROUPS = ("overdue", "today", "this_week", "later")
+GROUPS = ("overdue", "today", "this_week", "later", "no_date")
+OPEN_TASKS = ("open", "needs_approval")  # a task waiting for its approval is still on the owner's plate, and overdue when past due
 WAITING_ON_ME = ("draft", "in_review", "sent_back", "approved")
 STAGED_STATES = ("staged", "edited")
 STAGED_TITLE = "Ready to go live in Framer"
@@ -63,10 +64,8 @@ async def _names(session: AsyncSession) -> dict[uuid.UUID, str]:
 async def _task_rows(session: AsyncSession, user_id: uuid.UUID, status: str, limit: int | None = None):
     query = (select(tasks, EventRecord.name.label("event_name"))
              .outerjoin(EventRecord, (tasks.c.entity_type == "event") & (EventRecord.id == tasks.c.entity_id))
-             .where(listed(), tasks.c.assigned_to_id == user_id, tasks.c.status == status))
-    if status == "open":
-        query = query.where(tasks.c.due_at.is_not(None))
-    else:
+             .where(listed(), tasks.c.assigned_to_id == user_id, tasks.c.status.in_(OPEN_TASKS) if status == "open" else tasks.c.status == status))
+    if status != "open":
         query = query.order_by(tasks.c.completed_at.desc().nullslast(), tasks.c.updated_at.desc()).limit(limit)
     return (await session.execute(query)).all()
 
@@ -102,7 +101,7 @@ def _task_item(r, zone, today, sunday, names, ident) -> MyDayItem | None:  # noq
     tag = tag_of(kind)
     open_as, open_id = ("event", str(r.entity_id)) if tag == "london_event" and r.entity_type == "event" else ("finding", source_id) if kind == "audit_finding" else ("task", str(r.id))
     return MyDayItem(key=f"task:{r.id}", source_kind=kind, source_id=source_id, title=label, owner_id=r.assigned_to_id, owner_name=names.get(r.assigned_to_id), due_on=due,
-                     group=_group(due, today, sunday) if due else "later", tag=tag, tag_label=TAG_LABELS[tag], event_name=r.event_name if tag == "london_event" else None,
+                     group=_group(due, today, sunday) if due else "no_date", tag=tag, tag_label=TAG_LABELS[tag], event_name=r.event_name if tag == "london_event" else None,
                      status=r.status, open_as=open_as, open_id=open_id, task_id=r.id)  # fmt: skip
 
 
@@ -121,7 +120,7 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
         if kind == "content_step" and source_id in steps and steps[source_id][1] in STEP_KINDS_ON_THE_PIECE:
             piece = steps[source_id][0]
             if piece in piece_ids or piece in staged_ids:
-                piece_due[piece] = min(piece_due.get(piece, date.max), _due_on(r.due_at, zone))
+                piece_due[piece] = min(piece_due.get(piece, date.max), _due_on(r.due_at, zone) or today)
                 continue  # the piece is this item's row; the task stays open underneath
         if kind == "staged_page" and source_id in {str(i) for i in staged_ids}:
             continue
@@ -137,19 +136,19 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
             key=f"piece:{first.id}", source_kind="staged_page", source_id=str(first.id), title=STAGED_TITLE if len(staged) == 1 else f"{STAGED_TITLE} ({len(staged)} pages)", owner_id=user_id,
             owner_name=names.get(user_id), due_on=due, group=_group(due, today, sunday), tag="review", tag_label=TAG_LABELS["review"], status="staged", open_as="piece", open_id=str(first.id))  # fmt: skip
     items = (await session.execute(select(Item, EventRecord.name).join(EventRecord, EventRecord.id == Item.event_id).where(
-        Item.owner_id == user_id, Item.due_date.is_not(None), Item.status.not_in(event_vocab.CLOSED_ITEM)))).all()
+        Item.owner_id == user_id, Item.status.not_in(event_vocab.CLOSED_ITEM)))).all()
     for item, event_name in items:  # a checklist item without a task is its own row; with a task, the task's (setdefault above)
         if ("event_item", str(item.id)) in found:
             continue
-        group = _group(item.due_date, today, sunday)
+        group = _group(item.due_date, today, sunday) if item.due_date else "no_date"
         found[("event_item", str(item.id))] = MyDayItem(key=f"event_item:{item.id}", source_kind="event_item", source_id=str(item.id), title=item.label, owner_id=user_id, owner_name=names.get(user_id),
                                                         due_on=item.due_date, group=group, tag="london_event", tag_label=TAG_LABELS["london_event"], event_name=event_name, status=item.status,
                                                         open_as="event", open_id=str(item.event_id))  # fmt: skip
-    return sorted(found.values(), key=lambda i: (GROUPS.index(i.group), i.due_on or date.max, i.title.lower()))
+    return sorted(found.values(), key=lambda i: (GROUPS.index(i.group), i.due_on or date.max, i.title.lower()))  # undated: by title
 
 
 async def my_items(session: AsyncSession, user_id: uuid.UUID, tz: str = "UTC", now: datetime | None = None, website_owner: WebsiteOwner = website_owner_id) -> list[MyDayItem]:
-    """Every open, dated item on the person's plate, deduped, in list order (group, due, title). The Control panel imports this."""
+    """Every open item on the person's plate, deduped, in list order (group, due, title). The Control panel imports this."""
     return await _collect(session, user_id, tz, now or utc_now_naive(), website_owner)
 
 
@@ -162,22 +161,3 @@ async def done_items(session: AsyncSession, user_id: uuid.UUID, tz: str = "UTC",
         item = _task_item(r, zone, day.date, _sunday(day.date), names, source_of(r))
         out.append(item.model_copy(update={"group": "later"}))
     return out
-
-
-async def team_load(session: AsyncSession, now: datetime | None = None) -> list:
-    """Open, overdue (ALL open past due, never period-limited, no program filter) and waiting-for-approval tasks per person; the Control panel imports this."""
-    from gtm.modules.myday.marketing_schemas import TeamRow
-
-    now = now or utc_now_naive()
-    due = tasks.c.due_at
-    rows = (await session.execute(select(
-        tasks.c.assigned_to_id,
-        func.count().filter(tasks.c.status == "open"),
-        func.count().filter(tasks.c.status == "open", due < now),
-        func.count().filter(tasks.c.status == "needs_approval"),
-    ).where(listed(), tasks.c.assigned_to_id.is_not(None), tasks.c.status.in_(("open", "needs_approval"))).group_by(tasks.c.assigned_to_id))).all()
-    load = {r[0]: r[1:] for r in rows}
-    people = (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.role, UserRecord.is_active))).all()
-    out = [TeamRow(user_id=u.id, name=u.name, open=load.get(u.id, (0, 0, 0))[0], overdue=load.get(u.id, (0, 0, 0))[1], waiting_approval=load.get(u.id, (0, 0, 0))[2])
-           for u in people if u.id in load or (u.is_active and u.role in workspace.MARKETING_ROLES)]
-    return sorted(out, key=lambda r: (-r.overdue, -r.open, r.name.lower()))

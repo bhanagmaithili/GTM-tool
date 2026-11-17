@@ -17,6 +17,7 @@ const GROUPS: { key: MyDayGroup; label: string }[] = [
   { key: "today", label: "Today" },
   { key: "this_week", label: "This week" },
   { key: "later", label: "Later" },
+  { key: "no_date", label: "No date" }, // always last, on My day and on Upcoming
 ];
 
 /**

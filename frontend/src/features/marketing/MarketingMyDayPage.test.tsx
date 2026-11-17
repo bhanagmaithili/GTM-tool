@@ -13,7 +13,7 @@ const item = (over: Partial<MyDayItem>): MyDayItem => ({ ...base, key: `task:${o
 const answer: MyDayAnswer = {
   tab: "my_day",
   today: "2026-11-17",
-  counts: { overdue: 1, today: 2, this_week: 1, later: 0, open: 4 },
+  counts: { overdue: 1, today: 2, this_week: 1, later: 0, no_date: 1, open: 5 },
   tags: [
     { tag: "london_event", label: "London event", n: 1 },
     { tag: "review", label: "Review", n: 1 },
@@ -24,8 +24,10 @@ const answer: MyDayAnswer = {
     item({ title: "Book the booth", tag: "london_event", tag_label: "London event", event_name: "SaaStr London", open_as: "event", open_id: "ev1", source_kind: "event_item" }),
     item({ title: "Review the blog", tag: "review", tag_label: "Review", open_as: "piece", open_id: "p1", source_kind: "piece" }),
     item({ title: "Fri task", group: "this_week", due_on: "2026-11-20", open_id: "t3" }),
+    item({ title: "Someday task", group: "no_date", due_on: null, open_id: "t4" }),
   ],
   team: null,
+  stale_approvals: null,
 };
 vi.mock("@/shared/api/http", () => ({
   apiFetch: vi.fn(async (url: string) => {
@@ -69,7 +71,11 @@ describe("MarketingMyDayPage", () => {
     expect(screen.getByRole("heading", { name: /^Today/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /^This week/ })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /^Later/ })).not.toBeInTheDocument(); // empty groups do not show
-    expect(screen.getByText("Your open tasks").nextSibling).toHaveTextContent("4");
+    expect(screen.getByText("Your open tasks").nextSibling).toHaveTextContent("5");
+    expect(screen.getByRole("heading", { name: /^No date/ })).toBeInTheDocument();
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
+    expect(headings[headings.length - 1]).toMatch(/^No date/); // the No date group is last
+    expect(screen.getByText("Someday task")).toBeInTheDocument();
     expect(screen.getByText("Waiting for your approval").nextSibling).toHaveTextContent("3");
     expect(screen.getByText("Review load card")).toBeInTheDocument();
     expect(screen.queryByText("Event deliverables due")).not.toBeInTheDocument();

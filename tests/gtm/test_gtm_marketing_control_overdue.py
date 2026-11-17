@@ -88,5 +88,20 @@ async def test_needs_attention_count_equals_the_panel_overdue_list(api, db_sessi
 def test_the_rule_on_one_row_and_the_source_kind_of_a_system_key():
     now = utc_now_naive()
     assert is_overdue("open", now - timedelta(minutes=1), now) and not is_overdue("completed", now - timedelta(days=1), now)
-    assert not is_overdue("open", None, now) and not is_overdue("needs_approval", now - timedelta(days=1), now)
+    assert not is_overdue("open", None, now) and is_overdue("needs_approval", now - timedelta(days=1), now)  # X-11: waiting for approval is still late
+    assert not is_overdue("dismissed", now - timedelta(days=1), now)
     assert source_kind("event_item:abc") == "event_item" and source_kind("measure:7") == "measure" and source_kind(None) == "task"
+
+
+async def test_a_past_due_task_waiting_for_approval_is_overdue_on_the_panel_the_count_and_needs_attention(api, db_session):
+    headers, ids = await _seed(db_session)
+    owner = (await db_session.execute(text("SELECT id FROM users WHERE name = 'Harika'"))).scalar()
+    parked = await _row(db_session, owner, "Parked, past due", utc_now_naive() - timedelta(days=1), status="needs_approval", program="be-found")
+    await _row(db_session, owner, "Parked, not due", utc_now_naive() + timedelta(days=4), status="needs_approval", program="be-found")
+    await db_session.commit()
+    head, head_h = await _head(db_session, "marketing_head", "Raghav Test")
+    panel = (await api.get(OVERVIEW + "?period=week", headers=headers)).json()
+    assert {i["id"] for i in panel["overdue"]} == {*ids.values(), parked}
+    assert await count_overdue(db_session) == len(panel["overdue"]) == 5
+    overdue = [i for i in (await api.get(ATTENTION_URL, headers=head_h)).json()["items"] if i["reason"] == "overdue"]
+    assert {i["task_id"] for i in overdue} == {*ids.values(), parked}  # count == list

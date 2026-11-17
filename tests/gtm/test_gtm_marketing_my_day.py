@@ -1,5 +1,5 @@
 """Marketing My day read model (X-11): one row per item, the piece wins for review/approve/publish and staged pages, the task wins for events/measure/audit/leads,
-open tasks are never closed or deleted, groups follow the person's time zone, undated items are off the list, counts equal the list."""
+open tasks are never closed or deleted, groups follow the person's time zone, undated items are listed last as 'no_date', a past-due task at needs_approval is overdue, counts equal the list, the Team data carries approvals waiting on a person and the stale approvals."""
 from __future__ import annotations
 
 import uuid
@@ -15,6 +15,7 @@ from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.events import checklist
 from gtm.modules.myday import marketing_items as items
 from gtm.modules.myday.marketing_keys import source_of
+from gtm.modules.myday.marketing_team import stale_approvals
 from gtm.platform import workspace
 from tests.gtm.factories import make_user
 from tests.gtm.test_gtm_events_foundation import NOW, new_event
@@ -131,24 +132,26 @@ async def test_an_event_item_and_its_task_are_one_row_and_an_item_without_a_task
     event = await new_event(db_session, me, name="Paris Expo")
     with_task = await checklist.add(db_session, event, stage="Confirmed", label="Artwork", group=None, required=False, owner_id=me, due_date=date(2026, 11, 17), now=NOW)
     lone = await checklist.add(db_session, event, stage="Confirmed", label="Lanyards", group=None, required=False, owner_id=me, due_date=date(2026, 11, 20), now=NOW)
-    await checklist.add(db_session, event, stage="Confirmed", label="Undated", group=None, required=False, owner_id=me, due_date=None, now=NOW)
+    undated = await checklist.add(db_session, event, stage="Confirmed", label="Undated", group=None, required=False, owner_id=me, due_date=None, now=NOW)
     await _task(db_session, me, "Paris Expo: Artwork", NOW_UTC, key=checklist.task_key(with_task.id), source="events", entity="event", entity_id=event.id)
     out = await items.my_items(db_session, me, "UTC", NOW_UTC)
-    assert [(i.title, i.key.split(":")[0], i.source_id) for i in out] == [("Artwork", "task", str(with_task.id)), ("Lanyards", "event_item", str(lone.id))]
+    assert [(i.title, i.key.split(":")[0], i.source_id) for i in out] == [("Artwork", "task", str(with_task.id)), ("Lanyards", "event_item", str(lone.id)), ("Undated", "event_item", str(undated.id))]
+    assert out[-1].group == "no_date" and out[-1].due_on is None
     assert {i.tag for i in out} == {"london_event"} and {i.event_name for i in out} == {"Paris Expo"}
     assert len({(i.source_kind, i.source_id) for i in out}) == len(out)
 
 
-async def test_groups_follow_the_persons_time_zone_and_undated_items_are_off_the_list(db_session):
+async def test_groups_follow_the_persons_time_zone_and_undated_items_are_listed_last(db_session):
     me = await make_user(db_session, role="marketing")
     for title, due in (("Yesterday", NOW_UTC - timedelta(days=1)), ("Tonight", NOW_UTC + timedelta(hours=3)), ("Sunday", datetime(2026, 11, 22, 12)), ("Monday", datetime(2026, 11, 23, 12)), ("Nodate", None)):
         await _task(db_session, me, title, due)
     await _task(db_session, me, "Closed", NOW_UTC, status="completed")
     got = lambda out: {i.title: i.group for i in out}  # noqa: E731
-    assert got(await items.my_items(db_session, me, "UTC", NOW_UTC)) == {"Yesterday": "overdue", "Tonight": "today", "Sunday": "this_week", "Monday": "later"}
+    assert got(await items.my_items(db_session, me, "UTC", NOW_UTC)) == {"Yesterday": "overdue", "Tonight": "today", "Sunday": "this_week", "Monday": "later", "Nodate": "no_date"}
+    assert [i.title for i in await items.my_items(db_session, me, "UTC", NOW_UTC)][-1] == "Nodate"  # the No date group is last
     # 20:00 UTC is already Wednesday 18 Nov 09:00 in Auckland (NZDT): Tuesday 15:00 UTC is 04:00 Wednesday (today), Sunday 12:00 UTC is Monday 01:00 (next week).
     auckland = got(await items.my_items(db_session, me, "Pacific/Auckland", datetime(2026, 11, 17, 20, 0)))
-    assert auckland == {"Yesterday": "overdue", "Tonight": "today", "Sunday": "later", "Monday": "later"}
+    assert auckland == {"Yesterday": "overdue", "Tonight": "today", "Sunday": "later", "Monday": "later", "Nodate": "no_date"}
     assert (await items.done_items(db_session, me, "UTC", NOW_UTC))[0].title == "Closed"
 
 
@@ -161,6 +164,34 @@ async def test_team_load_counts_all_open_overdue_with_no_program_filter(db_sessi
     rows = {r.name: r for r in await items.team_load(db_session, NOW_UTC)}
     assert (rows["Asha"].open, rows["Asha"].overdue, rows["Asha"].waiting_approval) == (3, 1, 0)
     assert (rows["Bo"].open, rows["Bo"].overdue, rows["Bo"].waiting_approval) == (0, 0, 1)
+
+
+async def test_an_event_task_with_no_due_date_does_not_disappear_and_a_past_due_task_at_needs_approval_is_overdue(db_session):
+    me = await make_user(db_session, role="marketing")
+    event = await new_event(db_session, me, name="Berlin Day")
+    await _task(db_session, me, "Berlin Day: Badges", None, key="event_item:" + str(uuid.uuid4()), source="events", entity="event", entity_id=event.id)
+    await _task(db_session, me, "Parked and late", NOW_UTC - timedelta(days=2), status="needs_approval")
+    await _task(db_session, me, "Parked, next week", NOW_UTC + timedelta(days=9), status="needs_approval")
+    got = {i.title: i for i in await items.my_items(db_session, me, "UTC", NOW_UTC)}
+    assert got["Badges"].group == "no_date" and got["Badges"].tag == "london_event"
+    assert got["Parked and late"].group == "overdue" and got["Parked and late"].status == "needs_approval"
+    assert got["Parked, next week"].group == "later"
+
+
+async def test_team_load_counts_approvals_waiting_on_a_person_and_stale_approvals_list_the_old_ones(db_session):
+    asha, boss = await make_user(db_session, role="marketing", name="Asha"), await make_user(db_session, role="marketing_head", name="Raghav")
+    old = NOW_UTC - timedelta(days=3)
+    piece = await _piece(db_session, asha, "Old post", approver_id=boss)
+    piece.updated_at = old
+    fresh = await _piece(db_session, asha, "Fresh post", approver_id=boss)
+    parked = await _task(db_session, asha, "Parked brief", None, status="needs_approval")
+    await db_session.execute(text("UPDATE tasks SET approver_id = :b, updated_at = :u WHERE id = :t"), {"b": boss, "u": old, "t": parked})
+    rows = {r.name: r for r in await items.team_load(db_session, NOW_UTC)}
+    assert rows["Raghav"].approvals_waiting == 3 and rows["Asha"].approvals_waiting == 0
+    assert rows["Asha"].waiting_approval == 1  # the person's OWN task at needs_approval stays its own column
+    stale = await stale_approvals(db_session, NOW_UTC)
+    assert {(a.title, a.owner_name, a.approver_name, a.open_as) for a in stale} == {("Old post", "Asha", "Raghav", "piece"), ("Parked brief", "Asha", "Raghav", "task")}
+    assert str(fresh.id) not in {a.open_id for a in stale} and all(a.waiting_since < NOW_UTC - timedelta(days=2) for a in stale)
 
 
 def test_source_is_read_from_the_system_key_like_the_migration_backfill():
