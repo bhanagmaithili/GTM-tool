@@ -1,0 +1,9 @@
+{
+  "name": "crm-framer-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The CRM's Framer helper: reads collections and puts a page in as a DRAFT item. It never publishes or deploys.",
+  "engines": { "node": ">=22" },
+  "dependencies": { "framer-api": "5.1.0" }
+}

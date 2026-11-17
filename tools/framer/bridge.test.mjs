@@ -1,0 +1,83 @@
+// node --test tools/framer/bridge.test.mjs : the helper against a fake Framer (no network, no key).
+import test from "node:test"
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { run, OPS } from "./bridge.mjs"
+
+const FIELDS = [
+  ["f-title", "Title", "string"], ["f-crm", "CRM ID", "string"], ["f-body", "Body", "formattedText"], ["f-date", "Published date", "date"],
+  ["f-canon", "Canonical URL", "link"], ["f-hero", "Hero image", "image"],
+].map(([id, name, type]) => ({ id, name, type }))
+
+function fake(items = []) {
+  const calls = []
+  const collection = {
+    id: "col-1", name: "Pillar pages", slugFieldName: "Slug",
+    getFields: async () => FIELDS,
+    getItems: async () => items,
+    addItems: async (list) => {
+      calls.push(list)
+      for (const change of list) {
+        const found = change.id && items.find((i) => i.id === change.id)
+        if (found) Object.assign(found, { slug: change.slug ?? found.slug, fieldData: { ...found.fieldData, ...change.fieldData } })
+        else items.push({ id: `new-${items.length + 1}`, draft: change.draft ?? false, slug: change.slug, fieldData: change.fieldData })
+      }
+    },
+  }
+  return { framer: { getCollections: async () => [collection] }, calls, items }
+}
+
+test("it only knows three operations", () => assert.deepEqual(OPS, ["collections", "find_item", "upsert_draft"]))
+
+test("collections lists exact field names and the slug", async () => {
+  const { framer } = fake()
+  const [c] = await run({ op: "collections" }, framer)
+  assert.equal(c.name, "Pillar pages")
+  assert.deepEqual(c.fields, ["Title", "CRM ID", "Body", "Published date", "Canonical URL", "Hero image", "Slug"])
+})
+
+test("a new item is made as a draft with typed values by field id, the images are skipped, the slug is the slug", async () => {
+  const { framer, calls } = fake()
+  const out = await run({ op: "upsert_draft", collection: "col-1", crm_id: "p-1", draft: true, fields: { Title: "A page", Slug: "a-page", Body: "<p>x</p>", "Published date": "2026-11-18", "Canonical URL": "https://beacon.li/learn/a-page", "Hero image": "https://x/y.png", Nonsense: "z" } }, framer)
+  const change = calls[0][0]
+  assert.equal(change.draft, true); assert.equal(change.slug, "a-page"); assert.equal(change.id, undefined)
+  assert.deepEqual(change.fieldData["f-body"], { type: "formattedText", value: "<p>x</p>", contentType: "html" })
+  assert.deepEqual(change.fieldData["f-crm"], { type: "string", value: "p-1" })
+  assert.equal(change.fieldData["f-hero"], undefined); assert.equal(Object.keys(change.fieldData).length, 5)
+  assert.deepEqual(out, { id: "new-1", draft: true, slug: "a-page", title: "A page" })
+})
+
+test("sending again updates the same item and never un-drafts or re-drafts it", async () => {
+  const live = { id: "it-9", draft: false, slug: "a-page", fieldData: { "f-crm": { type: "string", value: "p-1" }, "f-title": { type: "string", value: "Old" } } }
+  const { framer, calls, items } = fake([live])
+  const out = await run({ op: "upsert_draft", collection: "col-1", crm_id: "p-1", draft: true, fields: { Title: "New", Slug: "a-page" } }, framer)
+  assert.equal(items.length, 1); assert.equal(calls[0][0].id, "it-9"); assert.equal("draft" in calls[0][0], false)
+  assert.equal(out.draft, false); assert.equal(out.title, "New")
+})
+
+test("find_item finds by CRM ID or says null", async () => {
+  const { framer } = fake([{ id: "i1", draft: true, slug: "s", fieldData: { "f-crm": { type: "string", value: "p-2" }, "f-title": { type: "string", value: "T" } } }])
+  assert.deepEqual(await run({ op: "find_item", collection: "Pillar pages", crm_id: "p-2" }, framer), { id: "i1", draft: true, slug: "s", title: "T" })
+  assert.equal(await run({ op: "find_item", collection: "col-1", crm_id: "nope" }, framer), null)
+})
+
+test("it refuses anything else, an unknown collection, and a new item with no slug", async () => {
+  const { framer } = fake()
+  await assert.rejects(run({ op: "publish" }, framer), /not something this helper does/)
+  await assert.rejects(run({ op: "find_item", collection: "zzz", crm_id: "x" }, framer), /not in the project/)
+  await assert.rejects(run({ op: "upsert_draft", collection: "col-1", crm_id: "x", fields: { Title: "t" } }, framer), /needs a slug/)
+})
+
+test("the test item is never written to or matched", async () => {
+  const test_item = { id: "t1", draft: true, slug: "test-do-not-publish", fieldData: { "f-title": { type: "string", value: "TEST - do not publish" } } } // no CRM ID, like the real one
+  const { framer, calls } = fake([test_item])
+  assert.equal(await run({ op: "find_item", collection: "col-1", crm_id: "p-1" }, framer), null) // matched by CRM ID only
+  await assert.rejects(run({ op: "upsert_draft", collection: "col-1", crm_id: "p-1", fields: { Title: "x", Slug: "test-do-not-publish" } }, framer), /test item/)
+  assert.equal(calls.length, 0)
+})
+
+test("this file never calls publish or deploy", () => {
+  const code = readFileSync(new URL("./bridge.mjs", import.meta.url), "utf8").split("\n").filter((l) => !l.trim().startsWith("//")).join("\n")
+  assert.doesNotMatch(code, /\.(publish|deploy)\s*\(/)
+  assert.doesNotMatch(code, /createManagedCollection|removeItems|\.remove\s*\(/)
+})

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content import publish_audit
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.publish_schemas import PublishBlock
+from gtm.modules.content.tool_publish_models import PublishSlotRecord
 from gtm.modules.marketing_assets.service import slug as make_slug
 from gtm.modules.sourcing.models import StudioJobSlotRecord
 from gtm.modules.sourcing.settings import load as load_settings
@@ -20,6 +21,7 @@ from gtm.platform.errors import Conflict
 
 TARGETS_KEY = "content_publish_targets"  # [{name, collection}]: the website sections an admin allows, each with the website CMS collection its pieces go to
 SLOT = "marketing.content_publish"  # the Studio Publisher's slot (a webhook, seeded OFF); stages 'publish' (put it on staging) and 'status' (is it live yet)
+FRAMER_SLOT = "marketing.framer_publish"  # the CRM own Framer route (a tool publish slot); while it is on, the Studio route above is off
 KINDS = ("page", "article", "comparison_page")
 # none -> publishing -> staged -> live; a failure can be retried. Nothing skips staged, and live is set only by the check (publish_flow), never by a person's click. Sending again from staged = a fresh staging copy.
 # The check may find the staged copy edited or removed in the website: both are shown on the piece and the list, neither is the end (it can be sent again, or the check can see it staged again).
@@ -72,6 +74,9 @@ def by_check_only(piece: Piece) -> bool:
 
 async def slot_on(session: AsyncSession) -> bool:
     """The Publisher's slot is on and has its webhook (an admin pastes it in Settings, Agents & Workflows). Until then the checks do nothing."""
+    if framer := await session.get(PublishSlotRecord, FRAMER_SLOT):
+        if framer.enabled:
+            return False  # one path for pages: while the Framer slot is on, the Studio route is not offered
     slot = await session.get(StudioJobSlotRecord, SLOT)
     return slot is not None and slot.ready
 

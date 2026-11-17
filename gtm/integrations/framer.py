@@ -1,0 +1,109 @@
+"""Framer's side of a page: read the CMS collections, find one item by its CRM ID, and put an item there as a DRAFT. Nothing else.
+
+This client has no way to publish or deploy: no publish call, no deploy call, no way to switch an item from draft to live. Every item it writes is a draft (the flag is set here,
+never taken from the caller). A person makes it live in Framer. It reads and writes only through a small Node helper (framer-api is a Node package), run as a child process:
+the request goes in on stdin as one JSON line, the answer comes back as one JSON line, and the key is handed over in the child's environment only, never in its arguments.
+The key is never logged, returned or put in an error, and the helper's own error output is never shown.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import shutil
+from urllib.parse import urlparse
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from gtm.integrations.brevo import ToolError
+
+BRIDGE = Path(__file__).resolve().parents[2] / "tools" / "framer" / "bridge.mjs"
+NOT_INSTALLED = "The Framer connection isn't installed on this build yet (it needs the Node helper). Nothing was contacted."
+KEY_REFUSED = "Framer refused the key saved in Settings, Integrations."
+_TIMEOUT = 60
+OPS = ("collections", "find_item", "upsert_draft")  # the only things the helper is ever asked
+# The fields the "Pillar pages" collection has, by their exact Framer names (case-sensitive). A field the collection does not have is never written.
+REQUIRED_FIELDS = ("Title", "Slug", "Body", "Meta title", "Meta description", "CRM ID", "Author", "Published date")
+OPTIONAL_FIELDS = ("FAQ",)
+TEST_SLUG = "test-do-not-publish"  # the Marketing team's own test item in the collection: the CRM never writes to it, matches it or reports it as a piece
+
+Runner = Callable[[dict[str, Any], dict[str, str]], Awaitable[dict[str, Any]]]
+
+
+def missing_fields(names: list[str]) -> list[str]:
+    """Which required field names a collection lacks (exact match: Framer names are case-sensitive)."""
+    return [name for name in REQUIRED_FIELDS if name not in names]
+
+
+async def _run_node(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
+    node = os.environ.get("FRAMER_NODE") or shutil.which("node")  # the image sets FRAMER_NODE to its Node 22 (framer-api needs 22 or newer)
+    if node is None or not BRIDGE.is_file():
+        raise ToolError(NOT_INSTALLED)
+    child = await asyncio.create_subprocess_exec(
+        node, str(BRIDGE), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        env={"PATH": os.environ.get("PATH", ""), **env},
+    )  # fmt: skip
+    try:
+        out, _ = await asyncio.wait_for(child.communicate(json.dumps(request).encode()), timeout=_TIMEOUT)
+    except TimeoutError:
+        child.kill()  # our own child, by its handle
+        await child.wait()
+        raise ToolError("Framer didn't answer in time.") from None
+    try:
+        answer = json.loads(out.decode().strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise ToolError("Framer gave an answer the CRM couldn't read.") from None
+    return answer if isinstance(answer, dict) else {"ok": False, "error": "unreadable"}
+
+
+class Framer:
+    """Reads and drafts only (and reads the public page). There is deliberately nothing here that publishes or deploys."""
+
+    def __init__(self, api_key: str, project_url: str, runner: Runner | None = None) -> None:
+        self._key, self._project, self._runner = api_key, project_url, runner or _run_node
+
+    @property
+    def project_url(self) -> str:
+        return self._project
+
+    async def _ask(self, op: str, doing: str, **args: Any) -> Any:
+        if op not in OPS:
+            raise ToolError("That isn't something the CRM asks Framer.")
+        answer = await self._runner({"op": op, **args}, {"FRAMER_API_KEY": self._key, "FRAMER_PROJECT_URL": self._project})
+        if answer.get("ok") is True:
+            return answer.get("result")
+        if answer.get("access"):
+            raise ToolError(KEY_REFUSED, access=True)
+        words = str(answer.get("error") or "").replace(self._key, "[key]") if self._key else str(answer.get("error") or "")
+        raise ToolError(f"Framer couldn't {doing}" + (f": {words[:200]}" if words.strip() else "."))
+
+    async def collections(self) -> list[dict[str, Any]]:
+        """Every CMS collection: [{id, name, fields: [exact field names]}]."""
+        found = await self._ask("collections", "list the collections")
+        return [{"id": str(c["id"]), "name": str(c["name"]), "fields": [str(f) for f in c.get("fields") or []]} for c in found or []]
+
+    async def find_item(self, collection_id: str, crm_id: str) -> dict[str, Any] | None:
+        """The item whose CRM ID field is this, as {id, draft, slug, title, fields}, or None."""
+        found = await self._ask("find_item", "look for the item", collection=collection_id, crm_id=crm_id)
+        return found if isinstance(found, dict) else None
+
+    async def upsert_draft(self, collection_id: str, crm_id: str, fields: dict[str, Any]) -> dict[str, Any]:
+        """Make the item (or update the one with this CRM ID) as a DRAFT. Returns {id, draft: True}. `fields` is by exact field name; the draft flag is not the caller's to set."""
+        if any(name.lower() == "draft" for name in fields):
+            raise ToolError("An item is always put in Framer as a draft.")
+        return await self._ask("upsert_draft", "put the item in the collection", collection=collection_id, crm_id=crm_id, fields=fields, draft=True)
+
+    async def page_text(self, url: str, site_base_url: str) -> tuple[int, str] | None:
+        """A plain read of the live page: (status, its text), or None when the site can't be reached. Only the site's own address (the base the admin saved) is ever read; nothing is sent."""
+        wanted, base = urlparse(url), urlparse(site_base_url)
+        if wanted.scheme not in ("http", "https") or not base.netloc or wanted.netloc.lower() != base.netloc.lower():
+            raise ToolError("That isn't an address on the website the slot is set for.")
+        try:
+            async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
+                response = await client.get(url, headers={"accept": "text/html"})
+        except httpx.HTTPError:
+            return None
+        return response.status_code, response.text[:1_000_000]

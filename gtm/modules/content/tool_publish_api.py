@@ -75,7 +75,7 @@ async def view(session: DbSession, actor: Actor, piece) -> ToolPublishView:
                            url=row.url if row else None, note=row.note if row else None, details=dict(row.details or {}) if row else {}, live_at=row.live_at if row else None,
                            checked_at=row.checked_at if row else None, detail_names=list(adapter.detail_names) if adapter else [],
                            can_edit_details=bool(adapter and adapter.detail_names and (actor.is_admin or actor.user_id == piece.author_id) and state in ("none", "failed") and piece.status != "posted"), actions=actions, can_refresh=bool(row and on and rules.may_refresh(actor, row)),
-                           by_tool_only=bool(row and on and row.state in rules.OPEN_STATES))  # fmt: skip
+                           by_tool_only=bool(on and ((row and row.state in rules.OPEN_STATES) or (adapter and adapter.no_hand_posting and piece.status == "approved"))))  # fmt: skip
 
 
 @router.post("/tool-publish-refresh", response_model=ToolPublishRefreshed)
