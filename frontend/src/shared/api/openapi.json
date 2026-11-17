@@ -84833,6 +84833,18 @@
             "description": "The wording a draft starts from (with {name} and {link} where the customer's name and the tracked review link go): read-only, so an admin can see what a draft says before any is made.",
             "title": "Standard Wording",
             "type": "string"
+          },
+          "won_days": {
+            "default": 90,
+            "description": "How many days old the Closed Won deal must be.",
+            "title": "Won Days",
+            "type": "integer"
+          },
+          "won_rule_on": {
+            "default": true,
+            "description": "The eligible-client rule: only a customer with a Closed Won deal at least 'won_days' old may be asked. ON unless switched off.",
+            "title": "Won Rule On",
+            "type": "boolean"
           }
         },
         "required": [
@@ -84900,6 +84912,30 @@
               }
             ],
             "title": "Send On"
+          },
+          "won_days": {
+            "anyOf": [
+              {
+                "maximum": 730.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Won Days"
+          },
+          "won_rule_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Won Rule On"
           }
         },
         "title": "ReviewAskSettingsChange",
