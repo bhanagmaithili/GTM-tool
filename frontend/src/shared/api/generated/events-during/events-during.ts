@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BodyImportScanFile,
   BriefDraft,
   BriefRun,
   CaptureIn,
@@ -44,8 +45,10 @@ import type {
   GuestEdit,
   GuestIn,
   HTTPValidationError,
+  ImportScanFileParams,
   LeadEdit,
   LeadEnd,
+  ScanImportResult,
   Started,
   TodayEvent,
   TouchIn
@@ -1748,6 +1751,90 @@ export const useLogEventTouch = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getLogEventTouchMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The organiser's badge-scan file (CSV) into this event's leads. Dry run is the default: it counts new, already here, matched and not in the CRM and writes nothing.
+ * @summary Import Scan File
+ */
+export const getImportScanFileUrl = (eventId: string,
+    params?: ImportScanFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/events/${eventId}/scan-import?${stringifiedParams}` : `/api/v2/events/${eventId}/scan-import`
+}
+
+export const importScanFile = async (eventId: string,
+    bodyImportScanFile: BodyImportScanFile,
+    params?: ImportScanFileParams, options?: RequestInit): Promise<ScanImportResult> => {
+    const formData = new FormData();
+formData.append(`file`, bodyImportScanFile.file)
+
+  return apiFetch<ScanImportResult>(getImportScanFileUrl(eventId,params),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getImportScanFileMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importScanFile>>, TError,{eventId: string;data: BodyImportScanFile;params?: ImportScanFileParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importScanFile>>, TError,{eventId: string;data: BodyImportScanFile;params?: ImportScanFileParams}, TContext> => {
+
+const mutationKey = ['importScanFile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importScanFile>>, {eventId: string;data: BodyImportScanFile;params?: ImportScanFileParams}> = (props) => {
+          const {eventId,data,params} = props ?? {};
+
+          return  importScanFile(eventId,data,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportScanFileMutationResult = NonNullable<Awaited<ReturnType<typeof importScanFile>>>
+    export type ImportScanFileMutationBody = BodyImportScanFile
+    export type ImportScanFileMutationError = HTTPValidationError
+
+    /**
+ * @summary Import Scan File
+ */
+export const useImportScanFile = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importScanFile>>, TError,{eventId: string;data: BodyImportScanFile;params?: ImportScanFileParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importScanFile>>,
+        TError,
+        {eventId: string;data: BodyImportScanFile;params?: ImportScanFileParams},
+        TContext
+      > => {
+
+      const mutationOptions = getImportScanFileMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

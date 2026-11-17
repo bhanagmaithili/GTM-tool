@@ -5,13 +5,14 @@ import uuid
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, File, Request, Response, UploadFile, status
 from sqlalchemy import select
 
 from gtm.modules.events import during_agents as agents
 from gtm.modules.events import during_capture as capture
 from gtm.modules.events import during_debrief as debrief
 from gtm.modules.events import during_ended as ended
+from gtm.modules.events import during_scan_import as scan_import
 from gtm.modules.events.during_models import EventBriefDraftRecord
 from gtm.modules.events.during_schemas import (
     BriefDraft, BriefRun, CaptureIn, CaptureOut, ConvertOut, DebriefRun, DebriefView, DuringSettings, EndStatuses, EventLead, Guest, GuestEdit, GuestIn, LeadEdit, LeadEnd, Started, TodayEvent, TouchIn,
@@ -20,7 +21,7 @@ from gtm.modules.events.models import EventRecord
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform import workspace
-from gtm.platform.errors import Forbidden
+from gtm.platform.errors import Forbidden, Unprocessable
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/events", tags=["events during"])
@@ -60,6 +61,22 @@ async def capture_event_lead(event_id: uuid.UUID, body: CaptureIn, session: DbSe
     """One booth conversation: person, company, hot, warm or cold, a note. Matches an existing account without creating accounts, people or deals."""
     _works(actor)
     return await capture.capture(session, actor, await capture.get_event(session, event_id), body)
+
+
+@router.post("/{event_id}/scan-import", response_model=scan_import.ScanImportResult)
+async def import_scan_file(event_id: uuid.UUID, session: DbSession, actor: CurrentActor, file: UploadFile = File(...), dry_run: bool = True) -> scan_import.ScanImportResult:
+    """The organiser's badge-scan file (CSV) into this event's leads. Dry run is the default: it counts new, already here, matched and not in the CRM and writes nothing."""
+    _works(actor)
+    event = await capture.get_event(session, event_id)
+    content = await file.read(scan_import.MAX_BYTES + 1)
+    if len(content) > scan_import.MAX_BYTES:
+        raise Unprocessable("That file is too large (2 MB at most).")
+    try:
+        result = await scan_import.run(session, actor, event, content, dry_run=dry_run)
+    except ValueError as exc:
+        raise Unprocessable(str(exc)) from exc
+    await session.rollback() if dry_run else await session.commit()
+    return result
 
 
 @router.get("/{event_id}/leads", response_model=list[EventLead])
