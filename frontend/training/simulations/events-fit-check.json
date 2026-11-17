@@ -1,0 +1,33 @@
+{
+  "id": "events-fit-check",
+  "title": "Running the event fit check",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-fit-check"
+  ],
+  "release": "v5.74-evfitcheck",
+  "version": "v5.74-evfitcheck",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "The Fit summary on an event's Overview has one Run fit check button. The research agent finds who took part in past editions; the CRM joins its own data and works out Go, Go small or Skip from the thresholds in Settings. Nothing is added or sent.",
+  "learned": [
+    "Where Run fit check is",
+    "How to read the verdict and the evidence"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-fit-run",
+      "text": "On an event's Overview, open Fit summary and press Run fit check. The research agent looks at who took part in past editions and grades the evidence for each company. The CRM then adds what it already knows (customers, open deals, Tier 1, set-aside accounts) and works out the verdict itself against the thresholds in Settings > Events. You see Beacon's own part in the event as a banner, the verdict with one line of why, the gates against the thresholds, the evidence mix, a Conflicts list where the research and the CRM disagree, and the companies. It adds no accounts and sends nothing.",
+      "action": "next"
+    }
+  ]
+}

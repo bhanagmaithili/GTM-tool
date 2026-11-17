@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.events import approval_activity, config
 from gtm.modules.events import vocabulary as v
 from gtm.modules.events.models import EventApprovalActivityRecord, EventApprovalDecisionRecord, EventApprovalRecord, EventRecord
+from gtm.modules.sourcing.models import StudioJobSlotRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import ADMIN_ROLES, UserRecord
@@ -81,10 +82,23 @@ def _step_for(row: EventApprovalRecord, actor: Actor, decisions: list[EventAppro
     return None
 
 
-def may_decide(row: EventApprovalRecord, actor: Actor, decisions: list[EventApprovalDecisionRecord] | None = None) -> bool:
-    """``decisions`` is this request's decision rows; only "all" mode needs them (without them nobody has answered yet)."""
+FIT_SLOT = "events.fit_research"
+
+
+async def fit_check_on(session: AsyncSession) -> bool:
+    """True while the event fit check is switched on (the events.fit_research slot is enabled with an agent). Only then does the Qualified gate apply and the
+    qualification decision (Go, Go small, Skip) belong to the CEO alone; while it is off every approval, qualification included, works as it always did."""
+    slot = await session.get(StudioJobSlotRecord, FIT_SLOT)
+    return slot is not None and bool(slot.ready)
+
+
+def may_decide(row: EventApprovalRecord, actor: Actor, decisions: list[EventApprovalDecisionRecord] | None = None, *, ceo_only: bool = False) -> bool:
+    """``decisions`` is this request's decision rows; only "all" mode needs them (without them nobody has answered yet). ``ceo_only``: the fit check is on, so a
+    qualification (the fit-summary decision) is the CEO's alone and the other approvers can only comment."""
     if row.status != WAITING:
         return False
+    if ceo_only and row.kind == "qualification":
+        return actor.role == "ceo"
     chain = row.chain or []
     if not chain:
         return actor.role in ADMIN_ROLES
@@ -163,17 +177,20 @@ async def decide(session: AsyncSession, approval_id: uuid.UUID, actor: Actor, *,
     if row.status != WAITING:
         raise Unprocessable("This approval isn't waiting for anyone.")
     decisions = await _decisions_of(session, row.id) if _is_all(row) else []
-    if not may_decide(row, actor, decisions):
-        raise Forbidden("You've already answered this approval." if _is_all(row) and any(d.decided_by_id == actor.user_id for d in _yes(decisions)) else "It's not your turn to answer this approval.")
+    ceo_only = row.kind == "qualification" and await fit_check_on(session)
+    if not may_decide(row, actor, decisions, ceo_only=ceo_only):
+        raise Forbidden("Only the CEO records the Go, Go small or Skip decision; you can comment on it." if ceo_only else "You've already answered this approval." if _is_all(row) and any(d.decided_by_id == actor.user_id for d in _yes(decisions)) else "It's not your turn to answer this approval.")
     reason = (reason or "").strip() or None
-    if decision in v.NEEDS_REASON and not reason:
-        raise Unprocessable("Say why.")
+    if (decision in v.NEEDS_REASON or (row.kind == "qualification" and decision in v.POSITIVE)) and not reason:
+        raise Unprocessable("Say why.")  # a shortlist Go, Go small or Skip is kept with who, when and why
     step = _step_for(row, actor, decisions) if _is_all(row) else row.step
     session.add(EventApprovalDecisionRecord(id=uuid.uuid4(), approval_id=row.id, step=row.step if step is None else step, decided_by_id=actor.user_id, decision=decision, reason=reason, decided_at=now, workspace=row.workspace))
     if decision == "more_info":
         row.status = MORE_INFO
     elif decision in v.NEGATIVE:
         row.status, row.outcome, row.decided_at = REJECTED, decision, now
+    elif ceo_only:  # the CEO's yes is final: Go, or Go small (with its reason)
+        row.status, row.outcome, row.decided_at = APPROVED, decision, now
     elif _is_all(row):
         row.step += 1
         if row.step >= len(row.chain):
@@ -223,3 +240,12 @@ async def withdraw(session: AsyncSession, approval_id: uuid.UUID, actor: Actor) 
 
 async def has_finance_approval(session: AsyncSession, event_id: uuid.UUID) -> bool:
     return bool(await session.scalar(select(EventApprovalRecord.id).where(EventApprovalRecord.event_id == event_id, EventApprovalRecord.kind == "finance", EventApprovalRecord.status == APPROVED).limit(1)))
+
+
+GO_WORDS = frozenset({"go", "go_with_changes", "approve"})
+
+
+async def recorded_go(session: AsyncSession, event_id: uuid.UUID) -> EventApprovalRecord | None:
+    """The shortlist decision: the event's latest qualification approval, when it ended as a yes (Go, Go small). A Skip (no go), or a request still open, is not a Go."""
+    latest = await session.scalar(select(EventApprovalRecord).where(EventApprovalRecord.event_id == event_id, EventApprovalRecord.kind == "qualification", EventApprovalRecord.status.in_((APPROVED, REJECTED))).order_by(EventApprovalRecord.decided_at.desc().nullslast(), EventApprovalRecord.created_at.desc()).limit(1))
+    return latest if latest is not None and latest.status == APPROVED and latest.outcome in GO_WORDS else None
