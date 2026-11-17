@@ -1,0 +1,106 @@
+// The CRM's Framer helper (gtm/integrations/framer.py runs it as a child process).
+//
+// One JSON line in on stdin, one JSON line out on stdout: {ok: true, result} or {ok: false, error, access}.
+// The key and the project URL come ONLY from the environment (FRAMER_API_KEY, FRAMER_PROJECT_URL); nothing here logs, prints or returns them.
+// Three operations, no more: collections, find_item, upsert_draft. There is deliberately NO publish and NO deploy call in this file:
+// a new item is made as a draft and a person makes it live in Framer. (A test reads this file and fails if either word is ever called.)
+import { pathToFileURL } from "node:url"
+
+export const OPS = ["collections", "find_item", "upsert_draft"]
+const ENTRY_TYPES = { string: "string", formattedText: "formattedText", date: "date", link: "link" } // images are added by a person in Framer
+const CRM_ID = "CRM ID"
+const TITLE = "Title"
+const TEST_SLUG = "test-do-not-publish" // the Marketing team's own test item: never written to, never matched
+
+const wanted = (list, ref) => list.find((c) => c.id === ref || c.name === ref)
+
+async function fieldsOf(collection) {
+  const fields = await collection.getFields()
+  return { fields, byName: new Map(fields.map((f) => [f.name, f])) }
+}
+
+function summary(item, byName) {
+  const title = byName.get(TITLE)
+  return { id: String(item.id), draft: Boolean(item.draft), slug: item.slug ?? null, title: title ? (item.fieldData?.[title.id]?.value ?? null) : null }
+}
+
+async function findByCrmId(collection, crmId) {
+  const { byName } = await fieldsOf(collection)
+  const crm = byName.get(CRM_ID)
+  if (!crm) throw new Error(`The collection has no "${CRM_ID}" field.`)
+  const item = (await collection.getItems()).find((i) => i.fieldData?.[crm.id]?.value === crmId)
+  return { item, byName }
+}
+
+export async function run(request, framer) {
+  if (!OPS.includes(request.op)) throw new Error("That is not something this helper does.")
+  const collections = await framer.getCollections()
+  if (request.op === "collections") {
+    return Promise.all(
+      collections.map(async (c) => {
+        const { fields } = await fieldsOf(c)
+        const names = fields.map((f) => f.name)
+        if (c.slugFieldName && !names.includes(c.slugFieldName)) names.push(c.slugFieldName) // the slug is part of the item, not a normal field
+        return { id: String(c.id), name: c.name, fields: names }
+      }),
+    )
+  }
+  const collection = wanted(collections, request.collection)
+  if (!collection) throw new Error("That collection is not in the project.")
+  if (request.op === "find_item") {
+    const { item, byName } = await findByCrmId(collection, String(request.crm_id))
+    return item ? summary(item, byName) : null
+  }
+  // upsert_draft: a NEW item is a draft; an item that already exists keeps the draft state it has (this never un-drafts or re-drafts a page a person has put live).
+  const { item: existing, byName } = await findByCrmId(collection, String(request.crm_id))
+  const given = request.fields || {}
+  const fieldData = {}
+  for (const [name, value] of Object.entries(given)) {
+    const field = byName.get(name)
+    if (name === "Slug" || value === null || value === undefined || !field || !ENTRY_TYPES[field.type]) continue
+    const entry = { type: ENTRY_TYPES[field.type], value }
+    if (field.type === "formattedText") entry.contentType = "html"
+    fieldData[field.id] = entry
+  }
+  const crm = byName.get(CRM_ID)
+  fieldData[crm.id] = { type: "string", value: String(request.crm_id) }
+  const slug = given["Slug"]
+  const change = { fieldData, ...(slug ? { slug: String(slug) } : {}), ...(existing ? { id: existing.id } : { draft: true }) }
+  if (!existing && !slug) throw new Error("A new item needs a slug.")
+  if (slug === TEST_SLUG) throw new Error("That address belongs to the Framer test item.")
+  if (existing && existing.slug === TEST_SLUG) throw new Error("That item is the Framer test item.")
+  await collection.addItems([change])
+  const { item, byName: names } = await findByCrmId(collection, String(request.crm_id))
+  if (!item) throw new Error("The item was sent but could not be found afterwards.")
+  return summary(item, names)
+}
+
+const ACCESS = /unauthori[sz]ed|forbidden|invalid.*(key|token)|api key|permission|401|403/i
+
+async function main() {
+  let framer
+  const key = process.env.FRAMER_API_KEY || ""
+  const scrub = (text) => (key ? String(text).split(key).join("[key]") : String(text))
+  const say = (answer) => process.stdout.write(JSON.stringify(answer) + "\n")
+  try {
+    let input = ""
+    for await (const chunk of process.stdin) input += chunk
+    const request = JSON.parse(input)
+    if (!OPS.includes(request.op)) throw new Error("That is not something this helper does.")
+    const { connect } = await import("framer-api")
+    framer = await connect(process.env.FRAMER_PROJECT_URL, key)
+    say({ ok: true, result: await run(request, framer) })
+  } catch (error) {
+    const text = scrub(error?.message || "unknown error")
+    say({ ok: false, error: text.slice(0, 300), access: ACCESS.test(text) })
+  } finally {
+    try {
+      await framer?.disconnect()
+    } catch {
+      // nothing to do: the process ends next
+    }
+  }
+  process.exit(0)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main()

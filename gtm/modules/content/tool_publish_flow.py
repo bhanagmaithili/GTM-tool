@@ -47,7 +47,10 @@ async def adapter_on(session: AsyncSession, kind: str) -> tuple[Adapter, Slot] |
 async def by_tool_only(session: AsyncSession, piece: Piece) -> bool:
     """True while the tool reports on this piece (its slot is on and it is ready or staged): then there is no Mark as posted by hand."""
     row = await row_of(session, piece.id)
-    return row is not None and row.state in rules.OPEN_STATES and await adapter_on(session, piece.kind) is not None
+    found = await adapter_on(session, piece.kind)
+    if found is not None and found[0].no_hand_posting and piece.status == "approved":
+        return True  # a website page through its tool: Posted comes only from the tool's check, in any state of its row
+    return row is not None and row.state in rules.OPEN_STATES and found is not None
 
 
 async def _call(session: AsyncSession, adapter: Adapter, slot: Slot, piece: Piece, now: datetime, client: Any, actor: Actor | None = None, *, connect: bool = True) -> Call:
@@ -92,9 +95,14 @@ async def _mark_posted(session: AsyncSession, piece: Piece, row: Row, by_id: uui
     if row.url:
         from gtm.modules.content import tool_publish_posted
 
+        adapter = ADAPTERS[row.slot]
         try:
             async with session.begin_nested():
+                if adapter.before_live:
+                    await adapter.before_live(session, piece, row.url)
                 await tool_publish_posted.with_address(session, piece, row.url, by_id, now)
+            if adapter.after_live:
+                await adapter.after_live(session, piece)
             return
         except Problem as error:  # e.g. another asset already has that address: the piece is still posted, the address stays on the row
             logger.warning("Piece %s went live but its address was not kept on an asset: %s", piece.id, error)

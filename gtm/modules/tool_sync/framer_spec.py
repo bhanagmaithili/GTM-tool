@@ -1,0 +1,50 @@
+"""Framer (website): a place for the Framer project's key, so a page can be put in a CMS collection as a DRAFT. It reads no numbers.
+
+Test connection reads the project's collections only and says, in plain words, whether a "Pillar pages" collection is there and which of its fields are missing or mistyped.
+Switched on or off here, it writes no metric value. Putting a page in Framer is the publish slot's job (the piece's own card), and a person makes it live in Framer.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+from gtm.integrations.framer import Framer, ToolError, missing_fields
+from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
+
+COLLECTION = "Pillar pages"
+
+
+def _client(values: dict[str, str]) -> Framer:
+    return Framer(values["api_key"], values["project_url"])
+
+
+async def _test(client: Framer) -> str:
+    found = await client.collections()
+    names = [c["name"] for c in found]
+    if not found:
+        return "working: the project has no CMS collections yet."
+    pillar = next((c for c in found if c["name"] == COLLECTION), None)
+    if pillar is None:
+        return f'working: {len(found)} collection(s) found ({", ".join(names[:5])}), but none is named "{COLLECTION}" yet.'
+    if lacking := missing_fields(pillar["fields"]):
+        return f'working: "{COLLECTION}" is there but is missing: {", ".join(lacking)}. Names must match exactly.'
+    return f'working: "{COLLECTION}" is there with every field the CRM fills in' + ("." if "FAQ" in pillar["fields"] else " (it has no FAQ field, which is optional).")
+
+
+async def _fetch(client: Framer, day: date) -> list[Site]:
+    return []  # nothing to read on a schedule
+
+
+SPEC = ToolSpec(
+    tool="framer",
+    label="Framer (website)",
+    about="Where approved pages are put in the website's Framer CMS as drafts. The CRM never makes a page live: a person does that in Framer. Reads no numbers. Off by default.",
+    fields=(Field("project_url", "Framer project URL"), Field("api_key", "Framer API key (from the site settings)", secret=True)),
+    cadence="weekly",
+    make_client=_client,
+    test=_test,
+    fetch=_fetch,
+    csv_fallback="",
+    keys=(),
+)
+__all__ = ["SPEC", "ToolError"]

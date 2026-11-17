@@ -70,3 +70,6 @@ frontend/dist-extension/
 # Production backups hold customer data, and only live in their Drive folder (spec 31.15).
 *.dump
 beacon-prod-*.txt
+
+# The Framer helper's packages (installed in the image build)
+tools/framer/node_modules/
