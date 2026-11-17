@@ -8,6 +8,7 @@ import type { ContentPieceCreateAccountId } from './contentPieceCreateAccountId'
 import type { ContentPieceCreateApproverId } from './contentPieceCreateApproverId';
 import type { ContentPieceCreateBylineId } from './contentPieceCreateBylineId';
 import type { ContentPieceCreateChannel } from './contentPieceCreateChannel';
+import type { ContentPieceCreateCompetitor } from './contentPieceCreateCompetitor';
 import type { ContentPieceCreateKind } from './contentPieceCreateKind';
 import type { ContentPieceCreateLink } from './contentPieceCreateLink';
 import type { ContentPieceCreateProgram } from './contentPieceCreateProgram';
@@ -30,6 +31,8 @@ export interface ContentPieceCreate {
    * @maxItems 30
    */
   claim_ids?: string[];
+  /** The competitor a comparison page compares us with. When the admin switch is on, a comparison page can't be sent for review without it. */
+  competitor?: ContentPieceCreateCompetitor;
   /**
    * Approved facts about that customer it uses; each must be approved and unexpired when it is approved.
    * @maxItems 30

@@ -21284,6 +21284,18 @@
             "title": "Claims",
             "type": "array"
           },
+          "competitor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The competitor a comparison page compares us with; empty for every other kind until set.",
+            "title": "Competitor"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -21542,6 +21554,18 @@
             ],
             "title": "Claim Ids"
           },
+          "competitor": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor"
+          },
           "fact_ids": {
             "anyOf": [
               {
@@ -21720,6 +21744,19 @@
             "maxItems": 30,
             "title": "Claim Ids",
             "type": "array"
+          },
+          "competitor": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The competitor a comparison page compares us with. When the admin switch is on, a comparison page can't be sent for review without it.",
+            "title": "Competitor"
           },
           "fact_ids": {
             "description": "Approved facts about that customer it uses; each must be approved and unexpired when it is approved.",
@@ -21955,6 +21992,18 @@
             },
             "title": "Claims",
             "type": "array"
+          },
+          "competitor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The competitor a comparison page compares us with; empty for every other kind until set.",
+            "title": "Competitor"
           },
           "created_at": {
             "format": "date-time",
@@ -23659,6 +23708,12 @@
             "title": "Author Reviews On",
             "type": "boolean"
           },
+          "comparison_competitor_on": {
+            "default": false,
+            "description": "Comparison pages: when on, a comparison page can't be sent for review until its competitor is named. Off: it is sent as before.",
+            "title": "Comparison Competitor On",
+            "type": "boolean"
+          },
           "runner_on": {
             "description": "Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on.",
             "title": "Runner On",
@@ -23694,6 +23749,17 @@
               }
             ],
             "title": "Author Reviews On"
+          },
+          "comparison_competitor_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Competitor On"
           },
           "runner_on": {
             "anyOf": [

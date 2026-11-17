@@ -16,6 +16,7 @@ import type { ContentPieceDetailCheckAt } from './contentPieceDetailCheckAt';
 import type { CheckIssue } from './checkIssue';
 import type { ContentPieceDetailCheckVerdict } from './contentPieceDetailCheckVerdict';
 import type { LinkedClaim } from './linkedClaim';
+import type { ContentPieceDetailCompetitor } from './contentPieceDetailCompetitor';
 import type { ContentPieceEvent } from './contentPieceEvent';
 import type { LinkedFact } from './linkedFact';
 import type { PieceFaqItem } from './pieceFaqItem';
@@ -61,6 +62,8 @@ export interface ContentPieceDetail {
   check_verdict?: ContentPieceDetailCheckVerdict;
   /** The competitor claims it uses, with what each is today. */
   claims?: LinkedClaim[];
+  /** The competitor a comparison page compares us with; empty for every other kind until set. */
+  competitor?: ContentPieceDetailCompetitor;
   created_at: string;
   events: ContentPieceEvent[];
   /** The facts it uses, with what each is today. */

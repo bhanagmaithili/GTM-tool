@@ -6,10 +6,12 @@
  */
 import type { ContentSequenceSettingsChangeAgentOn } from './contentSequenceSettingsChangeAgentOn';
 import type { ContentSequenceSettingsChangeAuthorReviewsOn } from './contentSequenceSettingsChangeAuthorReviewsOn';
+import type { ContentSequenceSettingsChangeComparisonCompetitorOn } from './contentSequenceSettingsChangeComparisonCompetitorOn';
 import type { ContentSequenceSettingsChangeRunnerOn } from './contentSequenceSettingsChangeRunnerOn';
 
 export interface ContentSequenceSettingsChange {
   agent_on?: ContentSequenceSettingsChangeAgentOn;
   author_reviews_on?: ContentSequenceSettingsChangeAuthorReviewsOn;
+  comparison_competitor_on?: ContentSequenceSettingsChangeComparisonCompetitorOn;
   runner_on?: ContentSequenceSettingsChangeRunnerOn;
 }

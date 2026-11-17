@@ -10,6 +10,7 @@ import type { ContentPieceChangeBody } from './contentPieceChangeBody';
 import type { ContentPieceChangeBylineId } from './contentPieceChangeBylineId';
 import type { ContentPieceChangeChannel } from './contentPieceChangeChannel';
 import type { ContentPieceChangeClaimIds } from './contentPieceChangeClaimIds';
+import type { ContentPieceChangeCompetitor } from './contentPieceChangeCompetitor';
 import type { ContentPieceChangeFactIds } from './contentPieceChangeFactIds';
 import type { ContentPieceChangeKind } from './contentPieceChangeKind';
 import type { ContentPieceChangeLink } from './contentPieceChangeLink';
@@ -26,6 +27,7 @@ export interface ContentPieceChange {
   byline_id?: ContentPieceChangeBylineId;
   channel?: ContentPieceChangeChannel;
   claim_ids?: ContentPieceChangeClaimIds;
+  competitor?: ContentPieceChangeCompetitor;
   fact_ids?: ContentPieceChangeFactIds;
   kind?: ContentPieceChangeKind;
   link?: ContentPieceChangeLink;

@@ -12,6 +12,8 @@ export interface ContentSequenceSettings {
   agent_ready?: boolean;
   /** Pillar pages: when on, an agent's draft of a page lands with its author (a draft, theirs) to edit or replace, and goes on to the approval steps only when they Send for review. Off: it goes straight to the approver. */
   author_reviews_on?: boolean;
+  /** Comparison pages: when on, a comparison page can't be sent for review until its competitor is named. Off: it is sent as before. */
+  comparison_competitor_on?: boolean;
   /** Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on. */
   runner_on: boolean;
 }
