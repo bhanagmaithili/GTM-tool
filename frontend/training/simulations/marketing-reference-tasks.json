@@ -1,0 +1,34 @@
+{
+  "id": "marketing-reference-tasks",
+  "title": "Reference requests become tasks",
+  "personas": [
+    "marketing",
+    "sales",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "D41-2",
+    "D41-3"
+  ],
+  "release": "v5.62-mktreftask",
+  "version": "v5.62-mktreftask",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Picking a customer as a reference puts 'Answer the reference request' in their account owner's My day; after approval the requester gets 'Hold the reference call', which closes when the call shows in a synced meeting. Nothing is sent.",
+  "learned": [
+    "Where the reference request task shows in My day",
+    "That the call task closes by itself when the call is given"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "Open My day. A reference request waits as 'Answer the reference request' for the customer's account owner; after approval the person who asked has 'Hold the reference call'. Both close by themselves. Nothing is sent to a customer.",
+      "action": "next"
+    }
+  ]
+}

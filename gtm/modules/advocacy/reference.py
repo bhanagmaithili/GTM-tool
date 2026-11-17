@@ -14,7 +14,7 @@ from sqlalchemy import String, column, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.advocacy import asks, permissions, test_lead_guard
+from gtm.modules.advocacy import asks, permissions, reference_tasks, test_lead_guard
 from gtm.modules.advocacy.models import AdvocacyAskRecord as Ask
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
 from gtm.modules.advocacy.reference_models import ReferencePoolRecord as Pool
@@ -276,6 +276,7 @@ async def choose(session: AsyncSession, actor: Actor, request: Request, pool_id:
 
     name = (await names_of(session, {entry.account_id})).get(entry.account_id, "a customer")
     await tell.bell(session, owner, "reference_request", f"Reference request: {name}", f"{actor.name} would like to use {name} as a reference ({request.need[:200]}). Nothing is sent to them until you approve.", None, now, dedupe=f"reference:{request.id}", side=workspace.SALES, url="/reference-requests")
+    await reference_tasks.ask_owner(session, request, name, actor.name, now, entry.account_id)
     return request
 
 
@@ -301,6 +302,8 @@ async def approve(session: AsyncSession, actor: Actor, request: Request, now: da
     request.ask_id, request.status, request.decided_by_id, request.decided_at, request.updated_at = ask.id, "approved", actor.user_id, now, now
     entry.times_used, entry.last_used_on, entry.updated_at = entry.times_used + 1, now.date(), now
     await log(session, request, "approved", actor.user_id, "Approved by the account owner", now)
+    await reference_tasks.close(session, request, now, ("answer",))
+    await reference_tasks.hold_call(session, request, (await names_of(session, {entry.account_id})).get(entry.account_id, "the customer"), now, entry.account_id)
     return request
 
 
@@ -310,6 +313,7 @@ async def decline(session: AsyncSession, actor: Actor, request: Request, note: s
     now = now or utc_now_naive()
     request.status, request.decided_by_id, request.decided_at, request.decision_note, request.updated_at = "declined", actor.user_id, now, permissions.tidy(note), now
     await log(session, request, "declined", actor.user_id, request.decision_note or "Declined by the account owner", now)
+    await reference_tasks.close(session, request, now)
     return request
 
 
@@ -319,6 +323,7 @@ async def cancel(session: AsyncSession, actor: Actor, request: Request, now: dat
     now = now or utc_now_naive()
     request.status, request.updated_at = "cancelled", now
     await log(session, request, "cancelled", actor.user_id, "Cancelled", now)
+    await reference_tasks.close(session, request, now)
     return request
 
 
@@ -331,6 +336,7 @@ async def mark_call(session: AsyncSession, request: Request, *, on: date, meetin
         entry.calls_given += 1
         entry.updated_at = now
     await log(session, request, "call_given", by, why, now)
+    await reference_tasks.close(session, request, now)
 
 
 async def mark_by_hand(session: AsyncSession, actor: Actor, request: Request, *, on: date | None, meeting_id: uuid.UUID | None, now: datetime | None = None) -> Request:
