@@ -183,11 +183,11 @@ async def save(session: AsyncSession, actor_id: uuid.UUID, body: MentionsBody) -
         if manual is not None:
             if manual.value == value and manual.note == note:
                 continue
-            text = f"Changed {LABELS[kind]} for {start:%b %Y} from {manual.value:g} to {value:g} (typed in by hand)."
+            text = f"Changed {LABELS[kind]} for {start:%b %Y} from {float(manual.value):g} to {float(value):g} (typed in by hand)."
             manual.value, manual.note, manual.entered_by_id = value, note, actor_id
         else:
             session.add(MetricValueRecord(metric_key=key, motion_id=motion.id if motion else None, channel_id=channel.id if channel else None, value=value, unit="mentions", as_of=start, source=MANUAL, note=note, entered_by_id=actor_id))
-            text = f"Entered {LABELS[kind]} for {start:%b %Y}: {value:g} (typed in by hand)."
+            text = f"Entered {LABELS[kind]} for {start:%b %Y}: {float(value):g} (typed in by hand)."
         saved += 1
         if motion is not None:
             async with session.begin_nested():  # the number is kept even if its log line can't be written

@@ -97,7 +97,7 @@ async def test_one_reminder_per_month_for_the_channel_owner(db_session):
     assert await review_reminder.make_reminder(db_session, now + timedelta(days=3)) is False
     await db_session.commit()
     (row,) = (await db_session.execute(select(tasks.c.assigned_to_id, tasks.c.due_at, tasks.c.workspace).where(tasks.c.source == review_reminder.TASK_SOURCE))).all()
-    assert row.assigned_to_id == owner and row.workspace == workspace.MARKETING and row.due_at == now.replace(hour=0)
+    assert row.assigned_to_id == owner and row.workspace == workspace.MARKETING and row.due_at == now.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 async def test_with_no_owner_the_reminder_waits_in_needs_a_person(db_session):

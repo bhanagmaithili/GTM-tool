@@ -72,7 +72,7 @@ async def apply(session: AsyncSession, *, dry_run: bool = True) -> dict[str, Any
     motion, channel_id = found.pop("_motion", None), found.pop("_channel_id", None)
     if dry_run or found["action"] != "create":
         return found
-    values = {"hypothesis": HYPOTHESIS, "change": CHANGE, "groups": GROUPS, "crm_measure": CRM_MEASURE, "metric": found["metric"], "channel_id": channel_id}
+    values = {"name": NAME, "hypothesis": HYPOTHESIS, "change": CHANGE, "groups": GROUPS, "crm_measure": CRM_MEASURE, "metric": found["metric"], "channel_id": channel_id}
     async with session.begin_nested():  # a failed write leaves nothing behind
         record = await experiments.create(session, motion, None, values)
     found["experiment_id"] = str(record.id)
