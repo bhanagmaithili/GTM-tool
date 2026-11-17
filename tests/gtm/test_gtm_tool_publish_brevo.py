@@ -241,7 +241,7 @@ async def test_the_client_only_drafts_tests_and_reads_and_never_shows_the_key():
         seen.append(request)
         if request.method == "POST" and request.url.path == "/v3/emailCampaigns":
             return httpx.Response(201, json={"id": 55})
-        if request.url.path.endswith("/sendTest"):
+        if request.url.path.endswith("/sendTest") and "/58/" not in request.url.path:  # 58 is the campaign Brevo refuses a test for (the last answer below)
             return httpx.Response(204)
         if request.url.path == "/v3/emailCampaigns/55":
             return httpx.Response(200, json={"id": 55, "status": "draft"})
