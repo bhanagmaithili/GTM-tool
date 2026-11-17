@@ -9,7 +9,7 @@ from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import pipeline
 from gtm.platform import workspace
 from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
-from tests.gtm.test_gtm_client_permissions_chain import SIGNOFF, URL, _admin, _customer, _grant, _in_force, _marketer, _steps
+from tests.gtm.test_gtm_client_permissions_chain import URL, _admin, _customer, _grant, _in_force, _marketer, _steps
 from tests.gtm.test_gtm_content_source_library import _approved, _grant as _grant_via, _piece
 
 SALES = {workspace.HEADER: "sales"}
