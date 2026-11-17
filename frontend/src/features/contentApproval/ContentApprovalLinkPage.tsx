@@ -33,38 +33,40 @@ export default function ContentApprovalLinkPage() {
   return (
     <Page>
       <PageHeader title="Approve a piece" description="You were asked to check this one." />
-      {!token ? (
-        <EmptyState title="This link has no approval in it" description="Open the link from the message you were sent." />
-      ) : done ? (
-        <EmptyState icon={CheckCircle2} title={done} description="You can close this page." />
-      ) : view.isLoading ? (
-        <Skeleton className="h-64 w-full max-w-3xl" />
-      ) : view.error || !view.data ? (
-        <ErrorState title="This link can't be opened" description={view.error instanceof Error ? view.error.message : undefined} />
-      ) : (
-        <section className="flex max-w-3xl flex-col gap-4 rounded-lg border border-line bg-surface p-4">
-          <header className="flex flex-col gap-1">
-            <h2 className="text-base font-semibold break-words text-fg">{view.data.title}</h2>
-            <p className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
-              <Tag>{view.data.kind.replace(/_/g, " ")}</Tag>
-              {view.data.requested_by ? <span>Asked by {view.data.requested_by.name}</span> : null}
-              {view.data.step ? <span>{view.data.step}</span> : null}
-            </p>
-          </header>
-          <p className="max-h-[50vh] overflow-auto text-sm break-words whitespace-pre-wrap text-fg">{view.data.body}</p>
-          <Field label="If it needs changes, say what">
-            <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" loading={approve.isPending} disabled={sendBack.isPending} onClick={() => void run("approve")}>
-              Approve
-            </Button>
-            <Button loading={sendBack.isPending} disabled={approve.isPending || note.trim() === ""} onClick={() => void run("back")}>
-              Send back
-            </Button>
-          </div>
-        </section>
-      )}
+      <div className="px-4 py-5 md:px-6">
+        {!token ? (
+          <EmptyState title="This link has no approval in it" description="Open the link from the message you were sent." />
+        ) : done ? (
+          <EmptyState icon={CheckCircle2} title={done} description="You can close this page." />
+        ) : view.isLoading ? (
+          <Skeleton className="h-64 w-full max-w-3xl" />
+        ) : view.error || !view.data ? (
+          <ErrorState title="This link can't be opened" description={view.error instanceof Error ? view.error.message : undefined} />
+        ) : (
+          <section className="flex max-w-3xl flex-col gap-4 rounded-lg border border-line bg-surface p-4">
+            <header className="flex flex-col gap-1">
+              <h2 className="text-base font-semibold break-words text-fg">{view.data.title}</h2>
+              <p className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+                <Tag>{view.data.kind.replace(/_/g, " ")}</Tag>
+                {view.data.requested_by ? <span>Asked by {view.data.requested_by.name}</span> : null}
+                {view.data.step ? <span>{view.data.step}</span> : null}
+              </p>
+            </header>
+            <p className="max-h-[50vh] overflow-auto text-sm break-words whitespace-pre-wrap text-fg">{view.data.body}</p>
+            <Field label="If it needs changes, say what">
+              <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" loading={approve.isPending} disabled={sendBack.isPending} onClick={() => void run("approve")}>
+                Approve
+              </Button>
+              <Button loading={sendBack.isPending} disabled={approve.isPending || note.trim() === ""} onClick={() => void run("back")}>
+                Send back
+              </Button>
+            </div>
+          </section>
+        )}
+      </div>
     </Page>
   );
 }
