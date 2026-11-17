@@ -114,3 +114,13 @@ class GoogleAds:
             "",
         )
         return {"cost": micros / 1_000_000, "impressions": impressions, "clicks": clicks, "currency": currency}
+
+    async def campaigns(self) -> dict[str, int]:
+        """How many campaigns are enabled, paused and removed right now (a read of campaign.status; no names, no changes)."""
+        rows = await self._search("SELECT campaign.status FROM campaign")
+        counts = {"enabled": 0, "paused": 0, "removed": 0}
+        for row in rows:
+            status = str((row.get("campaign") or {}).get("status") or "").lower()
+            if status in counts:
+                counts[status] += 1
+        return counts

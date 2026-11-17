@@ -12,7 +12,7 @@ from datetime import date
 from gtm.integrations.google_ads import GoogleAds
 from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
 
-KEYS = ("google_ads_spend", "google_ads_impressions", "google_ads_clicks", "google_ads_ctr")
+KEYS = ("google_ads_spend", "google_ads_impressions", "google_ads_clicks", "google_ads_ctr", "google_ads_campaigns_enabled", "google_ads_campaigns_paused")
 
 
 def _client(values: dict[str, str]) -> GoogleAds:
@@ -33,6 +33,7 @@ async def _test(client: GoogleAds) -> str:
 
 async def _fetch(client: GoogleAds, day: date) -> list[Site]:
     data = await client.day(day)
+    status = await client.campaigns()
     impressions, clicks = float(data["impressions"]), float(data["clicks"])
     return [
         Site(
@@ -41,13 +42,15 @@ async def _fetch(client: GoogleAds, day: date) -> list[Site]:
         Site("google_ads_impressions", impressions, "count"),
         Site("google_ads_clicks", clicks, "count"),
         Site("google_ads_ctr", clicks / impressions * 100 if impressions else 0.0, "percent"),
+        Site("google_ads_campaigns_enabled", float(status["enabled"]), "count"),  # the state right now, as of the run: paused ones are counted, never hidden
+        Site("google_ads_campaigns_paused", float(status["paused"]), "count"),
     ]
 
 
 SPEC = ToolSpec(
     tool="google_ads",
     label="Google Ads",
-    about="Reads yesterday's spend, impressions and clicks once a day (read only) into the numbers behind the Google Ads tiles. Nothing is created, changed or paused in Google Ads.",
+    about="Reads yesterday's spend, impressions, clicks and how many campaigns are enabled or paused once a day (read only) into the numbers behind the Google Ads tiles. Nothing is created, changed or paused in Google Ads.",
     fields=(
         Field("developer_token", "Google Ads developer token", secret=True),
         Field("client_id", "Google OAuth client id"),
