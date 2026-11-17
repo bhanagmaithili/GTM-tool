@@ -3,7 +3,7 @@
 It only ever fills EMPTY fields (the sign-off link, the signed-off date, who agreed, notes) of the permission record of an account that already exists and is a customer;
 it never creates an account, never overwrites a value a person set, and never writes a naming field: whether a client is named or anonymised, and the name that stands in
 for it, live on Approved facts (client_facts), so the roster's naming is only compared with them and a disagreement refuses the row. The account owner is not stored on the
-permission record: it is checked (no owner, or two owners) and reported, never guessed. Harika, the keeper, is looked up among active users by name and never created.
+permission record: it is checked (no owner, or two owners) and reported, never guessed. The keeper (named by the caller, never built in) is looked up among active users by name and never created.
 Nothing is sent.
 """
 from __future__ import annotations
@@ -32,7 +32,6 @@ from gtm.platform.types import utc_now_naive
 
 MAX_BYTES = 200_000
 MAX_ROWS = 100
-KEEPER = "Harika"
 KINDS = ("quote", "logo", "case_study", "reference", "other")
 DEFAULT_KIND = "logo"  # "may we name them" is the logo permission; a CSV column `kind` can say otherwise
 NAMING = ("named", "anonymised", "none", "unknown")
@@ -149,7 +148,7 @@ def read(data: bytes) -> list[RosterRow]:
     return rows
 
 
-async def keeper_of(session: AsyncSession, name: str = KEEPER) -> UserRecord:
+async def keeper_of(session: AsyncSession, name: str) -> UserRecord:
     """The keeper, looked up by name among active users. Never created: none or several refuses the whole run."""
     found = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True), func.lower(UserRecord.name).like(name.lower() + "%")))).all()
     if len(found) != 1:
@@ -229,10 +228,10 @@ async def owners_of(session: AsyncSession, account_id: uuid.UUID, csv_owner: str
     return people, flag + (f" (roster: {problem})" if problem else ""), problem
 
 
-async def plan(session: AsyncSession, data: bytes) -> tuple[list[Outcome], dict[int, Any]]:
+async def plan(session: AsyncSession, data: bytes, keeper: str) -> tuple[list[Outcome], dict[int, Any]]:
     """Every row with what would happen to it. Reads only. The second value is the work for apply."""
     rows = read(data)
-    await keeper_of(session)
+    await keeper_of(session, keeper)
     available = await _facts_have_naming(session)
     seen: dict[uuid.UUID, int] = {}
     out: list[Outcome] = []
@@ -290,19 +289,19 @@ def report(outcomes: list[Outcome], sha: str, applied: bool, keeper: UserRecord)
     return Report(file_sha=sha, applied=applied, keeper=keeper.name, outcomes=outcomes)
 
 
-async def check(session: AsyncSession, data: bytes) -> Report:
+async def check(session: AsyncSession, data: bytes, keeper: str) -> Report:
     """The dry run: what would be created, filled, left alone or refused. Nothing is written."""
-    outcomes, _ = await plan(session, data)
-    return report(outcomes, hashlib.sha256(data).hexdigest(), False, await keeper_of(session))
+    outcomes, _ = await plan(session, data, keeper)
+    return report(outcomes, hashlib.sha256(data).hexdigest(), False, await keeper_of(session, keeper))
 
 
-async def apply(session: AsyncSession, by_id: uuid.UUID, data: bytes, confirm_sha: str, journal=None) -> Report:
+async def apply(session: AsyncSession, by_id: uuid.UUID, data: bytes, confirm_sha: str, keeper: str, journal=None) -> Report:
     """Write the planned rows, each in its own savepoint so one bad row holds nothing back. Needs the sha of the check of this same file."""
     sha = hashlib.sha256(data).hexdigest()
     if confirm_sha != sha:
         raise Conflict("Check this file first: run the check on exactly this file and send back its file_sha.")
-    keeper = await keeper_of(session)
-    outcomes, work = await plan(session, data)
+    keeper_user = await keeper_of(session, keeper)
+    outcomes, work = await plan(session, data, keeper)
     now = utc_now_naive()
     for outcome in outcomes:
         if outcome.line not in work:
@@ -312,9 +311,10 @@ async def apply(session: AsyncSession, by_id: uuid.UUID, data: bytes, confirm_sh
         try:
             async with session.begin_nested():
                 if permission_id is None:
-                    record = Permission(id=uuid.uuid4(), account_id=outcome.account_id, kind=row.kind, status=outcome.new_status or "requested", created_by_id=keeper.id, created_at=now, updated_at=now, **fills)
+                    record = Permission(id=uuid.uuid4(), account_id=outcome.account_id, kind=row.kind, status=outcome.new_status or "requested", created_by_id=keeper_user.id, created_at=now, updated_at=now, **fills)
                     session.add(record)
-                    session.add(Event(permission_id=record.id, kind="created", by_id=by_id, body=f"from the client roster; keeper {keeper.name}; account owner: {owner}", created_at=now))
+                    await session.flush()  # the permission row exists before its history row points at it
+                    session.add(Event(permission_id=record.id, kind="created", by_id=by_id, body=f"from the client roster; keeper {keeper_user.name}; account owner: {owner}", created_at=now))
                     permissions.checked({"status": record.status, "granted_by_name": record.granted_by_name, "evidence_url": record.evidence_url, "granted_on": record.granted_on, "expires_on": None})
                     if journal:
                         journal("created", "client_permissions", record.id, account_id=str(outcome.account_id))
@@ -326,14 +326,14 @@ async def apply(session: AsyncSession, by_id: uuid.UUID, data: bytes, confirm_sh
                             setattr(record, field, value)
                     body = permissions.describe(old, {f: getattr(record, f) for f in permissions.FIELDS})
                     if body:
-                        permissions.log(session, record, _Who(by_id), "changed", f"from the client roster (empty fields only; keeper {keeper.name}; account owner: {owner}): {body}")
+                        permissions.log(session, record, _Who(by_id), "changed", f"from the client roster (empty fields only; keeper {keeper_user.name}; account owner: {owner}): {body}")
                         if journal:
                             journal("updated", "client_permissions", record.id, before={f: str(old[f]) for f in fills})
                 await session.flush()
         except Unprocessable as error:
             outcome.action, outcome.reason = "refuse", f"Left out: {error}"
     await session.commit()
-    return report(outcomes, sha, True, keeper)
+    return report(outcomes, sha, True, keeper_user)
 
 
 class _Who:

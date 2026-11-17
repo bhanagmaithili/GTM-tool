@@ -81,6 +81,7 @@ async def ensure_asset(session: AsyncSession, row: Listing, by_id: uuid.UUID | N
         asset = AssetRecord(id=uuid.uuid4(), asset_key=key, title=f"Listing: {row.name}"[:300], kind="other", channel=CHANNEL, owner_id=row.owner_id, created_by_id=by_id,
                             utm_source=referrals.SOURCE, utm_medium=referrals.MEDIUM, utm_campaign=referrals.CAMPAIGN, utm_content=key, status="draft")  # fmt: skip
         session.add(asset)
+        await session.flush()  # the asset row exists before the listing points at it (the URL check below autoflushes)
         row.asset_id = asset.id
     asset.title, asset.owner_id = f"Listing: {row.name}"[:300], row.owner_id
     if row.listing_url != asset.url:

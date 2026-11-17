@@ -85,9 +85,10 @@ async def test_the_list_refuses_a_bad_link_a_repeated_name_and_an_answerer_who_i
 async def test_people_outside_marketing_get_403_on_every_watch_list_call(api, db_session, role):
     user = await make_user(db_session, role=role)
     headers = bearer(token_for(user, role))
-    assert (await api.get(URL, headers=headers)).status_code == 403
-    assert (await api.get(f"{URL}/answer-counts", headers=headers)).status_code == 403
-    assert (await api.post(URL, headers=headers, json=ENTRY)).status_code == 403
+    refused = 401 if role == "agency" else 403  # an agency token is refused at sign-in (agency members never sign in)
+    assert (await api.get(URL, headers=headers)).status_code == refused
+    assert (await api.get(f"{URL}/answer-counts", headers=headers)).status_code == refused
+    assert (await api.post(URL, headers=headers, json=ENTRY)).status_code == refused
 
 
 # --- the card creator --------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -146,7 +147,7 @@ async def test_with_the_check_on_the_card_waits_then_the_result_marks_it_verifie
     me, mine = await _person(db_session, "marketing")
     await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
     await api.patch(f"{BASE}/audits/answer_check", json={"agent_id": "check1", "enabled": True}, headers=ceo)
-    good, bad, lost = (await _card(api, mine, me, f"https://reddit.com/r/sales/comments/{n}") for n in (1, 2, 3))
+    good, bad, lost = [await _card(api, mine, me, f"https://reddit.com/r/sales/comments/{n}") for n in (1, 2, 3)]
     done = (await api.post(f"{CARDS}/{good['id']}/answered", headers=mine, json={"answer_url": "https://reddit.com/r/sales/comments/1/a"})).json()
     assert done["check_status"] == "waiting" and done["check_label"] == "Waiting for check"
     assert studio.calls[0]["agent_id"] == "check1" and studio.calls[0]["query"]["answers"][0]["card_id"] == good["id"]

@@ -26,7 +26,7 @@ NAMES = "|".join(sorted(workspace.SCOPED_TABLES))
 # Modules reading a scoped table through Core, each with ``workspace.table(...)``.
 CORE_READS = {
     "gtm/modules/accounts/customers.py", "gtm/modules/accounts/engagement.py", "gtm/modules/accounts/export.py", "gtm/modules/accounts/lifecycle.py",
-    "gtm/modules/alerts/evaluate.py", "gtm/modules/analytics/journey_tables.py", "gtm/modules/analytics/tables.py", "gtm/modules/calls/repo.py",
+    "gtm/modules/advocacy/roster_import.py", "gtm/modules/alerts/evaluate.py", "gtm/modules/analytics/journey_tables.py", "gtm/modules/analytics/tables.py", "gtm/modules/calls/repo.py",
     "gtm/modules/dealcycle/notes.py", "gtm/modules/deals/stakeholders.py", "gtm/modules/engagement/store.py", "gtm/modules/expansion/service.py", "gtm/modules/inbox/service.py", "gtm/modules/intake/pickup.py", "gtm/modules/mailboxes/privacy.py",
     "gtm/modules/marketing/tables.py", "gtm/modules/marketing_abm/service.py", "gtm/modules/marketing_plan/audits_advocacy.py", "gtm/modules/meetings/records.py", "gtm/modules/meetings/repo.py", "gtm/modules/meetings/work.py",
     "gtm/modules/myday/ownership.py", "gtm/modules/myday/sources.py", "gtm/modules/plan/activity_rows.py", "gtm/modules/plan/ae.py", "gtm/modules/plan/first_meetings.py", "gtm/modules/prospects/lifecycle.py",
@@ -37,6 +37,9 @@ CORE_READS = {
 
 # marketing_plan/audits_advocacy.py (R-132): Marketing-only. Its one scoped read, the customers' open deals, runs inside expansion.service._as_sales, so it reads the Sales workspace
 # only and never writes; the permission, ask and milestone tables it also reads are Marketing's own global tables, which no workspace scopes.
+
+# advocacy/roster_import.py (D37-2): Marketing-only. Its one scoped read, a customer's closed-won deals (to flag the account owner), runs inside permissions._as_sales, so it reads the Sales
+# workspace only and never writes.
 
 # Core reads of a scoped table across both workspaces, on purpose, and why.
 BOTH_READS = {
