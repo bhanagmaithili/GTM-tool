@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-ga4-tiles",
+  "title": "Read the weekly GA4 site tiles",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.86-ga4tiles",
+  "version": "v5.86-ga4tiles",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control"
+  ],
+  "summary": "Read the three weekly website counts from Google Analytics on Be found.",
+  "learned": [
+    "Where the weekly GA4 demo, lead and calculator counts are"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "On the Be found motion, Results shows three website counts from Google Analytics: demo requests, leads and ROI calculator completions. Each is a weekly count as of the Sunday, over 7 days, for the whole site, not split by lead source. Before the first weekly sync a tile says No value yet.",
+      "action": "next"
+    }
+  ]
+}
