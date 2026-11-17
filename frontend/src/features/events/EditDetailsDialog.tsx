@@ -23,8 +23,6 @@ export function EditDetailsDialog({ eventId, event, onClose, onSaved }: { eventI
   const [city, setCity] = useState(event.city ?? "");
   const [organiser, setOrganiser] = useState(event.organiser ?? "");
   const [format, setFormat] = useState(event.format ?? "");
-  const [stand, setStand] = useState(event.stand ?? "");
-  const [passOffer, setPassOffer] = useState(event.pass_offer ?? "");
   const [owner, setOwner] = useState(event.owner?.id ?? "");
   const [cost, setCost] = useState(event.expected_cost_cents != null ? String(event.expected_cost_cents / 100) : "");
   const [currency, setCurrency] = useState(event.currency ?? "USD");
@@ -60,8 +58,6 @@ export function EditDetailsDialog({ eventId, event, onClose, onSaved }: { eventI
     if (text(city) !== (event.city ?? null)) body.city = text(city);
     if (text(organiser) !== (event.organiser ?? null)) body.organiser = text(organiser);
     if (text(format) !== (event.format ?? null)) body.format = text(format);
-    if (text(stand) !== (event.stand ?? null)) body.stand = text(stand);
-    if (text(passOffer) !== (event.pass_offer ?? null)) body.pass_offer = text(passOffer);
     if ((owner || null) !== (event.owner?.id ?? null)) body.owner_id = owner || null;
     if ((cents ?? null) !== (event.expected_cost_cents ?? null)) body.expected_cost_cents = cents ?? null;
     if (currency.trim().toUpperCase() !== (event.currency ?? "USD")) body.currency = currency.trim().toUpperCase();
@@ -119,8 +115,6 @@ export function EditDetailsDialog({ eventId, event, onClose, onSaved }: { eventI
         <Field label="Location"><Input value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
         <Field label="City"><Input value={city} onChange={(e) => setCity(e.target.value)} /></Field>
         <Field label="Organiser" hint={organiser.length > 28 ? organiser : undefined}><Input value={organiser} onChange={(e) => setOrganiser(e.target.value)} /></Field>
-        <Field label="Our stand" hint="Used as {{event_stand}} in sequences started from this event."><Input maxLength={80} value={stand} onChange={(e) => setStand(e.target.value)} /></Field>
-        <Field label="Pass offer" hint="In words, for example: two free passes for your team. Used as {{event_pass_offer}}."><Input maxLength={1000} value={passOffer} onChange={(e) => setPassOffer(e.target.value)} /></Field>
         <Field label="Format" hint="An optional label, like Fireside chat. It doesn't change the type or the checklist.">
           <Input list="event-format-suggestions" maxLength={40} value={format} onChange={(e) => setFormat(e.target.value)} />
         </Field>

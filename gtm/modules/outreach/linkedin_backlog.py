@@ -11,7 +11,7 @@ from gtm.modules.linkedin_send.settings import sending_on
 from gtm.modules.outreach import linkedin_rules, making
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sequences import engine, event_merge
+from gtm.modules.sequences import engine
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
 from gtm.modules.sequences.vocabulary import MANUAL_TASK
 from gtm.platform.identity import UserRecord
@@ -43,7 +43,7 @@ async def convert(session: AsyncSession, *, apply: bool, now: datetime) -> Count
             continue
         if outcome in (linkedin_rules.MANUAL, linkedin_rules.DRAFT) and not has_draft:
             _, account, sender = await engine.person(session, enrollment)
-            session.add(making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=None, values=await event_merge.fill(session, enrollment, engine.merge_values(contact, account, sender)), conf=conf, now=now))
+            session.add(making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=None, values=engine.merge_values(contact, account, sender), conf=conf, now=now))
         if outcome == linkedin_rules.MANUAL:
             # So doing either the task or the note closes the other.
             run.task_id, run.updated_at = task_id, now

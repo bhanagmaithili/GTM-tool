@@ -13,7 +13,6 @@ from sqlalchemy import column, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.partner_only import partner_only_ids
-from gtm.modules.events import accounts_dnc as dnc
 from gtm.modules.events import accounts_invites as invites_of
 from gtm.modules.events import accounts_service as service
 from gtm.modules.events.accounts_models import EventSequenceRecord
@@ -45,7 +44,6 @@ class Chosen:
     partner: list[Any]  # the partner-only people, left out for good
     account_names: dict[uuid.UUID, str]
     invites: list[invites_of.Invite] = field(default_factory=list)  # active-deal accounts: a personal-invite task for the deal owner, no enrolment
-    on_dnc: list[Any] = field(default_factory=list)  # people on the event's own do-not-contact list (E47-2), left out with the reason
 
 
 def person_name(p: Any) -> str:
@@ -75,12 +73,7 @@ async def choose(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body:
         raise Unprocessable("None of these accounts has a person to start yet.")
     # Companies only Partnerships works are never started from the Sales event page.
     partner_ids = set((await session.scalars(partner_only_ids().where(column("company_id").in_([r.company_id for r in rows])))).all())
-    domains, emails = await dnc.listed(session, event_id)
-    domain_of = {i.account_id: getattr(i, "domain", None) for i in accounts}
-    kept = [r for r in rows if r.company_id not in partner_ids]
-    listed_people = [r for r in kept if (domains or emails) and dnc.blocked(r, domain_of.get(r.company_id), domains, emails)]
-    gone = {r.id for r in listed_people}
-    return Chosen(sequence, accounts, [r for r in kept if r.id not in gone], [r for r in rows if r.company_id in partner_ids], {i.account_id: i.name for i in accounts}, invites, listed_people)
+    return Chosen(sequence, accounts, [r for r in rows if r.company_id not in partner_ids], [r for r in rows if r.company_id in partner_ids], {i.account_id: i.name for i in accounts}, invites)
 
 
 async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body: SequenceStartIn, *, own_only: bool = False) -> SequenceStarted:
@@ -88,7 +81,6 @@ async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body: 
     sequence, accounts = picked.sequence, picked.accounts
     people = [p.id for p in picked.people]
     left: list[SequenceLeftOut] = [SequenceLeftOut(name=f"{person_name(p)} at {picked.account_names.get(p.company_id, 'a Partnerships account')}", reason=PARTNER_ONLY) for p in picked.partner]
-    left += [SequenceLeftOut(name=f"{person_name(p)} at {picked.account_names.get(p.company_id, 'an account')}", reason=dnc.REASON) for p in picked.on_dnc]
     # Accounts with an active deal get a personal-invite task for the deal owner instead (only while the event tasks switch is on); a second Start makes no second task.
     event = await service.event_of(session, event_id)
     now = utc_now_naive()

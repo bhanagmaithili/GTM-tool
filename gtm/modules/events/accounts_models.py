@@ -150,19 +150,3 @@ class EventFitRecord(Base):
     recommendation: Mapped[str | None] = mapped_column(Text)
     scored_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     run_id: Mapped[uuid.UUID | None] = _fk("studio_run_log", ondelete="SET NULL")
-
-
-class EventDncRecord(Base):
-    """The do-not-contact list uploaded with an event's account import (E47-2): a domain or an email nobody starts a sequence for from this event."""
-
-    __tablename__ = "event_dnc"
-    __table_args__ = (UniqueConstraint("event_id", "workspace", "value", name="uq_event_dnc_value"),)
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    event_id: Mapped[uuid.UUID] = _fk("events", ondelete="CASCADE", null=False)
-    workspace: Mapped[str] = mapped_column(String(16), server_default="sales")
-    kind: Mapped[str] = mapped_column(String(8))  # domain | email
-    value: Mapped[str] = mapped_column(String(320))  # lower case
-    filename: Mapped[str | None] = mapped_column(String)
-    created_by_id: Mapped[uuid.UUID | None] = _fk("users", ondelete="SET NULL")
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

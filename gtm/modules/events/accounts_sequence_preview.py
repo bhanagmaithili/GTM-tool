@@ -8,7 +8,6 @@ from __future__ import annotations
 import uuid
 
 from gtm.modules.accounts.customers import customers_among
-from gtm.modules.events import accounts_dnc as dnc
 from gtm.modules.events import accounts_invites as invites_of
 from gtm.modules.events import accounts_sequences as sequences
 from gtm.modules.events.accounts_schemas import SequenceInvite, SequencePreview, SequencePreviewCounts, SequencePreviewPerson, SequenceStartIn
@@ -56,8 +55,6 @@ async def preview(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body
                                          status="will_start" if ok else "left_out", reason=None if ok else ((c.reason if c else None) or "Not added."), flags=flags))  # type: ignore[arg-type]
     out += [SequencePreviewPerson(prospect_id=p.id, name=sequences.person_name(p), title=p.title, account_id=p.company_id, account_name=picked.account_names.get(p.company_id),
                                   status="left_out", reason=sequences.PARTNER_ONLY) for p in picked.partner]
-    out += [SequencePreviewPerson(prospect_id=p.id, name=sequences.person_name(p), title=p.title, account_id=p.company_id, account_name=picked.account_names.get(p.company_id),
-                                  status="left_out", reason=dnc.REASON) for p in picked.on_dnc]
     will = sum(1 for o in out if o.status == "will_start")
     have = await invites_of.already_made(session, event_id, picked.invites)
     shown = [SequenceInvite(account_id=i.account_id, account_name=i.account_name, owner=PersonRef(id=i.owner_id, name=i.owner_name), task_made=i.account_id not in have) for i in picked.invites]

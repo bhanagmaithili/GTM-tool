@@ -20,7 +20,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.designation import clause as designation_clause
 from gtm.modules.rep_tags.filters import person_tagged
 from gtm.modules.mailboxes.models import connections
-from gtm.modules.sequences import engine, event_merge, rules
+from gtm.modules.sequences import engine, rules
 from gtm.modules.sequences.engagement import engagement, manual_email
 from gtm.modules.sequences.merge import render
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord, VersionRecord
@@ -113,7 +113,7 @@ async def enrollment_view(session: AsyncSession, enrollment: EnrollmentRecord) -
     runs = {r.step_number: r for r in (await session.scalars(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id)
                                                              .order_by(RunRecord.created_at))).all()}  # fmt: skip
     contact, account, sender = await engine.person(session, enrollment)
-    values = await event_merge.fill(session, enrollment, engine.merge_values(contact, account, sender)) if contact else {}
+    values = engine.merge_values(contact, account, sender) if contact else {}
     numbers = sorted({*range(1, len(steps) + 1), *runs})
     open_ = enrollment.status in OPEN_ENROLLMENT
     reviewed = bool(sequence and sequence.reviewed)

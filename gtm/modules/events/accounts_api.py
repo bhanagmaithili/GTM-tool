@@ -13,7 +13,6 @@ from gtm.modules.events import accounts_booth as booth
 from gtm.modules.events import accounts_fit as fit
 from gtm.modules.events import accounts_import as imports
 from gtm.modules.events import accounts_import_split as import_split
-from gtm.modules.events import accounts_new_companies_api as new_companies_api
 from gtm.modules.events import accounts_review_api as review_api
 from gtm.modules.events import accounts_sequence_preview as sequence_preview
 from gtm.modules.events import accounts_sequences as sequences
@@ -35,7 +34,6 @@ from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/events", tags=["event accounts"])
 router.include_router(review_api.router)
-router.include_router(new_companies_api.router)
 CAPABILITY = "manage_event_accounts"
 
 

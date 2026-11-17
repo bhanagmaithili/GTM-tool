@@ -6,13 +6,12 @@ import { SectionNav, type NavSection } from "@/shared/ui";
 
 import { CollapsibleSection } from "../logistics/Section";
 import { BoothSchedule, EventAccountsTable, PassesPanel } from "./index";
-import { NewCompaniesPanel } from "./NewCompaniesPanel";
 import { ReviewQueue } from "./ReviewQueue";
 
 const PREFIX = "accounts";
 const STORE = "events.accounts.collapsed";
 /** Folded until opened the first time: the ignored companies are a rare read. */
-const FOLDED_AT_FIRST = ["ignored", "newcos"];
+const FOLDED_AT_FIRST = ["ignored"];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 interface SectionDef {
@@ -55,7 +54,6 @@ export function AccountsTab({ eventId }: { eventId: string }) {
   const sections: SectionDef[] = [
     { id: "list", title: "Event list", tour: "event-list-tab", count: data ? plural(data.total, "account") : undefined, done: data?.unowned ? `${data.unowned} with no owner` : undefined, chip: data?.total, render: () => <EventAccountsTable eventId={eventId} /> },
     { id: "pending", title: "To review", tour: "event-review-tab", count: data ? `${pending} waiting` : undefined, chip: pending, urgent: pending > 0, render: () => <ReviewQueue eventId={eventId} state="pending" /> },
-    { id: "newcos", title: "New companies", tour: "event-new-companies", render: () => <NewCompaniesPanel eventId={eventId} /> },
     { id: "ignored", title: "Ignored", tour: "event-ignored-tab", count: data ? `${ignored} ignored` : undefined, chip: ignored, zero: true, render: () => <ReviewQueue eventId={eventId} state="ignored" /> },
     { id: "booth", title: "Booth schedule", tour: "event-booth-section", count: booth ? plural(times, "time") : undefined, done: booth?.unconfirmed ? `${booth.unconfirmed} to confirm` : undefined, chip: times, urgent: Boolean(booth?.unconfirmed), render: () => <BoothSchedule eventId={eventId} /> },
     { id: "passes", title: "Passes", tour: "event-passes-section", count: passes ? `${passes.used} of ${passes.included} used` : undefined, chip: passes?.used, render: () => <PassesPanel eventId={eventId} /> },

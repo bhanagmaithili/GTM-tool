@@ -76,8 +76,6 @@ class EventRow(BaseModel):
     organiser: str | None = None
     format: str | None = None
     city: str | None = None
-    stand: str | None = None
-    pass_offer: str | None = None
     booth_options: list[Any] | None = None
     expected_cost_cents: int | None = None
     currency: str = "USD"
@@ -133,8 +131,6 @@ class EventChange(BaseModel):
     organiser: str | None = Field(default=None, max_length=200)
     format: str | None = Field(default=None, max_length=40)
     city: str | None = Field(default=None, max_length=200)
-    stand: str | None = Field(default=None, max_length=80)
-    pass_offer: str | None = Field(default=None, max_length=1000)
     booth_options: list[Any] | None = None
     expected_cost_cents: int | None = Field(default=None, ge=0)
     currency: str | None = Field(default=None, min_length=3, max_length=3)

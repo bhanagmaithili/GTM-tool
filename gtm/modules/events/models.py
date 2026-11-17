@@ -47,8 +47,6 @@ class EventRecord(Base):
     currency: Mapped[str] = mapped_column(String(3), server_default="USD", default="USD")
     owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
-    stand: Mapped[str | None] = mapped_column(String(80))  # our stand or booth number: the {{event_stand}} merge field
-    pass_offer: Mapped[str | None] = mapped_column(Text)  # the pass offer for guests, in words: the {{event_pass_offer}} merge field
 
 
 class EventStatusHistoryRecord(Base):

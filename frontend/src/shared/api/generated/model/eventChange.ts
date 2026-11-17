@@ -19,8 +19,6 @@ import type { EventChangeName } from './eventChangeName';
 import type { EventChangeNotes } from './eventChangeNotes';
 import type { EventChangeOrganiser } from './eventChangeOrganiser';
 import type { EventChangeOwnerId } from './eventChangeOwnerId';
-import type { EventChangePassOffer } from './eventChangePassOffer';
-import type { EventChangeStand } from './eventChangeStand';
 import type { EventChangeType } from './eventChangeType';
 import type { EventChangeWebsite } from './eventChangeWebsite';
 
@@ -40,8 +38,6 @@ export interface EventChange {
   notes?: EventChangeNotes;
   organiser?: EventChangeOrganiser;
   owner_id?: EventChangeOwnerId;
-  pass_offer?: EventChangePassOffer;
-  stand?: EventChangeStand;
   type?: EventChangeType;
   website?: EventChangeWebsite;
 }

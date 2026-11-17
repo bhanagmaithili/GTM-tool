@@ -51,7 +51,6 @@ vi.mock("@/shared/api/generated/event-passes/event-passes", () => ({
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Ada Lovelace" }, { id: "u2", name: "Grace Hopper" }] }) }));
 vi.mock("@/shared/api/generated/sequences/sequences", () => ({ useListSequences: () => ({ data: api.sequences }) }));
 vi.mock("@/features/accounts/AccountTimeline", () => ({ AccountTimeline: () => <div>Timeline</div> }));
-vi.mock("./NewCompaniesPanel", () => ({ NewCompaniesPanel: () => <div>New companies panel</div> }));
 
 const LONG_OWNER = "Jonathan Alexander Featherstonehaugh-Montgomery";
 const row = (n: number, fields: object = {}) => ({

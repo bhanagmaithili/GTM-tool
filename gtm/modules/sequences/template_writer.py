@@ -45,8 +45,6 @@ WHEN_BLANK = "If a variable is blank for someone, their message is held for you 
 FILLS = {
     "first_name": "the prospect's first name", "last_name": "the prospect's last name", "company": "the prospect's company", "title": "the prospect's job title",
     "sender_first_name": "the first name of the rep sending it", "sender_name": "the full name of the rep sending it",
-    "event_name": "the name of the event this was started from", "event_dates": "the event's dates", "event_stand": "our stand at the event",
-    "event_pass_offer": "the pass offer for the event", "last_touch": "when we last spoke or wrote to them", "deal_topic": "what their open deal is about",
 }  # fmt: skip
 # The agent's own prompt is tighter (an email of 60 to 120 words, a connection note under 200 characters); these only bound what the CRM accepts.
 LIMITS = {"subject_max_chars": 120, "body_max_words": 150, "linkedin_connect_max_chars": 300}

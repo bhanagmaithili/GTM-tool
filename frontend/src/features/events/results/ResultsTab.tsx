@@ -39,7 +39,7 @@ function GoalsSection({ eventId, data }: { eventId: string; data: EventResults }
   return (
     <div className="flex min-w-0 flex-col gap-3" data-tour="event-results-goals">
       <ul className="flex min-w-0 flex-col divide-y divide-line-subtle rounded-md border border-line-subtle" aria-label="Goals against actuals">
-        {countRow("Meetings booked", data.meetings)}
+        {countRow("Meetings", data.meetings)}
         {countRow("Demos", data.demos)}
         {moneyRow("Pipeline", data.pipeline)}
         {moneyRow("Cost", data.cost)}
@@ -111,7 +111,7 @@ function GroupsSection({ data }: { data: EventResults }) {
   return (
     <div className="min-w-0 overflow-x-auto">
       <table className="w-full min-w-[20rem] text-left text-sm">
-        <thead><tr className="text-xs text-fg-muted"><th className="py-1 pr-2 font-medium">Group</th><th className="px-2 font-medium">Accounts</th><th className="px-2 font-medium">Replies</th><th className="px-2 font-medium" title="Meetings held or booked for this event; cancelled ones are left out">Meetings booked</th><th className="px-2 font-medium">Demos</th>{tier ? <th className="px-2 font-medium">Tier 1</th> : null}</tr></thead>
+        <thead><tr className="text-xs text-fg-muted"><th className="py-1 pr-2 font-medium">Group</th><th className="px-2 font-medium">Accounts</th><th className="px-2 font-medium">Replies</th><th className="px-2 font-medium">Meetings</th><th className="px-2 font-medium">Demos</th>{tier ? <th className="px-2 font-medium">Tier 1</th> : null}</tr></thead>
         <tbody className="divide-y divide-line-subtle tabular-nums">
           {data.groups.map((g) => (
             <tr key={g.group}><th scope="row" className="py-1.5 pr-2 font-normal">{g.label}</th><td className="px-2">{g.accounts}</td><td className="px-2">{g.replies}</td><td className="px-2">{g.meetings}</td><td className="px-2">{g.demos}</td>

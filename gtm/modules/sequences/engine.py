@@ -19,8 +19,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send.settings import sending_on
 from gtm.modules.outreach import linkedin_rules
-from gtm.modules.sequences import event_merge
-from gtm.modules.sequences.conditions import condition_holds, own_condition_false  # noqa: F401  (condition_holds is read as engine.condition_holds elsewhere)
 from gtm.modules.outreach import making as outreach_making
 from gtm.modules.outreach import system_tasks
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord as _link
@@ -29,7 +27,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import rules, stops, timing
 from gtm.modules.sequences.merge import render, values_for
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
-from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, MANUAL_KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, PHONE_TOUCH_KINDS, outreach_settings
+from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, LINKEDIN_CONNECTED, MANUAL_KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, PHONE_TOUCH_KINDS, outreach_settings
 from gtm.platform.identity import UserRecord
 
 tasks = table(
@@ -67,6 +65,19 @@ async def steps_of(session: AsyncSession, version_id: uuid.UUID | None) -> list[
     if version_id is None:
         return []
     return list((await session.scalars(select(StepRecord).where(StepRecord.version_id == version_id).order_by(StepRecord.order))).all())
+
+
+def condition_holds(step: StepRecord, contact: ProspectRecord) -> bool:
+    match step.condition:
+        case "has_phone":
+            return bool((contact.phone or "").strip())
+        case "has_linkedin":
+            return bool((contact.linkedin_url or "").strip())
+        case "linkedin_connected":
+            return (contact.linkedin_status or "").lower() in LINKEDIN_CONNECTED
+        case "no_linkedin_connection":
+            return (contact.linkedin_status or "").lower() not in LINKEDIN_CONNECTED
+    return True
 
 
 def variant_for(enrollment_id: uuid.UUID, step: StepRecord) -> str | None:
@@ -114,7 +125,7 @@ async def task_for(session: AsyncSession, enrollment: EnrollmentRecord, step: St
     """The task a person does for this step: the step's own title (merged), or a plain one."""
     contact, account, sender = await person(session, enrollment)
     name = " ".join(p for p in (contact.first_name, contact.last_name) if p) if contact else "them"
-    values = await event_merge.fill(session, enrollment, merge_values(contact, account, sender)) if contact else {}
+    values = merge_values(contact, account, sender) if contact else {}
     if run.kind == "email":
         title = f"Review and send the email to {name}" if not run.attention else f"Fix the email to {name}"
         description = run.attention
@@ -144,9 +155,7 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
         skip_linkedin = linkedin is not None and not settled
         # A WhatsApp or iMessage has nowhere to go without a number, so in a campaign it's skipped for them, whatever the step's own condition says.
         no_phone = reviewed and contact is not None and step.kind in PHONE_TOUCH_KINDS and not (contact.phone or "").strip()
-        # A reviewed Marketing sequence honours a step's own "only if" on its LinkedIn steps too (E47-4): a false one skips the step and the sequence goes on.
-        own_false = own_condition_false(step, sequence, contact)
-        if contact is None or not (settled or condition_holds(step, contact)) or own_false or no_email or skip_linkedin or no_phone:
+        if contact is None or not (settled or condition_holds(step, contact)) or no_email or skip_linkedin or no_phone:
             session.add(RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind,
                                   status="skipped", outcome=linkedin if skip_linkedin else "no_usable_email" if no_email else "no_phone" if no_phone else "condition", due_at=base, done_at=base, created_at=now, updated_at=now))  # fmt: skip
             continue
@@ -159,7 +168,7 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
             side.task_id = await task_for(session, enrollment, step, side, now, manual_linkedin=True)
             # The note is still written for them, to copy across or approve on Review & send.
             _, account, sender = await person(session, enrollment)
-            session.add(outreach_making.blank_draft(enrollment, side, step, contact.id, contact.company_id, thread=None, values=await event_merge.fill(session, enrollment, merge_values(contact, account, sender)), conf=conf, now=now))
+            session.add(outreach_making.blank_draft(enrollment, side, step, contact.id, contact.company_id, thread=None, values=merge_values(contact, account, sender), conf=conf, now=now))
             continue
         jitter = random.randint(0, 25) if step.kind in ("email", "instantly") and not reviewed else 0
         due = timing.due_after(base, step.wait_amount, step.wait_unit, tz, window, jitter)
@@ -175,7 +184,7 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
             account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
             sender = await session.get(UserRecord, enrollment.sender_id) if enrollment.sender_id else None
             thread = "reply" if step.thread_reply and any(earlier.kind == "email" for earlier in steps[:index]) else "new"
-            session.add(outreach_making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=thread, values=await event_merge.fill(session, enrollment, merge_values(contact, account, sender)), conf=conf, now=now))
+            session.add(outreach_making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=thread, values=merge_values(contact, account, sender), conf=conf, now=now))
         enrollment.current_step = number
         return run
     enrollment.status, enrollment.completed_at, enrollment.stop_reason = "completed", base, "out_of_steps"
@@ -324,7 +333,7 @@ async def bring_back_waiting(session: AsyncSession, enrollment: EnrollmentRecord
         run.task_id = await task_for(session, enrollment, step, run, now, manual_linkedin=True)
     else:
         run.status, run.outcome, run.done_at, run.due_at, run.updated_at = "waiting", None, None, due, now
-    session.add(outreach_making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=None, values=await event_merge.fill(session, enrollment, merge_values(contact, account, sender)), conf=conf, now=now))
+    session.add(outreach_making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=None, values=merge_values(contact, account, sender), conf=conf, now=now))
     return True
 
 

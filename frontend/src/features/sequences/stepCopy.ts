@@ -74,13 +74,6 @@ export const MERGE_FIELDS = [
   { key: "title", label: "Title" },
   { key: "sender_first_name", label: "Your first name" },
   { key: "sender_name", label: "Your name" },
-  // Filled only for people started from an event page; blank for anyone else, so the email is held rather than sent with a gap.
-  { key: "event_name", label: "Event name" },
-  { key: "event_dates", label: "Event dates" },
-  { key: "event_stand", label: "Our stand at the event" },
-  { key: "event_pass_offer", label: "The pass offer for the event" },
-  { key: "last_touch", label: "Your last touch with them" },
-  { key: "deal_topic", label: "Their open deal's topic" },
 ];
 
 const FIELD = /\{\{\s*([a-zA-Z_]+)\s*\}\}/g;
