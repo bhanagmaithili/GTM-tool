@@ -1,6 +1,7 @@
 """Review asks (D40-1, D40-2, D40-4; A6-2, A6-4): a monthly check drafts one 'Review ask' for each customer who may be asked, the account owner approves it, and the owner sends it one-to-one from their own Gmail.
 
-- Who may be asked: a customer with a granted, unexpired permission on record and none withdrawn, whose last ask of any kind is outside the cool-down (gtm.modules.advocacy.asks), with an
+- Who may be asked: a customer with a granted, unexpired permission on record and none withdrawn, with a Closed Won deal older than 90 days (the eligible-client rule, D40-1: the days are
+  settable and the rule can be switched off in Review asks settings; Rakesh can change it), whose last ask of any kind is outside the cool-down (gtm.modules.advocacy.asks), with an
   account owner and no Review ask already on its way.
 - The draft is a content piece of kind ``review_ask`` (Review and send). The standard approval chain for it is the account owner, then Raghav (the head seat), set with Suggested chains (A6-2).
 - The review link in it carries its source: ``utm_source=g2|capterra|gartner`` (A6-4).
@@ -13,7 +14,8 @@ import uuid
 from datetime import date, datetime, timedelta
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
-from sqlalchemy import select
+from sqlalchemy import String, column, func, select
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw
@@ -27,6 +29,7 @@ from gtm.modules.advocacy.schemas import AdvocacyCustomerRef as CustomerRef
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing.tables import companies
+from gtm.platform import workspace
 from gtm.modules.outreach import inbox_limits as limits
 from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, SEND_GAP_MINUTES
@@ -43,6 +46,8 @@ from gtm.platform.schemas import PersonRef
 SLOT = "marketing.advocacy.review_ask"
 MONTHLY_KEY, SEND_KEY, LINKS_KEY = "review_ask_monthly_on", "review_ask_send_on", "review_ask_links"  # in the Marketing settings map: no migration
 SITES: tuple[str, ...] = ("g2", "capterra", "gartner")
+WON_RULE_KEY, WON_DAYS_KEY = "review_ask_won_rule_on", "review_ask_won_days"  # the eligible-client rule: on unless switched off; the days a Closed Won deal must be old (default 90)
+DEFAULT_WON_DAYS = 90
 AGENT_KEY = "review_ask_agent_on"  # own switch for the Studio slot (default off), beside the others in the Marketing settings map
 # A review ask needs the customer's agreement to be named publicly: a 'reference' permission (a 'review' kind may be added later). A logo, quote or case-study permission is not that.
 REVIEW_KINDS: tuple[str, ...] = ("reference", "review")
@@ -60,6 +65,28 @@ async def _stored(session: AsyncSession) -> dict:
     return dict((await load_settings(session)).event_sweeps or {})
 
 
+_deals = workspace.table("deals", column("company_id", UUID(as_uuid=True)), column("stage", String), column("stage_entered_at"), column("close_date_est"), column("deleted_at"))
+
+
+def won_rule(stored: dict) -> tuple[bool, int]:
+    """(on, days) of the eligible-client rule: a Closed Won deal at least ``days`` old. On unless switched off."""
+    days = stored.get(WON_DAYS_KEY)
+    return stored.get(WON_RULE_KEY) is not False, days if isinstance(days, int) and days >= 1 else DEFAULT_WON_DAYS
+
+
+async def won_long_enough(session: AsyncSession, account_ids: list[uuid.UUID], today: date, days: int) -> set[uuid.UUID]:
+    """Of these customers, those with a Closed Won deal that has been won for at least ``days`` days (the day it entered Closed Won, else its close date)."""
+    if not account_ids:
+        return set()
+    cutoff = datetime.combine(today - timedelta(days=days), datetime.max.time())
+    won_at = func.coalesce(_deals.c.stage_entered_at, _deals.c.close_date_est)
+
+    async def read() -> set[uuid.UUID]:
+        return set((await session.scalars(select(_deals.c.company_id).where(_deals.c.company_id.in_(account_ids), _deals.c.stage == "closed_won", _deals.c.deleted_at.is_(None), won_at <= cutoff).distinct())).all())
+
+    return await permissions._as_sales(session, read)  # Closed Won deals are Sales' rows; Marketing reads them as Sales, read-only, then goes back
+
+
 async def slot_ready(session: AsyncSession) -> bool:
     slot = await session.get(StudioJobSlotRecord, SLOT)
     return bool(slot and slot.ready)
@@ -67,7 +94,7 @@ async def slot_ready(session: AsyncSession) -> bool:
 
 async def settings_view(session: AsyncSession) -> ReviewAskSettings:
     stored = await _stored(session)
-    return ReviewAskSettings(monthly_on=bool(stored.get(MONTHLY_KEY)), send_on=bool(stored.get(SEND_KEY)), links=dict(stored.get(LINKS_KEY) or {}), slot_ready=await slot_ready(session), agent_on=bool(stored.get(AGENT_KEY)), standard_wording=BODY)
+    return ReviewAskSettings(monthly_on=bool(stored.get(MONTHLY_KEY)), send_on=bool(stored.get(SEND_KEY)), links=dict(stored.get(LINKS_KEY) or {}), slot_ready=await slot_ready(session), agent_on=bool(stored.get(AGENT_KEY)), standard_wording=BODY, won_rule_on=won_rule(stored)[0], won_days=won_rule(stored)[1])
 
 
 async def save_settings(session: AsyncSession, change: ReviewAskSettingsChange) -> ReviewAskSettings:
@@ -79,6 +106,10 @@ async def save_settings(session: AsyncSession, change: ReviewAskSettingsChange) 
         stored[SEND_KEY] = change.send_on
     if change.agent_on is not None:
         stored[AGENT_KEY] = change.agent_on
+    if change.won_rule_on is not None:
+        stored[WON_RULE_KEY] = change.won_rule_on
+    if change.won_days is not None:
+        stored[WON_DAYS_KEY] = change.won_days
     if change.links is not None:
         links = dict(stored.get(LINKS_KEY) or {})
         for site, url in change.links.items():
@@ -135,6 +166,9 @@ async def may_ask(session: AsyncSession, account_id: uuid.UUID, today: date | No
     rows = list((await session.scalars(select(Permission).where(Permission.account_id == account_id))).all())
     if (why := permission_reason(rows, today)) is not None:
         return why
+    on, days = won_rule(await _stored(session))
+    if on and account_id not in await won_long_enough(session, [account_id], today, days):
+        return f"This customer has no Closed Won deal that is at least {days} days old yet."
     check = await asks.eligibility(session, account_id, today)
     return None if check.ok else (check.reason or "This customer was asked too recently.")
 
@@ -152,6 +186,11 @@ async def eligible(session: AsyncSession, today: date | None = None, limit: int 
     willing = [a for a, rows in by_account.items() if permission_reason(rows, today) is None]
     if not willing:
         return []
+    on, days = won_rule(await _stored(session))
+    if on:
+        willing = list(await won_long_enough(session, willing, today, days))
+        if not willing:
+            return []
     rows = (await session.execute(select(companies.c.id, companies.c.name, companies.c.assigned_to_id).where(companies.c.id.in_(willing), companies.c.deleted_at.is_(None)).order_by(companies.c.name))).all()
     busy = set((await session.scalars(select(Piece.account_id).where(Piece.kind == "review_ask", Piece.status.in_(OPEN_PIECE), Piece.account_id.in_(willing)))).all())
     people = await _owners(session, {r.assigned_to_id for r in rows if r.assigned_to_id})
@@ -160,7 +199,7 @@ async def eligible(session: AsyncSession, today: date | None = None, limit: int 
         if row.assigned_to_id not in people or row.id in busy or not (await asks.eligibility(session, row.id, today)).ok:
             continue
         owner = people[row.assigned_to_id]
-        out.append(ReviewAskCandidate(account=CustomerRef(id=row.id, name=row.name), owner=PersonRef(id=owner.id, name=owner.name), why="A permission is on record, and no ask is within the cool-down."))
+        out.append(ReviewAskCandidate(account=CustomerRef(id=row.id, name=row.name), owner=PersonRef(id=owner.id, name=owner.name), why=f"A permission is on record, a Closed Won deal is at least {days} days old, and no ask is within the cool-down." if on else "A permission is on record, and no ask is within the cool-down."))
         if limit and len(out) >= limit:
             break
     return out
