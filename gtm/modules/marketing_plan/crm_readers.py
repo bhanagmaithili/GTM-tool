@@ -7,56 +7,26 @@ that cannot be worked out (several currencies, nothing to sum) is never shown as
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, String, column, func, or_, select, table
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.advocacy.models import ClientPermissionRecord
 from gtm.modules.client_facts.models import ClientFactRecord
 from gtm.modules.deals import stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.expansion.models import ExpansionPlayRecord
 from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.marketing_plan import crm_event_readers
+from gtm.modules.marketing_plan.crm_common import (  # noqa: F401  (the helpers live in crm_common so crm_more_readers can use them without importing this module)
+    DEFAULT_WINDOW, NAMING_KINDS, TIER_1, _SEEN, _activities, _contacts, _distinct_accounts, _granted, _meetings, _real, _since, _tier1, _window,
+)
 from gtm.modules.marketing_plan.models import SourceRecord, TileRecord
 from gtm.platform.types import utc_now_naive
 
 Result = tuple[Decimal, str, datetime] | None
-DEFAULT_WINDOW = 30
-TIER_1 = "tier_1"  # marketing_abm's stored value
-NAMING_KINDS = ("logo", "case_study")  # a granted logo or case-study permission is what lets us name a customer
-_meetings = table("meetings", column("company_id", UUID), column("scheduled_at"), column("status", String), column("is_internal", Boolean), column("workspace", String))
-_activities = table("activities", column("contact_id", UUID), column("source", String), column("created_at"), column("metadata", JSONB))
-_contacts = table("contacts", column("id", UUID), column("company_id", UUID))
-_SEEN = ("sales", "marketing")  # Partnerships rows are never read here
-
-
-def _real(model=AccountRecord):
-    """An account that is live and is not a ZZ TEST record."""
-    return (model.deleted_at.is_(None), ~func.lower(model.name).like("zz test%"))
-
-
-async def _tier1(session: AsyncSession) -> list:
-    return list((await session.scalars(select(AccountRecord.id).where(AccountRecord.abm_tier == TIER_1, *_real()))).all())
-
-
-def _window(tile: TileRecord) -> int:
-    return tile.window_days or DEFAULT_WINDOW
-
-
-def _since(tile: TileRecord) -> datetime:
-    return utc_now_naive() - timedelta(days=_window(tile))
-
-
-async def _distinct_accounts(session: AsyncSession, column_, *where) -> int:
-    live = select(AccountRecord.id).where(*_real())
-    return await session.scalar(select(func.count(func.distinct(column_))).where(column_.in_(live), *where)) or 0
-
-
 async def tier1_approved(session: AsyncSession, tile: TileRecord) -> Result:
     n = await session.scalar(select(func.count()).select_from(AccountRecord).where(AccountRecord.abm_tier == TIER_1, *_real())) or 0
     return Decimal(n), "CRM: accounts with the Tier 1 field set", utc_now_naive()
@@ -66,7 +36,8 @@ async def tier1_engaged(session: AsyncSession, tile: TileRecord) -> Result:
     ids, since = await _tier1(session), _since(tile)
     if not ids:
         return Decimal(0), f"CRM: Tier 1 accounts with any signal or reply, last {_window(tile)} days", utc_now_naive()
-    signalled = set((await session.scalars(select(IntentSignalRecord.company_id).where(IntentSignalRecord.company_id.in_(ids), IntentSignalRecord.created_at >= since))).all())
+    signalled = set((await session.scalars(select(IntentSignalRecord.company_id).where(IntentSignalRecord.company_id.in_(ids), IntentSignalRecord.created_at >= since,
+                                                                                         IntentSignalRecord.polarity == "positive", IntentSignalRecord.triage.is_(None)))).all())
     replied = set((await session.scalars(select(_contacts.c.company_id).select_from(_activities.join(_contacts, _contacts.c.id == _activities.c.contact_id)).where(
         _contacts.c.company_id.in_(ids), _activities.c.created_at >= since, or_(func.lower(_activities.c.source) == "email_reply", _activities.c["metadata"]["event_type"].astext == "reply_received")))).all())
     return Decimal(len(signalled | replied)), f"CRM: Tier 1 accounts with any signal or reply, last {_window(tile)} days", utc_now_naive()
@@ -86,7 +57,7 @@ async def tier1_pipeline(session: AsyncSession, tile: TileRecord) -> Result:
     if not ids:
         return None
     closed = (await stages.load(session)).closed_ids
-    rows = (await session.execute(select(DealRecord.currency_code, func.sum(DealRecord.value)).where(DealRecord.company_id.in_(ids), DealRecord.stage.not_in(closed), DealRecord.value.is_not(None), DealRecord.deleted_at.is_(None)).group_by(DealRecord.currency_code))).all()
+    rows = (await session.execute(select(DealRecord.currency_code, func.sum(DealRecord.value)).where(DealRecord.company_id.in_(ids), DealRecord.pipeline_type == "deal", DealRecord.stage.not_in(closed), DealRecord.value.is_not(None), DealRecord.deleted_at.is_(None)).group_by(DealRecord.currency_code))).all()
     if len(rows) != 1 or rows[0][1] is None:
         return None  # no open deal, or several currencies: never summed across currencies
     currency, total = rows[0]
@@ -95,13 +66,8 @@ async def tier1_pipeline(session: AsyncSession, tile: TileRecord) -> Result:
 
 async def approved_facts_stories(session: AsyncSession, tile: TileRecord) -> Result:
     n = await _distinct_accounts(session, ClientFactRecord.account_id, ClientFactRecord.status == "approved", ClientFactRecord.kind == "number",
-                                 or_(ClientFactRecord.expires_on.is_(None), ClientFactRecord.expires_on >= date.today()))
+                                 or_(ClientFactRecord.expires_on.is_(None), ClientFactRecord.expires_on >= utc_now_naive().date()))
     return Decimal(n), "CRM: customers with at least one approved number", utc_now_naive()
-
-
-async def _granted(session: AsyncSession, kinds: tuple[str, ...]) -> int:
-    return await _distinct_accounts(session, ClientPermissionRecord.account_id, ClientPermissionRecord.kind.in_(kinds), ClientPermissionRecord.status == "granted",
-                                    or_(ClientPermissionRecord.expires_on.is_(None), ClientPermissionRecord.expires_on >= date.today()))
 
 
 async def client_permissions_may_name(session: AsyncSession, tile: TileRecord) -> Result:

@@ -47,11 +47,11 @@ async def test_every_shipped_rule_is_a_real_lead_field_and_the_loader_sets_exact
     await seed.apply(db_session, dry_run=False)
     await seed_sources.apply(db_session, dry_run=False)
     first = await seed_tiles.apply(db_session, dry_run=False)
-    assert first["rule counts"]["rules to set"] == 8
+    assert first["rule counts"]["rules to set"] == 9
     mapped = {s.source: s.attribution_key for s in (await db_session.scalars(select(SourceRecord))).all() if s.attribution_key}
-    assert mapped["LinkedIn lead forms on ads"] == "channel=linkedin_ads:*" and mapped["Content downloads (Big Book, Go-Lives and Oh-Nos)"] == "lead_type=content_download" and len(mapped) == 8 and mapped["Ad and post clicks to the site"] == "utm_source=linkedin|reddit;utm_medium=paid|social"
+    assert mapped["LinkedIn lead forms on ads"] == "channel=linkedin_ads:*" and mapped["Content downloads (Big Book, Go-Lives and Oh-Nos)"] == "lead_type=content_download" and len(mapped) == 9 and mapped["Ad and post clicks to the site"] == "utm_source=linkedin|reddit;utm_medium=paid|social"
     again = await seed_tiles.apply(db_session, dry_run=True)
-    assert again["rule counts"]["rules already mapped"] == 8
+    assert again["rule counts"]["rules already mapped"] == 9
 
 
 def test_rules_take_any_of_with_a_bar_all_of_with_a_semicolon_and_refuse_wrong_values():
@@ -83,3 +83,35 @@ async def test_any_of_and_all_of_rules_count_the_right_leads(db_session):
     await db_session.commit()
     counted = await conversion.counts(db_session, sources, datetime.utcnow() - timedelta(days=1), datetime.utcnow() + timedelta(days=1))
     assert [counted[s.id] for s in sources] == [2, 2]  # both lead types; and only linkedin or reddit leads that are paid or social
+
+
+async def test_the_conversion_read_lists_the_lead_fields_and_the_fixed_values_for_the_picker(api, db_session):
+    from tests.gtm.test_gtm_marketing_control import _person
+    from tests.gtm.test_gtm_marketing_control_edit import BASE, _plan
+
+    _, ceo = await _person(db_session, "ceo")
+    harika, _ = await _person(db_session, "marketing")
+    await _plan(db_session, harika)
+    page = (await api.get(f"{BASE}/motions/be-found/conversion", headers=ceo)).json()
+    assert page["rule_fields"] == list(KEY_FIELDS) and "lead_type" in page["rule_fields"]
+    assert page["rule_values"]["lead_type"] == ["demo_request", "contact_sales", "content_download", "event", "partnership", "other"]
+
+
+async def test_a_landing_page_rule_matches_by_path_without_host_query_or_fragment(db_session):
+    motion = MotionRecord(key="advocacy", letter="D", name="Advocacy", sort_order=4)
+    db_session.add(motion)
+    await db_session.flush()
+    urls = ["https://www.beacon.li/case-study/acme", "https://beacon.li/case-study/acme/?utm_source=x#top", "https://www.beacon.li/highradius-casestudy", "https://www.beacon.li/highradius-casestudy?ref=1",
+            "https://www.beacon.li/blog/case-study/x", "https://www.beacon.li/highradius-casestudy-two", "https://www.beacon.li/pricing"]
+    db_session.add_all([_lead(channel="website", attribution={"landing_page_url": u}) for u in urls] + [_lead(channel="website")])
+    source = SourceRecord(motion_id=motion.id, source="Case study readers", attribution_key="landing_page_url=/case-study/*|/highradius-casestudy")
+    db_session.add(source)
+    await db_session.commit()
+    counted = await conversion.counts(db_session, [source], datetime.utcnow() - timedelta(days=1), datetime.utcnow() + timedelta(days=1))
+    assert counted[source.id] == 4  # the two case-study pages and the two highradius forms; not a blog path, a longer name, pricing or a lead with no page
+    import pytest
+
+    from gtm.platform.errors import Unprocessable
+
+    with pytest.raises(Unprocessable):
+        parse_key("landing_page_url=https://www.beacon.li/case-study/")

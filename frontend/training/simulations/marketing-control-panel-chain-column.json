@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-chain-column",
+  "title": "Read a channel's approval chain",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.85-chaincol",
+  "version": "v5.85-chaincol",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control"
+  ],
+  "summary": "Read the full approval chain in a channel's Approver column.",
+  "learned": [
+    "How the Approver column shows the approval chain"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "On a motion page, look at a channel's Approver column. It shows the approval chain of the content kind the channel uses, in order, for example Harika, then Priya (the product reviewer), then Raghav. A role nobody holds yet says nobody yet in amber and is on the Needs a person list.",
+      "action": "next"
+    }
+  ]
+}
