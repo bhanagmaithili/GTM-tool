@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { useListCommunityCards } from "@/shared/api/generated/community/community";
 import { useListMarketingSignals } from "@/shared/api/generated/intent/intent";
@@ -34,9 +34,9 @@ export function HubTabs() {
       {tabs.map((tab) => {
         const active = tabActive(tab, pathname, search, tabs);
         return (
-          <NavLink key={tab.to} to={tab.to} aria-current={active ? "page" : undefined} className={cn("whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm", active ? "border-accent font-medium text-fg" : "border-transparent text-fg-muted hover:text-fg")}>
+          <Link key={tab.to} to={tab.to} aria-current={active ? "page" : undefined} className={cn("whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm", active ? "border-accent font-medium text-fg" : "border-transparent text-fg-muted hover:text-fg")}>
             {tab.label}
-          </NavLink>
+          </Link>
         );
       })}
     </nav>
