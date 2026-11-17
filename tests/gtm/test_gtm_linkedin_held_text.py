@@ -52,7 +52,9 @@ async def _tables_holding(session, needle: str) -> list[str]:
     return [name for name in names if await session.scalar(text(f'SELECT EXISTS (SELECT 1 FROM "{name}" AS t WHERE t::text LIKE :needle)'), {"needle": f"%{needle}%"})]
 
 
-async def test_a_name_only_conversation_with_an_open_question_holds_what_they_wrote_for_that_rep_only(db_session):
+async def test_a_name_only_conversation_with_an_open_question_holds_what_they_wrote_for_that_rep_only(db_session, monkeypatch):
+    # The card is read "now"; held words expire 14 days after they were seen, and SEEN is a fixed date, so the card reads at SEEN (else this fails from 17 Nov 2026 on).
+    monkeypatch.setattr(suggestions, "utc_now_naive", lambda: SEEN)
     rep, contact = await _setup(db_session)
     other = await rep_actor(db_session)
 
