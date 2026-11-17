@@ -1,0 +1,33 @@
+{
+  "id": "events-fit-seed",
+  "title": "Researched companies on the event's list",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-fit-seed"
+  ],
+  "release": "v5.80-evfitseed",
+  "version": "v5.80-evfitseed",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "When an event is Qualified, the companies the fit research found join its account list as From fit research, waiting in To review.",
+  "learned": [
+    "Where researched companies appear",
+    "Why they wait for review"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-accounts",
+      "text": "After an event is Qualified, the companies the fit research found are on its Accounts list, tagged From fit research, waiting in To review. A company is tied to an existing account only when its website matches; nothing is approved for you, no account is created, and nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

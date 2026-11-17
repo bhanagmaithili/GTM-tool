@@ -55,6 +55,12 @@ describe("the event accounts review queue", () => {
     api.detail.mockReturnValue(detail());
   });
 
+  it("tags a company that came from the fit research", () => {
+    api.queue.mockReturnValue(queue("pending", [item({ source: "fit_research" }), item({ id: "r2", name: "Globex", source: "import" })], true));
+    show();
+    expect(screen.getAllByText("From fit research")).toHaveLength(1);
+  });
+
   it("groups the waiting companies with a count per group and flags the ones that need linking", () => {
     api.queue.mockReturnValue(queue("pending", [item({}), item({ id: "r2", name: "Globex", group: "already_prospected" }), item({ id: "r3", name: "Nobody", matched: false })], true));
     show();

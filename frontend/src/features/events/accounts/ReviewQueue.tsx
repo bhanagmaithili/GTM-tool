@@ -50,6 +50,7 @@ export function ReviewQueue({ eventId, state }: { eventId: string; state: "pendi
                     <div className="min-w-[12rem] flex-1">
                       <div className="font-medium break-words text-fg">{item.name}</div>
                       <div className="text-xs break-words text-fg-muted">{item.domain}</div>
+                      {item.source === "fit_research" ? <Badge tone="info" className="mt-1 mr-1">From fit research</Badge> : null}
                       {!item.matched ? <Badge tone="warning" className="mt-1">Link the account first</Badge> : null}
                       {state === "ignored" ? (
                         <div className="text-xs text-fg-muted">

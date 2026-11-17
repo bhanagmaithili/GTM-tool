@@ -7,7 +7,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.events import approvals, checklist, documents, hooks
+from gtm.modules.events import approvals, checklist, documents, fit_seed, hooks
 from gtm.modules.events import vocabulary as v
 from gtm.modules.events.models import EventRecord, EventStatusHistoryRecord
 from gtm.platform.errors import Unprocessable
@@ -48,6 +48,8 @@ async def move(session: AsyncSession, event: EventRecord, to_status: str, actor_
     event.status, event.updated_at = to_status, now
     session.add(EventStatusHistoryRecord(id=uuid.uuid4(), event_id=event.id, from_status=current, to_status=to_status, changed_by_id=actor_id, changed_at=now, reason=(reason or "").strip() or None, source="user", workspace=event.workspace))
     await session.flush()
+    if to_status == "Qualified" and forward == 1:
+        await fit_seed.on_qualified(session, event, actor_id, now)  # the researched companies seed the list (F6); never stops the move
     if to_status == v.CONFIRMED and forward == 1:
         try:
             async with session.begin_nested():
