@@ -1,7 +1,7 @@
 """What's new: Suggest for my theme. On Pillar pages the owner types a theme and the Marketing agent suggests ideas that serve it.
 
-Revision ID: 841
-Revises: 840
+Revision ID: 842
+Revises: 841
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent: the row is skipped if the version is already there.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "841"
-down_revision = "840"
+revision = "842"
+down_revision = "841"
 branch_labels = None
 depends_on = None
 
