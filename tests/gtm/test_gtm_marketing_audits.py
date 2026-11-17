@@ -427,3 +427,36 @@ async def test_a_finding_with_nobody_named_goes_to_the_marketing_head_not_to_nob
     head, _ = await _person(db_session, "marketing_head")
     await db_session.commit()
     assert await findings._owner(db_session, None, None, None, None) == head
+
+
+async def test_the_claims_audit_is_sent_the_facts_and_who_may_be_named_and_never_an_anonymised_name(api, db_session, studio):
+    import json
+
+    from gtm.modules.client_facts.models import ClientFactRecord as Fact
+    from tests.gtm.factories import make_account
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/claims", json={"enabled": True}, headers=ceo)
+    named, secret = await make_account(db_session, name="Encore Co"), await make_account(db_session, name="Keka Payroll")
+    today = utc_now_naive().date()
+    db_session.add_all([
+        Fact(account_id=named, named=True, kind="number", claim="Encore cut onboarding from 14 to 6 weeks", value="6 weeks", status="approved", expires_on=today + timedelta(days=90)),
+        Fact(account_id=named, named=True, kind="number", claim="Encore saved 200 hours", status="approved", expires_on=today - timedelta(days=5)),  # approved but past its end date: sent, so the agent can flag it
+        Fact(account_id=secret, named=False, anonymised_name="a UK payroll provider", kind="number", claim="Keka Payroll went live in 9 weeks", status="approved", source_url="https://x.example/keka-email"),
+        Fact(account_id=named, named=True, kind="number", claim="Draft only", status="draft"),
+    ])
+    await db_session.commit()
+
+    assert (await api.post(f"{BASE}/audits/claims/run", headers=ceo)).status_code == 202
+    query = studio.calls[0]["query"]
+    facts, clients = query["approved_facts"], query["client_permissions"]
+    assert len(facts) == 3 and all(set(f) == {"fact_id", "expires_on", "approved_wording", "display_name"} for f in facts)  # the draft is not sent
+    assert sorted(f["expires_on"] or "" for f in facts)[0] == "" and any(f["expires_on"] == (today - timedelta(days=5)).isoformat() for f in facts)
+    assert {c["display_name"]: c["named"] for c in clients} == {"Encore Co": True, "a UK payroll provider": False}
+    assert "keka" not in json.dumps(query).lower()  # the anonymised customer's real name is nowhere in what leaves
+    assert "approved_facts_truncated" not in query
+    other = await api.post(f"{BASE}/audits/links/run", headers=ceo)
+    assert other.status_code == 202 and "approved_facts" not in studio.calls[1]["query"]  # only the claims audits carry them
