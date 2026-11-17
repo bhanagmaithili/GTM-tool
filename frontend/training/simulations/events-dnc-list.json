@@ -1,0 +1,33 @@
+{
+  "id": "events-dnc-list",
+  "title": "Event do-not-contact list",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-dnc-list"
+  ],
+  "release": "v5.84-evdnc",
+  "version": "v5.84-evdnc",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "A do-not-contact list uploaded with an import is kept, and Start sequence leaves those people out and says why. Nothing is sent.",
+  "learned": [
+    "Where the do-not-contact reason shows",
+    "That nothing is sent"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-tab-accounts",
+      "text": "A do-not-contact list uploaded with an import is kept with the event. In Start sequence, people on it, or at a company on it, are left out and the reason is shown. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
