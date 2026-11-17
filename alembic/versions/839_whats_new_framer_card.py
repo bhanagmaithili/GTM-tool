@@ -1,7 +1,7 @@
 """What's new: a page goes to Framer as a draft, and the Framer states on the tool card.
 
-Revision ID: 841
-Revises: 840
+Revision ID: 839
+Revises: 838
 Create Date: 2026-11-18
 
 Only a What's new row (idempotent). The numbers are PLACEHOLDERS: Build renumbers this onto its train and re-parents it after the Framer train's slot migration (840).
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "841"
-down_revision = "840"
+revision = "839"
+down_revision = "838"
 branch_labels = None
 depends_on = None
 
