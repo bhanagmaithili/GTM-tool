@@ -1,7 +1,7 @@
 """Marketing alert rules, seeded off, and What's new (17 Nov).
 
 Revision ID: 819
-Revises: 721
+Revises: 817
 Create Date: 2026-11-17
 
 Two notification rules (audit findings, content backlog running low; the content-staged event already exists on main and its rule is made by an admin). All OFF, with no chat space and no email: nothing is sent until an admin
