@@ -9,7 +9,8 @@ import type { ContentPieceDetail, ToolPublishAction } from "@/shared/api/generat
 import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, Field, Input, Skeleton, Tag, toast } from "@/shared/ui";
-import { DETAIL_LABEL, effectLabel, STATE_COLOR } from "./labels";
+import { FramerNotes } from "./FramerNotes";
+import { DETAIL_LABEL, effectLabel, FRAMER_SLOT, HIDDEN_DETAILS, STATE_COLOR } from "./labels";
 
 const say = (error: unknown) => toast.error(error instanceof Error ? error.message : "That didn't go through. Nothing was sent.");
 
@@ -37,6 +38,7 @@ export function ToolPublishPanel({ piece }: { piece: Pick<ContentPieceDetail, "i
       </p>
     ) : null;
   }
+  const shown = data.details as Record<string, unknown>;
   const busy = act.isPending || refresh.isPending || save.isPending;
   const reload = () => {
     void client.invalidateQueries({ queryKey: getGetContentPieceToolPublishQueryKey(piece.id) });
@@ -70,18 +72,18 @@ export function ToolPublishPanel({ piece }: { piece: Pick<ContentPieceDetail, "i
     }
     reload();
   };
-  const shown = data.details as Record<string, unknown>;
   return (
     <section aria-label={data.tool ?? "Tool"} className="flex flex-col gap-2 rounded-lg border border-line p-3">
       <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
         {data.tool} <Tag color={STATE_COLOR[data.state] ?? "gray"}>{data.words ?? data.state}</Tag>
       </h3>
       {data.state === "ready" ? <p className="text-sm text-fg-muted">Approved. Nothing is posted until its owner clicks the button below.</p> : null}
-      {data.state === "staged" ? <p className="text-sm text-fg-muted">A draft is waiting in {data.tool}. A person sends it from there; the CRM does not send it.</p> : null}
+      {data.slot === FRAMER_SLOT ? <FramerNotes state={data.state} details={shown} /> : null}
+      {data.slot !== FRAMER_SLOT && data.state === "staged" ? <p className="text-sm text-fg-muted">A draft is waiting in {data.tool}. A person sends it from there; the CRM does not send it.</p> : null}
       {data.state === "live" && data.live_at ? <p className="text-sm text-fg-muted">Done {formatDateTime(data.live_at)}.</p> : null}
       {data.url ? (
         <a className="break-all text-sm text-brand underline" href={data.url} target="_blank" rel="noreferrer">
-          Open it in {data.tool}
+          {data.slot === FRAMER_SLOT ? "Open the live page" : `Open it in ${data.tool}`}
         </a>
       ) : null}
       {data.state === "failed" && data.note ? (
@@ -91,7 +93,7 @@ export function ToolPublishPanel({ piece }: { piece: Pick<ContentPieceDetail, "i
       ) : data.note ? (
         <p className="text-sm text-fg-muted">{data.note}</p>
       ) : null}
-      {Object.entries(shown).filter(([, value]) => typeof value === "string" && value).map(([name, value]) => (
+      {Object.entries(shown).filter(([name, value]) => !HIDDEN_DETAILS.has(name) && typeof value === "string" && value).map(([name, value]) => (
         <p key={name} className="text-sm text-fg-muted">
           {DETAIL_LABEL[name] ?? name}: {String(value)}
         </p>

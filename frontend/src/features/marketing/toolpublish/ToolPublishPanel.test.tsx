@@ -84,4 +84,30 @@ describe("ToolPublishPanel", () => {
     show();
     expect(screen.getByRole("link", { name: "Publish slots" })).toHaveAttribute("href", "/marketing/publish-slots");
   });
+
+  it("shows a Framer draft with its staging link and the FAQ note, hides the program's own details, and offers no button that makes it live", async () => {
+    api.view.mockReturnValue({
+      ...base, slot: "marketing.framer_publish", tool: "Framer (website)", state: "staged", words: "Draft in Framer", can_refresh: true, by_tool_only: true,
+      details: { collection_id: "col-1", sent_slug: "a-page", framer: "draft", faq: "empty", faq_note: "The text has no ## FAQ section, so the FAQ field was left empty.", staging_url: "https://framer.com/projects/Beacon--abc", staging_words: "A draft in Framer: open it there" },
+    });
+    show();
+    expect(screen.getByText("Draft in Framer")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "A draft in Framer: open it there" })).toHaveAttribute("href", "https://framer.com/projects/Beacon--abc");
+    expect(screen.getByText(/makes it live there/)).toBeInTheDocument();
+    expect(screen.getByText("The text has no ## FAQ section, so the FAQ field was left empty.")).toBeInTheDocument();
+    expect(screen.queryByText(/collection_id|sent_slug|col-1/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Refresh status" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /post|live/i })).toBeNull();
+  });
+
+  it("says a Framer page edited in Framer will be overwritten if sent again, and that Live is when the check first saw it", async () => {
+    api.view.mockReturnValue({ ...base, slot: "marketing.framer_publish", tool: "Framer (website)", state: "staged", words: "Draft in Framer", details: { framer: "edited in Framer" } });
+    const first = show();
+    expect(screen.getByText(/Edited in Framer\. Sending it again/)).toBeInTheDocument();
+    first.unmount();
+    api.view.mockReturnValue({ ...base, slot: "marketing.framer_publish", tool: "Framer (website)", state: "live", words: "Live on the website", url: "https://www.beacon.li/pillar/a-page", live_at: "2026-11-18T10:00:00", details: { framer: "live" } });
+    show();
+    expect(screen.getByRole("link", { name: "Open the live page" })).toHaveAttribute("href", "https://www.beacon.li/pillar/a-page");
+    expect(screen.getByText(/first saw it live/)).toBeInTheDocument();
+  });
 });

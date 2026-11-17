@@ -5,7 +5,7 @@ import { getListContentPublishSlotsQueryKey, useChangeContentPublishSlot, useLis
 import type { PublishSlotView } from "@/shared/api/generated/model";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, EmptyState, ErrorState, Field, Input, Skeleton, Switch, Tag, toast } from "@/shared/ui";
-import { SEND_CONFIRM, SLOT_NOTE } from "./labels";
+import { SEND_CONFIRM, SLOT_CONFIRM, SLOT_NOTE } from "./labels";
 
 const say = (error: unknown) => toast.error(error instanceof Error ? error.message : "That didn't go through");
 const text = (value: unknown) => (Array.isArray(value) ? value.join(", ") : value == null ? "" : String(value));
@@ -89,7 +89,7 @@ function SlotRow({ slot, admin }: { slot: PublishSlotView; admin: boolean }) {
           open
           onOpenChange={(open) => !open && setAsking(false)}
           title={`Turn on ${slot.tool}?`}
-          description={SEND_CONFIRM}
+          description={SLOT_CONFIRM[slot.key] ?? SEND_CONFIRM}
           footer={
             <>
               <Button onClick={() => setAsking(false)}>Cancel</Button>

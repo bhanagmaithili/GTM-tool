@@ -1,0 +1,40 @@
+{
+  "id": "marketing-framer-page",
+  "title": "Send an approved page to Framer",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-2"
+  ],
+  "release": "v5.91-framercard",
+  "version": "v5.91-framercard",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send",
+    "/marketing/publish-slots"
+  ],
+  "summary": "An approved page goes to the website's Framer as a draft. Its card shows the draft, where to open it and when it is live; a person makes it live in Framer and the CRM marks it Posted by itself.",
+  "learned": [
+    "That a page goes to Framer as a draft only",
+    "Who makes it live, and how the CRM learns it is live",
+    "That there is no Mark as posted by hand for these pages"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Open an approved page: its Framer card says A draft in Framer and gives a link to open it there. The website owner makes it live in Framer. The CRM checks every hour, or press Refresh status, and marks the page Posted with its live address. The time shown is when the check first saw it live. There is no Mark as posted by hand for these pages.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/publish-slots",
+      "text": "Admins: the Website pages (Framer) slot has its switch, the live page base and an optional staging base. Turn it on only after Rakesh's word and with the Framer key saved in Settings > Integrations. Pages go to Framer as drafts only.",
+      "action": "next"
+    }
+  ]
+}
