@@ -5,16 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { PlanFunnelStage } from './planFunnelStage';
-import type { PlanConversionRuleValues } from './planConversionRuleValues';
 import type { PlanSourceRow } from './planSourceRow';
 
 export interface PlanConversion {
   funnel: PlanFunnelStage[];
   period_label: string;
-  /** The lead fields a Counted by rule can use. */
-  rule_fields?: string[];
-  /** For a field with a fixed list of values, those values. */
-  rule_values?: PlanConversionRuleValues;
   sources: PlanSourceRow[];
   /** Sources with no attribution key, so no count. */
   unmapped: number;

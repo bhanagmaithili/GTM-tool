@@ -7,13 +7,9 @@
 import type { PlanExperimentChange } from './planExperimentChange';
 import type { PlanExperimentChannel } from './planExperimentChannel';
 import type { PlanExperimentChannelId } from './planExperimentChannelId';
-import type { PlanExperimentCrmMeasure } from './planExperimentCrmMeasure';
-import type { PlanExperimentCrmValue } from './planExperimentCrmValue';
 import type { PlanExperimentDecision } from './planExperimentDecision';
 import type { PlanExperimentEndsOn } from './planExperimentEndsOn';
-import type { ExperimentGroup } from './experimentGroup';
 import type { PlanExperimentMetric } from './planExperimentMetric';
-import type { PlanExperimentName } from './planExperimentName';
 import type { PlanExperimentOwner } from './planExperimentOwner';
 import type { PlanExperimentResult } from './planExperimentResult';
 import type { PlanExperimentStartsOn } from './planExperimentStartsOn';
@@ -24,17 +20,12 @@ export interface PlanExperiment {
   channel: PlanExperimentChannel;
   channel_id: PlanExperimentChannelId;
   created_at: string;
-  crm_measure: PlanExperimentCrmMeasure;
-  /** Leads per group in the experiment's dates when the measure is leads_by_landing_page and the groups and a start date are set; null otherwise (the page says No source yet). */
-  crm_value: PlanExperimentCrmValue;
   decision: PlanExperimentDecision;
   ends_on: PlanExperimentEndsOn;
-  groups: ExperimentGroup[];
   hypothesis: string;
   id: string;
   metric: PlanExperimentMetric;
   motion_key: string;
-  name: PlanExperimentName;
   owner: PlanExperimentOwner;
   result: PlanExperimentResult;
   starts_on: PlanExperimentStartsOn;

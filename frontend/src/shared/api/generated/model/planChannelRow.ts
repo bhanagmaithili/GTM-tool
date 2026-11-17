@@ -4,13 +4,11 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { PlanChain } from './planChain';
 import type { PlanChannelRowApprover } from './planChannelRowApprover';
 import type { PlanChannelRowApproverNote } from './planChannelRowApproverNote';
 import type { PlanChannelRowApproverRole } from './planChannelRowApproverRole';
 import type { PlanChannelRowApproverRoleLabel } from './planChannelRowApproverRoleLabel';
 import type { PlanCounts } from './planCounts';
-import type { PlanChannelRowGates } from './planChannelRowGates';
 import type { PlanChannelRowMeasuredBy } from './planChannelRowMeasuredBy';
 import type { PlanChannelRowOwner } from './planChannelRowOwner';
 import type { PlanChannelRowOwnerNote } from './planChannelRowOwnerNote';
@@ -22,7 +20,6 @@ import type { PlanChannelRowResultAsOf } from './planChannelRowResultAsOf';
 import type { PlanChannelRowResultSoFar } from './planChannelRowResultSoFar';
 import type { PlanChannelRowResultSource } from './planChannelRowResultSource';
 import type { PlanChannelRowRhythm } from './planChannelRowRhythm';
-import type { PlanChannelRowStandard } from './planChannelRowStandard';
 import type { PlanChannelRowStateReason } from './planChannelRowStateReason';
 import type { PlanChannelRowTool } from './planChannelRowTool';
 import type { PlanChannelRowWorksIn } from './planChannelRowWorksIn';
@@ -31,15 +28,11 @@ import type { PlanChannelRowWorksInStatus } from './planChannelRowWorksInStatus'
 import type { PlanChannelRowWorksInStatusLabel } from './planChannelRowWorksInStatusLabel';
 
 export interface PlanChannelRow {
-  /** The approval chain of each content kind the channel uses, as stored (Approval settings). */
-  approval_chains?: PlanChain[];
   approver: PlanChannelRowApprover;
   approver_note: PlanChannelRowApproverNote;
   approver_role?: PlanChannelRowApproverRole;
   approver_role_label?: PlanChannelRowApproverRoleLabel;
   counts: PlanCounts;
-  /** The build gates G0 to G10 for the channel. */
-  gates?: PlanChannelRowGates;
   /** running, planned or parked: the filter group. */
   group: string;
   id: string;
@@ -58,8 +51,6 @@ export interface PlanChannelRow {
   result_so_far: PlanChannelRowResultSoFar;
   result_source: PlanChannelRowResultSource;
   rhythm: PlanChannelRowRhythm;
-  /** The 7-point Standard read from the CRM, per channel. */
-  standard?: PlanChannelRowStandard;
   state: string;
   state_label: string;
   state_reason: PlanChannelRowStateReason;

@@ -34702,19 +34702,6 @@
             "description": "A channel of this motion, when it is about one.",
             "title": "Channel Id"
           },
-          "crm_measure": {
-            "anyOf": [
-              {
-                "maxLength": 60,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How the CRM measures it: leads_by_landing_page, or the key of a CRM reader. Unknown values are refused.",
-            "title": "Crm Measure"
-          },
           "ends_on": {
             "anyOf": [
               {
@@ -34726,15 +34713,6 @@
               }
             ],
             "title": "Ends On"
-          },
-          "groups": {
-            "description": "The groups compared, each a landing page path pattern.",
-            "items": {
-              "$ref": "#/components/schemas/ExperimentGroup"
-            },
-            "maxItems": 6,
-            "title": "Groups",
-            "type": "array"
           },
           "hypothesis": {
             "description": "What we believe will happen, and why.",
@@ -34755,19 +34733,6 @@
             ],
             "description": "What we will watch.",
             "title": "Metric"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A short title for the experiment.",
-            "title": "Name"
           },
           "owner_user_id": {
             "anyOf": [
@@ -34827,18 +34792,6 @@
             ],
             "title": "Channel Id"
           },
-          "crm_measure": {
-            "anyOf": [
-              {
-                "maxLength": 60,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Crm Measure"
-          },
           "decision": {
             "anyOf": [
               {
@@ -34869,21 +34822,6 @@
             ],
             "title": "Ends On"
           },
-          "groups": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/ExperimentGroup"
-                },
-                "maxItems": 6,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groups"
-          },
           "hypothesis": {
             "anyOf": [
               {
@@ -34908,18 +34846,6 @@
               }
             ],
             "title": "Metric"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
           },
           "owner_user_id": {
             "anyOf": [
@@ -34960,30 +34886,6 @@
           }
         },
         "title": "ExperimentChange",
-        "type": "object"
-      },
-      "ExperimentGroup": {
-        "properties": {
-          "label": {
-            "description": "The group's name, for example Comparison pages.",
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Label",
-            "type": "string"
-          },
-          "pattern": {
-            "description": "The landing page path that belongs to the group, starting with /, for example /compare/* (a trailing * matches by start).",
-            "maxLength": 160,
-            "minLength": 2,
-            "title": "Pattern",
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "pattern"
-        ],
-        "title": "ExperimentGroup",
         "type": "object"
       },
       "ExportNote": {
@@ -39625,24 +39527,6 @@
           "site"
         ],
         "title": "GoogleSyncWeek",
-        "type": "object"
-      },
-      "GroupCount": {
-        "properties": {
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "leads": {
-            "title": "Leads",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "label",
-          "leads"
-        ],
-        "title": "GroupCount",
         "type": "object"
       },
       "GroupRow": {
@@ -65153,99 +65037,8 @@
         "title": "PlanAeRules",
         "type": "object"
       },
-      "PlanChain": {
-        "properties": {
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "kind_label": {
-            "title": "Kind Label",
-            "type": "string"
-          },
-          "steps": {
-            "description": "Every step, in the order the Marketing workspace stores them.",
-            "items": {
-              "$ref": "#/components/schemas/PlanChainStep"
-            },
-            "title": "Steps",
-            "type": "array"
-          }
-        },
-        "required": [
-          "kind",
-          "kind_label",
-          "steps"
-        ],
-        "title": "PlanChain",
-        "type": "object"
-      },
-      "PlanChainStep": {
-        "properties": {
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "nobody": {
-            "description": "A role step nobody holds yet: it stops a piece being sent and shows on Needs a person.",
-            "title": "Nobody",
-            "type": "boolean"
-          },
-          "optional": {
-            "title": "Optional",
-            "type": "boolean"
-          },
-          "role_label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "For a role step, the role in words (the product reviewer, the piece's author, the account owner).",
-            "title": "Role Label"
-          },
-          "stage": {
-            "default": 1,
-            "description": "The stage the step belongs to (video chains have more than one).",
-            "title": "Stage",
-            "type": "integer"
-          },
-          "who": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The person's name, or for a role step the name of whoever holds the role.",
-            "title": "Who"
-          }
-        },
-        "required": [
-          "label",
-          "who",
-          "role_label",
-          "nobody",
-          "optional"
-        ],
-        "title": "PlanChainStep",
-        "type": "object"
-      },
       "PlanChannelRow": {
         "properties": {
-          "approval_chains": {
-            "description": "The approval chain of each content kind the channel uses, as stored (Approval settings).",
-            "items": {
-              "$ref": "#/components/schemas/PlanChain"
-            },
-            "title": "Approval Chains",
-            "type": "array"
-          },
           "approver": {
             "anyOf": [
               {
@@ -65291,17 +65084,6 @@
           },
           "counts": {
             "$ref": "#/components/schemas/PlanCounts"
-          },
-          "gates": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PlanGates"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The build gates G0 to G10 for the channel."
           },
           "group": {
             "description": "running, planned or parked: the filter group.",
@@ -65446,17 +65228,6 @@
             ],
             "title": "Rhythm"
           },
-          "standard": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PlanStandard"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The 7-point Standard read from the CRM, per channel."
-          },
           "state": {
             "title": "State",
             "type": "string"
@@ -65592,25 +65363,6 @@
             "title": "Period Label",
             "type": "string"
           },
-          "rule_fields": {
-            "description": "The lead fields a Counted by rule can use.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Rule Fields",
-            "type": "array"
-          },
-          "rule_values": {
-            "additionalProperties": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "description": "For a field with a fixed list of values, those values.",
-            "title": "Rule Values",
-            "type": "object"
-          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/PlanSourceRow"
@@ -65727,32 +65479,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "crm_measure": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Crm Measure"
-          },
-          "crm_value": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/GroupCount"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Leads per group in the experiment's dates when the measure is leads_by_landing_page and the groups and a start date are set; null otherwise (the page says No source yet).",
-            "title": "Crm Value"
-          },
           "decision": {
             "anyOf": [
               {
@@ -65782,13 +65508,6 @@
             ],
             "title": "Ends On"
           },
-          "groups": {
-            "items": {
-              "$ref": "#/components/schemas/ExperimentGroup"
-            },
-            "title": "Groups",
-            "type": "array"
-          },
           "hypothesis": {
             "title": "Hypothesis",
             "type": "string"
@@ -65812,17 +65531,6 @@
           "motion_key": {
             "title": "Motion Key",
             "type": "string"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
           },
           "owner": {
             "anyOf": [
@@ -65879,15 +65587,11 @@
           "motion_key",
           "channel_id",
           "channel",
-          "name",
           "hypothesis",
           "change",
           "starts_on",
           "ends_on",
           "metric",
-          "groups",
-          "crm_measure",
-          "crm_value",
           "result",
           "decision",
           "owner",
@@ -65933,58 +65637,6 @@
           "count"
         ],
         "title": "PlanFunnelStage",
-        "type": "object"
-      },
-      "PlanGate": {
-        "properties": {
-          "key": {
-            "description": "G0 to G10.",
-            "title": "Key",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "state": {
-            "description": "yes, no or not_built.",
-            "title": "State",
-            "type": "string"
-          },
-          "why": {
-            "title": "Why",
-            "type": "string"
-          }
-        },
-        "required": [
-          "key",
-          "label",
-          "state",
-          "why"
-        ],
-        "title": "PlanGate",
-        "type": "object"
-      },
-      "PlanGates": {
-        "properties": {
-          "gates": {
-            "description": "The 11 build gates, in order.",
-            "items": {
-              "$ref": "#/components/schemas/PlanGate"
-            },
-            "title": "Gates",
-            "type": "array"
-          },
-          "met": {
-            "title": "Met",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "gates",
-          "met"
-        ],
-        "title": "PlanGates",
         "type": "object"
       },
       "PlanItemPosted": {
@@ -67542,83 +67194,6 @@
           "leads"
         ],
         "title": "PlanSourceRow",
-        "type": "object"
-      },
-      "PlanStandard": {
-        "properties": {
-          "checked": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Pieces of the channel the Checker gave a verdict on; null while the CRM does not store Checker verdicts.",
-            "title": "Checked"
-          },
-          "open_flags": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Pieces of the channel with a flag or fail verdict that are still draft, in review or sent back; null while verdicts are not stored.",
-            "title": "Open Flags"
-          },
-          "points": {
-            "description": "Rakesh's 7 points, in order.",
-            "items": {
-              "$ref": "#/components/schemas/PlanStandardPoint"
-            },
-            "title": "Points",
-            "type": "array"
-          },
-          "ticks": {
-            "description": "How many are met.",
-            "title": "Ticks",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "points",
-          "ticks"
-        ],
-        "title": "PlanStandard",
-        "type": "object"
-      },
-      "PlanStandardPoint": {
-        "properties": {
-          "key": {
-            "description": "start, inputs, draft, chain, publish, status or measure.",
-            "title": "Key",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "state": {
-            "description": "yes (met), no (can be met, is not) or not_built (the CRM has no way to do it yet).",
-            "title": "State",
-            "type": "string"
-          },
-          "why": {
-            "title": "Why",
-            "type": "string"
-          }
-        },
-        "required": [
-          "key",
-          "label",
-          "state",
-          "why"
-        ],
-        "title": "PlanStandardPoint",
         "type": "object"
       },
       "PlanTileBody": {
