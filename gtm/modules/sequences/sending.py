@@ -16,7 +16,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.outreach import fit_hold, message_check
-from gtm.modules.sequences import engine, rules, timing
+from gtm.modules.sequences import engine, event_merge, rules, timing
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.modules.sequences.merge import label, pieces_in, render
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
@@ -135,7 +135,7 @@ async def claim_due(session: AsyncSession, *, limit: int = 25) -> list[SendJob]:
             if pieces_in(subject) or pieces_in(body):
                 await needs_you(session, run, enrollment, "This email has an AI piece ({{ai: ...}}), which is only written in a campaign you review. Write the sentence yourself, or delete it.")
                 continue
-            values = engine.merge_values(contact, account, sender)
+            values = await event_merge.fill(session, enrollment, engine.merge_values(contact, account, sender))
             subject, missing_subject = render(subject, values)
             body, missing_body = render(body, values)
             if missing := sorted(set(missing_subject + missing_body)):

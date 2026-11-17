@@ -19,7 +19,7 @@ from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, D
 from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, HAND_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import actions as sequence_actions
-from gtm.modules.sequences import engine, rules, stops
+from gtm.modules.sequences import engine, event_merge, rules, stops
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.platform.auth import Actor
@@ -254,7 +254,7 @@ async def discard(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
         contact = await session.get(ProspectRecord, draft.contact_id)
         account = await session.get(AccountRecord, contact.company_id) if contact and contact.company_id else None
         sender, conf = await engine.person(session, enrollment), await engine.settings(session)
-        session.add(making.blank_draft(enrollment, run, step, draft.contact_id, draft.account_company_id, thread=draft.thread, values=engine.merge_values(contact, account, sender[2]), conf=conf, now=now))
+        session.add(making.blank_draft(enrollment, run, step, draft.contact_id, draft.account_company_id, thread=draft.thread, values=await event_merge.fill(session, enrollment, engine.merge_values(contact, account, sender[2])), conf=conf, now=now))
     await session.commit()
 
 

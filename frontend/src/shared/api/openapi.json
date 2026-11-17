@@ -33909,6 +33909,30 @@
             ],
             "title": "Owner Id"
           },
+          "pass_offer": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Offer"
+          },
+          "stand": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stand"
+          },
           "type": {
             "anyOf": [
               {
@@ -35719,6 +35743,17 @@
               }
             ]
           },
+          "pass_offer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Offer"
+          },
           "progress_done": {
             "default": 0,
             "title": "Progress Done",
@@ -35728,6 +35763,17 @@
             "default": 0,
             "title": "Progress Total",
             "type": "integer"
+          },
+          "stand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stand"
           },
           "status": {
             "default": "Proposed",

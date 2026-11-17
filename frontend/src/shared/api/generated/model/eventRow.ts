@@ -19,6 +19,8 @@ import type { EventRowLocation } from './eventRowLocation';
 import type { EventRowNotes } from './eventRowNotes';
 import type { EventRowOrganiser } from './eventRowOrganiser';
 import type { EventRowOwner } from './eventRowOwner';
+import type { EventRowPassOffer } from './eventRowPassOffer';
+import type { EventRowStand } from './eventRowStand';
 import type { EventRowWebsite } from './eventRowWebsite';
 
 export interface EventRow {
@@ -42,8 +44,10 @@ export interface EventRow {
   notes?: EventRowNotes;
   organiser?: EventRowOrganiser;
   owner?: EventRowOwner;
+  pass_offer?: EventRowPassOffer;
   progress_done?: number;
   progress_total?: number;
+  stand?: EventRowStand;
   status?: string;
   sweeping?: boolean;
   type?: string;
