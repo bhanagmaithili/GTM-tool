@@ -145,8 +145,14 @@ class ContentPiece(BaseModel):
     check_at: datetime | None = Field(None, description="When the Checker's answer came in.")
 
 
+class PieceFaqItem(BaseModel):
+    question: str
+    answer: str
+
+
 class ContentPieceDetail(ContentPiece):
     events: list[ContentPieceEvent]
+    faq_items: list[PieceFaqItem] = Field(default_factory=list, description="An article's '## FAQ' section split into up to five question and answer pairs for the website; derived from the text, never changes it. Empty for every other kind or an article with no FAQ.")
     publish: PublishBlock | None = Field(None, description="The publish step, for a page, article or comparison page only; empty for every other kind.")
     finding: FindingBlock | None = Field(None, description="The audit finding a Website fix was made from; empty for every other piece.")
 

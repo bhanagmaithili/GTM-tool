@@ -23,6 +23,7 @@ import { PieceLinks } from "./PieceLinks";
 import { MeasureCard } from "./MeasureCard";
 import { CheckerPanel } from "./CheckerPanel";
 import { FindingPanel } from "./FindingPanel";
+import { FaqPanel } from "./FaqPanel";
 import { PostPanel } from "./PostPanel";
 import { ToolPublishPanel } from "../toolpublish/ToolPublishPanel";
 import { ChainProgress } from "./ChainProgress";
@@ -151,6 +152,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
           {blocked}
         </p>
       ) : null}
+      <FaqPanel piece={piece} />
       <PostPanel piece={piece} busy={busy} run={run} />
       {piece.status === "approved" || piece.status === "posted" ? <ToolPublishPanel piece={piece} /> : null}
       {piece.status === "posted" ? <MeasureCard pieceId={piece.id} /> : null}

@@ -10,6 +10,7 @@ from sqlalchemy import select, text
 
 from gtm.modules.content import chains
 from gtm.modules.content_sequence_templates import plan_match, templates
+from gtm.modules.content_sequences import agent as agent_run
 from gtm.modules.content_sequences import service
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Seq
 from gtm.modules.content_sequences.models import ContentStepRecord as StepRow
@@ -110,6 +111,7 @@ async def create_content_sequence_from_template(key: str, body: ContentTemplateC
               start_date=body.start_date, status="draft", owner_id=owner, approver_id=await head_seat(session), created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
     session.add(seq)
     await session.flush()
-    session.add_all(StepRow(id=uuid.uuid4(), sequence_id=seq.id, position=i + 1, kind=s.kind, label=s.label, user_id=owner, offset_days=s.offset_days) for i, s in enumerate(t.steps))
+    drafting = await agent_run.switch_on(session)  # a template's agent is set only while Rakesh's agent switch is on: off, every Draft step is a person's, as before
+    session.add_all(StepRow(id=uuid.uuid4(), sequence_id=seq.id, position=i + 1, kind=s.kind, label=s.label, user_id=owner, offset_days=s.offset_days, agent=s.agent if drafting else None) for i, s in enumerate(t.steps))
     await session.commit()
     return await service.detail(session, actor, seq, now.date())

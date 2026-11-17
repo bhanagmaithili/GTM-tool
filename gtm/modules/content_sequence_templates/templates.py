@@ -1,7 +1,7 @@
 """The standard sequence for each live content channel (X-5). Constants only: no person is named here.
 
 ``piece_kind`` is always one of the kinds the Suggested chains know (gtm/modules/content/suggested.py TEMPLATES), so who approves a piece comes from the chain for that kind.
-A channel with a parked status on the 52-channel list has no template. The steps are the S1 kinds only; a Draft step has no agent (a person drafts: the agent switches are Rakesh's).
+A channel with a parked status on the 52-channel list has no template. The steps are the S1 kinds only; a Draft step has no agent unless the template names one (Blog articles: the content pipeline), and even then it is set only while Rakesh's agent switch is on.
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ class Step:
     kind: str
     label: str
     offset_days: int
+    agent: str | None = None  # the Studio agent that drafts this step once Rakesh's agent switch is on ("pipeline" = the content pipeline: approved facts and the Checker); a template leaves it None unless the channel is built for it
 
 
 @dataclass(frozen=True)
@@ -29,14 +30,14 @@ class Template:
     note: str | None = None
 
 
-def _steps(draft: str = "Draft", publish: str = "Publish and mark as posted") -> tuple[Step, ...]:
-    return (Step("theme_request", "Give the theme", 0), Step("agent", draft, 1), Step("review", "Review", 3), Step("approve", "Approve", 4), Step("publish", publish, 5))
+def _steps(draft: str = "Draft", publish: str = "Publish and mark as posted", agent: str | None = None) -> tuple[Step, ...]:
+    return (Step("theme_request", "Give the theme", 0), Step("agent", draft, 1, agent), Step("review", "Review", 3), Step("approve", "Approve", 4), Step("publish", publish, 5))
 
 
 ALL: tuple[Template, ...] = (
     Template("pillar_pages", "Pillar pages", "Pillar pages", "page", "custom", 14, _steps("Draft the page")),
     Template("comparison_pages", "Comparison pages", "Comparison pages", "comparison_page", "monthly", None, _steps("Draft the comparison")),
-    Template("blog_articles", "Blog articles", "Blog articles", "article", "weekly", None, _steps("Draft the article")),
+    Template("blog_articles", "Blog articles", "Blog articles", "article", "weekly", None, _steps("Draft the article", agent="pipeline"), "The article is drafted by the content pipeline (approved facts, Checker) only while agent drafting is switched on; until then a person writes the Draft step."),
     Template("ai_answers", "AI answers (AEO)", "AI answers (AEO)", "article", "monthly", None, _steps("Draft the answer page")),
     Template("linkedin_company", "LinkedIn company page", "LinkedIn company page", "post", "weekly", None, _steps("Draft the post")),
     Template("linkedin_founder", "LinkedIn founder and leader posts", "LinkedIn founder and leader posts", "founder_post", "weekly", None, _steps("Draft the post"), "The byline check comes from the founder-post chain."),
