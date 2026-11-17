@@ -138,7 +138,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
     if audit.key in ("claims", "claims_site"):  # R-126: the approved facts (end dates, wording) and who may be named; an anonymised customer never appears by name
         from gtm.modules.marketing_plan import audits_claims
 
-        claims_input = await audits_claims.inputs(session)
+        claims_input = await audits_claims.inputs(session, audit.key, run.id)
     answers = None
     if audit.key == "answer_check":  # W1: the answer links of cards still waiting or not checked
         from gtm.modules.community_watch import answer_check

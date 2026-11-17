@@ -471,10 +471,50 @@ async def test_the_claims_audit_is_sent_the_facts_and_who_may_be_named_and_never
     assert (await api.post(f"{BASE}/audits/claims/run", headers=ceo)).status_code == 202
     query = studio.calls[0]["query"]
     facts, clients = query["approved_facts"], query["client_permissions"]
-    assert len(facts) == 3 and all(set(f) == {"fact_id", "expires_on", "approved_wording", "display_name"} for f in facts)  # the draft is not sent
+    assert len(facts) == 3 and all(set(f) == {"fact_id", "text", "source_id", "expires_on", "approved_wording", "display_name"} and f["source_id"] == f"fact:{f['fact_id']}" for f in facts)  # the draft is not sent
     assert sorted(f["expires_on"] or "" for f in facts)[0] == "" and any(f["expires_on"] == (today - timedelta(days=5)).isoformat() for f in facts)
     assert {c["display_name"]: c["named"] for c in clients} == {"Encore Co": True, "a UK payroll provider": False}
+    flags = {c["display_name"]: c for c in clients}
+    assert all({"name_ok", "quote_ok", "numbers_ok", "logo_ok", "notes"} <= set(c) for c in clients)
+    assert flags["Encore Co"]["numbers_ok"] is True and flags["a UK payroll provider"]["name_ok"] is False  # a fact signs off its numbers; an anonymised client is never allowed by name
     assert "keka" not in json.dumps(query).lower()  # the anonymised customer's real name is nowhere in what leaves
     assert "approved_facts_truncated" not in query
     other = await api.post(f"{BASE}/audits/links/run", headers=ceo)
     assert other.status_code == 202 and "approved_facts" not in studio.calls[1]["query"]  # only the claims audits carry them
+
+
+async def test_the_claims_audit_is_sent_what_to_read_today_the_run_and_the_claims_library(api, db_session, studio):
+    from gtm.modules.content.models import ContentPieceRecord as Piece
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/claims", json={"enabled": True}, headers=ceo)
+    db_session.add_all([Piece(title="Case study", body="Keka Payroll went live in 9 weeks", status="in_review"), Piece(title="Old draft", body="not read", status="draft")])
+    await db_session.commit()
+    assert (await api.post(f"{BASE}/audits/claims/run", headers=ceo)).status_code == 202
+    query = studio.calls[0]["query"]
+    assert query["scope"] == "piece" and [i["text"] for i in query["items"]] == ["Case study\n\nKeka Payroll went live in 9 weeks"]  # as written: the agent must see the name to flag it
+    assert query["today"] == utc_now_naive().date().isoformat() and query["crm_run_id"]
+
+
+async def test_the_page_fetcher_reads_only_allowed_https_pages_and_never_raises():
+    import httpx
+
+    from gtm.modules.marketing_plan import page_text
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/ok":
+            return httpx.Response(200, html="<html><head><title>t</title></head><body><script>x()</script><h1>Fast</h1><p>Live in 9 weeks</p></body></html>")
+        if request.url.path == "/away":
+            return httpx.Response(302, headers={"location": "https://evil.example/x"})
+        return httpx.Response(500)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    ok = await page_text.fetch("https://www.beacon.li/ok", client=client)
+    assert ok["text"] == "Fast Live in 9 weeks" and "error" not in ok
+    assert "off the allowed" in (await page_text.fetch("https://beacon.li/away", client=client))["error"]
+    assert "500" in (await page_text.fetch("https://beacon.li/bad", client=client))["error"]
+    assert (await page_text.fetch("http://beacon.li/ok", client=client))["text"] == "" and (await page_text.fetch("https://evil.example/ok", client=client))["error"]
+    await client.aclose()
