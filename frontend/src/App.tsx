@@ -232,6 +232,8 @@ export default function App() {
                     <Route path="marketing/approved-facts" element={<WorkspacePage workspace="marketing"><FactsPage /></WorkspacePage>} />
                     <Route path="marketing/competitor-claims" element={<WorkspacePage workspace="marketing"><ClaimsPage /></WorkspacePage>} />
                     <Route path="marketing/backlog" element={<WorkspacePage workspace="marketing"><BacklogPage /></WorkspacePage>} />
+                    <Route path="marketing/newsletter" element={<Navigate to="/marketing/replies" replace />} />
+                    <Route path="marketing/newsletter-replies" element={<Navigate to="/marketing/replies" replace />} />
                     <Route path="marketing/replies" element={<WorkspacePage workspace="marketing"><MarketingRepliesPage /></WorkspacePage>} />
                     <Route path="marketing/tier1-report" element={<WorkspacePage workspace="marketing"><Tier1ReportPage /></WorkspacePage>} />
                     <Route path="marketing/inbound" element={<WorkspacePage workspace="marketing"><LeadInboxPage /></WorkspacePage>} />

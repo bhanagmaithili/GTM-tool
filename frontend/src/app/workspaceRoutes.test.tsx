@@ -1,22 +1,16 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-import { WorkspacePage } from "./workspaceRoutes";
+import { SharedHubPage, WorkspacePage } from "./workspaceRoutes";
 
 let workspaces = ["sales"];
-let communityRows: unknown[] = [];
+let person = { role: "admin", is_admin: true, capabilities: [] as string[], home_workspace: "marketing" };
 vi.mock("@/shared/session/me", () => ({
   useMe: () => ({
-    data: { workspaces, role: "admin", is_admin: true, capabilities: [] },
+    data: { workspaces, ...person },
   }),
-}));
-vi.mock("@/shared/api/generated/community/community", () => ({
-  useListCommunityCards: () => ({ data: communityRows }),
-}));
-vi.mock("@/shared/api/generated/intent/intent", () => ({
-  useListMarketingSignals: () => ({ data: [] }),
 }));
 
 const open = (path: string) =>
@@ -25,6 +19,7 @@ const open = (path: string) =>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/my-day" element={<p>Sales My day</p>} />
+          <Route path="/events" element={<SharedHubPage><p>Events list</p></SharedHubPage>} />
           <Route
             path="/marketing"
             element={
@@ -68,21 +63,22 @@ describe("the Marketing workspace routes", () => {
     expect(screen.getByText("Marketing inbox")).toBeTruthy();
   });
 
-  it("shows no tab strip on Leads while both feeds are empty: Inbox alone is not a choice", () => {
+  it("always shows Inbox, Replies and Community on Leads: an empty feed shows its empty page, never a missing way in", () => {
     workspaces = ["sales", "marketing"];
-    communityRows = [];
     open("/marketing/inbound");
-    expect(screen.queryByRole("navigation", { name: "Leads" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Community" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Replies" })).toBeNull();
+    for (const name of ["Inbox", "Replies", "Community"]) expect(screen.getByRole("link", { name })).toBeTruthy();
   });
 
-  it("shows the Community tab when that feed has a card", () => {
+  it("shows the Approvals and Spend tabs on Events to event managers and Booth capture to people who capture, and none of them to anyone else", () => {
     workspaces = ["sales", "marketing"];
-    communityRows = [{ id: "c1" }];
-    open("/marketing/inbound");
-    expect(screen.getByRole("link", { name: "Community" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Inbox" })).toBeTruthy();
-    communityRows = [];
+    person = { role: "marketing", is_admin: false, capabilities: ["marketing_workspace", "manage_events", "work_event_leads"], home_workspace: "marketing" };
+    open("/events");
+    for (const name of ["Events", "Approvals", "Spend", "Booth capture"]) expect(screen.getByRole("link", { name })).toBeTruthy();
+    cleanup();
+    person = { role: "marketing", is_admin: false, capabilities: ["marketing_workspace"], home_workspace: "marketing" };
+    open("/events");
+    expect(screen.queryByRole("link", { name: "Approvals" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Spend" })).toBeNull();
+    person = { role: "admin", is_admin: true, capabilities: [], home_workspace: "marketing" };
   });
 });
