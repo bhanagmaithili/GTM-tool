@@ -58,7 +58,7 @@ export function ChainEditor({ chains, holders, team, busy, onSave, onHolder }: {
         {[...KINDS, ...FACT_KINDS].map((k) => (
           <option key={k.value} value={k.value}>
             {k.label}
-            {(chains[k.value]?.length ?? 0) > 0 ? ` (${chains[k.value]?.length} steps)` : ""}
+            {(chains[k.value]?.length ?? 0) > 0 ? ` (${chains[k.value]?.length} ${chains[k.value]?.length === 1 ? "step" : "steps"})` : ""}
           </option>
         ))}
       </Select>
