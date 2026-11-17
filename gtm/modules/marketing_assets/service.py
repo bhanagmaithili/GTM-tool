@@ -64,6 +64,17 @@ async def _check_url(session: AsyncSession, url: str | None, own: uuid.UUID | No
     return url
 
 
+async def find_by_address(session: AsyncSession, url: str | None) -> AssetRecord | None:
+    """The ONE asset that already has this page address (same host and path: http/https, www, a trailing slash and a query do not matter), else None. Mark as posted attaches to it instead of making a second one."""
+    from gtm.modules.marketing_assets import metrics_parse as mp
+
+    key = mp.normalise_url(url)
+    if key is None:
+        return None
+    hits = [a for a in (await session.scalars(select(AssetRecord).where(AssetRecord.url.is_not(None)))).all() if mp.normalise_url(a.url) == key]
+    return hits[0] if len(hits) == 1 else None
+
+
 def view(row: AssetRecord) -> MarketingAsset:
     return MarketingAsset.model_validate(row, from_attributes=True)
 

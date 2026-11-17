@@ -29,9 +29,30 @@ async def _metric(session: AsyncSession, tile: TileRecord) -> tuple[Decimal, str
     return (row.value, row.source, row.as_of) if row else None
 
 
-async def _asset_metric(session: AsyncSession, tile: TileRecord) -> tuple[Decimal, str, datetime] | None:
+async def _scoped_asset_metric(session: AsyncSession, tile: TileRecord, metric: str, kind: str, value: str | None) -> tuple[Decimal | None, str, datetime | None]:
+    """One metric summed over a scope of assets (a channel's pages), for the LATEST synced week, as of that week's Sunday. No scoped week yet is no value and says why, never zero."""
+    from gtm.modules.marketing_plan import page_scope
+
+    assets = await page_scope.scoped_assets(session, kind, value)
+    if not assets:
+        return None, page_scope.REASON, None
+    ids = [a.id for a in assets]
+    week = await page_scope.latest_week(session, metric, ids)
+    if week is None:
+        return None, page_scope.REASON, None
+    total = await session.scalar(select(func.coalesce(func.sum(AssetMetric.value), 0)).where(AssetMetric.metric == metric, AssetMetric.asset_id.in_(ids), AssetMetric.week_start == week))
+    end = page_scope.sunday(week)
+    return Decimal(total), f"Search Console, {metric.replace('_', ' ')}, week of {week:%-d} to {end:%-d %b}, {len(ids)} pages", datetime(end.year, end.month, end.day)
+
+
+async def _asset_metric(session: AsyncSession, tile: TileRecord) -> tuple[Decimal | None, str, datetime | None] | None:
     if not tile.source_ref:
         return None
+    from gtm.modules.marketing_plan import page_scope
+
+    metric, kind, value = page_scope.split_ref(tile.source_ref)
+    if kind is not None:
+        return await _scoped_asset_metric(session, tile, metric, kind, value)
     since = (utc_now_naive() - timedelta(days=tile.window_days or DEFAULT_WINDOW)).date()
     total, last = (await session.execute(select(func.sum(AssetMetric.value), func.max(AssetMetric.week_start)).where(AssetMetric.metric == tile.source_ref, AssetMetric.asset_id.is_not(None), AssetMetric.week_start >= since))).one()
     if total is None:

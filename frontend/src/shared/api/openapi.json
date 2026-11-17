@@ -71988,6 +71988,162 @@
         "title": "PlanOwnerLoad",
         "type": "object"
       },
+      "PlanPageNumbers": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That week's Sunday.",
+            "title": "As Of"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PlanPageRow"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is nothing to show, in words (no pages registered, or no sync yet).",
+            "title": "Reason"
+          },
+          "total_nonbrand_clicks": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Nonbrand Clicks"
+          },
+          "week_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Monday of the latest synced week; null when none yet.",
+            "title": "Week Start"
+          }
+        },
+        "required": [
+          "channel",
+          "week_start",
+          "as_of",
+          "total_nonbrand_clicks",
+          "pages",
+          "reason"
+        ],
+        "title": "PlanPageNumbers",
+        "type": "object"
+      },
+      "PlanPageRow": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "clicks": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "All clicks, brand included.",
+            "title": "Clicks"
+          },
+          "nonbrand_clicks": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Clicks from queries without the brand terms. 0 is a real zero; null means no synced number for the page that week.",
+            "title": "Nonbrand Clicks"
+          },
+          "nonbrand_impressions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nonbrand Impressions"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Average position over all queries.",
+            "title": "Position"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "asset_id",
+          "title",
+          "url",
+          "nonbrand_clicks",
+          "nonbrand_impressions",
+          "clicks",
+          "position"
+        ],
+        "title": "PlanPageRow",
+        "type": "object"
+      },
       "PlanPerson": {
         "properties": {
           "active": {
@@ -139439,6 +139595,50 @@
         "summary": "Control Change Channel",
         "tags": [
           "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/channels/{channel_id}/pages": {
+      "get": {
+        "description": "The pages registered under this channel (matched by channel name, a trailing '(n)' ignored) with non-brand clicks, impressions, clicks and position for the latest synced week, as of that week's Sunday.",
+        "operationId": "control_channel_pages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanPageNumbers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Channel Pages",
+        "tags": [
           "marketing control panel"
         ]
       }

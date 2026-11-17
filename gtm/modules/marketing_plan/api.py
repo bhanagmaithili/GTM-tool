@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Query
 
 from gtm.modules.marketing_plan import service, unassigned
+from gtm.modules.marketing_plan.page_numbers_api import router as page_numbers_router
 from gtm.modules.marketing_plan.access import MarketingAdmin
 from gtm.modules.marketing_plan.audits_api import router as audits_router
 from gtm.modules.marketing_plan.edit_api import router as edit_router
@@ -30,6 +31,7 @@ router.include_router(audits_router)
 router.include_router(import_router)
 router.include_router(review_numbers_router)
 router.include_router(target_router)
+router.include_router(page_numbers_router)
 
 
 @router.get("/overview", response_model=PlanOverview)
