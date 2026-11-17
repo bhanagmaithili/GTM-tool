@@ -21,6 +21,9 @@ from gtm.modules.google_sync.matcher import page_key
 from gtm.modules.google_sync.models import SITE_HOST
 from gtm.modules.marketing_assets.models import AssetRecord
 
+ACCESS_STREAK = (
+    3  # access refusals in a row, with no URL inspected yet, that mean the account itself cannot inspect this property
+)
 BATCH = 150
 
 
@@ -33,8 +36,8 @@ async def check_indexing(
     session: AsyncSession, client: ReportingClient, site: str, week: date, *, dry_run: bool
 ) -> dict[str, Any]:
     """Inspect the site's assets checked longest ago. Only URLs on the site's own host are inspected (LinkedIn posts, videos and other off-site assets are not in this property).
-    A URL that fails is that URL's failure only: it is counted, recorded as checked, and the rest go on. Only when the very first call is refused for access does the check raise,
-    so a real permission problem still shows. Returns counts; a dry run keeps nothing."""
+    A URL that fails is that URL's failure only: it is counted, recorded as checked, and the rest go on. A real permission problem still shows: it raises when 3 URLs are refused for access and none was inspected,
+    or when every URL of a small batch was refused. One refused URL among inspected ones is only that URL's skip, whatever order the assets come in. Returns counts; a dry run keeps nothing."""
     last = (
         select(AssetMetric.asset_id, func.max(AssetMetric.week_start).label("seen"))
         .where(AssetMetric.source == SC_SOURCE, AssetMetric.metric.in_(("indexed", ERROR_METRIC)))
@@ -51,7 +54,7 @@ async def check_indexing(
     ).all()
     on_site = [(i, u) for i, u in candidates if page_key(u, SITE_HOST) is not None]
     rows = on_site[:BATCH]
-    entries, indexed, checked, skipped_errors, stopped, first = [], 0, 0, 0, None, True
+    entries, indexed, checked, skipped_errors, stopped, refused = [], 0, 0, 0, None, None
     for asset_id, url in rows:
         try:
             result = await client.inspect_url(site, url)
@@ -59,17 +62,19 @@ async def check_indexing(
             if error.status == 429:
                 stopped = "Google's daily inspection limit was reached; the rest is checked next week."
                 break
-            if error.access and first and not entries:
-                raise  # the very first call refused: the account cannot inspect this property at all
-            first = False
+            if error.access and not checked:
+                refused = refused or error
+                if skipped_errors + 1 >= ACCESS_STREAK:
+                    raise refused  # several refusals and not one success: the account cannot inspect this property at all
             skipped_errors += 1
             entries.append(_entry(asset_id, week, ERROR_METRIC, 1))
             continue
-        first = False
         checked += 1
         ok = str(result.get("verdict") or "").upper() == "PASS"
         indexed += ok
         entries.append(_entry(asset_id, week, "indexed", int(ok)))
+    if refused is not None and not checked:
+        raise refused  # every URL of a small batch was refused and none was inspected: a real permission problem, not one bad URL
     nested = await session.begin_nested()
     written, skipped = await _write_pages(session, entries)
     share = indexed / checked * 100 if checked else None
