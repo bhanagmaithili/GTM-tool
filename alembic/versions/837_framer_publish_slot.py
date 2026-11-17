@@ -1,7 +1,7 @@
 """The Framer publish slot (website pages as drafts in the Framer CMS): one slot row, OFF.
 
-Revision ID: 840
-Revises: 834
+Revision ID: 837
+Revises: 836
 Create Date: 2026-11-18
 
 Nothing existing changes. No What's new row: nothing people see changes until an admin switches the slot on (its card and release come with the Framer card step).
@@ -10,8 +10,8 @@ The number is a placeholder until Build renumbers it onto its train.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "840"
-down_revision = "834"
+revision = "837"
+down_revision = "836"
 branch_labels = None
 depends_on = None
 
