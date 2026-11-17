@@ -66,7 +66,7 @@ async def queue_run(
     if mode in ACCOUNT_MODES and (await icp_verdict.is_gated(session, company_id) or company.account_status == not_a_fit.STATUS):
         return None
     # Nor an excluded company (a competitor, a partner-led one): Sales' people search never runs on it. Partnerships' own workflow is not asked.
-    if mode in ACCOUNT_MODES and section != "partner" and await excluded.code_of(session, company_id):
+    if mode in ACCOUNT_MODES and section in (None, workspace.SALES) and await excluded.code_of(session, company_id):
         return None
     request = {"mode": mode, "company_id": str(company_id), "company_name": company.name, **({"contact_id": str(contact_id)} if contact_id else {}), **(extra or {})}
     run = StudioRunRecord(id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", section=section, is_test=False, started_by_id=started_by, queued_at=due or now, counts={"company": company.name}, skipped=[], request=request)

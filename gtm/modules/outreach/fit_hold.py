@@ -25,6 +25,7 @@ from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import NOT_A_PERSONA, is_finance_title
 from gtm.modules.sequences import deal_people, rules
+from gtm.platform import workspace
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 
 CODE = "not_a_fit"
@@ -115,7 +116,7 @@ async def _excluded_holds(session: AsyncSession, enrollment_ids: Collection[uuid
     rows = (await session.execute(
         select(_e.id, AccountRecord.name, excluded.ExcludedRecord.code).join(ProspectRecord, ProspectRecord.id == _e.contact_id).join(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
         .join(excluded.ExcludedRecord, excluded.live() & ((excluded.ExcludedRecord.company_id == AccountRecord.id) | (func.lower(excluded.ExcludedRecord.domain) == func.lower(AccountRecord.domain))))
-        .where(_e.id.in_(list(enrollment_ids)), _e.workspace != "partner")
+        .where(_e.id.in_(list(enrollment_ids)), _e.workspace == workspace.SALES)
     )).all()  # fmt: skip
     return {enrollment_id: EXCLUDED_NOTE.format(account=name or "The account", code=excluded.note_text(code)) for enrollment_id, name, code in rows}
 

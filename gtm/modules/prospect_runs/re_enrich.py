@@ -49,7 +49,7 @@ def lacking(which: str):
 
 def _in_play(sequence_id: uuid.UUID):
     return and_(EnrollmentRecord.sequence_id == sequence_id, EnrollmentRecord.status.in_(OPEN_ENROLLMENT), gone.not_gone(EnrollmentRecord.contact_id), _p.do_not_contact.is_not(True), _p.prospect_status != "rejected",
-               or_(EnrollmentRecord.workspace == "partner", _p.company_id.not_in(select(AccountRecord.id).where(excluded.company_clause()))))  # an excluded company is not looked up again for Sales
+               or_(EnrollmentRecord.workspace != workspace.SALES, _p.company_id.not_in(select(AccountRecord.id).where(excluded.company_clause()))))  # an excluded company is not looked up again for Sales
 
 
 async def _sequence(session: AsyncSession, sequence_id: uuid.UUID) -> str:
