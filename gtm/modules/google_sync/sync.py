@@ -103,7 +103,11 @@ CAMPAIGN_ROWS = 30
 NO_CAMPAIGN = frozenset({"(not set)", "(direct)", "(organic)", "(referral)", "(data deleted)", ""})
 
 
-TRACKED_EVENTS = ("book_a_demo", "generate_lead", "roi_calculator_submit")  # GA4 event names counted every week as ga4_event_<name>; the Google card's calculator event name is added to these
+TRACKED_EVENTS = (
+    "book_a_demo",
+    "generate_lead",
+    "roi_calculator_submit",
+)  # GA4 event names counted every week as ga4_event_<name>; the Google card's calculator event name is added to these
 
 
 def _slug(text: str) -> str:
@@ -144,7 +148,9 @@ async def _ga4_extras(
     # only counts from the day it was set, so 'keyEvents' above can read 0 for weeks before it). A name absent from the week reads 0, not no value. Add a name here: no other change.
     names = list(dict.fromkeys([*TRACKED_EVENTS, *([calculator_event] if calculator_event else [])]))
     flt = {"filter": {"fieldName": "eventName", "inListFilter": {"values": names}}}
-    rows = await client.ga4_report(prop, start, end, dimensions=["eventName"], metrics=["eventCount"], dimension_filter=flt)
+    rows = await client.ga4_report(
+        prop, start, end, dimensions=["eventName"], metrics=["eventCount"], dimension_filter=flt
+    )
     counts: dict[str, float] = {}
     for r in rows:
         counts[str(r.get("eventName"))] = counts.get(str(r.get("eventName")), 0.0) + float(r.get("eventCount") or 0)

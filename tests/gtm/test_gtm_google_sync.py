@@ -141,7 +141,9 @@ async def test_week_lands_on_the_asset_and_the_site_and_a_rerun_changes_nothing(
         "not_set" in k for k in site
     )  # per campaign, "(not set)" left out
     assert "ga4_calculator_completions" not in site  # no calculator event name saved
-    assert site["ga4_event_book_a_demo"][0] == 3 and site["ga4_event_generate_lead"][0] == 5  # the named events are counted whether or not GA4 marks them
+    assert (
+        site["ga4_event_book_a_demo"][0] == 3 and site["ga4_event_generate_lead"][0] == 5
+    )  # the named events are counted whether or not GA4 marks them
     assert site["ga4_event_roi_calculator_submit"][0] == 0  # a name with no event that week reads 0, not no value
     assert rows[("ga4", "page_views")] == 55  # C28-3: views of the asset's own page, "/big-book/" matched the asset
     again = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
@@ -664,7 +666,16 @@ async def test_the_google_failure_task_is_closed_by_the_next_good_run(api, db_se
     await make_user(db_session, role="admin")
     bad = Fake(fail="Google refused the report: add the service account's email as a user of that property.")
     assert (await service.scheduled(db_session, lambda key: bad, date(2026, 11, 17)))["status"] == "failed"
-    assert len((await db_session.execute(select(tasks.c.id).where(tasks.c.source == "google_sync", tasks.c.status == "open"))).all()) == 1
+    assert (
+        len(
+            (
+                await db_session.execute(
+                    select(tasks.c.id).where(tasks.c.source == "google_sync", tasks.c.status == "open")
+                )
+            ).all()
+        )
+        == 1
+    )
     assert (await service.scheduled(db_session, lambda key: Fake(any_week=True), date(2026, 11, 17)))["status"] == "ok"
     rows = (await db_session.execute(select(tasks.c.status).where(tasks.c.source == "google_sync"))).all()
     assert [r.status for r in rows] == ["completed"]
