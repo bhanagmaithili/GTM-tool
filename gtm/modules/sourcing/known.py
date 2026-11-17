@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import excluded
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.models import DealRecord
@@ -186,6 +187,8 @@ async def build(session: AsyncSession, today: date, only: Candidates | None = No
     ruled_out = {other.domain: other for other in others}
 
     skip = SkipList()
+    standing = await excluded.rows(session)  # Excluded companies (a competitor, a partner-led company): never sourced, even when not in the CRM yet
+    standing_by_key = {**{row.domain.lower(): row for row in standing}, **{row.company_id: row for row in standing if row.company_id}}
 
     def exclude_domain(domain: str, found: Excluded) -> None:
         skip.crm_domains.setdefault(domain, found)
@@ -199,8 +202,11 @@ async def build(session: AsyncSession, today: date, only: Candidates | None = No
         states = [_deal_state(deal, active, windows) for deal in company_deals]
         holding = [state for state in states if state.until is None or state.until > today]
         rows_holding = [row for row in company_rows if _queue_hold(row, today)]
+        listed = standing_by_key.get(company.id) or next((standing_by_key[domain] for domain in domains if domain in standing_by_key), None)
         if company.disposition == "do_not_target":
             found = Excluded("do_not_target", "Account marked do not target", company.id, company.name)
+        elif listed is not None:
+            found = Excluded("do_not_target", f"Excluded company: {excluded.word(listed.code)}", company.id, company.name)
         elif holding:
             # The hold with no end, else the one that ends last, is the reason to report.
             state = max(holding, key=lambda s: (s.until is None, s.until or date.min))
@@ -242,6 +248,9 @@ async def build(session: AsyncSession, today: date, only: Candidates | None = No
         if _queue_hold(row, today):
             skip.entries.setdefault(row.domain, KnownEntry(row.domain, row.status, "Already in a sourcing queue", row.created_at.date() if row.created_at else None, row.review_after))
             skip.known_names.add(row.company_name)
+    for row in standing:  # an excluded company that is not in the CRM is skipped by its domain and name too
+        skip.entries.setdefault(row.domain, KnownEntry(row.domain, "do_not_target", f"Excluded company: {excluded.word(row.code)}", row.created_at.date(), None))
+        skip.known_names.add(row.name)
     for other in others:
         skip.entries.setdefault(other.domain, KnownEntry(other.domain, "other", other.reason or f"Ruled out by an earlier run ({other.verdict or 'no verdict'})", other.created_at.date() if other.created_at else None))
         if other.company_name:

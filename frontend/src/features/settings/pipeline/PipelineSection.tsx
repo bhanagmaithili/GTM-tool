@@ -12,6 +12,7 @@ import type { SectionProps } from "../sectionProps";
 import { SettingsCard } from "../ui/SettingsCard";
 import { useDraft } from "../useDraft";
 import { EngagementCard } from "./EngagementCard";
+import { ExcludedCompaniesCard } from "./ExcludedCompaniesCard";
 import { SopCheck } from "./SopCheck";
 import { missingSopStages, withSopStages } from "./sopStages";
 import { StageRow, type StageDraft } from "./StageRow";
@@ -143,6 +144,7 @@ function PipelineStages({ canEdit, workspace }: { canEdit: boolean; workspace: W
       {/* The sales SOP and engagement rules don't apply to partner deals. */}
       {canEdit && sales ? <SopCheck missing={missing} onAdd={addSop} /> : null}
       {sales ? <EngagementCard canEdit={canEdit} /> : null}
+      {sales ? <ExcludedCompaniesCard canEdit={canEdit} /> : null}
       <SettingsCard title="What each setting does">
         <div className="grid gap-3 px-4 py-3 sm:grid-cols-2">
           {USES.map((use) => (

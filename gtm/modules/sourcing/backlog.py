@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.accounts import repo as accounts_repo
+from gtm.modules.accounts import excluded, repo as accounts_repo
 from gtm.modules.accounts import service as accounts_service
 from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts import not_a_fit
@@ -57,7 +57,8 @@ def rank_expression():
 def _listed(section: str, statuses: tuple[str, ...]) -> Any:
     # An account marked Not a fit leaves the backlog until an admin undoes it (spec 51.5).
     parked = select(AccountRecord.id).where(AccountRecord.account_status == not_a_fit.STATUS)
-    return (_a.section == section, _a.is_test.is_(False), _a.status.in_(statuses), _a.company_id.is_(None) | _a.company_id.not_in(parked))
+    out = ~excluded.company_clause(_a.company_id, _a.domain) if section == "sales" else None  # an excluded company is not in the Sales backlog (Partnerships is not affected)
+    return (_a.section == section, _a.is_test.is_(False), _a.status.in_(statuses), _a.company_id.is_(None) | _a.company_id.not_in(parked), *([out] if out is not None else []))
 
 
 def _row_view(row: SourcingAccountRecord, today: date, suggested: tuple[PersonRef | None, PersonRef | None], names: dict[uuid.UUID, str], states: dict[uuid.UUID, prospect_readiness.Readiness], companies: dict[uuid.UUID, Any], returning: set[uuid.UUID]) -> BacklogRow:

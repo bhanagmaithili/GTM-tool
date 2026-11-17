@@ -17,6 +17,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import excluded as excluded_companies
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.models import DealRecord
@@ -145,6 +146,10 @@ async def _candidates(session: AsyncSession, today: date, partner: bool = False)
         candidate = _Candidate(domain, "hot", RETURNED, company.id, company.name, entered=company.approved_at.date(), reason=RETURNED)
         if _better(candidate, found.get(domain)):
             found[domain] = candidate
+    # An excluded company (a competitor, a partner-led one) is not looked up for intent in Sales unless a deal of ours is on it: deals stay as they are.
+    for domain in await excluded_companies.domains(session):
+        if domain in found and found[domain].deal_id is None:
+            del found[domain]
     if partner:
         # Partnerships' own accounts, segments and exclusions. A Sales deal on the same company keeps it in Sales; anything else (the account-only rows the
         # Sales agent was watching under the wrong segments) moves to the partner runner.
