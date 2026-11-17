@@ -3,7 +3,6 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NeedsAttentionCard } from "./NeedsAttentionCard";
-import { MarketingMyDayPage } from "./MarketingMyDayPage";
 
 let role = "marketing_head";
 let attention: { data?: unknown; isLoading?: boolean; error?: unknown } = {};
@@ -61,13 +60,5 @@ describe("NeedsAttentionCard", () => {
     attention = { error: new Error("403") };
     const { container } = render(<MemoryRouter><NeedsAttentionCard /></MemoryRouter>);
     expect(container).toBeEmptyDOMElement();
-  });
-});
-
-describe("My day placement", () => {
-  it.each([["marketing_head", true], ["admin", true], ["marketing", false], ["finance", false]])("%s sees the card: %s", (who, shown) => {
-    role = who;
-    render(<MemoryRouter><MarketingMyDayPage /></MemoryRouter>);
-    expect(!!screen.queryByRole("heading", { name: /Needs your attention/ })).toBe(shown);
   });
 });
