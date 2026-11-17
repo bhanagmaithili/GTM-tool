@@ -134,6 +134,11 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
             run.status, run.ended_at, run.summary, run.output = "succeeded", utc_now_naive(), out["summary"], out
             await session.commit()
             return run
+    claims_input: dict = {}
+    if audit.key in ("claims", "claims_site"):  # R-126: the approved facts (end dates, wording) and who may be named; an anonymised customer never appears by name
+        from gtm.modules.marketing_plan import audits_claims
+
+        claims_input = await audits_claims.inputs(session)
     answers = None
     if audit.key == "answer_check":  # W1: the answer links of cards still waiting or not checked
         from gtm.modules.community_watch import answer_check
@@ -151,7 +156,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
         watch_rows = await watch_service.for_scout(session)
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
-    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": watch_rows or [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "answers": answers, "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
+    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": watch_rows or [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "answers": answers, **claims_input, "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
     if audit.key == "answer_check":
         query["callback"] = "For each item in answers, open answer_url and check it is live and answers thread_url. Answer with {findings:[{card_id, answer_url, verified: true|false, reason}], summary}. Never say verified: true without opening the link."
     if audit.key == "listing_check":  # the weekly directory check is told which listings to open
