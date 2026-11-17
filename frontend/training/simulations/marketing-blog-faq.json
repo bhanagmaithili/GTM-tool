@@ -1,0 +1,30 @@
+{
+  "id": "marketing-blog-faq",
+  "title": "Blog FAQ for the website",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "A3-2"
+  ],
+  "release": "v5.63-blogfaq",
+  "version": "v5.63-blogfaq",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "The FAQ in an article is ready for the website.",
+  "learned": [
+    "That the questions and answers under your FAQ heading show on the piece, up to five"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Open an article in Review & send. If its text has a '## FAQ' heading with questions under it, the piece shows 'FAQ for the website': up to five questions with their answers, taken from your text. Your text is not changed. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}
