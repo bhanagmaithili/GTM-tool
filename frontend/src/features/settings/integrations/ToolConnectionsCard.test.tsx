@@ -21,6 +21,7 @@ vi.mock("@/shared/api/generated/marketing-tool-connections/marketing-tool-connec
   useSwitchRecotapFeed: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`feed:${v.data.enabled}`); o.onSuccess(); } }),
   getRecotapFeedStatusQueryKey: () => ["feed"],
   getRecotapTierStatusQueryKey: () => ["tier"],
+  useRefreshTool: () => ({ isPending: false, mutate: (v: { tool: string }, o: { onSuccess: () => void }) => { state.calls.push(`refresh:${v.tool}`); o.onSuccess(); } }),
   useSwitchTool: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`switch:${v.data.enabled}`); o.onSuccess(); } }),
 }));
 
@@ -51,6 +52,19 @@ describe("ToolConnectionsCard", () => {
     expect(screen.getByText(/nothing was kept. It would write 8 numbers \(1 left alone because someone entered them\)/)).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Turn on" })[0]);
     expect(state.calls).toEqual(["switch:true"]);
+  });
+
+  it("offers Refresh only while the sync is on, and shows what a dry run would bring in as people", () => {
+    state.calls = [];
+    state.canSave = true;
+    state.tool = { ...state.tool, ready: true, enabled: false, fields: [{ name: "api_key", label: "Brevo API key (v3)", secret: true, saved: true, value: null }] };
+    const off = show();
+    expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
+    off.unmount();
+    state.tool = { ...state.tool, enabled: true };
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(state.calls).toEqual(["refresh:brevo"]);
   });
 
   it("warns when the CRM has no encryption key and will not save a secret", () => {

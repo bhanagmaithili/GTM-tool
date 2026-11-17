@@ -11,7 +11,8 @@ from gtm.modules.tool_sync.reddit_ads_spec import SPEC as REDDIT_ADS
 from gtm.modules.tool_sync.spec import ToolSpec
 from gtm.modules.tool_sync.video_spec import SPEC as VIDEO
 from gtm.modules.tool_sync.youtube_spec import SPEC as YOUTUBE
+from gtm.modules.tool_sync.zoom_spec import SPEC as ZOOM
 
 SPECS: dict[str, ToolSpec] = {
-    s.tool: s for s in (BREVO, G2, LINKEDIN_PAGE, LINKEDIN_ADS, REDDIT_ADS, GOOGLE_ADS, YOUTUBE, VIDEO)
+    s.tool: s for s in (BREVO, G2, LINKEDIN_PAGE, LINKEDIN_ADS, REDDIT_ADS, GOOGLE_ADS, YOUTUBE, VIDEO, ZOOM)
 }

@@ -561,6 +561,77 @@ export const useDryRunTool = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Run the sync now, exactly as the schedule would. Only while the sync is on; the result (or the failure) shows on the card.
+ * @summary Refresh Tool
+ */
+export const getRefreshToolUrl = (tool: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/tools/${tool}/refresh`
+}
+
+export const refreshTool = async (tool: string, options?: RequestInit): Promise<ToolConnectionView> => {
+  
+  return apiFetch<ToolConnectionView>(getRefreshToolUrl(tool),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRefreshToolMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshTool>>, TError,{tool: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshTool>>, TError,{tool: string}, TContext> => {
+
+const mutationKey = ['refreshTool'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshTool>>, {tool: string}> = (props) => {
+          const {tool} = props ?? {};
+
+          return  refreshTool(tool,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshToolMutationResult = NonNullable<Awaited<ReturnType<typeof refreshTool>>>
+    
+    export type RefreshToolMutationError = HTTPValidationError
+
+    /**
+ * @summary Refresh Tool
+ */
+export const useRefreshTool = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshTool>>, TError,{tool: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshTool>>,
+        TError,
+        {tool: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRefreshToolMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Turn the scheduled sync on or off. It cannot be turned on until every field is saved.
  * @summary Switch Tool
  */

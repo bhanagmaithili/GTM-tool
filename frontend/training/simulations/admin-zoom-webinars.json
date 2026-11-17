@@ -1,0 +1,31 @@
+{
+  "id": "admin-zoom-webinars",
+  "title": "Connect Zoom webinars",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "E50-1"
+  ],
+  "release": "v5.69-zoom",
+  "version": "v5.69-zoom",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "Where the Zoom keys go, what a dry run shows, and Refresh.",
+  "learned": [
+    "Where Zoom is connected",
+    "That webinar people arrive as event leads and nobody is emailed"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "Settings, Integrations, the Zoom (webinars) card (marketing admins only). Enter the account id, client id and client secret of a Zoom Server-to-Server app (the secret is never shown again), press Save, then Test connection and Dry run: it shows the numbers, how many new event leads, and webinars with no matching event. Turn it On and it runs daily; Refresh runs it now. Registrants and attendees wait in the lead inbox as event leads. Nobody is emailed.",
+      "action": "next"
+    }
+  ]
+}
