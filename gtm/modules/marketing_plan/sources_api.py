@@ -9,8 +9,6 @@ from gtm.modules.marketing_plan import conversion, edit, period as period_mod, s
 from gtm.modules.marketing_plan.access import MarketingAdmin
 from gtm.modules.marketing_plan.models import MotionRecord, SourceRecord
 from gtm.modules.marketing_plan.schemas import Period
-from gtm.modules.marketing_plan.sources import FIXED_VALUES
-from gtm.modules.marketing_plan.vocabulary import KEY_FIELDS
 from gtm.modules.marketing_plan.sources_schemas import PlanConversion, PlanSourceRow, SourceBody, SourceChange
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
@@ -26,7 +24,7 @@ async def _page(session, motion: MotionRecord, period: str) -> PlanConversion:
     start, end = period_mod.bounds(period, utc_now_naive().date())
     rows = await conversion.source_rows(session, motion)
     found = await conversion.counts(session, rows, start, end)
-    return PlanConversion(rule_fields=list(KEY_FIELDS), rule_values={k: list(v) for k, v in FIXED_VALUES.items()}, period_label=period_mod.label(period, start, end), sources=[_row(s, found[s.id]) for s in rows],
+    return PlanConversion(period_label=period_mod.label(period, start, end), sources=[_row(s, found[s.id]) for s in rows],
                           funnel=await conversion.funnel(session, motion, rows, start, end), unmapped=sum(1 for s in rows if not s.attribution_key))
 
 

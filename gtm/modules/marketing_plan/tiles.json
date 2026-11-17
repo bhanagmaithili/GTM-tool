@@ -260,15 +260,6 @@
    "target": null,
    "window_days": null,
    "context": "Accounts on a fireside event's list with a champion contact (pick the event)"
-  },
-  {
-   "motion": "be-found",
-   "label": "Referrals by listing",
-   "kind": "crm_record",
-   "ref": "referrals_by_listing",
-   "target": null,
-   "window_days": 30,
-   "context": "Leads referred from each directory listing (G2, Capterra, others): no source yet"
   }
  ],
  "overview_not_loaded": [

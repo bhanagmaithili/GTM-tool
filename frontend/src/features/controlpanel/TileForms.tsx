@@ -18,17 +18,10 @@ export function TileForm({ motionKey, tile, kinds, readers = {}, eventReaders = 
   const change = useControlChangeTile();
   const reader = f.ref.split(":")[0];
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
-  /** A new kind starts with an empty source: a key that belonged to the old kind (a metric key) must not stay selected under CRM records. */
-  const changeKind = (v: string) => setF({ ...f, kind: v, ref: v === tile?.source_kind ? (tile.source_ref ?? "") : "" });
   const options = Object.keys(kinds).filter((k) => k in LABELS || k === tile?.source_kind).map((k) => ({ value: k, label: LABELS[k] ?? k }));
   const done = { onSuccess: () => { toast.success(tile ? "Tile saved" : "Tile added"); void refresh(); onClose(); }, onError: (e: unknown) => setError(problem(e, "It didn't save. Try again.")) };
   const save = () => {
     if (!f.label.trim()) return setError("A tile needs a label.");
-    if (f.kind === "crm_record") {
-      if (!Object.keys(readers).includes(reader)) return setError("Pick what it counts.");
-      if (eventReaders.includes(reader) && !f.ref.split(":")[1]) return setError("Pick the event it counts.");
-      if (sourceReaders.includes(reader) && !f.ref.split(":")[1]) return setError("Pick the lead source it counts.");
-    }
     const data = { label: f.label, source_kind: f.kind as Kind, source_ref: f.ref.trim() || null, target: f.target.trim() || null, context: f.context.trim() || null, window_days: f.window.trim() ? Number(f.window) : null };
     if (tile) change.mutate({ tileId: tile.id, data }, done);
     else add.mutate({ key: motionKey, data }, done);
@@ -38,7 +31,7 @@ export function TileForm({ motionKey, tile, kinds, readers = {}, eventReaders = 
       footer={<>{error ? <p role="alert" className="w-full text-sm text-danger">{error}</p> : null}<Button onClick={onClose}>Back</Button><Button variant="primary" loading={add.isPending || change.isPending} onClick={save}>Save tile</Button></>}>
       <div className="flex flex-col gap-3">
         <Field label="Label"><Input value={f.label} onChange={(e) => set("label")(e.target.value)} /></Field>
-        <Field label="Where the number comes from"><Choice label="Where the number comes from" value={f.kind} options={options} onChange={changeKind} /></Field>
+        <Field label="Where the number comes from"><Choice label="Where the number comes from" value={f.kind} options={options} onChange={set("kind")} /></Field>
         {f.kind === "crm_record" ? <Field label="What it counts" hint="Counted from CRM records, read-only. Nothing to type."><Choice label="What it counts" value={reader} none="Pick what it counts" options={Object.entries(readers).map(([value, label]) => ({ value, label }))} onChange={(v) => setF({ ...f, ref: eventReaders.includes(v) || sourceReaders.includes(v) ? `${v}:` : v })} /></Field> : null}
         {f.kind === "crm_record" && eventReaders.includes(reader) ? <Field label="Which event" hint="The event this tile counts."><Choice label="Which event" value={f.ref.split(":")[1] ?? ""} none="Pick an event" options={events.map((e) => ({ value: e.id, label: e.starts ? `${e.name} (${e.starts})` : e.name }))} onChange={(v) => setF({ ...f, ref: `${reader}:${v}` })} /></Field> : null}
         {f.kind === "crm_record" && sourceReaders.includes(reader) ? <Field label="Which lead source" hint="Its Counted by rule decides which leads count; a source with no rule shows no value."><Choice label="Which lead source" value={f.ref.split(":")[1] ?? ""} none="Pick a lead source" options={leadSources.map((s) => ({ value: s.id, label: s.rule ? `${s.name} (${s.rule})` : `${s.name} (no rule yet)` }))} onChange={(v) => setF({ ...f, ref: `${reader}:${v}` })} /></Field> : null}

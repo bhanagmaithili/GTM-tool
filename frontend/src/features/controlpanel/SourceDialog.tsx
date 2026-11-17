@@ -4,14 +4,12 @@ import { useControlAddSource, useControlChangeSource, useControlRemoveSource } f
 import type { PlanSourceRow } from "@/shared/api/generated/model";
 import { Button, Dialog, Field, Input, Textarea, toast } from "@/shared/ui";
 import { Choice, problem, useRefreshPlan } from "./forms";
-import { RuleBuilder, formatRule, parseRule, type Condition } from "./RuleBuilder";
 
 const REACHES = [{ value: "yes", label: "Yes" }, { value: "partly", label: "Partly" }, { value: "no", label: "No" }];
 
 /** Add a lead source, or change it and map it to a lead field so its leads are counted. */
-export function SourceDialog({ motionKey, source, fields = [], fixed = {}, onClose }: { motionKey: string; source?: PlanSourceRow; fields?: string[]; fixed?: Record<string, string[]>; onClose: () => void }) {
+export function SourceDialog({ motionKey, source, onClose }: { motionKey: string; source?: PlanSourceRow; onClose: () => void }) {
   const [f, setF] = useState({ source: source?.source ?? "", capture: source?.capture_method ?? "", reaches: source?.reaches_crm ?? "no", key: source?.attribution_key ?? "", note: source?.note ?? "" });
-  const [rule, setRule] = useState<Condition[]>(parseRule(source?.attribution_key));
   const [error, setError] = useState<string | null>(null);
   const refresh = useRefreshPlan();
   const add = useControlAddSource();
@@ -21,7 +19,7 @@ export function SourceDialog({ motionKey, source, fields = [], fixed = {}, onClo
   const done = { onSuccess: () => { toast.success(source ? "Lead source saved" : "Lead source added"); void refresh(); onClose(); }, onError: (e: unknown) => setError(problem(e, "It didn't save. Try again.")) };
   const save = () => {
     if (!f.source.trim()) { setError("A lead source needs a name."); return; }
-    const data = { source: f.source, capture_method: f.capture || null, reaches_crm: f.reaches as "yes", attribution_key: formatRule(rule) || null, note: f.note || null };
+    const data = { source: f.source, capture_method: f.capture || null, reaches_crm: f.reaches as "yes", attribution_key: f.key || null, note: f.note || null };
     if (source) change.mutate({ sourceId: source.id, data }, done);
     else add.mutate({ key: motionKey, data }, done);
   };
@@ -33,7 +31,7 @@ export function SourceDialog({ motionKey, source, fields = [], fixed = {}, onClo
         <Field label="Where the lead comes from"><Input value={f.source} onChange={(e) => set("source")(e.target.value)} /></Field>
         <Field label="How it is captured today"><Textarea rows={2} value={f.capture} onChange={(e) => set("capture")(e.target.value)} /></Field>
         <Field label="Reaches the CRM"><Choice label="Reaches the CRM" value={f.reaches} options={REACHES} onChange={set("reaches")} /></Field>
-        <Field label="Counted by" hint="Pick the lead fields its leads are counted by. Use more than one condition when all of them must hold; a source that is a record, not a lead field, stays empty."><RuleBuilder value={rule} onChange={setRule} fields={fields} fixed={fixed} /></Field>
+        <Field label="Counted by (field=value)" hint="Use | for any of several values and ; for several conditions, for example utm_source=linkedin|reddit;utm_medium=paid|social. A value ending in * matches by its start (channel=events:*)."><Input placeholder="utm_source=linkedin" value={f.key} onChange={(e) => set("key")(e.target.value)} /></Field>
         <Field label="Note"><Textarea rows={2} value={f.note} onChange={(e) => set("note")(e.target.value)} /></Field>
         <button type="submit" hidden />
       </form>

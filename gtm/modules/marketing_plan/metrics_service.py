@@ -80,8 +80,7 @@ async def change_tile(session: AsyncSession, motion: MotionRecord, tile: TileRec
         setattr(tile, name, value)
     if data.get("source_kind") in ("metric", "asset_metric") and not tile.source_ref:
         raise Unprocessable("This kind of tile needs its metric key or name.")
-    if "source_kind" in data or "source_ref" in data:  # a tile seeded with no source can be renamed or given a target without touching its source
-        _crm_ok(tile.source_kind, tile.source_ref)
+    _crm_ok(tile.source_kind, tile.source_ref)
     if diffs:
         trail.log(session, by=actor_id, motion_id=motion.id, kind="edit", text=f"Changed the results tile '{tile.label}': {', '.join(sorted(data))}.")
 

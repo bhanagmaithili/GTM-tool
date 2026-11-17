@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.marketing import cohort
 from gtm.modules.marketing_plan.models import MotionRecord, SourceRecord
-from gtm.modules.marketing_plan.sources import read_key as parse_key
+from gtm.modules.marketing_plan.sources import parse_key
 
 # Stages in order. A stage's step is computed only for the two website and paid motions; the others wait for data that does not exist yet.
 STAGES = {
@@ -32,27 +32,11 @@ WAITING = {
 }
 
 
-def _like(value: str) -> str:
-    """A prefix pattern with the LIKE wildcards in the value escaped (the backslash first, it is the escape character)."""
-    return value[:-1].replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_") + "%"
-
-
-def landing_path_match(value: str):
-    """A lead's landing page matched by its path: no host, no query, no fragment, case and one trailing / ignored. A value ending in * matches by its start (/compare/*). Used by Counted by rules and experiment groups."""
-    path = func.lower(func.regexp_replace(func.regexp_replace(func.regexp_replace(func.coalesce(Lead.attribution["landing_page_url"].astext, ""), r"^[A-Za-z]+://[^/]+", ""), r"[?#].*$", ""), r"(.)/$", r"\1"))
-    value = value.lower()
-    if value.endswith("*"):
-        return path.like(_like(value), escape="\\")
-    return path == (value[:-1] if len(value) > 1 and value.endswith("/") else value)
-
-
 def _one(field: str, value: str):
     """channel and form are columns of the lead, lead_type is kept in what was sent (raw), and the rest are in its attribution. A value ending in * matches by its start (channel=linkedin_ads:*)."""
     if field in ("channel", "form"):
         column = getattr(Lead, field)
-        return column.like(_like(value), escape="\\") if value.endswith("*") else column == value
-    if field == "landing_page_url":
-        return landing_path_match(value)
+        return column.like(value[:-1].replace("%", r"\%").replace("_", r"\_") + "%", escape="\\") if value.endswith("*") else column == value
     return (Lead.raw["lead_type"].astext if field == "lead_type" else Lead.attribution[field].astext) == value
 
 

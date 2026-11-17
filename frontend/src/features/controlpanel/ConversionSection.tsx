@@ -21,7 +21,7 @@ export function ConversionBody({ motionKey, period, editing }: { motionKey: stri
       {editing ? <Button size="sm" className="self-start" onClick={() => setPicked("new")}>Add lead source</Button> : null}
       <Sources data={query.data} editing={editing} onEdit={setPicked} />
       <Funnel data={query.data} />
-      {picked ? <SourceDialog motionKey={motionKey} source={picked === "new" ? undefined : picked} fields={query.data?.rule_fields} fixed={query.data?.rule_values} onClose={() => setPicked(null)} /> : null}
+      {picked ? <SourceDialog motionKey={motionKey} source={picked === "new" ? undefined : picked} onClose={() => setPicked(null)} /> : null}
     </>
   );
 }
