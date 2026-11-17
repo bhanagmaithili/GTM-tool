@@ -1,7 +1,7 @@
 """The Framer channel slots for Comparison pages and Blog articles: two slot rows, OFF.
 
-Revision ID: 844
-Revises: 843
+Revision ID: 854
+Revises: 853
 Create Date: 2026-11-18
 
 Nothing existing changes (Pillar pages keeps marketing.framer_publish). No What's new row of its own: an admin sees two more cards on Publish slots, covered by the Framer
@@ -10,8 +10,8 @@ channels release. The number is a placeholder until Build renumbers it onto its 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "844"
-down_revision = "843"
+revision = "854"
+down_revision = "853"
 branch_labels = None
 depends_on = None
 
