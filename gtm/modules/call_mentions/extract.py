@@ -12,7 +12,8 @@ from sqlalchemy import Boolean, String, Text, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.call_mentions import competitors, rules
+from gtm.modules.call_mentions import competitors, labels, rules
+from gtm.modules.client_facts import anonymise
 from gtm.modules.call_mentions.models import CallMentionRecord as Mention
 from gtm.platform.types import utc_now_naive
 
@@ -61,7 +62,10 @@ async def refresh(session: AsyncSession, days: int, now: datetime | None = None)
 
 async def mentions_for_window(session: AsyncSession, days: int, *, refresh_first: bool = True) -> list[dict[str, Any]]:
     """call_mentions for the intelligence agent: [{date, account, kind, topic, competitor, question, quote_excerpt}], newest first.
-    ``account`` is the account's name, or None. ``quote_excerpt`` is ALWAYS the empty string."""
+
+    ``account`` follows the approved-facts rule (``labels``): an anonymised customer's stand-in words, a named customer's real name, and "a customer"
+    for anyone with no approved fact (no name). Where the name is hidden it is also scrubbed out of the topic and question. No account id leaves (it would
+    let the caller look the name up). ``quote_excerpt`` is ALWAYS the empty string, and no call text is returned."""
     if refresh_first:
         await refresh(session, days)
     since = utc_now_naive() - timedelta(days=days)
@@ -69,10 +73,16 @@ async def mentions_for_window(session: AsyncSession, days: int, *, refresh_first
         select(Mention, _companies.c.name).outerjoin(_companies, _companies.c.id == Mention.account_id)
         .where(Mention.meeting_at >= since).order_by(Mention.meeting_at.desc(), Mention.topic, Mention.competitor, Mention.question)
     )).all()  # fmt: skip
-    return [
-        {
-            "date": (record.meeting_at.date().isoformat() if record.meeting_at else None), "account": name, "account_id": str(record.account_id) if record.account_id else None, "kind": record.kind, "topic": record.topic or None,
-            "competitor": record.competitor or None, "question": record.question or None, "quote_excerpt": "",
-        }
-        for record, name in rows
-    ]
+    words = await labels.labels(session, {record.account_id: name for record, name in rows if record.account_id})
+    out: list[dict[str, Any]] = []
+    for record, name in rows:
+        label = words.get(record.account_id, anonymise.GENERIC) if record.account_id else anonymise.GENERIC
+        hidden = label != name  # the real name is not what goes out: take it out of the short strings too
+        names = anonymise.names_for(name) if hidden and name else []
+        out.append({
+            "date": (record.meeting_at.date().isoformat() if record.meeting_at else None), "account": label, "kind": record.kind,
+            "topic": (anonymise.scrub(record.topic, names, label) or None) if record.topic else None,
+            "competitor": record.competitor or None,
+            "question": (anonymise.scrub(record.question, names, label) or None) if record.question else None, "quote_excerpt": "",
+        })
+    return out

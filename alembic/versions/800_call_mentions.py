@@ -1,7 +1,7 @@
 """Call mentions: the topic, competitor and question each meeting raised, for the intelligence agent (X-8).
 
-Revision ID: 755
-Revises: 721
+Revision ID: 800
+Revises: 793
 Create Date: 2026-11-17
 
 One new table, call_mentions. Nothing is loaded here: it is filled from what meetings already store, by rules, when asked. Only short topic,
@@ -10,8 +10,8 @@ competitor and question strings are kept. The number is a placeholder until Buil
 import sqlalchemy as sa
 from alembic import op
 
-revision = "755"
-down_revision = "721"
+revision = "800"
+down_revision = "793"
 branch_labels = None
 depends_on = None
 

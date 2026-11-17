@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import uuid
 
 from sqlalchemy import func, select, text
 
@@ -15,7 +16,7 @@ SUMMARY = "They compared us with Acme Corp on pricing. Is SOC 2 report available
 
 async def _meeting(db, account, at, **columns):
     values = {"status": "completed", "meeting_type": "discovery", "manually_linked": False, "is_internal": False, "created_at": utc_now_naive(), "scheduled_at": at, "workspace": "sales", **columns}
-    return await insert_row(db, "meetings", title="Call", company_id=account.id, **values)
+    return await insert_row(db, "meetings", title="Call", company_id=account, **values)
 
 
 async def _battlecard(db, name):
@@ -43,7 +44,7 @@ async def test_a_window_reads_sales_and_partner_meetings_idempotently_and_never_
     await _meeting(db_session, sales, now - timedelta(days=1), ai_summary=None, next_steps=None)  # nothing stored
     await db_session.commit()
     first = await mentions_for_window(db_session, 30)
-    assert {row["kind"] for row in first} == {"sales", "partner"} and {row["account"] for row in first} == {"Sales Co", "Partner Co"}
+    assert {row["kind"] for row in first} == {"sales", "partner"} and {row["account"] for row in first} == {"a customer"}  # neither has an approved fact: no name goes out
     assert {row["quote_excerpt"] for row in first} == {""}
     assert any(row["competitor"] == "Acme Corp" and row["topic"] == "pricing" for row in first)
     assert set(first[0]) >= {"date", "account", "kind", "topic", "competitor", "question", "quote_excerpt"}
@@ -66,3 +67,23 @@ async def test_a_title_only_summary_is_not_read_and_a_new_provider_adds_names(db
         assert "Globex" in await competitors.names(db_session)
     finally:
         competitors._readers.remove(extra)
+
+
+async def test_the_account_goes_out_under_the_approved_facts_rule_for_all_three_cases(db_session):
+    from gtm.modules.client_facts.models import ClientFactRecord as Fact
+
+    named = await make_account(db_session, name="Keka HR", domain="keka.example")
+    hidden = await make_account(db_session, name="Zenith Pay", domain="zenith.example")
+    bare = await make_account(db_session, name="Bare Inc", domain="bare.example")
+    for account, is_named, stands_in in ((named, True, None), (hidden, False, "a UK payroll provider")):
+        db_session.add(Fact(id=uuid.uuid4(), account_id=account, named=is_named, anonymised_name=stands_in, claim="Cut setup to 4 weeks", status="approved"))
+    now = utc_now_naive()
+    for account, who in ((named, "Keka HR"), (hidden, "Zenith Pay"), (bare, "Bare Inc")):
+        await _meeting(db_session, account, now - timedelta(days=1), ai_summary=f"They asked about pricing. Is {who} ready for SOC 2?")
+    await db_session.commit()
+    rows = await mentions_for_window(db_session, 30)
+    by_account = {row["account"] for row in rows}
+    assert by_account == {"Keka HR", "a UK payroll provider", "a customer"}  # named: real name; anonymised: its stand-in; no fact: a customer
+    assert not any("Zenith" in (row["question"] or "") or "Bare Inc" in (row["question"] or "") for row in rows)  # a hidden name is scrubbed out of the question too
+    assert any("Keka HR" in (row["question"] or "") for row in rows if row["account"] == "Keka HR")  # a named one is left as it is
+    assert all("account_id" not in row and row["quote_excerpt"] == "" for row in rows)  # no id to look a name up with, no quote

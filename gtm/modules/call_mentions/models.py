@@ -1,4 +1,4 @@
-"""One mention a call made (migration 755 placeholder). Foreign keys are in the database and left out here so this needs no other module."""
+"""One mention a call made (migration 800 placeholder). Foreign keys are in the database and left out here so this needs no other module."""
 from __future__ import annotations
 
 import uuid
