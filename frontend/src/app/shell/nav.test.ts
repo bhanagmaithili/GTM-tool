@@ -106,7 +106,7 @@ describe("shell navigation", () => {
 describe("the Marketing menu", () => {
   it("lists the dashboard as home, the inbox and Training, lighting only the page on screen", () => {
     const items = navFor(() => true, "marketing").flatMap((group) => group.items);
-    expect(items.map((item) => item.to)).toEqual(["/marketing/my-day", "/marketing/tasks", "/marketing", "/marketing/calendar", "/marketing/inbound", "/marketing/control", "/marketing/review-send", "/marketing/sequences", "/marketing/backlog", "/marketing/community", "/marketing/directories", "/marketing/press-targets", "/marketing/replies", "/marketing/tier1-report", "/events", "/events/during", "/approvals", "/events/spend", "/marketing/permissions", "/marketing/advocacy-asks", "/marketing/expansion", "/marketing/approved-facts", "/marketing/competitor-claims", "/training"]);
+    expect(items.map((item) => item.to)).toEqual(["/marketing/my-day", "/marketing/tasks", "/marketing", "/marketing/calendar", "/marketing/inbound", "/marketing/control", "/marketing/review-send", "/marketing/campaigns", "/marketing/sequences", "/marketing/backlog", "/marketing/community", "/marketing/directories", "/marketing/press-targets", "/marketing/replies", "/marketing/tier1-report", "/events", "/events/during", "/approvals", "/events/spend", "/marketing/permissions", "/marketing/advocacy-asks", "/marketing/expansion", "/marketing/approved-facts", "/marketing/competitor-claims", "/training"]);
     expect(isActive(items[0], "/marketing/my-day")).toBe(true);
     expect(isActive(items[0], "/marketing/tasks")).toBe(false); // Tasks has its own entry now, so each lights only itself
     expect(isActive(items[1], "/marketing/tasks")).toBe(true);
@@ -116,17 +116,17 @@ describe("the Marketing menu", () => {
     expect(isActive(items[4], "/marketing/inbound")).toBe(true);
     expect(isActive(items[5], "/marketing/control/be-found")).toBe(true);
     expect(isActive(items[6], "/marketing/review-send")).toBe(true);
-    expect(isActive(items[7], "/marketing/sequences")).toBe(true);
-    expect(isActive(items[8], "/marketing/backlog")).toBe(true);
-    expect(isActive(items[9], "/marketing/community")).toBe(true);
-    expect(isActive(items[10], "/marketing/directories")).toBe(true);
-    expect(isActive(items[11], "/marketing/press-targets")).toBe(true);
-    expect(isActive(items[12], "/marketing/replies")).toBe(true);
-    expect(isActive(items[13], "/marketing/tier1-report")).toBe(true);
-    expect(isActive(items[14], "/events/12000000-0000-4000-8000-000000000301")).toBe(true);
-    expect(isActive(items[14], "/events/during")).toBe(false); // Booth capture lights alone
-    expect(items[15].label).toBe("Booth capture");
-    expect(isActive(items[15], "/events/during")).toBe(true);
+    expect(isActive(items[8], "/marketing/sequences")).toBe(true);
+    expect(isActive(items[9], "/marketing/backlog")).toBe(true);
+    expect(isActive(items[10], "/marketing/community")).toBe(true);
+    expect(isActive(items[11], "/marketing/directories")).toBe(true);
+    expect(isActive(items[12], "/marketing/press-targets")).toBe(true);
+    expect(isActive(items[13], "/marketing/replies")).toBe(true);
+    expect(isActive(items[14], "/marketing/tier1-report")).toBe(true);
+    expect(isActive(items[15], "/events/12000000-0000-4000-8000-000000000301")).toBe(true);
+    expect(isActive(items[15], "/events/during")).toBe(false); // Booth capture lights alone
+    expect(items[16].label).toBe("Booth capture");
+    expect(isActive(items[16], "/events/during")).toBe(true);
     // One Customers group holds Permissions, Advocacy asks, Expansion, Approved facts and Competitor claims.
     expect(navFor(() => true, "marketing").filter((group) => group.label === "Customers").map((group) => group.items.map((item) => item.label))).toEqual([["Permissions", "Advocacy asks", "Expansion", "Approved facts", "Competitor claims"]]);
   });

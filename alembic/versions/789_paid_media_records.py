@@ -1,7 +1,7 @@
 """Paid media records: audience, program and ad-platform fields on campaigns, Ad copy links, and the ad action log.
 
-Revision ID: 759
-Revises: 758
+Revision ID: 789
+Revises: 788
 Create Date: 2026-11-17
 
 The number is a placeholder until Build renumbers it onto its train. Additive only: nullable columns and two new tables; nothing is read or written on an ad platform.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "759"
-down_revision = "758"
+revision = "789"
+down_revision = "788"
 branch_labels = None
 depends_on = None
 

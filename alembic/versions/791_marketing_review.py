@@ -1,7 +1,7 @@
 """The channel review's saved notes and action items (G9 Learn loop).
 
-Revision ID: 761
-Revises: 760
+Revision ID: 791
+Revises: 790
 Create Date: 2026-11-17
 
 The number is a placeholder until Build renumbers it onto its train. Idempotent: skipped when the tables exist.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "761"
-down_revision = "760"
+revision = "791"
+down_revision = "790"
 branch_labels = None
 depends_on = None
 
