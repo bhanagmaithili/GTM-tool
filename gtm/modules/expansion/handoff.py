@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.advocacy.test_lead_guard import marked_address
 from gtm.modules.dealcycle.closed import closed_stages
 from gtm.modules.dealcycle.models import DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import DRAFT, EMAIL
@@ -25,6 +26,7 @@ from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
 from gtm.platform.identity import UserRecord
+from gtm.platform.outbound import is_test_lead
 from gtm.platform.types import utc_now_naive
 
 PROMPT_KEY = "expansion_play"
@@ -43,7 +45,8 @@ async def first_active_stage(session: AsyncSession) -> str:
 async def _contact(session: AsyncSession, account_id: uuid.UUID) -> ProspectRecord | None:
     """Someone at the customer who can be written to: has an address and hasn't asked not to be contacted. The first by name, so it is the same one each time."""
     p = ProspectRecord
-    return await session.scalar(select(p).where(p.company_id == account_id, p.email.is_not(None), p.email != "", p.do_not_contact.is_not(True)).order_by(p.last_name, p.first_name, p.id).limit(1))
+    rows = (await session.scalars(select(p).where(p.company_id == account_id, p.email.is_not(None), p.email != "", p.do_not_contact.is_not(True)).order_by(p.last_name, p.first_name, p.id))).all()
+    return next((row for row in rows if not is_test_lead(row) and not marked_address(row.email)), None)  # a test lead (or a marked test address) is never the recipient
 
 
 def template(account: str, person: ProspectRecord | None, owner: UserRecord) -> tuple[str, str]:

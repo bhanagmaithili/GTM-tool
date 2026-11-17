@@ -245,3 +245,28 @@ async def test_the_studio_payload_has_no_names_or_domains_and_the_answer_only_re
     await review_ask_slot.finish(db_session, run, status="succeeded", output={"body": "Hi {name}, a short note: {link}"}, error=None, now=utc_now_naive())
     piece = await db_session.get(Piece, made.piece_id)
     assert piece.body == "Hi {name}, a short note: {link}" and piece.status == "draft"
+
+
+async def test_a_test_lead_never_gets_a_review_ask_the_send_is_refused_and_nothing_goes_out(db_session, gmail, monkeypatch):
+    from tests.gtm.factories import make_prospect
+
+    rep = await rep_actor(db_session, inboxes=1)
+    account, piece = await _approved_piece(db_session, rep)
+    await review_ask.save_settings(db_session, ReviewAskSettingsChange(send_on=True))
+    monkeypatch.setattr(review_ask, "may_reach", lambda address: True)  # even where the environment would allow the address
+    await make_prospect(db_session, account, email="stand-in@client.example", lead_origin="marketing_test")
+    for address in ("stand-in@client.example", "marketing+zztest-acme@beacon.li"):  # a marked prospect, and a marked test address
+        with pytest.raises(Unprocessable, match="test lead"):
+            await review_ask.send(db_session, rep, gmail, piece.id, ReviewAskSendIn(to_email=address, contact_name="Jo"), utc_now_naive())
+    assert gmail.sent == [] and (await db_session.scalars(select(Ask))).all() == [] and (await db_session.get(Piece, piece.id)).status == "approved"
+
+
+async def test_a_zz_test_account_is_never_asked_for_a_review(db_session):
+    owner = await make_user(db_session, role="ae")
+    account = await _customer(db_session, owner, "ZZ TEST Encore")
+    await _granted(db_session, account)
+    await _links(db_session)
+    assert "test account" in (await review_ask.may_ask(db_session, account))
+    with pytest.raises(Conflict):
+        await review_ask.draft(db_session, account, "g2", utc_now_naive())
+    assert (await db_session.scalars(select(Piece).where(Piece.kind == "review_ask"))).all() == []

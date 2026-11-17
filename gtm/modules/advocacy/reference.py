@@ -14,7 +14,7 @@ from sqlalchemy import String, column, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.advocacy import asks, permissions
+from gtm.modules.advocacy import asks, permissions, test_lead_guard
 from gtm.modules.advocacy.models import AdvocacyAskRecord as Ask
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
 from gtm.modules.advocacy.reference_models import ReferencePoolRecord as Pool
@@ -106,7 +106,8 @@ async def usable_entries(session: AsyncSession) -> list[Pool]:
     """The pool entries that may be offered today."""
     rows = list((await session.scalars(select(Pool).where(Pool.status == "in_pool"))).all())
     perms = await reference_permissions(session, {r.account_id for r in rows})
-    return [r for r in rows if why_not(r, perms.get(r.account_id)) is None]
+    usable = [r for r in rows if why_not(r, perms.get(r.account_id)) is None]
+    return [r for r in usable if not (await test_lead_guard.email_is_test_lead(session, r.contact_email) or await test_lead_guard.account_is_test(session, r.account_id))]  # a test lead is never offered
 
 
 async def tally(session: AsyncSession) -> ReferenceTally:
@@ -246,6 +247,12 @@ async def start(session: AsyncSession, actor: Actor, *, need: str, for_account_i
     return request
 
 
+async def refuse_test_lead(session: AsyncSession, entry: Pool) -> None:
+    """A test lead (or a ZZ TEST customer) is never a reference: nobody is asked to talk to a stand-in."""
+    if await test_lead_guard.email_is_test_lead(session, entry.contact_email) or await test_lead_guard.account_is_test(session, entry.account_id):
+        raise Unprocessable("That customer is a test lead: a test lead is never offered as a reference.")
+
+
 async def choose(session: AsyncSession, actor: Actor, request: Request, pool_id: uuid.UUID, now: datetime | None = None) -> Request:
     """Pick one candidate: it must still be usable, its customer not asked inside the cool-down, and the account must have an owner to approve."""
     if not may_choose(actor, request):
@@ -257,6 +264,7 @@ async def choose(session: AsyncSession, actor: Actor, request: Request, pool_id:
     reason = why_not(entry, perms.get(entry.account_id))
     if reason:
         raise Conflict(reason)
+    await refuse_test_lead(session, entry)
     await asks.need_allowed(session, entry.account_id)
     owner = await owner_of(session, entry.account_id)
     if owner is None:
@@ -282,6 +290,7 @@ async def approve(session: AsyncSession, actor: Actor, request: Request, now: da
     reason = why_not(entry, perms.get(entry.account_id))
     if reason:
         raise Conflict(reason)
+    await refuse_test_lead(session, entry)
     await asks.need_allowed(session, entry.account_id)
     now = now or utc_now_naive()
     prospect = (await names_of(session, {request.for_account_id})).get(request.for_account_id) if request.for_account_id else None

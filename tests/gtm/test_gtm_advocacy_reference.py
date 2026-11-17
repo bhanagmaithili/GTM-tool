@@ -256,3 +256,18 @@ async def test_the_owner_sees_every_request_addressed_to_them_and_the_bell_opens
     mine = (await api.get(f"{BASE}/requests?addressed_to_me=true", headers=owner_headers)).json()
     assert [(r["id"], r["status"]) for r in mine] == [(request["id"], "declined")]  # answered ones stay as history
     assert (await api.get(f"{BASE}/requests?addressed_to_me=true", headers=stranger)).json() == []  # only the ones addressed to you
+
+
+async def test_a_test_lead_is_never_offered_as_a_reference_nor_chosen_or_approved(api, db_session):
+    from gtm.modules.advocacy import reference as service
+
+    _, marketing = await _marketer(db_session)
+    owner = await make_user(db_session, role="ae")
+    real = await _customer(db_session, "Real Co", owner)
+    fake = await _customer(db_session, "ZZ TEST Co", owner)
+    for account in (real, fake):
+        await _grant(api, marketing, account)
+    await _in_pool(api, marketing, real, industry="Fintech")
+    await _in_pool(api, marketing, fake, industry="Fintech", contact_email="marketing+zztest-co@beacon.li")
+    offered = {entry.account_id for entry in await service.usable_entries(db_session)}
+    assert real in offered and fake not in offered  # the marked test customer is left out of every offer

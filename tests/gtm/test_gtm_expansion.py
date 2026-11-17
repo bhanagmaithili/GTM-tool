@@ -285,3 +285,17 @@ async def test_a_second_accept_while_an_expansion_deal_is_open_is_refused_and_a_
     await db_session.flush()
     await service.sync(db_session, None)
     assert expansion.id not in {m.deal_id for m in (await db_session.scalars(select(Milestone))).all()}  # a won expansion deal is not a new go-live
+
+
+async def test_the_hand_over_email_is_never_addressed_to_a_test_lead(db_session):
+    from gtm.modules.expansion import handoff
+
+    account, _ = await _customer(db_session, "Real Co")
+    await make_prospect(db_session, account, first_name="Aaron", last_name="Test", email="aaron.test@real.example", lead_origin="marketing_test")
+    await make_prospect(db_session, account, first_name="Ben", last_name="Marked", email="marketing+zztest-real@beacon.li")
+    chosen = await make_prospect(db_session, account, first_name="Zoe", last_name="Real", email="zoe@real.example")
+    person = await handoff._contact(db_session, account)
+    assert person is not None and person.id == chosen  # the first two sort first but are test leads: skipped
+    only_tests, _ = await _customer(db_session, "Tests Only Co")
+    await make_prospect(db_session, only_tests, email="marketing+zztest-only@beacon.li")
+    assert await handoff._contact(db_session, only_tests) is None  # no recipient rather than a test lead

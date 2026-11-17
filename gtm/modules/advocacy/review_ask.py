@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw
-from gtm.modules.advocacy import asks, permissions
+from gtm.modules.advocacy import asks, permissions, test_lead_guard
 from gtm.modules.advocacy.models import AdvocacyAskRecord as Ask
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
 from gtm.modules.advocacy.review_ask_schemas import (
@@ -37,7 +37,7 @@ from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, Unprocessable
 from gtm.platform.identity import UserRecord
-from gtm.platform.outbound import BLOCKED_NOTE, may_reach
+from gtm.platform.outbound import BLOCKED_NOTE, TEST_LEAD_NOTE, is_test_lead, may_reach
 from gtm.platform.schemas import PersonRef
 
 SLOT = "marketing.advocacy.review_ask"
@@ -124,9 +124,11 @@ async def may_ask(session: AsyncSession, account_id: uuid.UUID, today: date | No
     and the customer is outside the cool-down. Returns the reason in plain words, or None."""
     today = today or permissions.today()
     # TODO(Rakesh): open-deal / escalation hold. Should a customer with an open deal or an open escalation be skipped for a review ask? No behaviour yet: this is the one place to add it.
-    row = (await session.execute(select(companies.c.assigned_to_id).where(companies.c.id == account_id, companies.c.deleted_at.is_(None)))).first()
+    row = (await session.execute(select(companies.c.assigned_to_id, companies.c.name).where(companies.c.id == account_id, companies.c.deleted_at.is_(None)))).first()
     if row is None:
         return "That customer doesn't exist."
+    if test_lead_guard.marked_account(row.name):
+        return "This is a test account: a test account never gets a review ask."
     owner = await session.get(UserRecord, row.assigned_to_id) if row.assigned_to_id else None
     if owner is None or not owner.is_active:
         return "This customer has no active account owner, so nobody can approve the ask. Give it an owner first."
@@ -237,6 +239,10 @@ async def send(session: AsyncSession, actor: Actor, gmail: Gmail, piece_id: uuid
     to = body.to_email.strip()
     if "@" not in to or not may_reach(to):
         raise Unprocessable(f"Not sent: {BLOCKED_NOTE}" if "@" in to else "Not sent: that isn't an email address.")
+    # the hard send guard: a test lead's person (or a ZZ TEST customer) never gets a review ask, whatever may_reach says
+    prospect = await test_lead_guard.prospect_at(session, to)
+    if is_test_lead(prospect) or test_lead_guard.marked_address(to) or await test_lead_guard.account_is_test(session, piece.account_id):
+        raise Unprocessable(f"Not sent: {TEST_LEAD_NOTE}")
     inbox = (await session.scalars(select(OutreachInboxRecord).where(OutreachInboxRecord.user_id == actor.user_id, OutreachInboxRecord.status == INBOX_ACTIVE).with_for_update())).first()
     if inbox is None:
         raise Unprocessable("Not sent: you have no connected outreach inbox that can send today.")
