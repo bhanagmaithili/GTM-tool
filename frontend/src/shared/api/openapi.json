@@ -22920,6 +22920,53 @@
             ],
             "title": "Channel"
           },
+          "channel_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Control panel channel this sequence works for, when its program and channel name match one.",
+            "title": "Channel Id"
+          },
+          "channel_target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That channel's Target output in words (1 per fortnight, Once); empty while not set.",
+            "title": "Channel Target"
+          },
+          "channel_target_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Target Count"
+          },
+          "channel_target_per": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Target Per"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -23016,6 +23063,12 @@
             "title": "Rhythm",
             "type": "string"
           },
+          "rhythm_from_channel": {
+            "default": false,
+            "description": "True while the channel has a Target output: the period comes from it, and this sequence's own Repeats is not used.",
+            "title": "Rhythm From Channel",
+            "type": "boolean"
+          },
           "runs": {
             "items": {
               "$ref": "#/components/schemas/ContentRunItem"
@@ -23074,6 +23127,12 @@
           "steps": {
             "title": "Steps",
             "type": "integer"
+          },
+          "target_can_edit": {
+            "default": false,
+            "description": "Whether you may set the channel's target: its owner, Raghav and admins.",
+            "title": "Target Can Edit",
+            "type": "boolean"
           },
           "theme_request": {
             "anyOf": [
@@ -23179,6 +23238,53 @@
             ],
             "title": "Channel"
           },
+          "channel_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Control panel channel this sequence works for, when its program and channel name match one.",
+            "title": "Channel Id"
+          },
+          "channel_target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That channel's Target output in words (1 per fortnight, Once); empty while not set.",
+            "title": "Channel Target"
+          },
+          "channel_target_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Target Count"
+          },
+          "channel_target_per": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Target Per"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -23275,6 +23381,12 @@
             "title": "Rhythm",
             "type": "string"
           },
+          "rhythm_from_channel": {
+            "default": false,
+            "description": "True while the channel has a Target output: the period comes from it, and this sequence's own Repeats is not used.",
+            "title": "Rhythm From Channel",
+            "type": "boolean"
+          },
           "second_approver": {
             "anyOf": [
               {
@@ -23319,6 +23431,12 @@
           "steps": {
             "title": "Steps",
             "type": "integer"
+          },
+          "target_can_edit": {
+            "default": false,
+            "description": "Whether you may set the channel's target: its owner, Raghav and admins.",
+            "title": "Target Can Edit",
+            "type": "boolean"
           },
           "theme_request": {
             "anyOf": [
@@ -69787,6 +69905,42 @@
             ],
             "title": "State Reason"
           },
+          "target_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Target output: how many pieces per period; empty while not set.",
+            "title": "Target Count"
+          },
+          "target_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The target in words: 1 per fortnight, Once.",
+            "title": "Target Label"
+          },
+          "target_per": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "week, fortnight, month or once.",
+            "title": "Target Per"
+          },
           "tool": {
             "anyOf": [
               {
@@ -84226,6 +84380,82 @@
         "title": "ReviewLaterView",
         "type": "object"
       },
+      "ReviewLoad": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewLoadRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "week_end": {
+            "format": "date",
+            "title": "Week End",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "week_end",
+          "rows"
+        ],
+        "title": "ReviewLoad",
+        "type": "object"
+      },
+      "ReviewLoadRow": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "expected_runs": {
+            "description": "Pieces the approved sequences on this channel start in the week, by their rhythm or the channel's Target output.",
+            "title": "Expected Runs",
+            "type": "integer"
+          },
+          "in_review": {
+            "description": "Pieces of this channel waiting for review now.",
+            "title": "In Review",
+            "type": "integer"
+          },
+          "in_review_mine": {
+            "description": "Of those, the ones waiting for you.",
+            "title": "In Review Mine",
+            "type": "integer"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          }
+        },
+        "required": [
+          "expected_runs",
+          "in_review",
+          "in_review_mine"
+        ],
+        "title": "ReviewLoadRow",
+        "type": "object"
+      },
       "ReviewNumbers": {
         "properties": {
           "month": {
@@ -96587,6 +96817,38 @@
           "cites"
         ],
         "title": "TalkingPoint",
+        "type": "object"
+      },
+      "TargetBody": {
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "maximum": 31.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many per period; leave empty for once or to clear the target.",
+            "title": "Count"
+          },
+          "per": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "week, fortnight, month or once; empty clears the target.",
+            "title": "Per"
+          }
+        },
+        "title": "TargetBody",
         "type": "object"
       },
       "TargetProgress": {
@@ -117165,6 +117427,59 @@
         "summary": "Put Measure Days",
         "tags": [
           "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/review-load": {
+      "get": {
+        "description": "Per channel: pieces expected to start this week and pieces waiting for review.",
+        "operationId": "get_review_load",
+        "parameters": [
+          {
+            "description": "Any day of the week wanted; the current week by default (Monday to Sunday).",
+            "in": "query",
+            "name": "week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Any day of the week wanted; the current week by default (Monday to Sunday).",
+              "title": "Week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewLoad"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Review Load",
+        "tags": [
           "content"
         ]
       }
@@ -138166,6 +138481,61 @@
           }
         },
         "summary": "Control Set Channel State",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/channels/{channel_id}/target": {
+      "put": {
+        "description": "Set or clear the channel's Target output (for example 1 per fortnight). The owner of the channel, Raghav and admins may; the sequences on it follow it.",
+        "operationId": "control_set_channel_target",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanChannelRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Set Channel Target",
         "tags": [
           "marketing control panel",
           "marketing control panel"

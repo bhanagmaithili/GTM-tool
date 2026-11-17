@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import campaigns, chain_view, crm_readers, gates, shared, standard, pointer, items as items_mod, roles, period as period_mod, tile_values
+from gtm.modules.marketing_plan import campaigns, chain_view, crm_readers, gates, shared, standard, pointer, target, items as items_mod, roles, period as period_mod, tile_values
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
 from gtm.modules.tasks.recurrence import LABELS as RECURRENCE_LABELS
@@ -81,7 +81,7 @@ async def _with_findings(session: AsyncSession, rows: list[PlanChannelRow]) -> N
 def _channel(c: ChannelRecord, m: MotionRecord, people, counts: PlanCounts) -> PlanChannelRow:
     status = WORKS_IN_STATUS.get(c.works_in or "")
     return PlanChannelRow(
-        id=c.id, motion_key=m.key, motion_name=m.name, name=c.name, owner=people.get(c.owner_user_id) if c.owner_user_id else None, owner_note=c.owner_note, points_to_motion=c.points_to_motion, owner_role=c.owner_role, owner_role_label=roles.label(c.owner_role), approver_role=c.approver_role, approver_role_label=roles.label(c.approver_role), rhythm=c.rhythm,
+        id=c.id, motion_key=m.key, motion_name=m.name, name=c.name, owner=people.get(c.owner_user_id) if c.owner_user_id else None, owner_note=c.owner_note, points_to_motion=c.points_to_motion, owner_role=c.owner_role, owner_role_label=roles.label(c.owner_role), approver_role=c.approver_role, approver_role_label=roles.label(c.approver_role), rhythm=c.rhythm, target_count=c.target_count, target_per=c.target_per, target_label=target.label(c.target_count, c.target_per),
         works_in=c.works_in, works_in_label=WORKS_IN.get(c.works_in or ""), works_in_status=status, works_in_status_label=WORKS_IN_STATUS_LABELS.get(status or ""),
         approver=people.get(c.approver_user_id) if c.approver_user_id else None, approver_note=c.approver_note, tool=c.tool, measured_by=c.measured_by, state=c.state,
         state_label=STATE_LABELS.get(c.state, c.state), state_reason=c.state_reason, group=group_of(c.state), result_so_far=c.result_so_far, result_source=c.result_source,

@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import delete, select
 
-from gtm.modules.content_sequences import agent, measure_settings_api, overview, runner, service
+from gtm.modules.content_sequences import agent, measure_settings_api, overview, review_load, runner, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as ContentSeq
 from gtm.modules.content_sequences.models import ContentStepRecord as ContentStep
@@ -20,6 +20,7 @@ from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/content-sequences", tags=["content"])
 router.include_router(measure_settings_api.router)  # S3: /measure-days
+router.include_router(review_load.router)
 router.include_router(overview.router)  # fixed paths (/runs/in-progress, /by-channel) first, so /{sequence_id} never swallows them
 
 

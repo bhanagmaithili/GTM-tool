@@ -16,6 +16,8 @@ vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel"
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "r", name: "Raghav" }] }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role } }) }));
 // The Events deliverables list has its own tests; here it is left out so this page needs no query client.
+// The review load card has its own test; here it is left out so this page needs no query client.
+vi.mock("./ReviewLoadCard", () => ({ ReviewLoadCard: () => null }));
 vi.mock("@/features/events/MyDeliverablesDue", () => ({ MyDeliverablesDue: () => null }));
 
 describe("MarketingMyDayPage", () => {

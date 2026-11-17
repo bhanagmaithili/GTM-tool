@@ -18,6 +18,7 @@ import { kindLabel } from "../review/pieces";
 import { Approvers } from "./Approvers";
 import { AudienceMotion } from "./AudienceMotion";
 import { RunCard } from "./RunCard";
+import { TargetEditor } from "@/features/controlpanel/TargetEditor";
 import { rhythmText, SEQ_STATUS } from "./sequences";
 import { StepsEditor } from "./StepsEditor";
 import { ThemeRequest } from "./ThemeRequest";
@@ -62,8 +63,9 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
         <Tag color={status.color}>{status.label}</Tag>
-        <span>{rhythmText(sequence.rhythm, sequence.interval_days)}, from {formatDate(sequence.start_date)}</span>
+        <span>{sequence.rhythm_from_channel ? "Repeats: set by the channel (see Target)" : rhythmText(sequence.rhythm, sequence.interval_days)}, from {formatDate(sequence.start_date)}</span>
         <span>Owner {sequence.owner?.name ?? "nobody"}</span>
+        {sequence.channel_id ? <span>Target: <TargetEditor channelId={sequence.channel_id} label={sequence.channel_target} count={sequence.channel_target_count} per={sequence.channel_target_per} canEdit={sequence.target_can_edit ?? false} onSaved={refresh} /></span> : null}
         {sequence.next_due ? <span>Next period {formatDate(sequence.next_due)}</span> : null}
       </div>
       <Approvers key={`${sequence.id}:${first(sequence)}`} sequence={sequence} team={team} onSaved={refresh} />

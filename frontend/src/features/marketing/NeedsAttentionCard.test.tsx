@@ -26,6 +26,8 @@ vi.mock("@/shared/api/generated/tasks/tasks", () => ({
   usePutApprovalSettings: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
+// The review load card has its own test; here it is left out so this page needs no query client.
+vi.mock("./ReviewLoadCard", () => ({ ReviewLoadCard: () => null }));
 vi.mock("@/features/events/MyDeliverablesDue", () => ({ MyDeliverablesDue: () => null }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role } }) }));
 

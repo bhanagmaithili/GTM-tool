@@ -22,7 +22,7 @@ from gtm.platform.identity import UserRecord
 PLAN_FILE = Path(__file__).resolve().parent / "plan.json"  # inside the package, so it ships in the image
 _WORKS = [("content sequence", "content_sequence"), ("review and send", "review_send"), ("my day", "my_day"), ("crm email sequences", "email_sequences"), ("events checklist", "events_checklist"),
           ("marketing inbound", "inbound"), ("outside the crm", "outside"), ("marketing signals", "signals")]
-_STATE = {label.lower(): key for key, label in STATE_LABELS.items()} | {"built, switched off": "built_off", "see events tab": "on_track"}
+_STATE = {label.lower(): key for key, label in STATE_LABELS.items()} | {"built, switched off": "built_off", "see events tab": "see_events"}
 assert set(WORKS_IN) == {v for _, v in _WORKS}
 
 
@@ -32,7 +32,7 @@ def works_in_of(text: str) -> str | None:
 
 
 def state_of(text: str) -> tuple[str, str | None]:
-    """'Blocked: client numbers' is blocked with a reason; 'See Events tab' runs, pointing at Events."""
+    """'Blocked: client numbers' is blocked with a reason; 'See Events tab' is its own state (it counts as running), pointing at Events."""
     head, _, reason = text.partition(":")
     key = _STATE.get(head.strip().lower()) or _STATE.get(text.strip().lower())
     if key is None:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import calendar
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,9 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content import chains, roles
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.service import require_marketing  # noqa: F401  (every endpoint starts with it)
+from gtm.modules.events.checklist import due_at_for
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
+from gtm.modules.marketing_plan import target
+from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.modules.content_sequences.schemas import ContentRunItem, ContentSequenceDetail, ContentSequenceItem, ContentStep as StepOut
 from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
@@ -46,9 +49,11 @@ async def make_step_task(session: AsyncSession, seq: Sequence, run: Run, st: Ste
     if await session.scalar(select(tasks.c.id).where(tasks.c.system_key == key)) is not None:
         return
     task_id = uuid.uuid4()
+    who = st.user_id or seq.owner_id
+    due_at = await due_at_for(session, who, period + timedelta(days=st.offset_days))  # the END of the day in the assignee's own zone, not midnight UTC
     await session.execute(tasks.insert().values(
         id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=step_title(seq, st.kind, st.label, period), description=step_description(seq, st.kind, note), status="open", priority="medium", source=TASK_SOURCE,
-        system_key=key, due_at=datetime.combine(period, time()) + timedelta(days=st.offset_days), assigned_to_id=st.user_id or seq.owner_id, created_by_id=seq.owner_id, program=seq.program, channel=st.channel or seq.channel,
+        system_key=key, due_at=due_at, assigned_to_id=who, created_by_id=seq.owner_id, program=seq.program, channel=st.channel or seq.channel,
         approver_id=(st.approver_id or seq.approver_id) if st.kind == "approve" else None, created_at=now, updated_at=now, workspace=workspace.MARKETING))  # fmt: skip
 
 
@@ -62,14 +67,37 @@ def add_months(day: date, months: int) -> date:
     return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
 
 
-def period_after(seq: Sequence, start: date, k: int) -> date:
-    """The start of period number k (0 = the first one)."""
+class Cadence:
+    """What the runner needs to place a sequence's periods: its own Repeats, or the channel's Target output when the channel has one (X-9).
+
+    3 per week is a run every 2 days, 1 per fortnight every 14, 1 per month a calendar month; once is one run on the start date. Several a day are not made."""
+
+    def __init__(self, seq: Sequence, channel: ChannelRecord | None = None) -> None:
+        self.start_date, self.status, self.rhythm, self.interval_days = seq.start_date, seq.status, seq.rhythm, seq.interval_days
+        self.from_channel = bool(channel and target.label(channel.target_count, channel.target_per))
+        if channel is not None and self.from_channel:
+            if channel.target_per == "once":
+                self.rhythm, self.interval_days = "once", None
+            elif (channel.target_count, channel.target_per) == (1, "month"):
+                self.rhythm, self.interval_days = "monthly", None
+            else:
+                self.rhythm, self.interval_days = "custom", target.days_between(channel.target_count, channel.target_per)
+
+
+async def cadence(session: AsyncSession, seq: Sequence) -> Cadence:
+    return Cadence(seq, await target.of_channel(session, seq.program, seq.channel))
+
+
+def period_after(seq: Sequence | Cadence, start: date, k: int) -> date:
+    """The start of period number k (0 = the first one). A once cadence has only period 0."""
+    if seq.rhythm == "once":
+        return start if k == 0 else date.max
     if seq.rhythm == "monthly":
         return add_months(start, k)
     return start + timedelta(days=k * (7 if seq.rhythm == "weekly" else (seq.interval_days or 7)))
 
 
-def latest_period(seq: Sequence, today: date) -> date | None:
+def latest_period(seq: Sequence | Cadence, today: date) -> date | None:
     """The newest period that has started by today: a missed week does not pile up, only the latest is made."""
     if seq.start_date > today:
         return None
@@ -79,9 +107,11 @@ def latest_period(seq: Sequence, today: date) -> date | None:
     return period_after(seq, seq.start_date, k)
 
 
-def next_due(seq: Sequence, today: date) -> date | None:
+def next_due(seq: Sequence | Cadence, today: date) -> date | None:
     if seq.status != "approved":
         return None
+    if seq.rhythm == "once":
+        return seq.start_date if seq.start_date > today else None
     k = 0
     while period_after(seq, seq.start_date, k) <= today:
         k += 1
@@ -155,14 +185,20 @@ async def items(session: AsyncSession, actor: Actor, seqs: list[Sequence], today
     ids = [s.id for s in seqs]
     counts = dict((await session.execute(select(Step.sequence_id, func.count()).where(Step.sequence_id.in_(ids)).group_by(Step.sequence_id))).all()) if ids else {}
     last = dict((await session.execute(select(Run.sequence_id, func.max(Run.period_start)).where(Run.sequence_id.in_(ids)).group_by(Run.sequence_id))).all()) if ids else {}
+    chans: dict = {}
     out = []
     for s in seqs:
         edit, submit, approve = _can(actor, s)
+        if (s.program, s.channel) not in chans:
+            chans[(s.program, s.channel)] = await target.of_channel(session, s.program, s.channel)
+        ch = chans[(s.program, s.channel)]
         out.append(ContentSequenceItem(
             id=s.id, name=s.name, channel=s.channel, program=s.program, piece_kind=s.piece_kind, theme_request=s.theme_request, persona=s.persona, motion=s.motion, rhythm=s.rhythm, interval_days=s.interval_days, start_date=s.start_date, status=s.status,
             owner=_ref(who.get(s.owner_id)), approver=_ref(who.get(s.approver_id)), approver_role=s.approver_role, second_approver=_ref(who.get(s.second_approver_id)), second_approver_role=s.second_approver_role,
-            approval_stage=s.approval_stage, approved_at=s.approved_at, steps=counts.get(s.id, 0), next_due=next_due(s, today), last_run=last.get(s.id),
-            can_edit=edit, can_submit=submit and counts.get(s.id, 0) > 0, can_approve=approve))  # fmt: skip
+            approval_stage=s.approval_stage, approved_at=s.approved_at, steps=counts.get(s.id, 0), next_due=next_due(Cadence(s, ch), today), last_run=last.get(s.id), rhythm_from_channel=bool(ch) and Cadence(s, ch).from_channel,
+            can_edit=edit, can_submit=submit and counts.get(s.id, 0) > 0, can_approve=approve,
+            channel_id=ch.id if ch else None, channel_target=target.label(ch.target_count, ch.target_per) if ch else None, channel_target_count=ch.target_count if ch else None,
+            channel_target_per=ch.target_per if ch else None, target_can_edit=bool(ch) and target.may_set(actor, ch)))  # fmt: skip
     return out
 
 

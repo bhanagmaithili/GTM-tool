@@ -1,0 +1,32 @@
+{
+  "id": "marketing-channel-target",
+  "title": "Set a channel's Target output",
+  "personas": [
+    "admin",
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.52-mkttarget",
+  "version": "v5.52-mkttarget",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "Say how many pieces a channel should make: per week, fortnight or month, or once.",
+  "learned": [
+    "Where to set how many a week a channel makes",
+    "Who may change it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "Open a sequence. Next to its rhythm, Target shows the channel's Target output, for example 1 per fortnight. Press Set target or Change, give the number and per week, per fortnight or per month (or once), and Save target. The same setting is the Target output column on the channel's row in the Control panel. The channel's owner, Raghav and admins can change it. For now it only shows; it does not change how often a sequence runs. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}

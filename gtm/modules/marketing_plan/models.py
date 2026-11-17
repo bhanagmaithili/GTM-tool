@@ -43,7 +43,9 @@ class ChannelRecord(Base):
     name: Mapped[str] = mapped_column(String(200))
     owner_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     owner_note: Mapped[str | None] = mapped_column(String(200))
-    rhythm: Mapped[str | None] = mapped_column(String(200))
+    rhythm: Mapped[str | None] = mapped_column(String(200))  # the old free-text note; the Target output below is the real setting
+    target_count: Mapped[int | None] = mapped_column(Integer)  # Target output (X-9): N ...
+    target_per: Mapped[str | None] = mapped_column(String(10))  # ... per week | fortnight | month, or 'once'
     works_in: Mapped[str | None] = mapped_column(String(30))
     approver_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     approver_note: Mapped[str | None] = mapped_column(String(200))

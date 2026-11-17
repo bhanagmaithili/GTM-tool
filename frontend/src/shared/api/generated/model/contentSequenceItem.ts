@@ -8,6 +8,10 @@ import type { ContentSequenceItemApprovedAt } from './contentSequenceItemApprove
 import type { ContentSequenceItemApprover } from './contentSequenceItemApprover';
 import type { ContentSequenceItemApproverRole } from './contentSequenceItemApproverRole';
 import type { ContentSequenceItemChannel } from './contentSequenceItemChannel';
+import type { ContentSequenceItemChannelId } from './contentSequenceItemChannelId';
+import type { ContentSequenceItemChannelTarget } from './contentSequenceItemChannelTarget';
+import type { ContentSequenceItemChannelTargetCount } from './contentSequenceItemChannelTargetCount';
+import type { ContentSequenceItemChannelTargetPer } from './contentSequenceItemChannelTargetPer';
 import type { ContentSequenceItemIntervalDays } from './contentSequenceItemIntervalDays';
 import type { ContentSequenceItemLastRun } from './contentSequenceItemLastRun';
 import type { ContentSequenceItemMotion } from './contentSequenceItemMotion';
@@ -30,6 +34,12 @@ export interface ContentSequenceItem {
   can_edit: boolean;
   can_submit: boolean;
   channel: ContentSequenceItemChannel;
+  /** The Control panel channel this sequence works for, when its program and channel name match one. */
+  channel_id?: ContentSequenceItemChannelId;
+  /** That channel's Target output in words (1 per fortnight, Once); empty while not set. */
+  channel_target?: ContentSequenceItemChannelTarget;
+  channel_target_count?: ContentSequenceItemChannelTargetCount;
+  channel_target_per?: ContentSequenceItemChannelTargetPer;
   id: string;
   interval_days: ContentSequenceItemIntervalDays;
   last_run?: ContentSequenceItemLastRun;
@@ -42,10 +52,14 @@ export interface ContentSequenceItem {
   piece_kind: string;
   program: ContentSequenceItemProgram;
   rhythm: string;
+  /** True while the channel has a Target output: the period comes from it, and this sequence's own Repeats is not used. */
+  rhythm_from_channel?: boolean;
   second_approver?: ContentSequenceItemSecondApprover;
   second_approver_role?: ContentSequenceItemSecondApproverRole;
   start_date: string;
   status: ContentSequenceItemStatus;
   steps: number;
+  /** Whether you may set the channel's target: its owner, Raghav and admins. */
+  target_can_edit?: boolean;
   theme_request?: ContentSequenceItemThemeRequest;
 }

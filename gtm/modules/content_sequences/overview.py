@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import service
+from gtm.modules.events.checklist import local_due_date, zone_for
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -24,13 +25,13 @@ router = APIRouter()
 AGENT_BUSY = ("waiting", "queued", "failed", "package_queued", "package_failed")  # states in which the agent's draft step is still the run's current step
 
 
-async def _open_step_tasks(session: DbSession) -> dict[tuple[uuid.UUID, uuid.UUID], tuple[datetime | None, str | None, str | None]]:
-    """(run, step) -> (due, program, channel) for every open task a sequence run made."""
-    rows = (await session.execute(select(tasks.c.system_key, tasks.c.due_at, tasks.c.program, tasks.c.channel).where(tasks.c.status == "open", tasks.c.system_key.like("content_run:%")))).all()
+async def _open_step_tasks(session: DbSession) -> dict[tuple[uuid.UUID, uuid.UUID], tuple[datetime | None, str | None, str | None, uuid.UUID | None]]:
+    """(run, step) -> (due, program, channel, assignee) for every open task a sequence run made."""
+    rows = (await session.execute(select(tasks.c.system_key, tasks.c.due_at, tasks.c.program, tasks.c.channel, tasks.c.assigned_to_id).where(tasks.c.status == "open", tasks.c.system_key.like("content_run:%")))).all()
     out = {}
-    for key, due, program, channel in rows:
+    for key, due, program, channel, assignee in rows:
         _, run_id, step_id = key.split(":")
-        out[(uuid.UUID(run_id), uuid.UUID(step_id))] = (due, program, channel)
+        out[(uuid.UUID(run_id), uuid.UUID(step_id))] = (due, program, channel, assignee)
     return out
 
 
@@ -52,12 +53,12 @@ async def list_runs_in_progress(session: DbSession, actor: CurrentActor) -> list
     for r in runs:
         seq, mine = seqs[r.sequence_id], steps[r.sequence_id]
         current = next((st for st in mine if (r.id, st.id) in open_tasks), None)
-        due = open_tasks[(r.id, current.id)][0] if current else None
+        due, assignee = (open_tasks[(r.id, current.id)][0], open_tasks[(r.id, current.id)][3]) if current and (r.id, current.id) in open_tasks else (None, None)
         if current is None and r.agent_state in AGENT_BUSY:
             current = next((st for st in mine if st.kind == "agent"), None)
         if current is None:
             continue
-        due_on = due.date() if due else None
+        due_on = local_due_date(due, await zone_for(session, assignee)) if due else None  # the day in the assignee's own zone
         late = (today - due_on).days if due_on and due_on < today else 0
         out.append(ContentRunProgress(
             run_id=r.id, sequence_id=seq.id, sequence_name=seq.name, program=seq.program, channel=current.channel or seq.channel, period_start=r.period_start, step_position=current.position, step_total=len(mine),
@@ -76,7 +77,7 @@ async def list_content_load_by_channel(session: DbSession, actor: CurrentActor) 
     load: dict[tuple[str | None, str | None], dict] = defaultdict(lambda: {"sequences": 0, "due": 0, "late": 0, "runs": set()})
     for seq in (await session.scalars(select(Sequence).where(Sequence.status == "approved"))).all():
         load[(seq.program, seq.channel)]["sequences"] += 1
-    for (run_id, _), (due, program, channel) in (await _open_step_tasks(session)).items():
+    for (run_id, _), (due, program, channel, _assignee) in (await _open_step_tasks(session)).items():
         if due is None or due >= end_of_today:
             continue
         row = load[(program, channel)]

@@ -118,6 +118,12 @@ class ContentSequenceItem(BaseModel):
     can_edit: bool
     can_submit: bool
     can_approve: bool
+    rhythm_from_channel: bool = Field(False, description="True while the channel has a Target output: the period comes from it, and this sequence's own Repeats is not used.")
+    channel_id: uuid.UUID | None = Field(None, description="The Control panel channel this sequence works for, when its program and channel name match one.")
+    channel_target: str | None = Field(None, description="That channel's Target output in words (1 per fortnight, Once); empty while not set.")
+    channel_target_count: int | None = None
+    channel_target_per: str | None = None
+    target_can_edit: bool = Field(False, description="Whether you may set the channel's target: its owner, Raghav and admins.")
 
 
 class ContentSequenceDetail(ContentSequenceItem):

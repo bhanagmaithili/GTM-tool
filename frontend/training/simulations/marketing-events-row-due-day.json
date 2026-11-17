@@ -1,0 +1,32 @@
+{
+  "id": "marketing-events-row-due-day",
+  "title": "Events row and due days on the Control panel",
+  "personas": [
+    "admin",
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.51-mktrowdue",
+  "version": "v5.51-mktrowdue",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "The Events row says See Events tab, and a sequence step's due day is the day in its owner's own time zone.",
+  "learned": [
+    "What See Events tab means on the Control panel",
+    "Why a step's due day now follows the person doing it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "On Sequences, each step's task is now due at the end of its day in the time zone of the person doing it (their work zone in their profile, else the workspace's). A step due Friday shows Friday, not Saturday. Tasks already made keep their dates. On the Control panel the Events channel now shows See Events tab as its state; its numbers live on the Events tab. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import { dueLabel } from "@/features/tasks/taskDue";
 import { isAdminRole, LEADER_ROLES } from "@/shared/session/roles";
 import { useMe } from "@/shared/session/me";
 import { NeedsAttentionCard } from "./NeedsAttentionCard";
+import { ReviewLoadCard } from "./ReviewLoadCard";
 import { Button, Card, ErrorState, IconMark, Page, PageHeader, Select, Skeleton, Tag, toast } from "@/shared/ui";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -106,6 +107,7 @@ export function MarketingMyDayPage() {
           </Card>
         )}
         {LEADER_ROLES.has(me?.role ?? "") ? <NeedsAttentionCard /> : null}
+        <ReviewLoadCard />
         <Card>
           <h2 className="border-b border-line-subtle px-4 py-2.5 text-sm font-medium">Your next tasks</h2>
           {tasks.isLoading ? (

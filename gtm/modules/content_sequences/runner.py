@@ -12,10 +12,11 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content_sequences import agent, measure_tasks, service
+from gtm.modules.content_sequences import agent, backlog, measure_tasks, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.marketing_backlog import theme as backlog_theme
+from gtm.modules.marketing_plan import target
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.types import utc_now_naive
 
@@ -35,6 +36,7 @@ async def _make_run(session: AsyncSession, seq: Sequence, period: date, now: dat
         return False
     drafter = next((st.user_id for st in steps if st.kind == "agent" and st.user_id), None) or seq.owner_id
     run = await session.get(Run, run_id)
+    await backlog.theme_for(session, run, await target.of_channel(session, seq.program, seq.channel))  # an accepted backlog item (X-8) gives the run its theme; none until that exists
     step = agent.agent_step(steps)
     if step is not None or any(st.kind in ("review", "approve", "publish") for st in steps):
         await agent.ensure_piece(session, seq, run, drafter, now)
@@ -58,12 +60,13 @@ async def sweep(session: AsyncSession, today: date) -> int:
         return 0
     now, made = utc_now_naive(), 0
     for seq in (await session.scalars(select(Sequence).where(Sequence.status == "approved"))).all():
-        period = service.latest_period(seq, today)
+        period = service.latest_period(await service.cadence(session, seq), today)  # the channel's Target output when it has one
         if period is None:
             continue
         made += await _make_run(session, seq, period, now)
     await agent.start_due(session, today, now)
     await backlog_theme.sync(session, now)  # X-8: a Scheduled idea whose piece is now posted becomes Done
+    await backlog.check_low(session, now)  # 'Backlog running low' tasks (none until the backlog reports a count)
     await measure_tasks.make_measure_tasks(session, now)  # S3: the Measure task of each posted piece whose day has come (only its own task rows)
     await session.commit()
     return made

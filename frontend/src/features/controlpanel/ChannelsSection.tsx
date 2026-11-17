@@ -7,6 +7,7 @@ import { formatDay } from "@/shared/lib/format";
 import { ChainText } from "./ChainText";
 import { Chips, CountsText, Rows, StatePill, WorksIn, type Col } from "./parts";
 import { StandardStrip } from "./StandardStrip";
+import { TargetEditor } from "./TargetEditor";
 
 type Group = "all" | "running" | "planned" | "parked";
 
@@ -29,6 +30,9 @@ function Pointer({ r }: { r: PlanChannelRow }) {
     </span>
   );
 }
+const TargetCell = ({ r }: { r: PlanChannelRow }) => (
+  <span className="flex flex-col"><TargetEditor channelId={r.id} label={r.target_label} count={r.target_count} per={r.target_per} canEdit />{r.rhythm ? <span className="text-xs text-fg-subtle">{r.rhythm}</span> : null}</span>
+);
 const Approver = ({ r }: { r: PlanChannelRow }) => (r.approval_chains?.length ? <ChainText chains={r.approval_chains} /> : <span>{r.approver?.name ?? r.approver_note ?? <span className="text-fg-subtle">None</span>}</span>);
 const Result = ({ r }: { r: PlanChannelRow }) => (r.result_so_far ? <span title={[r.result_source, r.result_as_of].filter(Boolean).join(", as of ")}>{r.result_so_far}</span> : <span className="text-fg-subtle">—</span>);
 
@@ -55,7 +59,7 @@ export function ChannelsTable({ rows, group, period, showMotion, actions }: { ro
     ...(showMotion ? [{ head: "Motion", cell: (r: PlanChannelRow) => <Link to={`/marketing/control/${r.motion_key}`} className="hover:underline">{r.motion_name}</Link> }] : []),
     { head: "Channel", cell: (r) => <span className="font-medium text-fg">{r.name}<Pointer r={r} /></span> },
     { head: "Owner", cell: (r) => <Owner r={r} /> },
-    { head: "Rhythm", cell: (r) => r.rhythm ?? "—" },
+    { head: "Target output", cell: (r) => <TargetCell r={r} /> },
     { head: "Owner works it in", cell: (r) => <WorksIn channel={r} /> },
     { head: "Approver", hint: "Shows the approval chain where the channel has a content sequence; otherwise the channel's approver.", cell: (r) => <Approver r={r} /> },
     { head: "Tool", cell: (r) => r.tool ?? "—" },
