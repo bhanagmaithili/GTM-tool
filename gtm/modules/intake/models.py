@@ -161,6 +161,7 @@ class WebsiteFormRecord(Base):
     channel: Mapped[str | None] = mapped_column(String(160))
     side: Mapped[str] = mapped_column(String(16), default="sales")  # sales | partnership
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    event_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("events.id", ondelete="SET NULL"))  # D43-3: a submission also registers the person on this event
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

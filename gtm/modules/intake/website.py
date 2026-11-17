@@ -218,6 +218,10 @@ async def make_lead(session: AsyncSession, row: WebsiteCaptureRecord, cfg: LeadA
         row.outcome = "spam"
     else:
         row.outcome = "lead"
+        if form is not None and form.event_id is not None:
+            from gtm.modules.events import fireside  # local: the events module reads intake models too
+
+            await fireside.register(session, form.event_id, lead, form.form_key)
     return row.outcome
 
 
