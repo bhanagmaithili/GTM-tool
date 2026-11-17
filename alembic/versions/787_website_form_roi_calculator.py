@@ -1,7 +1,7 @@
 """A9-1: the website form web-roi-form is the lead source 'ROI calculator', with its What's new (17 Nov 2026).
 
-Revision ID: 743
-Revises: 742
+Revision ID: 787
+Revises: 786
 Create Date: 2026-11-17
 
 A website_forms row: lead type content_download, channel 'ROI calculator', Marketing (sales-side inbox, never partnership), active. It does nothing until an admin turns the
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "743"
-down_revision = "742"
+revision = "787"
+down_revision = "786"
 branch_labels = None
 depends_on = None
 
