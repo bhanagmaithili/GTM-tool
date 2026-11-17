@@ -4,7 +4,7 @@ Tiles come from tiles.json, rules from attribution_rules.json (both inside the p
 - A tile whose kind the CRM can read today (metric, manual, asset_metric, ads_spend) is created if it is not there. A tile that is already there is never changed: an admin may
   have edited it ("differs, left alone" says so). A metric tile whose key is not a known outside-tool key is REFUSED, and a refusal stops an apply before anything is written.
 - A "CRM record" tile is created bound to its reader (crm_readers). One that needs an event picked, or has no reader yet, is created as a tile with no source: it shows
-  "No source yet" (never zero) until an admin binds it in the tile editor, and no typed figure stands in for it. "reader:@Lead source" is resolved to that source's id; "event_reader:@London" to the ONE event whose name contains London (none or several: left with no source).
+  "No source yet" (never zero) until an admin binds it in the tile editor, and no typed figure stands in for it. "reader:@Lead source" is resolved to that source's id; "event_reader:@CCO Summit London" to the ONE event whose name contains that text (none or several: left with no source).
   A tile an earlier load made as 'No source yet' and nobody has edited or typed into is bound once its source resolves ("bind", journaled); an edited one is left alone.
 - A "Counted by" rule is checked as field=value against the real lead fields and set only on a source that has no mapping yet; an admin's own mapping is never changed.
 - Everything it writes is journaled: a trail row per tile and a System line in the motion's Review log.
@@ -69,7 +69,7 @@ async def _tiles(session: AsyncSession, plan: list[dict], dry_run: bool) -> tupl
         line = {"motion": t["motion"], "label": t["label"], "kind": t["kind"], "source_ref": t.get("ref"), "target": t["target"], "window_days": t.get("window_days")}
         motion = motions.get(t["motion"])
         missing = False
-        if t["kind"] == "crm_record" and ":@" in (t.get("ref") or ""):  # "reader:@Lead source name" is resolved to that source's id; "event_reader:@London" to the ONE event whose name contains London
+        if t["kind"] == "crm_record" and ":@" in (t.get("ref") or ""):  # "reader:@Lead source name" is resolved to that source's id; "event_reader:@CCO Summit London" to the ONE event whose name contains that text
             reader, _, name = t["ref"].partition(":@")
             if reader in crm_event_readers.EVENT_READERS:
                 named = await crm_event_readers.events_named(session, name)

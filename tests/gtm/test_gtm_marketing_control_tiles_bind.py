@@ -41,13 +41,13 @@ async def test_an_event_tile_is_bound_to_the_one_event_its_name_matches_else_lef
     report = await seed_tiles.apply(db_session, dry_run=True)
     by_label = {t["label"]: t for t in report["tiles"]}
     assert by_label["London checklist done"]["action"] == "create, no source yet" and "0 events" in by_label["London checklist done"]["event match"]
-    london = _event("London CCO")
-    db_session.add_all([london, _event("London partner day", workspace="partner")])  # a Partnerships event never counts
+    london = _event("CCO Summit London")
+    db_session.add_all([london, _event("CCO Summit London (partner copy)", workspace="partner")])  # a Partnerships event never counts
     await db_session.commit()
     report = await seed_tiles.apply(db_session, dry_run=True)
     line = {t["label"]: t for t in report["tiles"]}["London checklist done"]
     assert line["action"] == "create" and line["source_ref"] == f"event_checklist:{london.id}" and "1 events" in line["event match"]
-    db_session.add(_event("London roadshow"))
+    db_session.add(_event("CCO Summit London 2027"))
     await db_session.commit()
     line = {t["label"]: t for t in (await seed_tiles.apply(db_session, dry_run=True))["tiles"]}["London checklist done"]
     assert line["action"] == "create, no source yet" and "2 events" in line["event match"] and "pick the event" in line["event match"]
@@ -58,7 +58,7 @@ async def test_an_untouched_no_source_tile_is_bound_later_and_an_edited_one_is_l
     await seed_tiles.apply(db_session, dry_run=False)  # no event yet: the five event tiles are made as 'No source yet'
     tiles = {t.label: t for t in (await db_session.scalars(select(TileRecord))).all()}
     assert tiles["London checklist done"].source_kind == "manual" and tiles["Champions attending"].source_kind == "manual"
-    london = _event("London CCO")
+    london = _event("CCO Summit London")
     db_session.add(london)
     tiles["Meetings booked"].value = 4  # someone typed a figure into this one
     await db_session.commit()
