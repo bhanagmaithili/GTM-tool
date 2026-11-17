@@ -41,7 +41,7 @@ async def test_apply_creates_the_readable_tiles_once_journals_them_and_leaves_ed
     assert {(r.label, r.source_kind, r.source_ref) for r in rows} >= {("Non-brand search clicks, 28 days", "metric", "search_console_nonbrand_clicks"), ("Newsletter sends, last 60 days", "manual", None), ("London checklist done", "manual", None)}
     assert all(r.value is None for r in rows)  # no typed figure
     log = (await db_session.scalars(select(LogRecord).where(LogRecord.kind == "data_load"))).all()
-    assert any("Results tiles loaded from the plan: 5 tiles" in e.text and e.by_user_id is None for e in log)
+    assert any("Results tiles loaded from the plan: 8 tiles" in e.text and e.by_user_id is None for e in log)
     assert (await db_session.scalar(select(func.count()).select_from(TrailRecord).where(TrailRecord.record_kind == "tile"))) == 33
     # An admin edits one; the next run says so and changes nothing.
     edited = next(r for r in rows if r.label == "Tracked AI prompts")
