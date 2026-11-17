@@ -15,7 +15,6 @@ from gtm.modules.content_sequences.models import ContentStepRecord
 from gtm.modules.marketing_plan import gates, shared
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanStandard, PlanStandardPoint
-from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
 POINTS = (("start", "Explicit start and channel"), ("inputs", "Central inputs"), ("draft", "Agents draft"), ("chain", "Named review chain"),

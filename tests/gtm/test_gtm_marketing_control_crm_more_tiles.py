@@ -2,10 +2,8 @@
 plus 'No source yet' on a tile that has none."""
 from __future__ import annotations
 
-import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import text
 
 from gtm.modules.advocacy.models import AdvocacyAskRecord, ClientPermissionRecord
 from gtm.modules.client_facts.models import ClientFactRecord
@@ -27,16 +25,13 @@ from tests.gtm.test_gtm_marketing_control_edit import BASE, _plan
 
 async def test_signals_acted_on_and_that_led_to_meetings(db_session):
     a, b = await make_account(db_session, name="Alpha", abm_tier="tier_1"), await make_account(db_session, name="Beta", abm_tier="tier_1")
-    rep = (await _person(db_session, "ae"))[0]
-    contact = await make_prospect(db_session, a)
     now = utc_now_naive()
-    db_session.add_all([IntentSignalRecord(company_id=a, created_at=now - timedelta(days=5)), IntentSignalRecord(company_id=b, created_at=now - timedelta(days=5)),
+    db_session.add_all([IntentSignalRecord(company_id=a, created_at=now - timedelta(days=5), acted_on_at=now - timedelta(days=5) + timedelta(hours=20)),  # a person marked it acted within 2 days
+                        IntentSignalRecord(company_id=b, created_at=now - timedelta(days=5)),
                         IntentSignalRecord(company_id=await make_account(db_session, name="Outsider"), created_at=now - timedelta(days=5))])
-    await db_session.execute(text("INSERT INTO activities (id, contact_id, type, source, created_at, created_by_id) VALUES (:i, :c, 'email', 'manual', :at, :u)"),
-                             {"i": uuid.uuid4(), "c": contact, "at": now - timedelta(days=5) + timedelta(hours=20), "u": rep})
     await _meeting(db_session, b, days=-1)  # a meeting 4 days after Beta's signal
     await db_session.commit()
-    assert (await more.signals_acted_on(db_session, _tile("signals_acted_on")))[0] == 1  # only Alpha had a person act within 2 days
+    assert (await more.signals_acted_on(db_session, _tile("signals_acted_on")))[0] == 1  # only Alpha's signal was marked acted within 2 days
     assert (await more.signals_to_meetings(db_session, _tile("signals_to_meetings")))[0] == 1  # only Beta had a meeting follow
 
 

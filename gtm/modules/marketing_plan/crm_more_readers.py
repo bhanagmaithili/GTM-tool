@@ -3,7 +3,7 @@ reviews, reference calls, expansion pipeline and champions on an event list. Rea
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import Boolean, String, column, exists, func, or_, select, table
@@ -18,7 +18,7 @@ from gtm.modules.deals import stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.expansion.models import ExpansionPlayRecord
 from gtm.modules.intent.models import IntentSignalRecord
-from gtm.modules.marketing_plan import crm_readers as base
+from gtm.modules.marketing_plan import crm_common as base
 from gtm.modules.marketing_plan.models import TileRecord
 from gtm.platform.types import utc_now_naive
 
