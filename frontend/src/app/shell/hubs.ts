@@ -84,6 +84,7 @@ export const MARKETING_HUBS: Hub[] = [
       { label: "Approved facts", to: "/marketing/approved-facts" },
       { label: "Permissions", to: "/marketing/permissions" },
       { label: "Advocacy asks", to: "/marketing/advocacy-asks" },
+      { label: "Reference pool", to: "/marketing/reference", page: "advocacy/reference/ReferencePoolPage" },
       { label: "Expansion", to: "/marketing/expansion" },
     ],
   },
