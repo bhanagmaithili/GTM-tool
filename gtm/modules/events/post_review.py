@@ -5,6 +5,7 @@ decision (repeat, drop or change) is saved on the event with who and when. Nothi
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -23,6 +24,8 @@ from gtm.platform.errors import Conflict, NotFound, Unprocessable
 DELAY_DAYS = 5
 DECISIONS = ("repeat", "drop", "change")
 KEY = "event_post_review"
+
+logger = logging.getLogger(__name__)
 
 
 def _texts(value: Any) -> list[str]:
@@ -75,6 +78,18 @@ async def _reviewer_tasks(session: AsyncSession, event: EventRecord, row: EventP
         ))  # fmt: skip
 
 
+async def _start_audit(session: AsyncSession) -> None:
+    """Done + 5 days: start the marketing plan's event_review audit, once per event at the moment its review is asked. Tolerant of the hook not being merged yet; it never raises, never sends and never blocks the review."""
+    try:
+        from gtm.modules.marketing_plan import audit_hooks
+    except ImportError:
+        return
+    try:
+        await audit_hooks.after_event(session)
+    except Exception:  # noqa: BLE001 - an audit that can't start never stops an event review
+        logger.warning("event_review audit not started", exc_info=True)
+
+
 async def ask_due(session: AsyncSession, now: datetime) -> dict[str, int]:
     """The daily sweep: ask for every scheduled review whose day has come. A slot that is off leaves it scheduled to be tried again tomorrow. The caller commits."""
     asked = waiting = 0
@@ -96,6 +111,7 @@ async def ask_due(session: AsyncSession, now: datetime) -> dict[str, int]:
             continue
         row.status, row.asked_at, row.run_id = "asked", now, run.id
         await _reviewer_tasks(session, event, row, now)
+        await _start_audit(session)
         asked += 1
     return {"asked": asked, "waiting": waiting}
 

@@ -194,3 +194,21 @@ async def test_a_follow_up_enrols_by_rating_and_no_event_run_is_scheduled_withou
     assert all(
         r.status not in ("sent", "queued_to_send") for r in runs
     )  # no run goes out on its own: a reviewed sequence waits on a person's draft
+
+
+async def test_asking_for_the_review_starts_the_audit_once_and_a_failing_hook_never_blocks_it(db_session, monkeypatch):
+    import sys
+    import types
+
+    calls: list[int] = []
+
+    async def after_event(session):
+        calls.append(1)
+        raise RuntimeError("the audit could not start")
+
+    hooks = types.ModuleType("gtm.modules.marketing_plan.audit_hooks")
+    hooks.after_event = after_event  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "gtm.modules.marketing_plan.audit_hooks", hooks)
+    monkeypatch.setattr("gtm.modules.marketing_plan.audit_hooks", hooks, raising=False)
+    await post_review._start_audit(db_session)
+    assert calls == [1]  # called once, and its failure was swallowed
