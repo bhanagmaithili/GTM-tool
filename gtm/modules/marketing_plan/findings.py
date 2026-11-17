@@ -7,6 +7,8 @@ One a later successful run no longer shows is marked Fixed and flagged, and its 
 from __future__ import annotations
 
 import hashlib
+import importlib
+import logging
 from urllib.parse import urlsplit
 import re
 import uuid
@@ -22,6 +24,8 @@ from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord,
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.platform.types import utc_now_naive
 
+logger = logging.getLogger(__name__)
+SITE_FIX = "gtm.modules.content.site_fix"
 SEVERITIES = ("low", "medium", "high")
 DUE = timedelta(days=7)
 
@@ -152,6 +156,21 @@ async def _task(session: AsyncSession, audit: AuditRecord, finding: FindingRecor
     return task_id
 
 
+async def piece_closed(session: AsyncSession, finding: FindingRecord, why: str) -> int:
+    """A finding was closed (fixed by a later audit, or dismissed): close its Website fix piece too (kind site_fix, kept as posted with one 'resolved by audit' line; nothing is sent).
+    Import-tolerant (the content module may be absent) and it never stops the finding from closing: any failure is logged and answers 0."""
+    try:
+        module = importlib.import_module(SITE_FIX)
+    except ImportError:
+        return 0
+    try:
+        async with session.begin_nested():
+            return int(await module.on_finding_closed(session, finding.id, why))
+    except Exception:  # noqa: BLE001 - a Website fix problem must never stop a finding from closing
+        logger.exception("Closing the Website fix of finding %s failed; the finding closes anyway", finding.id)
+        return 0
+
+
 async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, raw: Any, *, complete: bool, checked: set[str] | None = None) -> None:
     """Take a run's findings in. ``complete`` is true only when the run says it looked at everything it was sent (a CRM report that was not capped, or an agent answering ``complete: true``):
     then findings it did not show are marked Fixed. Otherwise only findings about a page or asset the run names in ``checked`` can be closed; an empty or partial answer closes nothing."""
@@ -200,6 +219,7 @@ async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, 
                 found.status, found.flagged, found.closed_at = "fixed", True, now
                 if audit.key != audits_scout.KEY:  # a card's task is closed by answering or skipping the card, not by the thread leaving the scout's results
                     await close_task(session, found)
+                await piece_closed(session, found, "fixed")
                 fixed += 1
     run.found, run.new_found, run.fixed = len(seen), new, fixed
 
@@ -208,6 +228,7 @@ async def dismiss(session: AsyncSession, finding: FindingRecord, by: uuid.UUID) 
     if finding.status == "dismissed":
         return
     finding.status, finding.closed_at, finding.closed_by_id, finding.detail_hash = "dismissed", utc_now_naive(), by, _hash(finding.detail)
+    await piece_closed(session, finding, "dismissed")
 
 
 BLOCKING_AUDITS = ("claims", "claims_site", "website_sanity")
