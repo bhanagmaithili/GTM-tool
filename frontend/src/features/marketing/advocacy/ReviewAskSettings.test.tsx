@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({ fetch: vi.fn(), me: vi.fn() }));
 vi.mock("@/shared/api/http", () => ({ apiFetch: api.fetch }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: api.me() }) }));
 
-const view = (over = {}) => ({ monthly_on: false, send_on: false, agent_on: false, won_rule_on: true, won_days: 90, links: { g2: "https://www.g2.com/products/beacon/reviews?utm_old=1" }, slot_ready: false, standard_wording: "Hi {name}, please review us: {link}", ...over });
+const view = (over = {}) => ({ monthly_on: false, send_on: false, agent_on: false, links: { g2: "https://www.g2.com/products/beacon/reviews?utm_old=1" }, slot_ready: false, standard_wording: "Hi {name}, please review us: {link}", ...over });
 
 function show() {
   return render(
@@ -33,18 +33,6 @@ describe("ReviewAskSettings", () => {
     show();
     await userEvent.click(await screen.findByRole("switch", { name: "Monthly check" }));
     expect(api.fetch).toHaveBeenCalledWith("/api/v2/advocacy/review-asks/settings", expect.objectContaining({ method: "PUT", body: JSON.stringify({ monthly_on: true }) }));
-  });
-
-  it("switches the Closed Won rule off and saves a different number of days", async () => {
-    show();
-    expect(await screen.findByRole("spinbutton", { name: "Days since the deal was won" })).toHaveValue(90);
-    const input = screen.getByRole("spinbutton", { name: "Days since the deal was won" });
-    await userEvent.clear(input);
-    await userEvent.type(input, "45");
-    await userEvent.click(screen.getByRole("button", { name: "Save days" }));
-    expect(api.fetch).toHaveBeenCalledWith("/api/v2/advocacy/review-asks/settings", expect.objectContaining({ method: "PUT", body: JSON.stringify({ won_days: 45 }) }));
-    await userEvent.click(screen.getByRole("switch", { name: "Closed Won rule" }));
-    expect(api.fetch).toHaveBeenCalledWith("/api/v2/advocacy/review-asks/settings", expect.objectContaining({ method: "PUT", body: JSON.stringify({ won_rule_on: false }) }));
   });
 
   it("asks for confirmation before sending is turned on, and does nothing until it is given", async () => {

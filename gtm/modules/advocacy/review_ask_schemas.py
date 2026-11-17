@@ -20,13 +20,9 @@ class ReviewAskSettings(BaseModel):
     slot_ready: bool = Field(description="Whether the Studio slot marketing.advocacy.review_ask is on and has its ID, so Studio can write the wording.")
     agent_on: bool = Field(default=False, description="Whether a draft also queues a Studio run to write the wording (tags only, never a customer name). OFF by default, and the slot must be on too.")
     standard_wording: str = Field(default="", description="The wording a draft starts from (with {name} and {link} where the customer's name and the tracked review link go): read-only, so an admin can see what a draft says before any is made.")
-    won_rule_on: bool = Field(default=True, description="The eligible-client rule: only a customer with a Closed Won deal at least 'won_days' old may be asked. ON unless switched off.")
-    won_days: int = Field(default=90, description="How many days old the Closed Won deal must be.")
 
 
 class ReviewAskSettingsChange(BaseModel):
-    won_rule_on: bool | None = None
-    won_days: int | None = Field(None, ge=1, le=730)
     agent_on: bool | None = None
     monthly_on: bool | None = None
     send_on: bool | None = None

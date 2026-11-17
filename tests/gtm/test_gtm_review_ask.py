@@ -29,7 +29,7 @@ def gmail() -> FakeGmail:
 
 async def _customer(session, owner, name="Encore Co"):
     account = await make_account(session, name=name, assigned_to_id=owner)
-    await make_deal(session, account, stage="closed_won", stage_entered_at=utc_now_naive() - timedelta(days=120))
+    await make_deal(session, account, stage="closed_won")
     return account
 
 
@@ -275,26 +275,3 @@ async def test_a_zz_test_account_is_never_asked_for_a_review(db_session):
 async def test_the_settings_show_the_standard_wording_so_an_admin_can_see_a_draft_before_any_is_made(db_session):
     view = await review_ask.settings_view(db_session)
     assert "{name}" in view.standard_wording and "{link}" in view.standard_wording and view.send_on is False and view.monthly_on is False
-
-
-async def test_the_eligible_client_rule_needs_a_closed_won_deal_at_least_90_days_old_and_can_be_switched_off_or_changed(db_session):
-    owner = await make_user(db_session, role="ae")
-    now = utc_now_naive()
-    old, fresh, open_deal, none_at_all = [await make_account(db_session, name=f"Rule Co {i}", assigned_to_id=owner) for i in range(4)]
-    await make_deal(db_session, old, stage="closed_won", stage_entered_at=now - timedelta(days=91))
-    await make_deal(db_session, fresh, stage="closed_won", stage_entered_at=now - timedelta(days=60))
-    await make_deal(db_session, open_deal, stage="demo_done", stage_entered_at=now - timedelta(days=300))
-    for account in (old, fresh, open_deal, none_at_all):
-        await _granted(db_session, account)
-    assert [c.account.id for c in await review_ask.eligible(db_session, now.date())] == [old]
-    assert "90 days" in await review_ask.may_ask(db_session, fresh, now.date())
-    assert await review_ask.may_ask(db_session, old, now.date()) is None
-    changed = await review_ask.save_settings(db_session, ReviewAskSettingsChange(won_days=45))  # Rakesh can change the days
-    assert (changed.won_rule_on, changed.won_days) == (True, 45)
-    assert {c.account.id for c in await review_ask.eligible(db_session, now.date())} == {old, fresh}
-    off = await review_ask.save_settings(db_session, ReviewAskSettingsChange(won_rule_on=False))  # or switch the rule off
-    assert off.won_rule_on is False
-    assert {c.account.id for c in await review_ask.eligible(db_session, now.date())} == {old, fresh, open_deal, none_at_all}
-    assert await review_ask.may_ask(db_session, none_at_all, now.date()) is None
-    on_again = await review_ask.save_settings(db_session, ReviewAskSettingsChange(won_rule_on=True, won_days=90))
-    assert (on_again.won_rule_on, on_again.won_days) == (True, 90)

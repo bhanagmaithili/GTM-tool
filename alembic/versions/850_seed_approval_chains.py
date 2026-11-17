@@ -1,7 +1,7 @@
 """Approval chains: the eight Marketing chains are seeded in Approval settings, two with their people and six waiting for a name (asks A6-2, A7-3, A10-2, C25-5, C27-1, D40, D41-2, D43-2).
 
-Revision ID: 851
-Revises: 850
+Revision ID: 850
+Revises: 849
 Create Date: 2026-11-18
 
 Writes into the existing store (sourcing_settings.event_sweeps -> content_approval_chains); no new table. Hunt list (C25-5): Avinash, John, Rakesh. Ad copy (C27-1): Vaisakh, Avinash, Raghav.
@@ -14,8 +14,8 @@ import json
 import sqlalchemy as sa
 from alembic import op
 
-revision = "851"
-down_revision = "850"
+revision = "850"
+down_revision = "849"
 branch_labels = None
 depends_on = None
 
