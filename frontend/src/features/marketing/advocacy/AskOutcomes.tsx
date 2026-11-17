@@ -45,7 +45,7 @@ export function AskOutcomes() {
     setBusy(true);
     try {
       const text = await apiFetch<string>(`${BASE}/export`, { method: "GET" });
-      await downloadCsv(datedFilename("review-ask-outcomes"), text.replace(/^﻿/, ""));
+      await downloadCsv(datedFilename("review-ask-outcomes"), text.replace(/^\uFEFF/, ""));
     } catch {
       toast.error("The outcomes weren't exported");
     } finally {
