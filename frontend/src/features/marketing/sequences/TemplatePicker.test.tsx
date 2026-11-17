@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   items: [
     { key: "pillar_pages", title: "Pillar pages", channel: "Pillar pages", piece_kind: "page", rhythm: "custom", interval_days: 14, note: null, approver_ready: false, steps: [{ kind: "theme_request", label: "Give the theme", offset_days: 0 }, { kind: "approve", label: "Approve", offset_days: 4 }] },
     { key: "newsletter", title: "Newsletter", channel: "Newsletter", piece_kind: "post", rhythm: "custom", interval_days: 14, note: "Uses the post chain.", approver_ready: true, steps: [{ kind: "review", label: "Review", offset_days: 3 }] },
-  ],
+  ] as Record<string, unknown>[],
 }));
 vi.mock("./templateApi", () => ({
   useContentTemplates: () => ({ data: api.items, isLoading: false }),
