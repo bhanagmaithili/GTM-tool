@@ -4,7 +4,7 @@ lists each page, a page Google did not report is a real 0, an empty scope says w
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -25,9 +25,16 @@ PILLAR = "Pillar pages (5)"
 LAST, BEFORE = date(2026, 11, 9), date(2026, 11, 2)
 
 
-async def _page(session, key, url, channel=PILLAR, title=None):
+async def _page(session, key, url, channel=PILLAR, title=None, created=datetime(2026, 1, 1, tzinfo=UTC)):
     asset = AssetRecord(
-        id=uuid.uuid4(), asset_key=key, title=title or key, kind="page", channel=channel, program="be-found", url=url
+        id=uuid.uuid4(),
+        asset_key=key,
+        title=title or key,
+        kind="page",
+        channel=channel,
+        program="be-found",
+        url=url,
+        created_at=created,
     )
     session.add(asset)
     await session.flush()
@@ -205,3 +212,23 @@ async def test_mark_as_posted_attaches_to_a_page_that_is_already_registered_and_
         Conflict
     ):  # a second PIECE at an address another piece already posted at is still refused, as before
         await apply_posted(db_session, None, second, "https://beacon.li/pillar/one")
+
+
+async def test_no_fake_zero_for_a_week_before_the_page_was_registered(api, db_session):
+    """The explicit 0 is only for an asset that existed by the week's Sunday (15 Nov): a page registered later has no number for that week, not a zero."""
+    old = await _page(db_session, "old", "https://beacon.li/old-page")  # registered in January
+    inside = await _page(
+        db_session, "inside", "https://beacon.li/inside-page", created=datetime(2026, 11, 10, tzinfo=UTC)
+    )  # registered during the week
+    later = await _page(
+        db_session, "later", "https://beacon.li/later-page", created=datetime(2026, 11, 16, tzinfo=UTC)
+    )  # the day after the week ended
+    await db_session.commit()
+    await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
+    have = {
+        r.asset_id for r in (await db_session.scalars(select(AssetMetric).where(AssetMetric.week_start == WEEK))).all()
+    }
+    assert old.id in have and inside.id in have  # existed by Sunday: a real 0
+    assert later.id not in have  # did not exist yet: nothing written, no fake zero
+    view = await page_numbers.for_channel(db_session, "Pillar pages")
+    assert {p.title: p.nonbrand_clicks for p in view.pages} == {"old": 0.0, "inside": 0.0, "later": None}
