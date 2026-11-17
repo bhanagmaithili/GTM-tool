@@ -69,6 +69,7 @@ async def test_only_a_customer_with_a_permission_on_record_outside_the_cool_down
 async def test_a_draft_is_a_review_ask_piece_for_the_account_owner_and_a_second_one_waits(db_session):
     owner = await make_user(db_session, role="ae")
     account = await _customer(db_session, owner)
+    await _granted(db_session, account)
     await _links(db_session)
     made = await review_ask.draft(db_session, account, "g2", utc_now_naive())
     piece = await db_session.get(Piece, made.piece_id)
@@ -83,6 +84,7 @@ async def test_a_draft_is_a_review_ask_piece_for_the_account_owner_and_a_second_
 async def test_a_site_with_no_link_cannot_be_drafted_for(db_session):
     owner = await make_user(db_session, role="ae")
     account = await _customer(db_session, owner)
+    await _granted(db_session, account)
     with pytest.raises(Unprocessable):
         await review_ask.draft(db_session, account, "capterra", utc_now_naive())
 
@@ -101,6 +103,7 @@ async def test_the_monthly_check_is_off_until_turned_on_and_only_ever_drafts(db_
 
 async def _approved_piece(session, rep):
     account = await _customer(session, rep.user_id)
+    await _granted(session, account)
     await _links(session)
     made = await review_ask.draft(session, account, "g2", utc_now_naive())
     piece = await session.get(Piece, made.piece_id)

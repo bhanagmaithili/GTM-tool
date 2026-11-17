@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from gtm.modules.advocacy.schemas import CustomerRef
+from gtm.modules.advocacy.schemas import AdvocacyCustomerRef as CustomerRef
 from gtm.platform.schemas import PersonRef
 
 PoolStatus = Literal["in_pool", "paused", "retired"]
