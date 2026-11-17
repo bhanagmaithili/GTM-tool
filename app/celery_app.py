@@ -364,3 +364,13 @@ celery_app.conf.update(
 # loads the Celery app also wires up tracking.
 from app.tasks import job_health_signals  # noqa: E402,F401
 import app.services.contact_audit  # noqa: E402,F401  (prospect activity-log listeners)
+
+# A worker process only imports the models its tasks name, but many tasks write rows whose foreign keys point at other tables (mp_metric_value -> mp_motion, asset_metrics -> marketing_assets...).
+# Without every table known the first such write fails with NoReferencedTableError (the first live Brevo run, 17 Nov), and the test process hides it because it imports the whole app.
+# So the worker loads the same registry the web app does, once, here, for every task module. A failure is logged and does not stop the worker (the tasks that need it fail one by one, as before).
+try:
+    import gtm.app  # noqa: E402,F401
+except Exception:  # noqa: BLE001
+    import logging
+
+    logging.getLogger(__name__).exception("celery_app: could not load every model (gtm.app); tasks that write across modules may fail")
