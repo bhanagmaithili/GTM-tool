@@ -19,6 +19,7 @@ class ReviewAskSettings(BaseModel):
     links: dict[str, str] = Field(description="The page on each review site where a customer leaves a review ('g2', 'capterra', 'gartner'). The tracked link adds the source to it.")
     slot_ready: bool = Field(description="Whether the Studio slot marketing.advocacy.review_ask is on and has its ID, so Studio can write the wording.")
     agent_on: bool = Field(default=False, description="Whether a draft also queues a Studio run to write the wording (tags only, never a customer name). OFF by default, and the slot must be on too.")
+    standard_wording: str = Field(default="", description="The wording a draft starts from (with {name} and {link} where the customer's name and the tracked review link go): read-only, so an admin can see what a draft says before any is made.")
 
 
 class ReviewAskSettingsChange(BaseModel):

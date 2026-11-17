@@ -8,6 +8,7 @@ import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, 
 import { AdvocacyRules } from "../permissions/AdvocacyRules";
 import { kindLabel, NEXT, STATUS } from "./asks";
 import { NewAskDialog } from "./NewAskDialog";
+import { ReviewAskSettings } from "./ReviewAskSettings";
 import { ReviewAsksPanel } from "./ReviewAsksPanel";
 
 const FILTERS = [
@@ -69,6 +70,7 @@ export function AsksPage() {
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
         <AdvocacyRules rule="cooldown" />
         <ReviewAsksPanel />
+        <ReviewAskSettings />
         <section aria-label="Weekly outcomes" className="rounded-lg border border-border bg-surface">
           <h2 className="px-4 pt-3 text-sm font-medium">Asks per week and how they ended</h2>
           {weeks.length === 0 ? (

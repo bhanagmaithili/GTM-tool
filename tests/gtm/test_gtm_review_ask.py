@@ -270,3 +270,8 @@ async def test_a_zz_test_account_is_never_asked_for_a_review(db_session):
     with pytest.raises(Conflict):
         await review_ask.draft(db_session, account, "g2", utc_now_naive())
     assert (await db_session.scalars(select(Piece).where(Piece.kind == "review_ask"))).all() == []
+
+
+async def test_the_settings_show_the_standard_wording_so_an_admin_can_see_a_draft_before_any_is_made(db_session):
+    view = await review_ask.settings_view(db_session)
+    assert "{name}" in view.standard_wording and "{link}" in view.standard_wording and view.send_on is False and view.monthly_on is False
