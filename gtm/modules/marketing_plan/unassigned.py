@@ -4,6 +4,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import needs_person
 from gtm.modules.marketing_plan import items as items_mod, roles
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.marketing_plan.schemas import PlanUnassigned
@@ -23,4 +24,5 @@ async def queue(session: AsyncSession) -> list[PlanUnassigned]:
         for side, role, person in (("owner", c.owner_role, c.owner_user_id), ("approver", c.approver_role, c.approver_user_id)):
             if role and person is None and motion is not None:
                 rows.append(PlanUnassigned(kind="channel", id=c.id, title=c.name, motion_key=motion.key, motion_name=motion.name, channel=c.name, side=side, role=role, role_label=roles.label(role) or role, due_at=None))
+    rows += await needs_person.rows(session)  # approval steps that stop a piece being sent because a role has nobody behind it (X-6)
     return sorted(rows, key=lambda r: (r.due_at is None, r.due_at, r.motion_name, r.title))

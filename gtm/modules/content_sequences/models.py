@@ -25,6 +25,8 @@ class ContentSequenceRecord(Base):
     channel: Mapped[str | None] = mapped_column(String(120))
     program: Mapped[str | None] = mapped_column(String(80))
     theme_request: Mapped[str | None] = mapped_column(Text)  # what the first (theme) task asks the person for; the task has its standard wording when empty
+    persona: Mapped[str | None] = mapped_column(String(300))  # who the content is for, in words; goes to the Brief agent instead of its default audience when set
+    motion: Mapped[str | None] = mapped_column(String(120))  # the marketing motion letter A to E and the audience ("B - SI partner leads"); goes to the Brief agent instead of "unknown" when set
     piece_kind: Mapped[str] = mapped_column(String(32), server_default="post")  # the kind of content piece each run starts
     rhythm: Mapped[str] = mapped_column(String(10), server_default="weekly")  # weekly | monthly | custom
     interval_days: Mapped[int | None] = mapped_column(Integer)  # custom rhythm only

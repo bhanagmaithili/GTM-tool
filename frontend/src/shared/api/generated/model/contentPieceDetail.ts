@@ -19,6 +19,7 @@ import type { ContentPieceDetailOwner } from './contentPieceDetailOwner';
 import type { ContentPieceDetailPostedAt } from './contentPieceDetailPostedAt';
 import type { ContentPieceDetailPostedUrl } from './contentPieceDetailPostedUrl';
 import type { ContentPieceDetailProgram } from './contentPieceDetailProgram';
+import type { ContentPieceDetailPublish } from './contentPieceDetailPublish';
 import type { ContentPieceDetailStatus } from './contentPieceDetailStatus';
 
 export interface ContentPieceDetail {
@@ -53,6 +54,8 @@ export interface ContentPieceDetail {
   posted_at: ContentPieceDetailPostedAt;
   posted_url: ContentPieceDetailPostedUrl;
   program: ContentPieceDetailProgram;
+  /** The publish step, for a page, article or comparison page only; empty for every other kind. */
+  publish?: ContentPieceDetailPublish;
   status: ContentPieceDetailStatus;
   title: string;
   updated_at: string;

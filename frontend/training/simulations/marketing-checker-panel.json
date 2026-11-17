@@ -1,0 +1,31 @@
+{
+  "id": "marketing-checker-panel",
+  "title": "The Checker panel",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "S2"
+  ],
+  "release": "v5.58-mktcheck",
+  "version": "v5.58-mktcheck",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "A piece the content pipeline drafted shows what its Checker found.",
+  "learned": [
+    "That the Checker panel shows pass, flag or fail with each issue, and a fail shows in red above Approve",
+    "That it only shows what the Checker found: approving is still your call"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Open a piece the content pipeline drafted. The Checker panel shows its verdict (pass, flag or fail) and each issue with the text it points at. A fail shows in red above Approve. It blocks nothing: you decide whether to approve. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

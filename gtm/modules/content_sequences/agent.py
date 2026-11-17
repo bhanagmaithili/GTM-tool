@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import pipeline, service
+from gtm.modules.content_sequences import checker, pipeline, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -148,13 +148,17 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         step = agent_step(await service.steps_of(session, seq.id))
         due = run.period_start + timedelta(days=step.offset_days if step else 0)
         payload.update(await pipeline.payload(session, piece, asset_type=seq.piece_kind, channel=seq.channel, program=seq.program, theme=run.theme, request_id=str(studio.id), due_hint=due.isoformat(),
-                                              requested_by=(owner.name if owner else "") or "", notes=run.notes))
+                                              requested_by=(owner.name if owner else "") or "", notes=run.notes, persona=seq.persona, motion_text=seq.motion))
+        for said in (payload.get("approved_facts_note"), payload.get("competitor_claims_note")):
+            line = f"{said[0].upper()}{said[1:]}." if said else ""
+            if line and line not in (run.agent_message or ""):
+                run.agent_message = f"{(run.agent_message or '').rstrip()} {line}".strip()  # the run says which facts and competitor claims it sent
     if request.get("stage") == "package" and piece is not None:
         who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
         payload["piece"] = {"title": piece.title, "body": piece.body, "kind": piece.kind, "channel": piece.channel}
         payload["approver"] = {"id": str(piece.approved_by_id) if piece.approved_by_id else None, "name": who.name if who else None}
         payload["approved_at"] = piece.approved_at.isoformat() if piece.approved_at else None
-    names = await pipeline.anonymous_names(session, piece)  # a piece whose account has only anonymised facts never names it to Studio, in the draft call or the package call
+    names = await pipeline.hidden_names(session, piece, " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part))  # an anonymised customer is never named to Studio, in the draft call or the package call
     return anonymise.scrub_deep(payload, names) if names else payload
 
 
@@ -188,12 +192,14 @@ async def _fallback(session: AsyncSession, seq: Sequence, run: Run, steps: list[
 
 async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run, seq: Sequence, partial: bool = False) -> None:
     steps = await service.steps_of(session, seq.id)
+    checked = None  # the pipeline Checker's verdict, kept on the piece (display only)
     if status == "succeeded" and (studio.request or {}).get("agent") == "pipeline":
         parsed = pipeline.answer(output)
         found, notes = (pipeline.draft_of(parsed) if parsed is not None and pipeline.failure(parsed) is None else ([], None))
         error = error or pipeline.failure(parsed) or ("the pipeline only partly finished" if partial else None)
+        checked = checker.parse(parsed) if found else None
         if partial:
-            found, notes = [], None  # Studio's own callback said partial: never taken as a draft
+            found, notes, checked = [], None, None  # Studio's own callback said partial: never taken as a draft
     else:
         found, notes = drafts_in(output) if status == "succeeded" else ([], None)
     if status != "succeeded" or not found:
@@ -218,6 +224,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         piece.status, piece.owner_id = ("in_review", piece.approver_id) if waiting else ("draft", drafter)
         said = f"Drafted by {who} in Studio (run {str(studio.id)[:8]}). " + (f"Its own check: {draft['check']}. " if draft["check"] else "") + ("Waiting for its approver." if waiting else "Pick who approves it, then send it for review.")
         session.add(PieceEvent(piece_id=piece.id, kind="submitted" if waiting else "comment", by_id=None, body=said.strip(), created_at=now))
+        checker.apply(piece, checked if number == 1 else None, now, replaced=True)  # the check is about the first draft; a replaced body never keeps an older verdict
     if notes:
         run.notes = f"{run.notes}\n\n" if run.notes else ""
         run.notes += f"Research notes (agent): {notes}"

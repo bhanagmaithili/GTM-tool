@@ -1,0 +1,30 @@
+{
+  "id": "marketing-permission-steps",
+  "title": "Approval steps for permission changes",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.56-mktpermst",
+  "version": "v5.56-mktpermst",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/permissions"
+  ],
+  "summary": "A change that widens what we may use of a customer waits for approval steps.",
+  "learned": [
+    "Where permission-change steps are set, and where a waiting change shows its step"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/permissions",
+      "text": "In Review and send, Approval settings has a new kind: Change to a client permission. Give it steps (the account owner, then the keeper, then the final approver) or fill it in with Suggested chains. A new permission, a wider scope or a later end date then waits: the permission shows what is proposed and Step 2 of 3, and only that person can approve it. Until then it stays exactly as it was. Withdrawing or declining still takes effect at once. With no steps, changes apply as before. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

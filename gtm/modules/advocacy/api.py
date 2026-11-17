@@ -7,10 +7,11 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.advocacy import permissions as service
+from gtm.modules.advocacy import change_chain, permissions as service
+from gtm.modules.advocacy.models import ClientPermissionEventRecord as Event
 from gtm.modules.advocacy.models import ClientPermissionRecord as Record
 from gtm.modules.advocacy.schemas import (
-    CustomerRef, AdvocacySettings, AdvocacySettingsChange, ClientPermission, ClientPermissionChange, ClientPermissionCreate, ClientPermissionDetail, Kind, Signoff, Status,
+    AdvocacyCustomerRef, AdvocacySettings, AdvocacySettingsChange, ClientPermission, ClientPermissionChange, ClientPermissionCreate, CancelPending, ClientPermissionDetail, Kind, Signoff, Status,
 )  # fmt: skip
 from gtm.modules.marketing.tables import companies
 from gtm.platform.auth import CurrentActor
@@ -35,8 +36,8 @@ async def list_client_permissions(session: DbSession, actor: CurrentActor, accou
     return await service.items(session, list((await session.scalars(query)).all()))
 
 
-@router.get("/customers", response_model=list[CustomerRef])
-async def list_customer_accounts(session: DbSession, actor: CurrentActor, q: Annotated[str, Query(max_length=100)] = "") -> list[CustomerRef]:
+@router.get("/customers", response_model=list[AdvocacyCustomerRef])
+async def list_customer_accounts(session: DbSession, actor: CurrentActor, q: Annotated[str, Query(max_length=100)] = "") -> list[AdvocacyCustomerRef]:
     """Customer accounts (a live Closed Won deal) to record a permission against, by name."""
     service.require_marketing(actor)
     query = select(companies.c.id, companies.c.name).where(companies.c.deleted_at.is_(None)).order_by(companies.c.name).limit(300)
@@ -44,7 +45,7 @@ async def list_customer_accounts(session: DbSession, actor: CurrentActor, q: Ann
         query = query.where(companies.c.name.ilike(f"%{q.strip()}%"))
     rows = (await session.execute(query)).all()
     mine = await service.customers_of(session, {r.id for r in rows})
-    return [CustomerRef(id=r.id, name=r.name) for r in rows if r.id in mine][:50]
+    return [AdvocacyCustomerRef(id=r.id, name=r.name) for r in rows if r.id in mine][:50]
 
 
 @router.get("/signoff", response_model=Signoff)
@@ -60,10 +61,15 @@ async def create_client_permission(body: ClientPermissionCreate, session: DbSess
     await service.need_customer(session, body.account_id)
     values = service.checked({f: (service.tidy(getattr(body, f)) if isinstance(getattr(body, f), str) and f != "status" else getattr(body, f)) for f in service.FIELDS})
     now = utc_now_naive()
-    permission = Record(id=uuid.uuid4(), account_id=body.account_id, kind=body.kind, created_by_id=actor.user_id, created_at=now, updated_at=now, **values)
+    wants_grant = values["status"] == "granted"
+    permission = Record(id=uuid.uuid4(), account_id=body.account_id, kind=body.kind, created_by_id=actor.user_id, created_at=now, updated_at=now, **{**values, "status": "requested" if wants_grant else values["status"]})
     session.add(permission)
     await session.flush()
-    service.log(session, permission, actor, "created", f"{body.kind.replace('_', ' ')}: {values['status']}")
+    waiting = wants_grant and await change_chain.start(session, actor, permission, {"status": "granted"})  # steps set: it is recorded as requested and only becomes granted when approved
+    if wants_grant and not waiting:
+        permission.status = "granted"
+    said = f"{body.kind.replace('_', ' ')}: " + ("requested, to be granted once approved" if waiting else values["status"])
+    session.add(Event(permission_id=permission.id, kind="created", by_id=actor.user_id, body=said, created_at=now))  # stamped before the "change requested" line it may be followed by
     await session.commit()
     return await service.detail(session, permission)
 
@@ -85,12 +91,50 @@ async def change_client_permission(permission_id: uuid.UUID, body: ClientPermiss
     if new["status"] is None:
         new["status"] = old["status"]
     service.checked(new)
+    if "status" in sent and new["status"] != "granted" and permission.pending:  # only a change of status can end a grant: a notes-only edit never cancels the waiting change
+        change_chain.clear(permission)  # it is no longer being granted: the waiting change is moot
+        service.log(session, permission, actor, "change_cancelled", "Superseded: the permission is no longer being granted.")
+    gated = change_chain.needs_approval(old, new, service.effective(permission), service.today())
+    proposed = change_chain.proposal(old, new)
+    queued = False
+    if gated and proposed:  # nothing gated actually differs (e.g. a notes-only edit of an expired permission): there is nothing to approve
+        queued = await change_chain.start(session, actor, permission, proposed)
+        if queued:  # what widens waits; everything else (the notes) applies now
+            new = {**new, **{f: old[f] for f in change_chain.GATED}}
+    if permission.pending and not queued:  # a gated field changed by hand (an earlier end date, say) overrides what the waiting change proposed for it
+        kept = {f: v for f, v in permission.pending.items() if not (f in sent and new[f] != old[f])}
+        if kept != permission.pending:
+            if kept:
+                permission.pending = kept
+            else:
+                change_chain.clear(permission)
+                service.log(session, permission, actor, "change_cancelled", "Superseded: what it proposed was changed directly.")
     changed = service.describe(old, new)
     if changed:
         for f, v in new.items():
             setattr(permission, f, v)
         service.log(session, permission, actor, "changed", changed)
-        await session.commit()
+    await session.commit()
+    return await service.detail(session, permission)
+
+
+@router.post("/{permission_id}/pending/approve", response_model=ClientPermissionDetail)
+async def approve_pending_change(permission_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ClientPermissionDetail:
+    """Approve the current step of a waiting change: the person whose step it is, or an admin; never who proposed it (an admin may). The last approval puts the change in force."""
+    service.require_marketing(actor)
+    permission = await service.get(session, permission_id)
+    await change_chain.approve(session, actor, permission)
+    await session.commit()
+    return await service.detail(session, permission)
+
+
+@router.post("/{permission_id}/pending/cancel", response_model=ClientPermissionDetail)
+async def cancel_pending_change(permission_id: uuid.UUID, body: CancelPending, session: DbSession, actor: CurrentActor) -> ClientPermissionDetail:
+    """Drop a waiting change. The permission stays exactly as it was."""
+    service.require_marketing(actor)
+    permission = await service.get(session, permission_id)
+    change_chain.cancel(session, actor, permission, body.reason)
+    await session.commit()
     return await service.detail(session, permission)
 
 

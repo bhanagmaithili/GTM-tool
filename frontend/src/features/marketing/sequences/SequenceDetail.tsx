@@ -16,6 +16,7 @@ import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { kindLabel } from "../review/pieces";
 import { Approvers } from "./Approvers";
+import { AudienceMotion } from "./AudienceMotion";
 import { RunCard } from "./RunCard";
 import { rhythmText, SEQ_STATUS } from "./sequences";
 import { StepsEditor } from "./StepsEditor";
@@ -67,6 +68,7 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
       </div>
       <Approvers key={`${sequence.id}:${first(sequence)}`} sequence={sequence} team={team} onSaved={refresh} />
       <ThemeRequest key={`${sequence.id}:${sequence.theme_request ?? ""}`} sequenceId={sequence.id} value={sequence.theme_request} canEdit={sequence.can_edit} approved={sequence.status === "approved"} onSaved={refresh} />
+      <AudienceMotion key={`${sequence.id}:${sequence.persona ?? ""}:${sequence.motion ?? ""}`} sequenceId={sequence.id} persona={sequence.persona} motion={sequence.motion} canEdit={sequence.can_edit} approved={sequence.status === "approved"} onSaved={refresh} />
       <StepsEditor
         key={sequence.step_list.map((s) => s.id).join()}
         steps={sequence.step_list}

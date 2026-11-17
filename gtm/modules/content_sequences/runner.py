@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content_sequences import agent, measure_tasks, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.marketing_backlog import theme as backlog_theme
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.types import utc_now_naive
 
@@ -37,6 +38,7 @@ async def _make_run(session: AsyncSession, seq: Sequence, period: date, now: dat
     step = agent.agent_step(steps)
     if step is not None or any(st.kind in ("review", "approve", "publish") for st in steps):
         await agent.ensure_piece(session, seq, run, drafter, now)
+    taken = await backlog_theme.take_next(session, seq, run, now) if any(st.kind == "theme_request" for st in steps) else None  # X-8: the channel's next accepted idea is the theme; the person can still change it
     why = await agent.unavailable(session, step.agent) if step is not None else None
     if step is not None and why is None:
         run.agent_state, run.agent_message = "waiting", "Waiting for the agent: it drafts once the theme is in."
@@ -45,7 +47,8 @@ async def _make_run(session: AsyncSession, seq: Sequence, period: date, now: dat
     for st in steps:
         if st.kind not in service.S1_KINDS or (st is step and why is None):
             continue  # an agent-drafted step makes no task unless the agent fails (then the step becomes the Draft task)
-        await service.make_step_task(session, seq, run, st, period, now, note=why if st is step else None)
+        note = why if st is step else (f"The theme is pre-filled from the backlog: \"{taken.title}\". Change it here if you want a different one." if taken is not None and st.kind == "theme_request" else None)
+        await service.make_step_task(session, seq, run, st, period, now, note=note)
     return True
 
 
@@ -60,6 +63,7 @@ async def sweep(session: AsyncSession, today: date) -> int:
             continue
         made += await _make_run(session, seq, period, now)
     await agent.start_due(session, today, now)
+    await backlog_theme.sync(session, now)  # X-8: a Scheduled idea whose piece is now posted becomes Done
     await measure_tasks.make_measure_tasks(session, now)  # S3: the Measure task of each posted piece whose day has come (only its own task rows)
     await session.commit()
     return made

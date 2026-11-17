@@ -106,4 +106,17 @@ describe("Approved facts", () => {
     await userEvent.click(screen.getByText("Saved $2M"));
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
+
+  it("opens a web source as a link but never makes a javascript: source clickable", async () => {
+    api.one.mockReturnValue({ ...row({ id: "f2", status: "draft", recorded_status: "draft", usable: false, approved_by: null, source_url: "https://mail.example/t/2" }), events: [] });
+    const first = show();
+    await userEvent.click(screen.getByText("Saved $2M"));
+    expect(screen.getByRole("link", { name: "Open the source" })).toHaveAttribute("href", "https://mail.example/t/2");
+    first.unmount();
+    api.one.mockReturnValue({ ...row({ id: "f2", status: "draft", recorded_status: "draft", usable: false, approved_by: null, source_url: "javascript:alert(1)" }), events: [] });
+    show();
+    await userEvent.click(screen.getByText("Saved $2M"));
+    expect(screen.queryByRole("link", { name: "Open the source" })).toBeNull();
+    expect(screen.getByText(/isn't a web link/)).toBeInTheDocument();
+  });
 });

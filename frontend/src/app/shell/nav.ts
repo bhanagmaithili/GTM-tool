@@ -1,4 +1,4 @@
-import { ScanLine, GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins, SlidersHorizontal, HeartHandshake, MessagesSquare, Sprout, MessageSquareReply, Table2 } from "lucide-react";
+import { ScanLine, GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins, SlidersHorizontal, HeartHandshake, MessagesSquare, Sprout, MessageSquareReply, Table2, Scale, Lightbulb } from "lucide-react";
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
@@ -170,6 +170,8 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Review & send", icon: ClipboardCheck, to: "/marketing/review-send" },
       // Repeating content jobs (a weekly post): steps, an approver, and a run per period (S1). Marketing only.
       { label: "Sequences", icon: Repeat, to: "/marketing/sequences" },
+      // Ideas per channel, decided on by the channel's owner; the next accepted one becomes a run's theme (X-8). Marketing only.
+      { label: "Backlog", icon: Lightbulb, to: "/marketing/backlog" },
       { label: "Community", icon: MessagesSquare, to: "/marketing/community" },
       { label: "Newsletter replies", icon: MessageSquareReply, to: "/marketing/replies" },
       { label: "Tier 1 report", icon: Table2, to: "/marketing/tier1-report" },
@@ -189,6 +191,7 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Advocacy asks", icon: HeartHandshake, to: "/marketing/advocacy-asks" },
       { label: "Expansion", icon: Sprout, to: "/marketing/expansion" },
       { label: "Approved facts", icon: ClipboardCheck, to: "/marketing/approved-facts" },
+      { label: "Competitor claims", icon: Scale, to: "/marketing/competitor-claims" },
     ],
   },
   { label: "Insights", items: [{ label: "Training", icon: GraduationCap, to: "/training" }] },

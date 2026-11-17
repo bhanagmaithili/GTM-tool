@@ -1,0 +1,30 @@
+{
+  "id": "marketing-approval-chains",
+  "title": "Suggested approval chains",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.52-mktchains",
+  "version": "v5.52-mktchains",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "One click fills in the approval steps for every kind that has none, and a stand-in can cover an approver who is away.",
+  "learned": [
+    "Where Suggested chains and the stand-in are, and that nothing is overwritten"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "In Review and send, Approval settings now has Suggested chains: pick the SEO reviewer and the head of marketing, check what it would do, then fill in the empty kinds. A kind that already has steps is never changed, and nothing is sent. The stand-in section lets someone approve in place of an approver who is away, for the kinds you choose. It is off until you switch it on.",
+      "action": "next"
+    }
+  ]
+}

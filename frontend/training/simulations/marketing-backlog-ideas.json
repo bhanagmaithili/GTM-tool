@@ -1,0 +1,30 @@
+{
+  "id": "marketing-backlog-ideas",
+  "title": "Ideas from the agent",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.52-mktbklog2",
+  "version": "v5.52-mktbklog2",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/backlog"
+  ],
+  "summary": "Ask the Marketing agent for ideas and decide on them, with an optional approval step.",
+  "learned": [
+    "That the agent's ideas arrive as Suggested for the owner to decide, and where the approval step is"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/backlog",
+      "text": "On Backlog, Suggest more asks the Marketing agent for ideas for the channel (the channel's owner uses it, once the agent is switched on; it also asks weekly). Its ideas arrive as Suggested: the owner accepts, edits or rejects each one, and nothing is accepted for you. Admins can add an approval step, so an owner accepting an agent's suggestion sends it to an approver first. It is off by default. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

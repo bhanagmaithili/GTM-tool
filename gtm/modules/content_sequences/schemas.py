@@ -60,6 +60,8 @@ class ContentSequenceCreate(BaseModel):
     program: str | None = None
     piece_kind: PieceKind = "post"
     theme_request: str | None = Field(None, max_length=2000, description="What the run's first (theme) task asks for, in your words. The standard wording when left out.")
+    persona: str | None = Field(None, max_length=300, description="Who the content is for, in your words. The Brief agent's usual audience when left out.")
+    motion: str | None = Field(None, max_length=120, description="The marketing motion letter A to E and the audience, e.g. 'B - SI partner leads'. 'unknown' goes to the Brief agent when left out.")
     rhythm: ContentRhythm = "weekly"
     interval_days: int | None = Field(None, ge=1, le=366, description="Custom rhythm: days between periods.")
     start_date: date
@@ -78,6 +80,8 @@ class ContentSequenceChange(BaseModel):
     program: str | None = None
     piece_kind: PieceKind | None = None
     theme_request: str | None = Field(None, max_length=2000)
+    persona: str | None = Field(None, max_length=300)
+    motion: str | None = Field(None, max_length=120)
     rhythm: ContentRhythm | None = None
     interval_days: int | None = Field(None, ge=1, le=366)
     start_date: date | None = None
@@ -95,6 +99,8 @@ class ContentSequenceItem(BaseModel):
     program: str | None
     piece_kind: str
     theme_request: str | None = None
+    persona: str | None = None
+    motion: str | None = None
     rhythm: str
     interval_days: int | None
     start_date: date

@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, Query, UploadFile
 from sqlalchemy import select
 
-from gtm.modules.client_facts import importer, service
+from gtm.modules.client_facts import chain, importer, service
 from gtm.modules.client_facts.models import ClientFactRecord as Record
 from gtm.modules.client_facts.schemas import (
     ClientFact, ClientFactChange, ClientFactCreate, ClientFactDetail, CustomerRef, Retire, Status, StudioFacts, UseCheck, UseCheckRequest,
@@ -15,7 +15,7 @@ from gtm.modules.client_facts.schemas import (
 from gtm.modules.marketing.tables import companies
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
-from gtm.platform.errors import NotFound, Unprocessable
+from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/client-facts", tags=["client-facts"])
@@ -68,7 +68,7 @@ async def check_facts_for_use(body: UseCheckRequest, session: DbSession, actor: 
 
 @router.post("/import/dry-run", response_model=importer.ImportResult)
 async def check_facts_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...)) -> importer.ImportResult:
-    """Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written."""
+    """Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind, anonymised name): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written."""
     service.require_marketing(actor)
     return await importer.check(session, actor, await file.read(importer.MAX_BYTES + 1))
 
@@ -89,9 +89,10 @@ async def create_client_fact(body: ClientFactCreate, session: DbSession, actor: 
     await service.need_user(session, body.approver_id)
     now = utc_now_naive()
     fact = Record(
-        id=uuid.uuid4(), account_id=body.account_id, named=body.named, customer_name=None if body.account_id else service.tidy(body.customer_name), kind=body.kind, claim=body.claim.strip(), value=service.tidy(body.value), source_url=service.tidy(body.source_url),
+        id=uuid.uuid4(), account_id=body.account_id, named=body.named, anonymised_name=service.tidy(body.anonymised_name), customer_name=None if body.account_id else service.tidy(body.customer_name), kind=body.kind, claim=body.claim.strip(), value=service.tidy(body.value), source_url=service.tidy(body.source_url),
         approver_id=body.approver_id, expires_on=body.expires_on, notes=service.tidy(body.notes), status="draft", created_by_id=actor.user_id, created_at=now, updated_at=now,
     )  # fmt: skip
+    await service.need_display_clean(session, fact)
     session.add(fact)
     await session.flush()
     service.log(session, fact, actor, "created", f"{body.kind}: {fact.claim[:100]}")
@@ -116,7 +117,11 @@ async def change_client_fact(fact_id: uuid.UUID, body: ClientFactChange, session
     new = {f: (service.tidy(sent[f]) if isinstance(sent.get(f), str) else sent[f]) if f in sent else old[f] for f in service.FIELDS}
     if new["kind"] is None or new["claim"] is None or new["named"] is None:
         new["kind"], new["claim"], new["named"] = new["kind"] or old["kind"], new["claim"] or old["claim"], old["named"] if new["named"] is None else new["named"]
+    if fact.chain and fact.status == "draft" and new["approver_id"] != old["approver_id"] and not actor.is_admin:
+        raise Conflict("Its approvers are set by the approval steps while it is being approved: it can't be reassigned now.")
     await service.need_user(session, new["approver_id"])
+    if new["anonymised_name"] != old["anonymised_name"]:
+        await service.need_display_clean(session, Record(account_id=fact.account_id, customer_name=fact.customer_name, anonymised_name=new["anonymised_name"]))
     changed = service.describe(old, new)
     if changed:
         reopen = fact.status == "approved" and any(old[f] != new[f] for f in service.CONTENT)
@@ -125,7 +130,11 @@ async def change_client_fact(fact_id: uuid.UUID, body: ClientFactChange, session
         service.log(session, fact, actor, "changed", changed)
         if reopen:
             fact.status, fact.approved_by_id, fact.approved_at = "draft", None, None
+            chain.reset(fact)
             service.log(session, fact, actor, "reopened", "What it says changed, so it needs a new approval.")
+        elif fact.status == "draft" and fact.chain and any(old[f] != new[f] for f in service.CONTENT):
+            chain.reset(fact)  # earlier steps approved what it said before: they do not carry over to the new wording
+            service.log(session, fact, actor, "chain_restarted", "What it says changed mid-approval, so the approval steps start again.")
         await session.commit()
     return await service.detail(session, fact)
 
@@ -135,9 +144,11 @@ async def approve_client_fact(fact_id: uuid.UUID, session: DbSession, actor: Cur
     """Approve a draft fact: the named approver (or, when none is named, anyone but its author) or an admin. It needs its figure and its source."""
     service.require_marketing(actor)
     fact = await service.get(session, fact_id)
+    await chain.prepare(session, fact)  # a kind with approval steps: the current step's person is the approver
     service.check_approvable(fact, actor, await service.customer_names(session, fact))
-    fact.status, fact.approved_by_id, fact.approved_at = "approved", actor.user_id, utc_now_naive()
-    service.log(session, fact, actor, "approved", None)
+    if chain.advance(session, actor, fact):
+        fact.status, fact.approved_by_id, fact.approved_at = "approved", actor.user_id, utc_now_naive()
+        service.log(session, fact, actor, "approved", None)
     await session.commit()
     return await service.detail(session, fact)
 

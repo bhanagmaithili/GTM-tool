@@ -39,7 +39,7 @@ async def test_a_payload_with_only_anonymised_facts_has_the_customer_name_nowher
     got = await pipeline.payload(db_session, piece, asset_type="page", channel=None, program=None, theme="Why Keka HR switched", notes="Ask the Keka team for a quote", requested_by="Harika")
     assert "keka" not in json.dumps(got).lower()
     assert got["accounts"] == [{"id": str(account), "name": anonymise.GENERIC}]
-    assert got["approved_facts"][0]["named"] is False and got["request"]["theme"] == "Why a customer switched" and got["notes"] == "Ask the a customer team for a quote"
+    assert len(got["approved_facts"]) == 1 and got["request"]["theme"] == "Why a customer switched" and got["notes"] == "Ask the a customer team for a quote"
 
 
 async def test_a_named_fact_keeps_the_account_name_because_the_customer_agreed_to_it(api, db_session):
@@ -52,7 +52,7 @@ async def test_a_named_fact_keeps_the_account_name_because_the_customer_agreed_t
     piece = await db_session.get(Piece, (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Pillar", "account_id": str(account), "fact_ids": [hidden, shown]})).json()["id"])
     got = await pipeline.payload(db_session, piece, asset_type="page", channel=None, program=None, theme="Keka", notes=None)
     assert got["accounts"][0]["name"] == NAME and got["request"]["theme"] == "Keka"
-    assert [f["named"] for f in got["approved_facts"]].count(False) == 1 and "keka" not in json.dumps([f for f in got["approved_facts"] if not f["named"]]).lower()
+    assert len(got["approved_facts"]) == 2 and "keka" not in json.dumps([f for f in got["approved_facts"] if f["fact_id"] == hidden]).lower()
 
 
 async def test_the_draft_call_and_the_package_call_never_name_an_anonymised_customer(api, db_session):

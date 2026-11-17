@@ -11,7 +11,7 @@ from gtm.modules.accounts import customers
 from gtm.modules.advocacy.models import AdvocacySettingsRecord as Settings
 from gtm.modules.advocacy.models import ClientPermissionEventRecord as Event
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
-from gtm.modules.advocacy.schemas import CustomerRef, ClientPermission, ClientPermissionDetail, PermissionEvent, Signoff
+from gtm.modules.advocacy.schemas import AdvocacyCustomerRef, ClientPermission, ClientPermissionDetail, PendingChange, PermissionEvent, Signoff
 from gtm.modules.marketing.tables import companies
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
@@ -88,17 +88,25 @@ def _ref(row: UserRecord | None) -> PersonRef | None:
 
 async def _lookups(session: AsyncSession, permissions: list[Permission]) -> tuple[dict, dict]:
     accounts = {r.id: r.name for r in (await session.execute(select(companies.c.id, companies.c.name).where(companies.c.id.in_({p.account_id for p in permissions})))).all()} if permissions else {}
-    ids = {p.created_by_id for p in permissions if p.created_by_id}
+    ids = {i for p in permissions for i in (p.created_by_id, p.approver_id, p.pending_by_id) if i}
     people = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
     return accounts, people
+
+
+def _pending(p: Permission, people: dict) -> PendingChange | None:
+    from gtm.modules.advocacy import change_chain  # here, not at the top: that module builds on this one
+
+    if not p.pending:
+        return None
+    return PendingChange(summary=change_chain.waiting_summary(p) or "", proposed_by=_ref(people.get(p.pending_by_id)), proposed_at=p.pending_at, approver=_ref(people.get(p.approver_id)), step=change_chain.step_text(p))
 
 
 async def items(session: AsyncSession, permissions: list[Permission]) -> list[ClientPermission]:
     accounts, people = await _lookups(session, permissions)
     return [ClientPermission(
-        id=p.id, account=CustomerRef(id=p.account_id, name=accounts.get(p.account_id, "An account")), kind=p.kind, status=effective(p), recorded_status=p.status,
+        id=p.id, account=AdvocacyCustomerRef(id=p.account_id, name=accounts.get(p.account_id, "An account")), kind=p.kind, status=effective(p), recorded_status=p.status,
         granted_by_name=p.granted_by_name, granted_by_title=p.granted_by_title, scope=p.scope, granted_on=p.granted_on, expires_on=p.expires_on, evidence_url=p.evidence_url,
-        notes=p.notes, created_by=_ref(people.get(p.created_by_id)), created_at=p.created_at, updated_at=p.updated_at) for p in permissions]  # fmt: skip
+        notes=p.notes, created_by=_ref(people.get(p.created_by_id)), created_at=p.created_at, updated_at=p.updated_at, pending=_pending(p, people)) for p in permissions]  # fmt: skip
 
 
 async def detail(session: AsyncSession, permission: Permission) -> ClientPermissionDetail:

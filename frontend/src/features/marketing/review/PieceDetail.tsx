@@ -18,8 +18,10 @@ import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
+import { PieceClaims } from "./PieceClaims";
 import { PieceLinks } from "./PieceLinks";
 import { MeasureCard } from "./MeasureCard";
+import { CheckerPanel } from "./CheckerPanel";
 import { PostPanel } from "./PostPanel";
 import { ChainProgress } from "./ChainProgress";
 import { EVENT_TEXT, kindLabel, STATUS } from "./pieces";
@@ -93,6 +95,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
         </a>
       ) : null}
       <PieceLinks piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
+      <PieceClaims piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <Field label="Draft">
         <Textarea rows={10} value={text} readOnly={!piece.can_edit} className={piece.can_edit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => setText(event.target.value)} />
       </Field>
@@ -109,6 +112,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
         ) : null}
         {piece.can_edit && !piece.can_submit ? <span className="self-center text-sm text-fg-muted">Pick an approver to send it for review.</span> : null}
       </div>
+      <CheckerPanel piece={piece} />
       {piece.can_review || piece.status === "in_review" || piece.status === "sent_back" || piece.status === "approved" ? (
         <Field label={piece.can_review ? "Your note (needed to send it back)" : "Add a comment"}>
           <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />

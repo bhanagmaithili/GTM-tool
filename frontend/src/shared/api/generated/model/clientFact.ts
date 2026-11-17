@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ClientFactAccount } from './clientFactAccount';
+import type { ClientFactAnonymisedName } from './clientFactAnonymisedName';
 import type { ClientFactApprovedAt } from './clientFactApprovedAt';
 import type { ClientFactApprovedBy } from './clientFactApprovedBy';
 import type { ClientFactApprover } from './clientFactApprover';
@@ -21,6 +22,8 @@ import type { ClientFactValue } from './clientFactValue';
 export interface ClientFact {
   /** The CRM account it is about; empty when the customer was only typed as a name. */
   account: ClientFactAccount;
+  /** What stands in for the customer when the fact is anonymised, e.g. 'a UK payroll and HR software provider'. 'a customer' when empty. */
+  anonymised_name?: ClientFactAnonymisedName;
   approved_at: ClientFactApprovedAt;
   approved_by: ClientFactApprovedBy;
   approver: ClientFactApprover;

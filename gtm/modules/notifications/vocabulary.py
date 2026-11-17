@@ -35,6 +35,8 @@ FEEDBACK_RECEIVED = "feedback.received"
 FEEDBACK_NEEDS_YOU = "feedback.needs_you"
 FEEDBACK_LIVE = "feedback.live"
 FEEDBACK_ROADMAP = "feedback.roadmap"
+# A page or article reached the website staging area and waits for a team member to deploy it (gtm/modules/content/publish_follow.py). No rule exists until an admin makes one in Notifications, so nothing posts by itself.
+CONTENT_STAGED = "content.staged"
 DEMOS_RULE = "demos_tomorrow"
 DEMOS_SPACE = "demos_tomorrow"
 
@@ -94,5 +96,9 @@ EVENTS: dict[str, EventInfo] = {
     FEEDBACK_ROADMAP: EventInfo("The feedback roadmap", "Weekly: what's on the roadmap for an approver to pick from. It goes to the approvers named in Settings → Feedback.", ("count", "titles", "url"), scheduled="weekly", sample={"count": "2", "titles": "- The stage filter forgets\n- Export to CSV", "url": "https://example.com"}),
     MIGRATION_STOPPED: EventInfo("A migration job stopped", "A credit guard or repeated failures stopped a job, and it needs restarting.", ("job", "reason", "url"), sample={"job": "M7", "reason": "3 batches failed in a row.", "url": ""}),
     MIGRATION_SUMMARY: EventInfo("The migration's progress", "Saturday and Sunday, each job's counts and the credits used.", ("jobs", "credits", "url"), scheduled="daily", sample={"jobs": "M3 Contact dedupe: running, 12 merged", "credits": "None yet", "url": ""}),
+    CONTENT_STAGED: EventInfo(
+        "A page is on the website staging area", "An approved page or article was put on the website staging area. A team member looks at it and deploys it in Framer. It goes to Marketing's own space only.",
+        ("title", "kind", "staging_url", "who", "url"), sample={"title": "What is implementation automation?", "kind": "Page", "staging_url": "https://staging.example.com/pillar/what-is-it", "who": "Harika", "url": "https://example.com/marketing/review"},
+    ),
     DEMOS: EventInfo("Tomorrow's demos", "The list of tomorrow's account meetings. Its content comes from the meetings, not a template.", (), scheduled="daily"),
 }

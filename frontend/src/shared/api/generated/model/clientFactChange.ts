@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ClientFactChangeAnonymisedName } from './clientFactChangeAnonymisedName';
 import type { ClientFactChangeApproverId } from './clientFactChangeApproverId';
 import type { ClientFactChangeClaim } from './clientFactChangeClaim';
 import type { ClientFactChangeExpiresOn } from './clientFactChangeExpiresOn';
@@ -17,6 +18,7 @@ import type { ClientFactChangeValue } from './clientFactChangeValue';
  * Only the fields sent change; an empty text clears one. Changing what an approved fact says sends it back to draft for a new approval.
  */
 export interface ClientFactChange {
+  anonymised_name?: ClientFactChangeAnonymisedName;
   approver_id?: ClientFactChangeApproverId;
   claim?: ClientFactChangeClaim;
   expires_on?: ClientFactChangeExpiresOn;

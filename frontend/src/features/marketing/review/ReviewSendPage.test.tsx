@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   submit: vi.fn(),
   mark: vi.fn(),
   link: vi.fn(),
+  refresh: vi.fn(),
+  refreshAll: vi.fn(),
   linksOn: { current: false },
 }));
 vi.mock("@/shared/api/generated/content/content", () => ({
@@ -31,6 +33,8 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   useSubmitContentPiece: () => ({ mutateAsync: api.submit, isPending: false }),
   useMarkContentPiecePosted: () => ({ mutateAsync: api.mark, isPending: false }),
   useGetContentPieceMeasure: () => ({ data: undefined, isLoading: false, error: null }),
+  useRefreshContentPiecePublishStatus: () => ({ mutateAsync: api.refresh, isPending: false }),
+  useRefreshContentPiecesPublishStatus: () => ({ mutateAsync: api.refreshAll, isPending: false }),
   useMakeContentApprovalLink: () => ({ mutateAsync: api.link, isPending: false }),
   useApproveContentPieceByLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePutContentApprovalSettings: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -173,5 +177,47 @@ describe("Marketing Review & send", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("“Saved $2M” is not approved yet");
     await userEvent.click(screen.getByRole("checkbox", { name: "Cut onboarding from 14 to 6 weeks" }));
     expect(api.change).toHaveBeenCalledWith({ pieceId: "p1", data: { fact_ids: ["f2", "f1"] } });
+  });
+
+  const website = (over: Partial<NonNullable<ContentPieceDetail["publish"]>> = {}): NonNullable<ContentPieceDetail["publish"]> => ({
+    state: "staged", slug: "what-is-it", meta_title: "Meta", meta_description: "Desc", target: "Pillar pages", targets: ["Pillar pages"], missing: [], staging_url: "https://staging.example.com/what-is-it", live_url: null, note: null,
+    checked_at: null, can_edit_details: false, can_refresh: true, by_check_only: true, ...over,
+  });
+
+  it("shows where a page is with the website on the list, and Refresh status checks every staged piece at once", async () => {
+    api.list.mockReturnValue([piece({ kind: "page", status: "approved", publish_state: "staged" }), piece({ id: "p2", title: "Another", publish_state: "edited" })]);
+    api.refreshAll.mockResolvedValue({ checked: 2, changed: 1 });
+    const user = userEvent.setup();
+    show();
+    expect(screen.getByText("On staging")).toBeInTheDocument();
+    expect(screen.getByText("Staged copy edited")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Refresh status/ }));
+    expect(api.refreshAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no Refresh status on the list when nothing is on the website staging area", () => {
+    api.list.mockReturnValue([piece({ publish_state: "none" }), piece({ id: "p3", title: "Plain post" })]);
+    show();
+    expect(screen.queryByRole("button", { name: /Refresh status/ })).toBeNull();
+  });
+
+  it("gives a piece that goes to the website no Mark as posted button, only where it is and Refresh status", async () => {
+    api.detail.mockReturnValue(piece({ kind: "page", status: "approved", can_review: false, can_post: true, publish: website() }));
+    api.refresh.mockResolvedValue({});
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByText("Encore launch post"));
+    expect(screen.queryByRole("button", { name: "Mark as posted" })).toBeNull();
+    expect(screen.getByText(/A team member deploys it in Framer/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh status" }));
+    expect(api.refresh).toHaveBeenCalledWith({ pieceId: "p1" });
+  });
+
+  it("says when the staged copy was edited or removed on the website", async () => {
+    api.detail.mockReturnValue(piece({ kind: "page", status: "approved", can_review: false, publish: website({ state: "removed" }) }));
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByText("Encore launch post"));
+    expect(screen.getByText(/no longer on the website/)).toBeInTheDocument();
   });
 });

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.advocacy import permissions
 from gtm.modules.advocacy.models import AdvocacyAskRecord as Ask
-from gtm.modules.advocacy.schemas import AdvocacyAsk, AskEligibility, AskReport, AskWeek, CustomerRef
+from gtm.modules.advocacy.schemas import AdvocacyAsk, AskEligibility, AskReport, AskWeek, AdvocacyCustomerRef
 from gtm.modules.marketing.tables import companies
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
@@ -43,7 +43,7 @@ async def items(session: AsyncSession, actor: Actor, asks: list[Ask]) -> list[Ad
     ids = {a.asked_by_id for a in asks if a.asked_by_id}
     people = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
     return [AdvocacyAsk(
-        id=a.id, account=CustomerRef(id=a.account_id, name=names.get(a.account_id, "An account")), kind=a.kind, status=a.status,
+        id=a.id, account=AdvocacyCustomerRef(id=a.account_id, name=names.get(a.account_id, "An account")), kind=a.kind, status=a.status,
         asked_by=PersonRef(id=a.asked_by_id, name=people[a.asked_by_id].name) if a.asked_by_id in people else None, asked_on=a.asked_on, contact_name=a.contact_name, note=a.note,
         outcome_note=a.outcome_note, outcome_on=a.outcome_on, next_ask_allowed_on=a.asked_on + timedelta(days=days) if days else None, can_record=may_record(actor, a)) for a in asks]  # fmt: skip
 
