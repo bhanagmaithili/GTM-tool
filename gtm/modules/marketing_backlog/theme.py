@@ -59,6 +59,11 @@ async def take_next(session: AsyncSession, seq: Sequence, run: Run, now: datetim
     return item
 
 
+async def scheduled_for(session: AsyncSession, run: Run) -> Item | None:
+    """The idea a run was started from through X-9's seam (seam.mark_used), so the theme task can say where the theme came from."""
+    return await session.scalar(select(Item).where(Item.run_id == run.id, Item.status == "scheduled").limit(1))
+
+
 async def release(session: AsyncSession, run_id: uuid.UUID, now: datetime) -> int:
     """A run that goes before anything was drafted gives its idea back: Scheduled becomes Accepted again. (No run can be cancelled yet; this is the seam for when one can.)"""
     freed = 0

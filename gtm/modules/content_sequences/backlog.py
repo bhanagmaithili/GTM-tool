@@ -1,9 +1,10 @@
-"""The seam to the content backlog (X-8, the Marketing workspace's). Until that backlog exists both reads answer None and nothing changes.
+"""The seam to the content backlog (X-8, the Marketing workspace's). With the backlog module missing, or a channel with no accepted idea, the reads answer None and nothing changes.
 
-The Marketing workspace session fills the three bodies below when its accepted items exist:
+The Marketing workspace session fills the three bodies below (X-8):
   next_item(session, channel)      -> the next accepted item for the channel, or None (the run is then made without a theme, as today)
   accepted_count(session, channel) -> how many accepted items wait for the channel, or None while there is no backlog
   mark_used(session, item, run)    -> take the item out of the backlog for that run
+The three calls below are filled by gtm.modules.marketing_backlog.seam (X-8); with that module missing or failing they answer None as before.
 When a run is started from an item its theme and notes fill the run, so the agent can draft at once.
 
 'Backlog running low' (here): after each runner pass, a channel with a Target output and a known accepted count that is smaller than the runs its next four weeks need
@@ -11,6 +12,8 @@ gets ONE open task for its owner; it closes itself when the count is enough agai
 """
 from __future__ import annotations
 
+import importlib
+import logging
 import math
 import uuid
 from dataclasses import dataclass
@@ -26,6 +29,8 @@ from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
 
+log = logging.getLogger(__name__)
+SEAM = "gtm.modules.marketing_backlog.seam"  # the Marketing workspace's side (X-8); found by name so either side can be missing
 LOOKAHEAD_DAYS = 28
 LOW_SOURCE = "content_backlog_low"
 
@@ -37,16 +42,30 @@ class BacklogItem:
     notes: str | None = None
 
 
+async def _ask(name: str, session: AsyncSession, *args):
+    """Call the backlog's function ``name``; None when the backlog module is not there or the call fails (a failure never stops the runner). A savepoint keeps a failed read from spoiling the sweep's transaction."""
+    try:
+        provider = importlib.import_module(SEAM)
+    except ImportError:
+        return None
+    try:
+        async with session.begin_nested():
+            return await getattr(provider, name)(session, *args)
+    except Exception:  # noqa: BLE001 - the seam must never break the daily sweep
+        log.exception("content backlog seam %s failed", name)
+        return None
+
+
 async def next_item(session: AsyncSession, channel: ChannelRecord | None) -> BacklogItem | None:
-    return None  # X-8 fills this
+    return await _ask("next_item", session, channel)
 
 
 async def accepted_count(session: AsyncSession, channel: ChannelRecord) -> int | None:
-    return None  # X-8 fills this
+    return None  # held: the 'running low' task does not follow the real accepted count until the switch in marketing_backlog.seam is turned on
 
 
 async def mark_used(session: AsyncSession, item: BacklogItem, run: Run) -> None:
-    return None  # X-8 fills this
+    await _ask("mark_used", session, item, run)
 
 
 def runs_needed(count: int | None, per: str | None, days: int = LOOKAHEAD_DAYS) -> int:
