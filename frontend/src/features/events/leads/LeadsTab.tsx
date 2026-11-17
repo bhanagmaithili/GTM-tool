@@ -9,6 +9,7 @@ import { Badge, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Segm
 import type { EventLead } from "../during/api";
 import { humanise } from "../logistics/shared";
 import { ScanImport } from "./ScanImport";
+import { FollowupCard } from "./FollowupCard";
 import { useCapturedLeads, useConvertLead, useEndStatuses, useSetEndStatus } from "./api";
 
 const CONVERTED = "converted to deal";
@@ -44,6 +45,7 @@ export function LeadsTab({ eventId }: { eventId: string }) {
   }
   return (
     <div className="flex min-w-0 flex-col gap-3">
+    <FollowupCard eventId={eventId} />
       {importUi}
     <Card data-tour="event-leads-list">
       <CardHeader

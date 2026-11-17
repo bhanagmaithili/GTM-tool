@@ -15,6 +15,7 @@ import type { EventConfigChangeFitGoTier1 } from './eventConfigChangeFitGoTier1'
 import type { EventConfigChangeFitSmallIcp } from './eventConfigChangeFitSmallIcp';
 import type { EventConfigChangeFitSmallTier1 } from './eventConfigChangeFitSmallTier1';
 import type { EventConfigChangeLeadEndStatuses } from './eventConfigChangeLeadEndStatuses';
+import type { EventConfigChangePostReviewReviewers } from './eventConfigChangePostReviewReviewers';
 import type { EventConfigChangeTasksEnabled } from './eventConfigChangeTasksEnabled';
 
 export interface EventConfigChange {
@@ -29,5 +30,6 @@ export interface EventConfigChange {
   fit_small_icp?: EventConfigChangeFitSmallIcp;
   fit_small_tier1?: EventConfigChangeFitSmallTier1;
   lead_end_statuses?: EventConfigChangeLeadEndStatuses;
+  post_review_reviewers?: EventConfigChangePostReviewReviewers;
   tasks_enabled?: EventConfigChangeTasksEnabled;
 }

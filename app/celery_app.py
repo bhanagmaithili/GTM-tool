@@ -45,6 +45,7 @@ celery_app = Celery(
         "app.tasks.expansion_sync",
         "app.tasks.event_task_sweep",
         "app.tasks.event_readiness",
+        "app.tasks.event_post_review",
         "app.tasks.sourcing",
         "app.tasks.deal_cycle",
         "app.tasks.linkedin_posts",
@@ -377,6 +378,11 @@ celery_app.conf.update(
         "check-event-readiness": {
             "task": "app.tasks.event_readiness.check_event_readiness",
             "schedule": crontab(hour=2, minute=37),
+        },
+        # Post-event review: once a day (08:20 IST), ask for the reviews whose day has come (five days after Done).
+        "ask-post-event-reviews": {
+            "task": "app.tasks.event_post_review.ask_post_event_reviews",
+            "schedule": crontab(hour=2, minute=50),
         },
     },
 )

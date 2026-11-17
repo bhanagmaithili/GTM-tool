@@ -59,6 +59,14 @@ async def move(session: AsyncSession, event: EventRecord, to_status: str, actor_
     await session.flush()
     if to_status == "Qualified" and forward == 1:
         await fit_seed.on_qualified(session, event, actor_id, now)  # the researched companies seed the list (F6); never stops the move
+    if to_status == v.STATUSES[-1] and forward == 1:  # Done: the post-event review is scheduled for five days on (E49-1)
+        from gtm.modules.events import post_review
+
+        try:
+            async with session.begin_nested():
+                await post_review.schedule(session, event, now)
+        except Exception:  # scheduling a review never stops an event being finished
+            logger.warning("post-event review not scheduled for %s", event.id, exc_info=True)
     if to_status == v.CONFIRMED and forward == 1:
         try:
             async with session.begin_nested():

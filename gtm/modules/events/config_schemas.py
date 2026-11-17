@@ -36,6 +36,7 @@ class EventConfig(BaseModel):
     fit_go_tier1: int = 3
     fit_small_icp: int = 8
     fit_small_tier1: int = 1
+    post_review_reviewers: list[uuid.UUID] = []  # who is asked to read a post-event review (E49-1); empty until an admin names them
 
 
 class EventConfigChange(BaseModel):
@@ -51,3 +52,4 @@ class EventConfigChange(BaseModel):
     fit_go_tier1: int | None = Field(default=None, ge=0, le=100000)
     fit_small_icp: int | None = Field(default=None, ge=0, le=100000)
     fit_small_tier1: int | None = Field(default=None, ge=0, le=100000)
+    post_review_reviewers: list[uuid.UUID] | None = None

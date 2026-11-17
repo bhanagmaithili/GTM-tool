@@ -34185,6 +34185,15 @@
             "title": "Lead End Statuses",
             "type": "array"
           },
+          "post_review_reviewers": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Post Review Reviewers",
+            "type": "array"
+          },
           "tasks_enabled": {
             "default": false,
             "title": "Tasks Enabled",
@@ -34343,6 +34352,21 @@
               }
             ],
             "title": "Lead End Statuses"
+          },
+          "post_review_reviewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Review Reviewers"
           },
           "tasks_enabled": {
             "anyOf": [
@@ -34710,6 +34734,28 @@
           "stages"
         ],
         "title": "EventDetail",
+        "type": "object"
+      },
+      "EventFollowup": {
+        "description": "The reviewed sequence named for each rating, and what starting it did so far. Every email waits for a person in Review and send.",
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "ratings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FollowupRating"
+            },
+            "title": "Ratings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit"
+        ],
+        "title": "EventFollowup",
         "type": "object"
       },
       "EventLead": {
@@ -42070,6 +42116,184 @@
           "note"
         ],
         "title": "FollowUp",
+        "type": "object"
+      },
+      "FollowupChange": {
+        "properties": {
+          "cold": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cold"
+          },
+          "hot": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hot"
+          },
+          "warm": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warm"
+          }
+        },
+        "title": "FollowupChange",
+        "type": "object"
+      },
+      "FollowupLeftOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "title": "FollowupLeftOut",
+        "type": "object"
+      },
+      "FollowupRating": {
+        "properties": {
+          "people_enrolled": {
+            "default": 0,
+            "title": "People Enrolled",
+            "type": "integer"
+          },
+          "people_left_out": {
+            "default": 0,
+            "title": "People Left Out",
+            "type": "integer"
+          },
+          "rating": {
+            "enum": [
+              "hot",
+              "warm",
+              "cold"
+            ],
+            "title": "Rating",
+            "type": "string"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          },
+          "sequence_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Name"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "required": [
+          "rating",
+          "sequence_id"
+        ],
+        "title": "FollowupRating",
+        "type": "object"
+      },
+      "FollowupRatingResult": {
+        "properties": {
+          "enrolled": {
+            "title": "Enrolled",
+            "type": "integer"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "rating": {
+            "enum": [
+              "hot",
+              "warm",
+              "cold"
+            ],
+            "title": "Rating",
+            "type": "string"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rating",
+          "sequence_id",
+          "leads",
+          "enrolled",
+          "queued"
+        ],
+        "title": "FollowupRatingResult",
+        "type": "object"
+      },
+      "FollowupStarted": {
+        "properties": {
+          "left_out": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FollowupLeftOut"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "ratings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FollowupRatingResult"
+            },
+            "title": "Ratings",
+            "type": "array"
+          }
+        },
+        "title": "FollowupStarted",
         "type": "object"
       },
       "Forecast": {
@@ -75104,6 +75328,219 @@
         "title": "PoolEntry",
         "type": "object"
       },
+      "PostReview": {
+        "description": "The scheduled post-event review of this event: when it is due, where it stands, the draft and the decision kept on the event.",
+        "properties": {
+          "asked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At"
+          },
+          "can_decide": {
+            "default": false,
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "repeat",
+                  "drop",
+                  "change"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostReviewDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "reviewers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Reviewers",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "none",
+              "scheduled",
+              "asked",
+              "not_asked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "status"
+        ],
+        "title": "PostReview",
+        "type": "object"
+      },
+      "PostReviewDecide": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "repeat",
+              "drop",
+              "change"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "PostReviewDecide",
+        "type": "object"
+      },
+      "PostReviewDraft": {
+        "properties": {
+          "next_year_notes": {
+            "default": "",
+            "title": "Next Year Notes",
+            "type": "string"
+          },
+          "reasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "repeat",
+                  "drop",
+                  "change"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "vs_goal": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Vs Goal",
+            "type": "object"
+          },
+          "what_didnt": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "What Didnt",
+            "type": "array"
+          },
+          "what_worked": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "What Worked",
+            "type": "array"
+          }
+        },
+        "title": "PostReviewDraft",
+        "type": "object"
+      },
       "PostedPiece": {
         "properties": {
           "id": {
@@ -95083,6 +95520,15 @@
               }
             ],
             "description": "Only when all cost is in one currency and there is at least one meeting. Cents, rounded."
+          },
+          "cost_per_meeting_by_currency": {
+            "default": [],
+            "description": "Cost per meeting in each currency the cost was in (cents, rounded), whatever the mix; never converted. Empty without a meeting.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Cost Per Meeting By Currency",
+            "type": "array"
           },
           "pending": {
             "description": "Requests still waiting; not counted in cost.",
@@ -128289,6 +128735,145 @@
         ]
       }
     },
+    "/api/v2/events/{event_id}/followup": {
+      "get": {
+        "operationId": "event_followup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventFollowup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Followup",
+        "tags": [
+          "events"
+        ]
+      },
+      "put": {
+        "description": "Name the reviewed sequence for each rating (a rating left out is cleared). A sequence that is not reviewed is refused.",
+        "operationId": "event_followup_save",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowupChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventFollowup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Followup Save",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/followup/start": {
+      "post": {
+        "description": "Enrol the event's open leads by rating. Nothing is sent: every email step waits for a person's approval in Review and send.",
+        "operationId": "event_followup_start",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowupStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Followup Start",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/v2/events/{event_id}/goals": {
       "put": {
         "description": "Set the event's goals to exactly what is sent (an empty field clears that goal). The edit is written to the goals' history.",
@@ -130659,6 +131244,103 @@
           }
         },
         "summary": "List Event Payables",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/post-review": {
+      "get": {
+        "operationId": "event_post_review",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Post Review",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/post-review/decision": {
+      "put": {
+        "description": "Save the repeat, drop or change decision on the event (who and when). Anyone who manages events may; nothing else changes because of it.",
+        "operationId": "event_post_review_decide",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostReviewDecide"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Post Review Decide",
         "tags": [
           "events"
         ]
