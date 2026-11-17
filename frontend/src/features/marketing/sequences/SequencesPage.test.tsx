@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { MemoryRouter } from "react-router-dom";
 import { SequencesPage } from "./SequencesPage";
 
-const api = vi.hoisted(() => ({ list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false, agent_on: false, agent_ready: false } }, me: { data: { is_admin: false } }, put: vi.fn(), putDays: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
+const api = vi.hoisted(() => ({ create: vi.fn(), opened: vi.fn(), list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false, agent_on: false, agent_ready: false } }, me: { data: { is_admin: false } }, put: vi.fn(), putDays: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useListContentSequences: () => api.list,
   useGetContentSequenceSettings: () => api.settings,
@@ -17,12 +17,19 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   getListContentSequencesQueryKey: () => ["list"],
   usePutContentSequenceSettings: () => ({ mutateAsync: api.put, isPending: false }),
   useCreateContentSequence: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useGetContentSequence: () => ({ data: undefined, isLoading: true, error: null }),
+  useGetContentSequence: (id: string) => {
+    api.opened(id);
+    return { data: undefined, isLoading: true, error: null };
+  },
   useListRunsInProgress: () => ({ data: api.runs }),
   useListContentLoadByChannel: () => ({ data: api.load }),
   useGetMeasureDays: () => ({ data: { kinds: [{ kind: "post", label: "Post", days: 7, default_days: 7, changed: false }, { kind: "article", label: "Article", days: 10, default_days: 14, changed: true }] } }),
   usePutMeasureDays: () => ({ mutateAsync: api.putDays, isPending: false }),
   getGetMeasureDaysQueryKey: () => ["measure-days"],
+}));
+vi.mock("./templateApi", () => ({
+  useContentTemplates: () => ({ data: [{ key: "pillar_pages", title: "Pillar pages", channel: "Pillar pages", piece_kind: "page", rhythm: "custom", interval_days: 14, note: null, approver_ready: true, steps: [], plan_channels: [] }], isLoading: false }),
+  useCreateFromTemplate: () => ({ mutateAsync: api.create, isPending: false }),
 }));
 vi.mock("@/shared/api/generated/tasks/tasks", () => ({ useListPrograms: () => ({ data: [] }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Raghav" }] }) }));
@@ -30,10 +37,10 @@ vi.mock("@/shared/session/me", () => ({ useMe: () => api.me }));
 
 const SEQ = { id: "s1", name: "Weekly LinkedIn post", channel: "LinkedIn company page", program: null, piece_kind: "post", rhythm: "weekly", interval_days: null, start_date: "2026-11-16", status: "approved", owner: { id: "u1", name: "Harika" }, approver: { id: "u2", name: "Raghav" }, approved_at: null, steps: 4, next_due: "2026-11-23", last_run: "2026-11-16", can_edit: true, can_submit: false, can_approve: false } as ContentSequenceItem;
 
-function show() {
+function show(client = new QueryClient()) {
   return render(
     <MemoryRouter>
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={client}>
         <TooltipProvider>
           <SequencesPage />
         </TooltipProvider>
@@ -107,5 +114,18 @@ describe("Marketing Sequences", () => {
     expect(screen.getByText(/LinkedIn posts: 2 due, 1 late/)).toBeInTheDocument();
     api.runs = [];
     api.load = [];
+  });
+
+  it("after a template draft is made, refetches the list and then opens the drawer with the id the server answered with", async () => {
+    api.list.data = [];
+    api.create.mockResolvedValue({ id: "s77", piece_kind: "page", channel: "Pillar pages" });
+    const client = new QueryClient();
+    const refetch = vi.spyOn(client, "refetchQueries");
+    show(client);
+    await userEvent.click(screen.getByRole("button", { name: /New from template/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Pillar pages/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Make the draft" }));
+    await vi.waitFor(() => expect(api.opened).toHaveBeenCalledWith("s77"));
+    expect(refetch).toHaveBeenCalledWith({ queryKey: ["list"] });
   });
 });

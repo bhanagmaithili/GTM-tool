@@ -75,6 +75,17 @@ async def test_the_same_template_on_the_same_start_date_is_the_draft_that_is_alr
     assert other["id"] != first["id"]
 
 
+# Two requests in flight at once cannot be driven here: the test client gives every request the SAME database session, so they would share one connection.
+# The lock is checked by its place in the code instead (below); the sequential repeat above shows the second create answers with the first's row.
+def test_the_create_takes_the_advisory_lock_before_it_looks_for_the_existing_draft():
+    import inspect
+
+    from gtm.modules.content_sequence_templates import api as templates_api
+
+    source = inspect.getsource(templates_api.create_content_sequence_from_template)
+    assert source.index("pg_advisory_xact_lock") < source.index("existing = await session.scalar")
+
+
 async def test_the_head_seat_is_whoever_an_admin_put_on_the_chains_and_the_owner_cannot_approve_alone(api, db_session):
     from gtm.modules.content import chains
     from gtm.modules.sourcing.settings import load as load_settings

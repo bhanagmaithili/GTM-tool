@@ -32,7 +32,7 @@ export function useCreateFromTemplate() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (args: { key: string; channel: string; program: string | null; start_date: string }) =>
-      apiFetch<{ id: string }>(`${BASE}/${args.key}/create`, { method: "POST", body: JSON.stringify({ channel: args.channel, program: args.program, start_date: args.start_date }) }),
+      apiFetch<{ id: string; piece_kind?: string; channel?: string | null }>(`${BASE}/${args.key}/create`, { method: "POST", body: JSON.stringify({ channel: args.channel, program: args.program, start_date: args.start_date }) }),
     onSuccess: () => client.invalidateQueries({ queryKey: getListContentSequencesQueryKey() }),
   });
 }
