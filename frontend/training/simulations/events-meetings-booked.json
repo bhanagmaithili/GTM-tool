@@ -1,0 +1,33 @@
+{
+  "id": "events-meetings-booked",
+  "title": "Meetings booked on the event Results tab",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-meetings-booked"
+  ],
+  "release": "v5.87-evmtgbook",
+  "version": "v5.87-evmtgbook",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "The Results tab counts Meetings booked (held or booked, cancelled left out), in total and by group.",
+  "learned": [
+    "What Meetings booked counts",
+    "Where the by-group figures are"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-tab-results",
+      "text": "On the Results tab, Meetings booked counts meetings held or booked for the event, with cancelled ones left out, in the goals list and in the by-group table.",
+      "action": "next"
+    }
+  ]
+}
