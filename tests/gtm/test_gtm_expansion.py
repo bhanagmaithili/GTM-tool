@@ -270,10 +270,9 @@ async def test_a_second_accept_while_an_expansion_deal_is_open_is_refused_and_a_
     from gtm.platform.errors import Conflict
 
     ae = await make_user(db_session, role="ae")
-    account = await _customer(db_session, "Twice Co", ae)
-    expansion = DealRecord(id=uuid.uuid4(), company_id=account, name="Twice Co - Expansion", pipeline_type="deal", workspace="sales", stage="discovery", assigned_to_id=ae, tags=["expansion"])
-    db_session.add(expansion)
-    await db_session.flush()
+    account, _ = await _customer(db_session, "Twice Co", ae)
+    expansion_id = await make_deal(db_session, account, name="Twice Co - Expansion", stage="discovery", assigned_to_id=ae, tags=["expansion"])
+    expansion = await db_session.get(DealRecord, expansion_id)
     milestone = Milestone(id=uuid.uuid4(), account_id=account, kind="go_live", title="Twice Co went live", happened_on=date.today(), source="manual")
     db_session.add(milestone)
     await db_session.flush()

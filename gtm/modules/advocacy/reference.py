@@ -21,7 +21,7 @@ from gtm.modules.advocacy.reference_models import ReferencePoolRecord as Pool
 from gtm.modules.advocacy.reference_models import ReferenceRequestRecord as Request
 from gtm.modules.advocacy.reference_models import ReferenceUseRecord as Use
 from gtm.modules.advocacy.reference_schemas import ReferenceCandidate, PoolEntry, ReferenceRequest, ReferenceRequestDetail, ReferenceTally, UseLine
-from gtm.modules.advocacy.schemas import CustomerRef
+from gtm.modules.advocacy.schemas import AdvocacyCustomerRef as CustomerRef
 from gtm.modules.marketing.tables import companies
 from gtm.platform import workspace
 from gtm.platform.auth import Actor

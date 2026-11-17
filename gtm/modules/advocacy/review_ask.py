@@ -23,7 +23,7 @@ from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
 from gtm.modules.advocacy.review_ask_schemas import (
     AskAudit, ReviewAskAuditRow, ReviewAskCandidate, ReviewAskDraft, ReviewAskSendIn, ReviewAskSent, ReviewAskSettings, ReviewAskSettingsChange, Site,
 )  # fmt: skip
-from gtm.modules.advocacy.schemas import CustomerRef
+from gtm.modules.advocacy.schemas import AdvocacyCustomerRef as CustomerRef
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing.tables import companies
