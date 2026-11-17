@@ -32,6 +32,7 @@ import type {
   BoothSlotBook,
   BoothSlotChange,
   BoothSlotIn,
+  CreateNewEventCompaniesParams,
   EventBulkDone,
   EventBulkIn,
   EventReopenAllDone,
@@ -49,6 +50,8 @@ import type {
   ImportPreview,
   LinkIn,
   ListEventAccountsParams,
+  NewCompanies,
+  NewCompaniesDone,
   OwnerChange,
   RankEventNotAttendingParams,
   SequencePreview,
@@ -571,6 +574,187 @@ export const usePreviewEventAccountImport = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPreviewEventAccountImportMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Every approved company on the list that no account matches, and who would own it (the next person in the lead rotation). Reads only.
+ * @summary Preview New Event Companies
+ */
+export const getPreviewNewEventCompaniesUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/accounts/new-companies`
+}
+
+export const previewNewEventCompanies = async (eventId: string, options?: RequestInit): Promise<NewCompanies> => {
+  
+  return apiFetch<NewCompanies>(getPreviewNewEventCompaniesUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getPreviewNewEventCompaniesQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/accounts/new-companies`
+    ] as const;
+    }
+
+    
+export const getPreviewNewEventCompaniesQueryOptions = <TData = Awaited<ReturnType<typeof previewNewEventCompanies>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewNewEventCompanies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewNewEventCompaniesQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewNewEventCompanies>>> = ({ signal }) => previewNewEventCompanies(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewNewEventCompanies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PreviewNewEventCompaniesQueryResult = NonNullable<Awaited<ReturnType<typeof previewNewEventCompanies>>>
+export type PreviewNewEventCompaniesQueryError = HTTPValidationError
+
+
+export function usePreviewNewEventCompanies<TData = Awaited<ReturnType<typeof previewNewEventCompanies>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewNewEventCompanies>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewNewEventCompanies>>,
+          TError,
+          Awaited<ReturnType<typeof previewNewEventCompanies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewNewEventCompanies<TData = Awaited<ReturnType<typeof previewNewEventCompanies>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewNewEventCompanies>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewNewEventCompanies>>,
+          TError,
+          Awaited<ReturnType<typeof previewNewEventCompanies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewNewEventCompanies<TData = Awaited<ReturnType<typeof previewNewEventCompanies>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewNewEventCompanies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Preview New Event Companies
+ */
+
+export function usePreviewNewEventCompanies<TData = Awaited<ReturnType<typeof previewNewEventCompanies>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewNewEventCompanies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPreviewNewEventCompaniesQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Make those accounts with their rotation owners. Refused if the list is not the one that was previewed. Nothing is sent.
+ * @summary Create New Event Companies
+ */
+export const getCreateNewEventCompaniesUrl = (eventId: string,
+    params: CreateNewEventCompaniesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/events/${eventId}/accounts/new-companies?${stringifiedParams}` : `/api/v2/events/${eventId}/accounts/new-companies`
+}
+
+export const createNewEventCompanies = async (eventId: string,
+    params: CreateNewEventCompaniesParams, options?: RequestInit): Promise<NewCompaniesDone> => {
+  
+  return apiFetch<NewCompaniesDone>(getCreateNewEventCompaniesUrl(eventId,params),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getCreateNewEventCompaniesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNewEventCompanies>>, TError,{eventId: string;params: CreateNewEventCompaniesParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createNewEventCompanies>>, TError,{eventId: string;params: CreateNewEventCompaniesParams}, TContext> => {
+
+const mutationKey = ['createNewEventCompanies'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createNewEventCompanies>>, {eventId: string;params: CreateNewEventCompaniesParams}> = (props) => {
+          const {eventId,params} = props ?? {};
+
+          return  createNewEventCompanies(eventId,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateNewEventCompaniesMutationResult = NonNullable<Awaited<ReturnType<typeof createNewEventCompanies>>>
+    
+    export type CreateNewEventCompaniesMutationError = HTTPValidationError
+
+    /**
+ * @summary Create New Event Companies
+ */
+export const useCreateNewEventCompanies = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNewEventCompanies>>, TError,{eventId: string;params: CreateNewEventCompaniesParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createNewEventCompanies>>,
+        TError,
+        {eventId: string;params: CreateNewEventCompaniesParams},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateNewEventCompaniesMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
