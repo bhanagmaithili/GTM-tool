@@ -80,7 +80,11 @@ async def won_long_enough(session: AsyncSession, account_ids: list[uuid.UUID], t
         return set()
     cutoff = datetime.combine(today - timedelta(days=days), datetime.max.time())
     won_at = func.coalesce(_deals.c.stage_entered_at, _deals.c.close_date_est)
-    return set((await session.scalars(select(_deals.c.company_id).where(_deals.c.company_id.in_(account_ids), _deals.c.stage == "closed_won", _deals.c.deleted_at.is_(None), won_at <= cutoff).distinct())).all())
+
+    async def read() -> set[uuid.UUID]:
+        return set((await session.scalars(select(_deals.c.company_id).where(_deals.c.company_id.in_(account_ids), _deals.c.stage == "closed_won", _deals.c.deleted_at.is_(None), won_at <= cutoff).distinct())).all())
+
+    return await permissions._as_sales(session, read)  # Closed Won deals are Sales' rows; Marketing reads them as Sales, read-only, then goes back
 
 
 async def slot_ready(session: AsyncSession) -> bool:
