@@ -15,6 +15,9 @@ DAY = date(2026, 11, 16)
 
 
 class Fake:
+    async def campaigns(self):
+        return {"enabled": 3, "paused": 2, "removed": 1}
+
     async def account(self):
         return {"descriptiveName": "Beacon Ads", "currencyCode": "USD"}
 
@@ -30,6 +33,7 @@ async def test_the_spec_tests_and_reads_one_day_in_the_account_currency():
         tuple(sites) == KEYS and sites["google_ads_spend"].value == 123.45 and sites["google_ads_spend"].unit == "USD"
     )
     assert sites["google_ads_ctr"].value == pytest.approx(2.5) and sites["google_ads_ctr"].unit == "percent"
+    assert sites["google_ads_campaigns_enabled"].value == 3 and sites["google_ads_campaigns_paused"].value == 2
     assert SPEC.cadence == "daily" and SPEC.secret_names == ["developer_token", "client_secret", "refresh_token"]
 
 
@@ -61,6 +65,8 @@ async def test_the_real_client_only_signs_in_and_searches():
         if "oauth2" in str(request.url):
             return httpx.Response(200, json={"access_token": "ACCESS"})
         query = request.content.decode()
+        if "campaign.status" in query:
+            return httpx.Response(200, json={"results": [{"campaign": {"status": s}} for s in ("ENABLED", "PAUSED", "PAUSED", "REMOVED", "UNKNOWN")]})
         if "descriptive_name" in query:
             return httpx.Response(
                 200, json={"results": [{"customer": {"descriptiveName": "Beacon Ads", "currencyCode": "USD"}}]}
@@ -74,6 +80,7 @@ async def test_the_real_client_only_signs_in_and_searches():
     client = _client(handler, login_customer_id="987-654-3210")
     assert (await client.account())["descriptiveName"] == "Beacon Ads"
     assert await client.day(DAY) == {"cost": 3.5, "impressions": 150, "clicks": 5, "currency": "USD"}
+    assert await client.campaigns() == {"enabled": 1, "paused": 2, "removed": 1}
     assert {m for m, _, _ in seen} == {"POST"}
     assert all(
         "oauth2.googleapis.com/token" in u or u.endswith("/customers/1234567890/googleAds:search") for _, u, _ in seen
