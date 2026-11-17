@@ -23,7 +23,7 @@ def _by_label(report):
 async def test_the_dry_run_lists_every_tile_writes_nothing_and_holds_back_crm_record_tiles(db_session):
     await _loaded(db_session)
     report = await seed_tiles.apply(db_session, dry_run=True)
-    assert report["dry_run"] is True and report["tile counts"] == {"to create": 24, "to create, no source yet": 6}
+    assert report["dry_run"] is True and report["tile counts"] == {"to create": 27, "to create, no source yet": 6}
     tiles = _by_label(report)
     assert tiles["AI answers naming Beacon, 30 days"]["action"] == "create" and tiles["AI answers naming Beacon, 30 days"]["source_ref"] == "beacontrack_prompts_mentioned"
     assert tiles["Newsletter sends, last 60 days"]["kind"] == "manual" and tiles["Tier 1 accounts approved"]["action"] == "create" and tiles["London checklist done"]["action"] == "create, no source yet"
@@ -90,8 +90,7 @@ async def test_counted_by_rules_are_checked_against_real_lead_fields_and_never_o
 
 
 async def test_the_three_weekly_ga4_event_tiles_sit_on_be_found_bound_to_their_keys_over_seven_days(db_session):
-    from gtm.modules.marketing_plan import seed_tiles
-
+    await _loaded(db_session)
     report = await seed_tiles.apply(db_session, dry_run=True)
     got = {t["source_ref"]: t for t in report["tiles"] if t["source_ref"] and t["source_ref"].startswith("ga4_event_")}
     assert set(got) == {"ga4_event_book_a_demo", "ga4_event_generate_lead", "ga4_event_roi_calculator_submit"} <= seed_tiles.METRIC_KEYS
