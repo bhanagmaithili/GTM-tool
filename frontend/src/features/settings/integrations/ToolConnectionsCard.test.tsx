@@ -61,9 +61,9 @@ describe("ToolConnectionsCard", () => {
     show();
     expect(screen.getByText("Framer reads no numbers: nothing to dry-run.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Dry run" })).toBeNull();
-    state.tested = { ok: false, message: "Framer connected but the project did not become ready (Framer's side). Open the project once in Framer and try again." };
+    state.tested = { ok: false, message: "Framer's project did not become ready (Framer's side). Open the project once in Framer and try again." };
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
-    expect(screen.getByText(/Framer's project didn't open: Framer connected but/)).toBeInTheDocument();
+    expect(screen.getByText(/Framer's project didn't open: Framer's project did not/)).toBeInTheDocument();
     expect(screen.queryByText(/Not working/)).toBeNull();
     state.tested = { ok: true, message: "working: Beacon" };
     state.tool = before;

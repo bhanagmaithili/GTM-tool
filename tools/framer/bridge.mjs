@@ -13,7 +13,7 @@ const TITLE = "Title"
 const TEST_SLUG = "test-do-not-publish" // the Marketing team's own test item: never written to, never matched
 
 const STAGE_MS = Number(process.env.FRAMER_STAGE_MS) || 20000
-export const NOT_READY = "Framer connected but the project did not become ready (Framer's side). Open the project once in Framer and try again."
+export const NOT_READY = "Framer's project did not become ready (Framer's side). Open the project once in Framer and try again."
 
 // Every wait on Framer has its own limit and a name, so the card can say which step stalled.
 export function within(label, promise, ms = STAGE_MS) {
