@@ -1,15 +1,15 @@
 """D43-3: a fireside's Framer-form sign-ups are kept against the event (event_signups, website_forms.event_id).
 
-Revision ID: 852
-Revises: 851
+Revision ID: 850
+Revises: 849
 Create Date: 2026-11-18
 
 A nullable column on website_forms and a new table; nothing is backfilled and nothing is sent. The number is a placeholder until Build renumbers it onto its train. Idempotent.
 """
 from alembic import op
 
-revision = "852"
-down_revision = "851"
+revision = "850"
+down_revision = "849"
 branch_labels = None
 depends_on = None
 
