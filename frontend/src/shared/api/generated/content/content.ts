@@ -52,6 +52,7 @@ import type {
   LinkView,
   ListContentPiecesParams,
   ListContentSequencesParams,
+  ListContentTemplatesParams,
   MarkPosted,
   MeasureCard,
   MeasureDays,
@@ -2623,17 +2624,24 @@ export const useActOnContentPieceToolPublish = <TError = HTTPValidationError,
     /**
  * @summary List Content Templates
  */
-export const getListContentTemplatesUrl = () => {
+export const getListContentTemplatesUrl = (params?: ListContentTemplatesParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
-  
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v2/content-sequence-templates`
+  return stringifiedParams.length > 0 ? `/api/v2/content-sequence-templates?${stringifiedParams}` : `/api/v2/content-sequence-templates`
 }
 
-export const listContentTemplates = async ( options?: RequestInit): Promise<ContentTemplateItem[]> => {
+export const listContentTemplates = async (params?: ListContentTemplatesParams, options?: RequestInit): Promise<ContentTemplateItem[]> => {
   
-  return apiFetch<ContentTemplateItem[]>(getListContentTemplatesUrl(),
+  return apiFetch<ContentTemplateItem[]>(getListContentTemplatesUrl(params),
   {      
     ...options,
     method: 'GET'
@@ -2646,23 +2654,23 @@ export const listContentTemplates = async ( options?: RequestInit): Promise<Cont
 
 
 
-export const getListContentTemplatesQueryKey = () => {
+export const getListContentTemplatesQueryKey = (params?: ListContentTemplatesParams,) => {
     return [
-    `/api/v2/content-sequence-templates`
+    `/api/v2/content-sequence-templates`, ...(params ? [params]: [])
     ] as const;
     }
 
     
-export const getListContentTemplatesQueryOptions = <TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListContentTemplatesQueryOptions = <TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = HTTPValidationError>(params?: ListContentTemplatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListContentTemplatesQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListContentTemplatesQueryKey(params);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContentTemplates>>> = ({ signal }) => listContentTemplates({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContentTemplates>>> = ({ signal }) => listContentTemplates(params, { signal, ...requestOptions });
 
       
 
@@ -2672,11 +2680,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListContentTemplatesQueryResult = NonNullable<Awaited<ReturnType<typeof listContentTemplates>>>
-export type ListContentTemplatesQueryError = unknown
+export type ListContentTemplatesQueryError = HTTPValidationError
 
 
-export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>> & Pick<
+export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = HTTPValidationError>(
+ params: undefined |  ListContentTemplatesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listContentTemplates>>,
           TError,
@@ -2685,8 +2693,8 @@ export function useListContentTemplates<TData = Awaited<ReturnType<typeof listCo
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>> & Pick<
+export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = HTTPValidationError>(
+ params?: ListContentTemplatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listContentTemplates>>,
           TError,
@@ -2695,20 +2703,20 @@ export function useListContentTemplates<TData = Awaited<ReturnType<typeof listCo
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = HTTPValidationError>(
+ params?: ListContentTemplatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary List Content Templates
  */
 
-export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = HTTPValidationError>(
+ params?: ListContentTemplatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListContentTemplatesQueryOptions(options)
+  const queryOptions = getListContentTemplatesQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

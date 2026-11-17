@@ -23770,7 +23770,7 @@
       "ContentTemplateCreate": {
         "properties": {
           "channel": {
-            "description": "Must equal the template's channel.",
+            "description": "One of the plan channels the template matches (as listed in plan_channels), or the template's own channel when the plan has no list.",
             "maxLength": 120,
             "minLength": 1,
             "title": "Channel",
@@ -23798,7 +23798,7 @@
                 "type": "null"
               }
             ],
-            "description": "You, when left out.",
+            "description": "The plan channel's owner when left out, else you.",
             "title": "Owner Id"
           },
           "program": {
@@ -23868,6 +23868,14 @@
           "piece_kind": {
             "title": "Piece Kind",
             "type": "string"
+          },
+          "plan_channels": {
+            "description": "The plan's own channel names this template matches (loosely: case, spacing and a trailing '(5)' are ignored). The create call sends one of them as the channel; several means the person chooses.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Plan Channels",
+            "type": "array"
           },
           "rhythm": {
             "title": "Rhythm",
@@ -117642,6 +117650,25 @@
     "/api/v2/content-sequence-templates": {
       "get": {
         "operationId": "list_content_templates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "program",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Program"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -117656,6 +117683,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Content Templates",

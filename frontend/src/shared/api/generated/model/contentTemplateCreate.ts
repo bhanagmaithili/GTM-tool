@@ -10,13 +10,13 @@ import type { ContentTemplateCreateProgram } from './contentTemplateCreateProgra
 
 export interface ContentTemplateCreate {
   /**
-   * Must equal the template's channel.
+   * One of the plan channels the template matches (as listed in plan_channels), or the template's own channel when the plan has no list.
    * @minLength 1
    * @maxLength 120
    */
   channel: string;
   name?: ContentTemplateCreateName;
-  /** You, when left out. */
+  /** The plan channel's owner when left out, else you. */
   owner_id?: ContentTemplateCreateOwnerId;
   /** One of the Marketing programs; the channel is checked against its channels. */
   program?: ContentTemplateCreateProgram;

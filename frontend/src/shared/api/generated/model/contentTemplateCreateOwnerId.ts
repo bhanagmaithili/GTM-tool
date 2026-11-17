@@ -6,6 +6,6 @@
  */
 
 /**
- * You, when left out.
+ * The plan channel's owner when left out, else you.
  */
 export type ContentTemplateCreateOwnerId = string | null;

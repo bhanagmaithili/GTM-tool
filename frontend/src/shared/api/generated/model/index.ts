@@ -3487,6 +3487,7 @@ export * from './listContactEditsParams';
 export * from './listContentPiecesParams';
 export * from './listContentPiecesScope';
 export * from './listContentSequencesParams';
+export * from './listContentTemplatesParams';
 export * from './listCustomerAccountsParams';
 export * from './listDealDocumentsParams';
 export * from './listDealsActivityItem';

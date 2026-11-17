@@ -17,6 +17,8 @@ export interface ContentTemplateItem {
   key: string;
   note?: ContentTemplateItemNote;
   piece_kind: string;
+  /** The plan's own channel names this template matches (loosely: case, spacing and a trailing '(5)' are ignored). The create call sends one of them as the channel; several means the person chooses. */
+  plan_channels?: string[];
   rhythm: string;
   steps: ContentTemplateStep[];
   title: string;
