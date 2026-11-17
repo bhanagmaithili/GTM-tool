@@ -1,7 +1,7 @@
 """What's new: start a content sequence from a standard template (17 Nov 2026).
 
-Revision ID: 799
-Revises: 793
+Revision ID: 804
+Revises: 803
 Create Date: 2026-11-17
 
 No data change: a What's new row only. Placeholder number: Build re-parents it onto its train. Idempotent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "799"
-down_revision = "793"
+revision = "804"
+down_revision = "803"
 branch_labels = None
 depends_on = None
 

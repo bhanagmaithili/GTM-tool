@@ -45,6 +45,8 @@ import type {
   ContentSequenceSettings,
   ContentSequenceSettingsChange,
   ContentStepIn,
+  ContentTemplateCreate,
+  ContentTemplateItem,
   HTTPValidationError,
   LinkView,
   ListContentPiecesParams,
@@ -2613,6 +2615,178 @@ export const useActOnContentPieceToolPublish = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getActOnContentPieceToolPublishMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary List Content Templates
+ */
+export const getListContentTemplatesUrl = () => {
+
+
+  
+
+  return `/api/v2/content-sequence-templates`
+}
+
+export const listContentTemplates = async ( options?: RequestInit): Promise<ContentTemplateItem[]> => {
+  
+  return apiFetch<ContentTemplateItem[]>(getListContentTemplatesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListContentTemplatesQueryKey = () => {
+    return [
+    `/api/v2/content-sequence-templates`
+    ] as const;
+    }
+
+    
+export const getListContentTemplatesQueryOptions = <TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListContentTemplatesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContentTemplates>>> = ({ signal }) => listContentTemplates({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListContentTemplatesQueryResult = NonNullable<Awaited<ReturnType<typeof listContentTemplates>>>
+export type ListContentTemplatesQueryError = unknown
+
+
+export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContentTemplates>>,
+          TError,
+          Awaited<ReturnType<typeof listContentTemplates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContentTemplates>>,
+          TError,
+          Awaited<ReturnType<typeof listContentTemplates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Content Templates
+ */
+
+export function useListContentTemplates<TData = Awaited<ReturnType<typeof listContentTemplates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListContentTemplatesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Create Content Sequence From Template
+ */
+export const getCreateContentSequenceFromTemplateUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequence-templates/${key}/create`
+}
+
+export const createContentSequenceFromTemplate = async (key: string,
+    contentTemplateCreate: ContentTemplateCreate, options?: RequestInit): Promise<ContentSequenceDetail> => {
+  
+  return apiFetch<ContentSequenceDetail>(getCreateContentSequenceFromTemplateUrl(key),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      contentTemplateCreate,)
+  }
+);}
+
+
+
+
+export const getCreateContentSequenceFromTemplateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createContentSequenceFromTemplate>>, TError,{key: string;data: ContentTemplateCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createContentSequenceFromTemplate>>, TError,{key: string;data: ContentTemplateCreate}, TContext> => {
+
+const mutationKey = ['createContentSequenceFromTemplate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createContentSequenceFromTemplate>>, {key: string;data: ContentTemplateCreate}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  createContentSequenceFromTemplate(key,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateContentSequenceFromTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof createContentSequenceFromTemplate>>>
+    export type CreateContentSequenceFromTemplateMutationBody = ContentTemplateCreate
+    export type CreateContentSequenceFromTemplateMutationError = HTTPValidationError
+
+    /**
+ * @summary Create Content Sequence From Template
+ */
+export const useCreateContentSequenceFromTemplate = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createContentSequenceFromTemplate>>, TError,{key: string;data: ContentTemplateCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createContentSequenceFromTemplate>>,
+        TError,
+        {key: string;data: ContentTemplateCreate},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateContentSequenceFromTemplateMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

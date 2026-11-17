@@ -23648,6 +23648,160 @@
         "title": "ContentStepIn",
         "type": "object"
       },
+      "ContentTemplateCreate": {
+        "properties": {
+          "channel": {
+            "description": "Must equal the template's channel.",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Channel",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "You, when left out.",
+            "title": "Owner Id"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the Marketing programs; the channel is checked against its channels.",
+            "title": "Program"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "start_date"
+        ],
+        "title": "ContentTemplateCreate",
+        "type": "object"
+      },
+      "ContentTemplateItem": {
+        "properties": {
+          "approver_ready": {
+            "description": "Whether the head-of-marketing seat is filled, so the draft can be sent for approval at once.",
+            "title": "Approver Ready",
+            "type": "boolean"
+          },
+          "channel": {
+            "description": "The channel the sequence is made for. The create call must repeat it, so the channel is chosen on purpose.",
+            "title": "Channel",
+            "type": "string"
+          },
+          "interval_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Days"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "piece_kind": {
+            "title": "Piece Kind",
+            "type": "string"
+          },
+          "rhythm": {
+            "title": "Rhythm",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ContentTemplateStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "channel",
+          "piece_kind",
+          "rhythm",
+          "interval_days",
+          "steps",
+          "approver_ready"
+        ],
+        "title": "ContentTemplateItem",
+        "type": "object"
+      },
+      "ContentTemplateStep": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "offset_days": {
+            "title": "Offset Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "offset_days"
+        ],
+        "title": "ContentTemplateStep",
+        "type": "object"
+      },
       "ConvertOut": {
         "properties": {
           "created": {
@@ -116747,6 +116901,83 @@
         "summary": "Act On Content Piece Tool Publish",
         "tags": [
           "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequence-templates": {
+      "get": {
+        "operationId": "list_content_templates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContentTemplateItem"
+                  },
+                  "title": "Response List Content Templates",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Content Templates",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequence-templates/{key}/create": {
+      "post": {
+        "operationId": "create_content_sequence_from_template",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentTemplateCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Content Sequence From Template",
+        "tags": [
           "content"
         ]
       }
