@@ -135,7 +135,7 @@ export function WebsiteFormsCard() {
         description={
           view.secret_set
             ? `Set, ends in ····${view.secret_hint ?? ""}. Saving a new one keeps the old one working for 24 hours.`
-            : "Not set. Copy the secret Framer shows for the webhook. It is stored sealed and never shown again."
+            : "Not set. Make up a secret of at least 32 characters, put it in the Framer form's webhook settings, and paste the same one here. It is stored sealed and never shown again."
         }
         stacked
       >

@@ -13,7 +13,7 @@
     {
       "id": "s1",
       "route": "/settings",
-      "text": "Settings, Integrations, Website forms: paste the signing secret Framer shows for the webhook. It is stored sealed and never shown again; only its last four characters are. Copy the webhook address and add the form key at the end for each form.",
+      "text": "Settings, Integrations, Website forms: make up a secret of at least 32 characters, put it in the Framer form's webhook settings, and paste the same one here. It is stored sealed and never shown again; only its last four characters are. Copy the webhook address and add the form key at the end for each form.",
       "action": "next"
     },
     {
