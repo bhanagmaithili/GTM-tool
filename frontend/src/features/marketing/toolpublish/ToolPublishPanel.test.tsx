@@ -39,7 +39,7 @@ describe("ToolPublishPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post to LinkedIn now" }));
     expect(api.act).not.toHaveBeenCalled();
     expect(screen.getByText("This posts it on LinkedIn now, for everyone to see.")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole("button", { name: "Post to LinkedIn now" }).at(-1)!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Post to LinkedIn now" }).slice(-1)[0]);
     await waitFor(() => expect(api.act).toHaveBeenCalledWith({ pieceId: "p1", action: "post" }));
   });
 
