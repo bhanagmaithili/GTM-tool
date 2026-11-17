@@ -58,7 +58,7 @@ from tests.gtm.test_gtm_marketing_audits import BASE, TOKEN, _plan, studio  # no
 from tests.gtm.test_gtm_marketing_control import _person  # noqa: E402
 
 
-async def test_the_ai_answers_callback_files_findings_and_writes_the_numbers_and_a_bad_block_loses_nothing(api, db_session, studio):
+async def test_the_ai_answers_callback_files_findings_and_writes_the_numbers_and_a_bad_block_loses_nothing(api, db_session, studio):  # noqa: F811
     import json
 
     owner, ceo = await _person(db_session, "ceo")
