@@ -4,6 +4,7 @@ import { useControlChangeChannel, useControlChangeItem, useControlUnassigned } f
 import { usePutContentApprovalSettings } from "@/shared/api/generated/content/content";
 import type { PlanUnassigned } from "@/shared/api/generated/model";
 import { Button, Card, CardBody, CardHeader, Dialog, Field, toast } from "@/shared/ui";
+import { chooseTitle } from "./chooseTitle";
 import { PersonChoice, problem, useRefreshPlan } from "./forms";
 import { Rows, type Col } from "./parts";
 
@@ -24,7 +25,7 @@ function AssignDialog({ row, onClose }: { row: PlanUnassigned; onClose: () => vo
     else channel.mutate({ channelId: row.id, data: owner ? { owner_user_id: person } : { approver_user_id: person } }, done);
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title={`Choose the ${row.role_label}`} description={`${row.title}: the ${row.side} is a role (${row.role_label}). Pick the person it means.`}
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={chooseTitle(row.role_label)} description={`${row.title}: the ${row.side} is a role (${row.role_label}). Pick the person it means.`}
       footer={<>{error ? <p role="alert" className="w-full text-sm text-danger">{error}</p> : null}<Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={item.isPending || channel.isPending || holder.isPending} onClick={save}>Assign</Button></>}>
       <Field label="Person"><PersonChoice label="Person" value={person} onChange={setPerson} none="Pick a person" /></Field>
     </Dialog>
