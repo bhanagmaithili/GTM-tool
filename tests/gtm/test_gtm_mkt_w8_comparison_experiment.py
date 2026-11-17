@@ -58,7 +58,18 @@ async def test_an_existing_experiment_is_left_exactly_as_it_is(db_session):
     assert result["action"] == "skip-existing" and row.hypothesis.endswith("my own wording") and row.metric == "Demo leads" and await _count(db_session) == 1
 
 
+async def _need_ga4_source(db_session) -> None:
+    """The GA4 weekly sessions rows need M2's migration (the Google sync) to allow source 'ga4' in asset_metrics; without it these tests cannot insert them."""
+    import pytest
+    from sqlalchemy import text
+
+    allowed = await db_session.scalar(text("select pg_get_constraintdef(oid) from pg_constraint where conname = 'ck_asset_metrics_source'"))
+    if "ga4" not in (allowed or ""):
+        pytest.skip("needs M2's migration that allows source 'ga4' in asset_metrics (not on this stack)")
+
+
 async def test_a_registered_sessions_key_drops_the_no_source_gap(db_session):
+    await _need_ga4_source(db_session)
     await _plan(db_session)
     asset = AssetRecord(asset_key="cmp-1", title="Beacon vs X", kind="comparison page", url="https://beacon.li/compare/x")
     db_session.add(asset)
