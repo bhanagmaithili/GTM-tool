@@ -6,11 +6,12 @@ from datetime import date, datetime
 
 from sqlalchemy import select, text
 
+from gtm.modules.content import site_fix
 from gtm.modules.content_sequences import backlog, runner
 from gtm.modules.content_sequences.models import ContentRunRecord
 from gtm.modules.marketing_backlog import seam, theme
 from gtm.modules.marketing_backlog.models import BacklogEventRecord
-from gtm.modules.marketing_plan.models import MotionRecord
+from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.tasks.repo import tasks
 from gtm.platform.types import utc_now_naive
 from tests.gtm.test_gtm_content_sequence_agent import _on, _setup, _the_run
@@ -122,3 +123,51 @@ async def test_with_the_backlog_module_missing_or_failing_the_seam_answers_none_
     monkeypatch.setattr(seam, "next_item", boom)
     assert await backlog.next_item(db_session, channel) is None
     assert (await db_session.execute(text("SELECT 1"))).scalar() == 1  # the session is still usable after the failure
+
+
+async def _switch(db_session, on: bool):
+    from gtm.modules.sourcing.settings import load as load_settings
+
+    settings = await load_settings(db_session)
+    settings.event_sweeps = {**(settings.event_sweeps or {}), seam.FOLLOW_KEY: {"on": on}}
+    await db_session.commit()
+
+
+async def test_with_the_switch_off_no_running_low_task_opens(api, db_session):
+    owner, _ = await marketer(db_session)
+    await _plan_channel(db_session, owner, target_count=1, target_per="once")
+    await db_session.commit()
+    assert await backlog.accepted_count(db_session, await db_session.scalar(select(ChannelRecord))) is None  # default OFF
+    assert await backlog.check_low(db_session, datetime(2026, 11, 17, 9, 0)) == 0
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT count(*) FROM tasks WHERE source = 'content_backlog_low'"))).scalar() == 0
+
+
+async def test_the_running_low_task_follows_the_real_accepted_count(api, db_session):
+    await _switch(db_session, True)
+    owner, _ = await marketer(db_session)
+    channel = await _plan_channel(db_session, owner, target_count=1, target_per="once")  # a once target needs one idea waiting
+    await db_session.commit()
+    stamp = datetime(2026, 11, 17, 9, 0)
+    assert await backlog.check_low(db_session, stamp) == 1 and await backlog.check_low(db_session, stamp) == 0  # none accepted: one task, not one per pass
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT status FROM tasks WHERE source = 'content_backlog_low'"))).scalar() == "open"
+    await _accept(db_session, await agent_item(db_session, channel, title="Enough now"))
+    await db_session.commit()
+    await backlog.check_low(db_session, stamp)
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT status FROM tasks WHERE source = 'content_backlog_low'"))).scalar() == "completed"
+
+
+async def test_the_daily_runner_still_closes_website_fixes_through_site_fix_sweep_closed(api, db_session, monkeypatch):
+    _, _, _, _, admin = await _setup(api, db_session, STEPS)
+    await _on(api, admin, agent_on=False)  # the daily runner is switched on
+    calls: list[int] = []
+
+    async def recorder(session):
+        calls.append(1)
+        return 0
+
+    monkeypatch.setattr(site_fix, "sweep_closed", recorder)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    assert calls == [1]  # A4-3: the runner must keep calling it (a branch once dropped the call and no test noticed)

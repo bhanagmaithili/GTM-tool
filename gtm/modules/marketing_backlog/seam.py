@@ -18,7 +18,15 @@ from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.marketing_backlog import service, theme
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
+from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.types import utc_now_naive
+
+
+FOLLOW_KEY = "backlog_low_follows_count"  # in the Marketing settings blob (no migration): {"on": bool}. HELD: OFF unless someone sets it, so the 'Backlog running low' task opens only as before the seam.
+
+
+async def follows_count(session: AsyncSession) -> bool:
+    return bool(((await load_settings(session)).event_sweeps or {}).get(FOLLOW_KEY, {}).get("on"))
 
 
 @dataclass(frozen=True)
@@ -54,3 +62,8 @@ async def mark_used(session: AsyncSession, item, run: Run) -> None:
     seq = await session.get(Sequence, run.sequence_id)
     row.status, row.sequence_id, row.run_id, row.piece_id, row.updated_at = "scheduled", run.sequence_id, run.id, run.piece_id, now
     service.log(session, row, None, "scheduled", f"Taken as the theme of {seq.name if seq else 'a sequence'} ({run.period_start.isoformat()}).", now)
+
+
+async def accepted_count_if_on(session: AsyncSession, channel) -> int | None:
+    """What 'Backlog running low' reads: the real count only while the held switch is ON; otherwise None (unknown: no task opens)."""
+    return await accepted_count(session, channel) if await follows_count(session) else None

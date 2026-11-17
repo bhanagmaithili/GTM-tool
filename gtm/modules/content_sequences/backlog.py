@@ -61,7 +61,7 @@ async def next_item(session: AsyncSession, channel: ChannelRecord | None) -> Bac
 
 
 async def accepted_count(session: AsyncSession, channel: ChannelRecord) -> int | None:
-    return None  # held: the 'running low' task does not follow the real accepted count until the switch in marketing_backlog.seam is turned on
+    return await _ask("accepted_count_if_on", session, channel)  # None while the held switch is OFF (marketing_backlog.seam): no 'running low' task follows the real count
 
 
 async def mark_used(session: AsyncSession, item: BacklogItem, run: Run) -> None:
