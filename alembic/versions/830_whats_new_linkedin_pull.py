@@ -1,7 +1,7 @@
 """What's new: pull LinkedIn lead form leads (17 Nov 2026).
 
-Revision ID: 819
-Revises: 818
+Revision ID: 830
+Revises: 829
 Create Date: 2026-11-16
 
 No data change: a What's new row only. Placeholder number: Build re-parents it onto its train. Idempotent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "819"
-down_revision = "818"
+revision = "830"
+down_revision = "829"
 branch_labels = None
 depends_on = None
 
