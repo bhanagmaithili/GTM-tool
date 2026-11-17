@@ -85,6 +85,7 @@ async def test_a_theme_the_person_changed_sends_the_idea_back_to_accepted_instea
     piece.status, piece.posted_at = "posted", NOW
     await db_session.commit()
     assert await theme.sync(db_session, NOW + timedelta(days=1)) == 0
+    await db_session.commit()  # sync() leaves the commit to its caller
     await db_session.refresh(idea)
     assert (idea.status, idea.run_id, idea.piece_id, idea.sequence_id) == ("accepted", None, None, None)  # still in the queue for the next run
     assert [e.kind for e in (await db_session.scalars(select(BacklogEventRecord).where(BacklogEventRecord.item_id == idea.id).order_by(BacklogEventRecord.created_at))).all()][-1] == "released"
