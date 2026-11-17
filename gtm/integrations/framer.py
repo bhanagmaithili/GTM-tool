@@ -23,7 +23,7 @@ from gtm.integrations.brevo import ToolError
 BRIDGE = Path(__file__).resolve().parents[2] / "tools" / "framer" / "bridge.mjs"
 NOT_INSTALLED = "The Framer connection isn't installed on this build yet (it needs the Node helper). Nothing was contacted."
 KEY_REFUSED = "Framer refused the key saved in Settings, Integrations."
-_TIMEOUT = 60
+_TIMEOUT = 35  # longer than the helper's own stage limits (connect 25 s), so the card gets the helper's sentence; still inside the browser's limit
 OPS = ("collections", "find_item", "upsert_draft")  # the only things the helper is ever asked
 # The fields the "Pillar pages" collection has, by their exact Framer names (case-sensitive). A field the collection does not have is never written.
 REQUIRED_FIELDS = ("Title", "Slug", "Body", "Meta title", "Meta description", "CRM ID", "Author", "Published date")
@@ -46,14 +46,24 @@ async def _run_node(request: dict[str, Any], env: dict[str, str]) -> dict[str, A
         node, str(BRIDGE), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
         env={"PATH": os.environ.get("PATH", ""), **env},
     )  # fmt: skip
+    async def _first_line() -> bytes:
+        assert child.stdin is not None and child.stdout is not None
+        child.stdin.write(json.dumps(request).encode())
+        await child.stdin.drain()
+        child.stdin.close()
+        return await child.stdout.readline()  # the helper's one answer line; we do not wait for it to exit
+
     try:
-        out, _ = await asyncio.wait_for(child.communicate(json.dumps(request).encode()), timeout=_TIMEOUT)
+        out = await asyncio.wait_for(_first_line(), timeout=_TIMEOUT)
     except TimeoutError:
         child.kill()  # our own child, by its handle
         await child.wait()
-        raise ToolError("Framer didn't answer in time.") from None
+        raise ToolError("Framer connected but did not answer: try again.") from None
+    finally:
+        if child.returncode is None:
+            child.kill()  # our own child, by its handle; not waited for: the answer is already in hand
     try:
-        answer = json.loads(out.decode().strip().splitlines()[-1])
+        answer = json.loads(out.decode().strip().splitlines()[0])
     except (ValueError, IndexError):
         raise ToolError("Framer gave an answer the CRM couldn't read.") from None
     return answer if isinstance(answer, dict) else {"ok": False, "error": "unreadable"}
@@ -78,6 +88,8 @@ class Framer:
         if answer.get("access"):
             raise ToolError(KEY_REFUSED, access=True)
         words = str(answer.get("error") or "").replace(self._key, "[key]") if self._key else str(answer.get("error") or "")
+        if answer.get("stalled"):
+            raise ToolError(str(answer.get("error") or "Framer did not answer in time.")[:300])  # the helper names the stage that stalled
         raise ToolError(f"Framer couldn't {doing}" + (f": {words[:200]}" if words.strip() else "."))
 
     async def collections(self) -> list[dict[str, Any]]:

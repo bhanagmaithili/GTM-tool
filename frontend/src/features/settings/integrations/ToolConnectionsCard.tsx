@@ -70,9 +70,13 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
           <Button size="sm" variant="secondary" disabled={!tool.ready || test.isPending} onClick={() => test.mutate({ tool: tool.tool }, { onSuccess: setTested, onError: (e) => toast.error(problem(e, "Couldn't test.")) })}>
             Test connection
           </Button>
-          <Button size="sm" variant="secondary" disabled={!tool.ready || dryRun.isPending} onClick={() => dryRun.mutate({ tool: tool.tool }, { onSuccess: setDry, onError: (e) => toast.error(problem(e, "Couldn't run the dry run.")) })}>
+          {tool.tool === "framer" ? (
+            <span className="text-xs text-fg-muted">Framer reads no numbers: nothing to dry-run.</span>
+          ) : (
+            <Button size="sm" variant="secondary" disabled={!tool.ready || dryRun.isPending} onClick={() => dryRun.mutate({ tool: tool.tool }, { onSuccess: setDry, onError: (e) => toast.error(problem(e, "Couldn't run the dry run.")) })}>
             Dry run
           </Button>
+          )}
           {tool.enabled ? (
             <Button size="sm" variant="secondary" disabled={refreshNow.isPending} onClick={() => refreshNow.mutate({ tool: tool.tool }, { onSuccess: () => { toast.success("Refreshed"); void refresh(); }, onError: (e) => toast.error(problem(e, "Couldn't refresh.")) })}>
               {refreshNow.isPending ? "Refreshing…" : "Refresh"}
@@ -88,7 +92,11 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
           </Button>
         </span>
         <p className="text-xs text-fg-muted">Test connection and Dry run only read from the tool and keep nothing. Keys are kept sealed and are never shown again. It reads {tool.cadence === "daily" ? "once a day" : "every Tuesday"}.</p>
-        {tested ? <p role="status" className="text-sm">{tested.ok ? tested.message : `Not working: ${tested.message}`}</p> : null}
+        {tested ? (
+          tested.ok ? <p role="status" className="text-sm">{tested.message}</p>
+          : /^Framer('s project did not| was connected)/.test(tested.message) ? <p role="status" className="text-sm text-amber-600">Framer's project didn't open: {tested.message}</p>
+          : <p role="status" className="text-sm">Not working: {tested.message}</p>
+        ) : null}
         {dry ? (
           <p role="status" className="text-sm">
             Dry run for {formatDay(dry.period)}: nothing was kept. It would write {formatNumber(dry.written)} numbers ({formatNumber(dry.skipped_manual)} left alone because someone entered them).

@@ -2,7 +2,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { run, OPS } from "./bridge.mjs"
+import { run, OPS, within, NOT_READY } from "./bridge.mjs"
 
 const FIELDS = [
   ["f-title", "Title", "string"], ["f-crm", "CRM ID", "string"], ["f-body", "Body", "formattedText"], ["f-date", "Published date", "date"],
@@ -90,3 +90,10 @@ test("this file never calls publish or deploy", () => {
   assert.doesNotMatch(code, /\.(publish|deploy)\s*\(/)
   assert.doesNotMatch(code, /createManagedCollection|removeItems|\.remove\s*\(/)
 })
+
+test("a stalled step is named in the error and does not hang", async () => {
+  const never = new Promise(() => {})
+  await assert.rejects(() => within("listing collections", never, 50), /Framer was connected, but listing collections took longer than 0 s/)
+})
+
+test("the not-ready sentence tells a person what to do", () => assert.match(NOT_READY, /Open the project once in Framer and try again/))
