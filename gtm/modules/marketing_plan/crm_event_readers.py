@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import Boolean, String, column, func, select, table
+from sqlalchemy import Boolean, String, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +17,7 @@ from gtm.modules.marketing_plan.models import TileRecord
 from gtm.platform.types import utc_now_naive
 
 Result = tuple[Decimal, str, datetime] | None
+_companies = table("companies", column("id", UUID), column("name"), column("deleted_at"))
 _SEEN = ("sales", "marketing")
 MEETING_DAYS = 30  # no meeting is linked to an event, so the meetings on the event's accounts from its start to this many days later are counted, and the tile says so
 CLOSED = ("done", "covered_by_package", "not_needed")  # the Events module's closed checklist statuses
@@ -25,6 +26,11 @@ _items = table("event_checklist_items", column("event_id", UUID), column("status
 _accounts = table("event_accounts", column("event_id", UUID), column("account_id", UUID), column("attending", Boolean), column("workspace", String))
 _spend = table("event_spend_lines", column("event_id", UUID), column("amount"), column("currency", String), column("workspace", String))
 _meetings = table("meetings", column("company_id", UUID), column("scheduled_at"), column("status", String), column("is_internal", Boolean), column("workspace", String))
+
+
+def _real_accounts():
+    """Accounts that are live and not ZZ TEST records, as every other reader counts them."""
+    return select(_companies.c.id).where(_companies.c.deleted_at.is_(None), ~func.lower(_companies.c.name).like("zz test%"))
 
 
 async def event_of(session: AsyncSession, event_id: uuid.UUID):
@@ -40,7 +46,8 @@ async def event_checklist(session: AsyncSession, tile: TileRecord, event) -> Res
 
 
 async def event_accounts(session: AsyncSession, tile: TileRecord, event) -> Result:
-    n = await session.scalar(select(func.count()).select_from(_accounts).where(_accounts.c.event_id == event.id, _accounts.c.workspace.in_(_SEEN), _accounts.c.attending.is_(True))) or 0
+    n = await session.scalar(select(func.count()).select_from(_accounts).where(_accounts.c.event_id == event.id, _accounts.c.workspace.in_(_SEEN), _accounts.c.attending.is_(True),
+                                                                                    or_(_accounts.c.account_id.is_(None), _accounts.c.account_id.in_(_real_accounts())))) or 0  # a name not matched to an account yet still counts
     return Decimal(n), f"CRM: accounts on the {event.name} list", utc_now_naive()
 
 
@@ -48,7 +55,7 @@ async def event_meetings(session: AsyncSession, tile: TileRecord, event) -> Resu
     if event.date_start is None:
         return None
     start = datetime(event.date_start.year, event.date_start.month, event.date_start.day)
-    on_list = select(_accounts.c.account_id).where(_accounts.c.event_id == event.id, _accounts.c.workspace.in_(_SEEN), _accounts.c.attending.is_(True), _accounts.c.account_id.is_not(None))
+    on_list = select(_accounts.c.account_id).where(_accounts.c.event_id == event.id, _accounts.c.workspace.in_(_SEEN), _accounts.c.attending.is_(True), _accounts.c.account_id.in_(_real_accounts()))
     n = await session.scalar(select(func.count()).select_from(_meetings).where(
         _meetings.c.company_id.in_(on_list), _meetings.c.is_internal.is_(False), _meetings.c.status.in_(("scheduled", "completed")), _meetings.c.workspace.in_(_SEEN),
         _meetings.c.scheduled_at >= start, _meetings.c.scheduled_at < start + timedelta(days=MEETING_DAYS))) or 0

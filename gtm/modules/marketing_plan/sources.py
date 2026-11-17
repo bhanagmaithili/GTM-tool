@@ -21,7 +21,7 @@ HELP = ("Map a source as field=value, with the field one of: " + ", ".join(KEY_F
         "(utm_source=linkedin|reddit;utm_medium=paid|social). A value ending in * matches by its start (channel=events:*).")
 
 
-def parse_key(key: str | None) -> Rule | None:
+def parse_key(key: str | None, strict: bool = True) -> Rule | None:
     """'utm_source=linkedin|reddit;utm_medium=paid' is [(utm_source, (linkedin, reddit)), (utm_medium, (paid,))]: | is any of, ; is all of. Blank is no mapping.
     UTM source, medium and campaign are matched in lower case, as they are stored; a field with a fixed list of values (lead_type) takes only those."""
     key = (key or "").strip()
@@ -34,12 +34,22 @@ def parse_key(key: str | None) -> Rule | None:
         values = tuple(dict.fromkeys(v.strip().lower() if field in LOWER else v.strip() for v in value.split("|") if v.strip()))
         if not sep or not values or field not in KEY_FIELDS:
             raise Unprocessable(HELP)
-        if any(field == f for f, _ in rule):
+        if strict and any(field == f for f, _ in rule):
             raise Unprocessable(f"{field} appears twice: put its values together with |.")
-        if field in FIXED_VALUES and (bad := [v for v in values if v not in FIXED_VALUES[field]]):
+        if strict and field == "landing_page_url" and any(not v.startswith("/") for v in values):
+            raise Unprocessable("Give the page path, starting with / (for example /case-study/*): the address is matched by its path, not its host.")
+        if strict and field in FIXED_VALUES and (bad := [v for v in values if v not in FIXED_VALUES[field]]):
             raise Unprocessable(f"{bad[0]} is not a {field}. Pick one of: {', '.join(FIXED_VALUES[field])}.")
         rule.append((field, values))
     return rule
+
+
+def read_key(key: str | None) -> Rule | None:
+    """A stored rule as the read paths use it: lenient about rules saved before the stricter checks (they simply match nothing), and a rule that cannot be read at all is no mapping, never an error."""
+    try:
+        return parse_key(key, strict=False)
+    except Unprocessable:
+        return None
 
 
 def format_rule(rule: Rule) -> str:

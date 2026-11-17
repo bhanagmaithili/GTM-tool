@@ -4,6 +4,7 @@ Applied in memory only: the rows are detached first, so a computed value is neve
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -16,6 +17,7 @@ from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.marketing_plan.models import TileRecord
 from gtm.platform.types import utc_now_naive
 
+log = logging.getLogger(__name__)
 COMPUTED = frozenset({"metric", "asset_metric", "ads_spend", "crm_record"})
 DEFAULT_WINDOW = 30
 
@@ -68,6 +70,10 @@ async def apply(session: AsyncSession, tiles: list[TileRecord]) -> None:
         reader = _READERS.get(tile.source_kind)
         if reader is None:
             continue
-        found = await reader(session, tile)
+        try:
+            found = await reader(session, tile)
+        except Exception:  # a reader that fails shows 'No value yet' and is logged: it never takes the whole page down
+            log.exception("tile reader failed for %s (%s)", tile.label, tile.source_ref)
+            found = None
         session.expunge(tile)
         tile.value, tile.value_source, tile.value_as_of = found if found else (None, None, None)
