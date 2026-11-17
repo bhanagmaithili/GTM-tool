@@ -1,0 +1,31 @@
+{
+  "id": "admin-recotap-tier",
+  "title": "Send the ABM tier to Recotap",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 6"
+  ],
+  "release": "v5.70-rtptier",
+  "version": "v5.70-rtptier",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "Where the Recotap tier switch is and what it does.",
+  "learned": [
+    "Where the switch is",
+    "Why it ships Off"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "Settings, Integrations, the Recotap: send the ABM tier card (marketing admins only). It is Off. Turning it On adds each account's ABM tier to the daily send of accounts the CRM already makes to Recotap. Check what would be sent with the dry run first; the first live use is Rakesh's decision. Off means nothing changes.",
+      "action": "next"
+    }
+  ]
+}

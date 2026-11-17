@@ -219,7 +219,7 @@ async def test_off_does_nothing_and_a_failure_leaves_one_task(api, db_session, m
     assert (await service.scheduled(db_session, lambda key: fake, date(2026, 11, 17)))[
         "status"
     ] == "off" and fake.calls == 0
-    assert (await db_session.scalar(select(GoogleSyncRun.status))) == "skipped"
+    assert await db_session.scalar(select(func.count()).select_from(GoogleSyncRun)) == 0  # off records nothing at all
     monkeypatch.setattr(service, "stored_key", _key)
     (await service.settings_row(db_session)).enabled = True
     await db_session.commit()
@@ -465,6 +465,161 @@ async def test_the_scheduled_run_fills_gaps_of_the_last_four_weeks_once(api, db_
     )  # a Tuesday: last full week starts 9 Nov
     assert out["status"] == "ok" and len(out["weeks"]) == 5 and out["weeks"][-1].startswith("2026-11-09")
     calls = fake.calls
-    assert (await service.scheduled(db_session, lambda key: fake, date(2026, 11, 17)))[
-        "weeks"
-    ] == [] and fake.calls == calls  # nothing left to do
+    again = await service.scheduled(db_session, lambda key: fake, date(2026, 11, 17))
+    assert (
+        len(again["weeks"]) == 2 and again["weeks"][-1].startswith("2026-11-09") and fake.calls > calls
+    )  # only the last two weeks are read again
+
+
+# ---- review fixes: indexing host filter, one failing URL, re-read, one task, slugs ------------------------------------------------------------------------
+
+
+async def _asset_at(api, db_session, url, title):
+    mkt = token_for(await make_user(db_session, role="marketing"), "marketing")
+    made = await api.post(ASSETS, json={"title": title, "kind": "post", "url": url}, headers=bearer(mkt))
+    assert made.status_code == 201
+    return made.json()["id"]
+
+
+class Inspector(Fake):
+    def __init__(self, bad=(), access_all=False):
+        super().__init__()
+        self.urls, self.bad, self.access_all = [], set(bad), access_all
+
+    async def inspect_url(self, site, url):
+        self.urls.append(url)
+        if self.access_all:
+            raise GoogleReportError("refused", status=403, access=True)
+        if url in self.bad:
+            raise GoogleReportError("not in this property", status=403, access=True)
+        return {"verdict": "PASS"}
+
+
+async def test_indexing_only_inspects_the_sites_own_pages_and_one_refused_url_loses_nothing(api, db_session):
+    import uuid
+
+    good = await _asset_at(api, db_session, "https://beacon.li/a", "A")
+    other = await _asset_at(api, db_session, "https://beacon.li/b", "B")
+    await _asset_at(api, db_session, "https://www.linkedin.com/posts/beacon-1", "Post")
+    await _asset_at(api, db_session, "https://youtu.be/xyz", "Video")
+    client = Inspector(bad={"https://beacon.li/b"})
+    out = await check_indexing(db_session, client, "sc-domain:beacon.li", WEEK, dry_run=False)
+    assert sorted(client.urls) == [
+        "https://beacon.li/a",
+        "https://beacon.li/b",
+    ]  # LinkedIn and YouTube are never sent to Google
+    assert out["off_site"] == 2 and out["checked"] == 1 and out["skipped_errors"] == 1
+    rows = {
+        (r.asset_id, r.metric): float(r.value)
+        for r in (await db_session.scalars(select(AssetMetric).where(AssetMetric.source == "search_console"))).all()
+    }
+    assert (
+        rows[(uuid.UUID(good), "indexed")] == 1 and rows[(uuid.UUID(other), "index_check_error")] == 1
+    )  # the refused URL is recorded as checked
+    await _asset_at(
+        api, db_session, "https://beacon.li/c", "C"
+    )  # never checked: goes before the ones checked last week
+    second = Inspector()
+    await check_indexing(db_session, second, "sc-domain:beacon.li", date(2026, 11, 16), dry_run=False)
+    assert second.urls[0] == "https://beacon.li/c"
+
+
+async def test_indexing_still_raises_when_the_very_first_call_is_refused(api, db_session):
+    await _asset_at(api, db_session, "https://beacon.li/a", "A")
+    with pytest.raises(GoogleReportError):
+        await check_indexing(db_session, Inspector(access_all=True), "sc-domain:beacon.li", WEEK, dry_run=False)
+
+
+async def test_a_weekly_re_read_replaces_the_first_short_read_and_one_failure_task_is_updated(
+    api, db_session, monkeypatch
+):
+    await _asset(api, db_session)
+    monkeypatch.setattr(service, "stored_key", _key)
+    (await service.settings_row(db_session)).enabled = True
+    await db_session.commit()
+    await make_user(db_session, role="admin")
+    today = date(2026, 11, 17)
+    await service.scheduled(db_session, lambda key: Fake(any_week=True), today)
+    sunday = service._as_of(date(2026, 11, 9))
+
+    class Settled(Fake):
+        async def ga4_report(self, property_id, start, end, *, dimensions, metrics, dimension_filter=None):
+            rows = await super().ga4_report(
+                property_id, start, end, dimensions=dimensions, metrics=metrics, dimension_filter=dimension_filter
+            )
+            return [{**r, "sessions": 900.0} for r in rows] if dimensions == [] else rows
+
+    await service.scheduled(db_session, lambda key: Settled(any_week=True), today)
+    rows = (
+        await db_session.scalars(
+            select(MetricValueRecord).where(
+                MetricValueRecord.metric_key == "ga4_sessions", MetricValueRecord.as_of == sunday
+            )
+        )
+    ).all()
+    assert (
+        len(rows) == 1 and float(rows[0].value) == 900
+    )  # the last finished week was read again and replaced, not added
+    older = (
+        await db_session.scalars(
+            select(MetricValueRecord).where(
+                MetricValueRecord.metric_key == "ga4_sessions",
+                MetricValueRecord.as_of == service._as_of(date(2026, 10, 12)),
+            )
+        )
+    ).all()
+    assert len(older) == 1 and float(older[0].value) == 700  # a week older than the last two is not read again
+    await db_session.execute(GoogleSyncRun.__table__.delete())
+    await db_session.commit()
+    await service.scheduled(db_session, lambda key: Fake(fail="first problem"), today)
+    await service.scheduled(db_session, lambda key: Fake(fail="second problem"), date(2026, 11, 24))
+    open_tasks = (
+        await db_session.execute(
+            select(tasks.c.description).where(tasks.c.source == "google_sync", tasks.c.status == "open")
+        )
+    ).all()
+    assert len(open_tasks) == 1 and open_tasks[0].description == "second problem"  # one task, the latest message
+
+
+async def test_two_campaigns_that_share_their_first_fifty_characters_keep_their_own_keys():
+    from gtm.modules.google_sync.sync import _ga4_extras
+
+    long = "Q4 ABM launch for enterprise implementation teams in finance"
+    a, b = f"{long} (LinkedIn)", f"{long} (Reddit)"
+    assert a[:50] == b[:50]
+
+    class Client:
+        async def ga4_report(self, prop, start, end, *, dimensions, metrics, dimension_filter=None):
+            if dimensions == ["sessionCampaignName"]:
+                return [
+                    {"sessionCampaignName": a, "sessions": 9.0, "keyEvents": 1.0},
+                    {"sessionCampaignName": b, "sessions": 5.0, "keyEvents": 2.0},
+                ]
+            return []
+
+    out = await _ga4_extras(Client(), "1", WEEK, WEEK, None)
+    key_events = {k: v for k, v in out.items() if k.endswith("_key_events")}
+    assert sorted(key_events.values()) == [1.0, 2.0] and len(key_events) == 2  # neither overwrote the other
+
+
+# ---- the Google card lives on Settings > Integrations: no Marketing workspace header there (train 337 lesson) --------------------------------------------
+
+
+async def test_the_google_card_routes_work_from_settings_without_the_marketing_header(api, db_session, monkeypatch):
+    ceo = token_for(await make_user(db_session, role="ceo"), "ceo")
+    admin = token_for(await make_user(db_session, role="admin"), "admin")  # an admin without the marketing_admin grant
+    rep = token_for(await make_user(db_session, role="ae"), "ae")
+    plain = bearer(ceo)  # what the Settings page sends: no X-Workspace
+    for headers in (bearer(rep), bearer(admin)):
+        assert (await api.get(BASE, headers=headers)).status_code == 403
+        assert (await api.put(f"{BASE}/key", json={"key": KEY_TEXT}, headers=headers)).status_code == 403
+    assert (await api.get(BASE, headers=plain)).json()["enabled"] is False
+    sealed = SimpleNamespace(token_encryption_key=Fernet.generate_key().decode())
+    monkeypatch.setattr(service, "get_settings", lambda: sealed)
+    monkeypatch.setattr("gtm.platform.secrets.get_settings", lambda: sealed)
+    saved = await api.put(f"{BASE}/key", json={"key": KEY_TEXT}, headers=plain)
+    assert saved.status_code == 200 and saved.json()["has_key"] is True and "SECRETSECRET" not in saved.text
+    assert (await api.put(f"{BASE}/switch", json={"enabled": True}, headers=plain)).json()["enabled"] is True
+    assert (await api.put(f"{BASE}/switch", json={"enabled": False}, headers={**plain, "X-Workspace": "sales"})).json()[
+        "enabled"
+    ] is False

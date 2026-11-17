@@ -25,6 +25,8 @@ import type {
 
 import type {
   HTTPValidationError,
+  RecotapFeedStatus,
+  RecotapTierStatus,
   ToolConnectionList,
   ToolConnectionView,
   ToolDryRunResult,
@@ -142,6 +144,352 @@ export function useListToolConnections<TData = Awaited<ReturnType<typeof listToo
 
 
 /**
+ * Whether Recotap's daily numbers and signals are written, and how many Recotap accounts the pull holds.
+ * @summary Recotap Feed Status
+ */
+export const getRecotapFeedStatusUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/tools/recotap-feed`
+}
+
+export const recotapFeedStatus = async ( options?: RequestInit): Promise<RecotapFeedStatus> => {
+  
+  return apiFetch<RecotapFeedStatus>(getRecotapFeedStatusUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getRecotapFeedStatusQueryKey = () => {
+    return [
+    `/api/v2/marketing/tools/recotap-feed`
+    ] as const;
+    }
+
+    
+export const getRecotapFeedStatusQueryOptions = <TData = Awaited<ReturnType<typeof recotapFeedStatus>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof recotapFeedStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getRecotapFeedStatusQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof recotapFeedStatus>>> = ({ signal }) => recotapFeedStatus({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof recotapFeedStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type RecotapFeedStatusQueryResult = NonNullable<Awaited<ReturnType<typeof recotapFeedStatus>>>
+export type RecotapFeedStatusQueryError = unknown
+
+
+export function useRecotapFeedStatus<TData = Awaited<ReturnType<typeof recotapFeedStatus>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof recotapFeedStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof recotapFeedStatus>>,
+          TError,
+          Awaited<ReturnType<typeof recotapFeedStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useRecotapFeedStatus<TData = Awaited<ReturnType<typeof recotapFeedStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof recotapFeedStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof recotapFeedStatus>>,
+          TError,
+          Awaited<ReturnType<typeof recotapFeedStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useRecotapFeedStatus<TData = Awaited<ReturnType<typeof recotapFeedStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof recotapFeedStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Recotap Feed Status
+ */
+
+export function useRecotapFeedStatus<TData = Awaited<ReturnType<typeof recotapFeedStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof recotapFeedStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getRecotapFeedStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Turn writing Recotap's numbers and signals on or off. Off by default; nothing is sent to Recotap either way.
+ * @summary Switch Recotap Feed
+ */
+export const getSwitchRecotapFeedUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/tools/recotap-feed/switch`
+}
+
+export const switchRecotapFeed = async (toolSwitchBody: ToolSwitchBody, options?: RequestInit): Promise<RecotapFeedStatus> => {
+  
+  return apiFetch<RecotapFeedStatus>(getSwitchRecotapFeedUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      toolSwitchBody,)
+  }
+);}
+
+
+
+
+export const getSwitchRecotapFeedMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchRecotapFeed>>, TError,{data: ToolSwitchBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof switchRecotapFeed>>, TError,{data: ToolSwitchBody}, TContext> => {
+
+const mutationKey = ['switchRecotapFeed'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof switchRecotapFeed>>, {data: ToolSwitchBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  switchRecotapFeed(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SwitchRecotapFeedMutationResult = NonNullable<Awaited<ReturnType<typeof switchRecotapFeed>>>
+    export type SwitchRecotapFeedMutationBody = ToolSwitchBody
+    export type SwitchRecotapFeedMutationError = HTTPValidationError
+
+    /**
+ * @summary Switch Recotap Feed
+ */
+export const useSwitchRecotapFeed = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchRecotapFeed>>, TError,{data: ToolSwitchBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof switchRecotapFeed>>,
+        TError,
+        {data: ToolSwitchBody},
+        TContext
+      > => {
+
+      const mutationOptions = getSwitchRecotapFeedMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Whether the ABM tier goes to Recotap with the daily account push, and how many accounts have a tier.
+ * @summary Recotap Tier Status
+ */
+export const getRecotapTierStatusUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/tools/recotap-tier`
+}
+
+export const recotapTierStatus = async ( options?: RequestInit): Promise<RecotapTierStatus> => {
+  
+  return apiFetch<RecotapTierStatus>(getRecotapTierStatusUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getRecotapTierStatusQueryKey = () => {
+    return [
+    `/api/v2/marketing/tools/recotap-tier`
+    ] as const;
+    }
+
+    
+export const getRecotapTierStatusQueryOptions = <TData = Awaited<ReturnType<typeof recotapTierStatus>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof recotapTierStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getRecotapTierStatusQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof recotapTierStatus>>> = ({ signal }) => recotapTierStatus({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof recotapTierStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type RecotapTierStatusQueryResult = NonNullable<Awaited<ReturnType<typeof recotapTierStatus>>>
+export type RecotapTierStatusQueryError = unknown
+
+
+export function useRecotapTierStatus<TData = Awaited<ReturnType<typeof recotapTierStatus>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof recotapTierStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof recotapTierStatus>>,
+          TError,
+          Awaited<ReturnType<typeof recotapTierStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useRecotapTierStatus<TData = Awaited<ReturnType<typeof recotapTierStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof recotapTierStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof recotapTierStatus>>,
+          TError,
+          Awaited<ReturnType<typeof recotapTierStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useRecotapTierStatus<TData = Awaited<ReturnType<typeof recotapTierStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof recotapTierStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Recotap Tier Status
+ */
+
+export function useRecotapTierStatus<TData = Awaited<ReturnType<typeof recotapTierStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof recotapTierStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getRecotapTierStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Turn sending the ABM tier on or off. Off by default; the first live use is Rakesh's call (dry run, one account, then all).
+ * @summary Switch Recotap Tier
+ */
+export const getSwitchRecotapTierUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/tools/recotap-tier/switch`
+}
+
+export const switchRecotapTier = async (toolSwitchBody: ToolSwitchBody, options?: RequestInit): Promise<RecotapTierStatus> => {
+  
+  return apiFetch<RecotapTierStatus>(getSwitchRecotapTierUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      toolSwitchBody,)
+  }
+);}
+
+
+
+
+export const getSwitchRecotapTierMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchRecotapTier>>, TError,{data: ToolSwitchBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof switchRecotapTier>>, TError,{data: ToolSwitchBody}, TContext> => {
+
+const mutationKey = ['switchRecotapTier'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof switchRecotapTier>>, {data: ToolSwitchBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  switchRecotapTier(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SwitchRecotapTierMutationResult = NonNullable<Awaited<ReturnType<typeof switchRecotapTier>>>
+    export type SwitchRecotapTierMutationBody = ToolSwitchBody
+    export type SwitchRecotapTierMutationError = HTTPValidationError
+
+    /**
+ * @summary Switch Recotap Tier
+ */
+export const useSwitchRecotapTier = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchRecotapTier>>, TError,{data: ToolSwitchBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof switchRecotapTier>>,
+        TError,
+        {data: ToolSwitchBody},
+        TContext
+      > => {
+
+      const mutationOptions = getSwitchRecotapTierMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Read the latest period from the tool and show what would be written. Keeps nothing.
  * @summary Dry Run Tool
  */

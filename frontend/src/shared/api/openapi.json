@@ -71474,6 +71474,26 @@
         "title": "Recording",
         "type": "object"
       },
+      "RecotapFeedStatus": {
+        "properties": {
+          "accounts_pulled": {
+            "description": "Recotap accounts the daily pull holds now (what the numbers would be read from).",
+            "title": "Accounts Pulled",
+            "type": "integer"
+          },
+          "enabled": {
+            "description": "Write Recotap's daily numbers into the metric store and its signals onto accounts (after the classic daily pull). Off by default: nothing is written.",
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "accounts_pulled"
+        ],
+        "title": "RecotapFeedStatus",
+        "type": "object"
+      },
       "RecotapIntent": {
         "description": "Recotap's read of the account, merged across its domains.",
         "properties": {
@@ -71644,6 +71664,26 @@
           "sample"
         ],
         "title": "RecotapIntent",
+        "type": "object"
+      },
+      "RecotapTierStatus": {
+        "properties": {
+          "accounts_with_tier": {
+            "description": "Accounts that have an ABM tier now (the ones that would carry it).",
+            "title": "Accounts With Tier",
+            "type": "integer"
+          },
+          "enabled": {
+            "description": "Send the ABM tier to Recotap with the daily account push. Off by default; off means the push is exactly what it was.",
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "accounts_with_tier"
+        ],
+        "title": "RecotapTierStatus",
         "type": "object"
       },
       "RecotapUploadResult": {
@@ -125911,6 +125951,134 @@
           }
         },
         "summary": "List Tool Connections",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools/recotap-feed": {
+      "get": {
+        "description": "Whether Recotap's daily numbers and signals are written, and how many Recotap accounts the pull holds.",
+        "operationId": "recotap_feed_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecotapFeedStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recotap Feed Status",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools/recotap-feed/switch": {
+      "put": {
+        "description": "Turn writing Recotap's numbers and signals on or off. Off by default; nothing is sent to Recotap either way.",
+        "operationId": "switch_recotap_feed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolSwitchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecotapFeedStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Recotap Feed",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools/recotap-tier": {
+      "get": {
+        "description": "Whether the ABM tier goes to Recotap with the daily account push, and how many accounts have a tier.",
+        "operationId": "recotap_tier_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecotapTierStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recotap Tier Status",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools/recotap-tier/switch": {
+      "put": {
+        "description": "Turn sending the ABM tier on or off. Off by default; the first live use is Rakesh's call (dry run, one account, then all).",
+        "operationId": "switch_recotap_tier",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolSwitchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecotapTierStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Recotap Tier",
         "tags": [
           "marketing tool connections"
         ]

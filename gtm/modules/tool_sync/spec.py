@@ -36,6 +36,7 @@ class ToolSpec:
     fetch: Callable[
         [Any, date], Awaitable[list[Site]]
     ]  # one period: for daily the day it is true for, for weekly the Monday of a finished week
+    catch_up: bool = True  # False for a tool whose number is 'as of now' (a rolling snapshot): a missed day cannot be read back later, and filling it would be misleading
     csv_fallback: str = ""
     keys: tuple[str, ...] = field(default=())
 

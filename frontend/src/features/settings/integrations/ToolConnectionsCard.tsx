@@ -14,6 +14,9 @@ import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/lib/format";
 import { Button, ErrorState, Field, Input, Skeleton, toast } from "@/shared/ui";
 import { SettingsCard } from "../ui/SettingsCard";
+import { GoogleSyncCard } from "./GoogleSyncCard";
+import { RecotapFeedCard } from "./RecotapFeedCard";
+import { RecotapTierCard } from "./RecotapTierCard";
 
 const problem = (error: unknown, fallback: string) => (isApiError(error) ? error.message : fallback);
 
@@ -104,9 +107,12 @@ export function ToolConnectionsCard() {
   if (list.isError || !list.data) return <ErrorState title="The marketing tool connections could not load" action={<Button size="sm" onClick={() => void list.refetch()}>Try again</Button>} />;
   return (
     <>
+      <GoogleSyncCard />
       {list.data.items.map((t) => (
         <Tool key={t.tool} tool={t} canSave={list.data.can_save_secrets} />
       ))}
+      <RecotapTierCard />
+      <RecotapFeedCard />
     </>
   );
 }

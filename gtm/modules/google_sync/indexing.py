@@ -17,31 +17,41 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.google_reporting import GoogleReportError, ReportingClient
 from gtm.modules.google_sync.sync import GA4_TEXT, SC_SOURCE, SC_TEXT, SYNC_NOTE, _write_pages, _write_site  # noqa: F401
 from gtm.modules.marketing_assets.metrics_models import AssetMetric
+from gtm.modules.google_sync.matcher import page_key
+from gtm.modules.google_sync.models import SITE_HOST
 from gtm.modules.marketing_assets.models import AssetRecord
 
 BATCH = 150
 
 
+ERROR_METRIC = (
+    "index_check_error"  # a URL Google would not inspect: recorded as checked this week so it does not lead every batch
+)
+
+
 async def check_indexing(
     session: AsyncSession, client: ReportingClient, site: str, week: date, *, dry_run: bool
 ) -> dict[str, Any]:
-    """Inspect the assets checked longest ago. Returns counts; a dry run keeps nothing."""
+    """Inspect the site's assets checked longest ago. Only URLs on the site's own host are inspected (LinkedIn posts, videos and other off-site assets are not in this property).
+    A URL that fails is that URL's failure only: it is counted, recorded as checked, and the rest go on. Only when the very first call is refused for access does the check raise,
+    so a real permission problem still shows. Returns counts; a dry run keeps nothing."""
     last = (
         select(AssetMetric.asset_id, func.max(AssetMetric.week_start).label("seen"))
-        .where(AssetMetric.source == SC_SOURCE, AssetMetric.metric == "indexed")
+        .where(AssetMetric.source == SC_SOURCE, AssetMetric.metric.in_(("indexed", ERROR_METRIC)))
         .group_by(AssetMetric.asset_id)
         .subquery()
     )
-    rows = (
+    candidates = (
         await session.execute(
             select(AssetRecord.id, AssetRecord.url)
             .outerjoin(last, last.c.asset_id == AssetRecord.id)
             .where(AssetRecord.url.is_not(None))
             .order_by(last.c.seen.asc().nulls_first(), AssetRecord.id)
-            .limit(BATCH)
         )
     ).all()
-    entries, indexed, checked, stopped = [], 0, 0, None
+    on_site = [(i, u) for i, u in candidates if page_key(u, SITE_HOST) is not None]
+    rows = on_site[:BATCH]
+    entries, indexed, checked, skipped_errors, stopped, first = [], 0, 0, 0, None, True
     for asset_id, url in rows:
         try:
             result = await client.inspect_url(site, url)
@@ -49,27 +59,41 @@ async def check_indexing(
             if error.status == 429:
                 stopped = "Google's daily inspection limit was reached; the rest is checked next week."
                 break
-            if error.access:
-                raise
+            if error.access and first and not entries:
+                raise  # the very first call refused: the account cannot inspect this property at all
+            first = False
+            skipped_errors += 1
+            entries.append(_entry(asset_id, week, ERROR_METRIC, 1))
             continue
+        first = False
         checked += 1
         ok = str(result.get("verdict") or "").upper() == "PASS"
         indexed += ok
-        entries.append(
-            {
-                "asset_id": asset_id,
-                "author_id": None,
-                "week_start": week,
-                "source": SC_SOURCE,
-                "metric": "indexed",
-                "value": Decimal(int(ok)),
-                "note": SYNC_NOTE,
-            }
-        )
+        entries.append(_entry(asset_id, week, "indexed", int(ok)))
     nested = await session.begin_nested()
     written, skipped = await _write_pages(session, entries)
     share = indexed / checked * 100 if checked else None
     if share is not None:
         await _write_site(session, week, [("search_console_indexed_share", share, "percent", SC_TEXT)])
     await (nested.rollback() if dry_run else nested.commit())
-    return {"checked": checked, "indexed": indexed, "written": written, "skipped_manual": skipped, "stopped": stopped}
+    return {
+        "checked": checked,
+        "indexed": indexed,
+        "written": written,
+        "skipped_manual": skipped,
+        "skipped_errors": skipped_errors,
+        "off_site": len(candidates) - len(on_site),
+        "stopped": stopped,
+    }
+
+
+def _entry(asset_id: Any, week: date, metric: str, value: int) -> dict[str, Any]:
+    return {
+        "asset_id": asset_id,
+        "author_id": None,
+        "week_start": week,
+        "source": SC_SOURCE,
+        "metric": metric,
+        "value": Decimal(value),
+        "note": SYNC_NOTE,
+    }

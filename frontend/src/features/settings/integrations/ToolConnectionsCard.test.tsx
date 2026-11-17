@@ -15,8 +15,16 @@ vi.mock("@/shared/api/generated/marketing-tool-connections/marketing-tool-connec
   useSaveToolValues: () => ({ isPending: false, mutate: (v: { data: { values: Record<string, string> } }, o: { onSuccess: () => void }) => { state.calls.push(`save:${JSON.stringify(v.data.values)}`); o.onSuccess(); } }),
   useTestToolConnection: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ ok: true, message: "working: Beacon" }) }),
   useDryRunTool: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ period: "2026-11-16", numbers: {}, written: 8, skipped_manual: 1 }) }),
+  useRecotapTierStatus: () => ({ isPending: false, isError: false, data: { enabled: false, accounts_with_tier: 3 } }),
+  useSwitchRecotapTier: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`tier:${v.data.enabled}`); o.onSuccess(); } }),
+  useRecotapFeedStatus: () => ({ isPending: false, isError: false, data: { enabled: false, accounts_pulled: 120 } }),
+  useSwitchRecotapFeed: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`feed:${v.data.enabled}`); o.onSuccess(); } }),
+  getRecotapFeedStatusQueryKey: () => ["feed"],
+  getRecotapTierStatusQueryKey: () => ["tier"],
   useSwitchTool: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`switch:${v.data.enabled}`); o.onSuccess(); } }),
 }));
+
+vi.mock("./GoogleSyncCard", () => ({ GoogleSyncCard: () => null }));
 
 const show = () => render(<QueryClientProvider client={new QueryClient()}><ToolConnectionsCard /></QueryClientProvider>);
 
@@ -25,7 +33,7 @@ describe("ToolConnectionsCard", () => {
     state.calls = [];
     show();
     expect(screen.getByText(/Brevo \(email\)/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Turn on" })).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Turn on" })[0]).toBeDisabled(); // Brevo is first; the Recotap switches below it are separate cards
     expect(screen.getByRole("button", { name: "Test connection" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Brevo API key (v3)"), { target: { value: "xkeysib-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -41,7 +49,7 @@ describe("ToolConnectionsCard", () => {
     expect(screen.getByText("working: Beacon")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Dry run" }));
     expect(screen.getByText(/nothing was kept. It would write 8 numbers \(1 left alone because someone entered them\)/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Turn on" })[0]);
     expect(state.calls).toEqual(["switch:true"]);
   });
 
@@ -52,5 +60,25 @@ describe("ToolConnectionsCard", () => {
     expect(screen.getByText(/no encryption key set/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Brevo API key (v3)"), { target: { value: "k" } });
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("shows the Recotap tier switch Off with the count, and turns it on", () => {
+    state.calls = [];
+    show();
+    expect(screen.getByText(/Recotap: send the ABM tier/)).toBeInTheDocument();
+    expect(screen.getByText("3 accounts have a tier now.")).toBeInTheDocument();
+    const buttons = screen.getAllByRole("button", { name: "Turn on" });
+    fireEvent.click(buttons[buttons.length - 2]); // Brevo, then the tier card, then the daily-numbers card
+    expect(state.calls).toEqual(["tier:true"]);
+  });
+
+  it("shows the Recotap daily numbers switch Off with the count, and turns it on", () => {
+    state.calls = [];
+    show();
+    expect(screen.getByText(/Recotap: daily numbers and signals/)).toBeInTheDocument();
+    expect(screen.getByText("120 Recotap accounts are in the CRM now.")).toBeInTheDocument();
+    const buttons = screen.getAllByRole("button", { name: "Turn on" });
+    fireEvent.click(buttons[buttons.length - 1]);
+    expect(state.calls).toEqual(["feed:true"]);
   });
 });

@@ -1,0 +1,31 @@
+{
+  "id": "admin-g2-reviews",
+  "title": "Connect G2 reviews",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 6"
+  ],
+  "release": "v5.69-g2reviews",
+  "version": "v5.69-g2reviews",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "Where the G2 token goes and the switch.",
+  "learned": [
+    "Where G2 is connected",
+    "Why Dry run comes first"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "Settings, Integrations, the G2 (reviews) card (marketing admins only). Paste the G2 vendor API token and the product id (the token is never shown again), press Save, then Test connection and Dry run. Only then turn it On. It reads every Tuesday and never changes anything on G2. Numbers someone typed are kept.",
+      "action": "next"
+    }
+  ]
+}

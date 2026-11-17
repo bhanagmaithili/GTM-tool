@@ -6,6 +6,7 @@ matching and then undoes the writes.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -109,7 +110,7 @@ def _slug(text: str) -> str:
 async def _ga4_extras(
     client: ReportingClient, prop: str, start: date, end: date, calculator_event: str | None
 ) -> dict[str, float]:
-    """Return visits (B16-3), key events per campaign (B16-3) and the calculator completion count (A9-3), as site numbers."""
+    """Return visits (B16-3), key events per campaign (B16-3; these keys are DYNAMIC: one pair per campaign name, at most CAMPAIGN_ROWS a week, outside the Control panel key registry) and the calculator completion count (A9-3), as site numbers."""
     out: dict[str, float] = {}
     visits = {
         str(r.get("newVsReturning") or "").lower(): float(r.get("sessions") or 0)
@@ -125,8 +126,14 @@ async def _ga4_extras(
         )
         if str(r.get("sessionCampaignName") or "").strip().lower() not in NO_CAMPAIGN
     ]
+    seen: dict[str, str] = {}
     for r in sorted(campaigns, key=lambda r: -float(r.get("sessions") or 0))[:CAMPAIGN_ROWS]:
-        slug = _slug(str(r["sessionCampaignName"]))
+        name = str(r["sessionCampaignName"])
+        slug = _slug(name)
+        if (
+            slug and seen.setdefault(slug, name) != name
+        ):  # two campaigns that share their first 50 characters: the later one keeps its own key
+            slug = f"{slug[:43]}_{hashlib.sha1(name.encode()).hexdigest()[:6]}"  # noqa: S324  a fingerprint, not a secret
         if slug:
             out[f"ga4_campaign_{slug}_sessions"] = float(r.get("sessions") or 0)
             out[f"ga4_campaign_{slug}_key_events"] = float(r.get("keyEvents") or 0)

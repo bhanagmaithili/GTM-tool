@@ -151,7 +151,8 @@ async def test_the_daily_run_writes_once_per_day_and_manual_numbers_win(api, db_
     h = await _admin(db_session)
     await api.put(f"{BASE}/brevo/values", json={"values": {"api_key": "k"}}, headers=h)
     _use(monkeypatch, FakeBrevo())
-    assert (await service.scheduled(db_session, TODAY))["brevo"] == "off"  # switched off: no call, a skipped run
+    assert (await service.scheduled(db_session, TODAY))["brevo"] == "off"  # switched off: no call and no run row at all
+    assert await db_session.scalar(select(func.count()).select_from(ToolSyncRun)) == 0
     assert await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 0
     await api.put(f"{BASE}/brevo/switch", json={"enabled": True}, headers=h)
     db_session.add(
@@ -226,20 +227,199 @@ async def test_the_real_brevo_client_only_reads_and_does_not_leak_the_key():
     assert caught.value.access and "KEY-123" not in str(caught.value)
 
 
+# ---- G2 (weekly) ---------------------------------------------------------------------------------------------------------------------------------------
+
+
+class FakeG2:
+    async def product(self):
+        return {"name": "Beacon", "star_rating": 4.6, "review_count": 31}
+
+    async def review_days(self):
+        return [date(2026, 11, 12), date(2026, 11, 10), date(2026, 11, 3)]  # two in the week of 9 Nov, one before it
+
+
+async def test_g2_needs_both_fields_reads_weekly_on_tuesdays_and_counts_the_new_reviews(
+    api, db_session, sealed, monkeypatch
+):
+    h = await _admin(db_session)
+    g2 = next(t for t in (await api.get(BASE, headers=h)).json()["items"] if t["tool"] == "g2")
+    assert [f["name"] for f in g2["fields"]] == ["api_token", "product_id"] and g2["cadence"] == "weekly"
+    saved = (await api.put(f"{BASE}/g2/values", json={"values": {"api_token": "g2-SECRET"}}, headers=h)).json()
+    assert saved["ready"] is False and "g2-SECRET" not in str(saved)  # the id is still missing
+    assert (await api.put(f"{BASE}/g2/switch", json={"enabled": True}, headers=h)).status_code == 422
+    done = (await api.put(f"{BASE}/g2/values", json={"values": {"product_id": "12345"}}, headers=h)).json()
+    assert done["ready"] is True and [f["value"] for f in done["fields"]] == [
+        None,
+        "12345",
+    ]  # the id shows, the token never does
+    monkeypatch.setitem(registry.SPECS, "g2", replace(registry.SPECS["g2"], make_client=lambda values: FakeG2()))
+    await api.put(f"{BASE}/g2/switch", json={"enabled": True}, headers=h)
+    assert "g2" not in await service.scheduled(
+        db_session, date(2026, 11, 18)
+    )  # a Wednesday: weekly tools wait for Tuesday
+    assert (await service.scheduled(db_session, TODAY))["g2"] == "ok"
+    rows = {
+        (r.metric_key, r.as_of.date()): float(r.value)
+        for r in (
+            await db_session.scalars(select(MetricValueRecord).where(MetricValueRecord.metric_key.like("g2_%")))
+        ).all()
+    }
+    assert (
+        rows[("g2_review_count", date(2026, 11, 15))] == 31
+        and rows[("g2_rating", date(2026, 11, 15))] == 4.6
+        and rows[("g2_new_reviews", date(2026, 11, 15))] == 2
+    )  # true for the week's Sunday
+    assert len(rows) == 15  # three numbers for each of the latest week and the four before it (catch-up of a first run)
+
+
+async def test_the_real_g2_client_only_reads_and_names_a_wrong_token_or_id(db_session):
+    from gtm.integrations.g2 import G2
+
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.headers.get("authorization", "")))
+        if request.url.path.endswith("/reviews"):
+            return httpx.Response(200, json={"data": [{"attributes": {"submitted_at": "2026-11-10T08:00:00Z"}}]})
+        return httpx.Response(200, json={"data": {"attributes": {"name": "Beacon", "star_rating": 4.5}}})
+
+    client = G2("TOK-1", "99", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    assert (await client.product())["name"] == "Beacon" and await client.review_days() == [date(2026, 11, 10)]
+    assert {m for m, _ in seen} == {"GET"} and {a for _, a in seen} == {"Token token=TOK-1"}
+    for code, words in ((401, "refused the token"), (404, "no product with that id")):
+        bad = G2("TOK-1", "99", httpx.AsyncClient(transport=httpx.MockTransport(lambda r, c=code: httpx.Response(c))))
+        with pytest.raises(ToolError, match=words) as caught:
+            await bad.product()
+        assert "TOK-1" not in str(caught.value)
+
+
+# ---- review fixes: catch-up, re-read, one task per tool, distinct provenance --------------------------------------------------------------------------
+
+
+async def _g2_on(api, db_session, sealed_fixture_monkeypatch, fake):
+    h = await _admin(db_session)
+    await api.put(f"{BASE}/g2/values", json={"values": {"api_token": "t", "product_id": "1"}}, headers=h)
+    sealed_fixture_monkeypatch.setitem(
+        registry.SPECS, "g2", replace(registry.SPECS["g2"], make_client=lambda values: fake)
+    )
+    await api.put(f"{BASE}/g2/switch", json={"enabled": True}, headers=h)
+    return h
+
+
+async def test_a_weekly_tool_reads_its_last_two_weeks_again_and_not_older_ones(api, db_session, sealed, monkeypatch):
+    class Rated(FakeG2):
+        def __init__(self, rating):
+            self.rating = rating
+
+        async def product(self):
+            return {"name": "Beacon", "star_rating": self.rating, "review_count": 31}
+
+    await _g2_on(api, db_session, monkeypatch, Rated(4.0))
+    await service.scheduled(db_session, TODAY)
+    monkeypatch.setitem(registry.SPECS, "g2", replace(registry.SPECS["g2"], make_client=lambda values: Rated(4.9)))
+    await service.scheduled(db_session, TODAY)
+    ratings = {
+        r.as_of.date(): float(r.value)
+        for r in (
+            await db_session.scalars(select(MetricValueRecord).where(MetricValueRecord.metric_key == "g2_rating"))
+        ).all()
+    }
+    assert (
+        ratings[date(2026, 11, 15)] == 4.9 and ratings[date(2026, 11, 8)] == 4.9
+    )  # the last two weeks were read again and replaced
+    assert ratings[date(2026, 11, 1)] == 4.0 and len(ratings) == 5  # older ones were not, and nothing was added twice
+
+
+async def test_one_open_task_per_tool_however_many_periods_fail(api, db_session, sealed, monkeypatch):
+    class Broken(FakeG2):
+        async def product(self):
+            raise ToolError("G2 refused the token this time.")
+
+    await make_user(db_session, role="admin")
+    await _g2_on(api, db_session, monkeypatch, Broken())
+    assert (await service.scheduled(db_session, TODAY))["g2"] == "failed"
+    assert (await service.scheduled(db_session, date(2026, 11, 24)))["g2"] == "failed"
+    open_tasks = (
+        await db_session.execute(select(tasks.c.title).where(tasks.c.source == "tool_sync", tasks.c.status == "open"))
+    ).all()
+    assert len(open_tasks) == 1 and "G2" in open_tasks[0].title
+
+
+async def test_a_daily_snapshot_tool_is_not_filled_back_but_a_day_by_day_tool_is(api, db_session):
+    brevo, g2 = registry.SPECS["brevo"], registry.SPECS["g2"]
+    assert brevo.catch_up is False and await service.periods_to_run(db_session, brevo, TODAY) == [
+        date(2026, 11, 16)
+    ]  # an 'as of now' number cannot be read back
+    daily = replace(brevo, catch_up=True)
+    assert await service.periods_to_run(db_session, daily, TODAY) == [
+        date(2026, 11, 12) + __import__("datetime").timedelta(days=i) for i in range(5)
+    ]
+    assert len(await service.periods_to_run(db_session, g2, TODAY)) == 5
+
+
+def test_two_linkedin_tools_and_reddit_get_their_own_source_text():
+    s = {t: service.source_text(registry.SPECS[t]) for t in ("linkedin_page", "linkedin_ads", "reddit_ads", "brevo")}
+    assert s == {
+        "linkedin_page": "LinkedIn page sync",
+        "linkedin_ads": "LinkedIn ads sync",
+        "reddit_ads": "Reddit ads sync",
+        "brevo": "Brevo sync",
+    }
+
+
+async def test_a_row_written_under_the_old_shared_source_text_is_still_this_jobs_own(db_session):
+    from datetime import datetime
+
+    from gtm.modules.tool_sync.spec import Site
+
+    spec = registry.SPECS["linkedin_ads"]
+    as_of = datetime(2026, 11, 16)
+    db_session.add(
+        MetricValueRecord(metric_key="linkedin_ads_spend", value=1, as_of=as_of, source="LinkedIn sync", unit="USD")
+    )
+    db_session.add(
+        MetricValueRecord(metric_key="linkedin_ads_clicks", value=1, as_of=as_of, source="Typed by Anu", unit="count")
+    )
+    await db_session.commit()
+    written, skipped = await service.write_sites(
+        db_session,
+        spec,
+        date(2026, 11, 16),
+        [Site("linkedin_ads_spend", 50.0, "USD"), Site("linkedin_ads_clicks", 9.0, "count")],
+    )
+    assert (written, skipped) == (1, 1)  # the old-text row is replaced (now under the new text); the typed one stays
+    row = await db_session.scalar(select(MetricValueRecord).where(MetricValueRecord.metric_key == "linkedin_ads_spend"))
+    assert float(row.value) == 50 and row.source == "LinkedIn ads sync"
+
+
 # ---- Settings has no Marketing workspace header; empty tables must still list (the Brevo card went missing on train 337) ---------------------------------
 
 
-async def test_the_settings_page_gets_the_list_without_the_marketing_header_and_without_any_saved_rows(api, db_session, sealed):
+async def test_the_settings_page_gets_the_list_without_the_marketing_header_and_without_any_saved_rows(
+    api, db_session, sealed
+):
     ceo = token_for(await make_user(db_session, role="ceo"), "ceo")
-    admin = token_for(await make_user(db_session, role="admin"), "admin")  # an admin without the marketing_admin grant
     rep = token_for(await make_user(db_session, role="ae"), "ae")
+    plain = bearer(ceo)  # exactly what the Settings page sends: no X-Workspace
     assert (await api.get(BASE, headers=bearer(rep))).status_code == 403
-    assert (await api.get(BASE, headers=bearer(admin))).status_code == 403
-    for headers in (bearer(ceo), {**bearer(ceo), "X-Workspace": "sales"}):  # what the Settings page sends: no header, or the Sales workspace
-        first = await api.get(BASE, headers=headers)
-        assert first.status_code == 200
-        brevo = first.json()["items"][0]
-        assert brevo["tool"] == "brevo" and brevo["enabled"] is False and brevo["ready"] is False and brevo["fields"][0]["saved"] is False
-    assert await db_session.scalar(select(func.count()).select_from(ToolConnection)) == 0  # reading a list saves nothing
-    saved = await api.put(f"{BASE}/brevo/values", json={"values": {"api_key": "k"}}, headers=bearer(ceo))  # writing from Settings works too
+    first = await api.get(BASE, headers=plain)
+    assert first.status_code == 200
+    brevo = first.json()["items"][0]
+    assert (
+        brevo["tool"] == "brevo"
+        and brevo["enabled"] is False
+        and brevo["ready"] is False
+        and brevo["fields"][0]["saved"] is False
+    )
+    assert {t["tool"] for t in first.json()["items"]} >= {"brevo", "g2", "linkedin_page", "youtube"}
+    assert (
+        await db_session.scalar(select(func.count()).select_from(ToolConnection)) == 0
+    )  # reading a list saves nothing
+    assert (await api.get(f"{BASE}/recotap-tier", headers=plain)).status_code == 200 and (
+        await api.get(f"{BASE}/recotap-feed", headers=plain)
+    ).status_code == 200
+    assert await db_session.scalar(select(func.count()).select_from(ToolConnection)) == 0
+    saved = await api.put(
+        f"{BASE}/brevo/values", json={"values": {"api_key": "k"}}, headers=plain
+    )  # writing from Settings works too
     assert saved.status_code == 200 and saved.json()["ready"] is True

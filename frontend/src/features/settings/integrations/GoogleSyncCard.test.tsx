@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { GoogleSyncTab, LastSynced } from "./GoogleSyncTab";
+import { GoogleSyncCard, LastSynced } from "./GoogleSyncCard";
 
 const state = vi.hoisted(() => ({
   status: { enabled: false, gsc_site: "sc-domain:beacon.li", ga4_property: "485816560", has_key: false, service_account_email: null, can_save_key: true, last_synced_at: null, last_week_start: null, last_status: null, last_error: null, recent: [] } as Record<string, unknown>,
@@ -28,11 +28,10 @@ vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel"
       o.onSuccess({ week_start: "2026-11-09", week_end: "2026-11-15", dry_run: true, pages_read: 10, pages_matched: 4, page_rows_written: 30, page_rows_skipped_manual: 1, site_rows_written: 7, site_rows_skipped_manual: 0, unmatched: [{ page: "beacon.li/no-asset", clicks: 5, sessions: 0 }], site: {} }),
   }),
 }));
-vi.mock("./forms", () => ({ problem: (_e: unknown, d: string) => d }));
 
-const show = () => render(<QueryClientProvider client={new QueryClient()}><GoogleSyncTab /></QueryClientProvider>);
+const show = () => render(<QueryClientProvider client={new QueryClient()}><GoogleSyncCard /></QueryClientProvider>);
 
-describe("GoogleSyncTab", () => {
+describe("GoogleSyncCard", () => {
   it("starts Off with the switch locked until a key is saved, and saves the key write-only", () => {
     state.calls = [];
     show();

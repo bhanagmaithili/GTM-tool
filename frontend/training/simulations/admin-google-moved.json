@@ -1,0 +1,31 @@
+{
+  "id": "admin-google-moved",
+  "title": "Google sync moved to Settings",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 6"
+  ],
+  "release": "v5.72-googlemove",
+  "version": "v5.72-googlemove",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "Where the Google sync is now.",
+  "learned": [
+    "Where the Google card is",
+    "Why every tool key is in one place"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "The Google sync is no longer a tab on the Control panel. Find it in Settings, Integrations, the card Google (Search Console + GA4), next to Brevo and G2. Same key, same Test connection, Dry run, Fill the next 3 weeks and On/Off. The Control panel keeps only the Last synced line on the tiles.",
+      "action": "next"
+    }
+  ]
+}
