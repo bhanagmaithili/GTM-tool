@@ -1,7 +1,7 @@
 """Press targets (Marketing, fix-list #21 B21-1): the analyst and press list, and its history.
 
-Revision ID: 774
-Revises: 773
+Revision ID: 780
+Revises: 779
 Create Date: 2026-11-17
 
 Two new tables; nothing touched, nothing to backfill. The same name at the same outlet is one live row (a unique index that ignores archived rows).
@@ -10,8 +10,8 @@ The numbers are placeholders until Build renumbers them onto its train.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "774"
-down_revision = "773"
+revision = "780"
+down_revision = "779"
 branch_labels = None
 depends_on = None
 

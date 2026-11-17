@@ -1,7 +1,7 @@
 """Community watch list and the answer check (W1).
 
-Revision ID: 770
-Revises: 769
+Revision ID: 776
+Revises: 775
 Create Date: 2026-11-17
 
 A new table (the watch list) and five nullable/defaulted columns on community_cards. Nothing is switched on and no existing row changes meaning:
@@ -9,8 +9,8 @@ an answered card that already exists is "not_checked", which the CRM shows as no
 """
 from alembic import op
 
-revision = "770"
-down_revision = "769"
+revision = "776"
+down_revision = "775"
 branch_labels = None
 depends_on = None
 

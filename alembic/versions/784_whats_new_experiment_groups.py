@@ -1,7 +1,7 @@
 """What's new: an experiment can have a name, two groups to compare and a CRM measure.
 
-Revision ID: 778
-Revises: 777
+Revision ID: 784
+Revises: 783
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "778"
-down_revision = "777"
+revision = "784"
+down_revision = "783"
 branch_labels = None
 depends_on = None
 

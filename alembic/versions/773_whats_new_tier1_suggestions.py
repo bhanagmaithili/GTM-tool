@@ -1,7 +1,7 @@
 """What's new: suggested Tier 1 changes (17 Nov 2026).
 
-Revision ID: 767
-Revises: 766
+Revision ID: 773
+Revises: 772
 Create Date: 2026-11-17
 
 No data change: a What's new row only. Placeholder number: Build re-parents it onto its train. Idempotent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "767"
-down_revision = "766"
+revision = "773"
+down_revision = "772"
 branch_labels = None
 depends_on = None
 

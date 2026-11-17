@@ -1,7 +1,7 @@
 """Press mentions (Marketing, fix-list #21 B21-3): the outlet and URL rows listed with a month's mentions entry.
 
-Revision ID: 779
-Revises: 778
+Revision ID: 785
+Revises: 784
 Create Date: 2026-11-17
 
 One new table; nothing touched. The counts themselves go to mp_metric_value (no schema change). The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ One new table; nothing touched. The counts themselves go to mp_metric_value (no 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "779"
-down_revision = "778"
+revision = "785"
+down_revision = "784"
 branch_labels = None
 depends_on = None
 

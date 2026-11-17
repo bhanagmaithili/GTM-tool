@@ -1,7 +1,7 @@
 """What's new: the press target list in Marketing.
 
-Revision ID: 775
-Revises: 774
+Revision ID: 781
+Revises: 780
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "775"
-down_revision = "774"
+revision = "781"
+down_revision = "780"
 branch_labels = None
 depends_on = None
 

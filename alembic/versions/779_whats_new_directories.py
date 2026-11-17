@@ -1,7 +1,7 @@
 """What's new: Directories in the Marketing menu (W2, fix-list #10).
 
-Revision ID: 773
-Revises: 772
+Revision ID: 779
+Revises: 778
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "773"
-down_revision = "772"
+revision = "779"
+down_revision = "778"
 branch_labels = None
 depends_on = None
 
