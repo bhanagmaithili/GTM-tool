@@ -61942,6 +61942,261 @@
         "title": "MyDay",
         "type": "object"
       },
+      "MyDayAnswer": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/MyDayCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyDayItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "stale_approvals": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StaleApproval"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tab team, leaders only: approvals waiting more than two days, longest first.",
+            "title": "Stale Approvals"
+          },
+          "tab": {
+            "enum": [
+              "my_day",
+              "upcoming",
+              "done",
+              "team"
+            ],
+            "title": "Tab",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagCount"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TeamRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tab",
+          "today",
+          "counts",
+          "tags",
+          "items"
+        ],
+        "title": "MyDayAnswer",
+        "type": "object"
+      },
+      "MyDayCounts": {
+        "properties": {
+          "later": {
+            "title": "Later",
+            "type": "integer"
+          },
+          "no_date": {
+            "description": "Open items with no date: listed last on My day and on Upcoming.",
+            "title": "No Date",
+            "type": "integer"
+          },
+          "open": {
+            "description": "What the 'Your open tasks' tile shows: the number of items on the My day tab (overdue, today, this week and no date).",
+            "title": "Open",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "this_week": {
+            "title": "This Week",
+            "type": "integer"
+          },
+          "today": {
+            "title": "Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overdue",
+          "today",
+          "this_week",
+          "later",
+          "no_date",
+          "open"
+        ],
+        "title": "MyDayCounts",
+        "type": "object"
+      },
+      "MyDayItem": {
+        "properties": {
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "event_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Name"
+          },
+          "group": {
+            "enum": [
+              "overdue",
+              "today",
+              "this_week",
+              "later",
+              "no_date"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "description": "\"task:<uuid>\", \"piece:<uuid>\" or \"event_item:<uuid>\".",
+            "title": "Key",
+            "type": "string"
+          },
+          "open_as": {
+            "enum": [
+              "task",
+              "piece",
+              "event",
+              "finding"
+            ],
+            "title": "Open As",
+            "type": "string"
+          },
+          "open_id": {
+            "title": "Open Id",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_kind": {
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tag": {
+            "enum": [
+              "london_event",
+              "review",
+              "lead",
+              "audit_finding",
+              "measure",
+              "task"
+            ],
+            "title": "Tag",
+            "type": "string"
+          },
+          "tag_label": {
+            "title": "Tag Label",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "source_kind",
+          "source_id",
+          "title",
+          "owner_id",
+          "owner_name",
+          "due_on",
+          "group",
+          "tag",
+          "tag_label",
+          "status",
+          "open_as",
+          "open_id"
+        ],
+        "title": "MyDayItem",
+        "type": "object"
+      },
       "MyDayPickupCounts": {
         "properties": {
           "overdue": {
@@ -94565,6 +94820,96 @@
         "title": "Stakeholder",
         "type": "object"
       },
+      "StaleApproval": {
+        "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "approver_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Name"
+          },
+          "key": {
+            "description": "\"piece:<uuid>\" or \"task:<uuid>\".",
+            "title": "Key",
+            "type": "string"
+          },
+          "open_as": {
+            "enum": [
+              "task",
+              "piece",
+              "event",
+              "finding"
+            ],
+            "title": "Open As",
+            "type": "string"
+          },
+          "open_id": {
+            "title": "Open Id",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who is waiting: the piece's author or the task's assignee.",
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "waiting_since": {
+            "format": "date-time",
+            "title": "Waiting Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "owner_id",
+          "owner_name",
+          "waiting_since",
+          "open_as",
+          "open_id"
+        ],
+        "title": "StaleApproval",
+        "type": "object"
+      },
       "StartButton": {
         "description": "One of the three that spend credits (spec 31.16). Rakesh only.",
         "properties": {
@@ -96647,6 +96992,37 @@
         "title": "TabPreview",
         "type": "object"
       },
+      "TagCount": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "tag": {
+            "enum": [
+              "london_event",
+              "review",
+              "lead",
+              "audit_finding",
+              "measure",
+              "task"
+            ],
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "label",
+          "n"
+        ],
+        "title": "TagCount",
+        "type": "object"
+      },
       "TagIn": {
         "properties": {
           "name": {
@@ -97956,6 +98332,47 @@
           "waiting"
         ],
         "title": "TeamPlan",
+        "type": "object"
+      },
+      "TeamRow": {
+        "properties": {
+          "approvals_waiting": {
+            "default": 0,
+            "description": "Approvals waiting ON the person: pieces in review and tasks at needs_approval where they are the approver ('Approvals waiting on them').",
+            "title": "Approvals Waiting",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "waiting_approval": {
+            "description": "The person's OWN tasks parked at needs_approval ('Their tasks awaiting approval').",
+            "title": "Waiting Approval",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "open",
+          "overdue",
+          "waiting_approval"
+        ],
+        "title": "TeamRow",
         "type": "object"
       },
       "Template": {
@@ -141303,6 +141720,95 @@
         "summary": "Upload Search Console Rows",
         "tags": [
           "marketing-gaps"
+        ]
+      }
+    },
+    "/api/v2/marketing/my-day": {
+      "get": {
+        "description": "What is on the person's plate: overdue, today, this week and later, deduped. Counts equal the list; tags are counted before the filter.",
+        "operationId": "marketing_my_day",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tab",
+            "required": false,
+            "schema": {
+              "default": "my_day",
+              "enum": [
+                "my_day",
+                "upcoming",
+                "done",
+                "team"
+              ],
+              "title": "Tab",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Show only this kind of item.",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "london_event",
+                    "review",
+                    "lead",
+                    "audit_finding",
+                    "measure",
+                    "task"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Show only this kind of item.",
+              "title": "Tag"
+            }
+          },
+          {
+            "description": "Your time zone: 'today' and 'overdue' follow your clock.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "Your time zone: 'today' and 'overdue' follow your clock.",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyDayAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Marketing My Day",
+        "tags": [
+          "marketing my day"
         ]
       }
     },
