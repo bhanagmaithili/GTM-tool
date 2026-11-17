@@ -23,6 +23,7 @@ import { PieceLinks } from "./PieceLinks";
 import { MeasureCard } from "./MeasureCard";
 import { CheckerPanel } from "./CheckerPanel";
 import { FindingPanel } from "./FindingPanel";
+import { StageNote, webLink } from "./StageNote";
 import { PostPanel } from "./PostPanel";
 import { ToolPublishPanel } from "../toolpublish/ToolPublishPanel";
 import { ChainProgress } from "./ChainProgress";
@@ -75,7 +76,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
   const mayMakeLink = !!links.data?.email_link_approval && piece.status === "in_review" && (piece.can_review || piece.author?.id === me.data?.id || !!me.data?.is_admin);
   const approveAndOpen = async () => {
     await approve.mutateAsync({ pieceId: piece.id });
-    if (piece.link) window.open(piece.link, "_blank", "noopener,noreferrer");
+    if (webLink(piece.link)) window.open(webLink(piece.link) as string, "_blank", "noopener,noreferrer");
   };
   const copyLink = async () => {
     const made = await makeLink.mutateAsync({ pieceId: piece.id });
@@ -91,8 +92,9 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
         {piece.approver ? <span>Approver {piece.approver.name}</span> : null}
       </div>
       <ChainProgress steps={piece.chain} />
-      {piece.link ? (
-        <a className="text-sm text-brand underline" href={piece.link} target="_blank" rel="noreferrer">
+      <StageNote piece={piece} />
+      {webLink(piece.link) && !(piece.kind === "video" && piece.stage >= 2) ? (
+        <a className="text-sm text-brand underline" href={webLink(piece.link) as string} target="_blank" rel="noreferrer">
           Open the draft link
         </a>
       ) : null}
@@ -127,7 +129,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
             <Button variant="primary" disabled={busy} onClick={() => void run(() => approve.mutateAsync({ pieceId: piece.id }), "Approved")}>
               Approve
             </Button>
-            {piece.link ? (
+            {webLink(piece.link) ? (
               <Button variant="primary" disabled={busy} onClick={() => void run(approveAndOpen, "Approved. The draft link is open")}>
                 Approve and open
               </Button>
