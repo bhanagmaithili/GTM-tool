@@ -53568,6 +53568,12 @@
             "description": "Whether 'Create as draft' may be pressed on a campaign. Off until Rakesh says.",
             "title": "Create Draft",
             "type": "boolean"
+          },
+          "p5_campaign_cap": {
+            "default": 5,
+            "description": "The most P5 (persona ads) campaigns that may be active or paused at once. An admin sets it; 5 until Rakesh says.",
+            "title": "P5 Campaign Cap",
+            "type": "integer"
           }
         },
         "title": "MarketingAdSwitches",
@@ -53596,6 +53602,19 @@
               }
             ],
             "title": "Create Draft"
+          },
+          "p5_campaign_cap": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P5 Campaign Cap"
           }
         },
         "title": "MarketingAdSwitchesChange",

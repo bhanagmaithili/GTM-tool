@@ -14,11 +14,13 @@ from gtm.platform.types import UtcDatetime
 class MarketingAdSwitches(BaseModel):
     create_draft: bool = Field(False, description="Whether 'Create as draft' may be pressed on a campaign. Off until Rakesh says.")
     budget_write: bool = Field(False, description="Whether an approved budget move may be written to the platform (after a person confirms). Off until Rakesh says.")
+    p5_campaign_cap: int = Field(5, description="The most P5 (persona ads) campaigns that may be active or paused at once. An admin sets it; 5 until Rakesh says.")
 
 
 class MarketingAdSwitchesChange(BaseModel):
     create_draft: bool | None = None
     budget_write: bool | None = None
+    p5_campaign_cap: int | None = Field(None, ge=1, le=100)
 
 
 class MarketingCampaignPiece(BaseModel):

@@ -6,8 +6,10 @@
  */
 import type { MarketingAdSwitchesChangeBudgetWrite } from './marketingAdSwitchesChangeBudgetWrite';
 import type { MarketingAdSwitchesChangeCreateDraft } from './marketingAdSwitchesChangeCreateDraft';
+import type { MarketingAdSwitchesChangeP5CampaignCap } from './marketingAdSwitchesChangeP5CampaignCap';
 
 export interface MarketingAdSwitchesChange {
   budget_write?: MarketingAdSwitchesChangeBudgetWrite;
   create_draft?: MarketingAdSwitchesChangeCreateDraft;
+  p5_campaign_cap?: MarketingAdSwitchesChangeP5CampaignCap;
 }

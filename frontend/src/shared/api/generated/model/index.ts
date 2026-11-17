@@ -3638,6 +3638,7 @@ export * from './marketingAdSwitches';
 export * from './marketingAdSwitchesChange';
 export * from './marketingAdSwitchesChangeBudgetWrite';
 export * from './marketingAdSwitchesChangeCreateDraft';
+export * from './marketingAdSwitchesChangeP5CampaignCap';
 export * from './marketingAsset';
 export * from './marketingAssetAuthorId';
 export * from './marketingAssetAuthorName';

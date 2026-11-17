@@ -239,3 +239,25 @@ async def test_platform_account_and_currency_are_locked_once_a_draft_exists(api,
 async def test_the_switch_state_is_for_marketing_and_admins_only(api, db_session):
     _, ae = await _who(db_session, "ae")
     assert (await api.get(f"{STEPS}/ad-switches", headers=ae)).status_code == 403
+
+
+async def test_p5_campaigns_active_or_paused_stop_at_the_cap_an_admin_can_change(api, db_session):
+    _, mkt = await _who(db_session, "marketing")
+    _, admin = await _who(db_session, "admin")
+    assert (await api.get(f"{STEPS}/ad-switches", headers=mkt)).json()["p5_campaign_cap"] == 5  # the default
+    assert (await api.put(f"{STEPS}/ad-switches", json={"p5_campaign_cap": 2}, headers=mkt)).status_code == 403  # an admin sets it
+    assert (await api.put(f"{STEPS}/ad-switches", json={"p5_campaign_cap": 0}, headers=admin)).status_code == 422
+    assert (await api.put(f"{STEPS}/ad-switches", json={"p5_campaign_cap": 2}, headers=admin)).json()["p5_campaign_cap"] == 2
+    first = await _campaign(api, mkt, name="One", status="paused")
+    await _campaign(api, mkt, name="Two", status="active")
+    planned = await _campaign(api, mkt, name="Three planned")  # a draft (planned) is not counted
+    other = await _campaign(api, mkt, name="Other program", program="P1", status="active")  # another program is not counted
+    over = await api.post(CAMPAIGNS, json={"name": "Four", "program": " p5 ", "status": "paused"}, headers=mkt)
+    assert over.status_code == 409 and "P5 already has 2" in over.text
+    held = await api.patch(f"{CAMPAIGNS}/{planned['id']}", json={"status": "paused"}, headers=mkt)
+    assert held.status_code == 409  # moving a draft into the count hits the same cap
+    assert (await api.patch(f"{CAMPAIGNS}/{first['id']}", json={"name": "One renamed"}, headers=mkt)).status_code == 200  # an existing one can still be edited
+    assert (await api.patch(f"{CAMPAIGNS}/{first['id']}", json={"status": "done"}, headers=mkt)).status_code == 200  # finishing one frees a place
+    assert (await api.patch(f"{CAMPAIGNS}/{planned['id']}", json={"status": "paused"}, headers=mkt)).status_code == 200
+    assert (await api.put(f"{STEPS}/ad-switches", json={"p5_campaign_cap": 3}, headers=admin)).status_code == 200
+    assert (await api.patch(f"{CAMPAIGNS}/{first['id']}", json={"status": "paused"}, headers=mkt)).status_code == 200 and other["program"] == "P1"
