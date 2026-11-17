@@ -5,6 +5,7 @@ Studio's claims agent reads them and answers findings {asset, excerpt, customer,
 
 An anonymised customer is never named here: its facts use the stand-in the fact carries ("a UK payroll provider", else "a customer"), and the whole payload is scrubbed of the real name, whether it came from the account or was typed.
 Expired facts are included (an approved fact past its end date), so the agent can flag a piece that still says it; a draft or retired fact is not. At most CAP facts go; ``approved_facts_truncated: true`` is added only when there were more.
+Also sent: ``items`` [{item_id, url, text}] (at most 10: the pieces in review or approved for claims, fetched live pages for claims_site; ``scope`` piece|live_pages), ``today``, ``crm_run_id`` and ``claims_library`` [{claim, source_id}]. The items are sent as written (the agent must see a real name to flag it); only the facts and permissions are scrubbed.
 Read-only: nothing is written or sent from here.
 """
 from __future__ import annotations
@@ -20,14 +21,19 @@ from gtm.modules.client_facts import anonymise
 from gtm.modules.client_facts import service as fact_service
 from gtm.modules.client_facts.models import ClientFactRecord as Fact
 from gtm.modules.content_sequences import studio_shapes as shapes
+from gtm.modules.competitor_claims import brief as claims_brief
+from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing.tables import companies
+from gtm.modules.marketing_plan import audits_sanity as sanity
+from gtm.modules.marketing_plan import page_text
 from gtm.platform.types import utc_now_naive
 
 CAP = 300
+ITEMS = 10  # the agent reads about ten items per call
 KEYS = ("claims", "claims_site")
 
 
-async def inputs(session: AsyncSession) -> dict[str, Any]:
+async def inputs(session: AsyncSession, key: str = "claims", run_id: Any = None) -> dict[str, Any]:
     rows = list(await session.scalars(select(Fact).where(Fact.status == "approved").order_by(Fact.updated_at.desc(), Fact.id).limit(CAP + 1)))
     truncated = len(rows) > CAP
     rows = rows[:CAP]
@@ -75,4 +81,21 @@ async def inputs(session: AsyncSession) -> dict[str, Any]:
     out: dict[str, Any] = {"approved_facts": facts, "client_permissions": list(shown.values())}
     if truncated:
         out["approved_facts_truncated"] = True  # only said when there were more than CAP
-    return anonymise.scrub_deep(out, hidden) if hidden else out
+    out = anonymise.scrub_deep(out, hidden) if hidden else out
+    # What is audited goes in as it is: the agent must see a real name in a piece to flag it. Only the facts and permissions above are scrubbed.
+    out.update(await _items(session, key))
+    out["today"] = today.isoformat()
+    if run_id is not None:
+        out["crm_run_id"] = str(run_id)
+    library = await claims_brief.for_brief(session, "")
+    out["claims_library"] = [{"claim": c["claim"], "source_id": f"claim:{c['id']}"} for c in library.claims]
+    return out
+
+
+async def _items(session: AsyncSession, key: str) -> dict[str, Any]:
+    """claims: the pieces waiting for review or approved, their words (``scope`` piece). claims_site: the live pages the CRM knows, read by the fetcher (``scope`` live_pages). At most ITEMS."""
+    if key == "claims_site":
+        pages = [p["url"] for p in await sanity.pages(session) if page_text.allowed(p["url"])][:ITEMS]
+        return {"scope": "live_pages", "items": [await page_text.fetch(u) for u in pages]}
+    pieces = list(await session.scalars(select(Piece).where(Piece.status.in_(("in_review", "approved")), Piece.body != "").order_by(Piece.updated_at.desc()).limit(ITEMS)))
+    return {"scope": "piece", "items": [{"item_id": str(p.id), "url": p.staging_url or p.live_url, "text": f"{p.title}\n\n{p.body}"} for p in pieces]}
