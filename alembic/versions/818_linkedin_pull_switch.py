@@ -1,7 +1,7 @@
 """LinkedIn lead form pull switch: lead_automation.linkedin_pull_on (B15-3, 17 Nov 2026), seeded OFF.
 
-Revision ID: 725
-Revises: 721
+Revision ID: 818
+Revises: 817
 Create Date: 2026-11-17
 
 Off, nothing is pulled. The number is a placeholder: Build re-parents it onto its train.
@@ -9,8 +9,8 @@ Off, nothing is pulled. The number is a placeholder: Build re-parents it onto it
 import sqlalchemy as sa
 from alembic import op
 
-revision = "725"
-down_revision = "721"
+revision = "818"
+down_revision = "817"
 branch_labels = None
 depends_on = None
 
