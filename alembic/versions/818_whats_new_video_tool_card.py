@@ -1,7 +1,7 @@
 """What's new: a placeholder Video tool card in Settings > Integrations (C29-1), OFF, contacts nothing.
 
-Revision ID: 727
-Revises: 726
+Revision ID: 818
+Revises: 817
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "727"
-down_revision = "726"
+revision = "818"
+down_revision = "817"
 branch_labels = None
 depends_on = None
 
