@@ -37,6 +37,9 @@ FEEDBACK_LIVE = "feedback.live"
 FEEDBACK_ROADMAP = "feedback.roadmap"
 # A page or article reached the website staging area and waits for a team member to deploy it (gtm/modules/content/publish_follow.py). No rule exists until an admin makes one in Notifications, so nothing posts by itself.
 CONTENT_STAGED = "content.staged"
+# Marketing alerts (17 Nov). The rules are seeded OFF with no space: an admin switches one on and picks where it posts.
+AUDIT_FINDINGS = "audit.findings"
+CONTENT_BACKLOG_LOW = "content.backlog_low"
 DEMOS_RULE = "demos_tomorrow"
 DEMOS_SPACE = "demos_tomorrow"
 
@@ -100,5 +103,7 @@ EVENTS: dict[str, EventInfo] = {
         "A page is on the website staging area", "An approved page or article was put on the website staging area. A team member looks at it and deploys it in Framer. It goes to Marketing's own space only.",
         ("title", "kind", "staging_url", "who", "url"), sample={"title": "What is implementation automation?", "kind": "Page", "staging_url": "https://staging.example.com/pillar/what-is-it", "who": "Harika", "url": "https://example.com/marketing/review"},
     ),
+    AUDIT_FINDINGS: EventInfo("An audit posted findings", "A scheduled audit or scout finished and found things for someone to look at.", ("audit", "count", "findings", "owner", "url"), sample={"audit": "AI answers monitor", "count": "3", "findings": "- Beacon missing from 2 answers about implementation automation", "owner": "Vinay", "url": ""}),
+    CONTENT_BACKLOG_LOW: EventInfo("The content backlog is running low", "Checked weekly: approved content ready to publish is about to run out.", ("left", "days", "floor", "url"), scheduled="weekly", sample={"left": "3", "days": "6", "floor": "5", "url": ""}),
     DEMOS: EventInfo("Tomorrow's demos", "The list of tomorrow's account meetings. Its content comes from the meetings, not a template.", (), scheduled="daily"),
 }

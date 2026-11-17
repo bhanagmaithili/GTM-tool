@@ -87,7 +87,7 @@ def default_webhook(monkeypatch):
 
 async def test_the_starting_rules_and_spaces_are_there(db_session):
     found = {rule.key: rule for rule in (await db_session.scalars(select(NotificationRuleRecord))).all()}
-    assert set(found) == {"market_intel", "feedback_received", "feedback_needs_you", "feedback_live", "feedback_roadmap", "deal_highlights", "deal_nudge", "deal_escalation", "deal_day_review", "deal_alerts", "library_links", "training_outstanding", "migration_stopped", "migration_summary_am", "migration_summary_pm", "inbox_paused", "inbox_resumed", "linkedin_paused", "linkedin_resumed", "capacity_short", "contacts_thin", "contacts_to_review", "champion_moved", "active_deal_alert", "high_intent_no_owner", "high_intent_alert", "demos_tomorrow", "pre_event_list", "research_ready", "run_failed_or_short", "run_issues", "backlog_below_floor", "watchtower_calibration", "campaign_missing_data", "event_approval_request"}
+    assert set(found) == {"market_intel", "feedback_received", "feedback_needs_you", "feedback_live", "feedback_roadmap", "deal_highlights", "deal_nudge", "deal_escalation", "deal_day_review", "deal_alerts", "library_links", "training_outstanding", "migration_stopped", "migration_summary_am", "migration_summary_pm", "inbox_paused", "inbox_resumed", "linkedin_paused", "linkedin_resumed", "capacity_short", "contacts_thin", "contacts_to_review", "champion_moved", "active_deal_alert", "high_intent_no_owner", "high_intent_alert", "demos_tomorrow", "pre_event_list", "research_ready", "run_failed_or_short", "run_issues", "backlog_below_floor", "watchtower_calibration", "campaign_missing_data", "event_approval_request", "audit_findings", "content_backlog_low"}
     spaces = {space.key: space for space in (await db_session.scalars(select(ChatSpaceRecord))).all()}
     assert {space.name for space in spaces.values()} == {"High Intent Leads", "Demos tomorrow", "AE daily briefing", "Partner Leads", "Marketing leads", "Partnership leads"}  # Partner Leads: Partnerships (46.10); Marketing leads: lead automation (off, no webhook); Partnership leads: the 24-hour alert (off, no webhook)
     assert found["demos_tomorrow"].chat_space_id == spaces["demos_tomorrow"].id and found["demos_tomorrow"].schedule["time"] == "18:00" and found["demos_tomorrow"].schedule["timezone"] == "Asia/Kolkata"
@@ -462,6 +462,23 @@ async def test_a_pre_event_alert_reaches_attendees_and_the_space(db_session):
     assert "📍 TSIA World is in 14 days (2026-11-14, Las Vegas)" in (await sends(db_session, channel="chat"))[0].body
 
 
+async def test_the_marketing_alert_rules_start_off_and_send_nothing_until_switched_on(db_session):
+    keys = ("audit_findings", "content_backlog_low")
+    for key in keys:
+        rule = await rule_named(db_session, key)
+        assert rule.enabled is False and rule.chat_space_id is None and not rule.recipients
+        assert render.unknown_tokens("\n".join([rule.chat_template or ""]), EVENTS[rule.event].tokens) == []
+    assert await events.audit_findings(db_session, "AI answers monitor", uuid.uuid4(), ["Beacon missing"], "Vinay", NOW) == 0
+    assert await events.content_backlog_low(db_session, 3, 6, 5, NOW) == 0
+    assert await sends(db_session) == []
+
+
+async def test_an_audit_with_no_findings_tells_nobody_even_when_its_rule_is_on(db_session):
+    (await rule_named(db_session, "audit_findings")).send_email = False
+    (await rule_named(db_session, "audit_findings")).enabled = True
+    assert await events.audit_findings(db_session, "Site audit", uuid.uuid4(), [], None, NOW) == 0
+
+
 async def test_a_calibration_emails_rakesh(db_session):
     await events.calibration(db_session, "Pravalika", uuid.uuid4(), NOW)
     rows = await sends(db_session)
@@ -795,7 +812,7 @@ async def test_settings_are_for_people_who_manage_alerts(api, db_session):
     assert (await api.get("/api/v2/notifications", headers=bearer(token_for(ae, role="ae")))).status_code == 403
     headers = bearer(token_for(admin, role="admin"))
     view = (await api.get("/api/v2/notifications", headers=headers)).json()
-    assert view["can_edit"] is True and len(view["rules"]) == 35 and {event["key"] for event in view["events"]} >= {"intent.high_trigger", "demos.digest"}
+    assert view["can_edit"] is True and len(view["rules"]) == 37 and {event["key"] for event in view["events"]} >= {"intent.high_trigger", "demos.digest"}
 
     body = {**view["settings"], "paused": True, "fallback_emails": ["Annie@Beacon.li", "annie@beacon.li"]}
     saved = await api.put("/api/v2/notifications/settings", json=body, headers=headers)

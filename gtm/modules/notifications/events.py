@@ -13,7 +13,7 @@ from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentWatchRecord
 from gtm.modules.notifications import service
-from gtm.modules.notifications.vocabulary import CALIBRATION, CONTACTS_THIN, HIGH_INTENT, INBOX_PAUSED, INBOX_RESUMED, PRE_EVENT, RESEARCH_READY, RUN_ISSUES, RUN_PROBLEM
+from gtm.modules.notifications.vocabulary import AUDIT_FINDINGS, CALIBRATION, CONTACTS_THIN, CONTENT_BACKLOG_LOW, HIGH_INTENT, INBOX_PAUSED, INBOX_RESUMED, PRE_EVENT, RESEARCH_READY, RUN_ISSUES, RUN_PROBLEM
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTION_LABELS, OPEN_STATUSES, RESEARCH_SLOT, PARTNER_SLOT, SECTION_LABELS, SECTION_OF
 from gtm.platform.config import get_settings
@@ -212,3 +212,14 @@ async def inbox_resumed(session: AsyncSession, inbox_id: uuid.UUID, email: str, 
 
 async def calibration(session: AsyncSession, person: str, user_id: uuid.UUID, now: datetime) -> int:
     return await service.emit(session, CALIBRATION, {"dedupe": f"{user_id}:{now.isoformat()}", "tokens": {"person": person, "url": crm_url("/settings/agents")}}, now)
+
+
+# Marketing alerts. Whatever stages a piece, finishes an audit or counts the backlog calls these; the rules are off until an admin switches one on.
+async def audit_findings(session: AsyncSession, audit: str, run_id: uuid.UUID, findings: list[str], owner: str | None, now: datetime) -> int:
+    if not findings:
+        return 0
+    return await service.emit(session, AUDIT_FINDINGS, {"dedupe": f"audit:{run_id}", "tokens": {"audit": audit, "count": str(len(findings)), "findings": "\n".join(f"- {line}" for line in findings[:5]), "owner": owner or "nobody yet", "url": crm_url("/marketing")}}, now)
+
+
+async def content_backlog_low(session: AsyncSession, left: int, days: int, floor: int, now: datetime) -> int:
+    return await service.emit(session, CONTENT_BACKLOG_LOW, {"dedupe": f"content-backlog:{now:%G-W%V}", "tokens": {"left": str(left), "days": str(days), "floor": str(floor), "url": crm_url("/marketing")}}, now)
