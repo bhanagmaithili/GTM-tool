@@ -427,3 +427,21 @@ async def test_a_finding_with_nobody_named_goes_to_the_marketing_head_not_to_nob
     head, _ = await _person(db_session, "marketing_head")
     await db_session.commit()
     assert await findings._owner(db_session, None, None, None, None) == head
+
+
+async def test_the_event_hooks_start_only_the_audits_set_for_that_moment_and_never_raise(api, db_session, studio, monkeypatch):
+    from gtm.modules.marketing_plan import audit_hooks, audits_schedule
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    assert await audit_hooks.before_event(db_session) == []  # audit runs are off
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    assert await audit_hooks.after_import(db_session) == [] and await audit_hooks.after_event(db_session) == []  # no audit is on for those moments yet
+    assert await audit_hooks.before_event(db_session) == ["capture"]
+
+    async def broken(*_a, **_k):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(audits_schedule, "trigger", broken)
+    assert await audit_hooks.before_event(db_session) == []  # a failing audit never stops an event
