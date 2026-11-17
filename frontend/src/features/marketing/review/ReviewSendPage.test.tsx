@@ -40,6 +40,12 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   usePutContentApprovalSettings: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useGetContentApprovalSettings: () => ({ data: { email_link_approval: api.linksOn.current, approvers: {}, chains: {}, role_holders: {} }, isLoading: false }),
   getGetContentApprovalSettingsQueryKey: () => ["approval-settings"],
+  // The tool publish card (X-2) reads its piece's tool state: none here, so it shows nothing.
+  useGetContentPieceToolPublish: () => ({ data: undefined, isLoading: false, error: null }),
+  useActOnContentPieceToolPublish: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useChangeContentPieceToolDetails: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRefreshContentPieceToolStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  getGetContentPieceToolPublishQueryKey: (id: string) => ["tool-publish", id],
   getGetContentPieceQueryKey: (id: string) => ["piece", id],
   getListContentPiecesQueryKey: () => ["pieces"],
   getGetContentPieceCountsQueryKey: () => ["piece-counts"],
