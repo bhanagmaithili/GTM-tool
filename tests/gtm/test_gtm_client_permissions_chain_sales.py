@@ -79,7 +79,7 @@ async def test_a_waiting_change_is_invisible_to_the_sign_off_check_and_the_brief
 
     shown, got = await library()
     assert "Old scope" in shown and "Wider scope" not in shown and "Logo on the site" not in shown and logo["id"] not in shown  # the payload reads only what is in force
-    assert all(p["status"] != "granted" for p in got["client_permissions"] if p["kind"] == "logo")
+    assert not any(p["logo_ok"] for p in got["client_permissions"])  # the waiting logo grant allows nothing yet
     assert (await api.get(f"{URL}/signoff?account_id={account}&kind=case_study", headers=mine)).json() == {"ok": True, "permission_id": case, "reason": None}
     assert not (await api.get(f"{URL}/signoff?account_id={account}&kind=logo", headers=mine)).json()["ok"]  # the waiting logo grant is no sign-off yet
     assert (await api.get(f"{URL}/{case}", headers=mine)).json()["evidence_url"] == "https://drive.example/s.pdf"  # the record itself still holds the old sign-off
