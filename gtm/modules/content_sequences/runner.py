@@ -16,6 +16,7 @@ from gtm.modules.content import site_fix
 from gtm.modules.content_sequences import agent, backlog, measure_tasks, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.marketing_backlog import fill_waiting
 from gtm.modules.marketing_backlog import theme as backlog_theme
 from gtm.modules.marketing_plan import target
 from gtm.modules.sourcing.settings import load as load_settings
@@ -67,6 +68,7 @@ async def sweep(session: AsyncSession, today: date) -> int:
         if period is None:
             continue
         made += await _make_run(session, seq, period, now)
+    await fill_waiting.fill(session, now)  # Pillar pages P1 (OFF): a run still waiting for its theme takes the next Accepted idea
     await agent.start_due(session, today, now)
     await backlog_theme.sync(session, now)  # X-8: a Scheduled idea whose piece is now posted becomes Done
     await backlog.check_low(session, now)  # 'Backlog running low' tasks (none until the backlog reports a count)
