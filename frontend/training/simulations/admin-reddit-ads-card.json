@@ -1,0 +1,31 @@
+{
+  "id": "admin-reddit-ads-card",
+  "title": "Connect Reddit ads spend",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-1"
+  ],
+  "release": "v5.72-connects",
+  "version": "v5.72-connects",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "Where the Reddit (ads) keys go and what stays off until they are saved.",
+  "learned": [
+    "Where Reddit (ads) is connected",
+    "That it is OFF and reads only"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "Settings > Integrations has a Reddit (ads) card. It needs the Reddit app client id, client secret and refresh token, and the ad account id from the admin, plus Reddit's Ads API access approval. It is OFF: nothing is contacted until a key is saved and the switch is on. Then Test connection and Dry run show what it would read, and it reads yesterday's ad spend, impressions and clicks once a day into the ads numbers. Read only: nothing is created or changed there.",
+      "action": "next"
+    }
+  ]
+}
