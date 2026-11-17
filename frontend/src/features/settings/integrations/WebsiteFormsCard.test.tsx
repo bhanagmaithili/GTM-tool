@@ -39,6 +39,12 @@ describe("Settings: Website forms", () => {
     api.data = view();
   });
 
+  it("tells the owner to make up the secret, not to copy one from Framer", () => {
+    render(<WebsiteFormsCard />);
+    expect(screen.getByText(/Make up a secret of at least 32 characters, put it in the Framer form's webhook settings, and paste the same one here\./)).toBeTruthy();
+    expect(screen.queryByText(/Framer shows/)).toBeNull();
+  });
+
   it("never shows the secret, only whether it is set and its last four", () => {
     api.data = view({ secret_set: true, secret_hint: "abcd" });
     render(<WebsiteFormsCard />);
