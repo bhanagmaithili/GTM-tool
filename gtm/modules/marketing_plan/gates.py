@@ -106,8 +106,8 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
             _g("G3", "not_built", "The suggestion backlog and its cadence are not in the CRM yet."),
             g4(r, facts),
             _g("G5", points["chain"].state if "chain" in points else "no", points["chain"].why if "chain" in points else "No approval chain is known for this channel."),
-            _g("G6", "not_built", "No publish slot puts an approved item in the tool's safe state yet."),
-            _g("G7", "not_built", "No scheduled status check reads the tool back yet."),
+            _g("G6", points["publish"].state, points["publish"].why) if "publish" in points else _g("G6", "not_built", "No publish slot puts an approved item in the tool's safe state yet."),
+            _g("G7", points["status"].state, points["status"].why) if "status" in points else _g("G7", "not_built", "No scheduled status check reads the tool back yet."),
             _g("G8", "yes", "A number for this channel is from the last 30 days, and the motion has a bound tile with a target.") if points.get("measure") and points["measure"].state == "yes" and motion is not None and motion.id in targets else
             _g("G8", "no", "Needs a number for this channel from the last 30 days and a bound tile with a target on its motion."),
             _g("G9", "not_built", "The intelligence agent and the learning loop are not in the CRM yet; the Friday review lists the channel's items."),
