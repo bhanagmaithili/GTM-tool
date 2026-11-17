@@ -74,14 +74,23 @@ async def stored_key(session: AsyncSession) -> dict[str, Any] | None:
         return None
 
 
-from gtm.modules.google_sync import sync  # noqa: E402
+from gtm.modules.google_sync import sync
+from gtm.modules.google_sync.indexing import check_indexing  # noqa: E402
 from gtm.modules.google_sync.sync import GA4_TEXT, SC_TEXT, SYNC_NOTE, _as_of, _end, last_full_week  # noqa: E402,F401
 
 
 async def sync_week(session: AsyncSession, client: ReportingClient, week: date, *, dry_run: bool) -> GoogleSyncWeek:
     """One Mon-Sun week with the saved site and property. A dry run does the same reading and matching, then undoes the writes."""
     config = await settings_row(session)
-    return await sync.sync_week(session, client, week, dry_run=dry_run, site=config.gsc_site, prop=config.ga4_property)
+    return await sync.sync_week(
+        session,
+        client,
+        week,
+        dry_run=dry_run,
+        site=config.gsc_site,
+        prop=config.ga4_property,
+        calculator_event=config.calculator_event,
+    )
 
 
 # ---- runs, the schedule and failures --------------------------------------------------------------------------------------------------------------
@@ -146,6 +155,12 @@ async def run_week(session: AsyncSession, client: ReportingClient, week: date, *
     started = datetime.now(UTC)
     try:
         result = await sync_week(session, client, week, dry_run=False)
+        try:  # a refused inspection must not cost the week's other numbers
+            indexing_counts = await check_indexing(
+                session, client, (await settings_row(session)).gsc_site, week, dry_run=False
+            )
+        except GoogleReportError as error:
+            indexing_counts = {"error": str(error)}
     except GoogleReportError as error:
         await session.rollback()
         message = str(error)
@@ -160,7 +175,8 @@ async def run_week(session: AsyncSession, client: ReportingClient, week: date, *
             kind,
             "ok",
             started,
-            result.model_dump(mode="json", exclude={"unmatched", "site"}) | {"unmatched": len(result.unmatched)},
+            result.model_dump(mode="json", exclude={"unmatched", "site"})
+            | {"unmatched": len(result.unmatched), "indexing": indexing_counts},
         )
         await session.commit()
         return "ok"
@@ -226,9 +242,14 @@ async def status(session: AsyncSession) -> GoogleSyncStatus:
     runs = (await session.scalars(select(GoogleSyncRun).order_by(GoogleSyncRun.finished_at.desc()).limit(8))).all()
     return GoogleSyncStatus(
         enabled=row.enabled, gsc_site=row.gsc_site, ga4_property=row.ga4_property, has_key=bool(row.service_account_key), service_account_email=row.service_account_email,
+        calculator_event=row.calculator_event,
         can_save_key=bool((get_settings().token_encryption_key or "").strip()), last_synced_at=row.last_synced_at, last_week_start=row.last_week_start, last_status=row.last_status,
         last_error=row.last_error, recent=[GoogleSyncRunView(week_start=r.week_start, kind=r.kind, status=r.status, error=r.error, finished_at=r.finished_at) for r in runs],
     )  # fmt: skip
+
+
+async def set_calculator_event(session: AsyncSession, name: str | None) -> None:
+    (await settings_row(session)).calculator_event = (name or "").strip() or None
 
 
 async def set_enabled(session: AsyncSession, enabled: bool) -> None:

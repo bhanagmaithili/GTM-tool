@@ -6,6 +6,7 @@ matching and then undoes the writes.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -87,6 +88,57 @@ def _total(rows: list[dict[str, Any]], field: str) -> float:
     return float(rows[0].get(field) or 0) if rows else 0.0
 
 
+def _fold_views(rows: list[dict[str, Any]]) -> dict[str, float]:
+    """Page key to page views (C28-3: the visits an account's own page got)."""
+    acc: dict[str, float] = defaultdict(float)
+    for row in rows:
+        key = page_key(row.get("pagePath"), SITE_HOST)
+        if key is not None:
+            acc[key] += float(row.get("screenPageViews") or 0)
+    return dict(acc)
+
+
+CAMPAIGN_ROWS = 30
+NO_CAMPAIGN = frozenset({"(not set)", "(direct)", "(organic)", "(referral)", "(data deleted)", ""})
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:50]
+
+
+async def _ga4_extras(
+    client: ReportingClient, prop: str, start: date, end: date, calculator_event: str | None
+) -> dict[str, float]:
+    """Return visits (B16-3), key events per campaign (B16-3) and the calculator completion count (A9-3), as site numbers."""
+    out: dict[str, float] = {}
+    visits = {
+        str(r.get("newVsReturning") or "").lower(): float(r.get("sessions") or 0)
+        for r in await client.ga4_report(prop, start, end, dimensions=["newVsReturning"], metrics=["sessions"])
+    }
+    returning, new = visits.get("returning", 0.0), visits.get("new", 0.0)
+    out["ga4_sessions_returning"], out["ga4_sessions_new"] = returning, new
+    out["ga4_return_visit_share"] = returning / (returning + new) * 100 if returning + new else 0.0
+    campaigns = [
+        r
+        for r in await client.ga4_report(
+            prop, start, end, dimensions=["sessionCampaignName"], metrics=["sessions", "keyEvents"]
+        )
+        if str(r.get("sessionCampaignName") or "").strip().lower() not in NO_CAMPAIGN
+    ]
+    for r in sorted(campaigns, key=lambda r: -float(r.get("sessions") or 0))[:CAMPAIGN_ROWS]:
+        slug = _slug(str(r["sessionCampaignName"]))
+        if slug:
+            out[f"ga4_campaign_{slug}_sessions"] = float(r.get("sessions") or 0)
+            out[f"ga4_campaign_{slug}_key_events"] = float(r.get("keyEvents") or 0)
+    if calculator_event:
+        flt = {"filter": {"fieldName": "eventName", "stringFilter": {"matchType": "EXACT", "value": calculator_event}}}
+        rows = await client.ga4_report(
+            prop, start, end, dimensions=["eventName"], metrics=["eventCount"], dimension_filter=flt
+        )
+        out["ga4_calculator_completions"] = sum(float(r.get("eventCount") or 0) for r in rows)
+    return out
+
+
 # ---- one week -----------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -150,7 +202,14 @@ async def _write_site(
 
 
 async def sync_week(
-    session: AsyncSession, client: ReportingClient, week: date, *, dry_run: bool, site: str, prop: str
+    session: AsyncSession,
+    client: ReportingClient,
+    week: date,
+    *,
+    dry_run: bool,
+    site: str,
+    prop: str,
+    calculator_event: str | None = None,
 ) -> GoogleSyncWeek:
     """Fetch one Mon-Sun week and write it. A dry run does exactly the same reading and matching, then undoes the writes."""
     start, end = week, _end(week)
@@ -164,9 +223,13 @@ async def sync_week(
         await client.ga4_report(prop, start, end, dimensions=["landingPage"], metrics=["sessions", "keyEvents"])
     )
     ga_all = await client.ga4_report(prop, start, end, dimensions=[], metrics=["sessions", "keyEvents"])
+    ga_views = _fold_views(
+        await client.ga4_report(prop, start, end, dimensions=["pagePath"], metrics=["screenPageViews"])
+    )
+    extra = await _ga4_extras(client, prop, start, end, calculator_event)
 
     addresses = await _address_map(session)
-    pages = set(sc_pages) | set(sc_brandless) | set(ga_pages)
+    pages = set(sc_pages) | set(sc_brandless) | set(ga_pages) | set(ga_views)
     entries: list[dict[str, Any]] = []
     unmatched: list[GoogleSyncUnmatched] = []
     matched = 0
@@ -189,6 +252,7 @@ async def sync_week(
             (SC_SOURCE, f"nonbrand_{m}", sc_brandless[key][m]) for m in ("clicks", "impressions") if key in sc_brandless
         ]
         numbers += [(GA4_SOURCE, m, ga_pages[key][m]) for m in ("sessions", "key_events") if key in ga_pages]
+        numbers += [(GA4_SOURCE, "page_views", ga_views[key])] if key in ga_views else []
         entries += [
             {
                 "asset_id": asset_id,
@@ -207,11 +271,16 @@ async def sync_week(
         "search_console_clicks": _total(sc_all, "clicks"), "search_console_nonbrand_clicks": _total(sc_nonbrand, "clicks"), "search_console_impressions": _total(sc_all, "impressions"),
         "search_console_ctr": _total(sc_all, "ctr") * 100, "search_console_avg_position": _total(sc_all, "position"), "ga4_sessions": _total(ga_all, "sessions"), "ga4_key_events": _total(ga_all, "keyEvents"),
     }  # fmt: skip
+    site_totals |= extra
     site_rows = [
         (
             k,
             v,
-            {"search_console_ctr": "percent", "search_console_avg_position": "position"}.get(k, "count"),
+            {
+                "search_console_ctr": "percent",
+                "search_console_avg_position": "position",
+                "ga4_return_visit_share": "percent",
+            }.get(k, "count"),
             GA4_TEXT if k.startswith("ga4_") else SC_TEXT,
         )
         for k, v in site_totals.items()

@@ -34,7 +34,7 @@ function Tiles({ tiles }: { tiles: PlanTileRow[] }) {
       {tiles.map((t) => (
         <div key={t.id} className="rounded-md border border-line-subtle p-3" title={t.source ? `${t.source}${t.as_of ? `, as of ${formatDateTime(t.as_of)}` : ""}` : undefined}>
           <div className="text-xs text-fg-muted">{t.label}</div>
-          <div className="mt-1 text-xl font-semibold tabular-nums">{t.value ?? "—"}</div>
+          <div className={t.value == null ? "mt-1 text-sm text-fg-muted" : "mt-1 text-xl font-semibold tabular-nums"}>{t.value ?? (t.bound ? "No value yet" : "No source yet")}</div>
           <div className="text-xs text-fg-muted">{t.target != null ? `Target ${t.target}` : t.context ?? ""}</div>
           {t.progress != null ? <Bar className="mt-2 w-full" parts={[[t.progress, "fill-accent"]]} /> : null}
         </div>

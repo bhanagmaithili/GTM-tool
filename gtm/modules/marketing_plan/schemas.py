@@ -110,6 +110,7 @@ class PlanTileRow(BaseModel):
     source: str | None
     as_of: UtcDatetime | None
     progress: float | None = Field(description="Value as a share of target, 0 to 1; null without a target or a value.")
+    bound: bool = Field(True, description="False when the tile has no source yet (nothing typed and nothing to read): the page says No source yet, never zero.")
 
 
 class PlanMotionHeader(BaseModel):

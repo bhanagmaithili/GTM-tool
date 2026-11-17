@@ -6,13 +6,14 @@ import {
   useGoogleSyncBackfill,
   useGoogleSyncDryRun,
   useGoogleSyncSaveKey,
+  useGoogleSyncSettings,
   useGoogleSyncStatus,
   useGoogleSyncSwitch,
   useGoogleSyncTest,
 } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
 import type { GoogleSyncBackfillResult, GoogleSyncTestResult, GoogleSyncWeek } from "@/shared/api/generated/model";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/lib/format";
-import { Button, Card, CardBody, CardHeader, ErrorState, Field, Skeleton, Textarea, toast } from "@/shared/ui";
+import { Button, Card, CardBody, CardHeader, ErrorState, Field, Input, Skeleton, Textarea, toast } from "@/shared/ui";
 import { problem } from "./forms";
 
 /** One plain line: when the Google sync last ran and how it went. Shows nothing until the sync has been turned on or has run. */
@@ -58,6 +59,8 @@ export function GoogleSyncTab() {
   const test = useGoogleSyncTest();
   const dryRun = useGoogleSyncDryRun();
   const flip = useGoogleSyncSwitch();
+  const settings = useGoogleSyncSettings();
+  const [event, setEvent] = useState<string | null>(null);
   const backfill = useGoogleSyncBackfill();
   const [filled, setFilled] = useState<GoogleSyncBackfillResult | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: getGoogleSyncStatusQueryKey() });
@@ -120,6 +123,21 @@ export function GoogleSyncTab() {
               }
             >
               Save key
+            </Button>
+          </span>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="ROI calculator completions" />
+        <CardBody className="flex flex-col gap-3">
+          <p className="text-sm text-fg-muted">The GA4 event name that means someone finished the ROI calculator. Empty means it is not counted. The weekly count goes to the Conversion numbers.</p>
+          <Field label="GA4 event name">
+            <Input value={event ?? s.calculator_event ?? ""} onChange={(e) => setEvent(e.target.value)} placeholder="for example roi_calculator_completed" />
+          </Field>
+          <span className="flex gap-2">
+            <Button size="sm" variant="secondary" disabled={event === null || settings.isPending} onClick={() => settings.mutate({ data: { calculator_event: event } }, { onSuccess: () => { setEvent(null); toast.success("Saved"); void refresh(); }, onError: (e) => toast.error(problem(e, "Couldn't save.")) })}>
+              Save
             </Button>
           </span>
         </CardBody>

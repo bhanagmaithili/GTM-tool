@@ -8461,6 +8461,63 @@
               }
             ],
             "title": "Mode"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person its findings go to first; empty clears it. Must be an active Marketing user.",
+            "title": "Owner Id"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "enum": [
+                  "manual",
+                  "daily",
+                  "weekly",
+                  "monthly",
+                  "before_event",
+                  "before_publish"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule"
+          },
+          "schedule_day": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Day"
+          },
+          "watch": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Community scout: what to watch, one subreddit, forum, channel or keyword per line; empty clears it.",
+            "title": "Watch"
           }
         },
         "title": "AuditEdit",
@@ -8599,6 +8656,79 @@
           "open_findings": {
             "title": "Open Findings",
             "type": "integer"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who its findings go to first.",
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "schedule": {
+            "default": "manual",
+            "enum": [
+              "manual",
+              "daily",
+              "weekly",
+              "monthly",
+              "before_event",
+              "before_publish"
+            ],
+            "title": "Schedule",
+            "type": "string"
+          },
+          "schedule_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Weekly only: 0 Monday to 6 Sunday.",
+            "title": "Schedule Day"
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name the rest of the CRM calls it by, e.g. marketing.audit.site.",
+            "title": "Slot"
+          },
+          "watch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The community scout's watch list, one per line.",
+            "title": "Watch"
           }
         },
         "required": [
@@ -36688,8 +36818,39 @@
         "title": "GoogleSyncRunView",
         "type": "object"
       },
+      "GoogleSyncSettingsBody": {
+        "properties": {
+          "calculator_event": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The GA4 event name for a finished ROI calculator. Empty clears it.",
+            "title": "Calculator Event"
+          }
+        },
+        "title": "GoogleSyncSettingsBody",
+        "type": "object"
+      },
       "GoogleSyncStatus": {
         "properties": {
+          "calculator_event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The GA4 event name that counts a finished ROI calculator. Empty: not counted.",
+            "title": "Calculator Event"
+          },
           "can_save_key": {
             "description": "False when the CRM has no encryption key, so a key cannot be saved safely.",
             "title": "Can Save Key",
@@ -62658,6 +62819,38 @@
         "title": "PlanCounts",
         "type": "object"
       },
+      "PlanEventChoice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "starts"
+        ],
+        "title": "PlanEventChoice",
+        "type": "object"
+      },
       "PlanExperiment": {
         "properties": {
           "change": {
@@ -64307,6 +64500,37 @@
         "title": "PlanSettings",
         "type": "object"
       },
+      "PlanSourceChoice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "rule"
+        ],
+        "title": "PlanSourceChoice",
+        "type": "object"
+      },
       "PlanSourceRow": {
         "properties": {
           "attribution_key": {
@@ -64710,6 +64934,22 @@
             "title": "Crm Readers",
             "type": "object"
           },
+          "event_readers": {
+            "description": "The readers that are about one event: the tile's source detail is reader:<event id>.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Event Readers",
+            "type": "array"
+          },
+          "events": {
+            "description": "The events a tile can point at.",
+            "items": {
+              "$ref": "#/components/schemas/PlanEventChoice"
+            },
+            "title": "Events",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/PlanTileConfig"
@@ -64724,6 +64964,22 @@
             "description": "Every source kind and what it reads.",
             "title": "Kinds",
             "type": "object"
+          },
+          "lead_sources": {
+            "description": "The lead sources a tile can point at, with their Counted by rule.",
+            "items": {
+              "$ref": "#/components/schemas/PlanSourceChoice"
+            },
+            "title": "Lead Sources",
+            "type": "array"
+          },
+          "source_readers": {
+            "description": "The readers that are about one lead source: the tile's source detail is reader:<lead source id>.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Readers",
+            "type": "array"
           }
         },
         "required": [
@@ -64746,6 +65002,12 @@
               }
             ],
             "title": "As Of"
+          },
+          "bound": {
+            "default": true,
+            "description": "False when the tile has no source yet (nothing typed and nothing to read): the page says No source yet, never zero.",
+            "title": "Bound",
+            "type": "boolean"
           },
           "context": {
             "anyOf": [
@@ -88545,6 +88807,295 @@
           "on"
         ],
         "title": "ToneSwitch",
+        "type": "object"
+      },
+      "ToolConnectionList": {
+        "properties": {
+          "can_save_secrets": {
+            "description": "False when the CRM has no encryption key, so a key cannot be saved safely.",
+            "title": "Can Save Secrets",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ToolConnectionView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "can_save_secrets"
+        ],
+        "title": "ToolConnectionList",
+        "type": "object"
+      },
+      "ToolConnectionView": {
+        "properties": {
+          "about": {
+            "title": "About",
+            "type": "string"
+          },
+          "cadence": {
+            "title": "Cadence",
+            "type": "string"
+          },
+          "csv_fallback": {
+            "title": "Csv Fallback",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ToolFieldView"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_period": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Period"
+          },
+          "last_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status"
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          },
+          "ready": {
+            "description": "Every field is saved, so Test connection and the switch can be used.",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/ToolRunView"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "label",
+          "about",
+          "cadence",
+          "enabled",
+          "ready",
+          "fields",
+          "csv_fallback",
+          "recent"
+        ],
+        "title": "ToolConnectionView",
+        "type": "object"
+      },
+      "ToolDryRunResult": {
+        "properties": {
+          "numbers": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Numbers",
+            "type": "object"
+          },
+          "period": {
+            "format": "date",
+            "title": "Period",
+            "type": "string"
+          },
+          "skipped_manual": {
+            "title": "Skipped Manual",
+            "type": "integer"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "numbers",
+          "written",
+          "skipped_manual"
+        ],
+        "title": "ToolDryRunResult",
+        "type": "object"
+      },
+      "ToolFieldView": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "saved": {
+            "description": "A value is saved. Secret values are never returned; other values are in `value`.",
+            "title": "Saved",
+            "type": "boolean"
+          },
+          "secret": {
+            "title": "Secret",
+            "type": "boolean"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "secret",
+          "saved"
+        ],
+        "title": "ToolFieldView",
+        "type": "object"
+      },
+      "ToolRunView": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "period": {
+            "format": "date",
+            "title": "Period",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period",
+          "kind",
+          "status",
+          "finished_at"
+        ],
+        "title": "ToolRunView",
+        "type": "object"
+      },
+      "ToolSwitchBody": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "ToolSwitchBody",
+        "type": "object"
+      },
+      "ToolTestResult": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message"
+        ],
+        "title": "ToolTestResult",
+        "type": "object"
+      },
+      "ToolValuesBody": {
+        "properties": {
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Field name to value. Secret fields are write-only. A blank value leaves that field as it is.",
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "title": "ToolValuesBody",
         "type": "object"
       },
       "ToolView": {
@@ -123875,6 +124426,48 @@
         ]
       }
     },
+    "/api/v2/marketing/control/google-sync/settings": {
+      "put": {
+        "description": "The GA4 event name that counts a finished ROI calculator. Empty clears it.",
+        "operationId": "google_sync_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSyncSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleSyncStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Sync Settings",
+        "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
     "/api/v2/marketing/control/google-sync/switch": {
       "put": {
         "description": "Turn the weekly sync on or off. It cannot be turned on without a saved key.",
@@ -125725,6 +126318,220 @@
         "summary": "Get Marketing Summary",
         "tags": [
           "marketing"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools": {
+      "get": {
+        "description": "Every tool the CRM can read: its fields (secrets show only whether they are saved), the switch and when it last synced.",
+        "operationId": "list_tool_connections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolConnectionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tool Connections",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools/{tool}/dry-run": {
+      "post": {
+        "description": "Read the latest period from the tool and show what would be written. Keeps nothing.",
+        "operationId": "dry_run_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "title": "Tool",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolDryRunResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dry Run Tool",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools/{tool}/switch": {
+      "put": {
+        "description": "Turn the scheduled sync on or off. It cannot be turned on until every field is saved.",
+        "operationId": "switch_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "title": "Tool",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolSwitchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolConnectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Tool",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools/{tool}/test": {
+      "post": {
+        "description": "One small read-only call to the tool. Writes nothing.",
+        "operationId": "test_tool_connection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "title": "Tool",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolTestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Tool Connection",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools/{tool}/values": {
+      "put": {
+        "description": "Save the fields that were sent (blank leaves a field as it is). Secrets are sealed; refused when the CRM has no encryption key.",
+        "operationId": "save_tool_values",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "title": "Tool",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolValuesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolConnectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Tool Values",
+        "tags": [
+          "marketing tool connections"
         ]
       }
     },

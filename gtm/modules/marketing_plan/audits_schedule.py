@@ -1,0 +1,75 @@
+"""When audits run by themselves. One hourly beat asks which audits are due; the run itself is the ordinary ``audits_run.start``.
+
+Schedules: daily, weekly (on ``schedule_day``, 0 = Monday), monthly (the first), and the two event ones (``before_event``, ``before_publish``) that run only when
+that part of the CRM calls ``trigger``. An audit is due once per period: any run since the period began, however it ended, counts, so a failing audit does not
+retry every hour and spend Studio. Everything here is behind the audit switch and the audit's own switch, both OFF until Rakesh turns them on. Nothing is sent.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.marketing_plan import audits_run
+from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
+from gtm.platform.errors import Unprocessable
+from gtm.platform.types import utc_now_naive
+
+logger = logging.getLogger(__name__)
+SCHEDULES = ("manual", "daily", "weekly", "monthly", "before_event", "before_publish")
+TIMED = ("daily", "weekly", "monthly")
+
+
+def period_start(schedule: str, day: int | None, now: datetime) -> datetime | None:
+    """When the period that ``now`` is in began (UTC); None for a schedule that is not timed."""
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if schedule == "daily":
+        return midnight
+    if schedule == "weekly":
+        return midnight - timedelta(days=(now.weekday() - (day or 0)) % 7)
+    if schedule == "monthly":
+        return midnight.replace(day=1)
+    return None
+
+
+async def due(session: AsyncSession, now: datetime | None = None) -> list[AuditRecord]:
+    now = now or utc_now_naive()
+    out = []
+    for audit in await session.scalars(select(AuditRecord).where(AuditRecord.schedule.in_(TIMED), AuditRecord.enabled.is_(True)).order_by(AuditRecord.sort_order)):
+        since = period_start(audit.schedule, audit.schedule_day, now)
+        if since is None:
+            continue
+        ran = await session.scalar(select(func.count()).select_from(AuditRunRecord).where(AuditRunRecord.audit_id == audit.id, AuditRunRecord.started_at >= since))
+        if not ran:
+            out.append(audit)
+    return out
+
+
+async def _start_all(session: AsyncSession, audits: list[AuditRecord]) -> list[str]:
+    started = []
+    for audit in audits:
+        key = audit.key
+        try:
+            await audits_run.start(session, audit, None)
+            started.append(key)
+        except Unprocessable as why:  # switched off, no agent id yet, already running: skipped without noise
+            await session.rollback()
+            logger.info("Audit %s not started: %s", key, why.detail)
+    return started
+
+
+async def run_due(session: AsyncSession, now: datetime | None = None) -> list[str]:
+    """Start every timed audit that is due. Returns the keys started. Does nothing while the audit switch is off."""
+    if not await audits_run.enabled(session):
+        return []
+    return await _start_all(session, await due(session, now))
+
+
+async def trigger(session: AsyncSession, schedule: str) -> list[str]:
+    """Start the audits set to run ``before_event`` or ``before_publish``. Called by the Events or publish code when that moment comes."""
+    if schedule not in ("before_event", "before_publish") or not await audits_run.enabled(session):
+        return []
+    audits = list(await session.scalars(select(AuditRecord).where(AuditRecord.schedule == schedule, AuditRecord.enabled.is_(True)).order_by(AuditRecord.sort_order)))
+    return await _start_all(session, audits)

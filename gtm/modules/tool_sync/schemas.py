@@ -1,0 +1,68 @@
+"""What the tool connections screen shows. Names start with Tool so they stay unique in the OpenAPI document."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from pydantic import BaseModel, Field
+
+
+class ToolFieldView(BaseModel):
+    name: str
+    label: str
+    secret: bool
+    saved: bool = Field(description="A value is saved. Secret values are never returned; other values are in `value`.")
+    value: str | None = None
+
+
+class ToolRunView(BaseModel):
+    period: date
+    kind: str
+    status: str
+    error: str | None = None
+    finished_at: datetime
+
+
+class ToolConnectionView(BaseModel):
+    tool: str
+    label: str
+    about: str
+    cadence: str
+    enabled: bool
+    ready: bool = Field(description="Every field is saved, so Test connection and the switch can be used.")
+    fields: list[ToolFieldView]
+    csv_fallback: str
+    last_synced_at: datetime | None = None
+    last_period: date | None = None
+    last_status: str | None = None
+    last_error: str | None = None
+    recent: list[ToolRunView]
+
+
+class ToolConnectionList(BaseModel):
+    items: list[ToolConnectionView]
+    can_save_secrets: bool = Field(
+        description="False when the CRM has no encryption key, so a key cannot be saved safely."
+    )
+
+
+class ToolValuesBody(BaseModel):
+    values: dict[str, str] = Field(
+        description="Field name to value. Secret fields are write-only. A blank value leaves that field as it is."
+    )
+
+
+class ToolSwitchBody(BaseModel):
+    enabled: bool
+
+
+class ToolTestResult(BaseModel):
+    ok: bool
+    message: str
+
+
+class ToolDryRunResult(BaseModel):
+    period: date
+    numbers: dict[str, float]
+    written: int
+    skipped_manual: int

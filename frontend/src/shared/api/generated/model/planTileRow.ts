@@ -13,6 +13,8 @@ import type { PlanTileRowValue } from './planTileRowValue';
 
 export interface PlanTileRow {
   as_of: PlanTileRowAsOf;
+  /** False when the tile has no source yet (nothing typed and nothing to read): the page says No source yet, never zero. */
+  bound?: boolean;
   context: PlanTileRowContext;
   id: string;
   label: string;

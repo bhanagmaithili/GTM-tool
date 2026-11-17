@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 
 from gtm.integrations.google_reporting import GoogleReportError
 from gtm.modules.google_sync import service
+from gtm.modules.google_sync.indexing import check_indexing
 from gtm.modules.google_sync.matcher import page_key
 from gtm.modules.google_sync.models import GoogleSyncRun
 from gtm.modules.marketing_assets.metrics_models import AssetMetric
@@ -51,17 +52,38 @@ class Fake:
             {"keys": ["https://beacon.li/no-asset"], "clicks": 5, "impressions": 100, "ctr": 0.05, "position": 20.0},
         ]
 
-    async def ga4_report(self, property_id, start, end, *, dimensions, metrics):
+    async def ga4_report(self, property_id, start, end, *, dimensions, metrics, dimension_filter=None):
         self.calls += 1
         if self.fail:
             raise GoogleReportError(self.fail, status=403, access=True)
         assert property_id == "485816560"
+        if dimensions == ["pagePath"]:
+            return [
+                {"pagePath": "/big-book/", "screenPageViews": 55.0},
+                {"pagePath": "/elsewhere", "screenPageViews": 3.0},
+            ]
+        if dimensions == ["newVsReturning"]:
+            return [{"newVsReturning": "new", "sessions": 600.0}, {"newVsReturning": "returning", "sessions": 100.0}]
+        if dimensions == ["sessionCampaignName"]:
+            return [
+                {"sessionCampaignName": "Q4 Launch", "sessions": 50.0, "keyEvents": 5.0},
+                {"sessionCampaignName": "(not set)", "sessions": 900.0, "keyEvents": 1.0},
+            ]
+        if dimensions == ["eventName"]:
+            assert dimension_filter["filter"]["stringFilter"]["value"] == "roi_calc_done"
+            return [{"eventName": "roi_calc_done", "eventCount": 12.0}]
         if not dimensions:
             return [{"sessions": 700.0, "keyEvents": 14.0}]
         return [
             {"landingPage": "/big-book/", "sessions": 120.0, "keyEvents": 6.0},
             {"landingPage": "(not set)", "sessions": 9.0, "keyEvents": 0.0},
         ]
+
+    async def inspect_url(self, site, url):
+        self.calls += 1
+        if self.fail:
+            raise GoogleReportError(self.fail, status=403, access=True)
+        return {"verdict": "PASS", "coverageState": "Submitted and indexed"}
 
 
 async def _asset(api, db_session, url="https://beacon.li/big-book"):
@@ -79,10 +101,10 @@ async def test_week_lands_on_the_asset_and_the_site_and_a_rerun_changes_nothing(
     await _asset(api, db_session)
     first = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
     assert (first.pages_read, first.pages_matched) == (
-        2,
+        3,
         1,
-    )  # big-book (both spellings) and no-asset; (not set) is not a page
-    assert [u.page for u in first.unmatched] == ["beacon.li/no-asset"]
+    )  # big-book (both spellings), no-asset and elsewhere (page views only); (not set) is not a page
+    assert [u.page for u in first.unmatched] == ["beacon.li/no-asset", "beacon.li/elsewhere"]
     rows = await _rows(db_session)
     assert (
         rows[("search_console", "clicks")] == 40
@@ -107,11 +129,54 @@ async def test_week_lands_on_the_asset_and_the_site_and_a_rerun_changes_nothing(
         and site["ga4_sessions"] == (700, "Google sync (GA4)")
         and site["ga4_key_events"][0] == 14
     )
+    assert (
+        site["ga4_return_visit_share"][0] == pytest.approx(100 / 700 * 100) and site["ga4_sessions_returning"][0] == 100
+    )  # B16-3
+    assert site["ga4_campaign_q4_launch_key_events"][0] == 5 and not any(
+        "not_set" in k for k in site
+    )  # per campaign, "(not set)" left out
+    assert "ga4_calculator_completions" not in site  # no event name saved: not counted
+    assert rows[("ga4", "page_views")] == 55  # C28-3: views of the asset's own page, "/big-book/" matched the asset
     again = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
     assert again.page_rows_written == first.page_rows_written and await _rows(db_session) == rows
     assert (
-        await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 7
-    )  # replaced in place, not added
+        await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 12
+    )  # 7 totals + 3 return-visit numbers + 2 for the campaign; replaced in place, not added
+
+
+async def test_the_calculator_event_the_indexing_check_and_a_refused_inspection(api, db_session):
+    asset_id = await _asset(api, db_session)
+    (await service.settings_row(db_session)).calculator_event = "roi_calc_done"
+    await db_session.commit()
+    result = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)  # A9-3
+    assert result.site["ga4_calculator_completions"] == 12
+    counts = await check_indexing(db_session, Fake(), "sc-domain:beacon.li", WEEK, dry_run=False)  # A5-4
+    assert counts["checked"] == 1 and counts["indexed"] == 1
+    rows = {
+        (r.source, r.metric): float(r.value)
+        for r in (await db_session.scalars(select(AssetMetric).where(AssetMetric.asset_id == asset_id))).all()
+    }
+    assert rows[("search_console", "indexed")] == 1
+    share = await db_session.scalar(
+        select(MetricValueRecord.value).where(MetricValueRecord.metric_key == "search_console_indexed_share")
+    )
+    assert float(share) == 100
+    dry = await check_indexing(db_session, Fake(), "sc-domain:beacon.li", date(2026, 11, 16), dry_run=True)
+    assert (
+        dry["checked"] == 1
+        and await db_session.scalar(
+            select(func.count()).select_from(AssetMetric).where(AssetMetric.metric == "indexed")
+        )
+        == 1
+    )  # the dry run kept nothing
+
+    class Quota(Fake):
+        async def inspect_url(self, site, url):
+            raise GoogleReportError("quota", status=429)
+
+    assert (await check_indexing(db_session, Quota(), "sc-domain:beacon.li", WEEK, dry_run=True))["stopped"].startswith(
+        "Google's daily"
+    )
 
 
 async def test_manual_numbers_win_and_a_dry_run_writes_nothing(api, db_session):

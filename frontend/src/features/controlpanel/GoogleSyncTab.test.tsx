@@ -14,6 +14,7 @@ vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel"
   useGoogleSyncSaveKey: () => ({ isPending: false, mutate: (v: { data: { key: string } }, o: { onSuccess: () => void }) => { state.calls.push(`key:${v.data.key}`); o.onSuccess(); } }),
   useGoogleSyncSwitch: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`switch:${v.data.enabled}`); o.onSuccess(); } }),
   useGoogleSyncTest: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ search_console: "ok", ga4: "Google refused the report: add the service account's email as a user of that property." }) }),
+  useGoogleSyncSettings: () => ({ isPending: false, mutate: (v: { data: { calculator_event: string } }, o: { onSuccess: () => void }) => { state.calls.push(`event:${v.data.calculator_event}`); o.onSuccess(); } }),
   useGoogleSyncBackfill: () => ({
     isPending: false,
     mutate: (v: { data: { dry_run: boolean } }, o: { onSuccess: (r: unknown) => void }) => {
@@ -67,6 +68,14 @@ describe("GoogleSyncTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Fill the next 3 weeks" }));
     expect(screen.getByText("Filled 3 weeks. 2 left.")).toBeInTheDocument();
     expect(state.calls).toEqual(["backfill:true", "backfill:false"]);
+  });
+
+  it("saves the calculator event name", () => {
+    state.calls = [];
+    show();
+    fireEvent.change(screen.getByLabelText("GA4 event name"), { target: { value: "roi_calc_done" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    expect(state.calls).toEqual(["event:roi_calc_done"]);
   });
 
   it("says nothing about the last sync until it is on or has run, then says how it went", () => {

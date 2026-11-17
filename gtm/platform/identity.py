@@ -92,6 +92,7 @@ PERMISSIONS: tuple[Permission, ...] = (
                "everyone else, admins included, only by a personal grant by name (Control panel access, below).", "Marketing", ()),
 )
 CAPABILITIES = tuple(p.key for p in PERMISSIONS)
+NAMED_ONLY = frozenset({"marketing_admin"})  # the CEO has it by role; everyone else only by a grant made by name
 BY_KEY = {p.key: p for p in PERMISSIONS}
 CAPABILITY_DEFAULTS: dict[str, dict[str, bool]] = {role: {p.key: role in p.roles for p in PERMISSIONS} for role in (*EDITABLE_ROLES, FINANCE_ROLE)}
 # The old all-in-one "manage the team" power, split on 2026-10-27; a role that still only has it gets every part.
@@ -140,6 +141,10 @@ def resolve_role(role: str, configured: Any) -> frozenset[str]:
     """A role's permissions: the defaults, with whatever Settings changed (the stored role permissions)."""
     if role in ADMIN_ROLES:
         return frozenset(CAPABILITIES)
+    return frozenset(c for c in _resolve_role(role, configured) if c not in NAMED_ONLY)  # a named-only permission is never a role's: only a personal grant gives it
+
+
+def _resolve_role(role: str, configured: Any) -> frozenset[str]:
     defaults = CAPABILITY_DEFAULTS.get(role)
     if defaults is None:
         # Unknown or blank roles get nothing, as in the legacy app.
@@ -178,6 +183,6 @@ async def capabilities_for(session: AsyncSession, role: str, user_id: uuid.UUID 
         # The marketing plan is for the CEO and whoever is named (owner, 2026-11-16), so every role but the CEO lacks it until granted by name.
         if role == "ceo":
             return frozenset(CAPABILITIES)
-        named = user_id is not None and (await personal(session, user_id)).get("marketing_admin") is True  # an admin has it only if granted by name
-        return frozenset(c for c in CAPABILITIES if c != "marketing_admin" or named)
+        mine = (await personal(session, user_id)) if user_id is not None else {}  # an admin has these only if granted by name
+        return frozenset(c for c in CAPABILITIES if c not in NAMED_ONLY or mine.get(c) is True)
     return resolve_person(role, await role_permissions(session), await personal(session, user_id) if user_id is not None else {})

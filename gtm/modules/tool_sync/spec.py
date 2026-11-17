@@ -1,0 +1,44 @@
+"""What a tool is, in code: its fields, how to test it, how to read one period, and when it is due. Adding a tool is one spec here and one fake in its test."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+
+@dataclass(frozen=True)
+class Field:
+    name: str
+    label: str
+    secret: bool = False
+
+
+@dataclass(frozen=True)
+class Site:
+    """One site-wide number, written to the metric values (key, value, unit)."""
+
+    key: str
+    value: float
+    unit: str | None = None
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    tool: str
+    label: str
+    about: str
+    fields: tuple[Field, ...]
+    cadence: str  # "daily" or "weekly"
+    make_client: Callable[[dict[str, str]], Any]
+    test: Callable[[Any], Awaitable[str]]  # returns a short "working: ..." line; raises ToolError
+    fetch: Callable[
+        [Any, date], Awaitable[list[Site]]
+    ]  # one period: for daily the day it is true for, for weekly the Monday of a finished week
+    csv_fallback: str = ""
+    keys: tuple[str, ...] = field(default=())
+
+    @property
+    def secret_names(self) -> list[str]:
+        return [f.name for f in self.fields if f.secret]

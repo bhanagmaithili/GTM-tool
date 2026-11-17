@@ -1,0 +1,72 @@
+"""CRM record readers that count leads through a lead source's "Counted by" rule (part c): leads in the window, and ad cost per lead.
+
+The tile names its source in source_ref as ``<reader>:<lead source id>`` (the editor has a source picker). A source with no rule, or a rule that is a record, has no count, so
+the tile shows no value and says why. Test leads and Partnerships leads are never counted. Read-only.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.marketing_ads.models import AdExportRecord
+from gtm.modules.marketing_plan.conversion import Lead, _match, _sales_side, _utc
+from gtm.modules.marketing_plan.models import SourceRecord, TileRecord
+from gtm.modules.marketing_plan.sources import parse_key
+from gtm.platform.types import utc_now_naive
+
+Result = tuple[Decimal, str, datetime] | None
+DEFAULT_WINDOW = 30
+
+
+async def _leads(session: AsyncSession, tile: TileRecord, source: SourceRecord) -> int | None:
+    rule = parse_key(source.attribution_key)
+    if rule is None:
+        return None
+    since = utc_now_naive() - timedelta(days=tile.window_days or DEFAULT_WINDOW)
+    return int(await session.scalar(select(func.count()).select_from(Lead).where(Lead.received_at >= _utc(since), _sales_side(), _match(rule))) or 0)
+
+
+async def leads_by_source(session: AsyncSession, tile: TileRecord, source: SourceRecord) -> Result:
+    n = await _leads(session, tile, source)
+    if n is None:
+        return None
+    return Decimal(n), f"CRM: leads through {source.source}, last {tile.window_days or DEFAULT_WINDOW} days (rule {source.attribution_key})", utc_now_naive()
+
+
+async def ads_cost_per_lead(session: AsyncSession, tile: TileRecord, source: SourceRecord) -> Result:
+    n = await _leads(session, tile, source)
+    window = tile.window_days or DEFAULT_WINDOW
+    if not n:
+        return None  # no rule, or no leads: a cost per lead cannot be worked out
+    since = (utc_now_naive() - timedelta(days=window)).date()
+    totals: dict[str, Decimal] = {}
+    for row in (await session.scalars(select(AdExportRecord).where(AdExportRecord.period_to >= since))).all():
+        for currency, b in (row.totals or {}).get("by_currency", {}).items():
+            totals[currency] = totals.get(currency, Decimal(0)) + Decimal(str(b.get("spend", 0)))
+    if len(totals) != 1:
+        return None  # no exports, or several currencies: never summed across currencies
+    (currency, spend), = totals.items()
+    return spend / n, f"CRM: ads spend ({currency}) over {n} leads through {source.source}, last {window} days", utc_now_naive()
+
+
+SOURCE_READERS = {
+    "leads_by_source": ("A lead source: leads in the window (by its Counted by rule)", leads_by_source),
+    "ads_cost_per_lead": ("A lead source: ads spend per lead (one currency)", ads_cost_per_lead),
+}
+
+
+def split(ref: str | None) -> tuple[str, uuid.UUID | None]:
+    name, _, arg = (ref or "").partition(":")
+    try:
+        return name, uuid.UUID(arg) if arg else None
+    except ValueError:
+        return name, None
+
+
+async def choices(session: AsyncSession) -> list[dict]:
+    rows = (await session.scalars(select(SourceRecord).order_by(SourceRecord.sort_order, SourceRecord.source))).all()
+    return [{"id": s.id, "name": s.source, "rule": s.attribution_key} for s in rows]
