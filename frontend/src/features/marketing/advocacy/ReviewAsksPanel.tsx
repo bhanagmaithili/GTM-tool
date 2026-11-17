@@ -4,6 +4,7 @@ import { useState } from "react";
 import { apiFetch } from "@/shared/api/http";
 import { formatDate } from "@/shared/lib/format";
 import { Button, Tag, toast } from "@/shared/ui";
+import { AskOutcomes } from "./AskOutcomes";
 
 const BASE = "/api/v2/advocacy/review-asks";
 
@@ -106,6 +107,7 @@ export function ReviewAsksPanel() {
           ))}
         </ul>
       )}
+      <AskOutcomes />
     </section>
   );
 }

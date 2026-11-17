@@ -4,10 +4,10 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from gtm.integrations.gmail import Gmail, gmail_client
-from gtm.modules.advocacy import permissions, review_ask as service
+from gtm.modules.advocacy import permissions, review_ask as service, review_ask_outcomes as outcomes
 from gtm.modules.advocacy.review_ask_schemas import (
     AskAudit, ReviewAskCandidate, ReviewAskDraft, ReviewAskDraftIn, ReviewAskSendIn, ReviewAskSent, ReviewAskSettings, ReviewAskSettingsChange,
 )  # fmt: skip
@@ -70,3 +70,18 @@ async def get_review_ask_audit(session: DbSession, actor: CurrentActor) -> AskAu
     """Asks nobody closed, agreed asks never finished, asks inside another's cool-down, approved asks never sent."""
     permissions.require_marketing(actor)
     return await service.audit(session)
+
+
+@router.get("/outcomes", response_model=outcomes.OutcomeReport)
+async def get_review_ask_outcomes(session: DbSession, actor: CurrentActor, months: int = 6, kind: str = "review") -> outcomes.OutcomeReport:
+    """Asks sent, answered, agreed and published, per month and per client (the last `months` months; `kind=all` counts every kind of ask). Read-only."""
+    permissions.require_marketing(actor)
+    return await outcomes.outcomes(session, months, kind)
+
+
+@router.get("/outcomes/export", response_class=Response, responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}})
+async def export_review_ask_outcomes(session: DbSession, actor: CurrentActor, months: int = 6, kind: str = "review") -> Response:
+    """The same report as a CSV, one row per client per month."""
+    permissions.require_marketing(actor)
+    content = outcomes.to_csv(await outcomes.outcomes(session, months, kind))
+    return Response(content="\ufeff" + content, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="review-ask-outcomes-{utc_now_naive():%Y-%m-%d}.csv"'})
