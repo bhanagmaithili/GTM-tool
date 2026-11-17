@@ -132,3 +132,47 @@ async def test_ae_sdr_partnerships_and_viewer_get_403(api, db_session):
         for headers in (bearer(token_for(user, role)), {**bearer(token_for(user, role)), **MARKETING}, {**bearer(token_for(user, role)), workspace.HEADER: "partner"}):
             assert (await api.post(FROM, headers=headers, json={"finding_id": str(finding.id)})).status_code == 403
     assert (await db_session.scalar(text("select count(*) from content_pieces"))) == 0
+
+
+async def _run(session, audit_id):
+    from gtm.modules.marketing_plan.audit_models import AuditRunRecord
+    from gtm.platform.types import utc_now_naive
+
+    run = AuditRunRecord(audit_id=audit_id, status="succeeded", started_at=utc_now_naive())
+    session.add(run)
+    await session.flush()
+    return run
+
+
+async def test_a_finding_a_later_audit_no_longer_shows_closes_its_website_fix_at_once(api, db_session):
+    from gtm.modules.marketing_plan import findings
+
+    _, mine = await _marketer(db_session)
+    finding = await _finding(db_session)
+    made = (await api.post(FROM, headers=mine, json={"finding_id": str(finding.id)})).json()
+    audit = await db_session.get(AuditRecord, finding.audit_id)
+    await findings.apply(db_session, audit, await _run(db_session, audit.id), {"findings": []}, complete=True)
+    await db_session.commit()
+    piece = (await api.get(f"{PIECES}/{made['id']}", headers=mine)).json()
+    assert (await db_session.get(FindingRecord, finding.id)).status == "fixed"
+    assert piece["status"] == "posted" and piece["finding"]["resolved_by_audit"] is True and piece["posted_url"] is None
+    assert len([e for e in piece["events"] if e["kind"] == "resolved_by_audit"]) == 1
+
+
+async def test_dismissing_a_finding_closes_its_website_fix_and_a_failure_never_stops_the_dismissal(api, db_session, monkeypatch):
+    from gtm.modules.marketing_plan import findings
+
+    user, mine = await _marketer(db_session)
+    first, second = await _finding(db_session, "f1"), await _finding(db_session, "f2", url="https://beacon.li/about", title="Typo on the about page")
+    made = (await api.post(FROM, headers=mine, json={"finding_id": str(first.id)})).json()
+    await findings.dismiss(db_session, first, user)
+    await db_session.commit()
+    assert (await api.get(f"{PIECES}/{made['id']}", headers=mine)).json()["status"] == "posted"
+
+    async def broken(*_a, **_k):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(site_fix, "on_finding_closed", broken)
+    await findings.dismiss(db_session, second, user)
+    await db_session.commit()
+    assert (await db_session.get(FindingRecord, second.id)).status == "dismissed"  # the finding still closed
