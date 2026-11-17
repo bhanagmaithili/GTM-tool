@@ -82,12 +82,15 @@ async def begin(session: AsyncSession, sequence: SequenceRecord, contact: Prospe
     return enrollment
 
 
-async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, body: EnrollIn) -> EnrollResult:
+async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, body: EnrollIn, *, automatic: bool = False) -> EnrollResult:
+    """``automatic`` is for callers that enrol people without a rep choosing them one by one (an event's follow-up): only a REVIEWED sequence is allowed, so every email waits for a person's approval."""
     if actor.impersonated_by:
         raise Unprocessable("You're viewing as someone else; switch back to add people.")
     sequence = await get(session, actor, sequence_id)
     if sequence.status != "active" or sequence.current_version_id is None:
         raise Unprocessable("Publish the sequence (and set it live) before adding people.")
+    if automatic and not sequence.reviewed:
+        raise Unprocessable("Only a reviewed sequence can be started automatically: every email must wait for a person's approval.")
     if await closed_to_new_people(session, sequence):
         raise Unprocessable("This sequence sends on its own, so nobody new can join it. Copy it to make a reviewed one.")
     conf = await engine.settings(session)

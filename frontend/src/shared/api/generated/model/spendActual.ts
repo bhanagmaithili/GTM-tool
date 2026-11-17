@@ -14,6 +14,8 @@ export interface SpendActual {
   cost: SpendAmount[];
   /** Only when all cost is in one currency and there is at least one meeting. Cents, rounded. */
   cost_per_meeting?: SpendActualCostPerMeeting;
+  /** Cost per meeting in each currency the cost was in (cents, rounded), whatever the mix; never converted. Empty without a meeting. */
+  cost_per_meeting_by_currency?: SpendAmount[];
   /** Requests still waiting; not counted in cost. */
   pending: SpendAmount[];
   spend_lines: SpendAmount[];

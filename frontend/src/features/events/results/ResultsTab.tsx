@@ -11,6 +11,7 @@ import { SlotButton } from "../SlotRun";
 import { moneyText, totalsText } from "../spendLines";
 import { GoalsForm } from "./GoalsForm";
 import { LessonsPanel } from "./LessonsPanel";
+import { PostReviewPanel } from "./PostReviewPanel";
 
 const sign = (n: number) => (n > 0 ? `+${n}` : String(n));
 const cents = (n: number, code: string) => moneyText(n / 100, code);
@@ -86,7 +87,7 @@ function SpendSection({ a }: { a: Actuals }) {
       <Row label="Spend lines entered" goal="" actual={money(s.spend_lines)} />
       <Row label="Approved, not on a line" goal="" actual={money(s.approved_not_on_a_line)} />
       <Row label="Pending approval (not counted)" goal="" actual={money(s.pending)} />
-      <Row label="Cost per meeting" goal="" actual={s.cost_per_meeting ? cents(s.cost_per_meeting.amount_cents, s.cost_per_meeting.currency) : "Not shown"} note={s.cost_per_meeting ? undefined : "Shown only when all the cost is in one currency and there is a meeting."} />
+      <Row label="Cost per meeting" goal="" actual={(s.cost_per_meeting_by_currency ?? []).length ? (s.cost_per_meeting_by_currency ?? []).map((c) => cents(c.amount_cents, c.currency)).join(" · ") : "Not shown"} note={(s.cost_per_meeting_by_currency ?? []).length ? undefined : "Shown once there is a meeting tagged to the event and some cost; one figure for each currency, never converted."} />
     </ul>
   );
 }
@@ -148,6 +149,7 @@ export function ResultsTab({ eventId }: { eventId: string }) {
     { id: "spend", title: "Spend", count: totalsText(a.spend.cost) || "No cost yet", render: () => <SpendSection a={a} /> },
     { id: "groups", title: "Replies and meetings by group", count: plural(data.groups.length, "group"), render: () => <GroupsSection data={data} /> },
     { id: "unmatched", title: "Scans not in the CRM", count: plural(data.unmatched.count, "scan"), render: () => <UnmatchedSection data={data} /> },
+    { id: "post-review", title: "Post-event review", count: undefined, render: () => <PostReviewPanel eventId={eventId} /> },
     { id: "lessons", title: "Last edition's lessons", count: data.lessons.summary ? "Ready" : data.lessons.previous ? "Not asked yet" : "No earlier edition", render: () => <LessonsSection eventId={eventId} data={data} refresh={refresh} /> },
   ];
   if (!sections.length) return <EmptyState title="Nothing to show" description="" />;

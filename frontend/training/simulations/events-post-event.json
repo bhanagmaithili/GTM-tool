@@ -1,0 +1,41 @@
+{
+  "id": "events-post-event",
+  "title": "After the event: follow-up and review",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-post-event"
+  ],
+  "release": "v5.73-evpost",
+  "version": "v5.73-evpost",
+  "duration_min": 3,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "Follow up leads by rating with a reviewed sequence, read the post-event review five days after Done and save repeat, drop or change, and see cost per meeting. Nothing is sent.",
+  "learned": [
+    "Naming a follow-up sequence per rating",
+    "Reading the post-event review and deciding",
+    "Cost per meeting by currency"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-followup",
+      "text": "On an event's Leads tab, Follow-up by rating lets Marketing name a reviewed sequence for hot, warm and cold leads and start them. Every email still waits for a person in Review and send, and anyone the checks stop is listed with why.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/events",
+      "target": "event-post-review",
+      "text": "Five days after an event is Done, the Results tab shows the post-event review draft. Whoever manages events saves repeat, drop or change with a note; it is kept on the event with who and when. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

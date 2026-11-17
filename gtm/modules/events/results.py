@@ -137,12 +137,13 @@ async def compute(session: AsyncSession, event: EventRecord) -> tuple[Actuals, l
     if len(cost) == 1 and meetings:
         (code, total), = cost.items()
         cost_per = SpendAmount(currency=code, amount_cents=round(total / len(meetings)))
+    per_currency = [SpendAmount(currency=code, amount_cents=round(total / len(meetings))) for code, total in sorted(cost.items())] if meetings else []
     deals = await _deals(session, event, {r.deal_id for r in leads if r.deal_id})
     ends = [(w, w[0].upper() + w[1:]) for w in config.lead_end_statuses(await config.get(session))]
     actuals = Actuals(
         meetings=len(meetings), meetings_held=sum(1 for r in meetings if r.status == "completed"), demos=len(demo_keys),
         leads=LeadsActual(total=len(leads), by_rating=_counts(leads, "rating", [*RATINGS], "No rating"), by_end_status=_counts(leads, "end_status", [("", "Open"), *ends], "Open")), deals=deals,
-        spend=SpendActual(spend_lines=_amounts(lines), approved_not_on_a_line=_amounts(free), cost=_amounts(cost), pending=_amounts(pending), cost_per_meeting=cost_per),
+        spend=SpendActual(spend_lines=_amounts(lines), approved_not_on_a_line=_amounts(free), cost=_amounts(cost), pending=_amounts(pending), cost_per_meeting=cost_per, cost_per_meeting_by_currency=per_currency),
     )  # fmt: skip
     # Groups: the event's accounts by group now; meetings, demos and replies fall in their account's group.
     listed = await accounts_service.list_accounts(session, event.id, can_edit=False)
@@ -191,3 +192,18 @@ def measure(goal: int | None, actual: int) -> GoalProgress:
     return GoalProgress(goal=goal, actual=actual, delta=None if goal is None else actual - goal)
 
 
+
+
+async def tile_figures(session: AsyncSession, event: EventRecord) -> dict[str, object]:
+    """The numbers a tile reads for one event (E49-3): pipeline from the event's leads and cost per meeting, each per currency and never converted.
+
+    Keys: ``meetings`` (count), ``leads`` (count), ``deals`` (count), ``pipeline`` ({currency: cents}), ``cost`` ({currency: cents}), ``cost_per_meeting`` ({currency: cents}), ``as_of`` (UTC date).
+    """
+    from datetime import UTC, datetime
+
+    actuals, _groups, _tier, _unmatched = await compute(session, event)
+    return {
+        "meetings": actuals.meetings, "leads": actuals.leads.total, "deals": actuals.deals.count,
+        "pipeline": {a.currency: a.amount_cents for a in actuals.deals.amounts}, "cost": {a.currency: a.amount_cents for a in actuals.spend.cost},
+        "cost_per_meeting": {a.currency: a.amount_cents for a in actuals.spend.cost_per_meeting_by_currency}, "as_of": datetime.now(UTC).date().isoformat(),
+    }

@@ -8,6 +8,7 @@ import { Badge, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Segm
 
 import type { EventLead } from "../during/api";
 import { humanise } from "../logistics/shared";
+import { FollowupCard } from "./FollowupCard";
 import { useCapturedLeads, useConvertLead, useEndStatuses, useSetEndStatus } from "./api";
 
 const CONVERTED = "converted to deal";
@@ -40,6 +41,8 @@ export function LeadsTab({ eventId }: { eventId: string }) {
     return <EmptyState title="No leads yet" description="Leads captured at the booth appear here." action={<Link to="/events/during"><Button size="sm" variant="secondary">Booth capture</Button></Link>} />;
   }
   return (
+    <div className="flex min-w-0 flex-col gap-4">
+    <FollowupCard eventId={eventId} />
     <Card data-tour="event-leads-list">
       <CardHeader
         title={`Leads captured (${everyLead.length})`}
@@ -138,6 +141,7 @@ export function LeadsTab({ eventId }: { eventId: string }) {
         </table>
       </CardBody>
     </Card>
+    </div>
   );
 }
 

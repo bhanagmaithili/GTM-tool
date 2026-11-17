@@ -90,6 +90,7 @@ class SpendActual(BaseModel):
     cost: list[SpendAmount] = Field(description="Spend lines plus approved requests not on a line, per currency.")
     pending: list[SpendAmount] = Field(description="Requests still waiting; not counted in cost.")
     cost_per_meeting: SpendAmount | None = Field(default=None, description="Only when all cost is in one currency and there is at least one meeting. Cents, rounded.")
+    cost_per_meeting_by_currency: list[SpendAmount] = Field(default=[], description="Cost per meeting in each currency the cost was in (cents, rounded), whatever the mix; never converted. Empty without a meeting.")
 
 
 class TierFigures(BaseModel):
