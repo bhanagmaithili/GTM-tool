@@ -19,7 +19,7 @@ down_revision = "802"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.71-evfitthresh"
+VERSION = "v5.71-evthresh"
 _NOTE = "Settings > Events has a new card, Event fit thresholds (admins). It holds the numbers the fit check uses to turn research into a verdict: Go needs at least 15 ICP accounts with the right persona and 3 Tier 1 or active-deal accounts, and Go small needs 8 and 1 (change any of them), plus the most you will pay per expected meeting (leave it empty and the cost check says 'not set'). Saving changes no event and sends nothing; it applies to the next fit check."
 _NOTES = {"admin": _NOTE}
 _SIMULATIONS = {"events-fit-thresholds": ["admin"]}

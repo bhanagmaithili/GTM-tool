@@ -8,8 +8,8 @@
   "spec_sections": [
     "events-fit-thresholds"
   ],
-  "release": "v5.71-evfitthresh",
-  "version": "v5.71-evfitthresh",
+  "release": "v5.71-evthresh",
+  "version": "v5.71-evthresh",
   "duration_min": 2,
   "sandbox": "events_v1",
   "routes": [
