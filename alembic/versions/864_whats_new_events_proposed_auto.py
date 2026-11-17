@@ -1,7 +1,7 @@
 """What's new: a Proposed event fills its own date and website and gets its fit check by itself (17 Nov).
 
-Revision ID: 835
-Revises: 834
+Revision ID: 864
+Revises: 863
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "835"
-down_revision = "834"
+revision = "864"
+down_revision = "863"
 branch_labels = None
 depends_on = None
 
