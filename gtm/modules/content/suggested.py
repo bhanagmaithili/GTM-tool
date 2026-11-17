@@ -26,6 +26,7 @@ TEMPLATES: dict[str, list[tuple[str, str, bool, int]]] = {
     "article": [("Writer check", "author", False, 1), ("SEO check", "seo", False, 1), ("Head approval", "head", False, 1)],
     "founder_post": [("Writer check", "author", False, 1), ("Byline check", "byline", False, 1)],  # the person the post is written for
     "post": [("Writer check", "author", False, 1), ("Head approval", "head", False, 1)],
+    "newsletter": [("Writer check", "author", False, 1), ("Head approval", "head", False, 1)],  # B18: nothing goes to Brevo as a draft until the head approves
     "video": [("Script check", "author", False, 1), ("Script approval", "head", False, 1), ("File check", "author", False, 2), ("Final approval", "head", False, 2)],  # ONE piece, two stages: the script, then the final file
     "listing": [("SEO check", "seo", False, 1), ("Head approval", "head", False, 1)],
     "pitch": [("Writer check", "author", False, 1), ("Head approval", "head", False, 1)],
