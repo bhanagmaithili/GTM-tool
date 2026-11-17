@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.brevo import ToolError
@@ -266,6 +266,16 @@ async def _record(
     await session.flush()
 
 
+async def _close_failure_task(session: AsyncSession, tool: str) -> None:
+    """A run succeeded: the one open failure task for this tool is done (a person need not close it)."""
+    now = utc_now_naive()
+    await session.execute(
+        update(tasks)
+        .where(tasks.c.system_key == f"tool_sync_failed:{tool}", tasks.c.status == "open")
+        .values(status="completed", completed_at=now, updated_at=now)
+    )
+
+
 async def _failure_task(session: AsyncSession, spec: ToolSpec, period: date, message: str) -> None:
     """ONE open task per tool, however many periods fail: a later failure updates its title and text."""
     key, now = f"tool_sync_failed:{spec.tool}", utc_now_naive()
@@ -335,6 +345,7 @@ async def run_period(session: AsyncSession, spec: ToolSpec, period: date) -> str
             started,
             {"written": result.written, "skipped_manual": result.skipped_manual},
         )
+        await _close_failure_task(session, spec.tool)
         return "ok"
     await _record(session, spec, period, "scheduled", "failed", started, error=message)
     await _failure_task(session, spec, period, message)

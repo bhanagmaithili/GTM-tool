@@ -647,3 +647,17 @@ async def test_the_google_card_routes_work_from_settings_without_the_marketing_h
     assert (await api.put(f"{BASE}/switch", json={"enabled": False}, headers={**plain, "X-Workspace": "sales"})).json()[
         "enabled"
     ] is False
+
+
+async def test_the_google_failure_task_is_closed_by_the_next_good_run(api, db_session, monkeypatch):
+    await _asset(api, db_session)
+    monkeypatch.setattr(service, "stored_key", _key)
+    (await service.settings_row(db_session)).enabled = True
+    await db_session.commit()
+    await make_user(db_session, role="admin")
+    bad = Fake(fail="Google refused the report: add the service account's email as a user of that property.")
+    assert (await service.scheduled(db_session, lambda key: bad, date(2026, 11, 17)))["status"] == "failed"
+    assert len((await db_session.execute(select(tasks.c.id).where(tasks.c.source == "google_sync", tasks.c.status == "open"))).all()) == 1
+    assert (await service.scheduled(db_session, lambda key: Fake(any_week=True), date(2026, 11, 17)))["status"] == "ok"
+    rows = (await db_session.execute(select(tasks.c.status).where(tasks.c.source == "google_sync"))).all()
+    assert [r.status for r in rows] == ["completed"]

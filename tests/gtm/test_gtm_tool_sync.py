@@ -444,3 +444,18 @@ def test_the_sync_tasks_load_every_table_the_metric_store_points_at():
     )
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert done.returncode == 0 and "ok" in done.stdout, done.stderr[-800:]
+
+
+async def test_the_failure_task_is_closed_by_the_next_good_run(api, db_session, sealed, monkeypatch):
+    h = await _admin(db_session)
+    await make_user(db_session, role="admin")
+    await api.put(f"{BASE}/brevo/values", json={"values": {"api_key": "k"}}, headers=h)
+    await api.put(f"{BASE}/brevo/switch", json={"enabled": True}, headers=h)
+    _use(monkeypatch, FakeBrevo(fail="Brevo refused the key."))
+    assert (await service.scheduled(db_session, TODAY))["brevo"] == "failed"
+    open_now = (await db_session.execute(select(tasks.c.id).where(tasks.c.source == "tool_sync", tasks.c.status == "open"))).all()
+    assert len(open_now) == 1
+    _use(monkeypatch, FakeBrevo())
+    assert (await service.scheduled(db_session, date(2026, 11, 18)))["brevo"] == "ok"
+    rows = (await db_session.execute(select(tasks.c.status, tasks.c.completed_at).where(tasks.c.source == "tool_sync"))).all()
+    assert [r.status for r in rows] == ["completed"] and rows[0].completed_at is not None  # done by the good run; nobody had to close it
