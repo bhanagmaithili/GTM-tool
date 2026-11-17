@@ -56,6 +56,6 @@ async def test_the_friday_summary_lists_a_piece_in_review_as_waiting_too(api, db
     await _plan(db_session, owner)
     db_session.add(ContentPieceRecord(kind="page", title="Pricing page", channel="Pillar pages (5)", program="A Be found", status="in_review", owner_id=owner, author_id=owner))
     await db_session.commit()
-    summary = (await api.get(f"/api/v2/marketing/control/friday-summary?period=week", headers=headers))
+    summary = (await api.get("/api/v2/marketing/control/friday-summary?period=week", headers=headers))
     assert summary.status_code == 200, summary.text
     assert [w["title"] for m in summary.json()["motions"] if m["motion_key"] == "be-found" for w in m["waiting"]] == ["Pricing page"]
