@@ -50,7 +50,7 @@ async def seed(session: AsyncSession, event: EventRecord, by: uuid.UUID | None, 
     companies = [
         c
         for c in await researched_companies(session, event.id)
-        if c.get("evidence") in EVIDENCE and not c.get("logo_wall") and (str(c.get("name") or "").strip() or root_domain(c.get("domain")))
+        if c.get("evidence") in EVIDENCE and not c.get("logo_wall") and c.get("icp_verdict") != "competitor" and (str(c.get("name") or "").strip() or root_domain(c.get("domain")))
     ]
     if not companies:
         return 0

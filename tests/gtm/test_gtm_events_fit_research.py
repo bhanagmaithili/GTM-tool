@@ -110,7 +110,7 @@ async def test_the_payload_carries_the_name_website_and_what_the_crm_holds(db_se
     assert ev["start_date"] == event.date_start.isoformat() and ev["end_date"] == event.date_end.isoformat()
     assert data["event_id"] == str(event.id) and data["crm_run_id"] == str(run.id)
     assert data["expected_cost"] == {"amount": 33500.0, "amount_cents": 3_350_000, "currency": "GBP"}
-    assert data["own_domain"] == "beacon.li" and data["max_qualify"] == 45
+    assert data["own_domain"] == "beacon.li" and data["max_qualify"] == 60
     assert set(data) == {
         "event",
         "event_id",
@@ -551,3 +551,11 @@ async def test_the_verdict_follows_the_thresholds_in_settings_and_the_limit_curr
     )  # the limit is in pounds, the event in dollars: not compared
     gate = {g.key: g for g in (await fit_research.view(db_session, event)).gates}["cost_per_meeting"]
     assert gate.value == 4000.0 and "not compared" in (gate.note or "")
+
+
+def test_a_company_graded_competitor_is_kept_as_competitor_never_a_target_and_never_seeded():
+    from gtm.modules.events.fit_verdict import EXCLUDED_ICP, TARGET_ICP
+
+    got = fit_research.clean({"companies": [{"company": "Rocketlane", "domain": "rocketlane.com", "evidence": "company_only", "icp_verdict": "competitor", "persona_match": "yes"}]})
+    assert got["companies"][0]["icp_verdict"] == "competitor"  # a known value, not turned into 'unknown'
+    assert "competitor" in EXCLUDED_ICP and "competitor" not in TARGET_ICP

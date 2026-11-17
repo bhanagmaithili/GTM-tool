@@ -32,7 +32,7 @@ class FitCompany(BaseModel):
     titles: list[str] = []
     source_url: str | None = None
     icp_verdict: str | None = Field(
-        default=None, description="M1, M2, not_fit, vendor, competitor_adjacent, partner_led or unknown."
+        default=None, description="M1, M2, not_fit, vendor, competitor, competitor_adjacent, partner_led or unknown."
     )
     persona_match: str | None = Field(default=None, description="yes, adjacent, no or unknown.")
     reason: str | None = None

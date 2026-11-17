@@ -10,10 +10,10 @@ from gtm.modules.events.models import EventRecord
 
 VERDICTS = ("go", "go_small", "skip", "not_enough_evidence")  # not_enough_evidence maps to no decision: a person still decides
 EVIDENCE = ("named_person", "designation", "company_only", "logo_wall_only", "audience_profile_only")
-ICP = ("M1", "M2", "review", "not_fit", "partner_led", "vendor", "competitor_adjacent", "unknown")
+ICP = ("M1", "M2", "review", "not_fit", "partner_led", "vendor", "competitor", "competitor_adjacent", "unknown")
 PERSONA = ("yes", "adjacent", "no", "unknown")
 BEACON_DOMAIN = "beacon.li"  # the company row for Beacon itself is the event's own commitment, never an account (a constant: no setting)
-MAX_QUALIFY = 45  # how many companies the research agent qualifies in one run (its input says so)
+MAX_QUALIFY = 60  # how many companies the research agent qualifies in one run (its input says so)
 GATES = (
     ("icp_with_persona", "ICP accounts with the right persona"),
     ("tier1_or_deal", "Tier 1 or active-deal accounts"),
@@ -22,7 +22,7 @@ GATES = (
 )
 COUNTS = ("icp_targets", "icp_adjacent_persona", "needs_review")  # the research's own counts, shown beside the gates
 TARGET_ICP = frozenset({"M1", "M2"})  # an ICP verdict that makes a company a target
-EXCLUDED_ICP = frozenset({"not_fit", "partner_led", "vendor", "competitor_adjacent"})
+EXCLUDED_ICP = frozenset({"not_fit", "partner_led", "vendor", "competitor", "competitor_adjacent"})
 
 
 registrable = fit_join.registrable  # one domain reduction (two-label public suffixes aware) for the join and the answer

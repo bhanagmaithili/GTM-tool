@@ -121,7 +121,9 @@ async def store(
     row.thresholds = {**t, "cost_limit": {"amount": limit, "currency": limit_currency} if limit is not None else None, "cost_limit_comparable": comparable, "tier1_list_loaded": list_loaded}
     row.evidence_mix, row.confidence, row.complete, row.audience_profile, row.own_commitment = got["evidence_mix"], got["confidence"], got["complete"], got["audience_profile"], got["own_commitment"]
     row.companies, row.sources, row.conflicts = got["companies"], got["sources"], conflicts_of(got["companies"])
-    row.competitors_present, row.themes, row.gaps, row.issues = got["competitors_present"], got["themes"], got["gaps"], got["issues"]
+    graded = [c["name"] or c["domain"] for c in got["companies"] if c["icp_verdict"] == "competitor" and (c["name"] or c["domain"])]  # a company graded 'competitor' is never a target: it is listed here instead
+    row.competitors_present = list(dict.fromkeys([*got["competitors_present"], *graded]))[:50]
+    row.themes, row.gaps, row.issues = got["themes"], got["gaps"], got["issues"]
     row.source, row.run_id, row.scored_at = source, run_id, now
     await session.flush()
     return row
