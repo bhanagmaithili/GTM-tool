@@ -1,6 +1,8 @@
 """X-6 (f): a client-permission change that WIDENS use waits for approval steps (account owner, keeper, final approver); narrowing applies at once; until approved nothing in force changes; no steps = as before."""
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 from sqlalchemy import text
 
 from gtm.platform import workspace
@@ -75,30 +77,33 @@ async def test_a_new_grant_waits_for_owner_keeper_and_final_approver_and_is_not_
     assert (await api.post(f"{URL}/{pid}/pending/approve", headers=final_h)).status_code == 409  # nothing waiting
 
 
+FIRST, WIDER, NARROWER, WIDEST = ((date.today() + timedelta(days=n)).isoformat() for n in (180, 545, 60, 900))  # relative to today, never a fixed calendar date
+
+
 async def test_widening_a_granted_permission_waits_but_narrowing_notes_and_withdrawing_apply_at_once(api, db_session):
     _, admin = await _admin(db_session)
     _, mine = await _marketer(db_session)
     keeper, keeper_h = await _marketer(db_session)
     account = await _customer(db_session)
-    made = (await api.post(URL, headers=mine, json=_grant(account, expires_on="2027-06-30"))).json()  # no steps yet: granted at once
+    made = (await api.post(URL, headers=mine, json=_grant(account, expires_on=FIRST))).json()  # no steps yet: granted at once
     pid = made["id"]
     await _steps(api, admin, [{"label": "Keeper check", "approver_id": str(keeper)}])
 
-    later = (await api.patch(f"{URL}/{pid}", headers=mine, json={"expires_on": "2028-06-30", "notes": "ask again in spring"})).json()
-    assert later["expires_on"] == "2027-06-30" and later["notes"] == "ask again in spring"  # the date waits, the notes do not
-    assert later["pending"]["step"] == "Step 1 of 1: Keeper check" and "2028-06-30" in later["pending"]["summary"] and later["status"] == "granted"
+    later = (await api.patch(f"{URL}/{pid}", headers=mine, json={"expires_on": WIDER, "notes": "ask again in spring"})).json()
+    assert later["expires_on"] == FIRST and later["notes"] == "ask again in spring"  # the date waits, the notes do not
+    assert later["pending"]["step"] == "Step 1 of 1: Keeper check" and WIDER in later["pending"]["summary"] and later["status"] == "granted"
     assert (await api.patch(f"{URL}/{pid}", headers=mine, json={"scope": "Wider scope"})).status_code == 409  # one change at a time
 
-    earlier = (await api.patch(f"{URL}/{pid}", headers=mine, json={"expires_on": "2027-01-31"})).json()  # narrowing: at once
-    assert earlier["expires_on"] == "2027-01-31" and earlier["pending"] is None  # the waiting change only proposed the later date, which the narrowing removes (review fix 14)
+    earlier = (await api.patch(f"{URL}/{pid}", headers=mine, json={"expires_on": NARROWER})).json()  # narrowing: at once
+    assert earlier["expires_on"] == NARROWER and earlier["pending"] is None  # the waiting change only proposed the later date, which the narrowing removes (review fix 14)
     withdrawn = (await api.patch(f"{URL}/{pid}", headers=mine, json={"status": "withdrawn"})).json()
     assert withdrawn["status"] == "withdrawn" and withdrawn["pending"] is None and not await _in_force(api, mine, account)
     assert "change_cancelled" in [e["kind"] for e in withdrawn["events"]]
 
-    regrant = (await api.patch(f"{URL}/{pid}", headers=mine, json={"status": "granted", "expires_on": "2029-01-01"})).json()  # widening again: waits
+    regrant = (await api.patch(f"{URL}/{pid}", headers=mine, json={"status": "granted", "expires_on": WIDEST})).json()  # widening again: waits
     assert regrant["status"] == "withdrawn" and regrant["pending"] is not None and not await _in_force(api, mine, account)
     approved = (await api.post(f"{URL}/{pid}/pending/approve", headers=keeper_h)).json()
-    assert approved["status"] == "granted" and approved["expires_on"] == "2029-01-01" and approved["pending"] is None and await _in_force(api, mine, account)
+    assert approved["status"] == "granted" and approved["expires_on"] == WIDEST and approved["pending"] is None and await _in_force(api, mine, account)
 
 
 async def test_a_waiting_change_can_be_cancelled_by_its_proposer_and_leaves_the_permission_as_it_was(api, db_session):
