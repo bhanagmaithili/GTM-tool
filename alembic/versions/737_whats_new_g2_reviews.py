@@ -1,7 +1,7 @@
-"""What's new: Recotap numbers.
+"""What's new: G2 reviews.
 
-Revision ID: 729
-Revises: 728
+Revision ID: 737
+Revises: 736
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -15,23 +15,23 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "729"
-down_revision = "728"
+revision = "737"
+down_revision = "736"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.71-rtpfeed"
+VERSION = "v5.69-g2reviews"
 _NOTES = {
-    "admin": "Settings > Integrations has a Recotap card for the daily numbers: when it is On, after the daily Recotap pull the CRM writes accounts scored, Hot, Warm, engaged and the average score into the Control panel numbers (and, if marketing signals are on, one signal per account activity). It is Off by default and nothing is written until it is turned on. Nothing is ever sent to Recotap by it.",
+    "admin": "Settings > Integrations has a G2 card: paste the G2 vendor API token and the product id (the token is never shown again), press Test connection and Dry run, then turn it on, and the CRM reads your review count, rating and new reviews every Tuesday with no typing. It ships OFF and only reads from G2. A number someone typed is never overwritten.",
 }
-_SIMULATIONS = {"admin-recotap-feed": ["admin"]}
+_SIMULATIONS = {"admin-g2-reviews": ["admin"]}
 
 
 def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'Recotap numbers', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'G2 reviews', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
         {
             "id": uuid.uuid4(),

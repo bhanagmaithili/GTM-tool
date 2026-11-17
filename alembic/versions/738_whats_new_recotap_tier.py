@@ -1,7 +1,7 @@
 """What's new: Recotap ABM tier.
 
-Revision ID: 728
-Revises: 727
+Revision ID: 738
+Revises: 737
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "728"
-down_revision = "727"
+revision = "738"
+down_revision = "737"
 branch_labels = None
 depends_on = None
 

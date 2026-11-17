@@ -1,7 +1,7 @@
 """What's new: lead source by case-study page (17 Nov 2026).
 
-Revision ID: 723
-Revises: 721
+Revision ID: 741
+Revises: 740
 Create Date: 2026-11-16
 
 No data change: a What's new row only. Placeholder number: Build re-parents it onto its train. Idempotent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "723"
-down_revision = "721"
+revision = "741"
+down_revision = "740"
 branch_labels = None
 depends_on = None
 

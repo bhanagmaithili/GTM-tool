@@ -1,7 +1,7 @@
 """What's new: ROI calculator answers on the lead (17 Nov 2026).
 
-Revision ID: 724
-Revises: 723
+Revision ID: 742
+Revises: 741
 Create Date: 2026-11-16
 
 No data change: a What's new row only. Placeholder number: Build re-parents it onto its train. Idempotent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "724"
-down_revision = "723"
+revision = "742"
+down_revision = "741"
 branch_labels = None
 depends_on = None
 
