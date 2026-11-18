@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from gtm.modules.content import linkedin_profiles, newsletters_api, service, tool_publish_flow as flow
+from gtm.modules.content import draft_text, linkedin_profiles, newsletters_api, service, tool_publish_flow as flow
 from gtm.modules.content import tool_publish as rules
 from gtm.modules.content.schemas import ContentPieceDetail
 from gtm.modules.content.tool_publish_models import PublishSlotRecord as Slot
@@ -56,6 +56,8 @@ async def change_content_publish_slot(key: str, body: PublishSlotChange, session
     if body.settings is not None:
         if unknown := sorted(set(body.settings) - set(adapter.setting_names)):
             raise Unprocessable(f"Not a setting of this slot: {', '.join(unknown)}.")
+        if words := draft_text.check_link_names(body.settings.get("cta_links") if isinstance(body.settings.get("cta_links"), str) else None):
+            raise Unprocessable(words)  # the CTA link names are one JSON object of https addresses; said in plain words, never half-saved
         kept = dict(slot.settings or {})
         for name, value in body.settings.items():
             if value in (None, "", []):
