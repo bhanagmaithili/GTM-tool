@@ -160,6 +160,22 @@ async def test_with_no_answers_table_chosen_the_run_says_so_and_reads_nothing_el
     assert seen == []
 
 
+async def test_the_dry_run_route_never_500s_a_refusal_or_a_surprise_is_a_plain_message(api, db_session, sealed, monkeypatch):
+    h = await _admin(db_session)
+    _use(monkeypatch, [])
+    await api.put(f"{BASE}/beacontrack/values", json={"values": {"project_url": URL, "anon_key": ANON}}, headers=h)
+    unset = await api.post(f"{BASE}/beacontrack/dry-run", headers=h)  # tables not chosen yet: what Test connection leads to
+    assert unset.status_code == 422 and "Choose the prompts and answers tables first" in unset.text
+    await api.put(f"{BASE}/beacontrack/values", json={"values": {"prompts_table": "prompts", "answers_table": "answers"}}, headers=h)
+
+    async def boom(*_a, **_k):
+        raise TypeError("an unexpected row shape")
+
+    monkeypatch.setattr("gtm.modules.marketing_plan.aeo_metrics.take_in", boom)
+    surprise = await api.post(f"{BASE}/beacontrack/dry-run", headers=h)
+    assert surprise.status_code == 422 and "unexpected error" in surprise.text and "row shape" not in surprise.text
+
+
 async def test_an_answers_table_without_the_columns_names_what_is_missing_and_writes_nothing(db_session):
     from gtm.modules.tool_sync.beacontrack_spec import engines_block
 
