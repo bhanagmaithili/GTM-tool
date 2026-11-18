@@ -19,7 +19,7 @@ from gtm.modules.client_facts import service as fact_rules
 from gtm.modules.competitor_claims import brief as claim_brief
 from gtm.modules.content import competitor
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import plain_names
+from gtm.modules.content_sequences import internal_links, plain_names
 from gtm.modules.content_sequences import studio_shapes as shapes
 from gtm.modules.marketing.tables import companies
 
@@ -93,6 +93,9 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
         "competitor_claims": claims.claims, "competitor_claims_expired": claims.expired, "competitor_claims_truncated": claims.truncated, "competitor_claims_note": claims.note,
         "author_voice": await author_voice.for_agent(session, (piece.byline_id or piece.author_id) if piece is not None else None),  # additive: whose voice the draft should sound like (the person a founder post is for, else its author)
     }  # fmt: skip
+    links = await internal_links.for_brief(session, channel=channel, program=program, hidden=names, own_asset_id=piece.asset_id if piece is not None else None)
+    out["internal_links"] = links  # additive: 5 to 10 {title, url} live pages of ours; the draft's own internal_links come from these (brief.internal_links for the agent)
+    out["request"]["internal_links"] = links
     rival = (await competitor.values(session, [piece])).get(piece.id) if piece is not None else None
     if rival:
         out["competitor"] = rival  # additive: the competitor a comparison page is about (named by its author); the claims above are about the same one
