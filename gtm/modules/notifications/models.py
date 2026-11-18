@@ -61,6 +61,8 @@ class NotificationRuleRecord(Base):
     exclusive: Mapped[bool] = mapped_column(Boolean, default=False)
     filters: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     chat_space_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("notification_chat_spaces.id", ondelete="SET NULL"))
+    # Where the Partnerships and Marketing sides post, by workspace ({"partner": space id}); Sales uses chat_space_id. A side with no entry, or whose space is missing, off or without a webhook, posts where it always has.
+    chat_space_by_workspace: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     send_email: Mapped[bool] = mapped_column(Boolean, default=False)
     recipients: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     tags: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)

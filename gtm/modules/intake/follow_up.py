@@ -68,7 +68,11 @@ async def chat_post(session: AsyncSession, lead: Lead, person: UserRecord, cfg: 
     if lead.is_test and lead.side == "partnership":  # test data never reaches Partnerships or its chat; a Sales test lead posts to the Marketing leads chat marked [TEST]
         activity.add(session, lead.id, "chat_posted", "A test lead on the Partnership side: nothing was posted to the chat.", agent="Lead automation", detail={"ok": None, "test": True}, at=now.replace(tzinfo=UTC))
         return "test"
-    space = await session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == SPACE_KEY).limit(1))
+    from gtm.modules.notifications import service as notification_service
+
+    space, on = await notification_service.post_space(session, "marketing_lead_received", None, SPACE_KEY)  # the rule's chosen space, else the Marketing leads space it has always used
+    if not on:
+        return "off"
     if notification_settings.can_post(space) is not None:
         return "no_space"
     url = notification_settings.webhook_of(space)

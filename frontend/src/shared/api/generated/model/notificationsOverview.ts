@@ -9,6 +9,7 @@ import type { NotificationsOverviewReportSender } from './notificationsOverviewR
 import type { RuleView } from './ruleView';
 import type { SenderOption } from './senderOption';
 import type { SettingsBody } from './settingsBody';
+import type { NotificationsOverviewSideDefaults } from './notificationsOverviewSideDefaults';
 import type { SpaceView } from './spaceView';
 
 export interface NotificationsOverview {
@@ -20,5 +21,7 @@ export interface NotificationsOverview {
   rules: RuleView[];
   sender_options: SenderOption[];
   settings: SettingsBody;
+  /** Where a side posts when a rule leaves it unchosen: workspace -> space id. */
+  side_defaults?: NotificationsOverviewSideDefaults;
   spaces: SpaceView[];
 }

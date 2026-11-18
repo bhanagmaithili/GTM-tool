@@ -91,7 +91,8 @@ def queue(
     queued = 0
     followup_due = now + timedelta(hours=rule.followup_hours) if rule.followup_hours and not test and details.get("alert_id") else None
     # Only a rule that posts to chat does: Partnerships' space takes the place of its space, never adds one to an email-only rule.
-    space = (details["chat_space_id"] if "chat_space_id" in details else rule.chat_space_id) if rule.chat_space_id and rule.chat_template.strip() else None
+    chosen = bool(details.get("chat_space_chosen"))
+    space = (details["chat_space_id"] if "chat_space_id" in details else rule.chat_space_id) if (rule.chat_space_id or chosen) and rule.chat_template.strip() else None
     if space:
         tokens = _tokens_for(details, chat=True, tags=tags, settings=settings, test=test)
         body = render.fill(rule.chat_template, tokens)
@@ -150,6 +151,37 @@ async def with_workspace(session: AsyncSession, details: dict[str, Any]) -> dict
     return {**details, "workspace": found, "chat_space_id": space.id if space is not None and notification_settings.webhook_of(space) else None}
 
 
+def usable(space: ChatSpaceRecord | None) -> bool:
+    """A space a post can go to: there, on, and with a webhook."""
+    return space is not None and space.enabled and bool(notification_settings.webhook_of(space))
+
+
+async def _picked(session: AsyncSession, rule: NotificationRuleRecord, side: str | None) -> ChatSpaceRecord | None:
+    """The space the rule's picker names for this side, when it can be posted to. Sales (and a rule with one side) is the main picker."""
+    wanted = rule.chat_space_id if side in (None, workspace.SALES) else (rule.chat_space_by_workspace or {}).get(side)
+    if not wanted:
+        return None
+    try:
+        space = await session.get(ChatSpaceRecord, uuid.UUID(str(wanted)))
+    except ValueError:
+        return None
+    return space if usable(space) else None
+
+
+async def post_space(session: AsyncSession, rule_key: str, side: str | None, legacy_key: str) -> tuple[ChatSpaceRecord | None, bool]:
+    """Where a chat post the CRM writes itself goes, and whether its rule lets it post. The rule's chosen space for this side; if that is missing,
+    off or has no webhook, the space it has always gone to (by its key), so nothing is lost. A rule switched off stops the post."""
+    rule = await session.scalar(select(NotificationRuleRecord).where(NotificationRuleRecord.key == rule_key))
+    if rule is not None and not rule.enabled:
+        return None, False
+    picked = await _picked(session, rule, side) if rule is not None else None
+    return picked or await session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == legacy_key).limit(1)), True
+
+
+async def _side_space(session: AsyncSession, rule: NotificationRuleRecord, found: str | None) -> ChatSpaceRecord | None:
+    return await _picked(session, rule, found) if found in (workspace.PARTNER, workspace.MARKETING) else None
+
+
 async def emit(session: AsyncSession, event: str, details: dict[str, Any], now: datetime) -> int:
     """Run every rule on the event. Never for a do-not-target account (spec 10.4)."""
     if details.get("do_not_target"):
@@ -166,5 +198,6 @@ async def emit(session: AsyncSession, event: str, details: dict[str, Any], now: 
             if took_exclusive:
                 continue
             took_exclusive = True
-        fired += await fire(session, rule, details, settings, now)
+        side_space = await _side_space(session, rule, details.get("workspace"))
+        fired += await fire(session, rule, {**details, "chat_space_id": side_space.id, "chat_space_chosen": True} if side_space is not None else details, settings, now)
     return fired

@@ -48,6 +48,10 @@ def _problem(rule: NotificationRuleRecord, spaces: dict[uuid.UUID, ChatSpaceReco
         problem = notification_settings.can_post(spaces.get(rule.chat_space_id))
         if problem:
             return problem
+    for side, wanted in (rule.chat_space_by_workspace or {}).items():
+        space = spaces.get(uuid.UUID(str(wanted))) if wanted else None
+        if space is not None and not service.usable(space):
+            return f"The {side} side's space ({space.name}) can't be posted to yet, so that side posts where it always has."
     if rule.send_email:
         spec = rule.recipients or {}
         names_people = spec.get("emails") or spec.get("attendees") or spec.get("approvers") or spec.get("owner") or spec.get("ae")
@@ -60,9 +64,13 @@ def _problem(rule: NotificationRuleRecord, spaces: dict[uuid.UUID, ChatSpaceReco
     return None
 
 
+def _by_side(rule: NotificationRuleRecord) -> dict[str, uuid.UUID | None]:
+    return {side: (uuid.UUID(str(wanted)) if wanted else None) for side, wanted in (rule.chat_space_by_workspace or {}).items() if side in ("partner", "marketing")}
+
+
 def _rule_view(rule: NotificationRuleRecord, spaces: dict[uuid.UUID, ChatSpaceRecord], settings: NotificationSettingsRecord) -> RuleView:
     return RuleView(
-        id=rule.id, key=rule.key, name=rule.name, event=rule.event, enabled=rule.enabled, exclusive=rule.exclusive, filters=RuleFilters(**(rule.filters or {})), chat_space_id=rule.chat_space_id, send_email=rule.send_email,
+        id=rule.id, key=rule.key, name=rule.name, event=rule.event, enabled=rule.enabled, exclusive=rule.exclusive, filters=RuleFilters(**(rule.filters or {})), chat_space_id=rule.chat_space_id, chat_space_by_workspace=_by_side(rule), send_email=rule.send_email,
         recipients=RuleAudience(**(rule.recipients or {})), tags=RuleAudience(**(rule.tags or {})), timing=rule.timing, schedule=RuleSchedule(**(rule.schedule or {})), dedupe_hours=rule.dedupe_hours, followup_hours=rule.followup_hours,
         chat_template=rule.chat_template, email_subject=rule.email_subject, email_template=rule.email_template, last_run_on=rule.last_run_on, problem=_problem(rule, spaces, settings) if rule.enabled else None,
     )  # fmt: skip
@@ -72,6 +80,7 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> N
     settings = await notification_settings.load(session)
     spaces = list((await session.scalars(select(ChatSpaceRecord).order_by(func.lower(ChatSpaceRecord.name)))).all())
     by_id = {space.id: space for space in spaces}
+    keyed = {space.key: space for space in spaces if space.key}
     rules = (await session.scalars(select(NotificationRuleRecord).order_by(NotificationRuleRecord.position, NotificationRuleRecord.created_at))).all()
     sender = (await session.execute(select(_workspace.c.report_sender_email, _workspace.c.report_sender_connected_email).limit(1))).first()
     report_sender = sender.report_sender_connected_email if sender and sender.report_sender_connected_email else None
@@ -81,7 +90,8 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> N
     return NotificationsOverview(
         can_edit=can_edit, production=get_settings().is_production, report_sender=report_sender, sender_options=options, spaces=[_space_view(space) for space in spaces], rules=[_rule_view(rule, by_id, settings) for rule in rules],
         settings=SettingsBody(paused=settings.paused, intent_silent_mode=settings.intent_silent_mode, fallback_emails=settings.fallback_emails or [], sales_reviewers=settings.sales_reviewers or [], partner_reviewers=settings.partner_reviewers or [], sender_mailbox=settings.sender_mailbox, chat_user_ids=settings.chat_user_ids or {}),
-        events=[EventView(key=key, label=info.label, description=info.description, tokens=list(info.tokens), scheduled=info.scheduled) for key, info in EVENTS.items()], failed_last_day=failed,
+        events=[EventView(key=key, label=info.label, description=info.description, tokens=list(info.tokens), scheduled=info.scheduled, built_in=info.built_in, sides=info.sides) for key, info in EVENTS.items()],
+        side_defaults={side: (found.id if (found := keyed.get(key)) is not None else None) for side, key in service.SPACES.items()}, failed_last_day=failed,
     )  # fmt: skip
 
 
@@ -162,10 +172,11 @@ def _check_rule(body: RuleBody) -> None:
         ZoneInfo(body.schedule.timezone)
     except (ZoneInfoNotFoundError, ValueError):
         raise Unprocessable(f"{body.schedule.timezone} isn't a time zone.") from None
-    if not body.chat_space_id and not body.send_email:
+    has_chat = bool(body.chat_space_id or any(body.chat_space_by_workspace.values()))
+    if not has_chat and not body.send_email:
         raise Unprocessable("A rule needs a chat space, email, or both.")
-    if body.event != DEMOS:
-        if body.chat_space_id and not body.chat_template.strip():
+    if not EVENTS[body.event].built_in:
+        if has_chat and not body.chat_template.strip():
             raise Unprocessable("The chat message is empty.")
         if body.send_email and not (body.email_subject.strip() and body.email_template.strip()):
             raise Unprocessable("The email needs a subject and a message.")
@@ -177,6 +188,7 @@ def _check_rule(body: RuleBody) -> None:
 def _apply(rule: NotificationRuleRecord, body: RuleBody, now: datetime) -> None:
     rule.name, rule.event, rule.enabled, rule.exclusive = body.name.strip(), body.event, body.enabled, body.exclusive
     rule.filters, rule.chat_space_id, rule.send_email = body.filters.model_dump(exclude_defaults=True), body.chat_space_id, body.send_email
+    rule.chat_space_by_workspace = {side: str(space) for side, space in body.chat_space_by_workspace.items() if space} if EVENTS[body.event].sides else {}
     rule.recipients = {**body.recipients.model_dump(exclude_defaults=True), **({"emails": _emails(body.recipients.emails, "the rule's people")} if body.recipients.emails else {}), **({"exclude": _emails(body.recipients.exclude, "the rule's exceptions")} if body.recipients.exclude else {})}
     rule.tags = {**body.tags.model_dump(exclude_defaults=True), **({"emails": _emails(body.tags.emails, "the rule's tags")} if body.tags.emails else {})}
     rule.timing, rule.schedule, rule.dedupe_hours, rule.followup_hours = body.timing, body.schedule.model_dump(), body.dedupe_hours, body.followup_hours
@@ -191,8 +203,9 @@ async def _rule(session: AsyncSession, rule_id: uuid.UUID) -> NotificationRuleRe
 
 
 async def _check_space_exists(session: AsyncSession, body: RuleBody) -> None:
-    if body.chat_space_id and await session.get(ChatSpaceRecord, body.chat_space_id) is None:
-        raise Unprocessable("That chat space doesn't exist.")
+    for wanted in (body.chat_space_id, *body.chat_space_by_workspace.values()):
+        if wanted and await session.get(ChatSpaceRecord, wanted) is None:
+            raise Unprocessable("That chat space doesn't exist.")
 
 
 async def add_rule(session: AsyncSession, body: RuleBody, now: datetime) -> None:
@@ -236,6 +249,8 @@ async def test_rule(session: AsyncSession, rule_id: uuid.UUID, actor_email: str,
     info = EVENTS.get(rule.event)
     if info is None:
         raise Unprocessable("This rule is for something Beacon no longer sends, so there is nothing to test. Switch it off or delete it.")
+    if info.built_in and rule.event != DEMOS:
+        raise Unprocessable("The CRM writes this post when the real thing happens. To check where it lands, use Test on the chat space.")
     tokens = {**info.sample, "url": notification_events.crm_url("/settings/notifications")}
     details = {"tokens": tokens}
     if rule.event == HIGH_INTENT:

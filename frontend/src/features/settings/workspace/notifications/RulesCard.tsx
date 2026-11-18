@@ -55,6 +55,7 @@ export function RulesCard({ view, editable, onSaved }: { view: NotificationsOver
               <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
                 <span className="font-medium break-words text-fg">{rule.name}</span>
                 {space ? <Tag>{space}</Tag> : null}
+                {Object.entries(rule.chat_space_by_workspace ?? {}).map(([side, id]) => (id && spaceName(id) ? <Tag key={side}>{`${side === "partner" ? "Partnerships" : "Marketing"}: ${spaceName(id)}`}</Tag> : null))}
                 {rule.send_email ? <Tag>Email</Tag> : null}
                 {rule.enabled ? null : <Badge tone="neutral">Paused</Badge>}
               </div>

@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * Where Sales posts (and the only place for a rule with one side).
+ */
 export type RuleViewChatSpaceId = string | null;

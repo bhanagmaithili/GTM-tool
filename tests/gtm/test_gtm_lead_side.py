@@ -283,3 +283,18 @@ async def test_importance_is_stored_filtered_and_sorted(api, db_session):
     assert [i["domain"] for i in only_a] == ["a.example"]
     none = (await api.get("/api/v2/intake/leads?status=all&importance=none", headers=bearer(token))).json()["items"]
     assert [i["domain"] for i in none] == ["none.example"]
+
+
+async def test_the_24_hour_alert_follows_its_rule_in_notifications(api, db_session, monkeypatch):
+    from gtm.modules.notifications.models import NotificationRuleRecord
+
+    admin_id, token, lead, posted, _ = await _alert_setup(api, db_session, monkeypatch)
+    rule = await db_session.scalar(select(NotificationRuleRecord).where(NotificationRuleRecord.key == "partner_lead_late_24h"))
+    rule.enabled = False
+    await db_session.commit()
+    await automation.tick(db_session, LATER)
+    assert posted == []  # the rule is off in Settings → Notifications
+    rule.enabled = True
+    await db_session.commit()
+    await automation.tick(db_session, LATER + timedelta(hours=1))
+    assert len(posted) == 1  # on again: it posts, once

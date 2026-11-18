@@ -5,7 +5,7 @@ export const HIGH_INTENT = "intent.high_trigger";
 export const DEMOS = "demos.digest";
 
 export const BLANK_RULE: RuleBody = {
-  name: "", event: HIGH_INTENT, enabled: true, exclusive: false, filters: {}, chat_space_id: null, send_email: false, recipients: {}, tags: {}, timing: "instant",
+  name: "", event: HIGH_INTENT, enabled: true, exclusive: false, filters: {}, chat_space_id: null, chat_space_by_workspace: {}, send_email: false, recipients: {}, tags: {}, timing: "instant",
   schedule: { time: "09:00", timezone: "America/Los_Angeles", weekday: 0 }, dedupe_hours: 0, followup_hours: null, chat_template: "", email_subject: "", email_template: "",
 }; // prettier-ignore
 
@@ -13,7 +13,7 @@ export const BLANK_RULE: RuleBody = {
 export function bodyOf(rule: RuleView | null): RuleBody {
   if (!rule) return BLANK_RULE;
   return {
-    name: rule.name, event: rule.event, enabled: rule.enabled, exclusive: rule.exclusive, filters: rule.filters ?? {}, chat_space_id: rule.chat_space_id ?? null, send_email: rule.send_email, recipients: rule.recipients ?? {}, tags: rule.tags ?? {}, timing: rule.timing,
+    name: rule.name, event: rule.event, enabled: rule.enabled, exclusive: rule.exclusive, filters: rule.filters ?? {}, chat_space_id: rule.chat_space_id ?? null, chat_space_by_workspace: rule.chat_space_by_workspace ?? {}, send_email: rule.send_email, recipients: rule.recipients ?? {}, tags: rule.tags ?? {}, timing: rule.timing,
     schedule: rule.schedule ?? BLANK_RULE.schedule, dedupe_hours: rule.dedupe_hours ?? 0, followup_hours: rule.followup_hours ?? null, chat_template: rule.chat_template ?? "", email_subject: rule.email_subject ?? "", email_template: rule.email_template ?? "",
   }; // prettier-ignore
 }
@@ -23,11 +23,12 @@ export function parseEmailList(text: string): string[] {
 }
 
 /** What's still missing before a rule can be saved, or null. */
-export function ruleProblem(draft: RuleBody): string | null {
+export function ruleProblem(draft: RuleBody, builtIn = false): string | null {
   if (!draft.name.trim()) return "Give the rule a name";
-  if (!draft.chat_space_id && !draft.send_email) return "Pick a chat space, email, or both";
-  if (draft.event === DEMOS) return null;
-  if (draft.chat_space_id && !draft.chat_template?.trim()) return "Write the chat message";
+  const hasChat = Boolean(draft.chat_space_id) || Object.values(draft.chat_space_by_workspace ?? {}).some(Boolean);
+  if (!hasChat && !draft.send_email) return "Pick a chat space, email, or both";
+  if (draft.event === DEMOS || builtIn) return null;
+  if (hasChat && !draft.chat_template?.trim()) return "Write the chat message";
   if (draft.send_email && !(draft.email_subject?.trim() && draft.email_template?.trim())) return "Write the email's subject and message";
   return null;
 }

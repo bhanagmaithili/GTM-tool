@@ -7,9 +7,13 @@
 import type { EventViewScheduled } from './eventViewScheduled';
 
 export interface EventView {
+  /** The CRM writes the message; the rule only chooses whether it posts and where. */
+  built_in?: boolean;
   description: string;
   key: string;
   label: string;
   scheduled: EventViewScheduled;
+  /** The space can be chosen per side (Sales, Partnerships, Marketing). */
+  sides?: boolean;
   tokens: string[];
 }
