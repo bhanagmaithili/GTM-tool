@@ -9,6 +9,7 @@ import json
 from datetime import datetime
 from typing import Any
 
+from gtm.modules.content import check_rows
 from gtm.modules.content.models import ContentPieceRecord as Piece
 
 VERDICTS = ("pass", "flag", "fail")
@@ -59,7 +60,18 @@ def _raw(part: Any) -> dict[str, Any]:
     keep = {k: part[k] for k in ("summary_for_approver", "blocking_count") if isinstance(part, dict) and part.get(k) not in (None, "")}
     if len(text) <= RAW_LIMIT and isinstance(part, dict):
         return part
-    return {**keep, "text": text[:RAW_LIMIT]}
+    kept = check_rows.rows(part.get("checks")) if isinstance(part, dict) else []
+    return {**keep, **({"rows": kept} if kept else {}), "text": text[:RAW_LIMIT]}  # the per-check rows survive a cut answer so the panel can still show them
+
+
+def short_line(found: dict[str, Any] | None) -> str:
+    """One plain line for the History comment instead of the raw answer, e.g. "The Checker said fail: 2 to fix.", or "" when the answer carries no check."""
+    checked = parse(found)
+    if not checked:
+        return ""
+    to_fix = len(checked["issues"])
+    said = f"The Checker said {checked['verdict']}" if checked["verdict"] else "The Checker answered without a pass, flag or fail"
+    return f"{said}: {to_fix} to look at." if to_fix else f"{said}."
 
 
 def parse(found: dict[str, Any] | None) -> dict[str, Any] | None:

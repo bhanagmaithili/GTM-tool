@@ -2,12 +2,15 @@ import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
 import { Tag, type TagColor } from "@/shared/ui";
 
+import { CheckerRows, type CheckRowView } from "./CheckerRows";
+
 /** The fields the Checker verdict adds to a piece (gtm/modules/content/schemas.py); not in the generated type until it is regenerated. */
 export interface CheckerExtras {
   check_verdict?: "pass" | "flag" | "fail" | null;
   check_issues?: { rule: string; excerpt: string; severity: string; fix?: string; location?: string }[];
   check_summary?: string | null;
   check_at?: string | null;
+  check_rows?: CheckRowView[];
 }
 
 export const CHECK_VERDICT: Record<string, { label: string; color: TagColor; text: string }> = {
@@ -18,8 +21,8 @@ export const CHECK_VERDICT: Record<string, { label: string; color: TagColor; tex
 
 /** What the pipeline's Checker said about the draft. It shows what was found and blocks nothing: approving stays a person's call. A fail is in red, placed above the Approve button. */
 export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
-  const { check_verdict: verdict, check_issues: issues = [], check_summary: summary, check_at: at } = piece as ContentPieceDetail & CheckerExtras;
-  if (!verdict && issues.length === 0) return null;
+  const { check_verdict: verdict, check_issues: issues = [], check_summary: summary, check_at: at, check_rows: rows = [] } = piece as ContentPieceDetail & CheckerExtras;
+  if (!verdict && issues.length === 0 && rows.length === 0) return null;
   const state = verdict ? CHECK_VERDICT[verdict] : null;
   const failed = verdict === "fail";
   return (
@@ -32,7 +35,9 @@ export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
       <p role={failed ? "alert" : undefined} className={`text-sm ${failed ? "text-danger" : "text-fg-muted"}`}>
         {state?.text ?? "The Checker answered without a pass, flag or fail."}
       </p>
-      {issues.length > 0 ? (
+      {rows.length > 0 ? (
+        <CheckerRows rows={rows} />
+      ) : issues.length > 0 ? (
         <ul className="flex flex-col gap-2">
           {issues.map((issue, index) => (
             <li key={index} className="text-sm">

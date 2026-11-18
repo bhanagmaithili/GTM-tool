@@ -250,7 +250,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         first = await author_first.applies(session, piece.kind)  # Pillar pages P0: the author reads it first; off, nothing changes
         waiting = piece.approver_id is not None and not first
         piece.status, piece.owner_id = ("in_review", piece.approver_id) if waiting else ("draft", drafter)
-        said = f"Drafted by {who} in Studio (run {str(studio.id)[:8]}). " + (f"Its own check: {draft['check']}. " if draft["check"] else "") + ("Waiting for its approver." if waiting else author_first.READ_FIRST if first else "Pick who approves it, then send it for review.")
+        said = f"Drafted by {who} in Studio (run {str(studio.id)[:8]}). " + (f"{checker.short_line({'check': draft['check']})} See the Checker panel. " if draft["check"] and checker.short_line({"check": draft["check"]}) else "") + ("Waiting for its approver." if waiting else author_first.READ_FIRST if first else "Pick who approves it, then send it for review.")
         session.add(PieceEvent(piece_id=piece.id, kind="submitted" if waiting else "comment", by_id=None, body=said.strip(), created_at=now))
         if first:
             session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=f"The agent's original draft, kept here if you replace it:\n\n{draft['body']}", created_at=now))

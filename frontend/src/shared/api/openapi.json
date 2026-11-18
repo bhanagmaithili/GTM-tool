@@ -16477,6 +16477,36 @@
         "title": "ChatPostResult",
         "type": "object"
       },
+      "CheckFlag": {
+        "properties": {
+          "evidence": {
+            "default": "",
+            "description": "The text it quoted; empty when it gave none.",
+            "title": "Evidence",
+            "type": "string"
+          },
+          "fix": {
+            "default": "",
+            "description": "How it says to fix it; empty when it gave none.",
+            "title": "Fix",
+            "type": "string"
+          },
+          "issue": {
+            "default": "",
+            "description": "What the Checker flagged on this check, in its words.",
+            "title": "Issue",
+            "type": "string"
+          },
+          "location": {
+            "default": "",
+            "description": "Where in the draft it pointed; empty when it gave none.",
+            "title": "Location",
+            "type": "string"
+          }
+        },
+        "title": "CheckFlag",
+        "type": "object"
+      },
       "CheckIssue": {
         "properties": {
           "excerpt": {
@@ -16543,6 +16573,44 @@
           }
         },
         "title": "CheckNow",
+        "type": "object"
+      },
+      "CheckRow": {
+        "properties": {
+          "flags": {
+            "description": "What it flagged under this check.",
+            "items": {
+              "$ref": "#/components/schemas/CheckFlag"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "id": {
+            "default": "",
+            "description": "The check's id as the Checker sent it, e.g. C7.",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "description": "The check's name when it sent one; empty otherwise.",
+            "title": "Name",
+            "type": "string"
+          },
+          "result": {
+            "default": "",
+            "description": "What this check found: pass, warn or fail; empty when it said something else.",
+            "enum": [
+              "pass",
+              "warn",
+              "fail",
+              ""
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "title": "CheckRow",
         "type": "object"
       },
       "CheckStarted": {
@@ -21384,6 +21452,14 @@
             "title": "Check Issues",
             "type": "array"
           },
+          "check_rows": {
+            "description": "The Checker's answer one check at a time (passes included), for the plain-words panel; empty when it sent no per-check list. Display only.",
+            "items": {
+              "$ref": "#/components/schemas/CheckRow"
+            },
+            "title": "Check Rows",
+            "type": "array"
+          },
           "check_summary": {
             "anyOf": [
               {
@@ -22103,6 +22179,14 @@
               "$ref": "#/components/schemas/CheckIssue"
             },
             "title": "Check Issues",
+            "type": "array"
+          },
+          "check_rows": {
+            "description": "The Checker's answer one check at a time (passes included), for the plain-words panel; empty when it sent no per-check list. Display only.",
+            "items": {
+              "$ref": "#/components/schemas/CheckRow"
+            },
+            "title": "Check Rows",
             "type": "array"
           },
           "check_summary": {
