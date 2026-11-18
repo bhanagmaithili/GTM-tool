@@ -68,7 +68,7 @@ function Row({ audit }: { audit: AuditRow }) {
         <div className="min-w-0 flex-1">
           <p className="font-medium">{audit.name}{audit.mode ? <span className="font-normal text-fg-muted"> ({audit.mode})</span> : null}</p>
           <p className="text-xs text-fg-muted">
-            {last ? `${RUN_WORDS[last.status] ?? last.status} ${formatDateTime(last.started_at)}${last.status === "succeeded" ? (last.summary?.startsWith("No data yet") ? `: ${last.summary}` : `, ${last.found} found, ${last.new_found} new, ${last.fixed} fixed`) : last.error ? `: ${last.error}` : ""}` : "Never run"}
+            {last ? `${RUN_WORDS[last.status] ?? last.status} ${formatDateTime(last.started_at)}${last.status === "succeeded" ? ((last.summary?.startsWith("No data yet") || last.summary?.startsWith("Partial")) ? `: ${last.summary}` : `, ${last.found} found, ${last.new_found} new, ${last.fixed} fixed`) : last.error ? `: ${last.error}` : ""}` : "Never run"}
           </p>
           <p className="text-xs text-fg-muted">{[audit.kind === "studio" ? `Agent ${audit.agent_id ?? "not set"}` : "Computed in the CRM", audit.channel ? `channel ${audit.channel}` : null, audit.schedule && audit.schedule !== "manual" ? `runs ${audit.schedule.replace("_", " ")}` : null, audit.owner_name ? `findings go to ${audit.owner_name}` : null].filter(Boolean).join(", ")}</p>
           {!audit.can_run && audit.blocked_reason ? <p className="text-xs text-amber-700 dark:text-amber-400">{audit.blocked_reason}</p> : null}

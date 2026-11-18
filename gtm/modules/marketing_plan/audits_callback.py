@@ -4,7 +4,9 @@ The answer is the agent's JSON ``{findings, summary}``. A replay of the same ans
 """
 from __future__ import annotations
 
+import json
 import logging
+import re
 import uuid
 from typing import Any
 
@@ -25,6 +27,27 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 _FAILED = frozenset({"failed", "failure", "error", "errored", "cancelled"})
 _OWN_ANSWER = ("tier1_propose", "listing_check", "answer_check")  # these read their own answer shape (proposals, listings, links), not findings + complete
+
+
+def salvage(text: Any) -> list[dict[str, Any]]:
+    """The findings that arrived whole in an answer that was cut off: from the ``"findings": [`` of a JSON text, every complete object up to the cut. Nothing is invented; [] when there is none."""
+    if not isinstance(text, str):
+        return []
+    match = re.search(r'"findings"\s*:\s*\[', text)
+    if match is None:
+        return []
+    decoder, at, found = json.JSONDecoder(), match.end(), []
+    while True:
+        while at < len(text) and text[at] in " \t\r\n,":
+            at += 1
+        try:
+            item, at = decoder.raw_decode(text, at)
+        except ValueError:
+            break
+        if not isinstance(item, dict):
+            break
+        found.append(item)
+    return [f for f in found if f.get("title")]
 
 
 def needs_input(key: str, out: dict[str, Any]) -> str | None:
@@ -67,8 +90,21 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
     now = utc_now_naive()
     if said in _FAILED or body.get("error"):
         run.status, run.ended_at, run.error, run.output = "failed", now, str(body.get("error") or "Studio marked the run failed.")[:500], body
-    elif out is None:
-        run.status, run.ended_at, run.error, run.output = "failed", now, "Studio finished, but its answer could not be read.", body
+    elif out is None and (kept := salvage(answer_in(body))):  # a JSON answer cut off mid-way: the findings that arrived whole are kept, nothing is closed
+        try:
+            async with session.begin_nested():
+                await findings.apply(session, audit, run, {"findings": kept}, complete=False, checked=set())
+        except Exception:  # noqa: BLE001  the answer must never be lost to a bug in taking it in
+            logger.exception("The cut-off answer for run %s could not be taken in", run.id)
+            run.status, run.ended_at, run.error, run.output = "failed", now, "The CRM could not take the cut-off answer in. It is kept on the run.", body
+        else:
+            run.status, run.ended_at, run.error, run.output = "succeeded", now, None, body
+            run.summary = f"Partial: the answer was cut off ({len(kept)} findings kept); re-run with fewer pages."
+    elif out is None:  # not one findings object: say what the agent said (no finding is guessed from prose); the whole body stays on the run
+        words = answer_in(body)
+        said_text = " ".join((words if isinstance(words, str) else json.dumps(words, default=str) if words not in (None, "") else "").split())[:300]
+        run.status, run.ended_at, run.output = "failed", now, body
+        run.error = f"Needs input: the agent did not answer in the findings format. It said: {said_text}" if said_text else "Needs input: the agent did not answer in the findings format. It sent no answer text."
     elif (missing := needs_input(audit.key, out)) is not None:
         run.status, run.ended_at, run.error, run.output = "failed", now, f"Needs input: {missing}"[:500], out  # the answer stays on the run; no finding is filed or closed
     else:

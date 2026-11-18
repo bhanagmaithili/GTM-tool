@@ -25,16 +25,21 @@ KNOWN_URLS = 500
 TYPES = {"pillar": "pillar", "comparison": "comparison", "blog": "blog", "article": "blog", "roi_calculator": "roi_calculator", "case_study": "case_study", "account_page": "account_page"}
 
 
+CALLBACK = ("Answer with {findings:[{title, detail, channel, severity, fingerprint, asset_ref, url}], summary, complete: true only if you checked every page you were sent, checked: [the pages you did check]}. "
+            "Keep it short: findings concise; checked is a count or at most 20 URLs, never the whole site (a long answer is cut off).")
+
+
 def page_type(kind: str | None) -> str:
     return TYPES.get((kind or "").strip().lower().replace(" ", "_"), "other")  # other = the agent's "Technical SEO and site fixes" list
 
 
-async def inputs(session: AsyncSession, subject: dict | None, event: dict | None) -> tuple[dict[str, Any], str | None]:
+async def inputs(session: AsyncSession, subject: dict | None, event: dict | None, need_pages: bool = True) -> tuple[dict[str, Any], str | None]:
+    """``need_pages`` False (website_sanity: Studio adds the sitemap itself) sends the rest even when the CRM knows no live page."""
     assets = list(await session.scalars(select(AssetRecord).where(AssetRecord.url.is_not(None), AssetRecord.status == "posted").order_by(AssetRecord.posted_at.desc().nullslast(), AssetRecord.id).limit(sanity.CAP)))
-    if not assets:
+    if not assets and need_pages:
         return {}, "No data yet: no live page to audit."
     week = utc_now_naive().isocalendar()[1]
-    start = (week * PAGES) % len(assets)
+    start = (week * PAGES) % len(assets) if assets else 0
     chosen = (assets + assets)[start:start + PAGES] if len(assets) > PAGES else assets
     urls = [a.url for a in chosen]
     metas = {p.live_url: p.publish_meta_description for p in await session.scalars(select(Piece).where(Piece.live_url.in_(urls)))}
@@ -45,4 +50,5 @@ async def inputs(session: AsyncSession, subject: dict | None, event: dict | None
     anonymised = [{"label": label, "aliases": []} for label in sorted({c["client"] for c in permissions if not c.get("named")})]
     pages = [{"page_id": str(a.id), "url": a.url, "page_type": page_type(a.kind), "customer": None, "known_meta_description": metas.get(a.url)} for a in chosen]
     data = {"pages": pages, "naming_rules": {"nameable": nameable, "anonymised": anonymised, "not_used": [], "pending": []}, "approved_facts": facts, "known_urls": [a.url for a in assets[:KNOWN_URLS]], "max_link_checks": MAX_LINK_CHECKS}
+    data["callback"] = CALLBACK
     return data, None
