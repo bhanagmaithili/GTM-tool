@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.repo import find_by_domains
 from gtm.modules.deals.models import DealRecord
-from gtm.modules.events import proposed_auto
+from gtm.modules.events import audit_call, proposed_auto
 from gtm.modules.events.brief import ROLE_LABELS, edition_of
 from gtm.modules.events.models import EventParticipationRecord, EventRecord
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
@@ -207,6 +207,7 @@ def _uuid(value: Any) -> uuid.UUID | None:
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime | None = None, partial: bool = False) -> None:
     """End a sweep, taking in what it found once."""
     at = now or utc_now_naive()
+    swept: EventRecord | None = None
     if output and run.ingested_at is None:
         tally = await _apply(session, run, output, at)
         run.ingested_at = at
@@ -218,3 +219,6 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
                 await session.flush()
                 run.counts = {**(run.counts or {}), "fit_queued": await proposed_auto.auto_fit(session, swept, at)}
     run.status, run.ended_at, run.error = status, at, error
+    if swept is not None:  # a good sweep is one audit moment (after_import); saved first so an audit that cannot start cannot undo it
+        await session.commit()
+        await audit_call.after_import(session, swept)

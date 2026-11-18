@@ -202,7 +202,7 @@ async def test_asking_for_the_review_starts_the_audit_once_and_a_failing_hook_ne
 
     calls: list[int] = []
 
-    async def after_event(session):
+    async def after_event(session, context=None):
         calls.append(1)
         raise RuntimeError("the audit could not start")
 

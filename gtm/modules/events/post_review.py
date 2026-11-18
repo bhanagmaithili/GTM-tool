@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.events import checklist, config, results_review
+from gtm.modules.events import audit_call, checklist, config, results_review
 from gtm.modules.events.followup_models import EventPostReviewRecord
 from gtm.modules.events.models import EventRecord
 from gtm.modules.outreach.system_tasks import tasks as task_table
@@ -78,14 +78,14 @@ async def _reviewer_tasks(session: AsyncSession, event: EventRecord, row: EventP
         ))  # fmt: skip
 
 
-async def _start_audit(session: AsyncSession) -> None:
+async def _start_audit(session: AsyncSession, event: EventRecord | None = None) -> None:
     """Done + 5 days: start the marketing plan's event_review audit, once per event at the moment its review is asked. Tolerant of the hook not being merged yet; it never raises, never sends and never blocks the review."""
     try:
         from gtm.modules.marketing_plan import audit_hooks
     except ImportError:
         return
     try:
-        await audit_hooks.after_event(session)
+        await audit_hooks.after_event(session, audit_call.context_for(event))
     except Exception:  # noqa: BLE001 - an audit that can't start never stops an event review
         logger.warning("event_review audit not started", exc_info=True)
 
@@ -111,7 +111,7 @@ async def ask_due(session: AsyncSession, now: datetime) -> dict[str, int]:
             continue
         row.status, row.asked_at, row.run_id = "asked", now, run.id
         await _reviewer_tasks(session, event, row, now)
-        await _start_audit(session)
+        await _start_audit(session, event)
         asked += 1
     return {"asked": asked, "waiting": waiting}
 
