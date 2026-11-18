@@ -54,6 +54,7 @@ SOURCE_NAMES = {
     "linkedin_page": "LinkedIn page",
     "linkedin_ads": "LinkedIn ads",
     "reddit_ads": "Reddit ads",
+    "reddit_api": "Reddit reading",
 }  # tools whose label heads collide
 
 
