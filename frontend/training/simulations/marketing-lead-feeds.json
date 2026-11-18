@@ -1,0 +1,31 @@
+{
+  "id": "marketing-lead-feeds",
+  "title": "Lead feeds: a sheet sends its leads to the inbox",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "lead feeds"
+  ],
+  "release": "v5.88-leadfeeds",
+  "version": "v5.88-leadfeeds",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/lead-feeds"
+  ],
+  "summary": "A sheet's rows become leads in the lead inbox through a feed.",
+  "learned": [
+    "Where lead feeds live and what their health shows",
+    "That nothing is sent and leads wait in the inbox"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/control/lead-feeds",
+      "text": "Marketing admins: Control panel > Lead feeds lists the sheets that send leads to the inbox. Leads from a feed wait in the lead inbox, Marketing side, with the feed's form name. Nothing is sent to anyone.",
+      "action": "next"
+    }
+  ]
+}

@@ -39522,6 +39522,398 @@
         "title": "FeatureUse",
         "type": "object"
       },
+      "Feed": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "column_map": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Column Map",
+            "type": "object"
+          },
+          "dedupe": {
+            "title": "Dedupe",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "health": {
+            "$ref": "#/components/schemas/FeedHealth"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key_id": {
+            "format": "uuid",
+            "title": "Key Id",
+            "type": "string"
+          },
+          "key_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Name"
+          },
+          "key_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Prefix"
+          },
+          "key_revoked": {
+            "title": "Key Revoked",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "retire_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retire Note"
+          },
+          "sheet_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Url"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "channel",
+          "key_id",
+          "key_name",
+          "key_prefix",
+          "key_revoked",
+          "sheet_url",
+          "column_map",
+          "form",
+          "dedupe",
+          "retire_note",
+          "enabled",
+          "health"
+        ],
+        "title": "Feed",
+        "type": "object"
+      },
+      "FeedBody": {
+        "properties": {
+          "channel": {
+            "description": "The marketing channel its leads are filed under, e.g. linkedin_ads or other:<text>.",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Channel",
+            "type": "string"
+          },
+          "column_map": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Lead field -> sheet column. A field left out is found by the usual aliases; unmatched columns are kept as form answers.",
+            "title": "Column Map",
+            "type": "object"
+          },
+          "dedupe": {
+            "default": "id_else_email_date",
+            "enum": [
+              "id_else_email_date",
+              "email_date"
+            ],
+            "title": "Dedupe",
+            "type": "string"
+          },
+          "form": {
+            "description": "The form or campaign name its leads carry.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Form",
+            "type": "string"
+          },
+          "key_id": {
+            "description": "The integration key the sender uses (Settings > Integrations).",
+            "format": "uuid",
+            "title": "Key Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "retire_note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When to retire this feed, e.g. when the API is live.",
+            "title": "Retire Note"
+          },
+          "sheet_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sheet, for reference only.",
+            "title": "Sheet Url"
+          }
+        },
+        "required": [
+          "name",
+          "channel",
+          "key_id",
+          "form"
+        ],
+        "title": "FeedBody",
+        "type": "object"
+      },
+      "FeedChange": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "column_map": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column Map"
+          },
+          "dedupe": {
+            "anyOf": [
+              {
+                "enum": [
+                  "id_else_email_date",
+                  "email_date"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dedupe"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Off stops the feed and turns its key off; on restores a key the feed itself turned off.",
+            "title": "Enabled"
+          },
+          "form": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "retire_note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retire Note"
+          },
+          "sheet_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Url"
+          }
+        },
+        "title": "FeedChange",
+        "type": "object"
+      },
+      "FeedHealth": {
+        "properties": {
+          "last_7_days": {
+            "title": "Last 7 Days",
+            "type": "integer"
+          },
+          "last_row_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Row At"
+          },
+          "rejected": {
+            "description": "The latest rejected rows with the reason.",
+            "items": {
+              "$ref": "#/components/schemas/Rejected"
+            },
+            "title": "Rejected",
+            "type": "array"
+          },
+          "rejected_7_days": {
+            "title": "Rejected 7 Days",
+            "type": "integer"
+          },
+          "today": {
+            "description": "Rows received today (any outcome).",
+            "title": "Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "last_row_at",
+          "today",
+          "last_7_days",
+          "rejected_7_days",
+          "rejected"
+        ],
+        "title": "FeedHealth",
+        "type": "object"
+      },
+      "FeedList": {
+        "properties": {
+          "feeds": {
+            "items": {
+              "$ref": "#/components/schemas/Feed"
+            },
+            "title": "Feeds",
+            "type": "array"
+          },
+          "fields": {
+            "description": "The lead fields a column can be mapped to.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/KeyOption"
+            },
+            "title": "Keys",
+            "type": "array"
+          }
+        },
+        "required": [
+          "feeds",
+          "keys",
+          "fields"
+        ],
+        "title": "FeedList",
+        "type": "object"
+      },
       "FeedbackAccessBody": {
         "properties": {
           "approvers": {
@@ -51061,6 +51453,35 @@
           "key"
         ],
         "title": "KeyCreated",
+        "type": "object"
+      },
+      "KeyOption": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "revoked": {
+            "title": "Revoked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "revoked"
+        ],
+        "title": "KeyOption",
         "type": "object"
       },
       "KeyRead": {
@@ -85261,6 +85682,44 @@
         "title": "Reject",
         "type": "object"
       },
+      "Rejected": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "row_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Ref"
+          }
+        },
+        "required": [
+          "at",
+          "row_ref",
+          "reason"
+        ],
+        "title": "Rejected",
+        "type": "object"
+      },
       "Relationship": {
         "description": "A teammate who knows the account, by how recently and often they've been in touch with it, either way.",
         "properties": {
@@ -89618,6 +90077,78 @@
         "title": "RowNote",
         "type": "object"
       },
+      "RowsIn": {
+        "properties": {
+          "rows": {
+            "description": "Each row as {column header: value}.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "RowsIn",
+        "type": "object"
+      },
+      "RowsResult": {
+        "properties": {
+          "duplicates": {
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "errors": {
+            "description": "Each rejected row's index and reason.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "received": {
+            "title": "Received",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "results": {
+            "description": "Per row, in order: sent, duplicate, test or rejected.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "sent": {
+            "description": "New leads waiting in the inbox.",
+            "title": "Sent",
+            "type": "integer"
+          },
+          "tests": {
+            "title": "Tests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "received",
+          "sent",
+          "duplicates",
+          "tests",
+          "rejected",
+          "results"
+        ],
+        "title": "RowsResult",
+        "type": "object"
+      },
       "RuleAnswer": {
         "properties": {
           "status": {
@@ -91447,6 +91978,24 @@
           "ae"
         ],
         "title": "Scorecard",
+        "type": "object"
+      },
+      "Script": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "text"
+        ],
+        "title": "Script",
         "type": "object"
       },
       "SdrCard": {
@@ -137372,6 +137921,267 @@
         "summary": "Save Sequence Rules",
         "tags": [
           "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/feeds": {
+      "get": {
+        "description": "Every lead feed with its health (last row, counts, rejected rows), the integration keys to pick from, and the lead fields a column can be mapped to.",
+        "operationId": "list_feeds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Feeds",
+        "tags": [
+          "lead-feeds"
+        ]
+      },
+      "post": {
+        "description": "Add a feed. Its leads wait in the lead inbox, Marketing side, filed under the feed's channel and form.",
+        "operationId": "create_feed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Feed",
+        "tags": [
+          "lead-feeds"
+        ]
+      }
+    },
+    "/api/v2/intake/feeds/{feed_id}": {
+      "delete": {
+        "description": "Delete a feed and its row log. Leads it already sent stay in the inbox.",
+        "operationId": "delete_feed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feed_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Feed Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Feed",
+        "tags": [
+          "lead-feeds"
+        ]
+      },
+      "put": {
+        "description": "Edit a feed. The switch (enabled) turns the feed's integration key off, or back on if the feed turned it off.",
+        "operationId": "change_feed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feed_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Feed Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Feed",
+        "tags": [
+          "lead-feeds"
+        ]
+      }
+    },
+    "/api/v2/intake/feeds/{feed_id}/rows": {
+      "post": {
+        "description": "For the feed's sender, with the feed's integration key in X-Beacon-Key: up to 100 rows as {column: value}; the feed's column map turns them into leads.\n\nLeads wait in the lead inbox; nothing is sent. A bad row is reported with its reason and never stops the rest.",
+        "operationId": "receive_feed_rows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feed_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Feed Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RowsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowsResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Receive Feed Rows",
+        "tags": [
+          "lead-feeds"
+        ]
+      }
+    },
+    "/api/v2/intake/feeds/{feed_id}/script": {
+      "get": {
+        "description": "The Apps Script for this feed with its URL filled in. The key is never in it.",
+        "operationId": "feed_script_text",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feed_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Feed Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The CRM's address, e.g. https://gtm.beacon.li.",
+            "in": "query",
+            "name": "origin",
+            "required": true,
+            "schema": {
+              "description": "The CRM's address, e.g. https://gtm.beacon.li.",
+              "maxLength": 200,
+              "title": "Origin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Script"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Feed Script Text",
+        "tags": [
+          "lead-feeds"
         ]
       }
     },

@@ -31,6 +31,7 @@ from gtm.modules.feedback.agent_api import router as feedback_agent_router
 from gtm.modules.feedback.api import router as feedback_router
 from gtm.modules.inbox.api import router as inbox_router
 from gtm.modules.intake.api import router as intake_router
+from gtm.modules.intake.feeds_api import router as lead_feeds_router
 from gtm.modules.events.accounts_api import router as event_accounts_router
 from gtm.modules.events.passes_api import router as event_passes_router
 from gtm.modules.events.api import router as events_router
@@ -219,6 +220,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     assistant_router,
     library_router,
     intake_router,
+    lead_feeds_router,
     plan_router,
     inbox_router,
     feedback_agent_router,
