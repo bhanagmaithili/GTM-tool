@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { kindLabel } from "../review/pieces";
 import { MeasureDays } from "./MeasureDays";
 import { NewSequenceDialog } from "./NewSequenceDialog";
+import { ReadableDraftsSwitch } from "./ReadableDraftsSwitch";
 import { TemplatePicker } from "./TemplatePicker";
 import { rhythmText, SEQ_STATUS } from "./sequences";
 import { RunsInProgress } from "./RunsInProgress";
@@ -107,6 +108,7 @@ export function SequencesPage() {
               </div>
               <Switch label="Comparison pages need a competitor" checked={(settings.data as typeof settings.data & { comparison_competitor_on?: boolean }).comparison_competitor_on ?? false} disabled={saveSettings.isPending} onChange={(on) => void toggle("comparison_competitor_on", on)} />
             </div>
+            <ReadableDraftsSwitch on={settings.data.readable_drafts_on ?? false} />
             <MeasureDays />
           </div>
         ) : null}

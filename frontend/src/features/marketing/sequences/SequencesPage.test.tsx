@@ -94,6 +94,41 @@ describe("Marketing Sequences", () => {
     expect(api.put).toHaveBeenCalledWith({ data: { author_reviews_on: true } });
   });
 
+  it("shows an admin the Readable drafts switch, off; turning it on asks first, then saves only that key; non-admins do not see it", async () => {
+    api.me.data = { is_admin: true };
+    api.list.data = [SEQ];
+    api.put.mockClear();
+    show();
+    expect(screen.getByText("Readable drafts")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Readable drafts" })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("switch", { name: "Readable drafts" }));
+    expect(screen.getByText("Turn on readable drafts?")).toBeInTheDocument();
+    expect(api.put).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(api.put).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("switch", { name: "Readable drafts" }));
+    await userEvent.click(screen.getByRole("button", { name: "Turn it on" }));
+    expect(api.put).toHaveBeenCalledWith({ data: { readable_drafts_on: true } });
+  });
+
+  it("turns Readable drafts off without asking", async () => {
+    api.me.data = { is_admin: true };
+    api.list.data = [SEQ];
+    api.put.mockClear();
+    api.settings.data = { ...api.settings.data, readable_drafts_on: true } as typeof api.settings.data;
+    show();
+    await userEvent.click(screen.getByRole("switch", { name: "Readable drafts" }));
+    expect(api.put).toHaveBeenCalledWith({ data: { readable_drafts_on: false } });
+    api.settings.data = { ...api.settings.data, readable_drafts_on: false } as typeof api.settings.data;
+  });
+
+  it("does not show a non-admin the Readable drafts switch", () => {
+    api.me.data = { is_admin: false };
+    api.list.data = [SEQ];
+    show();
+    expect(screen.queryByText("Readable drafts")).not.toBeInTheDocument();
+  });
+
   it("lets an admin change the Measure days for a kind and saves only what changed; non-admins do not see it", async () => {
     api.me.data = { is_admin: true };
     api.list.data = [SEQ];
