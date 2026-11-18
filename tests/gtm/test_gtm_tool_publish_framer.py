@@ -260,6 +260,24 @@ async def test_update_the_framer_draft_leaves_a_published_changed_or_missing_ite
     assert (len(FAKE.upserts), row.note) == (1, framer.NO_ITEM)
 
 
+async def test_an_update_that_leaves_the_item_not_a_draft_is_never_reported_as_updated_and_the_button_goes(api, db_session, monkeypatch):
+    await _on(api, db_session)
+    pid, mine = await _approved(api, db_session)
+    written = FAKE.upsert_draft
+
+    async def undrafts(collection_id, crm_id, fields):  # what Framer did when the helper sent no draft flag for an existing item
+        out = await written(collection_id, crm_id, fields)
+        FAKE.items[crm_id]["draft"] = False
+        return out
+
+    monkeypatch.setattr(FAKE, "upsert_draft", undrafts)
+    assert (await _update(api, pid, mine)).status_code == 200
+    row = await _row(db_session, pid)
+    await db_session.refresh(row)
+    assert (row.state, row.note, row.details["framer"]) == ("staged", framer.NOT_A_DRAFT_AFTER, "not a draft after the update")  # said plainly, never "updated"
+    assert await _buttons(api, pid, mine) == [] and (await _update(api, pid, mine)).status_code == 403 and len(FAKE.upserts) == 2  # no second write from here
+
+
 async def test_the_update_button_shows_only_while_the_item_is_a_draft_in_framer(api, db_session):
     await _on(api, db_session)
     pid, mine = await _approved(api, db_session)
