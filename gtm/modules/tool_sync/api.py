@@ -71,7 +71,7 @@ async def save_tool_values(tool: str, body: ToolValuesBody, session: DbSession, 
     return out
 
 
-@router.post("/{tool}/test", response_model=ToolTestResult)
+@router.post("/{tool}/test", response_model=ToolTestResult, response_model_exclude_none=True)
 async def test_tool_connection(tool: str, session: DbSession, actor: ToolAdmin) -> ToolTestResult:
     """One small read-only call to the tool. Writes nothing."""
     return await service.test_connection(session, tool)

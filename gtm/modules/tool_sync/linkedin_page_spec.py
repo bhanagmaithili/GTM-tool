@@ -10,6 +10,7 @@ from datetime import date
 
 from gtm.integrations.brevo import ToolError
 from gtm.integrations.linkedin_page import LinkedInPage
+from gtm.modules.tool_sync.scopes import can_do
 from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
 
 KEYS = (
@@ -46,6 +47,10 @@ async def _fetch(client: LinkedInPage, day: date) -> list[Site]:
     ]
 
 
+def _scopes(client: LinkedInPage) -> tuple[bool | None, str]:
+    return can_do(getattr(client, "scopes", []), "w_organization_social", "post", "LinkedIn")
+
+
 SPEC = ToolSpec(
     tool="linkedin_page",
     label="LinkedIn (company page, id 91181359)",
@@ -60,6 +65,7 @@ SPEC = ToolSpec(
     make_client=_client,
     test=_test,
     fetch=_fetch,
+    scopes_check=_scopes,
     csv_fallback="Upload the LinkedIn analytics export on Assets > Upload metrics (LinkedIn), or type the numbers in Control panel > Edit tiles and numbers.",
     keys=KEYS,
 )

@@ -39,6 +39,7 @@ class LinkedInAds:
             http,
         )
         self._token: str | None = None
+        self.scopes: list[str] = []  # what the token was granted; filled when it signs in
 
     async def _bearer(self) -> str:
         if self._token is None:
@@ -49,6 +50,7 @@ class LinkedInAds:
                 refresh_token=self._refresh,
                 http=self._http,
                 tool="LinkedIn",
+                scopes=self.scopes,
             )
         return self._token
 

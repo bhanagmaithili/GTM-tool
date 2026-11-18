@@ -18,8 +18,9 @@ async def access_token(
     http: httpx.AsyncClient | None = None,
     basic_auth: bool = False,
     tool: str = "The tool",
+    scopes: list[str] | None = None,
 ) -> str:
-    """POST the refresh grant and return the access token. ``basic_auth`` sends the client id and secret as HTTP Basic (Reddit) instead of in the body."""
+    """POST the refresh grant and return the access token. ``scopes``, if given, is filled with the permissions the answer names. ``basic_auth`` sends the client id and secret as HTTP Basic (Reddit) instead of in the body."""
     data = {"grant_type": "refresh_token", "refresh_token": refresh_token}
     kwargs: dict = {"data": data, "headers": {"Accept": "application/json"}}
     if basic_auth:
@@ -41,4 +42,6 @@ async def access_token(
         )
     if response.status_code != 200 or not response.json().get("access_token"):
         raise ToolError(f"{tool} answered {response.status_code} when signing in.")
+    if scopes is not None:  # what the token was granted, from the same answer: no extra call
+        scopes[:] = str(response.json().get("scope") or "").replace(",", " ").split()
     return str(response.json()["access_token"])

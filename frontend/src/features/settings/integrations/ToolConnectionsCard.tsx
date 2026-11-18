@@ -19,6 +19,7 @@ import { BrevoLists } from "./BrevoLists";
 import { GoogleSyncCard } from "./GoogleSyncCard";
 import { RecotapFeedCard } from "./RecotapFeedCard";
 import { RecotapTierCard } from "./RecotapTierCard";
+import { TestScopeLine } from "./TestScopeLine";
 
 const problem = (error: unknown, fallback: string) => (isApiError(error) ? error.message : fallback);
 
@@ -98,6 +99,7 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
           : /^Framer('s project did not| was connected)/.test(tested.message) ? <p role="status" className="text-sm text-amber-600">Framer's project didn't open: {tested.message}</p>
           : <p role="status" className="text-sm">Not working: {tested.message}</p>
         ) : null}
+        {tested ? <TestScopeLine result={tested} /> : null}
         {dry ? (
           <p role="status" className="text-sm">
             Dry run for {formatDay(dry.period)}: nothing was kept. It would write {formatNumber(dry.written)} numbers ({formatNumber(dry.skipped_manual)} left alone because someone entered them).

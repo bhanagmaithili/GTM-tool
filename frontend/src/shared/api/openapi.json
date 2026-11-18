@@ -103769,6 +103769,18 @@
       },
       "ToolTestResult": {
         "properties": {
+          "can_write": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the token can also do what the next step needs (post, change campaigns), from the permissions the sign-in named. None: not known or not applicable.",
+            "title": "Can Write"
+          },
           "message": {
             "title": "Message",
             "type": "string"
@@ -103776,6 +103788,18 @@
           "ok": {
             "title": "Ok",
             "type": "boolean"
+          },
+          "write_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That answer in one plain sentence, shown under Test connection.",
+            "title": "Write Note"
           }
         },
         "required": [

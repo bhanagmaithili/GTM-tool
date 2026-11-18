@@ -59,6 +59,11 @@ class ToolSwitchBody(BaseModel):
 class ToolTestResult(BaseModel):
     ok: bool
     message: str
+    can_write: bool | None = Field(
+        default=None,
+        description="Whether the token can also do what the next step needs (post, change campaigns), from the permissions the sign-in named. None: not known or not applicable.",
+    )
+    write_note: str | None = Field(default=None, description="That answer in one plain sentence, shown under Test connection.")
 
 
 class ToolDryRunResult(BaseModel):

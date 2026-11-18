@@ -6574,6 +6574,8 @@ export * from './toolRunView';
 export * from './toolRunViewError';
 export * from './toolSwitchBody';
 export * from './toolTestResult';
+export * from './toolTestResultCanWrite';
+export * from './toolTestResultWriteNote';
 export * from './toolValuesBody';
 export * from './toolValuesBodyValues';
 export * from './toolView';

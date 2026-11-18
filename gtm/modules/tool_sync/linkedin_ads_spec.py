@@ -13,6 +13,7 @@ from typing import Any
 
 from gtm.integrations.brevo import ToolError
 from gtm.integrations.linkedin_ads import LinkedInAds
+from gtm.modules.tool_sync.scopes import can_do
 from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
 
 KEYS = ("linkedin_ads_spend", "linkedin_ads_impressions", "linkedin_ads_clicks", "linkedin_ads_ctr", "linkedin_ads_cpc")
@@ -49,6 +50,10 @@ async def _fetch(client: Any, day: date) -> list[Site]:
     ]
 
 
+def _scopes(client: Any) -> tuple[bool | None, str]:
+    return can_do(getattr(client, "scopes", []), "rw_ads", "change campaigns", "LinkedIn")
+
+
 SPEC = ToolSpec(
     tool="linkedin_ads",
     label="LinkedIn (ads)",
@@ -63,6 +68,7 @@ SPEC = ToolSpec(
     make_client=_client,
     test=_test,
     fetch=_fetch,
+    scopes_check=_scopes,
     csv_fallback="Upload the LinkedIn ads export on Campaigns (the ads export upload).",
     keys=KEYS,
 )

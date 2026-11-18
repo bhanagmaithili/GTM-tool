@@ -43,6 +43,8 @@ class ToolSpec:
     # Optional: something besides numbers to bring in for the same period (Zoom: registrants and attendees as event leads). Runs inside the same
     # savepoint as the numbers, so a dry run undoes it; returns counts, shown beside the numbers.
     pull: Callable[[AsyncSession, Any, date], Awaitable[dict[str, int]]] | None = None
+    # Optional: after Test connection, whether the token can also do what a later write needs, from what the sign-in already said (no extra call). Returns (can, plain sentence).
+    scopes_check: Callable[[Any], tuple[bool | None, str]] | None = None
     csv_fallback: str = ""
     check: Callable[[dict[str, str]], None] | None = None  # runs on the values being saved (raises ToolError to refuse them), before anything is stored
     keys: tuple[str, ...] = field(default=())

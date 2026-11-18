@@ -37,6 +37,7 @@ class LinkedInPage:
         self._creds = (client_id, client_secret, refresh_token)
         self._org = f"urn:li:organization:{page_id.strip()}"
         self._http, self._token = http, None
+        self.scopes: list[str] = []  # what the token was granted; filled when it signs in
 
     async def _bearer(self) -> str:
         if self._token is None:
@@ -48,6 +49,7 @@ class LinkedInPage:
                 refresh_token=refresh_token,
                 http=self._http,
                 tool="LinkedIn",
+                scopes=self.scopes,
             )
         return self._token
 

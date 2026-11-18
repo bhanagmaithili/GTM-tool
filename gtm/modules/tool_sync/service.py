@@ -168,7 +168,10 @@ async def _client(session: AsyncSession, spec: ToolSpec):
 async def test_connection(session: AsyncSession, tool: str) -> ToolTestResult:
     spec = spec_of(tool)
     try:
-        return ToolTestResult(ok=True, message=await spec.test(await _client(session, spec)))
+        client = await _client(session, spec)
+        message = await spec.test(client)
+        can, note = spec.scopes_check(client) if spec.scopes_check else (None, None)
+        return ToolTestResult(ok=True, message=message, can_write=can, write_note=note)
     except ToolError as error:
         return ToolTestResult(ok=False, message=str(error))
 

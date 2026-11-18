@@ -4,8 +4,14 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ToolTestResultCanWrite } from './toolTestResultCanWrite';
+import type { ToolTestResultWriteNote } from './toolTestResultWriteNote';
 
 export interface ToolTestResult {
+  /** Whether the token can also do what the next step needs (post, change campaigns), from the permissions the sign-in named. None: not known or not applicable. */
+  can_write?: ToolTestResultCanWrite;
   message: string;
   ok: boolean;
+  /** That answer in one plain sentence, shown under Test connection. */
+  write_note?: ToolTestResultWriteNote;
 }
