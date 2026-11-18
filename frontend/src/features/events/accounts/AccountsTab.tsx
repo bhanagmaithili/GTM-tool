@@ -2,17 +2,19 @@ import { useState, type ReactNode } from "react";
 
 import { useGetEventBooth, useListEventAccounts } from "@/shared/api/generated/event-accounts/event-accounts";
 import { useListEventPasses } from "@/shared/api/generated/event-passes/event-passes";
+import { useCan } from "@/shared/session/me";
 import { SectionNav, type NavSection } from "@/shared/ui";
 
 import { CollapsibleSection } from "../logistics/Section";
 import { BoothSchedule, EventAccountsTable, PassesPanel } from "./index";
+import { InvitesPanel } from "./InvitesPanel";
 import { NewCompaniesPanel } from "./NewCompaniesPanel";
 import { ReviewQueue } from "./ReviewQueue";
 
 const PREFIX = "accounts";
 const STORE = "events.accounts.collapsed";
 /** Folded until opened the first time: the ignored companies are a rare read. */
-const FOLDED_AT_FIRST = ["ignored", "newcos"];
+const FOLDED_AT_FIRST = ["ignored", "newcos", "invites"];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 interface SectionDef {
@@ -49,6 +51,7 @@ export function AccountsTab({ eventId }: { eventId: string }) {
   const { data } = useListEventAccounts(eventId);
   const { data: booth } = useGetEventBooth(eventId);
   const { data: passes } = useListEventPasses(eventId);
+  const mayReadInvites = useCan("manage_event_accounts");
   const pending = data?.pending_review ?? 0;
   const ignored = data?.ignored ?? 0;
   const times = booth?.items.length ?? 0;
@@ -59,6 +62,8 @@ export function AccountsTab({ eventId }: { eventId: string }) {
     { id: "ignored", title: "Ignored", tour: "event-ignored-tab", count: data ? `${ignored} ignored` : undefined, chip: ignored, zero: true, render: () => <ReviewQueue eventId={eventId} state="ignored" /> },
     { id: "booth", title: "Booth schedule", tour: "event-booth-section", count: booth ? plural(times, "time") : undefined, done: booth?.unconfirmed ? `${booth.unconfirmed} to confirm` : undefined, chip: times, urgent: Boolean(booth?.unconfirmed), render: () => <BoothSchedule eventId={eventId} /> },
     { id: "passes", title: "Passes", tour: "event-passes-section", count: passes ? `${passes.used} of ${passes.included} used` : undefined, chip: passes?.used, render: () => <PassesPanel eventId={eventId} /> },
+    // Read only, and only for the people who run the list (the read is refused to everyone else).
+    ...(mayReadInvites ? [{ id: "invites", title: "Invites", tour: "event-invites-section", render: () => <InvitesPanel eventId={eventId} /> }] : []),
   ];
 
   const remember = (next: string[]) => {

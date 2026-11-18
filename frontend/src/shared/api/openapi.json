@@ -43609,6 +43609,47 @@
         "title": "FunnelRow",
         "type": "object"
       },
+      "FunnelStage": {
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when nothing here reads this stage yet; never 0 for 'unknown'.",
+            "title": "Count"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "FunnelStage",
+        "type": "object"
+      },
       "FunnelStep": {
         "properties": {
           "count": {
@@ -49557,6 +49598,83 @@
           "reusable"
         ],
         "title": "InventoryItem",
+        "type": "object"
+      },
+      "InviteFunnel": {
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "note": {
+            "default": "Read only. Nothing is sent from this page.",
+            "title": "Note",
+            "type": "string"
+          },
+          "personal_invites": {
+            "items": {
+              "$ref": "#/components/schemas/InviteTaskRow"
+            },
+            "title": "Personal Invites",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/FunnelStage"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "event_id",
+          "stages",
+          "personal_invites"
+        ],
+        "title": "InviteFunnel",
+        "type": "object"
+      },
+      "InviteTaskRow": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_name",
+          "owner",
+          "status"
+        ],
+        "title": "InviteTaskRow",
         "type": "object"
       },
       "ItemBody": {
@@ -131079,6 +131197,50 @@
         "summary": "Edit Expected Guest",
         "tags": [
           "events during"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/invites": {
+      "get": {
+        "description": "Invited, replied, registered, attended for this event, plus who got a personal-invite task. A stage nothing reads yet has a null count.",
+        "operationId": "event_invites",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteFunnel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Invites",
+        "tags": [
+          "events"
         ]
       }
     },

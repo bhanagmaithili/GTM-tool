@@ -68,6 +68,7 @@ import type {
   FollowupStarted,
   GoalsChange,
   HTTPValidationError,
+  InviteFunnel,
   ItemComment,
   ListAllEventApprovalsParams,
   ListEventDocumentsParams,
@@ -4393,6 +4394,107 @@ export const useSetEventGoals = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Invited, replied, registered, attended for this event, plus who got a personal-invite task. A stage nothing reads yet has a null count.
+ * @summary Event Invites
+ */
+export const getEventInvitesUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/invites`
+}
+
+export const eventInvites = async (eventId: string, options?: RequestInit): Promise<InviteFunnel> => {
+  
+  return apiFetch<InviteFunnel>(getEventInvitesUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getEventInvitesQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/invites`
+    ] as const;
+    }
+
+    
+export const getEventInvitesQueryOptions = <TData = Awaited<ReturnType<typeof eventInvites>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventInvites>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEventInvitesQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof eventInvites>>> = ({ signal }) => eventInvites(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof eventInvites>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type EventInvitesQueryResult = NonNullable<Awaited<ReturnType<typeof eventInvites>>>
+export type EventInvitesQueryError = HTTPValidationError
+
+
+export function useEventInvites<TData = Awaited<ReturnType<typeof eventInvites>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventInvites>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventInvites>>,
+          TError,
+          Awaited<ReturnType<typeof eventInvites>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventInvites<TData = Awaited<ReturnType<typeof eventInvites>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventInvites>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventInvites>>,
+          TError,
+          Awaited<ReturnType<typeof eventInvites>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventInvites<TData = Awaited<ReturnType<typeof eventInvites>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventInvites>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Event Invites
+ */
+
+export function useEventInvites<TData = Awaited<ReturnType<typeof eventInvites>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventInvites>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getEventInvitesQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary List Event Participants
  */
 export const getListEventParticipantsUrl = (eventId: string,) => {
