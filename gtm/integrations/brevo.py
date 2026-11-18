@@ -75,6 +75,21 @@ class Brevo:
             if len(rows) < 50:
                 return total
 
+    async def lists(self) -> list[dict[str, Any]]:
+        """Every contact list: id, name and the number of contacts Brevo reports (a read)."""
+        out: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+            rows = (await self._get("/contacts/lists", {"limit": 50, "offset": offset})).get("lists") or []
+            out += rows
+            offset += 50
+            if len(rows) < 50:
+                return out
+
+    async def senders(self) -> list[dict[str, Any]]:
+        """The senders Brevo has configured: id, name, email, active (a read)."""
+        return (await self._get("/senders")).get("senders") or []
+
 
 def _day(value: str | None) -> date | None:
     try:

@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BrevoListsView,
   HTTPValidationError,
   RecotapFeedStatus,
   RecotapTierStatus,
@@ -132,6 +133,107 @@ export function useListToolConnections<TData = Awaited<ReturnType<typeof listToo
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListToolConnectionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Brevo's contact lists (id, name, size) and configured senders (name, email, active). A read with the saved key: nothing is changed or sent, and the key is never returned.
+ * @summary Brevo Lists And Senders
+ */
+export const getBrevoListsAndSendersUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/tools/brevo/lists`
+}
+
+export const brevoListsAndSenders = async ( options?: RequestInit): Promise<BrevoListsView> => {
+  
+  return apiFetch<BrevoListsView>(getBrevoListsAndSendersUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getBrevoListsAndSendersQueryKey = () => {
+    return [
+    `/api/v2/marketing/tools/brevo/lists`
+    ] as const;
+    }
+
+    
+export const getBrevoListsAndSendersQueryOptions = <TData = Awaited<ReturnType<typeof brevoListsAndSenders>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof brevoListsAndSenders>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getBrevoListsAndSendersQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof brevoListsAndSenders>>> = ({ signal }) => brevoListsAndSenders({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof brevoListsAndSenders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type BrevoListsAndSendersQueryResult = NonNullable<Awaited<ReturnType<typeof brevoListsAndSenders>>>
+export type BrevoListsAndSendersQueryError = unknown
+
+
+export function useBrevoListsAndSenders<TData = Awaited<ReturnType<typeof brevoListsAndSenders>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof brevoListsAndSenders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof brevoListsAndSenders>>,
+          TError,
+          Awaited<ReturnType<typeof brevoListsAndSenders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useBrevoListsAndSenders<TData = Awaited<ReturnType<typeof brevoListsAndSenders>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof brevoListsAndSenders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof brevoListsAndSenders>>,
+          TError,
+          Awaited<ReturnType<typeof brevoListsAndSenders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useBrevoListsAndSenders<TData = Awaited<ReturnType<typeof brevoListsAndSenders>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof brevoListsAndSenders>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Brevo Lists And Senders
+ */
+
+export function useBrevoListsAndSenders<TData = Awaited<ReturnType<typeof brevoListsAndSenders>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof brevoListsAndSenders>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBrevoListsAndSendersQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

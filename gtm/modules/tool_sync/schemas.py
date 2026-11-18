@@ -82,3 +82,23 @@ class RecotapFeedStatus(BaseModel):
     accounts_pulled: int = Field(
         description="Recotap accounts the daily pull holds now (what the numbers would be read from)."
     )
+
+
+class BrevoListRow(BaseModel):
+    id: int
+    name: str
+    size: int = Field(description="Contacts on the list, as Brevo reports it.")
+
+
+class BrevoSenderRow(BaseModel):
+    id: int | None = None
+    name: str
+    email: str
+    active: bool
+
+
+class BrevoListsView(BaseModel):
+    ok: bool
+    message: str | None = Field(None, description="Why the lists could not be read, in words.")
+    lists: list[BrevoListRow]
+    senders: list[BrevoSenderRow]

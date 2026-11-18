@@ -12577,6 +12577,105 @@
         "title": "Breakup",
         "type": "object"
       },
+      "BrevoListRow": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "description": "Contacts on the list, as Brevo reports it.",
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size"
+        ],
+        "title": "BrevoListRow",
+        "type": "object"
+      },
+      "BrevoListsView": {
+        "properties": {
+          "lists": {
+            "items": {
+              "$ref": "#/components/schemas/BrevoListRow"
+            },
+            "title": "Lists",
+            "type": "array"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the lists could not be read, in words.",
+            "title": "Message"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "senders": {
+            "items": {
+              "$ref": "#/components/schemas/BrevoSenderRow"
+            },
+            "title": "Senders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "lists",
+          "senders"
+        ],
+        "title": "BrevoListsView",
+        "type": "object"
+      },
+      "BrevoSenderRow": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "active"
+        ],
+        "title": "BrevoSenderRow",
+        "type": "object"
+      },
       "BriefCampaign": {
         "description": "Where their outreach stands, from every touch we've logged.",
         "properties": {
@@ -146432,6 +146531,28 @@
           }
         },
         "summary": "List Tool Connections",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools/brevo/lists": {
+      "get": {
+        "description": "Brevo's contact lists (id, name, size) and configured senders (name, email, active). A read with the saved key: nothing is changed or sent, and the key is never returned.",
+        "operationId": "brevo_lists_and_senders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrevoListsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Brevo Lists And Senders",
         "tags": [
           "marketing tool connections"
         ]

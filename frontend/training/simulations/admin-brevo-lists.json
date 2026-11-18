@@ -1,0 +1,31 @@
+{
+  "id": "admin-brevo-lists",
+  "title": "Brevo lists and senders",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 18"
+  ],
+  "release": "v5.99-brevolists",
+  "version": "v5.99-brevolists",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "A button on the Brevo card shows the contact lists and senders, read only.",
+  "learned": [
+    "Where to see the Brevo list ids and senders",
+    "That it only reads and never sends"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "On the Brevo card, once the key is saved, press Show lists and senders. It lists each contact list (id, name, size) and each sender (name, email, active). It only reads from Brevo: nothing is changed or sent, and the key is never shown.",
+      "action": "next"
+    }
+  ]
+}
