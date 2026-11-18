@@ -129,10 +129,6 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
     except StudioError as problem:
         raise Unprocessable(str(problem)) from None
     clients, pages = None, None
-    if audit.key == "website_sanity":  # the pages the CRM knows; Studio adds the sitemap
-        from gtm.modules.marketing_plan import audits_sanity
-
-        pages = await audits_sanity.pages(session)
     if audit.key == "expansion_triggers":  # the CRM picks who the agent may look at: holds, open deals and plays already in hand are left out here, not by the model
         from gtm.modules.marketing_plan import audits_advocacy
 

@@ -845,3 +845,59 @@ async def test_the_fetcher_connects_to_the_address_it_checked_so_a_name_that_ans
     assert "off the allowed" in hop["error"] and connected == [("93.184.216.34", "other.example", "other.example")]  # the redirect target resolves private: refused before any request to it
     assert (await page_text.fetch("https://rebind.example/x", hosts={"rebind.example"}, client=httpx.AsyncClient(follow_redirects=True), public=True))["error"].startswith("the client must not follow")
     await client.aclose()
+
+
+async def test_website_sanity_is_sent_the_site_audit_payload_and_an_answer_that_is_not_findings_json_needs_input_with_what_it_said(api, db_session, studio):
+    from gtm.modules.marketing_assets.models import AssetRecord
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/website_sanity", json={"agent_id": "san1", "enabled": True}, headers=ceo)
+    for n in range(8):
+        db_session.add(AssetRecord(asset_key=f"w{n}", title=f"W{n}", kind="comparison", url=f"https://beacon.li/w{n}", status="posted"))
+    await db_session.commit()
+    run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
+    sent = studio.calls[-1]["query"]
+    assert len(sent["pages"]) == 5 and all(p["page_id"] and p["page_type"] == "comparison" for p in sent["pages"]) and len(sent["known_urls"]) == 8 and sent["max_link_checks"] == 20 and "naming_rules" in sent and "expected" not in sent["pages"][0]
+    body = _answer(run["id"], [])
+    body["agent_response"]["result"] = "Here is my report:\n\n## Findings\n- Broken link on /w1\n\n```json\n{\"a\": 1}\n``` and ```json\n{\"b\": 2}\n```" + " x" * 300
+    await api.post(f"{BASE}/audits/callback", json=body, headers=TOKEN)
+    await db_session.commit()
+    row = (await db_session.execute(text("SELECT status, error, output FROM mp_audit_run WHERE id = :i"), {"i": run["id"]})).one()
+    assert row[0] == "failed" and row[1].startswith("Needs input: the agent did not answer in the findings format. It said: Here is my report:") and len(row[1].split("It said: ")[1]) <= 300 and "Broken link" in json.dumps(row[2])  # the body is kept
+    assert (await db_session.execute(text("SELECT count(*) FROM mp_finding"))).scalar() == 0  # nothing guessed from prose
+    other = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
+    empty = {"requestMetadata": {"metadata": {"crm_run_id": other["id"]}}, "status": "completed"}
+    await api.post(f"{BASE}/audits/callback", json=empty, headers=TOKEN)
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT error FROM mp_audit_run WHERE id = :i"), {"i": other["id"]})).scalar().endswith("It sent no answer text.")
+
+
+async def test_an_answer_cut_off_mid_string_keeps_the_findings_that_arrived_whole_as_a_partial_run_and_closes_nothing(api, db_session, studio):
+    from gtm.modules.marketing_plan import audits_callback
+
+    whole = '{"crm_run_id":"x","findings":[{"title":"Stray a","detail":"alone.a","severity":"medium","fingerprint":"t:1","asset_ref":"https://beacon.li/w1"},{"title":"Spacing","detail":"inannual","severity":"low","fingerprint":"t:2","asset_ref":"https://beacon.li/w2"}],'
+    cut = whole + '"summary":"ok","checked":["https://beacon.li/a","https://beacon.li/b","https://beac'
+    assert [f["title"] for f in audits_callback.salvage(cut)] == ["Stray a", "Spacing"]
+    assert [f["title"] for f in audits_callback.salvage(whole[:-1].rsplit('},{', 1)[0] + '},{"title":"Cu')] == ["Stray a"]  # a finding cut in half is dropped, never completed
+    assert audits_callback.salvage("no json here") == [] and audits_callback.salvage(None) == []
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/website_sanity", json={"agent_id": "san1", "enabled": True}, headers=ceo)
+    run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
+    first = _answer(run["id"], [{"title": "Old issue", "detail": "d", "severity": "low", "fingerprint": "t:old", "asset_ref": "https://beacon.li/old"}])
+    await api.post(f"{BASE}/audits/callback", json=first, headers=TOKEN)
+    await db_session.commit()
+    run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
+    body = _answer(run["id"], [])
+    body["agent_response"]["result"] = cut
+    await api.post(f"{BASE}/audits/callback", json=body, headers=TOKEN)
+    await db_session.commit()
+    row = (await db_session.execute(text("SELECT status, summary, error, output FROM mp_audit_run WHERE id = :i"), {"i": run["id"]})).one()
+    assert row[0] == "succeeded" and row[1] == "Partial: the answer was cut off (2 findings kept); re-run with fewer pages." and row[2] is None and "beac" in json.dumps(row[3])  # the body is kept
+    states = dict((await db_session.execute(text("SELECT fingerprint, status FROM mp_finding"))).all())
+    assert states == {"t:old": "open", "t:1": "open", "t:2": "open"}  # the earlier finding is not closed by a cut-off answer
