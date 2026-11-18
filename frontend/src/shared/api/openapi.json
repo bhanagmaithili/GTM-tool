@@ -64143,6 +64143,103 @@
         "title": "NewVersion",
         "type": "object"
       },
+      "NewsletterCreate": {
+        "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The head-of-marketing seat when left out.",
+            "title": "Approver Id"
+          },
+          "cadence": {
+            "enum": [
+              "weekly",
+              "fortnightly",
+              "monthly",
+              "custom"
+            ],
+            "title": "Cadence",
+            "type": "string"
+          },
+          "channel": {
+            "description": "The plan channel (the Newsletter template's plan_channels).",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Channel",
+            "type": "string"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/NewsletterDelivery"
+          },
+          "interval_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Custom cadence only: days between issues.",
+            "title": "Interval Days"
+          },
+          "name": {
+            "description": "The newsletter's name, e.g. The Beacon Bulletin.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plan channel's owner when left out, else you.",
+            "title": "Owner Id"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "start_date": {
+            "description": "The first issue's period starts here; later ones follow the cadence.",
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "cadence",
+          "start_date",
+          "channel"
+        ],
+        "title": "NewsletterCreate",
+        "type": "object"
+      },
       "NewsletterDelivery": {
         "properties": {
           "list_id": {
@@ -119254,6 +119351,48 @@
           }
         },
         "summary": "List Content Newsletters",
+        "tags": [
+          "content",
+          "content",
+          "content"
+        ]
+      },
+      "post": {
+        "description": "Admins only: make a newsletter in one step: a DRAFT sequence from the Newsletter template (name, cadence, owner, approver) and its own Brevo list and sender. Nothing is sent or scheduled and the Brevo slot is not touched.",
+        "operationId": "create_content_newsletter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Content Newsletter",
         "tags": [
           "content",
           "content",
