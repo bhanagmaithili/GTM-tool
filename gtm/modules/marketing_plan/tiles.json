@@ -296,6 +296,33 @@
    "target": null,
    "window_days": 30,
    "context": "Leads referred from each directory listing (G2, Capterra, others): no source yet"
+  },
+  {
+   "motion": "be-found",
+   "label": "Visits from the G2 listing",
+   "kind": "metric",
+   "ref": "ga4_referral_sessions_g2",
+   "target": null,
+   "window_days": 7,
+   "context": "Website visits (GA4 sessions) whose source is g2.com, as of the Sunday; website total by source site. No value until the Google sync is on. The lead counts are in Referrals by listing."
+  },
+  {
+   "motion": "be-found",
+   "label": "Visits from the Capterra listing",
+   "kind": "metric",
+   "ref": "ga4_referral_sessions_capterra",
+   "target": null,
+   "window_days": 7,
+   "context": "Website visits (GA4 sessions) whose source is capterra.com, as of the Sunday; website total by source site. No value until the Google sync is on. The lead counts are in Referrals by listing."
+  },
+  {
+   "motion": "be-found",
+   "label": "Visits from the Gartner listing",
+   "kind": "metric",
+   "ref": "ga4_referral_sessions_gartner",
+   "target": null,
+   "window_days": 7,
+   "context": "Website visits (GA4 sessions) whose source is gartner.com, as of the Sunday; website total by source site. No value until the Google sync is on. The lead counts are in Referrals by listing."
   }
  ],
  "overview_not_loaded": [

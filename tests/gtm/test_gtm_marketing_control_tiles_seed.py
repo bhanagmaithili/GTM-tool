@@ -23,7 +23,7 @@ def _by_label(report):
 async def test_the_dry_run_lists_every_tile_writes_nothing_and_holds_back_crm_record_tiles(db_session):
     await _loaded(db_session)
     report = await seed_tiles.apply(db_session, dry_run=True)
-    assert report["dry_run"] is True and report["tile counts"] == {"to create": 28, "to create, no source yet": 5}
+    assert report["dry_run"] is True and report["tile counts"] == {"to create": 31, "to create, no source yet": 5}
     tiles = _by_label(report)
     assert tiles["AI answers naming Beacon, 30 days"]["action"] == "create" and tiles["AI answers naming Beacon, 30 days"]["source_ref"] == "beacontrack_prompts_mentioned"
     assert tiles["Newsletter sends, last 60 days"]["kind"] == "manual" and tiles["Tier 1 accounts approved"]["action"] == "create" and tiles["London checklist done"]["action"] == "create, no source yet"
@@ -36,19 +36,19 @@ async def test_the_dry_run_lists_every_tile_writes_nothing_and_holds_back_crm_re
 async def test_apply_creates_the_readable_tiles_once_journals_them_and_leaves_edits_alone(db_session):
     await _loaded(db_session)
     first = await seed_tiles.apply(db_session, dry_run=False)
-    assert first["tile counts"]["to create"] == 28 and first["tile counts"]["to create, no source yet"] == 5
+    assert first["tile counts"]["to create"] == 31 and first["tile counts"]["to create, no source yet"] == 5
     rows = (await db_session.scalars(select(TileRecord))).all()
     assert {(r.label, r.source_kind, r.source_ref) for r in rows} >= {("Non-brand search clicks, 28 days", "metric", "search_console_nonbrand_clicks"), ("Newsletter sends, last 60 days", "manual", None), ("London checklist done", "manual", None)}
     assert all(r.value is None for r in rows)  # no typed figure
     log = (await db_session.scalars(select(LogRecord).where(LogRecord.kind == "data_load"))).all()
-    assert any("Results tiles loaded from the plan: 8 tiles" in e.text and e.by_user_id is None for e in log)
-    assert (await db_session.scalar(select(func.count()).select_from(TrailRecord).where(TrailRecord.record_kind == "tile"))) == 33
+    assert any("Results tiles loaded from the plan: 11 tiles" in e.text and e.by_user_id is None for e in log)
+    assert (await db_session.scalar(select(func.count()).select_from(TrailRecord).where(TrailRecord.record_kind == "tile"))) == 36
     # An admin edits one; the next run says so and changes nothing.
     edited = next(r for r in rows if r.label == "Tracked AI prompts")
     edited.target = 12
     await db_session.commit()
     again = await seed_tiles.apply(db_session, dry_run=False)
-    assert again["tile counts"].get("to create", 0) == 0 and again["tile counts"]["already there"] == 32 and again["tile counts"]["differs, left alone"] == 1
+    assert again["tile counts"].get("to create", 0) == 0 and again["tile counts"]["already there"] == 35 and again["tile counts"]["differs, left alone"] == 1
     await db_session.refresh(edited)
     assert edited.target == 12
 
@@ -96,3 +96,15 @@ async def test_the_three_weekly_ga4_event_tiles_sit_on_be_found_bound_to_their_k
     assert set(got) == {"ga4_event_book_a_demo", "ga4_event_generate_lead", "ga4_event_roi_calculator_submit"} <= seed_tiles.METRIC_KEYS
     assert all(t["motion"] == "be-found" and t["kind"] == "metric" and t["window_days"] == 7 and t["target"] is None and t["action"] == "create" for t in got.values())
     assert got["ga4_event_book_a_demo"]["label"] == "Demo requests on the site (GA4, 7 days)"
+
+
+async def test_the_three_review_directory_visit_tiles_read_the_sync_keys_over_seven_days_and_say_no_value_until_the_sync_is_on(db_session):
+    await _loaded(db_session)
+    report = await seed_tiles.apply(db_session, dry_run=True)
+    keys = {f"ga4_referral_sessions_{k}" for k in ("g2", "capterra", "gartner")}
+    got = {t["source_ref"]: t for t in report["tiles"] if t["source_ref"] in keys}
+    assert set(got) == keys <= seed_tiles.METRIC_KEYS
+    assert all(t["motion"] == "be-found" and t["kind"] == "metric" and t["window_days"] == 7 and t["target"] is None and t["action"] == "create" for t in got.values())
+    assert got["ga4_referral_sessions_g2"]["label"] == "Visits from the G2 listing"
+    plan = json.loads(seed_tiles.TILES_FILE.read_text())["tiles"]
+    assert all("No value until the Google sync is on" in t["context"] for t in plan if t.get("ref") in keys)
