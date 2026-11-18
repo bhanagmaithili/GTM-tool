@@ -95,7 +95,7 @@ def _values(spec: ToolSpec, row: ToolConnection) -> dict[str, str]:
 
 def _ready(spec: ToolSpec, row: ToolConnection) -> bool:
     values = _values(spec, row)
-    return all(values.get(f.name) for f in spec.fields)
+    return all(values.get(f.name) for f in spec.fields if not f.optional)
 
 
 def can_save_secrets() -> bool:
@@ -131,6 +131,11 @@ async def save_values(session: AsyncSession, tool: str, given: dict[str, str]) -
     if unknown := sorted(set(given) - set(known)):
         raise Unprocessable(f"Not a field of this tool: {', '.join(unknown)}.")
     sent = {k: v.strip() for k, v in given.items() if v and v.strip()}
+    if spec.check and sent:
+        try:
+            spec.check({**_values(spec, await peek(session, tool)), **sent})
+        except ToolError as error:
+            raise Unprocessable(str(error)) from error
     row = await row_of(session, tool)
     if any(known[k].secret for k in sent):
         if not can_save_secrets():

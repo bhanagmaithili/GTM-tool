@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from gtm.modules.tool_sync.beacontrack_spec import SPEC as BEACONTRACK
 from gtm.modules.tool_sync.brevo_spec import SPEC as BREVO
 from gtm.modules.tool_sync.framer_spec import SPEC as FRAMER
 from gtm.modules.tool_sync.g2_spec import SPEC as G2
@@ -15,5 +16,5 @@ from gtm.modules.tool_sync.youtube_spec import SPEC as YOUTUBE
 from gtm.modules.tool_sync.zoom_spec import SPEC as ZOOM
 
 SPECS: dict[str, ToolSpec] = {
-    s.tool: s for s in (BREVO, G2, LINKEDIN_PAGE, LINKEDIN_ADS, REDDIT_ADS, GOOGLE_ADS, YOUTUBE, VIDEO, ZOOM, FRAMER)
+    s.tool: s for s in (BREVO, G2, LINKEDIN_PAGE, LINKEDIN_ADS, REDDIT_ADS, GOOGLE_ADS, YOUTUBE, BEACONTRACK, VIDEO, ZOOM, FRAMER)
 }

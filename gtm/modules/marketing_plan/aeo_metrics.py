@@ -19,6 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 
 SOURCE = "AI answers audit (Studio)"
+BEACONTRACK_SOURCE = "BeaconTrack sync"
+OWN_SOURCES = (SOURCE, BEACONTRACK_SOURCE)  # anything else on a key and day was typed by a person and wins
 FIELDS = {"mentions": ("count", ("mentions", "mention_count", "mentioned")), "citations": ("count", ("citations", "cited")), "prompts_checked": ("count", ("prompts_checked",)), "share_of_voice": ("percent", ("share_of_voice", "visibility", "sov"))}
 MAX_ENGINES = 20
 
@@ -45,7 +47,7 @@ def _number(value: Any) -> Decimal | None:
     return number if number.is_finite() and number >= 0 else None
 
 
-async def take_in(session: AsyncSession, out: dict[str, Any], now: datetime) -> list[str]:
+async def take_in(session: AsyncSession, out: dict[str, Any], now: datetime, source: str = SOURCE) -> list[str]:
     """Write the metrics block; returns what was skipped and why. Does not commit."""
     block = out.get("metrics") if isinstance(out.get("metrics"), list) else out.get("engines")  # `engines` is the name M3 suggested; both are read
     if not isinstance(block, list):
@@ -70,10 +72,10 @@ async def take_in(session: AsyncSession, out: dict[str, Any], now: datetime) -> 
                 skipped.append(f"{slug} {field}: {raw!r} is not a usable number")
                 continue
             key = f"aeo_{slug}_{field}"
-            typed = await session.scalar(select(MetricValueRecord.id).where(MetricValueRecord.metric_key == key, MetricValueRecord.as_of == as_of, MetricValueRecord.source != SOURCE).limit(1))
+            typed = await session.scalar(select(MetricValueRecord.id).where(MetricValueRecord.metric_key == key, MetricValueRecord.as_of == as_of, MetricValueRecord.source.not_in(OWN_SOURCES)).limit(1))
             if typed is not None:
                 skipped.append(f"{key}: a typed number for that day wins")
                 continue
-            await session.execute(delete(MetricValueRecord).where(MetricValueRecord.metric_key == key, MetricValueRecord.as_of == as_of, MetricValueRecord.source == SOURCE))  # a repeat replaces, never doubles
-            session.add(MetricValueRecord(metric_key=key, value=number, unit=unit, as_of=as_of, source=SOURCE, note="; ".join(skipped)[:200] or None))
+            await session.execute(delete(MetricValueRecord).where(MetricValueRecord.metric_key == key, MetricValueRecord.as_of == as_of, MetricValueRecord.source == source))  # a repeat replaces, never doubles
+            session.add(MetricValueRecord(metric_key=key, value=number, unit=unit, as_of=as_of, source=source, note="; ".join(skipped)[:200] or None))
     return skipped

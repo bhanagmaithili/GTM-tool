@@ -1,0 +1,31 @@
+{
+  "id": "admin-beacontrack",
+  "title": "Connecting BeaconTrack",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 4"
+  ],
+  "release": "v5.99-beacontrk",
+  "version": "v5.99-beacontrk",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "A BeaconTrack card reads the AI answers numbers weekly through its Supabase API, read only, off by default.",
+  "learned": [
+    "That only the publishable key is accepted",
+    "That you choose the two tables after Test connection"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "On the BeaconTrack (AI answers) card, paste the Supabase project URL and the publishable (anon) key, then press Test connection: it lists the tables BeaconTrack exposes. Type the prompts and answers table names and save. A secret key is refused. Turn it on when you are ready: it reads once a week, only reads, and fills the AI answers numbers per engine.",
+      "action": "next"
+    }
+  ]
+}

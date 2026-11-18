@@ -15,6 +15,7 @@ class Field:
     name: str
     label: str
     secret: bool = False
+    optional: bool = False  # not needed for the tool to be 'ready' (BeaconTrack's table choices); every other tool leaves it False
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class ToolSpec:
     # savepoint as the numbers, so a dry run undoes it; returns counts, shown beside the numbers.
     pull: Callable[[AsyncSession, Any, date], Awaitable[dict[str, int]]] | None = None
     csv_fallback: str = ""
+    check: Callable[[dict[str, str]], None] | None = None  # runs on the values being saved (raises ToolError to refuse them), before anything is stored
     keys: tuple[str, ...] = field(default=())
 
     @property
