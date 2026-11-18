@@ -1,7 +1,7 @@
-"""Readable agent drafts: Preview and Edit tabs for a page, article or comparison page in Review & send (Marketing only).
+"""Readable agent drafts: Preview and Edit tabs for a page, article, comparison page or case study in Review & send (Marketing only).
 
-One admin switch, off by default (the Marketing settings map, no migration). Off: the draft box is the plain text box it always was. On: those three kinds open on a Preview (headline, answer first,
-sections, questions and answers, the search card) with an Edit tab of plain fields. The text of the draft stays in ``piece.body`` as it was written; nothing is sent or posted either way."""
+One admin switch, off by default (the Marketing settings map, no migration). Off: the draft box is the plain text box it always was. On: those kinds open on a Preview (a page: headline, answer first,
+sections, questions and answers, the search card; a case study: headline, snapshot, challenge, what Beacon did, results) with an Edit tab of plain fields. The text of the draft stays in ``piece.body`` as it was written; nothing is sent or posted either way."""
 from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.sourcing.settings import load as load_settings
 
 KEY = "content_readable_drafts"
-KINDS = ("page", "article", "comparison_page")
+KINDS = ("page", "article", "comparison_page", "case_study")
 
 
 async def switch_on(session: AsyncSession) -> bool:
