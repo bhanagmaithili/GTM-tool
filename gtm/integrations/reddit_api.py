@@ -1,0 +1,80 @@
+"""Reddit's official API, read only, for the community scout: the newest posts of a subreddit.
+
+Signs in as the app alone (client credentials, HTTP Basic client id and secret), so no Reddit login or refresh token is stored. The only requests are the token POST and GET
+oauth.reddit.com/r/<sub>/new. Nothing is posted, voted or changed. Reddit refuses plain page reads from datacentre addresses; this is the supported way in.
+UNVERIFIED against a real Reddit app (none registered yet): Test connection is where a wrong guess shows first, with a plain message.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+import httpx
+
+from gtm.integrations.brevo import ToolError
+
+TOKEN_URL = "https://www.reddit.com/api/v1/access_token"
+BASE = "https://oauth.reddit.com"
+USER_AGENT = "beacon-crm-community-reader/1.0 (read-only)"
+_TIMEOUT = 20
+SUB = re.compile(r"^[A-Za-z0-9_]{2,21}$")
+
+
+class RedditApi:
+    def __init__(self, client_id: str, client_secret: str, http: httpx.AsyncClient | None = None) -> None:
+        self._id, self._secret, self._http = client_id, client_secret, http
+        self._token: str | None = None
+
+    async def _call(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        kwargs.setdefault("headers", {})["User-Agent"] = USER_AGENT
+        try:
+            if self._http is not None:
+                return await self._http.request(method, url, **kwargs)
+            async with httpx.AsyncClient(timeout=_TIMEOUT, follow_redirects=False, trust_env=False) as http:
+                return await http.request(method, url, **kwargs)
+        except httpx.HTTPError as error:
+            raise ToolError("Reddit could not be reached.") from error
+
+    async def _bearer(self) -> str:
+        if self._token is None:
+            response = await self._call("POST", TOKEN_URL, data={"grant_type": "client_credentials"}, auth=(self._id, self._secret), headers={"Accept": "application/json"})
+            if response.status_code in (400, 401, 403):
+                raise ToolError("Reddit did not accept the saved client id and secret. Check them in the Reddit app page and save them again.", access=True)
+            if response.status_code != 200:
+                raise ToolError(f"Reddit answered {response.status_code} when signing in.")
+            token = (response.json() or {}).get("access_token")
+            if not token:
+                raise ToolError("Reddit sent no access token when signing in.")
+            self._token = str(token)
+        return self._token
+
+    async def _get(self, path: str, params: dict[str, str]) -> dict[str, Any]:
+        response = await self._call("GET", BASE + path, params={**params, "raw_json": "1"}, headers={"Authorization": f"Bearer {await self._bearer()}", "Accept": "application/json"})
+        if response.status_code in (401, 403):
+            raise ToolError("Reddit refused the read (the community may be private or banned, or the app has no read access).", access=True)
+        if response.status_code == 404:
+            raise ToolError("Reddit has no community with that name.")
+        if response.status_code == 429:
+            raise ToolError("Reddit is rate limiting the CRM; it will be tried again on the next run.")
+        if response.status_code != 200:
+            raise ToolError(f"Reddit answered {response.status_code}.")
+        data = response.json()
+        return data if isinstance(data, dict) else {}
+
+    async def check(self) -> None:
+        """Signed in and able to read: one post of a public community."""
+        await self._get("/r/popular/new", {"limit": "1"})
+
+    async def new_posts(self, sub: str, limit: int = 25) -> list[dict[str, Any]]:
+        """The newest posts: {title, body, link, author, comments, created}. ``link`` is the thread address on www.reddit.com."""
+        if not SUB.match(sub):
+            raise ToolError(f"'{sub}' is not a community name Reddit uses.")
+        children = ((await self._get(f"/r/{sub}/new", {"limit": str(limit)})).get("data") or {}).get("children") or []
+        out = []
+        for child in children:
+            post = child.get("data") or {} if isinstance(child, dict) else {}
+            if not post.get("permalink") or not post.get("title"):
+                continue
+            out.append({"title": str(post["title"]), "body": str(post.get("selftext") or ""), "link": "https://www.reddit.com" + str(post["permalink"]), "author": str(post.get("author") or ""),
+                        "comments": int(post.get("num_comments") or 0), "created": post.get("created_utc")})  # fmt: skip
+        return out
