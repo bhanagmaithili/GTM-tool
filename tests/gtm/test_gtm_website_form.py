@@ -270,7 +270,7 @@ async def test_the_arrival_alert_says_the_lead_is_waiting_for_qualification(db_s
     await db_session.flush()
     posted = []
 
-    async def fake_post(session, space, lead, text, *args):
+    async def fake_post(session, space, lead, text, *args, **kwargs):  # the real one now also takes rule= and side=
         posted.append((space, text))
         return "posted"
 
