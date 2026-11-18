@@ -1,0 +1,40 @@
+"""Package again: one paid Studio package run for a run whose package step failed, on the piece that is still approved.
+
+Only the package stage re-runs (never the draft), and the approved piece is not changed. One press makes one paid run: the run goes to "package_queued" at once, so a second press is
+refused. The result lands the way a first package does (packaged, or package_failed again). Nothing here posts, publishes or sends.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
+from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content_sequences import agent
+from gtm.modules.content_sequences.models import ContentRunRecord as Run
+from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.content_sequences.models import ContentStepRecord as Step
+from gtm.modules.sourcing.models import StudioJobSlotRecord
+
+
+async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step], now: datetime) -> str | None:
+    """Queue the package call again. Returns why it couldn't, in plain words (nothing is changed then), or None once queued."""
+    step = agent.agent_step(steps)
+    if step is None or step.agent != "pipeline":
+        return "Package again is for pages the content pipeline drafted; this sequence has no pipeline Draft step."
+    if run.agent_state == "package_queued":
+        return "The pipeline is packaging this piece right now. Wait for it to land."
+    if run.agent_state != "package_failed":
+        return "Only a run whose packaging failed can be packaged again."
+    piece = await session.get(Piece, run.piece_id) if run.piece_id else None
+    if piece is None or piece.status != "approved":
+        return "Only an approved piece is packaged. This piece is not approved."
+    if (why := await agent.unavailable(session, "pipeline")) is not None:
+        return why
+    slot = await session.get(StudioJobSlotRecord, agent.PIPELINE_SLOT)
+    studio = agent._queue(session, run, agent="pipeline", stage="package", now=now, extra={"piece_id": str(piece.id), "package_again": True}, slot=slot)  # type: ignore[arg-type]
+    run.agent_state, run.agent_run_id = "package_queued", studio.id
+    run.agent_message = "Packaging again with the content pipeline in Studio (a second paid run). The approved piece is not changed. Nothing is posted or sent."
+    session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body="Packaging was started again (a paid Studio run). The approved piece is not changed.", created_at=now))
+    return None
