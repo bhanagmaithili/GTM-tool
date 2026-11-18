@@ -189,3 +189,26 @@ def test_tools_without_optional_fields_behave_exactly_as_before():
     brevo = registry.SPECS["brevo"]
     row = ToolConnection(tool="brevo", enabled=False, settings={})
     assert service._ready(brevo, row) is False  # the one required field is missing: still not ready
+
+
+async def test_the_real_answers_table_with_platform_query_cited_and_cited_url_is_read(db_session):
+    """Production's columns: cited, cited_url, created_at, id, platform, query, rank, response_snippet, sentiment, site_id (no `mentioned`)."""
+    from datetime import date
+
+    from gtm.modules.tool_sync.beacontrack_spec import engines_block
+
+    columns = ["cited", "cited_url", "created_at", "id", "platform", "query", "rank", "response_snippet", "sentiment", "site_id"]
+    rows = [
+        {"platform": "ChatGPT", "query": "best ai", "cited": True, "cited_url": "https://beacon.li/a"},
+        {"platform": "ChatGPT", "query": "best ai", "cited": False, "cited_url": None},
+        {"platform": "ChatGPT", "query": "crm tools", "cited": None, "cited_url": ""},
+        {"platform": "ChatGPT", "query": "other", "cited": "true", "cited_url": None},
+        {"platform": "Gemini", "query": "best ai", "cited": "no", "cited_url": None},
+        {"platform": "Gemini", "query": "crm tools", "cited": 1, "cited_url": "https://beacon.li/b"},
+    ]
+    block = {b["engine"]: b for b in engines_block(rows, columns, date(2026, 11, 15))}
+    assert block["ChatGPT"]["prompts_checked"] == 3 and block["ChatGPT"]["mentioned"] == 2 and block["ChatGPT"]["cited"] == 2
+    assert block["Gemini"]["prompts_checked"] == 2 and block["Gemini"]["mentioned"] == 1
+    # a table that does have `mentioned` still prefers it
+    both = engines_block([{"platform": "X", "query": "q", "mentioned": True, "cited": False}], columns + ["mentioned"], date(2026, 11, 15))
+    assert both[0]["mentioned"] == 1 and both[0]["cited"] == 0
