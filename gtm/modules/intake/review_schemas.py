@@ -64,4 +64,21 @@ class ReviewSnapshot(BaseModel):
     lead: LeadSays
     ae_assigned: bool
     sdr_assigned: bool
+    last_touch_at: UtcDatetime | None = Field(None, description="The latest call, email, LinkedIn message, meeting or similar logged on the prospect.")
+    last_touch_kind: str | None = None
+    last_touch_by: str | None = None
     extra: dict[str, Any] = {}
+
+
+class Nudge(BaseModel):
+    id: uuid.UUID
+    title: str
+    description: str | None = None
+    created_at: UtcDatetime
+    prospect_id: uuid.UUID | None = None
+    account_id: uuid.UUID | None = None
+    lead_email: str | None = None
+
+
+class NudgeList(BaseModel):
+    nudges: list[Nudge]

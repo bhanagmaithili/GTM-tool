@@ -253,3 +253,43 @@ async def test_the_could_not_be_checked_line_is_written_once_per_lead_not_on_eve
         out, _, events = await _settle(db_session, lead)
         assert out == "held"
     assert len([e for e in events if e.detail.get("held") == "unchecked"]) == 1
+
+
+async def test_my_nudges_lists_only_my_open_ones_for_the_review_and_send_alert(api, db_session):
+    admin_id, token, _ = await _team(api, db_session)
+    ae = await make_user(db_session, role="ae", name="Olive AE")
+    sdr = await make_user(db_session, role="sdr", name="Sam SDR")
+    acct = await make_account(db_session, name="Shown Co", domain="shown.example", assigned_to_id=ae, sdr_id=sdr)
+    person = await make_prospect(db_session, acct, first_name="Wes", last_name="Known", email="wes@shown.example")
+    await db_session.commit()
+    lead = await _fit_lead(db_session, "wes@shown.example", "shown.example")
+    await api.post(f"/api/v2/intake/leads/{lead.id}/decision", json={"status": "duplicate", "reason": "existing prospect", "nudge": True}, headers=bearer(token))
+    mine = (await api.get("/api/v2/intake/nudges", headers=bearer(token_for(ae, "ae")))).json()["nudges"]
+    assert len(mine) == 1 and mine[0]["prospect_id"] == str(person) and mine[0]["account_id"] == str(acct) and mine[0]["lead_email"] == "wes@shown.example"
+    assert "also came in as a marketing lead" in mine[0]["title"]
+    assert (await api.get("/api/v2/intake/nudges", headers=bearer(token))).json()["nudges"] == []  # someone it was not raised for sees none
+
+
+async def test_an_alias_domain_or_a_subdomain_finds_the_account_and_the_review_shows_the_last_touch(api, db_session):
+    from sqlalchemy import text
+
+    from gtm.modules.intake import domain_match
+
+    admin_id, token, _ = await _team(api, db_session)
+    owner = await make_user(db_session, role="ae", name="Olive Owner")
+    acct = await make_account(db_session, name="Dayforce", domain="dayforce.example", additional_domains=__import__("json").dumps(["ceridian.example"]), assigned_to_id=owner)
+    person = await make_prospect(db_session, acct, first_name="Wes", last_name="Known", email="wes@dayforce.example")
+    await db_session.execute(text("INSERT INTO activities (id, contact_id, type, created_by_id, created_at) VALUES (gen_random_uuid(), :c, 'call', :u, now() - interval '3 days')"), {"c": person, "u": owner})
+    await db_session.commit()
+    assert domain_match.parents("mail.eu.acme.com") == ["eu.acme.com", "acme.com"] and domain_match.parents("acme.co.uk") == [] and domain_match.parents("acme.com") == []
+    found = await domain_match.find(db_session, {"ceridian.example", "mail.dayforce.example", "dayforce.example", "other.example"})
+    assert {d: a.id for d, a in found.items()} == {"ceridian.example": acct, "mail.dayforce.example": acct, "dayforce.example": acct}
+    alias_lead = await _fit_lead(db_session, "new@ceridian.example", "ceridian.example")
+    sub_lead = await _fit_lead(db_session, "wes@dayforce.example", "mail.dayforce.example")
+    items = {i["email"]: i for i in (await api.get("/api/v2/intake/leads", headers=bearer(token))).json()["items"]}
+    assert items["new@ceridian.example"]["account"]["name"] == "Dayforce" and items["new@ceridian.example"]["account"]["owner"] == "Olive Owner"
+    assert items["new@ceridian.example"]["state"]["blocker"]["code"] == "owned" and items["wes@dayforce.example"]["account"]["name"] == "Dayforce"
+    out, lead, events = await _settle(db_session, alias_lead)
+    assert out == "held" and lead.status == "pending"  # the auto-accept guard sees the real account behind an alias
+    review = (await api.get(f"/api/v2/intake/leads/{sub_lead.id}/review", headers=bearer(token))).json()
+    assert (review["last_touch_kind"], review["last_touch_by"]) == ("call", "Olive Owner") and review["last_touch_at"]

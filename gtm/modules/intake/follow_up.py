@@ -15,7 +15,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations import google_chat
-from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intake import activity, side
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.intake.models import LeadAutomationRecord
@@ -43,7 +42,9 @@ async def add_to_research(session: AsyncSession, lead: Lead, now: datetime) -> s
     if not domain:
         return "no_domain"
     motion = lead.motion if lead.side == "sales" and lead.motion in ("M1", "M2", "M4") else "M1"  # the qualifier's sales motion, else Enterprise as before
-    account = await session.scalar(select(AccountRecord).where(AccountRecord.domain == domain, AccountRecord.deleted_at.is_(None), AccountRecord.merged_into_id.is_(None)).limit(1))
+    from gtm.modules.intake import domain_match
+
+    account = await domain_match.find_one(session, domain)  # an alias or a subdomain of an account we have is that account, never a new sourcing row
     if account is not None:
         activity.add(session, lead.id, "research_started", f"{account.name} is already an account, so no new Sales sourcing row was added.", agent="Lead automation", detail={"account_id": str(account.id)})
         return "account"

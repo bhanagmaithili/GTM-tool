@@ -9,11 +9,12 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.intake import domain_match
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import holds as account_holds
@@ -98,16 +99,10 @@ async def states_for(session: AsyncSession, leads: list[Lead]) -> dict[uuid.UUID
             prospects.setdefault((person.email or "").lower(), person)
     ids |= {p.company_id for p in prospects.values() if p.company_id}
     accounts: list[AccountRecord] = []
-    if ids or domains:
-        wanted = [AccountRecord.id.in_(ids)] if ids else []
-        if domains:
-            wanted.append(AccountRecord.domain.in_(domains))
-        accounts = list((await session.scalars(select(AccountRecord).where(or_(*wanted)).order_by(AccountRecord.id))).all())
+    if ids:
+        accounts = list((await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(ids)).order_by(AccountRecord.id))).all())
     by_id = {a.id: a for a in accounts}
-    by_domain: dict[str, AccountRecord] = {}
-    for a in accounts:
-        if a.deleted_at is None and a.merged_into_id is None:
-            by_domain.setdefault((a.domain or "").strip().lower(), a)
+    by_domain = await domain_match.find(session, domains)  # its own domain, another domain of an account, or the parent of a subdomain
     campaigns: dict[uuid.UUID, tuple[str, int, str]] = {}
     if prospects:
         for contact_id, name, step, status in (await session.execute(

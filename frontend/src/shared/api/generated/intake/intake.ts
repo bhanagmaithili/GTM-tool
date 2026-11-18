@@ -42,6 +42,7 @@ import type {
   LeadIn,
   LeadsByPage,
   LinkedinCsvResult,
+  NudgeList,
   OverturnNotAFit200,
   PicklistOption,
   ReceiveLeadsBody,
@@ -1699,6 +1700,107 @@ export const useUploadLinkedinFormCsv = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The signed-in person's open "a marketing lead came in for someone you work" nudges: the top alerts on Review & send. They close by themselves once you act on the prospect.
+ * @summary My Nudges
+ */
+export const getMyNudgesUrl = () => {
+
+
+  
+
+  return `/api/v2/intake/nudges`
+}
+
+export const myNudges = async ( options?: RequestInit): Promise<NudgeList> => {
+  
+  return apiFetch<NudgeList>(getMyNudgesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getMyNudgesQueryKey = () => {
+    return [
+    `/api/v2/intake/nudges`
+    ] as const;
+    }
+
+    
+export const getMyNudgesQueryOptions = <TData = Awaited<ReturnType<typeof myNudges>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myNudges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMyNudgesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof myNudges>>> = ({ signal }) => myNudges({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof myNudges>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MyNudgesQueryResult = NonNullable<Awaited<ReturnType<typeof myNudges>>>
+export type MyNudgesQueryError = unknown
+
+
+export function useMyNudges<TData = Awaited<ReturnType<typeof myNudges>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof myNudges>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myNudges>>,
+          TError,
+          Awaited<ReturnType<typeof myNudges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMyNudges<TData = Awaited<ReturnType<typeof myNudges>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myNudges>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myNudges>>,
+          TError,
+          Awaited<ReturnType<typeof myNudges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMyNudges<TData = Awaited<ReturnType<typeof myNudges>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myNudges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary My Nudges
+ */
+
+export function useMyNudges<TData = Awaited<ReturnType<typeof myNudges>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myNudges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMyNudgesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Who approves leads, the rotation and each rep's coverage and hours, and the pickup rule.
  * @summary Get Lead Routing Settings
  */

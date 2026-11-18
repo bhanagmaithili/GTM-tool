@@ -84,7 +84,9 @@ async def _account_of(session: AsyncSession, lead: Lead) -> AccountRecord | None
     domain = (lead.domain or "").strip().lower()
     if not domain:
         return None
-    return await session.scalar(select(AccountRecord).where(AccountRecord.domain == domain, AccountRecord.deleted_at.is_(None), AccountRecord.merged_into_id.is_(None)).limit(1))
+    from gtm.modules.intake import domain_match
+
+    return await domain_match.find_one(session, domain)
 
 
 async def find_or_add_prospect(session: AsyncSession, lead: Lead, account: AccountRecord, person: UserRecord, now: datetime) -> tuple[ProspectRecord, bool]:

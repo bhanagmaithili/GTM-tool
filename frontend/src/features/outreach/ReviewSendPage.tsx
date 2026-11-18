@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { LeadNudges } from "./LeadNudges";
 import { DealCycleTab } from "@/features/dealcycle/DealCycleTab";
 import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
 import { theirClock } from "@/shared/lib/zones";
@@ -47,7 +48,6 @@ function Section({ id, title, count, hint, tour, action, children }: { id: strin
     </section>
   );
 }
-
 /** Every step of a rep's campaigns that needs them: read it, change it, approve it. Nothing goes without this. */
 // What you can act on, and apart from it your SDR's drafts you're copied on (spec 52).
 const cycleLabel = (count: number, toAcknowledge: number) => {
@@ -163,7 +163,6 @@ export default function ReviewSendPage() {
       toast.error(isApiError(error) ? error.message : "They didn't go");
     }
   };
-
   const row = (card: DraftCard, readOnly = false, tour?: string) => (
     <DraftRow
       key={card.id}
@@ -186,16 +185,11 @@ export default function ReviewSendPage() {
       onCall={() => call(card, true)}
     />
   );
-
   const nothing = data && !data.reply_decisions.length && !personalPauses(data.paused).length && !waitingForReview(data.paused, data.holds ?? []) && !data.starts.length && !data.finished.length && !data.replies.length && !data.due_today.length && !data.overdue.length && !data.approved.length && !data.upcoming.length && !data.sent_today.length && !confirmCount;
   return (
     <Page>
       <PageHeader
-        icon={
-          <IconMark>
-            <ClipboardCheck />
-          </IconMark>
-        }
+        icon={<IconMark><ClipboardCheck /></IconMark>}
         title="Review & send"
         description="Every campaign step that needs you. Nothing goes without your click."
         actions={
@@ -211,7 +205,7 @@ export default function ReviewSendPage() {
           ) : null
         }
       />
-      <div className="flex flex-col gap-5 px-4 pt-4 pb-24 md:px-6">
+      <div className="flex flex-col gap-5 px-4 pt-4 pb-24 md:px-6">{repId ? null : <LeadNudges />}
         <span data-tour="review-tabs">
           <Segmented label="Which drafts" value={tab} onChange={setTab} options={[{ value: "prospecting", label: "Prospecting" }, { value: "cycle", label: cycleLabel(cycleCount.data?.count ?? 0, cycleCount.data?.to_acknowledge ?? 0) }]} />
         </span>
