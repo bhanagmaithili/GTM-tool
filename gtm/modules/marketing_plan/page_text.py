@@ -52,39 +52,68 @@ def allowed(url: str, hosts: Iterable[str] = ()) -> bool:
     return parts.scheme == "https" and (parts.hostname or "").lower() in (HOSTS | {h.lower() for h in hosts})
 
 
-async def public_ok(url: str) -> bool:
-    """A watched community page (any host): https on the default port, and every address the host resolves to is public (never loopback, private, link-local or reserved), so the fetcher cannot be pointed at the inside of the network."""
+async def resolve(host: str) -> list[str]:
+    """Every address a name resolves to (the one place the fetcher asks DNS; a test replaces it)."""
+    found = await asyncio.get_running_loop().getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    return sorted({row[4][0].split("%")[0] for row in found})
+
+
+async def pinned(url: str) -> str | None:
+    """The address to connect to for a watched https page, or None. https on the default port, no credentials, and EVERY address the name resolves to is public (never loopback, private, link-local or reserved).
+    The caller connects to the address returned here, not to the name, so a name that answers differently a second time (DNS rebinding) changes nothing."""
     parts = urlsplit(url or "")
     host = (parts.hostname or "").lower()
     if parts.scheme != "https" or not host or parts.port not in (None, 443) or parts.username or parts.password:
-        return False
+        return None
     try:
-        found = await asyncio.get_running_loop().getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-        addresses = {ipaddress.ip_address(row[4][0].split("%")[0]) for row in found}
+        addresses = [ipaddress.ip_address(a) for a in await resolve(host)]
     except (OSError, ValueError):
-        return False
-    return bool(addresses) and all(a.is_global for a in addresses)
+        return None
+    return str(addresses[0]) if addresses and all(a.is_global for a in addresses) else None
+
+
+async def public_ok(url: str) -> bool:
+    return await pinned(url) is not None
 
 
 async def fetch(url: str, hosts: Iterable[str] = (), client: httpx.AsyncClient | None = None, public: bool = False) -> dict[str, Any]:
-    """{item_id, url, text} and, when the page could not be read, ``error`` (text is then empty). ``public`` allows any public https host (the community scout's watch list) instead of beacon.li."""
+    """{item_id, url, text} and, when the page could not be read, ``error`` (text is then empty). ``public`` allows any public https host on ``hosts`` (the community scout's watch list) instead of beacon.li:
+    each hop is resolved once, checked, and connected to by that address (Host header and TLS name stay the original), so the check and the connection cannot disagree.
+    A caller that supplies its own ``client`` must have built it with follow_redirects=False (redirects are followed here, hop by hop, each one checked); one that follows redirects is refused."""
     item: dict[str, Any] = {"item_id": url, "url": url, "text": ""}
+    if client is not None and client.follow_redirects:
+        item["error"] = "the client must not follow redirects on its own"
+        return item
+    wanted = {h.lower() for h in hosts}
 
-    async def ok(target: str) -> bool:
-        return (await public_ok(target) and (urlsplit(target).hostname or "").lower() in {h.lower() for h in hosts}) if public else allowed(target, hosts)
+    async def ok(target: str) -> str | bool:
+        """The address to connect to (public mode) or True; False when the page may not be read."""
+        if not public:
+            return allowed(target, hosts)
+        return (await pinned(target) or False) if (urlsplit(target).hostname or "").lower() in wanted else False
 
-    if not await ok(url):
+    first = await ok(url)
+    if not first:
         item["error"] = "address not allowed (a public https address is needed)" if public else "address not allowed (https on beacon.li only)"
         return item
     own = client is None
-    http = client or httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False)  # a fresh client keeps no cookies
+    http = client or httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False, trust_env=False)  # a fresh client keeps no cookies
     try:
-        current = url
+        current, address = url, first
         for _ in range(MAX_REDIRECTS + 1):
-            async with http.stream("GET", current, timeout=TIMEOUT, headers={"Accept": "text/html", "User-Agent": "BeaconCRM-PageReader/1.0"}) as response:
+            headers = {"Accept": "text/html", "User-Agent": "BeaconCRM-PageReader/1.0"}
+            target, extensions = current, {}
+            if public:  # connect to the checked address; the name stays in the Host header and the TLS name
+                parts = urlsplit(current)
+                ip = f"[{address}]" if ":" in str(address) else str(address)
+                target = parts._replace(netloc=ip).geturl()
+                headers["Host"] = parts.hostname or ""
+                extensions = {"sni_hostname": parts.hostname or ""}
+            async with http.stream("GET", target, timeout=TIMEOUT, headers=headers, extensions=extensions) as response:
                 if response.is_redirect:
                     current = urljoin(current, response.headers.get("location", ""))
-                    if not await ok(current):
+                    address = await ok(current)
+                    if not address:
                         item["error"] = "redirected off the allowed hosts"
                         return item
                     continue
