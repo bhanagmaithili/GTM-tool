@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useGetContentPieceToolPublish, useMarkContentPiecePosted } from "@/shared/api/generated/content/content";
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
+import { utc } from "./utcTime";
 import { Button, Field, Input } from "@/shared/ui";
 import { PublishPanel } from "./PublishPanel";
 import { postedPlaceholder } from "../toolpublish/labels";
@@ -22,7 +23,7 @@ export function PostPanel({ piece, busy, run }: Props) {
   if (piece.status === "posted") {
     return (
       <p className="text-sm text-fg-muted">
-        Posted{piece.posted_at ? ` ${formatDateTime(piece.posted_at)}` : ""}:{" "}
+        Posted{piece.posted_at ? ` ${formatDateTime(utc(piece.posted_at))}` : ""}:{" "}
         {piece.posted_url ? (
           <a className="break-all text-brand underline" href={piece.posted_url} target="_blank" rel="noreferrer">
             {piece.posted_url}

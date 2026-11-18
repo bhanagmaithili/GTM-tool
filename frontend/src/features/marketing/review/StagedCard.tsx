@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useRefreshContentPiecePublishStatus } from "@/shared/api/generated/content/content";
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
+import { utc } from "./utcTime";
 import { Button, Tag } from "@/shared/ui";
 
 type Publish = NonNullable<ContentPieceDetail["publish"]>;
@@ -37,7 +38,7 @@ export function StagedCard({ pieceId, publish, busy, run, children }: Props) {
         </a>
       ) : null}
       {publish.state === "edited" ? <p className="text-sm text-fg-muted">The staged copy was changed on the website since it was sent.</p> : null}
-      {publish.checked_at ? <p className="text-xs text-fg-muted">Last checked {formatDateTime(publish.checked_at)}</p> : null}
+      {publish.checked_at ? <p className="text-xs text-fg-muted">Last checked {formatDateTime(utc(publish.checked_at))}</p> : null}
       {publish.can_refresh ? (
         <div>
           <Button disabled={busy || refresh.isPending} onClick={() => void run(() => refresh.mutateAsync({ pieceId }), "Checked the website")}>

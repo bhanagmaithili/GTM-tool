@@ -1,6 +1,7 @@
 import { useRefreshContentPiecePublishStatus } from "@/shared/api/generated/content/content";
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
+import { utc } from "./utcTime";
 import { Button, Tag } from "@/shared/ui";
 import { PUBLISH_STATE } from "./pieces";
 import { StagedCard } from "./StagedCard";
@@ -74,7 +75,7 @@ export function PublishPanel({ piece, busy, run }: Props) {
         </p>
       ) : null}
       {publish.note ? <p className="text-sm text-fg-muted">{publish.note}</p> : null}
-      {publish.checked_at ? <p className="text-xs text-fg-muted">Last checked {formatDateTime(publish.checked_at)}</p> : null}
+      {publish.checked_at ? <p className="text-xs text-fg-muted">Last checked {formatDateTime(utc(publish.checked_at))}</p> : null}
       {extras.can_send ? (
         <div>
           <Button disabled={busy || send.isPending} onClick={() => void run(() => send.mutateAsync({ pieceId: piece.id }), "Sent to the website staging area")}>

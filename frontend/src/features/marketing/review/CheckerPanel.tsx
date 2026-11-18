@@ -1,5 +1,6 @@
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
+import { utc } from "./utcTime";
 import { Tag, type TagColor } from "@/shared/ui";
 
 import { CheckerRows, type CheckRowView } from "./CheckerRows";
@@ -31,7 +32,7 @@ export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
     <section aria-label="Checker" className={`flex flex-col gap-2 rounded-lg border p-3 ${failed ? "border-danger" : "border-line"}`}>
       <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
         Checker {state ? <Tag color={state.color}>{state.label}</Tag> : <Tag color="gray">No verdict</Tag>}
-        {at ? <span className="text-xs font-normal text-fg-muted">{formatDateTime(at)}</span> : null}
+        {at ? <span className="text-xs font-normal text-fg-muted">{formatDateTime(utc(at))}</span> : null}
       </h3>
       <RecheckBar piece={piece} />
       {summary ? <p className="text-sm">{summary}</p> : null}

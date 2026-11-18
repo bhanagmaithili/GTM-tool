@@ -7,6 +7,7 @@ import { getListContentPiecesQueryKey, useApproveContentPieceByLink, useGetConte
 import type { ListContentPiecesScope } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { formatRelative } from "@/shared/lib/format";
+import { utc } from "./utcTime";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, Tag, toast } from "@/shared/ui";
 import { ApprovalSettingsDialog } from "./ApprovalSettingsDialog";
@@ -122,7 +123,7 @@ export function ReviewSendPage() {
                     <span className="text-sm text-fg-muted">
                       {kindLabel(piece.kind)}
                       {piece.channel ? ` · ${piece.channel}` : ""} · by {piece.author?.name ?? "someone"}
-                      {piece.owner ? ` · waiting on ${piece.owner.name}` : ""} · {formatRelative(piece.updated_at)}
+                      {piece.owner ? ` · waiting on ${piece.owner.name}` : ""} · {formatRelative(utc(piece.updated_at))}
                     </span>
                   </button>
                 </li>
