@@ -20,6 +20,7 @@ import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { DraftTabs } from "./draft/DraftTabs";
 import { originalOf } from "./draft/parseDraft";
+import { PieceByline } from "./PieceByline";
 import { PieceClaims } from "./PieceClaims";
 import { PieceCompetitor } from "./PieceCompetitor";
 import { PieceLinks } from "./PieceLinks";
@@ -106,6 +107,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
       ) : null}
       <PieceLinks piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceCompetitor piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
+      <PieceByline piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceClaims piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <Field label="Draft">
         {piece.readable ? (
