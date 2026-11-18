@@ -1996,6 +1996,108 @@
         "title": "AccountOutreach",
         "type": "object"
       },
+      "AccountPageRow": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "framer_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Framer Item Id"
+          },
+          "framer_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Framer Link"
+          },
+          "framer_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Framer State"
+          },
+          "has_text": {
+            "title": "Has Text",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "piece_id": {
+            "format": "uuid",
+            "title": "Piece Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "piece_id",
+          "title",
+          "status",
+          "account_id",
+          "account_name",
+          "has_text",
+          "framer_state",
+          "framer_item_id",
+          "framer_link",
+          "note"
+        ],
+        "title": "AccountPageRow",
+        "type": "object"
+      },
       "AccountPatch": {
         "additionalProperties": false,
         "description": "Fields the rebuilt record page edits directly.\n\nStatus, owners and domains still go through the legacy endpoints, which\ncarry side effects (sequence stops, prospect cascades) not yet ported.",
@@ -120273,6 +120375,62 @@
         },
         "summary": "Create Content Piece",
         "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/account-pages": {
+      "get": {
+        "description": "The account pages and where each stands in Framer. Read only; Marketing only.",
+        "operationId": "list_account_pages",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccountPageRow"
+                  },
+                  "title": "Response List Account Pages",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Account Pages",
+        "tags": [
+          "content",
           "content"
         ]
       }

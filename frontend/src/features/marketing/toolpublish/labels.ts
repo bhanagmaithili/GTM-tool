@@ -29,12 +29,13 @@ export const DETAIL_LABEL: Record<string, string> = { to: "Who it is to", subjec
 /** The website (Framer) slot: a page goes to Framer as a DRAFT and a person makes it live there. */
 export const FRAMER_SLOT = "marketing.framer_publish";
 /** One slot per Framer channel (its own switch and settings). */
-export const FRAMER_SLOTS = [FRAMER_SLOT, "marketing.framer_comparison", "marketing.framer_articles"];
+export const FRAMER_SLOTS = [FRAMER_SLOT, "marketing.framer_comparison", "marketing.framer_articles", "marketing.framer_account_pages"];
 export const isFramer = (slot: string | null | undefined) => FRAMER_SLOTS.includes(slot ?? "");
 const FRAMER_NOTE = (collection: string, example: string) =>
   `Website pages (Framer, ${collection}): an approved piece becomes a DRAFT item in the ${collection} collection. A person makes it live in Framer; the CRM sees it go live by itself and marks the piece Posted. Live page base is the address the page will have, for example ${example}. Staging base is optional.`;
 SLOT_NOTE[FRAMER_SLOT] = FRAMER_NOTE("Pillar pages", "https://www.beacon.li/pillar/");
 SLOT_NOTE["marketing.framer_comparison"] = FRAMER_NOTE("Comparison pages", "https://www.beacon.li/compare/");
+SLOT_NOTE["marketing.framer_account_pages"] = FRAMER_NOTE("Account pages", "https://www.beacon.li/accounts/");
 SLOT_NOTE["marketing.framer_articles"] = FRAMER_NOTE("Blog articles: the existing Articles collection, never its other items", "https://www.beacon.li/blog/");
 
 /** Words for the slots whose switch is not about sending anything outside; the generic text is the fallback. */

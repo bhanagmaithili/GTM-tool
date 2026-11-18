@@ -55,6 +55,7 @@ export const MARKETING_HUBS: Hub[] = [
     label: "Plan",
     icon: CalendarDays,
     tabs: [
+      { label: "Account pages", to: "/marketing/account-pages", page: "accountpages/AccountPagesPage" },
       { label: "Backlog", to: "/marketing/backlog", page: "backlog/BacklogPage" },
       { label: "Calendar", to: "/marketing/calendar" },
       { label: "Campaigns", to: "/marketing/campaigns", page: "campaigns/CampaignsPage" },

@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountPageRow,
   ApprovalLink,
   ApproveByLink,
   ApproveContentSequenceBody,
@@ -54,6 +55,7 @@ import type {
   LinkView,
   LinkedinProfiles,
   LinkedinProfilesIn,
+  ListAccountPagesParams,
   ListContentPiecesParams,
   ListContentSequencesParams,
   ListContentTemplatesParams,
@@ -268,6 +270,114 @@ export const useCreateContentPiece = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The account pages and where each stands in Framer. Read only; Marketing only.
+ * @summary List Account Pages
+ */
+export const getListAccountPagesUrl = (params?: ListAccountPagesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/content-pieces/account-pages?${stringifiedParams}` : `/api/v2/content-pieces/account-pages`
+}
+
+export const listAccountPages = async (params?: ListAccountPagesParams, options?: RequestInit): Promise<AccountPageRow[]> => {
+  
+  return apiFetch<AccountPageRow[]>(getListAccountPagesUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListAccountPagesQueryKey = (params?: ListAccountPagesParams,) => {
+    return [
+    `/api/v2/content-pieces/account-pages`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListAccountPagesQueryOptions = <TData = Awaited<ReturnType<typeof listAccountPages>>, TError = HTTPValidationError>(params?: ListAccountPagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountPages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAccountPagesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAccountPages>>> = ({ signal }) => listAccountPages(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAccountPages>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAccountPagesQueryResult = NonNullable<Awaited<ReturnType<typeof listAccountPages>>>
+export type ListAccountPagesQueryError = HTTPValidationError
+
+
+export function useListAccountPages<TData = Awaited<ReturnType<typeof listAccountPages>>, TError = HTTPValidationError>(
+ params: undefined |  ListAccountPagesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountPages>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccountPages>>,
+          TError,
+          Awaited<ReturnType<typeof listAccountPages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccountPages<TData = Awaited<ReturnType<typeof listAccountPages>>, TError = HTTPValidationError>(
+ params?: ListAccountPagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountPages>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccountPages>>,
+          TError,
+          Awaited<ReturnType<typeof listAccountPages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccountPages<TData = Awaited<ReturnType<typeof listAccountPages>>, TError = HTTPValidationError>(
+ params?: ListAccountPagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountPages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Account Pages
+ */
+
+export function useListAccountPages<TData = Awaited<ReturnType<typeof listAccountPages>>, TError = HTTPValidationError>(
+ params?: ListAccountPagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountPages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAccountPagesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve. Marketing access is not needed.
  * @summary Approve Content Piece By Link
  */

@@ -77,6 +77,7 @@ const ContentSequencesPage = lazy(() => import("@/features/marketing/sequences/S
 const PermissionsPage = lazy(() => import("@/features/marketing/permissions/PermissionsPage"));
 const AdvocacyAsksPage = lazy(() => import("@/features/marketing/advocacy/AsksPage"));
 const CommunityPage = lazy(() => import("@/features/marketing/community/CommunityPage"));
+const AccountPagesPage = lazy(() => import("@/features/marketing/accountpages/AccountPagesPage"));
 const DirectoriesPage = lazy(() => import("@/features/marketing/directories/DirectoriesPage"));
 const PressTargetsPage = lazy(() => import("@/features/marketing/press/PressTargetsPage"));
 const ShareKitPage = lazy(() => import("@/features/marketing/sharekit/ShareKitPage"));
@@ -232,6 +233,7 @@ export default function App() {
                     <Route path="marketing/advocacy-asks" element={<WorkspacePage workspace="marketing"><AdvocacyAsksPage /></WorkspacePage>} />
                     <Route path="marketing/reference" element={<WorkspacePage workspace="marketing"><ReferencePoolPage /></WorkspacePage>} />
                     <Route path="marketing/community" element={<WorkspacePage workspace="marketing"><CommunityPage /></WorkspacePage>} />
+                    <Route path="marketing/account-pages" element={<WorkspacePage workspace="marketing"><AccountPagesPage /></WorkspacePage>} />
                     <Route path="marketing/directories" element={<WorkspacePage workspace="marketing"><DirectoriesPage /></WorkspacePage>} />
                     <Route path="marketing/press-targets" element={<WorkspacePage workspace="marketing"><PressTargetsPage /></WorkspacePage>} />
                     <Route path="marketing/share-kit" element={<WorkspacePage workspace="marketing"><ShareKitPage /></WorkspacePage>} />
