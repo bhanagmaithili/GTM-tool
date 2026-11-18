@@ -1,0 +1,30 @@
+{
+  "id": "admin-newsletters",
+  "title": "One list and sender per newsletter",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "B18"
+  ],
+  "release": "v5.99-newsltrs",
+  "version": "v5.99-newsltrs",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/publish-slots"
+  ],
+  "summary": "Where a newsletter's own Brevo list and sender are set",
+  "learned": [
+    "Where a newsletter's own Brevo list and sender are set"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/publish-slots",
+      "text": "Admins: under the Brevo slot in Publish slots, each newsletter has its own Brevo list number, sender, reply-to, test addresses and reply mailbox. An empty box uses the slot's value. Make a new newsletter from the Newsletter template in Sequences. Nothing is sent or scheduled.",
+      "action": "next"
+    }
+  ]
+}
