@@ -29,6 +29,8 @@ _META_TITLE = ("meta_title", "seo_title")
 _META_DESCRIPTION = ("meta_description", "seo_description")
 _SLUG = ("slug",)
 _CTA = ("cta", "call_to_action")
+_CTA_BLOCKS = ("cta_blocks", "ctas")  # a list of {position, text, route}
+_EARLY = ("top", "start", "intro", "after_answer", "after_intro", "after_answer_first")  # these go right after the answer; any other position (end, bottom, none) goes last
 _SECTIONS = ("sections", "body_sections")
 _SECTION_HEAD = ("heading", "title", "h2")
 _SECTION_BODY = ("body_md", "body", "text", "content")
@@ -53,6 +55,8 @@ class Draft:
     meta_description: str
     slug: str
     cta: str
+    cta_early: tuple[str, ...]
+    cta_late: tuple[str, ...]
     sections: tuple[tuple[str, str], ...]
     faq: tuple[tuple[str, str], ...]
 
@@ -97,6 +101,24 @@ def _cta(obj: dict[str, Any]) -> str:
     return ""
 
 
+def _link(words: str, route: str) -> str:
+    """The call to action as words, linked when its route is an address (https://...) or a path (/contact); anything else stays words."""
+    return f"[{words}]({route})" if words and re.match(r"^(?:https?://|/(?!/))\S+$", route) else words
+
+
+def _cta_blocks(obj: dict[str, Any]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """(the calls to action that go right after the answer, the ones that go last), from cta_blocks [{position, text, route}]."""
+    early: list[str] = []
+    late: list[str] = []
+    for block in _items(obj, _CTA_BLOCKS):
+        words = _words(block, ("text", "label", "title"))
+        if not words:
+            continue
+        line = _link(words, str(block.get("route") or block.get("url") or block.get("href") or "").strip())
+        (early if str(block.get("position") or "").strip().lower().replace(" ", "_").replace("-", "_") in _EARLY else late).append(line)
+    return tuple(early), tuple(late)
+
+
 def parse(body: str | None) -> Draft | None:
     """The draft, or None when the body is not a JSON draft (plain text, or JSON with nothing a page is made of)."""
     text = (body or "").strip()
@@ -113,7 +135,8 @@ def parse(body: str | None) -> Draft | None:
     h1, answer = _words(data, _H1), _words(data, _ANSWER)
     if not sections and not h1 and not answer and not faq:
         return None
-    return Draft(h1, answer, _words(data, _META_TITLE), _words(data, _META_DESCRIPTION), _words(data, _SLUG), _cta(data), sections, faq)
+    early, late = _cta_blocks(data)
+    return Draft(h1, answer, _words(data, _META_TITLE), _words(data, _META_DESCRIPTION), _words(data, _SLUG), _cta(data), early, late, sections, faq)
 
 
 def _is_faq_heading(heading: str) -> bool:
@@ -126,6 +149,7 @@ def to_text(draft: Draft) -> str:
     blocks: list[str] = []
     if draft.answer_first:
         blocks.append(draft.answer_first)
+    blocks.extend(draft.cta_early)
     for heading, words in draft.sections:
         if _is_faq_heading(heading):
             if pairs:
@@ -140,6 +164,7 @@ def to_text(draft: Draft) -> str:
             blocks.append(words)
     if draft.cta:
         blocks.append(draft.cta)
+    blocks.extend(draft.cta_late)
     if pairs:
         blocks.append("## FAQ")
         for question, answer in pairs:

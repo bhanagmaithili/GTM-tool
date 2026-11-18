@@ -141,3 +141,52 @@ def test_the_publish_module_reads_the_same_meta_and_address_as_the_framer_write(
     assert publish.address_end(Piece) == "what-is-a-pillar-page" and publish.missing(Piece) == []
     Piece.body = "Plain text."
     assert publish.address_end(Piece) == "fallback-title" and publish.missing(Piece) == ["a meta title", "a meta description"]
+
+
+REAL = {  # the real shape of the Pillar draft (piece 90b1fea4), as the agent wrote it
+    "meta_title": "AI implementation platform | Beacon",
+    "meta_description": f"How an implementation platform shortens go-live. [S:fact:{FACT}]",
+    "slug": "ai-implementation-platform",
+    "h1": "The AI implementation platform",
+    "answer_first": f"An implementation platform takes a customer from signed to live. [S:fact:{FACT}]",
+    "sections": [{"h2": "What it does", "body_md": f"It plans the work. [S:fact:{FACT}]\n\nIt tracks every step."}, {"h2": "Who uses it", "body_md": "Delivery teams."}],
+    "faq": [{"q": "What is it?", "a": f"A platform for go-live. [S:fact:{FACT}]"}, {"q": "Who is it for?", "a": "Delivery teams."}],
+    "cta_blocks": [{"position": "end", "text": "See it in action", "route": "https://www.beacon.li/demo"}],
+    "internal_links": [],
+    "schema_hint": "Article",
+}
+
+
+def test_the_real_pillar_shape_is_read_in_full_h2_body_md_q_a_cta_blocks_and_meta():
+    seen = draft_text.view(json.dumps(REAL), None, None, None)
+    assert (seen.meta_title, seen.slug) == ("AI implementation platform | Beacon", "ai-implementation-platform") and seen.meta_description == "How an implementation platform shortens go-live."
+    assert seen.text.startswith("An implementation platform takes a customer from signed to live.") and "The AI implementation platform" not in seen.text
+    assert "# What it does\n\nIt plans the work." in seen.text and "# Who uses it\n\nDelivery teams." in seen.text and "[S:" not in seen.text and "schema_hint" not in seen.text
+    assert seen.text.index("[See it in action](https://www.beacon.li/demo)") < seen.text.index("## FAQ") and seen.text.count("[See it in action]") == 1  # the 'end' call to action is last, before the FAQ
+    assert "### What is it?\n\nA platform for go-live." in seen.text and seen.text.rstrip().endswith("Delivery teams.")
+
+
+def test_a_call_to_action_goes_where_its_position_says_and_is_linked_only_when_its_route_is_an_address_or_a_path():
+    blocks = [{"position": "top", "text": "Start here", "route": "/start"}, {"position": "bottom", "text": "Book a demo", "route": "https://x.io/demo"}, {"position": "end", "text": "Just words", "route": "not a link"}, {"text": "", "route": "/skip"}]
+    text_ = draft_text.view(json.dumps({**REAL, "cta_blocks": blocks}), None, None, None).text
+    assert text_.index("[Start here](/start)") < text_.index("# What it does") < text_.index("[Book a demo](https://x.io/demo)") < text_.index("Just words") < text_.index("## FAQ")
+    assert "not a link" not in text_ and "skip" not in text_.lower()
+
+
+async def test_the_real_pillar_draft_goes_to_framer_as_a_page_and_as_an_article(api, db_session):
+    _collections()
+    await _on(api, db_session, PILLAR.slot)
+    await _on(api, db_session, ARTICLES.slot)
+    body = json.dumps(REAL)
+    pid, _ = await _approved_draft(api, db_session, "page", "Pillar pages", body=body, title="The AI implementation platform")
+    row = await _row(db_session, pid)
+    assert row.state == "staged", row.note  # no 'needs a meta title and a meta description': they come from the draft
+    page = FAKE.upserts[0]["fields"]
+    assert (page["Meta title"], page["Slug"]) == ("AI implementation platform | Beacon", "ai-implementation-platform")
+    assert "{" not in page["Body"] and "[S:" not in page["Body"] and "The AI implementation platform</h" not in page["Body"] and '<a href="https://www.beacon.li/demo">See it in action</a>' in page["Body"]
+    assert page["FAQ"].count("What is it?") == 1 and "<h2>What it does</h2>" in page["Body"]
+    FAKE.upserts.clear()
+    pid2, _ = await _approved_draft(api, db_session, "article", "Blog articles", body=body, title="The AI implementation platform")
+    assert (await _row(db_session, pid2)).state == "staged"
+    article = FAKE.upserts[0]["fields"]
+    assert (article["FAQ Question 1"], article["FAQ Question 2"], article["Meta Title"]) == ("What is it?", "Who is it for?", "AI implementation platform | Beacon") and "[S:" not in article["Content"] and "{" not in article["Content"]
