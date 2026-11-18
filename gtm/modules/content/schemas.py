@@ -129,6 +129,20 @@ class CheckIssue(BaseModel):
     location: str = Field("", description="Where in the draft it pointed; empty when it gave none.")
 
 
+class CheckFlag(BaseModel):
+    issue: str = Field("", description="What the Checker flagged on this check, in its words.")
+    fix: str = Field("", description="How it says to fix it; empty when it gave none.")
+    evidence: str = Field("", description="The text it quoted; empty when it gave none.")
+    location: str = Field("", description="Where in the draft it pointed; empty when it gave none.")
+
+
+class CheckRow(BaseModel):
+    id: str = Field("", description="The check's id as the Checker sent it, e.g. C7.")
+    name: str = Field("", description="The check's name when it sent one; empty otherwise.")
+    result: Literal["pass", "warn", "fail", ""] = Field("", description="What this check found: pass, warn or fail; empty when it said something else.")
+    flags: list[CheckFlag] = Field(default_factory=list, description="What it flagged under this check.")
+
+
 class ContentPiece(BaseModel):
     id: uuid.UUID
     kind: Kind
@@ -163,6 +177,7 @@ class ContentPiece(BaseModel):
     check_issues: list[CheckIssue] = Field(default_factory=list, description="What the Checker found, when it said anything.")
     check_at: datetime | None = Field(None, description="When the Checker's answer came in.")
     check_summary: str | None = Field(None, description="The Checker's one-paragraph note for the approver, when it sent one.")
+    check_rows: list[CheckRow] = Field(default_factory=list, description="The Checker's answer one check at a time (passes included), for the plain-words panel; empty when it sent no per-check list. Display only.")
 
 
 class PieceFaqItem(BaseModel):

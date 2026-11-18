@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { CheckerPanel, CheckerTag } from "./CheckerPanel";
+import { checkHighlights } from "./checkHighlights";
 
 const piece = (extra: Record<string, unknown>) => ({ id: "p1", ...extra }) as unknown as ContentPieceDetail;
 
@@ -44,5 +45,72 @@ describe("CheckerPanel", () => {
     expect(screen.queryByText(/Checker/)).not.toBeInTheDocument();
     rerender(<CheckerTag piece={{ check_verdict: "flag" }} />);
     expect(screen.getByText("Checker: flag")).toBeInTheDocument();
+  });
+});
+
+const ROWS = [
+  { id: "C4", name: "Voice", result: "warn", flags: [{ issue: "Passive phrasing", fix: "Use the active voice", evidence: "was reduced by the team", location: "Section 2" }] },
+  { id: "C5", name: "Sourcing", result: "fail", flags: [{ issue: 'Uses "only" without a source', fix: "Add a source or drop the word", evidence: "only 6 weeks", location: "Intro" }] },
+  { id: "C7", name: "Internal links", result: "fail", flags: [{ issue: "No internal links; at least two required", fix: "Link two live pages", evidence: "", location: "Body" }] },
+  { id: "C1", name: "Headline", result: "pass", flags: [] },
+  { id: "C2", name: "Length", result: "pass", flags: [] },
+];
+const real = () => piece({ check_verdict: "fail", check_summary: "Two things to fix before this goes out.", check_issues: [{ rule: "Passive phrasing", excerpt: "x", severity: "warn" }], check_rows: ROWS });
+
+describe("CheckerPanel in plain words", () => {
+  it("puts the summary first, then one row per fail or warning, fails before warnings", () => {
+    render(<CheckerPanel piece={real()} />);
+    const text = screen.getByRole("region", { name: "Checker" }).textContent ?? "";
+    expect(text.indexOf("Two things to fix")).toBeLessThan(text.indexOf("C5 · Sourcing"));
+    expect(text.indexOf("C5 · Sourcing")).toBeLessThan(text.indexOf("C4 · Voice"));
+    expect(within(screen.getByRole("list", { name: "Checks to look at" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByText("C7 · Internal links")).toBeInTheDocument();
+    expect(screen.getByText("Where: Intro")).toBeInTheDocument();
+    expect(screen.getByText('Uses "only" without a source')).toBeInTheDocument();
+    expect(screen.getByText("Fix: Add a source or drop the word")).toBeInTheDocument();
+  });
+
+  it("highlights the flagged quote and shows no quote when there is none", () => {
+    const { container } = render(<CheckerPanel piece={real()} />);
+    expect([...container.querySelectorAll("mark")].map((m) => m.textContent)).toEqual(["only 6 weeks", "was reduced by the team"]);
+    expect(container.querySelectorAll("blockquote")).toHaveLength(2);
+  });
+
+  it("folds the passed checks away, collapsed until opened", () => {
+    const { container } = render(<CheckerPanel piece={real()} />);
+    const details = container.querySelector("details") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(screen.getByText("2 checks passed")).toBeInTheDocument();
+    expect(details).toHaveTextContent("C1 · Headline");
+  });
+
+  it("does not show the old flat issue list when it has the rows, and still blocks nothing", () => {
+    render(<CheckerPanel piece={real()} />);
+    expect(screen.queryByText("Passive phrasing", { selector: "span" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("lists the quotes the Checker flagged, once each, for the preview to mark", () => {
+    expect(checkHighlights(real())).toEqual(["was reduced by the team", "only 6 weeks", "x"]);
+    expect(checkHighlights({})).toEqual([]);
+  });
+
+  it("shows any check the Checker sends, e.g. C11 Guidelines and a C4 hedging flag, with no list of known ids", () => {
+    const rows = [
+      { id: "C4", name: "Voice", result: "warn", flags: [{ issue: "Hedging: 'might', 'could possibly'", fix: "State it plainly", evidence: "could possibly help", location: "Section 1" }] },
+      { id: "C11", name: "Guidelines", result: "warn", flags: [{ issue: "Breaks the channel guideline: no exclamation marks", fix: "Remove the exclamation mark", evidence: "Ship faster!", location: "Intro" }] },
+      { id: "C99", name: "Brand new check", result: "fail", flags: [{ issue: "Something new", fix: "", evidence: "", location: "" }] },
+    ];
+    const { container } = render(<CheckerPanel piece={piece({ check_verdict: "flag", check_rows: rows })} />);
+    expect(screen.getByText("C11 · Guidelines")).toBeInTheDocument();
+    expect(screen.getByText("Where: Intro")).toBeInTheDocument();
+    expect(screen.getByText("Breaks the channel guideline: no exclamation marks")).toBeInTheDocument();
+    expect(screen.getByText("Ship faster!")).toBeInTheDocument();
+    expect(screen.getByText("Fix: Remove the exclamation mark")).toBeInTheDocument();
+    expect(screen.getByText("C4 · Voice")).toBeInTheDocument();
+    expect(screen.getByText("Hedging: 'might', 'could possibly'")).toBeInTheDocument();
+    expect(screen.getByText("C99 · Brand new check")).toBeInTheDocument();
+    expect(screen.getAllByText("Warning")).toHaveLength(2);
+    expect(container.querySelectorAll("mark")).toHaveLength(2);
   });
 });
