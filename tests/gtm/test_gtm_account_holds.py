@@ -180,3 +180,39 @@ async def test_pausing_a_running_account_pauses_every_campaign_there_and_holds_i
     third = await person(db_session, ae, company, "Lee", sdr_id=sdr.user_id)
     assert (await _check(db_session, sdr, sequence, third)).ok is False
     assert (await _check(db_session, ae, sequence, third)).ok is False
+
+
+async def test_the_account_page_reads_an_approved_hold_and_an_admin_resumes_it_from_there(api, db_session):
+    """19 Nov 2026: once Annie approved a hold it showed nowhere, so nobody could see why the account took no one into a campaign, or lift it."""
+    from tests.gtm.factories import bearer, token_for
+
+    ae, sdr, sequence, company, one = await _setup(db_session)
+    await pause_review.pause(db_session, sdr, _body(company), now())
+    admin = await admin_actor(db_session)
+    [item] = await pause_review.to_review(db_session, admin)
+    await pause_review.approve(db_session, admin, item.batch_id, None, now())
+    await db_session.commit()
+    # Anyone who can open the account reads it, with who placed it: here the AE, who didn't.
+    reads = await api.get("/api/v2/outreach/holds", params={"company_id": str(company)}, headers=bearer(token_for(ae.user_id, "ae")))
+    assert reads.status_code == 200
+    [shown] = reads.json()
+    assert (shown["company_name"], shown["reason_label"], shown["comment"], shown["placed_by"], shown["review_status"]) == ("Hold Co", "Account on hold", WHY, "Ada Rep", "approved")
+    # Reading it gives nobody a new right: the AE still can't lift the SDR's hold.
+    refused = await api.post(f"/api/v2/outreach/holds/{shown['id']}/resume", json={"comment": "Back on"}, headers=bearer(token_for(ae.user_id, "ae")))
+    assert refused.status_code == 403
+    assert (await _check(db_session, ae, sequence, one)).ok is False
+    lifted = await api.post(f"/api/v2/outreach/holds/{shown['id']}/resume", json={"comment": "Litify asked to start"}, headers=bearer(token_for(admin.user_id, "admin")))
+    assert lifted.status_code == 204
+    assert (await api.get("/api/v2/outreach/holds", params={"company_id": str(company)}, headers=bearer(token_for(admin.user_id, "admin")))).json() == []
+    assert (await _check(db_session, ae, sequence, one)).ok is True
+
+
+async def test_an_account_with_no_hold_or_a_lifted_one_reads_as_nothing(db_session):
+    ae, _, sequence, company, one = await _setup(db_session)
+    assert await holds.on_account(db_session, company, date.today()) == []
+    await pause_review.pause(db_session, ae, _body(company, resume_on=date.today() + timedelta(days=1)), now())
+    other = await company_for(db_session, ae, name="Other Co")
+    assert [hold.company_name for hold in await holds.on_account(db_session, company, date.today())] == ["Hold Co"]
+    assert await holds.on_account(db_session, other, date.today()) == []
+    # Its resume date came: it is no longer in force, as the campaign check reads it.
+    assert await holds.on_account(db_session, company, date.today() + timedelta(days=1)) == []

@@ -1182,6 +1182,18 @@
             "title": "Id",
             "type": "string"
           },
+          "placed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rep who put it on hold. Filled where the account page reads it.",
+            "title": "Placed By"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -153644,6 +153656,54 @@
           }
         },
         "summary": "Decide Finished Campaign",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/holds": {
+      "get": {
+        "description": "The holds in force on one account, for its page: why nobody there can be added to a campaign, since when, and who placed it. Read only.",
+        "operationId": "list_account_holds",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccountHoldView"
+                  },
+                  "title": "Response List Account Holds",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Account Holds",
         "tags": [
           "outreach"
         ]

@@ -9,6 +9,7 @@ from fastapi import APIRouter, status
 from gtm.modules.outreach import waiting_actions, actions, address_finder, campaign, draft_check, draft_now, from_choice, holds, linkedin_address, own_mailbox, page, replies, send_back, tone_read
 from gtm.modules.outreach.address_schemas import AddressAnswer, AddressFinding
 from gtm.modules.outreach.alias_schemas import FromChange
+from gtm.modules.outreach.hold_schemas import AccountHoldView
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.settings_change import OutreachSettingsChange
 from gtm.modules.outreach.send_later import ApproveLater
@@ -121,6 +122,12 @@ async def discard_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor:
 async def outreach_draft_linkedin_opened(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftCard:
     """The rep pressed Open link on a LinkedIn step: the card says it is waiting for Watchtower to confirm it. Repeating it changes nothing."""
     return await actions.linkedin_opened(session, actor, draft_id, utc_now_naive())
+
+
+@router.get("/holds", response_model=list[AccountHoldView])
+async def list_account_holds(company_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[AccountHoldView]:
+    """The holds in force on one account, for its page: why nobody there can be added to a campaign, since when, and who placed it. Read only."""
+    return await holds.on_account(session, company_id, utc_now_naive().date())
 
 
 @router.post("/holds/{hold_id}/resume", status_code=status.HTTP_204_NO_CONTENT)

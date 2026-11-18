@@ -13,10 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.partner_only import in_this_workspace
 from gtm.modules.outreach.pause_models import AccountHoldRecord
+from gtm.modules.outreach.hold_schemas import AccountHoldView
 from gtm.modules.outreach.schemas import PauseBody
+from gtm.modules.outreach.vocabulary import PAUSE_REASONS
 from gtm.modules.sequences.holds import active, in_force, words  # noqa: F401  (words is read through here too)
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound
+from gtm.platform.identity import UserRecord
 
 _h = AccountHoldRecord
 
@@ -36,6 +39,16 @@ async def open_for(session: AsyncSession, rep_id: uuid.UUID, today: date) -> lis
     """A rep's holds in force, with the account's name. A hold has no workspace of its own, so it shows where its account is worked: an account both workspaces work shows in both."""
     rows = (await session.execute(select(_h, AccountRecord.name).join(AccountRecord, AccountRecord.id == _h.company_id).where(_h.rep_user_id == rep_id, in_this_workspace(_h.company_id), *in_force(today)).order_by(_h.created_at.desc()))).all()
     return [(hold, name) for hold, name in rows]
+
+
+async def on_account(session: AsyncSession, company_id: uuid.UUID, today: date) -> list[AccountHoldView]:
+    """The holds in force on one account, whoever placed them, for its own page (19 Nov 2026). Once Annie approved a hold it left the rep's review list, the only
+    place it showed, so nobody could see why the account took no one into a campaign. Anyone who can open the account reads this; resuming keeps its own rule."""
+    rows = (await session.execute(select(_h, AccountRecord.name, UserRecord.name).join(AccountRecord, AccountRecord.id == _h.company_id).outerjoin(UserRecord, UserRecord.id == _h.rep_user_id).where(_h.company_id == company_id, *in_force(today)).order_by(_h.created_at.desc()))).all()
+    return [
+        AccountHoldView(id=hold.id, company_id=hold.company_id, company_name=name, reason=hold.reason, reason_label=PAUSE_REASONS.get(hold.reason, hold.reason), comment=hold.comment, resume_on=hold.resume_on, created_at=hold.created_at, review_status=hold.review_status, placed_by=rep)
+        for hold, name, rep in rows
+    ]
 
 
 async def resume(session: AsyncSession, actor: Actor, hold_id: uuid.UUID, comment: str, now: datetime) -> None:

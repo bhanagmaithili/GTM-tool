@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AccountHoldViewPlacedBy } from './accountHoldViewPlacedBy';
 import type { AccountHoldViewResumeOn } from './accountHoldViewResumeOn';
 import type { AccountHoldViewReviewStatus } from './accountHoldViewReviewStatus';
 
@@ -16,6 +17,8 @@ export interface AccountHoldView {
   company_name: string;
   created_at: string;
   id: string;
+  /** The rep who put it on hold. Filled where the account page reads it. */
+  placed_by?: AccountHoldViewPlacedBy;
   reason: string;
   reason_label: string;
   resume_on: AccountHoldViewResumeOn;

@@ -18,6 +18,7 @@ import { AccountDetailsPanel } from "./AccountDetailsPanel";
 import { AccountFit } from "./AccountFit";
 import { AccountDialogs, type AccountDialog } from "./AccountDialogs";
 import { AccountHeader } from "./AccountHeader";
+import { AccountHoldBanner } from "./AccountHoldBanner";
 import { tabOf } from "./accountTabs";
 import { AccountOverview } from "./AccountOverview";
 import { AccountProspects } from "./AccountProspects";
@@ -90,6 +91,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
       <div className="flex flex-1 flex-col lg:flex-row">
         <div className="min-w-0 flex-1 px-4 md:px-6">
           <AccountFit accountId={account.id} />
+          <AccountHoldBanner accountId={account.id} accountName={account.name} />
           <Tabs value={tab} onValueChange={openTab}>
             <TabsList className="-mx-4 px-4 md:-mx-6 md:px-6" data-tour="account-tabs">
               <TabsTrigger value="overview">Overview</TabsTrigger>

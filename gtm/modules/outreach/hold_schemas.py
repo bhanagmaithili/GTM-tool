@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from gtm.platform.types import UtcDatetime
 
@@ -21,6 +21,7 @@ class AccountHoldView(BaseModel):
     resume_on: date | None
     created_at: UtcDatetime
     review_status: str | None = None
+    placed_by: str | None = Field(default=None, description="The rep who put it on hold. Filled where the account page reads it.")
 
 
 class PauseAllResult(BaseModel):

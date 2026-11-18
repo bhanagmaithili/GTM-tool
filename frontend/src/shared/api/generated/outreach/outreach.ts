@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountHoldView,
   AddressAnswer,
   AddressFinding,
   AiAcceptedDomain,
@@ -56,6 +57,7 @@ import type {
   InboxesOverview,
   KeepPausedBody,
   LinkedInAddress,
+  ListAccountHoldsParams,
   ListCampaignPausesParams,
   ManualSend,
   MarkOutreachDraftSentBody,
@@ -2715,6 +2717,114 @@ export const useDecideFinishedCampaign = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The holds in force on one account, for its page: why nobody there can be added to a campaign, since when, and who placed it. Read only.
+ * @summary List Account Holds
+ */
+export const getListAccountHoldsUrl = (params: ListAccountHoldsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/outreach/holds?${stringifiedParams}` : `/api/v2/outreach/holds`
+}
+
+export const listAccountHolds = async (params: ListAccountHoldsParams, options?: RequestInit): Promise<AccountHoldView[]> => {
+  
+  return apiFetch<AccountHoldView[]>(getListAccountHoldsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListAccountHoldsQueryKey = (params?: ListAccountHoldsParams,) => {
+    return [
+    `/api/v2/outreach/holds`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListAccountHoldsQueryOptions = <TData = Awaited<ReturnType<typeof listAccountHolds>>, TError = HTTPValidationError>(params: ListAccountHoldsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountHolds>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAccountHoldsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAccountHolds>>> = ({ signal }) => listAccountHolds(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAccountHolds>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAccountHoldsQueryResult = NonNullable<Awaited<ReturnType<typeof listAccountHolds>>>
+export type ListAccountHoldsQueryError = HTTPValidationError
+
+
+export function useListAccountHolds<TData = Awaited<ReturnType<typeof listAccountHolds>>, TError = HTTPValidationError>(
+ params: ListAccountHoldsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountHolds>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccountHolds>>,
+          TError,
+          Awaited<ReturnType<typeof listAccountHolds>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccountHolds<TData = Awaited<ReturnType<typeof listAccountHolds>>, TError = HTTPValidationError>(
+ params: ListAccountHoldsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountHolds>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccountHolds>>,
+          TError,
+          Awaited<ReturnType<typeof listAccountHolds>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccountHolds<TData = Awaited<ReturnType<typeof listAccountHolds>>, TError = HTTPValidationError>(
+ params: ListAccountHoldsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountHolds>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Account Holds
+ */
+
+export function useListAccountHolds<TData = Awaited<ReturnType<typeof listAccountHolds>>, TError = HTTPValidationError>(
+ params: ListAccountHoldsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountHolds>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAccountHoldsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * The rep (or an admin) lifts an account hold: they can start campaigns there again.
  * @summary Resume Account Hold
  */
