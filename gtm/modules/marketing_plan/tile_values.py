@@ -91,6 +91,31 @@ async def _crm_record(session: AsyncSession, tile: TileRecord) -> tuple[Decimal,
 _READERS = {"metric": _metric, "asset_metric": _asset_metric, "ads_spend": _ads_spend, "crm_record": _crm_record}
 
 
+_WHY_PREFIX = (
+    ("search_console_", "the Google sync has not written it yet (it needs the Google switch on, then the Sunday sync)"),
+    ("ga4_", "the Google sync has not written it yet (it needs the Google switch on, then the Sunday sync)"),
+    ("beacontrack_", "BeaconTrack has no feed here yet; the number comes in by CSV import on the Control panel, so none has been imported"),
+    ("linkedin_", "the LinkedIn numbers have not been imported yet (CSV import) and no feed is connected"),
+    ("review_", "nobody has typed it on the review-site numbers page yet"),
+    ("press_mentions_", "nobody has typed it on the Press targets page yet"),
+    ("community_answers_", "the community answer counts have not been computed yet"),
+    ("reddit_", "the Google sync has not written it yet"),
+)
+
+
+def why_empty(tile: TileRecord) -> str:
+    """Plain words for why a computed tile has no value: it is never shown as zero when there is nothing to count."""
+    ref, days = tile.source_ref or "", tile.window_days or DEFAULT_WINDOW
+    if tile.source_kind == "metric":
+        why = next((t for p, t in _WHY_PREFIX if ref.startswith(p)), "no number has been synced, imported or typed for it yet")
+        return f"No data yet: {why}."
+    if tile.source_kind == "asset_metric":
+        return f"No data yet: no per-asset numbers uploaded in the last {days} days."
+    if tile.source_kind == "ads_spend":
+        return f"No data yet: no ads export covers the last {days} days, or the exports are in more than one currency."
+    return "No data yet: the CRM has nothing to work this out from, and a count that cannot be worked out is never shown as zero."
+
+
 async def apply(session: AsyncSession, tiles: list[TileRecord]) -> None:
     """Fill value, source and as-of on the tiles that read another table. A tile with nothing to read shows no value, not a stale typed one."""
     for tile in tiles:
@@ -102,5 +127,8 @@ async def apply(session: AsyncSession, tiles: list[TileRecord]) -> None:
         except Exception:  # a reader that fails shows 'No value yet' and is logged: it never takes the whole page down
             log.exception("tile reader failed for %s (%s)", tile.label, tile.source_ref)
             found = None
+            failed = True
+        else:
+            failed = False
         session.expunge(tile)
-        tile.value, tile.value_source, tile.value_as_of = found if found else (None, None, None)
+        tile.value, tile.value_source, tile.value_as_of = found if found else (None, "It could not be read just now; the error is logged." if failed else why_empty(tile), None)  # an empty tile says why in plain words; the card shows it under 'No value yet'
