@@ -206,10 +206,19 @@ async def _check(call: Call, piece: Piece, row: Row) -> Outcome | None:
     return Outcome(state="live", url=url, at=None, note=None, details={"framer": "live", "live_seen_by_check": True})  # the time is when the check first saw it
 
 
+async def _connected(session: AsyncSession) -> bool:
+    """Is the tool's connection saved and on? While it is not, the piece is posted by hand as with the slot off (no failed row, no red panel)."""
+    try:
+        await values_for(session, TOOL, ("api_key", "project_url"))
+    except NotConnected:
+        return False
+    return True
+
+
 def make_adapter(channel: Channel) -> Adapter:
     """One adapter per Framer channel: its own slot (own switch and settings), its own kind and plan channel names, the same draft-only behaviour."""
     return Adapter(
-        slot=channel.slot, label=channel.label, kinds=(channel.kind,), channels=channel.channels, first_state="staged", connect=_connect, check=_check, start=_start(channel), why_not=_why_not(channel),
+        connected=_connected, slot=channel.slot, label=channel.label, kinds=(channel.kind,), channels=channel.channels, first_state="staged", connect=_connect, check=_check, start=_start(channel), why_not=_why_not(channel),
         actions=(Action(name=UPDATE, label="Update the Framer draft", states=("staged",), run=_update(channel), confirm=UPDATE_CONFIRM, fails_row=False, when=_still_a_draft),),  # the only button: it rewrites the draft item; deliberately nothing that makes a page live (a person does that in Framer)
         setting_names=("collection", "live_page_base", "staging_base", "cta_links"), detail_names=tuple(name for name, _ in channel.details), no_hand_posting=True,  # cta_links: the admin's non-secret "Link for CTA button names", read by draft_text
         words={"staged": "Draft in Framer", "live": "Live on the website", "failed": "Not in Framer"}, before_live=live_asset.before_posted, after_live=live_asset.after_posted,  # A3-3, as the Studio route does it

@@ -87,8 +87,17 @@ async def _check(call: Call, piece: Piece, row: Row) -> Outcome | None:
     return Outcome(note=words, details={"video_id": found, "youtube_privacy": privacy or None, "youtube_upload": upload or None})
 
 
+async def _connected(session: AsyncSession) -> bool:
+    """Is the tool's connection saved and on? While it is not, the piece is posted by hand as with the slot off (no failed row, no red panel)."""
+    try:
+        await values_for(session, TOOL, NEEDED)
+    except NotConnected:
+        return False
+    return True
+
+
 ADAPTER = Adapter(
-    slot=SLOT, label="YouTube video", kinds=("video",), first_state="staged", connect=_connect, check=_check, start=_start, why_not=_why_not,
+    connected=_connected, slot=SLOT, label="YouTube video", kinds=("video",), first_state="staged", connect=_connect, check=_check, start=_start, why_not=_why_not,
     actions=(), setting_names=("channel_url",), detail_names=("youtube_link",), edit_when=("none", "failed", "staged"), no_hand_posting=True,
     words={"staged": "Upload on YouTube", "live": "Public on YouTube", "failed": "Not on YouTube"},
 )  # fmt: skip

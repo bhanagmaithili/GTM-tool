@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import text
 
 from gtm.integrations import linkedin_posts as li
+from gtm.modules.content import tool_publish_flow as flow
 from gtm.modules.content import tool_publish_linkedin as mod
 from gtm.modules.content.tool_publish import NotConnected, ToolSaysNo
 from gtm.platform import workspace
@@ -184,7 +185,9 @@ async def test_a_missing_page_connection_or_page_id_is_said_plainly(api, db_sess
 
     monkeypatch.setattr(mod, "values_for", switched_off)
     other, theirs, _ = await _approved(api, db_session)
-    assert (await _view(api, other, theirs))["note"] == SWITCHED_OFF
+    unconnected = await _view(api, other, theirs)  # switched on but the connection is off: by hand, no failed row, no red note
+    assert (unconnected["on"], unconnected["state"], unconnected["note"], unconnected["by_tool_only"], unconnected["actions"]) == (False, "none", None, False, [])
+    assert await flow.row_of(db_session, uuid.UUID(other)) is None
     assert (await _slot(api, head))["why_not"] == SWITCHED_OFF
     assert (await api.post(f"/api/v2/content-pieces/{other}/mark-posted", headers=theirs, json={"url": "https://www.linkedin.com/feed/update/urn:li:share:2/"})).status_code == 200
 

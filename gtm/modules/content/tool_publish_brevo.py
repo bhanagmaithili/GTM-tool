@@ -294,8 +294,17 @@ async def _check(call: Call, piece: Piece, row: Row) -> Outcome | None:
     return Outcome(details={"brevo_status": status, "update_blocked": status != "draft", "template_stale": status == "draft" and bool(_slot_template(call.settings)) and not (row.details or {}).get("template_id")})
 
 
+async def _connected(session: AsyncSession) -> bool:
+    """Is the tool's connection saved and on? While it is not, the piece is posted by hand as with the slot off (no failed row, no red panel)."""
+    try:
+        await values_for(session, TOOL, ("api_key",))
+    except NotConnected:
+        return False
+    return True
+
+
 ADAPTER = Adapter(
-    slot=SLOT, label="Brevo newsletter", kinds=("newsletter",), first_state="staged", connect=_connect, check=_check, start=_start, why_not=_why_not,
+    connected=_connected, slot=SLOT, label="Brevo newsletter", kinds=("newsletter",), first_state="staged", connect=_connect, check=_check, start=_start, why_not=_why_not,
     actions=(Action("test", "Send test", ("staged",), _test, who="author", fails_row=False),
              Action("recreate", "Create the draft again", ("staged",), _recreate, who="author", fails_row=False, when=lambda row: bool((row.details or {}).get("template_stale")) and not (row.details or {}).get("update_blocked"),
                     confirm="This makes a NEW draft in Brevo from the template. The old draft stays in Brevo untouched (delete it there if you do not need it). Nothing is sent or scheduled."),

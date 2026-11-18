@@ -41,7 +41,11 @@ async def adapter_on(session: AsyncSession, piece: Piece | str) -> tuple[Adapter
     """The adapter for this piece (its kind and its plan channel), only while its slot is on. A bare kind (no piece at hand) takes the first adapter for the kind."""
     adapter = for_kind(piece) if isinstance(piece, str) else for_piece(piece)
     slot = await session.get(Slot, adapter.slot) if adapter else None
-    return (adapter, slot) if adapter and slot is not None and rules.slot_on(slot) else None
+    if not (adapter and slot is not None and rules.slot_on(slot)):
+        return None
+    if adapter.connected is not None and not await adapter.connected(session):
+        return None  # switched on but the tool is not connected: by hand, exactly as with the slot off (a person can still post it and say where)
+    return adapter, slot
 
 
 async def by_tool_only(session: AsyncSession, piece: Piece) -> bool:

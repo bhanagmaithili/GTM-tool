@@ -35,7 +35,7 @@ export function ToolPublishPanel({ piece }: { piece: Pick<ContentPieceDetail, "i
   if (!data.on) {
     return admin ? (
       <p className="text-sm text-fg-muted">
-        The {data.tool ?? "tool"} slot is off, so this is posted by hand. <Link className="text-brand underline" to="/marketing/publish-slots">Publish slots</Link>
+        The {data.tool ?? "tool"} slot is off, or its connection is not saved yet, so this is posted by hand. <Link className="text-brand underline" to="/marketing/publish-slots">Publish slots</Link>
       </p>
     ) : null;
   }

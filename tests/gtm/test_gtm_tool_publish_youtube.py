@@ -134,3 +134,19 @@ async def test_a_built_slot_whose_row_is_missing_is_made_off_and_listed_so_an_ad
     assert len(youtube) == 1 and youtube[0]["tool"] == "YouTube video" and youtube[0]["enabled"] is False and youtube[0]["setting_names"] == ["channel_url"]
     assert (await api.put(f"{PIECES}/publish-slots/{SLOT}", headers=head, json={"enabled": True})).status_code == 200
     assert [s["enabled"] for s in (await api.get(f"{PIECES}/publish-slots", headers=member)).json() if s["key"] == SLOT] == [True]
+
+
+async def test_a_youtube_slot_that_is_on_with_no_youtube_connection_leaves_the_video_to_be_posted_by_hand(api, db_session, monkeypatch):
+    from gtm.modules.content import tool_publish_flow as flow
+    from gtm.modules.content.tool_publish import NotConnected
+
+    async def off(session, tool, needed):
+        raise NotConnected("This tool's connection is switched off in Settings, Integrations.")
+
+    monkeypatch.setattr(yt, "values_for", off)
+    pid, mine = await _approved_video(api, db_session)
+    view = await _view(api, pid, mine)
+    assert (view["on"], view["state"], view["note"], view["by_tool_only"], view["actions"]) == (False, "none", None, False, [])
+    assert await flow.row_of(db_session, __import__('uuid').UUID(pid)) is None  # no failed row
+    posted = await api.post(f"{PIECES}/{pid}/mark-posted", headers=mine, json={"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"})
+    assert posted.status_code == 200 and posted.json()["status"] == "posted"  # and the hand path works

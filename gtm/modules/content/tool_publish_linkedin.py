@@ -119,9 +119,18 @@ async def why_not(session: AsyncSession, settings: dict[str, Any]) -> str | None
     return None if _page_id(settings) else NO_PAGE_ID
 
 
+async def _connected(session: AsyncSession) -> bool:
+    """Is the tool's connection saved and on? While it is not, the piece is posted by hand as with the slot off (no failed row, no red panel)."""
+    try:
+        await values_for(session, PAGE_TOOL, PAGE_FIELDS)
+    except NotConnected:
+        return False
+    return True
+
+
 ADAPTER = Adapter(
     slot=SLOT,
-    label="LinkedIn post",
+    connected=_connected, label="LinkedIn post",
     kinds=("post", "founder_post"),
     first_state="ready",
     connect=connect,

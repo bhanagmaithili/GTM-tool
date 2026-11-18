@@ -28,3 +28,4 @@ async def values_for(session: AsyncSession, tool: str, needed: tuple[str, ...]) 
     if missing := [name for name in needed if not values.get(name)]:
         raise NotConnected(f"This tool's connection is missing: {', '.join(missing)}.")
     return values
+

@@ -100,6 +100,7 @@ class Adapter:
     setting_names: tuple[str, ...] = ()  # the non-secret settings an admin may save on the slot
     detail_names: tuple[str, ...] = ()  # what the author fills in on the piece for this tool before it goes out (who the mail is to, a subject line)
     words: dict[str, str] = field(default_factory=dict)  # state -> what the piece shows ("Ready to post", "Sent")
+    connected: Callable[[AsyncSession], Awaitable[bool]] | None = None  # whether the tool's connection is saved and on. While it is not, the piece is posted by hand as if the slot were off: no failed row, no red panel
     edit_when: tuple[str, ...] = ("none", "failed")  # the row states in which the author may still fill in the details (YouTube: also staged, where the link is pasted)
     delivery: Callable[[AsyncSession, Piece, dict[str, Any]], Awaitable[dict[str, Any]]] | None = None  # settings for THIS piece: what the slot has, with the piece's own newsletter's values over it
     channels: tuple[str, ...] = ()  # empty: every piece of these kinds. Else only a piece whose plan channel is one of these (matched loosely: "Pillar pages (5)" is "Pillar pages"); a kind shared by several channels needs it
