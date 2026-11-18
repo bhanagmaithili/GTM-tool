@@ -146,7 +146,7 @@ async def _start(call: Call, piece: Piece, row: Row) -> Outcome:
     if row.external_id:
         return Outcome(state="staged")
     campaign_id, template_id = await _make_draft(call, piece, row, list_id)
-    return Outcome(state="staged", external_id=str(campaign_id), note=None, details={"campaign_id": campaign_id, "campaign_url": _campaign_url(campaign_id), "list_id": list_id, **({"template_id": template_id} if template_id else {})})
+    return Outcome(state="staged", external_id=str(campaign_id), note=None, details={"campaign_id": campaign_id, "campaign_url": _campaign_url(campaign_id), "list_id": list_id, **({"template_id": template_id, "rendered": True} if template_id else {})})
 
 
 async def _make_draft(call: Call, piece: Piece, row: Row, list_id: int) -> tuple[int, int | None]:
@@ -179,7 +179,7 @@ async def _update(call: Call, piece: Piece, row: Row) -> Outcome:
     if not row.external_id:
         raise ToolSaysNo(GONE)
     id_ = int(row.external_id)
-    if _slot_template(call.settings) and not (row.details or {}).get("template_id"):
+    if _slot_template(call.settings) and not (row.details or {}).get("rendered"):
         return Outcome(note=TEMPLATE_STALE, details={"template_stale": True})  # nothing is sent to Brevo: the update would only change its text, not give it the template
     campaign = await call.client.campaign(id_)
     if campaign is None:
@@ -221,15 +221,15 @@ async def _recreate(call: Call, piece: Piece, row: Row) -> Outcome:
         raise ToolSaysNo("The newsletter has no text yet, so no draft was made in Brevo.")
     old = row.external_id
     campaign_id, template_id = await _make_draft(call, piece, row, _list_id(call.settings))
-    return Outcome(external_id=str(campaign_id), note="", details={"campaign_id": campaign_id, "campaign_url": _campaign_url(campaign_id), "previous_campaign_id": int(old), "list_id": _list_id(call.settings), "template_id": template_id, "template_stale": False, "update_blocked": False, "brevo_status": "draft"})
+    return Outcome(external_id=str(campaign_id), note="", details={"campaign_id": campaign_id, "campaign_url": _campaign_url(campaign_id), "previous_campaign_id": int(old), "list_id": _list_id(call.settings), "template_id": template_id, "rendered": bool(template_id), "template_stale": False, "update_blocked": False, "brevo_status": "draft"})
 
 
 def _may_recreate(row: Row, settings: dict[str, Any]) -> bool:
-    """Create the draft again shows for a draft made before the slot had a template (the slot has one now and the row has none), at once, without a refusal first; and when the check flagged it. Never for a campaign Brevo no longer has as a draft."""
+    """Create the draft again shows for a draft that was not made from the template's rendered HTML: one made before the slot had a template, or by the first template route (a template id and params, which Brevo never filled in). The slot has a template now and the row was not rendered from it, at once, without a refusal first; and when the check flagged it. Never for a campaign Brevo no longer has as a draft."""
     details = row.details or {}
     if details.get("update_blocked"):
         return False
-    return bool(details.get("template_stale")) or bool(_slot_template(settings) and not details.get("template_id"))
+    return bool(details.get("template_stale")) or bool(_slot_template(settings) and not details.get("rendered"))
 
 
 def _campaign_url(campaign_id: Any) -> str:
@@ -319,7 +319,7 @@ async def _check(call: Call, piece: Piece, row: Row) -> Outcome | None:
         return Outcome(state="live", at=_sent_at(campaign.get("sentDate")), url=link or None, note=None, details=details)
     if status not in _OPEN_IN_BREVO:
         return None
-    return Outcome(details={"campaign_url": _campaign_url(row.external_id), "brevo_status": status, "update_blocked": status != "draft", "template_stale": status == "draft" and bool(_slot_template(call.settings)) and not (row.details or {}).get("template_id")})
+    return Outcome(details={"campaign_url": _campaign_url(row.external_id), "brevo_status": status, "update_blocked": status != "draft", "template_stale": status == "draft" and bool(_slot_template(call.settings)) and not (row.details or {}).get("rendered")})
 
 
 async def _connected(session: AsyncSession) -> bool:

@@ -93,14 +93,10 @@ export function ToolPublishPanel({ piece }: { piece: Pick<ContentPieceDetail, "i
       {data.slot === "marketing.email_publish" && typeof (data.details as Record<string, unknown>).campaign_id === "number" ? (
         <p className="text-sm text-fg-muted">
           Campaign #{String((data.details as Record<string, unknown>).campaign_id)}
-          {typeof (data.details as Record<string, unknown>).campaign_url === "string" ? (
-            <>
-              {" "}
-              <a className="text-brand underline" href={String((data.details as Record<string, unknown>).campaign_url)} target="_blank" rel="noreferrer">
-                Open in Brevo
-              </a>
-            </>
-          ) : null}
+          {" "}
+          <a className="text-brand underline" href={typeof (data.details as Record<string, unknown>).campaign_url === "string" ? String((data.details as Record<string, unknown>).campaign_url) : `https://app.brevo.com/marketing-campaign/edit/${String((data.details as Record<string, unknown>).campaign_id)}`} target="_blank" rel="noreferrer">
+            Open in Brevo
+          </a>
         </p>
       ) : null}
       {data.url ? (

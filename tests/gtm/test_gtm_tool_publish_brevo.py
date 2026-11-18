@@ -650,3 +650,18 @@ async def test_create_the_draft_again_shows_at_once_for_a_draft_made_before_the_
     await _on(api, db_session)
     await api.post("/api/v2/content-pieces/tool-publish-refresh", headers=mine)
     assert "recreate" not in [a["name"] for a in (await _view(api, pid, mine))["actions"]]
+
+
+async def test_a_draft_made_by_the_first_template_route_is_not_rendered_so_create_again_shows_and_update_says_so(api, db_session):
+    await _on(api, db_session, template_id="61")
+    pid, mine = await _approved(api, db_session)
+    assert (await _row(db_session, pid)).details["rendered"] is True
+    assert "recreate" not in [a["name"] for a in (await _view(api, pid, mine))["actions"]]  # made from the rendered template: nothing to redo
+    row = await _row(db_session, pid)
+    row.details = {k: v for k, v in row.details.items() if k != "rendered"}  # like campaign 62: a template id was stored, but Brevo never filled the params
+    await db_session.flush()
+    assert "recreate" in [a["name"] for a in (await _view(api, pid, mine))["actions"]]
+    await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)
+    assert FAKE.updates == [] and "made before the Brevo template was set" in (await _view(api, pid, mine))["note"]
+    assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/recreate", headers=mine)).status_code == 200
+    assert (await _row(db_session, pid)).details["rendered"] is True and "recreate" not in [a["name"] for a in (await _view(api, pid, mine))["actions"]]

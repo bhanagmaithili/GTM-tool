@@ -83,6 +83,12 @@ describe("ToolPublishPanel", () => {
     expect(screen.getByRole("link", { name: "Open in Brevo" })).toHaveAttribute("href", "https://app.brevo.com/marketing-campaign/edit/62");
   });
 
+  it("an older Brevo draft with no stored link still gets one, built from its campaign number", () => {
+    api.view.mockReturnValue({ ...base, slot: "marketing.email_publish", tool: "Brevo newsletter", state: "staged", words: "Draft in Brevo", url: null, details: { campaign_id: 63 }, actions: [] });
+    show();
+    expect(screen.getByRole("link", { name: "Open in Brevo" })).toHaveAttribute("href", "https://app.brevo.com/marketing-campaign/edit/63");
+  });
+
   it("shows only the buttons the API returned, with a send-test label that says where it goes", () => {
     api.view.mockReturnValue({ ...base, slot: "marketing.email_publish", tool: "Brevo newsletter", state: "staged", words: "Draft in Brevo", actions: [{ name: "test", label: "Send test", confirm: "" }], can_refresh: true });
     show();
