@@ -15,7 +15,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.events import checklist, config
+from gtm.modules.events import audit_call, checklist, config
 from gtm.modules.events import logistics_tasks as lt
 from gtm.modules.events import vocabulary as v
 from gtm.modules.events.accounts_booth import _meetings
@@ -146,13 +146,13 @@ async def gaps_of(session: AsyncSession, event: EventRecord, today: date) -> lis
     return out
 
 
-async def _start_audits(session: AsyncSession) -> list[str]:
+async def _start_audits(session: AsyncSession, event: EventRecord | None = None) -> list[str]:
     """Start the audits set to run before an event (marketing_plan.audit_hooks.before_event: starts nothing while audit runs are off, never sends). Skipped quietly where that module is not there yet."""
     try:
         from gtm.modules.marketing_plan import audit_hooks
     except ImportError:
         return []
-    return list(await audit_hooks.before_event(session))
+    return list(await audit_hooks.before_event(session, audit_call.context_for(event)))
 
 
 async def _tasks(
@@ -230,7 +230,7 @@ async def run_for(session: AsyncSession, event: EventRecord, now: datetime) -> E
     if first:
         try:
             async with session.begin_nested():
-                await _start_audits(session)
+                await _start_audits(session, event)
         except Exception:  # an audit that cannot start never stops the report
             logger.warning("before-event audits failed to start for %s", event.id, exc_info=True)
     return report

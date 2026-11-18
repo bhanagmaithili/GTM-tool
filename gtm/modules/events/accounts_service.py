@@ -168,4 +168,8 @@ async def add_from_sweep(session: AsyncSession, event_id: uuid.UUID, actor_id: u
         review.start(session, row, approved=approved, by=actor_id, at=at, comment="Added from the participation sweep")
         added += 1
     await session.commit()
+    if added:
+        from gtm.modules.events import audit_call
+
+        await audit_call.after_import(session, event)
     return added

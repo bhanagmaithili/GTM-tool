@@ -97,11 +97,11 @@ async def test_the_before_event_audits_start_once_on_the_first_report(db_session
     event = await booked(db_session, owner, 10)
     started = []
 
-    async def fake(session):
-        started.append(1)
+    async def fake(session, event=None):
+        started.append(event.id if event else None)
         return ["audit.capture"]
 
     monkeypatch.setattr(readiness, "_start_audits", fake)
     await readiness.run_for(db_session, event, DAY)
     await readiness.run_for(db_session, event, DAY + timedelta(days=1))
-    assert started == [1]  # the transition into the window only
+    assert started == [event.id]  # the transition into the window only, told which event

@@ -21,6 +21,7 @@ from gtm.modules.events import accounts_dnc as dnc
 from gtm.modules.events import accounts_match as match
 from gtm.modules.events import accounts_review_state as review
 from gtm.modules.events import accounts_vocab as v
+from gtm.modules.events import audit_call
 from gtm.modules.events.accounts_models import EventAccountRecord, EventImportRecord
 from gtm.modules.events.models import EventRecord
 from gtm.modules.events.schemas import Role
@@ -194,4 +195,6 @@ async def commit(session: AsyncSession, event_id: uuid.UUID, body: ImportIn, act
         # An import never adds to the list directly: every row waits for an approver (accounts_review_state).
         review.start(session, row, approved=False, by=actor_id, at=at, comment="Imported" + (f" from {body.filename}" if body.filename else ""))
     await session.commit()
+    if record.added:  # one audit moment per real import; the import is done whatever the audit does
+        await audit_call.after_import(session, await session.get(EventRecord, event_id))
     return ImportDone(import_id=record.id, added=record.added, already_there=record.already_there, unmatched=record.unmatched, sent_to_review=record.added)
