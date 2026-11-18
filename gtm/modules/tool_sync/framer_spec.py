@@ -17,6 +17,12 @@ def _client(values: dict[str, str]) -> Framer:
     return Framer(values["api_key"], values["project_url"])
 
 
+def _required_unfilled(collection: dict, channel) -> list[str]:  # noqa: ANN001
+    """Fields Framer says are required that the CRM never fills (not one it writes, and not the slug, which it always sets), each with its type."""
+    filled = {*channel.required, *channel.optional, "Slug"}
+    return [f'{i["name"]} ({i["type"]})' for i in collection.get("field_info") or [] if i.get("required") and i["name"] not in filled]
+
+
 async def _test(client: Framer) -> str:
     found = await client.collections()
     if not found:
@@ -30,6 +36,9 @@ async def _test(client: Framer) -> str:
             parts.append(f'"{channel.collection}" is there but is missing: {", ".join(lacking)}. Names must match exactly.')
         else:
             parts.append(f'"{channel.collection}" is there with every field the CRM fills in.')
+        if collection is not None:
+            if unfilled := _required_unfilled(collection, channel):
+                parts.append(f'Framer requires these too, which the CRM does not fill: {", ".join(unfilled)}. A person may need to fill them in Framer before the draft can be saved or made live.')
     return "working: " + " ".join(parts)
 
 

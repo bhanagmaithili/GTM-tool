@@ -36,6 +36,16 @@ test("collections lists exact field names and the slug", async () => {
   assert.deepEqual(c.fields, ["Title", "CRM ID", "Body", "Published date", "Canonical URL", "Hero image", "Slug"])
 })
 
+test("collections also says each field's type and whether Framer requires it, and the slug is required", async () => {
+  const { framer } = fake()
+  const [c] = await run({ op: "collections" }, framer)
+  assert.deepEqual(c.field_info.map((f) => f.name), c.fields)
+  const by = Object.fromEntries(c.field_info.map((f) => [f.name, f]))
+  assert.equal(by["Body"].type, "formattedText"); assert.equal(by["Hero image"].type, "image")
+  assert.equal(by["Slug"].type, "slug"); assert.equal(by["Slug"].required, true)
+  assert.ok(c.field_info.every((f) => typeof f.required === "boolean" && typeof f.type === "string"))
+})
+
 test("a new item is made as a draft with typed values by field id, the images are skipped, the slug is the slug", async () => {
   const { framer, calls } = fake()
   const out = await run({ op: "upsert_draft", collection: "col-1", crm_id: "p-1", draft: true, fields: { Title: "A page", Slug: "a-page", Body: "<p>x</p>", "Published date": "2026-11-18", "Canonical URL": "https://beacon.li/learn/a-page", "Hero image": "https://x/y.png", Nonsense: "z" } }, framer)

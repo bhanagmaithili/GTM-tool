@@ -100,9 +100,15 @@ class Framer:
         raise ToolError(f"Framer couldn't {doing}" + (f": {words[:200]}" if words.strip() else "."))
 
     async def collections(self) -> list[dict[str, Any]]:
-        """Every CMS collection: [{id, name, fields: [exact field names]}]."""
+        """Every CMS collection: [{id, name, fields: [exact field names], field_info: [{name, type, required}]}]."""
         found = await self._ask("collections", "list the collections")
-        return [{"id": str(c["id"]), "name": str(c["name"]), "fields": [str(f) for f in c.get("fields") or []]} for c in found or []]
+        return [
+            {
+                "id": str(c["id"]), "name": str(c["name"]), "fields": [str(f) for f in c.get("fields") or []],
+                "field_info": [{"name": str(i.get("name")), "type": str(i.get("type") or "unknown"), "required": i.get("required") is True} for i in c.get("field_info") or [] if isinstance(i, dict)],
+            }
+            for c in found or []
+        ]  # fmt: skip
 
     async def find_item(self, collection_id: str, crm_id: str) -> dict[str, Any] | None:
         """The item whose CRM ID field is this, as {id, draft, slug, title, fields}, or None."""

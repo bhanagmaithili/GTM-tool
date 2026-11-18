@@ -52,8 +52,12 @@ export async function run(request, framer) {
       collections.map(async (c) => {
         const { fields } = await fieldsOf(c)
         const names = fields.map((f) => f.name)
-        if (c.slugFieldName && !names.includes(c.slugFieldName)) names.push(c.slugFieldName) // the slug is part of the item, not a normal field
-        return { id: String(c.id), name: c.name, fields: names }
+        const info = fields.map((f) => ({ name: f.name, type: String(f.type ?? "unknown"), required: f.required === true })) // what each field is, and whether Framer insists on a value (read only)
+        if (c.slugFieldName && !names.includes(c.slugFieldName)) {
+          names.push(c.slugFieldName) // the slug is part of the item, not a normal field
+          info.push({ name: c.slugFieldName, type: "slug", required: true })
+        }
+        return { id: String(c.id), name: c.name, fields: names, field_info: info }
       }),
     )
   }

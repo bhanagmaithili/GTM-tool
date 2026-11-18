@@ -133,6 +133,20 @@ async def test_test_connection_says_what_is_missing_in_plain_words(api, db_sessi
     assert [c[0]["op"] for c in runner.calls] == ["collections"]  # it only read
 
 
+async def test_test_connection_names_the_required_fields_the_crm_does_not_fill_with_their_types(api, db_session, sealed, monkeypatch):
+    h = await _admin(db_session)
+    await api.put(f"{BASE}/framer/values", json={"values": {"project_url": PROJECT, "api_key": KEY}}, headers=h)
+    info = [{"name": n, "type": "string", "required": True} for n in REQUIRED_FIELDS] + [{"name": "Hero image", "type": "image", "required": True}, {"name": "Author page", "type": "collectionReference", "required": True}, {"name": "Tagline", "type": "string", "required": False}, {"name": "Slug", "type": "slug", "required": True}]
+    runner = FakeRunner([{"id": "c1", "name": "Pillar pages", "fields": [i["name"] for i in info], "field_info": info}])
+    monkeypatch.setitem(registry.SPECS, "framer", replace(registry.SPECS["framer"], make_client=lambda values: Framer(values["api_key"], values["project_url"], runner)))
+    message = (await api.post(f"{BASE}/framer/test", headers=h)).json()["message"]
+    assert "Framer requires these too, which the CRM does not fill: Hero image (image), Author page (collectionReference)." in message
+    assert "Tagline" not in message and "Slug (" not in message  # optional fields and the slug (always set) are not warned about
+    plain = FakeRunner(None)  # a helper that sends no types (an older image): nothing extra is said
+    monkeypatch.setitem(registry.SPECS, "framer", replace(registry.SPECS["framer"], make_client=lambda values: Framer(values["api_key"], values["project_url"], plain)))
+    assert "requires these too" not in (await api.post(f"{BASE}/framer/test", headers=h)).json()["message"]
+
+
 async def test_a_run_reads_no_number_even_when_switched_on(api, db_session, sealed):
     h = await _admin(db_session)
     await api.put(f"{BASE}/framer/values", json={"values": {"project_url": PROJECT, "api_key": KEY}}, headers=h)
