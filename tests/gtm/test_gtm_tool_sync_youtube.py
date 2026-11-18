@@ -113,6 +113,7 @@ async def test_a_bad_refresh_token_and_an_unknown_channel_are_named():
     with pytest.raises(ToolError, match="did not accept the saved client id") as caught:
         await _client(bad_token).channel()
     assert caught.value.access and "REFRESH-1" not in str(caught.value)
+    assert "SAME OAuth client" in str(caught.value) and "Use your own OAuth credentials" in str(caught.value)  # the Google hint: the token must come from the saved client
 
     def no_channel(request: httpx.Request) -> httpx.Response:
         return (
@@ -123,3 +124,18 @@ async def test_a_bad_refresh_token_and_an_unknown_channel_are_named():
 
     with pytest.raises(ToolError, match="no channel with that id"):
         await _client(no_channel).channel()
+
+
+async def test_the_hint_is_only_for_google_and_never_shows_a_secret():
+    from gtm.integrations import oauth_refresh
+
+    def bad(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, json={"error": "invalid_client"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(bad)) as http:
+        with pytest.raises(ToolError) as other:
+            await oauth_refresh.access_token("https://www.linkedin.com/oauth/v2/accessToken", client_id="id", client_secret="SECRET-1", refresh_token="REFRESH-1", http=http, tool="LinkedIn")
+        with pytest.raises(ToolError) as google:
+            await oauth_refresh.access_token("https://oauth2.googleapis.com/token", client_id="id", client_secret="SECRET-1", refresh_token="REFRESH-1", http=http, tool="Google (Ads)")
+    assert "OAuth Playground" not in str(other.value) and "OAuth Playground" in str(google.value)
+    assert not any(secret in str(e.value) for e in (other, google) for secret in ("SECRET-1", "REFRESH-1"))

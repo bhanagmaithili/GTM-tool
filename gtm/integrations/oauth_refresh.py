@@ -6,6 +6,10 @@ import httpx
 
 from gtm.integrations.brevo import ToolError
 
+GOOGLE_HINT = (
+    " The refresh token must be issued to the SAME OAuth client as the saved client id and secret: in Google's OAuth Playground tick 'Use your own OAuth credentials' "
+    "and paste that client id and secret first, then authorize and copy the new refresh token."
+)
 _TIMEOUT = 30
 
 
@@ -36,8 +40,9 @@ async def access_token(
     except httpx.HTTPError as error:
         raise ToolError(f"{tool} could not be reached.") from error
     if response.status_code in (400, 401, 403):
+        hint = GOOGLE_HINT if "googleapis.com" in token_url else ""
         raise ToolError(
-            f"{tool} did not accept the saved client id, secret and refresh token. Create a fresh refresh token and save it again.",
+            f"{tool} did not accept the saved client id, secret and refresh token. Create a fresh refresh token and save it again.{hint}",
             access=True,
         )
     if response.status_code != 200 or not response.json().get("access_token"):
