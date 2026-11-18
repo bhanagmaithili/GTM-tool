@@ -1,0 +1,45 @@
+{
+  "id": "admin-cta-link-names",
+  "title": "CTA link names",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "Admins can map a call-to-action button name (like demo_request) to a real https page, in Marketing, Publish slots on each Framer row. It starts empty, so a call to action stays plain words until a link is set.",
+  "learned": [
+    "Where the Link for CTA button names box is",
+    "That it takes one JSON object of button name to https address",
+    "That a wrong entry is explained and cannot be saved"
+  ],
+  "routes": [
+    "/marketing/publish-slots",
+    "/settings/integrations"
+  ],
+  "spec_sections": [
+    "B15-1"
+  ],
+  "release": "v5.99-ctalinks",
+  "version": "v5.99-ctalinks",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/publish-slots",
+      "text": "Open Marketing, Publish slots and find a Framer row (pages, comparison pages or blog articles). Under it you will see Link for CTA button names. It starts empty, so a call to action stays plain words on the page.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/publish-slots",
+      "text": "Type one JSON object: each key is a button name the agent uses, each value a full https:// address. If something is wrong (not valid JSON, an address that is not https, an empty name) the box says so in plain words under it, and Save stays off until it is fixed. When a link is set and the call to action's sentence is already in the page, that sentence becomes the link instead of being repeated.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/settings/integrations",
+      "text": "The same box is on Settings, Integrations, Framer publishing, so you can set it next to the three publish switches. It is not a secret, and nothing is sent or published by saving it.",
+      "action": "next"
+    }
+  ]
+}
