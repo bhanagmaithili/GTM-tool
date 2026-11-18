@@ -7,6 +7,7 @@ import { decideInboundLead, overturnNotAFit, useGetLeadInbox } from "@/shared/ap
 import type { GetLeadInboxParams, GetLeadInboxStatus, InboundLead } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { useNow } from "@/shared/lib/useNow";
+import { useAuth } from "@/shared/session/auth";
 import { useMarketingLinks } from "@/features/marketing/useMarketingLinks";
 import { Button, EmptyState, ErrorState, IconMark, Input, Page, PageHeader, SearchInput, Segmented, Select, Skeleton, Tabs, TabsList, TabsTrigger, toast, Toolbar } from "@/shared/ui";
 import { AcceptLeadDialog } from "./AcceptLeadDialog";
@@ -60,11 +61,10 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
   const unclear = useGetLeadInbox({ side: "unclear", status: "pending", limit: 1 } as GetLeadInboxParams, { query: { staleTime: 60_000, enabled: !partner } }).data?.counts?.pending ?? 0;
   const inbox = useGetLeadInbox({ side, status, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, importance: importance || undefined, sort: sort === "importance" ? "importance" : undefined, limit: 100 } as GetLeadInboxParams, { query: { placeholderData: keepPreviousData } });
   const links = useMarketingLinks();
+  const { isImpersonating, impersonatedUser } = useAuth();
   const access = useInboxAccess(inbox.data);
-  // Working the inbox (side, accept, reject, import) is for whoever the server names an approver, in the Marketing workspace too: those writes run as Sales on the server (acts_in_sales), nothing refuses them there.
-  // Sender setup and adding to a marketing account stay out of the Marketing copy.
-  const { admin, addsMarketingLeads } = links.readOnly ? { admin: false, addsMarketingLeads: false } : access;
-  const triage = access.triage;
+  // The same in the Sales, Marketing and Partnerships tabs: whoever the server names an approver works the inbox, and the writes run as Sales on the server (acts_in_sales), so nothing refuses them from the Marketing header.
+  const { admin, addsMarketingLeads, triage } = access;
   // Adding one lead by hand is open to whoever the server lets work the inbox, in Marketing too (it runs as Sales); deciding on leads and importing stay Sales-only.
   const canAdd = !partner && access.triage;
   const refresh = useRefreshInbox();
@@ -166,6 +166,11 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
           </>
         }
       />
+      {isImpersonating ? (
+        <p role="status" className="px-4 py-2 text-sm text-fg-muted md:px-6">
+          Viewing as {impersonatedUser?.name ?? "someone"}: decisions are off while you view as someone. Stop viewing as them to accept, reject or choose a side.
+        </p>
+      ) : null}
       <Tabs value={status} onValueChange={(value) => set("status", value === "pending" ? null : value)}>
         <TabsList className="overflow-x-auto px-4 whitespace-nowrap md:px-6 [&>*]:shrink-0">
           {STATUSES.map((s) => (

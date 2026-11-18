@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 DAYS = 30  # the dashboard's range
 NAMES_LISTED = 10
 KIND = "lead_pickup_overdue"  # the bell's "Lead not picked up" kind; a new kind would need the inbox and the classic type list
-PATH = "/marketing-dashboard"
+PATH = "/marketing-dashboard?view=unassigned"  # opens the Hand-off list on the leads with no SDR or owner
 
 _notifications = table(
     "notifications", column("id", UUID), column("user_id", UUID), column("type", String), column("title", Text), column("body", Text),
@@ -50,6 +50,7 @@ class Notice:
     title: str
     body: str
     url: str
+    total: int = 0
     recipients: tuple[uuid.UUID, ...] = field(default_factory=tuple)
 
 
@@ -64,11 +65,12 @@ def _title(count: int) -> str:
     return f"{count} marketing lead{' has' if count == 1 else 's have'} no SDR yet"
 
 
-def build(waiting: list[str], day: str, recipients: tuple[uuid.UUID, ...], base_url: str) -> Notice:
+def build(waiting: list[str], day: str, recipients: tuple[uuid.UUID, ...], base_url: str, total: int | None = None) -> Notice:
     names = tuple(sorted(waiting, key=str.lower))
     shown = ", ".join(names[:NAMES_LISTED]) + (f" and {len(names) - NAMES_LISTED} more" if len(names) > NAMES_LISTED else "")
-    body = f"No SDR or owner after the pickup window: {shown}. Assign them in the Marketing dashboard."
-    return Notice(day=day, count=len(names), names=names, title=_title(len(names)), body=body, url=f"{base_url.rstrip('/')}{PATH}", recipients=recipients)
+    everyone = max(total or 0, len(names))
+    body = f"No SDR or owner after the pickup window: {shown}. {everyone} marketing lead{' has' if everyone == 1 else 's have'} no SDR in all; the Hand-off list on the Marketing dashboard shows them, and you assign them there."
+    return Notice(day=day, count=len(names), names=names, title=_title(len(names)), body=body, url=f"{base_url.rstrip('/')}{PATH}", total=everyone, recipients=recipients)
 
 
 async def plan(session: AsyncSession, now: datetime | None = None, cfg: Any = None) -> Result:
@@ -79,14 +81,12 @@ async def plan(session: AsyncSession, now: datetime | None = None, cfg: Any = No
         return Result("off")
     _, settings = await routing.load(session)
     default = Schedule.parse(settings.default_hours.model_dump())
-    waiting = [
-        lead.name for lead in await cohort.leads(session, DAYS)
-        if not lead.assigned and not lead.first_touch_at and add_working_hours(lead.added_at, settings.pickup_hours, default) <= now
-    ]  # fmt: skip
+    unassigned = [lead for lead in await cohort.leads(session, DAYS) if not lead.assigned and not lead.first_touch_at]  # the Hand-off list's "No SDR/owner" view
+    waiting = [lead.name for lead in unassigned if add_working_hours(lead.added_at, settings.pickup_hours, default) <= now]
     if not waiting:
         return Result("none")
     recipients = tuple(dict.fromkeys(await routing.approvers_to_tell(session)))
-    notice = build(waiting, now.date().isoformat(), recipients, get_settings().frontend_url)
+    notice = build(waiting, now.date().isoformat(), recipients, get_settings().frontend_url, len(unassigned))
     return Result("sent" if recipients else "no_approvers", notice)
 
 
@@ -107,7 +107,7 @@ async def notify(session: AsyncSession, now: datetime | None = None, cfg: Any = 
                     async with session.begin_nested():
                         await session.execute(n.insert().values(
                             id=uuid.uuid4(), user_id=user_id, type=KIND, title=notice.title, body=notice.body, dedup_key=key, created_at=stamp, updated_at=stamp,
-                            action_payload={"url": PATH, "count": notice.count},
+                            action_payload={"url": PATH, "count": notice.count, "total": notice.total},
                         ))  # fmt: skip
                     result.created += 1
                 except IntegrityError:  # a parallel run made it first

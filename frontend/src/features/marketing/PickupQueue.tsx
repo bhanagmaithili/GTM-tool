@@ -1,7 +1,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { UserCheck, UserRoundPlus } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { useListMarketingAccounts } from "@/shared/api/generated/marketing/marketing";
 import type { MarketingAccount, PickupCounts, TeamMember } from "@/shared/api/generated/model";
@@ -13,7 +13,7 @@ import { DealStage } from "./DealStage";
 import { duration } from "./format";
 import { useRefreshMarketing } from "./useRefreshMarketing";
 
-type View = "pickup" | "demo";
+type View = "pickup" | "unassigned" | "demo";
 const PAGE = 20;
 
 function PickupState({ lead, windowHours, now }: { lead: MarketingAccount; windowHours: number; now: number }) {
@@ -72,9 +72,11 @@ interface Props {
 /** Proof of hand-off: leads nobody has touched yet, oldest first, and leads still waiting for a demo. */
 export function PickupQueue({ days, pickup, windowHours, team }: Props) {
   const refresh = useRefreshMarketing();
-  const [view, setView] = useState<View>("pickup");
+  // The daily "no SDR yet" notice links here with ?view=unassigned, so the list it counts is the one on screen.
+  const [params] = useSearchParams();
+  const [view, setView] = useState<View>(params.get("view") === "unassigned" ? "unassigned" : "pickup");
   const [shown, setShown] = useState(PAGE);
-  const leads = useListMarketingAccounts({ days, missing: view === "pickup" ? "touched" : "demo_scheduled" }, { query: { placeholderData: keepPreviousData } });
+  const leads = useListMarketingAccounts(view === "unassigned" ? { days, pickup: "unassigned" } : { days, missing: view === "pickup" ? "touched" : "demo_scheduled" }, { query: { placeholderData: keepPreviousData } });
   const rows = leads.data ?? [];
   const waiting = pickup.unassigned + pickup.waiting + pickup.overdue;
   const now = Date.now();
@@ -93,6 +95,7 @@ export function PickupQueue({ days, pickup, windowHours, team }: Props) {
             label="Which leads"
             options={[
               { value: "pickup", label: `Needs a first touch · ${formatNumber(waiting)}` },
+              { value: "unassigned", label: `No SDR/owner · ${formatNumber(pickup.unassigned)}` },
               { value: "demo", label: "No demo yet" },
             ]}
             value={view}
@@ -103,7 +106,7 @@ export function PickupQueue({ days, pickup, windowHours, team }: Props) {
           />
         }
       />
-      {view === "pickup" ? (
+      {view !== "demo" ? (
         <p className="border-b border-line-subtle px-4 py-2 text-xs text-fg-muted">
           {formatNumber(pickup.unassigned)} unassigned · {formatNumber(pickup.waiting)} inside the {windowHours}-hour window ·{" "}
           <span className={pickup.overdue ? "font-medium text-danger" : ""}>{formatNumber(pickup.overdue)} past it</span>
@@ -132,15 +135,15 @@ export function PickupQueue({ days, pickup, windowHours, team }: Props) {
                 </p>
               </div>
               <DealStage deal={lead.deal} won={lead.won} />
-              {view === "pickup" ? <PickupState lead={lead} windowHours={windowHours} now={now} /> : <DemoState lead={lead} />}
+              {view !== "demo" ? <PickupState lead={lead} windowHours={windowHours} now={now} /> : <DemoState lead={lead} />}
               {team && lead.pickup === "unassigned" ? <AssignSdr lead={lead} team={team} onDone={refresh} /> : null}
             </li>
           ))}
         </ul>
       ) : (
         <EmptyState
-          title={view === "pickup" ? "Every lead has been touched" : "Every lead has reached a demo"}
-          description={view === "pickup" ? "Nothing is waiting on sales in this range." : "Or none has been added in this range yet."}
+          title={view === "pickup" ? "Every lead has been touched" : view === "unassigned" ? "Every lead has an SDR or an owner" : "Every lead has reached a demo"}
+          description={view === "pickup" ? "Nothing is waiting on sales in this range." : view === "unassigned" ? "Nobody is waiting for a hand-off in this range." : "Or none has been added in this range yet."}
         />
       )}
       {rows.length > shown ? (

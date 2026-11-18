@@ -43,7 +43,7 @@ def test_the_title_counts_in_plain_words():
 def test_the_body_names_the_leads_and_caps_the_list():
     n = notice.build([f"Lead {i:02d}" for i in range(12)], "2026-11-16", (), "https://crm.example/")
     assert n.count == 12 and "Lead 00" in n.body and "Lead 09" in n.body and "Lead 10" not in n.body and "and 2 more" in n.body
-    assert n.url == "https://crm.example/marketing-dashboard"
+    assert n.url == "https://crm.example/marketing-dashboard?view=unassigned"  # opens the Hand-off list on the leads with no SDR
 
 
 async def test_it_does_nothing_while_the_switch_is_off(db_session):
@@ -73,6 +73,18 @@ async def test_only_leads_past_the_window_with_nobody_on_them_are_counted(db_ses
     assert result.status == "sent" and result.notice is not None
     assert result.notice.names == ("Amy Loose", "Zed Loose") and result.notice.title == "2 marketing leads have no SDR yet"
     assert result.notice.recipients == (annie,)
+
+
+async def test_the_notice_says_how_many_have_no_sdr_in_all_so_it_matches_the_list_it_links_to(db_session):
+    await _approver(db_session)
+    now = MONDAY_NOON_UTC
+    await make_account(db_session, name="Old Loose", lead_origin="marketing", marketing_added_at=now - timedelta(days=3))
+    await make_account(db_session, name="Fresh Loose", lead_origin="marketing", marketing_added_at=now - timedelta(hours=1))  # inside the window: not counted in the title, but on the list
+
+    notice_ = (await notice.plan(db_session, now, ON)).notice
+
+    assert notice_ is not None and notice_.count == 1 and notice_.total == 2
+    assert "2 marketing leads have no SDR in all" in notice_.body and "Hand-off list" in notice_.body
 
 
 async def test_the_window_runs_on_working_hours_only(db_session):
