@@ -1,4 +1,4 @@
-"""Writing guidelines for the agents (item 5): a HOUSE STYLE for all of Marketing and a per-channel WRITING GUIDELINE, plain text each, kept in the Marketing settings blob (``marketing.writing_guidelines``, no migration).
+"""Writing guidelines for the agents (item 5): a HOUSE STYLE for all of Marketing and a per-channel WRITING GUIDELINE, plain text each, kept in the Marketing settings blob (the database record behind Settings; no screen) (``marketing.writing_guidelines``, no migration).
 
 Blob: {"on": bool, "house_editors": [user id, ...], "house_style": {text, by, at}, "channels": {<plan channel id>: {text, by, at}}}. ``by`` is a user id and ``at`` a UTC ISO time, both stamped here from the actor, never from the request.
 Who edits: the house style by the people on ``house_editors`` (a list an admin keeps; no names are in code) and by admins; a channel's guideline by its owner, a Marketing head or an admin (``service.can_manage``).

@@ -11,7 +11,7 @@ export function WritingGuidelinesCard({ channelId }: { channelId: string }) {
     <GuidelineBox
       key={`${channelId}:${data.edited_at ?? ""}:${data.can_edit}`}
       title="Writing guidelines for this channel"
-      help="How the agents should write for this channel. They are sent along with the house style once an admin switches this on. Approved facts, client permissions and competitor claims stay hard limits and win over any style."
+      help="How the agents should write for this channel. They are sent along with the house style (Marketing > Sequences) once an admin switches the sending on there. Approved facts, client permissions and competitor claims stay hard limits and win over any style."
       guideline={data}
       save={(text) => save.mutateAsync(text)}
       saving={save.isPending}

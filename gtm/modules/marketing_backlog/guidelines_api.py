@@ -1,4 +1,4 @@
-"""Writing guidelines: the house style (Marketing settings) and a guideline per channel (Channel settings). Plain text; each shows who last edited it and when. Nothing is sent from here."""
+"""Writing guidelines: the house style (the box on Marketing > Sequences) and a guideline per channel (Channel settings on Marketing > Plan > Backlog). Plain text; each shows who last edited it and when. Nothing is sent from here."""
 from __future__ import annotations
 
 import uuid

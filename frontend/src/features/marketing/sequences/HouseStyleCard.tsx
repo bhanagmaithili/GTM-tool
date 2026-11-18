@@ -4,7 +4,7 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { useMe } from "@/shared/session/me";
 import { MultiSelect, Switch, toast } from "@/shared/ui";
 
-/** Marketing settings: the house style every agent is told to write in, and, for admins, the switch that sends it and the people who edit it. Words only: nothing is sent while the switch is off, and facts and claims stay hard limits. */
+/** The house style box on Marketing > Sequences (the page's settings): the house style every agent is told to write in, and, for admins, the switch that sends it and the people who edit it. Words only: nothing is sent while the switch is off, and facts and claims stay hard limits. */
 export function HouseStyleCard() {
   const { data: me } = useMe();
   const isAdmin = Boolean(me?.is_admin);
@@ -28,7 +28,7 @@ export function HouseStyleCard() {
       <GuidelineBox
         key={`${house.data.edited_at ?? ""}:${house.data.can_edit}`}
         title="House style"
-        help="How all of Marketing writes: tone, words to use and avoid. The agents are told this for every draft and idea request once the switch below is on. Approved facts, client permissions and competitor claims stay hard limits and win over any style."
+        help="How all of Marketing writes: tone, words to use and avoid. The agents are told this for every draft and idea request once the switch below is on. Each channel has its own guidelines too, in Channel settings on Marketing > Plan > Backlog. Approved facts, client permissions and competitor claims stay hard limits and win over any style."
         guideline={house.data}
         save={(text) => save.mutateAsync(text)}
         saving={save.isPending}
