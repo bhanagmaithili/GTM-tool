@@ -1,0 +1,39 @@
+{
+  "id": "admin-linkedin-lead-forms",
+  "title": "LinkedIn lead forms",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "Admins can connect LinkedIn lead forms on a new card in Settings, Integrations. It is off, and nothing is read until an admin turns it on and LinkedIn approves access.",
+  "learned": [
+    "Where the LinkedIn (lead forms) card is",
+    "That it is off and only reads",
+    "That Pull LinkedIn lead form leads in Lead automation must also be on"
+  ],
+  "routes": [
+    "/settings/integrations",
+    "/settings/routing"
+  ],
+  "spec_sections": [
+    "B15-3"
+  ],
+  "release": "v5.99-lilead",
+  "version": "v5.99-lilead",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "Open Settings, Integrations and find the LinkedIn (lead forms) card. Type the app client id, the client secret, the refresh token and the ad account id, then press Test connection. Only admins with marketing admin access see this card, and it is off until you turn it on.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings/routing",
+      "text": "In Lead routing, Lead automation, turn on Pull LinkedIn lead form leads as well, or a run adds nothing. Once both are on, it reads the lead forms once a day (read only) and adds each response as a lead once, even if the same response was uploaded from the CSV. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
