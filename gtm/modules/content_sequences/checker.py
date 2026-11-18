@@ -1,6 +1,6 @@
 """What the pipeline's Checker said about a draft, kept on the piece so Review and send can show it. Display only: it never blocks an approval, a person decides.
 
-Studio's answer carries ``check`` as {verdict, issues[...]} (the inner names are the Checker agent's own); this reads it tolerantly. A verdict that is not pass, flag or fail is not guessed: it
+Studio's answer carries ``check`` as {verdict, issues[...]} or, as the Checker agent really sends it, {verdict, blocking_count, summary_for_approver, checks[{id, result, flags[{issue, fix, evidence, location}]}]} (the inner names are the Checker agent's own); this reads both tolerantly. A verdict that is not pass, flag or fail is not guessed: it
 is kept as sent in ``check_raw`` and the verdict stays empty. An answer with no check changes nothing; a later answer replaces the earlier one.
 """
 from __future__ import annotations
@@ -30,15 +30,36 @@ def _issue(item: Any) -> dict[str, str] | None:
     rule = _text(item.get("rule") or item.get("code") or item.get("issue") or item.get("type") or item.get("message"), 300)
     excerpt = _text(item.get("excerpt") or item.get("quote") or item.get("text") or item.get("evidence"), 600)
     severity = _text(item.get("severity") or item.get("level"), 40)
-    return {"rule": rule, "excerpt": excerpt, "severity": severity} if (rule or excerpt) else None
+    if not (rule or excerpt):
+        return None
+    out = {"rule": rule, "excerpt": excerpt, "severity": severity}
+    for key in ("fix", "location"):
+        if _text(item.get(key), 600):
+            out[key] = _text(item.get(key), 600)
+    return out
+
+
+def _from_checks(checks: Any) -> list[dict[str, str]]:
+    """The issues the Checker keeps under checks[].flags: severity is the check's own result (warn or fail); a check that passed has none to show."""
+    found: list[dict[str, str]] = []
+    for check in checks if isinstance(checks, list) else []:
+        if not isinstance(check, dict) or not isinstance(check.get("flags"), list):
+            continue
+        result = _text(check.get("result"), 40).lower()
+        for flag in check["flags"]:
+            issue = _issue(flag)
+            if issue:
+                found.append({**issue, "severity": issue["severity"] or result})
+    return found
 
 
 def _raw(part: Any) -> dict[str, Any]:
-    """The answer as sent, small: the part itself when it fits, else its text cut short."""
+    """The answer as sent, small: the part itself when it fits, else its text cut short. The approver summary and the blocking count are kept either way."""
     text = _text(part, 10**6)
+    keep = {k: part[k] for k in ("summary_for_approver", "blocking_count") if isinstance(part, dict) and part.get(k) not in (None, "")}
     if len(text) <= RAW_LIMIT and isinstance(part, dict):
         return part
-    return {"text": text[:RAW_LIMIT]}
+    return {**keep, "text": text[:RAW_LIMIT]}
 
 
 def parse(found: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -59,6 +80,7 @@ def parse(found: dict[str, Any] | None) -> dict[str, Any] | None:
         verdict = said if said in VERDICTS else None
         raw_issues = part.get("issues") if isinstance(part.get("issues"), list) else part.get("flags") if isinstance(part.get("flags"), list) else []
         issues = [i for i in (_issue(x) for x in raw_issues[:MAX_ISSUES]) if i]
+        issues = (issues + _from_checks(part.get("checks")))[:MAX_ISSUES]
     return {"verdict": verdict, "issues": issues, "raw": _raw(part)}
 
 

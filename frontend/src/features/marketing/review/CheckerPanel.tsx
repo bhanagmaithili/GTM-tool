@@ -5,7 +5,8 @@ import { Tag, type TagColor } from "@/shared/ui";
 /** The fields the Checker verdict adds to a piece (gtm/modules/content/schemas.py); not in the generated type until it is regenerated. */
 export interface CheckerExtras {
   check_verdict?: "pass" | "flag" | "fail" | null;
-  check_issues?: { rule: string; excerpt: string; severity: string }[];
+  check_issues?: { rule: string; excerpt: string; severity: string; fix?: string; location?: string }[];
+  check_summary?: string | null;
   check_at?: string | null;
 }
 
@@ -17,7 +18,7 @@ export const CHECK_VERDICT: Record<string, { label: string; color: TagColor; tex
 
 /** What the pipeline's Checker said about the draft. It shows what was found and blocks nothing: approving stays a person's call. A fail is in red, placed above the Approve button. */
 export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
-  const { check_verdict: verdict, check_issues: issues = [], check_at: at } = piece as ContentPieceDetail & CheckerExtras;
+  const { check_verdict: verdict, check_issues: issues = [], check_summary: summary, check_at: at } = piece as ContentPieceDetail & CheckerExtras;
   if (!verdict && issues.length === 0) return null;
   const state = verdict ? CHECK_VERDICT[verdict] : null;
   const failed = verdict === "fail";
@@ -27,6 +28,7 @@ export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
         Checker {state ? <Tag color={state.color}>{state.label}</Tag> : <Tag color="gray">No verdict</Tag>}
         {at ? <span className="text-xs font-normal text-fg-muted">{formatDateTime(at)}</span> : null}
       </h3>
+      {summary ? <p className="text-sm">{summary}</p> : null}
       <p role={failed ? "alert" : undefined} className={`text-sm ${failed ? "text-danger" : "text-fg-muted"}`}>
         {state?.text ?? "The Checker answered without a pass, flag or fail."}
       </p>
@@ -36,6 +38,8 @@ export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
             <li key={index} className="text-sm">
               <span className="font-medium">{issue.rule || "Issue"}</span>
               {issue.severity ? <span className="text-fg-muted"> · {issue.severity}</span> : null}
+              {issue.location ? <span className="text-fg-muted"> · {issue.location}</span> : null}
+              {issue.fix ? <p className="mt-0.5 text-fg-muted">Fix: {issue.fix}</p> : null}
               {issue.excerpt ? <p className="mt-0.5 whitespace-pre-wrap text-fg-muted">&ldquo;{issue.excerpt}&rdquo;</p> : null}
             </li>
           ))}

@@ -74,7 +74,7 @@ async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> lis
             owner=_ref(people.get(p.owner_id)), approver=_ref(people.get(p.approver_id)), approved_at=p.approved_at, posted_url=p.posted_url, posted_at=p.posted_at, asset_id=p.asset_id,
             account=accounts.get(p.account_id), facts=[fact_rows[uuid.UUID(str(i))] for i in p.fact_ids or [] if uuid.UUID(str(i)) in fact_rows], claims=[claim_rows[uuid.UUID(str(i))] for i in p.claim_ids or [] if uuid.UUID(str(i)) in claim_rows], competitor=names.get(p.id), chain=steps.get(p.id, []), stage=p.stage, byline=_ref(people.get(p.byline_id)),
             created_at=p.created_at, updated_at=p.updated_at, can_edit=edit, can_submit=submit, can_review=review, can_post=may_post(actor, p),
-            publish_state=p.publish_state if p.kind in publish.KINDS else None, check_verdict=p.check_verdict, check_issues=[CheckIssue(**i) for i in p.check_issues or []], check_at=p.check_at))  # fmt: skip
+            publish_state=p.publish_state if p.kind in publish.KINDS else None, check_verdict=p.check_verdict, check_issues=[CheckIssue(**i) for i in p.check_issues or []], check_at=p.check_at, check_summary=((p.check_raw or {}).get("summary_for_approver") or None)))  # fmt: skip
     return out
 
 

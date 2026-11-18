@@ -14,6 +14,7 @@ import type { ChainState } from './chainState';
 import type { ContentPieceDetailChannel } from './contentPieceDetailChannel';
 import type { ContentPieceDetailCheckAt } from './contentPieceDetailCheckAt';
 import type { CheckIssue } from './checkIssue';
+import type { ContentPieceDetailCheckSummary } from './contentPieceDetailCheckSummary';
 import type { ContentPieceDetailCheckVerdict } from './contentPieceDetailCheckVerdict';
 import type { LinkedClaim } from './linkedClaim';
 import type { ContentPieceDetailCompetitor } from './contentPieceDetailCompetitor';
@@ -58,6 +59,8 @@ export interface ContentPieceDetail {
   check_at?: ContentPieceDetailCheckAt;
   /** What the Checker found, when it said anything. */
   check_issues?: CheckIssue[];
+  /** The Checker's one-paragraph note for the approver, when it sent one. */
+  check_summary?: ContentPieceDetailCheckSummary;
   /** What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call. */
   check_verdict?: ContentPieceDetailCheckVerdict;
   /** The competitor claims it uses, with what each is today. */

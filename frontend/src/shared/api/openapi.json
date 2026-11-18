@@ -16484,6 +16484,18 @@
             "title": "Excerpt",
             "type": "string"
           },
+          "fix": {
+            "default": "",
+            "description": "How the Checker says to fix it; empty when it gave none.",
+            "title": "Fix",
+            "type": "string"
+          },
+          "location": {
+            "default": "",
+            "description": "Where in the draft it pointed; empty when it gave none.",
+            "title": "Location",
+            "type": "string"
+          },
           "rule": {
             "description": "What the Checker flagged, in its words.",
             "title": "Rule",
@@ -21372,6 +21384,18 @@
             "title": "Check Issues",
             "type": "array"
           },
+          "check_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Checker's one-paragraph note for the approver, when it sent one.",
+            "title": "Check Summary"
+          },
           "check_verdict": {
             "anyOf": [
               {
@@ -22080,6 +22104,18 @@
             },
             "title": "Check Issues",
             "type": "array"
+          },
+          "check_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Checker's one-paragraph note for the approver, when it sent one.",
+            "title": "Check Summary"
           },
           "check_verdict": {
             "anyOf": [
