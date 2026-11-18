@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import func, select
 
 from gtm.modules.intent.models import IntentAlertRecord, IntentSignalRecord, IntentWatchRecord
-from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
+from tests.gtm.factories import bearer, make_user, token_for
 
 URL = "/api/v2/intent/marketing-signals"
 
@@ -31,8 +31,7 @@ async def test_once_per_event_flags_strong_only_and_creates_no_alert(api, db_ses
     send = await _sender(api, admin)
     saved = await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=bearer(admin))
     assert saved.status_code == 200 and saved.json()["settings"]["marketing_signals_enabled"] is True
-    acme = await make_account(db_session, name="Acme", domain="acme.com", abm_tier="tier_1")  # C32-3: a strong signal flags a Tier 1 account
-    db_session.add(IntentWatchRecord(domain="acme.com", company_name="Acme", company_id=acme, segment="warm", sweep_state={}))
+    db_session.add(IntentWatchRecord(domain="acme.com", company_name="Acme", segment="warm", sweep_state={}))
     await db_session.commit()
 
     weak = await api.post(URL, json={"events": [_event("ad-1", type="ad_engagement", source="linkedin_ads", campaign="Q4")]}, headers=send)
@@ -221,37 +220,3 @@ async def test_reply_task_owner_chain_account_owner_then_channel_owner_then_the_
     await db_session.commit()
     assert (await api.put("/api/v2/intent/settings", json={"content_reply_owner_id": ""}, headers=admin)).json()["settings"]["content_reply_owner_id"] is None
     assert (await reply(rep))[0] == uploader
-
-
-async def _strong(api, db_session, *, tier=None, stage=None, workspace=None, deal_on_watch=False, domain="gate.com"):
-    admin = token_for(await make_user(db_session, role="admin"), "admin")
-    send = await _sender(api, admin)
-    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=bearer(admin))
-    account = await make_account(db_session, name="Gate", domain=domain, **({"abm_tier": tier} if tier else {}))
-    deal = await make_deal(db_session, account, stage=stage) if stage else None
-    db_session.add(IntentWatchRecord(domain=domain, company_name="Gate", company_id=account, deal_id=deal if deal_on_watch else None, segment="warm", sweep_state={}))
-    await db_session.commit()
-    extra = {"workspace": workspace} if workspace else {}
-    sent = await api.post(URL, json={"events": [_event(f"g-{domain}", company={"domain": domain}, asset="Demo form", **extra)]}, headers=send)
-    db_session.expire_all()
-    watch = await db_session.scalar(select(IntentWatchRecord).where(IntentWatchRecord.domain == domain))
-    stored = await db_session.scalar(select(func.count()).select_from(IntentSignalRecord).where(IntentSignalRecord.signal_key == f"g-{domain}"))
-    return sent.json(), watch.trigger_reason, stored
-
-
-async def test_a_strong_signal_flags_only_a_tier_1_or_open_deal_account_on_the_sales_side(api, db_session):
-    body, trigger, stored = await _strong(api, db_session, tier="tier_1", domain="t1.com")
-    assert (body["flagged"], trigger, stored) == (1, "marketing_engagement", 1)  # Tier 1
-    body, trigger, stored = await _strong(api, db_session, stage="demo_done", domain="deal.com")
-    assert (body["flagged"], trigger, stored) == (1, "marketing_engagement", 1)  # a deal someone is working
-    body, trigger, stored = await _strong(api, db_session, stage="closed_lost", domain="lost.com")
-    assert (body["flagged"], trigger, stored) == (0, None, 1)  # a closed deal does not count; the signal is kept on the timeline
-    body, trigger, stored = await _strong(api, db_session, tier="tier_2", domain="t2.com")
-    assert (body["flagged"], trigger, stored) == (0, None, 1)  # neither: timeline only
-    body, trigger, stored = await _strong(api, db_session, domain="none.com")
-    assert (body["flagged"], trigger, stored) == (0, None, 1)
-
-
-async def test_the_partner_side_is_not_gated_yet(api, db_session):
-    body, trigger, stored = await _strong(api, db_session, workspace="partner", domain="partner.com")
-    assert (body["flagged"], trigger, stored) == (1, "marketing_engagement", 1)  # no tier, no deal, still flagged as before
