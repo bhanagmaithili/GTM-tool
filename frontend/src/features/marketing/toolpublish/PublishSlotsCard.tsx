@@ -5,6 +5,7 @@ import { getListContentPublishSlotsQueryKey, useChangeContentPublishSlot, useLis
 import type { PublishSlotView } from "@/shared/api/generated/model";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, EmptyState, ErrorState, Field, Input, Skeleton, Switch, Tag, toast } from "@/shared/ui";
+import { NewsletterSettings } from "./NewsletterSettings";
 import { SEND_CONFIRM, SLOT_CONFIRM, SLOT_NOTE } from "./labels";
 
 const say = (error: unknown) => toast.error(error instanceof Error ? error.message : "That didn't go through");
@@ -84,6 +85,7 @@ function SlotRow({ slot, admin }: { slot: PublishSlotView; admin: boolean }) {
           </Button>
         </div>
       ) : null}
+      {slot.key === "marketing.email_publish" ? <NewsletterSettings admin={admin} /> : null}
       {asking ? (
         <Dialog
           open

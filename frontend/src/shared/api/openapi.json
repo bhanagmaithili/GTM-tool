@@ -64143,6 +64143,127 @@
         "title": "NewVersion",
         "type": "object"
       },
+      "NewsletterDelivery": {
+        "properties": {
+          "list_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Brevo list's number. Empty: the Brevo slot's list.",
+            "title": "List Id"
+          },
+          "reply_mailbox": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Mailbox"
+          },
+          "reply_to": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To"
+          },
+          "sender_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Email"
+          },
+          "sender_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Name"
+          },
+          "test_addresses": {
+            "description": "Internal addresses Send test goes to. Empty: the slot's.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Test Addresses",
+            "type": "array"
+          }
+        },
+        "title": "NewsletterDelivery",
+        "type": "object"
+      },
+      "NewsletterItem": {
+        "properties": {
+          "delivery": {
+            "$ref": "#/components/schemas/NewsletterDelivery",
+            "description": "Empty values mean the Brevo slot's value is used."
+          },
+          "interval_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Days"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rhythm": {
+            "title": "Rhythm",
+            "type": "string"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence_id",
+          "name",
+          "rhythm",
+          "interval_days",
+          "status",
+          "delivery"
+        ],
+        "title": "NewsletterItem",
+        "type": "object"
+      },
       "NextApproval": {
         "properties": {
           "amount_cents": {
@@ -119107,6 +119228,90 @@
         },
         "summary": "List Content Publish Slots",
         "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/publish-slots/newsletters": {
+      "get": {
+        "description": "Every newsletter (a content sequence of kind newsletter) with its own delivery settings, if it has any.",
+        "operationId": "list_content_newsletters",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NewsletterItem"
+                  },
+                  "title": "Response List Content Newsletters",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Content Newsletters",
+        "tags": [
+          "content",
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/publish-slots/newsletters/{sequence_id}": {
+      "put": {
+        "description": "Admins only: set a newsletter's own Brevo list and sender. An empty value clears it, so the Brevo slot's value is used.",
+        "operationId": "change_content_newsletter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterDelivery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Content Newsletter",
+        "tags": [
+          "content",
           "content",
           "content"
         ]
