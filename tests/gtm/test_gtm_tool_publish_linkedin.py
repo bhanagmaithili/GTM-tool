@@ -5,6 +5,7 @@ A fake stands in for LinkedIn everywhere; the real client is only driven against
 from __future__ import annotations
 
 import json
+import uuid
 
 import httpx
 import pytest
@@ -253,3 +254,21 @@ async def test_no_answer_after_sending_says_look_before_trying_again():
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         with pytest.raises(ToolSaysNo, match="may or may not be posted. Look on LinkedIn before trying again."):
             await li.LinkedInPosts(**KEYS, http=http).create_post(f"urn:li:organization:{PAGE}", "Hello")
+
+
+async def test_an_admin_saves_the_linkedin_addresses_and_marketing_reads_them(api, db_session):
+    from tests.gtm.test_gtm_tool_publish_brevo import _marketer
+
+    founder, _ = await _marketer(db_session)
+    _, head = await _marketer(db_session, "admin")
+    _, member = await _marketer(db_session)
+    url = "/api/v2/content-pieces/linkedin-profiles"
+    assert (await api.get(url, headers=member)).json() == {"company": None, "people": []}
+    body = {"company": "https://www.linkedin.com/company/beacon-li", "people": [{"user_id": str(founder), "url": "https://www.linkedin.com/in/someone"}]}
+    assert (await api.put(url, headers=member, json=body)).status_code == 403
+    saved = await api.put(url, headers=head, json=body)
+    assert saved.status_code == 200 and saved.json()["company"].endswith("/company/beacon-li") and saved.json()["people"][0]["url"].endswith("/in/someone")
+    assert (await api.get(url, headers=member)).json()["people"][0]["user_id"] == str(founder)
+    for bad in ({"company": "http://www.linkedin.com/company/x"}, {"company": "https://evil.example/linkedin.com"}, {"people": [{"user_id": str(uuid.uuid4()), "url": "https://www.linkedin.com/in/x"}]}):
+        assert (await api.put(url, headers=head, json=bad)).status_code == 422
+    assert (await api.put(url, headers=head, json={})).json() == {"company": None, "people": []}  # an empty save clears it

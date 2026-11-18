@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from gtm.modules.content import newsletters_api, service, tool_publish_flow as flow
+from gtm.modules.content import linkedin_profiles, newsletters_api, service, tool_publish_flow as flow
 from gtm.modules.content import tool_publish as rules
 from gtm.modules.content.schemas import ContentPieceDetail
 from gtm.modules.content.tool_publish_models import PublishSlotRecord as Slot
@@ -18,6 +18,7 @@ from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(tags=["content"])  # included by gtm.modules.content.api before its /{piece_id} routes
+router.include_router(linkedin_profiles.router)  # LinkedIn by hand: /linkedin-profiles
 router.include_router(newsletters_api.router)  # row 18: /publish-slots/newsletters (before /publish-slots/{key})
 RETRY = ToolPublishAction(name="retry", label="Try again")
 
