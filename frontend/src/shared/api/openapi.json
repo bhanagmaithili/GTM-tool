@@ -73473,7 +73473,7 @@
             "type": "array"
           },
           "unmapped": {
-            "description": "Sources with no attribution key, so no count.",
+            "description": "Sources with no attribution key that could be mapped to a lead field, so no count. A source counted from CRM records is not in this number.",
             "title": "Unmapped",
             "type": "integer"
           }
@@ -75556,6 +75556,18 @@
               }
             ],
             "title": "Capture Method"
+          },
+          "counted_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a source that is counted from CRM records rather than one lead field (and has no Counted by rule): where its number comes from. Such a source is never 'unmapped'.",
+            "title": "Counted From"
           },
           "id": {
             "format": "uuid",

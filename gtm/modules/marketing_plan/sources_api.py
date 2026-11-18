@@ -19,7 +19,8 @@ router = APIRouter(tags=["marketing control panel"])
 
 
 def _row(s: SourceRecord, leads: int | None) -> PlanSourceRow:
-    return PlanSourceRow(id=s.id, source=s.source, capture_method=s.capture_method, reaches_crm=s.reaches_crm, attribution_key=s.attribution_key, note=s.note, leads=leads)
+    return PlanSourceRow(id=s.id, source=s.source, capture_method=s.capture_method, reaches_crm=s.reaches_crm, attribution_key=s.attribution_key, note=s.note, leads=leads,
+                         counted_from=conversion.records_of(s))
 
 
 async def _page(session, motion: MotionRecord, period: str) -> PlanConversion:
@@ -27,7 +28,7 @@ async def _page(session, motion: MotionRecord, period: str) -> PlanConversion:
     rows = await conversion.source_rows(session, motion)
     found = await conversion.counts(session, rows, start, end)
     return PlanConversion(rule_fields=list(KEY_FIELDS), rule_values={k: list(v) for k, v in FIXED_VALUES.items()}, period_label=period_mod.label(period, start, end), sources=[_row(s, found[s.id]) for s in rows],
-                          funnel=await conversion.funnel(session, motion, rows, start, end), unmapped=sum(1 for s in rows if not s.attribution_key))
+                          funnel=await conversion.funnel(session, motion, rows, start, end), unmapped=sum(1 for s in rows if not s.attribution_key and conversion.records_of(s) is None))
 
 
 @router.get("/motions/{key}/conversion", response_model=PlanConversion)

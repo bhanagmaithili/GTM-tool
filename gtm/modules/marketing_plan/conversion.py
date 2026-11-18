@@ -6,8 +6,10 @@ funnel) says so instead of showing zero.
 """
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -104,4 +106,15 @@ async def source_rows(session: AsyncSession, motion: MotionRecord) -> list[Sourc
     return list((await session.scalars(select(SourceRecord).where(SourceRecord.motion_id == motion.id).order_by(SourceRecord.sort_order, SourceRecord.source))).all())
 
 
+def _record_sources() -> dict[str, str]:
+    """The sources that are counted from CRM records, not one lead field, and where each number comes from (attribution_rules.json "records", stripped of its "record: " lead-in)."""
+    found = json.loads((Path(__file__).parent / "attribution_rules.json").read_text(encoding="utf-8")).get("records", {})
+    return {name: str(text).removeprefix("record: ").strip() for name, text in found.items()}
 
+
+RECORD_SOURCES = _record_sources()
+
+
+def records_of(source: SourceRecord) -> str | None:
+    """Where a source's number comes from when it is a record-counted one with no lead-field rule yet; None for anything an admin can still map."""
+    return None if source.attribution_key else RECORD_SOURCES.get(source.source)

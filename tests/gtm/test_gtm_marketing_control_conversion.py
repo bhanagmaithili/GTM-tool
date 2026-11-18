@@ -94,3 +94,17 @@ async def test_only_marketing_admins_reach_the_conversion_endpoints(api, db_sess
         for method, url, body in calls:
             assert (await getattr(api, method)(url, headers=headers, **({"json": body} if body else {}))).status_code == 403, (method, url)
     assert motion.key == "be-found" and (await db_session.scalar(select(func.count()).select_from(SourceRecord))) == 1
+
+
+async def test_a_source_counted_from_crm_records_says_so_and_is_not_called_unmapped(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    await _motion(db_session)
+    for name in ("Forms", "Meetings at events", "Scanned badges"):
+        await api.post(f"{BASE}/motions/be-found/sources", json={"source": name}, headers=ceo)
+    page = (await api.get(f"{BASE}/motions/be-found/conversion", headers=ceo)).json()
+    by_name = {s["source"]: s for s in page["sources"]}
+    assert by_name["Forms"]["counted_from"] is None and "meetings tied to an event" in by_name["Meetings at events"]["counted_from"] and not by_name["Scanned badges"]["counted_from"].startswith("record:")
+    assert page["unmapped"] == 1  # only the one an admin can still map
+    assert all(s["leads"] is None for s in page["sources"])
+    mapped = await api.patch(f"{BASE}/sources/{by_name['Meetings at events']['id']}", json={"attribution_key": "channel=events:*"}, headers=ceo)
+    assert mapped.status_code == 200 and mapped.json()["counted_from"] is None  # a rule wins: it is counted as a lead field now

@@ -33,6 +33,7 @@ class PlanSourceRow(BaseModel):
     attribution_key: str | None
     note: str | None
     leads: int | None = Field(description="Leads from this source in the period; null while no attribution key is mapped.")
+    counted_from: str | None = Field(None, description="For a source that is counted from CRM records rather than one lead field (and has no Counted by rule): where its number comes from. Such a source is never 'unmapped'.")
 
 
 class PlanFunnelStage(BaseModel):
@@ -45,6 +46,6 @@ class PlanConversion(BaseModel):
     period_label: str
     sources: list[PlanSourceRow]
     funnel: list[PlanFunnelStage]
-    unmapped: int = Field(description="Sources with no attribution key, so no count.")
+    unmapped: int = Field(description="Sources with no attribution key that could be mapped to a lead field, so no count. A source counted from CRM records is not in this number.")
     rule_fields: list[str] = Field(default_factory=list, description="The lead fields a Counted by rule can use.")
     rule_values: dict[str, list[str]] = Field(default_factory=dict, description="For a field with a fixed list of values, those values.")

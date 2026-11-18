@@ -31,8 +31,8 @@ function Sources({ data, editing, onEdit }: { data: PlanConversion; editing: boo
     { head: "Where the lead comes from", cell: (s) => <span className="font-medium">{s.source}</span> },
     { head: "How it is captured today", cell: (s) => s.capture_method ?? "—" },
     { head: "Reaches the CRM", cell: (s) => <Tag color={REACH[s.reaches_crm]?.[1] ?? "gray"}>{REACH[s.reaches_crm]?.[0] ?? s.reaches_crm}</Tag> },
-    { head: "Leads this period", cell: (s) => (s.leads == null ? <span className="text-xs text-fg-muted">Not counted yet</span> : <span className="tabular-nums">{s.leads}</span>) },
-    { head: "Note", cell: (s) => <span className="text-fg-muted">{s.note ?? ""}</span> },
+    { head: "Leads this period", cell: (s) => (s.leads == null ? <span className="text-xs text-fg-muted">{s.counted_from ? "Counted from CRM records" : "Not counted yet"}</span> : <span className="tabular-nums">{s.leads}</span>) },
+    { head: "Note", cell: (s) => <span className="text-fg-muted">{s.note ?? s.counted_from ?? ""}</span> },
     ...(editing ? [{ head: "Edit plan", cell: (s: PlanSourceRow) => <span className="flex flex-wrap gap-1"><Button variant="ghost" size="sm" onClick={() => onEdit(s)}>Edit or map</Button><HistoryButton recordId={s.id} label={s.source} /></span> }] : []),
   ];
   return (
