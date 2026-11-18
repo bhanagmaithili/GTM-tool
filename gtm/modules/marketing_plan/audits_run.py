@@ -132,7 +132,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
         if not audit.agent_id:  # no Studio check exists for other platforms: they say so and stay Not checked
             for card in await session.scalars(select(CardRecord).where(CardRecord.status == "answered", CardRecord.verify_status == answer_check.WAITING)):
                 if not answer_check.is_reddit(card.answer_url):
-                    card.verify_status, card.verify_run_id, card.verify_note = answer_check.NOT_CHECKED, None, "no check exists for this platform yet"
+                    card.verify_status, card.verify_run_id, card.verify_note = answer_check.NOT_CHECKED, None, "no reader for this platform"
             summary = f"Reddit answers: {ok} verified, {bad} not verified, {other} not checked."
             run.status, run.ended_at, run.summary, run.output, run.found, run.new_found, run.fixed = "succeeded", utc_now_naive(), summary, {"findings": [], "summary": summary}, ok + bad + other, ok, bad
             await session.commit()
