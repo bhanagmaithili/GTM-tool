@@ -38,7 +38,7 @@ export function LeadFeedsTab() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-prose text-sm text-fg-muted">Each feed turns the rows of a sheet into leads in the lead inbox (Marketing side). Leads wait there for marketing to accept them; nothing is sent. Switching a feed off turns its integration key off.</p>
+        <p className="max-w-prose text-sm text-fg-muted">Each feed turns the rows of a sheet into leads in the lead inbox (Marketing side). Leads wait there for marketing to accept them; nothing is sent. Use one integration key per feed: switching a feed off turns its key off, so anything else using that key stops too.</p>
         <Button size="sm" onClick={() => setEditing("new")}>Add a feed</Button>
       </div>
       {feeds.length === 0 ? <EmptyState title="No lead feeds yet" description="Add one for a sheet that collects leads, then use Make the script." /> : feeds.map((feed) => (
