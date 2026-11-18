@@ -1,7 +1,7 @@
 """What's new: an admin adds a newsletter in one form (row 18).
 
-Revision ID: 885
-Revises: 884
+Revision ID: 886
+Revises: 885
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "885"
-down_revision = "884"
+revision = "886"
+down_revision = "885"
 branch_labels = None
 depends_on = None
 

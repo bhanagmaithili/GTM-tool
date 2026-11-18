@@ -1,7 +1,7 @@
 """What's new: a claims finding says what the page said and the wording to use (18 Nov).
 
-Revision ID: 887
-Revises: 886
+Revision ID: 884
+Revises: 883
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "887"
-down_revision = "886"
+revision = "884"
+down_revision = "883"
 branch_labels = None
 depends_on = None
 

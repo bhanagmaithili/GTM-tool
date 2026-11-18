@@ -1,7 +1,7 @@
 """What's new: Connect Reddit on the Reddit Ads card (18 Nov).
 
-Revision ID: 884
-Revises: 882
+Revision ID: 888
+Revises: 887
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "884"
-down_revision = "882"
+revision = "888"
+down_revision = "887"
 branch_labels = None
 depends_on = None
 

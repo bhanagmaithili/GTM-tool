@@ -1,7 +1,7 @@
 """What's new: a BeaconTrack card in Settings > Integrations (18 Nov).
 
-Revision ID: 885
-Revises: 880
+Revision ID: 887
+Revises: 886
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "885"
-down_revision = "880"
+revision = "887"
+down_revision = "886"
 branch_labels = None
 depends_on = None
 

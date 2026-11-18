@@ -1,3 +1,4 @@
+# ruff: noqa: F811  (the sealed fixture is imported from test_gtm_tool_sync and named as a test argument)
 """BeaconTrack (Supabase) tool connection: a service_role or secret key is refused before anything is stored or sent, Test connection lists the tables, only the two chosen tables are read,
 the answers become the AEO numbers through the A4-2 writer, a typed number wins, nothing is ever written to BeaconTrack, and a spec without optional fields behaves as before."""
 from __future__ import annotations

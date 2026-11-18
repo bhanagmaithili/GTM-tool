@@ -1,7 +1,7 @@
 """Google sync: Search Console rows per page and query (CF-3, 18 Nov).
 
-Revision ID: 888
-Revises: 880
+Revision ID: 885
+Revises: 884
 Create Date: 2026-11-18
 
 Additive: one table, the top queries of each synced week (aggregated by Google, no person). The number is a placeholder until Build renumbers it onto its train.
@@ -10,8 +10,8 @@ Additive: one table, the top queries of each synced week (aggregated by Google, 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "888"
-down_revision = "880"
+revision = "885"
+down_revision = "884"
 branch_labels = None
 depends_on = None
 
