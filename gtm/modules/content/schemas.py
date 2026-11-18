@@ -125,6 +125,8 @@ class CheckIssue(BaseModel):
     rule: str = Field(description="What the Checker flagged, in its words.")
     excerpt: str = Field(description="The text it pointed at; empty when it gave none.")
     severity: str = Field(description="How serious it called it, as sent; empty when it gave none.")
+    fix: str = Field("", description="How the Checker says to fix it; empty when it gave none.")
+    location: str = Field("", description="Where in the draft it pointed; empty when it gave none.")
 
 
 class ContentPiece(BaseModel):
@@ -160,6 +162,7 @@ class ContentPiece(BaseModel):
     check_verdict: Literal["pass", "flag", "fail"] | None = Field(None, description="What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call.")
     check_issues: list[CheckIssue] = Field(default_factory=list, description="What the Checker found, when it said anything.")
     check_at: datetime | None = Field(None, description="When the Checker's answer came in.")
+    check_summary: str | None = Field(None, description="The Checker's one-paragraph note for the approver, when it sent one.")
 
 
 class PieceFaqItem(BaseModel):

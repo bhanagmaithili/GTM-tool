@@ -8,6 +8,10 @@
 export interface CheckIssue {
   /** The text it pointed at; empty when it gave none. */
   excerpt: string;
+  /** How the Checker says to fix it; empty when it gave none. */
+  fix?: string;
+  /** Where in the draft it pointed; empty when it gave none. */
+  location?: string;
   /** What the Checker flagged, in its words. */
   rule: string;
   /** How serious it called it, as sent; empty when it gave none. */
