@@ -74097,6 +74097,31 @@
             "title": "Channel",
             "type": "string"
           },
+          "ga4_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there are no GA4 numbers, in words.",
+            "title": "Ga4 Reason"
+          },
+          "ga4_week_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Monday of the latest synced GA4 week; null when none yet.",
+            "title": "Ga4 Week Start"
+          },
           "pages": {
             "items": {
               "$ref": "#/components/schemas/PlanPageRow"
@@ -74115,6 +74140,18 @@
             ],
             "description": "Why there is nothing to show, in words (no pages registered, or no sync yet).",
             "title": "Reason"
+          },
+          "total_ga4_sessions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GA4 sessions summed over the pages for that week; null (never 0) when no GA4 week is synced yet.",
+            "title": "Total Ga4 Sessions"
           },
           "total_nonbrand_clicks": {
             "anyOf": [
@@ -74170,6 +74207,30 @@
             ],
             "description": "All clicks, brand included.",
             "title": "Clicks"
+          },
+          "ga4_key_events": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GA4 key events on the page in that week.",
+            "title": "Ga4 Key Events"
+          },
+          "ga4_sessions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GA4 sessions that landed on the page in the latest GA4 week (ga4_week_start). null means no synced GA4 number for it.",
+            "title": "Ga4 Sessions"
           },
           "nonbrand_clicks": {
             "anyOf": [

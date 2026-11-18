@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { PlanPageRowClicks } from './planPageRowClicks';
+import type { PlanPageRowGa4KeyEvents } from './planPageRowGa4KeyEvents';
+import type { PlanPageRowGa4Sessions } from './planPageRowGa4Sessions';
 import type { PlanPageRowNonbrandClicks } from './planPageRowNonbrandClicks';
 import type { PlanPageRowNonbrandImpressions } from './planPageRowNonbrandImpressions';
 import type { PlanPageRowPosition } from './planPageRowPosition';
@@ -14,6 +16,10 @@ export interface PlanPageRow {
   asset_id: string;
   /** All clicks, brand included. */
   clicks: PlanPageRowClicks;
+  /** GA4 key events on the page in that week. */
+  ga4_key_events?: PlanPageRowGa4KeyEvents;
+  /** GA4 sessions that landed on the page in the latest GA4 week (ga4_week_start). null means no synced GA4 number for it. */
+  ga4_sessions?: PlanPageRowGa4Sessions;
   /** Clicks from queries without the brand terms. 0 is a real zero; null means no synced number for the page that week. */
   nonbrand_clicks: PlanPageRowNonbrandClicks;
   nonbrand_impressions: PlanPageRowNonbrandImpressions;

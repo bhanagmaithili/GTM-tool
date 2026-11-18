@@ -5,8 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { PlanPageNumbersAsOf } from './planPageNumbersAsOf';
+import type { PlanPageNumbersGa4Reason } from './planPageNumbersGa4Reason';
+import type { PlanPageNumbersGa4WeekStart } from './planPageNumbersGa4WeekStart';
 import type { PlanPageRow } from './planPageRow';
 import type { PlanPageNumbersReason } from './planPageNumbersReason';
+import type { PlanPageNumbersTotalGa4Sessions } from './planPageNumbersTotalGa4Sessions';
 import type { PlanPageNumbersTotalNonbrandClicks } from './planPageNumbersTotalNonbrandClicks';
 import type { PlanPageNumbersWeekStart } from './planPageNumbersWeekStart';
 
@@ -14,9 +17,15 @@ export interface PlanPageNumbers {
   /** That week's Sunday. */
   as_of: PlanPageNumbersAsOf;
   channel: string;
+  /** Why there are no GA4 numbers, in words. */
+  ga4_reason?: PlanPageNumbersGa4Reason;
+  /** The Monday of the latest synced GA4 week; null when none yet. */
+  ga4_week_start?: PlanPageNumbersGa4WeekStart;
   pages: PlanPageRow[];
   /** Why there is nothing to show, in words (no pages registered, or no sync yet). */
   reason: PlanPageNumbersReason;
+  /** GA4 sessions summed over the pages for that week; null (never 0) when no GA4 week is synced yet. */
+  total_ga4_sessions?: PlanPageNumbersTotalGa4Sessions;
   total_nonbrand_clicks: PlanPageNumbersTotalNonbrandClicks;
   /** The Monday of the latest synced week; null when none yet. */
   week_start: PlanPageNumbersWeekStart;

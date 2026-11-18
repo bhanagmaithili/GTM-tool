@@ -33,16 +33,22 @@ async def _scoped_asset_metric(session: AsyncSession, tile: TileRecord, metric: 
     """One metric summed over a scope of assets (a channel's pages), for the LATEST synced week, as of that week's Sunday. No scoped week yet is no value and says why, never zero."""
     from gtm.modules.marketing_plan import page_scope
 
+    ga4 = metric in page_scope.GA4_METRICS  # ga4_sessions / ga4_key_events read the GA4 rows the Google sync keeps per page; every other key reads as before
+    stored, source = (page_scope.GA4_METRICS[metric], "ga4") if ga4 else (metric, None)
+    reason, label = (page_scope.GA4_REASON, "GA4") if ga4 else (page_scope.REASON, "Search Console")
     assets = await page_scope.scoped_assets(session, kind, value)
     if not assets:
-        return None, page_scope.REASON, None
+        return None, reason, None
     ids = [a.id for a in assets]
-    week = await page_scope.latest_week(session, metric, ids)
+    week = await page_scope.latest_week(session, stored, ids, source)
     if week is None:
-        return None, page_scope.REASON, None
-    total = await session.scalar(select(func.coalesce(func.sum(AssetMetric.value), 0)).where(AssetMetric.metric == metric, AssetMetric.asset_id.in_(ids), AssetMetric.week_start == week))
+        return None, reason, None
+    query = select(func.coalesce(func.sum(AssetMetric.value), 0)).where(AssetMetric.metric == stored, AssetMetric.asset_id.in_(ids), AssetMetric.week_start == week)
+    if source:
+        query = query.where(AssetMetric.source == source)
+    total = await session.scalar(query)
     end = page_scope.sunday(week)
-    return Decimal(total), f"Search Console, {metric.replace('_', ' ')}, week of {week:%-d} to {end:%-d %b}, {len(ids)} pages", datetime(end.year, end.month, end.day)
+    return Decimal(total), f"{label}, {stored.replace('_', ' ')}, week of {week:%-d} to {end:%-d %b}, {len(ids)} pages", datetime(end.year, end.month, end.day)
 
 
 async def _asset_metric(session: AsyncSession, tile: TileRecord) -> tuple[Decimal | None, str, datetime | None] | None:

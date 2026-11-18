@@ -17,6 +17,8 @@ from gtm.modules.marketing_assets.metrics_models import AssetMetric
 from gtm.modules.marketing_assets.models import AssetRecord
 
 REASON = "No Search Console numbers for these pages yet: register the pages as assets (Marketing > Assets) and the Google sync fills them every Tuesday."
+GA4_REASON = "No GA4 numbers for these pages yet: register the pages as assets (Marketing > Assets) and the Google sync fills them every Tuesday."
+GA4_METRICS = {"ga4_sessions": "sessions", "ga4_key_events": "key_events"}  # a tile's key -> the metric name the Google sync stores per page under source ga4
 
 
 def channel_key(name: str | None) -> str:
