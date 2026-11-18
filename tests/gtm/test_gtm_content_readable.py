@@ -30,8 +30,8 @@ async def test_off_by_default_no_piece_is_readable(api, db_session):
     assert (await api.get(SETTINGS, headers=await _admin(db_session))).json()["readable_drafts_on"] is False
 
 
-@pytest.mark.parametrize(("kind", "readable"), [("page", True), ("article", True), ("comparison_page", True), ("case_study", True), ("post", False), ("newsletter", False)])
-async def test_switched_on_only_pages_articles_comparison_pages_and_case_studies_are_readable(api, db_session, kind, readable):
+@pytest.mark.parametrize(("kind", "readable"), [("page", True), ("article", True), ("comparison_page", True), ("case_study", True), ("post", True), ("newsletter", True), ("video", True), ("listing", True)])
+async def test_switched_on_every_kind_is_readable(api, db_session, kind, readable):
     _, mine = await _marketer(db_session)
     head, _ = await _marketer(db_session, "marketing_head")
     assert (await api.put(SETTINGS, headers=await _admin(db_session), json={"readable_drafts_on": True})).json()["readable_drafts_on"] is True

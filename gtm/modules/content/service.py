@@ -91,7 +91,7 @@ async def detail(session: AsyncSession, actor: Actor, piece: Piece) -> ContentPi
     events = [ContentPieceEvent(id=e.id, kind=e.kind, by=_ref(people.get(e.by_id)), body=e.body, created_at=e.created_at) for e in rows]
     running, why_not, stale, timed_out = await recheck_state(session, actor, piece)
     again = {"check_stale": stale, "can_recheck": may_recheck(actor, piece) and why_not is None, "rechecking": running, "recheck_note": (why_not or timed_out) if may_recheck(actor, piece) else None}  # the piece's own re-check state (the list leaves these at their defaults)
-    return ContentPieceDetail(**{**(await items(session, actor, [piece]))[0].model_dump(), **again}, events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece), readable=piece.kind in readable.KINDS and await readable.switch_on(session),
+    return ContentPieceDetail(**{**(await items(session, actor, [piece]))[0].model_dump(), **again}, events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece), readable=readable.applies(piece.kind) and await readable.switch_on(session),
                               faq_items=[PieceFaqItem(**i) for i in faq.split(piece.body)] if piece.kind == "article" else [])  # fmt: skip
 
 
