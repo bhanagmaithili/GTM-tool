@@ -1,7 +1,7 @@
 """Newsletters (row 18): the delivery settings of each newsletter (its own Brevo list and sender), tied to its content sequence.
 
-Revision ID: 883
-Revises: 867
+Revision ID: 879
+Revises: 878
 Create Date: 2026-11-18
 
 One new empty table; nothing is seeded, no slot changes, nothing is sent. The number is a placeholder until Build renumbers it onto its train.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "883"
-down_revision = "867"
+revision = "879"
+down_revision = "878"
 branch_labels = None
 depends_on = None
 
