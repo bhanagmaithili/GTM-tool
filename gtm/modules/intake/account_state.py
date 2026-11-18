@@ -1,0 +1,120 @@
+"""What a lead's matched account is doing right now: status, do-not-contact, hold, who owns it, live deals, and whether the person is already in outreach.
+
+Read only. Used by auto-accept (a lead whose account is on do-not-contact, on hold, has a live deal, an owner or is in outreach is never accepted by itself: it waits in the inbox for a person)
+and by the inbox row and the Review snapshot. Never raises into its caller's flow: a lookup that fails reads as "nothing known" only where the caller wraps it.
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.intake.models import InboundLeadRecord as Lead
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences import holds as account_holds
+from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
+from gtm.platform.identity import UserRecord
+
+CLOSED = ("closed_won", "closed_lost")
+ACTIVE_ENROLMENT = ("active", "queued")
+
+
+@dataclass
+class DealFact:
+    id: uuid.UUID
+    name: str
+    stage: str
+    owner: str | None
+    value: float | None
+    last_activity_at: datetime | None
+
+
+@dataclass
+class State:
+    account_id: uuid.UUID | None = None
+    account_name: str | None = None
+    status: str | None = None
+    dnd: bool = False
+    hold_by: str | None = None
+    hold_by_id: uuid.UUID | None = None
+    owner: str | None = None
+    owner_id: uuid.UUID | None = None
+    sdr: str | None = None
+    sdr_id: uuid.UUID | None = None
+    deals: list[DealFact] = field(default_factory=list)
+    prospect_id: uuid.UUID | None = None
+    prospect_name: str | None = None
+    prospect_dnd: bool = False
+    campaign: str | None = None
+    campaign_step: int | None = None
+    campaign_status: str | None = None
+    on_hold: bool = False
+
+    @property
+    def matched(self) -> bool:
+        return self.account_id is not None or self.prospect_id is not None
+
+    def blocker(self) -> tuple[str, str] | None:
+        """The reason auto-accept must not take this lead, as (code, words); None when the account is clear (or there is none)."""
+        who = self.account_name or self.prospect_name or "This account"
+        if self.dnd or self.prospect_dnd:
+            return "dnd", f"{who} is on do-not-contact."
+        if self.on_hold:
+            return "hold", f"{who} is on hold" + (f" (placed by {self.hold_by})" if self.hold_by else "") + "."
+        live = next((d for d in self.deals), None)
+        if live is not None:
+            return "live_deal", f"{who} has a live deal: {live.stage.replace('_', ' ')}" + (f", owner {live.owner}" if live.owner else "") + "."
+        if self.campaign is not None:
+            return "in_outreach", f"{self.prospect_name or 'The person'} is already in outreach: {self.campaign}" + (f", step {self.campaign_step}" if self.campaign_step else "") + "."
+        if self.owner_id or self.sdr_id:
+            people = " and ".join(n for n in (self.owner, self.sdr) if n)
+            return "owned", f"{who} is already worked by {people}."
+        return None
+
+
+async def _name(session: AsyncSession, user_id: uuid.UUID | None) -> str | None:
+    return await session.scalar(select(UserRecord.name).where(UserRecord.id == user_id)) if user_id else None
+
+
+async def of_lead(session: AsyncSession, lead: Lead) -> State:
+    """The state of the account and person this lead matches (by the lead's account id or exact domain, and its email)."""
+    state = State()
+    account = None
+    if lead.account_id:
+        account = await session.get(AccountRecord, lead.account_id)
+    if account is None and (lead.domain or "").strip():
+        account = await session.scalar(select(AccountRecord).where(AccountRecord.domain == lead.domain.strip().lower()).limit(1))
+    if account is not None and (account.deleted_at is not None or account.merged_into_id is not None):
+        account = None
+    email = (lead.email or "").strip().lower()
+    prospect = await session.scalar(select(ProspectRecord).where(func.lower(ProspectRecord.email) == email).limit(1)) if email else None
+    if prospect is not None and account is None and prospect.company_id:
+        account = await session.get(AccountRecord, prospect.company_id)
+    if prospect is not None:
+        state.prospect_id, state.prospect_name = prospect.id, f"{prospect.first_name or ''} {prospect.last_name or ''}".strip() or prospect.email
+        state.prospect_dnd = bool(prospect.do_not_contact)
+        row = (await session.execute(
+            select(SequenceRecord.name, EnrollmentRecord.current_step, EnrollmentRecord.status)
+            .join(SequenceRecord, SequenceRecord.id == EnrollmentRecord.sequence_id)
+            .where(EnrollmentRecord.contact_id == prospect.id, EnrollmentRecord.status.in_(ACTIVE_ENROLMENT)).order_by(EnrollmentRecord.enrolled_at.desc()).limit(1)
+        )).first()
+        if row is not None:
+            state.campaign, state.campaign_step, state.campaign_status = row
+    if account is None:
+        return state
+    state.account_id, state.account_name, state.status = account.id, account.name, account.account_status
+    state.dnd = (account.account_status or "").lower() == "dnd"
+    state.owner_id, state.sdr_id = account.assigned_to_id, account.sdr_id
+    state.owner, state.sdr = await _name(session, account.assigned_to_id), await _name(session, account.sdr_id)
+    hold = account_holds.on(await account_holds.active(session, {account.id}, datetime.now(UTC).date()), account.id)
+    if hold is not None:
+        state.on_hold, state.hold_by_id = True, hold.rep_user_id
+        state.hold_by = await _name(session, hold.rep_user_id)
+    deals = (await session.scalars(select(DealRecord).where(DealRecord.company_id == account.id, DealRecord.deleted_at.is_(None), DealRecord.stage.not_in(CLOSED)).order_by(DealRecord.last_activity_at.desc().nullslast()))).all()
+    state.deals = [DealFact(d.id, d.name, d.stage, await _name(session, d.assigned_to_id), float(d.value) if d.value is not None else None, d.last_activity_at) for d in deals]
+    return state
