@@ -5,6 +5,9 @@
  * OpenAPI spec version: 2
  */
 import type { ReviewSnapshotExtra } from './reviewSnapshotExtra';
+import type { ReviewSnapshotLastTouchAt } from './reviewSnapshotLastTouchAt';
+import type { ReviewSnapshotLastTouchBy } from './reviewSnapshotLastTouchBy';
+import type { ReviewSnapshotLastTouchKind } from './reviewSnapshotLastTouchKind';
 import type { LeadSays } from './leadSays';
 import type { ReviewSnapshotProspect } from './reviewSnapshotProspect';
 import type { MatchState } from './matchState';
@@ -12,6 +15,10 @@ import type { MatchState } from './matchState';
 export interface ReviewSnapshot {
   ae_assigned: boolean;
   extra?: ReviewSnapshotExtra;
+  /** The latest call, email, LinkedIn message, meeting or similar logged on the prospect. */
+  last_touch_at?: ReviewSnapshotLastTouchAt;
+  last_touch_by?: ReviewSnapshotLastTouchBy;
+  last_touch_kind?: ReviewSnapshotLastTouchKind;
   lead: LeadSays;
   prospect?: ReviewSnapshotProspect;
   sdr_assigned: boolean;

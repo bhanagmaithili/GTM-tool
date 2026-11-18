@@ -9,7 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.intake import account_state
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.intake.review_schemas import Blocker, DealView, LeadSays, MatchState, PersonFacts, ReviewSnapshot
+from gtm.modules.accounts.engagement import TOUCHES
+from gtm.modules.intake.nudge import _activities
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform.identity import UserRecord
 from gtm.platform.errors import NotFound
 
 
@@ -50,8 +53,11 @@ async def snapshot(session: AsyncSession, lead_id: uuid.UUID) -> ReviewSnapshot:
     state = await account_state.of_lead(session, lead)
     person = await session.get(ProspectRecord, state.prospect_id) if state.prospect_id else None
     attribution = lead.attribution or {}
+    touch = (await session.execute(select(_activities.c.created_at, _activities.c.type, _activities.c.created_by_id).where(_activities.c.contact_id == state.prospect_id, _activities.c.type.in_(TOUCHES)).order_by(_activities.c.created_at.desc()).limit(1))).first() if state.prospect_id else None
+    toucher = await session.scalar(select(UserRecord.name).where(UserRecord.id == touch.created_by_id)) if touch is not None and touch.created_by_id else None
     return ReviewSnapshot(
         state=view(state), prospect=PersonFacts(name=state.prospect_name, title=getattr(person, "title", None), email=person.email if person else None) if person else None,
         lead=LeadSays(source=lead.channel, campaign=attribution.get("campaign") or attribution.get("utm_campaign"), form=lead.form, message=lead.message, received_at=lead.received_at),
         ae_assigned=bool(state.owner_id), sdr_assigned=bool(state.sdr_id),
+        last_touch_at=touch.created_at if touch is not None else None, last_touch_kind=touch.type if touch is not None else None, last_touch_by=toucher,
     )  # fmt: skip

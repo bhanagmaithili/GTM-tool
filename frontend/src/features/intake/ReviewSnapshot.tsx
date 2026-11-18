@@ -86,6 +86,12 @@ export function ReviewSnapshot({ lead }: { lead: InboundLead }) {
           {!may && state.account_id && missing.length ? <span className="text-fg-muted">Not assigned: ask an admin to assign people on this account.</span> : null}
           {may && state.account_id ? missing.map((role) => <AssignPeople key={role} leadId={lead.id} accountId={state.account_id as string} role={role} marketing={Boolean(state.account_marketing)} name={state.account_name ?? "the account"} />) : null}
         </dd>
+        {review.data.last_touch_at ? (
+          <>
+            <dt className="text-fg-muted">Last touch</dt>
+            <dd>{review.data.last_touch_kind}{review.data.last_touch_by ? ` by ${review.data.last_touch_by}` : ""}, {formatRelative(review.data.last_touch_at, new Date())}</dd>
+          </>
+        ) : null}
         {state.campaign ? (
           <>
             <dt className="text-fg-muted">In a campaign</dt>

@@ -14,6 +14,7 @@ vi.mock("@/shared/api/generated/intake/intake", () => ({ useGetLeadReview: () =>
 const data = {
   state: { account_id: "a1", account_name: "Shown Co", account_status_label: "In outreach", prospect_id: "p1", prospect_name: "Wes Known", owner: "Olive Owner", sdr: null, on_hold: false, hold_by: null, campaign: "Q4 CFO", campaign_step: 2, campaign_status: "active", blocker: { code: "in_outreach", words: "Wes Known is already in outreach: Q4 CFO, step 2." },
     deals: [{ id: "d1", name: "Shown - Beacon", stage_label: "Negotiation", owner: "Olive Owner", value: 50000, last_activity_at: "2026-11-17T10:00:00Z" }] },
+  last_touch_at: "2026-11-17T10:00:00Z", last_touch_kind: "call", last_touch_by: "Olive Owner",
   prospect: { name: "Wes Known", title: "CFO", email: "wes@shown.example" },
   lead: { source: "linkedin_ads:Big Book", campaign: "Big Book", form: "LI backup", message: "Interested again", received_at: "2026-11-19T10:00:00Z" },
 };
@@ -32,6 +33,7 @@ describe("Review snapshot", () => {
     expect(screen.getByText("SDR: not assigned")).toBeTruthy();
     expect(screen.getByText(/Q4 CFO, step 2 \(active\)/)).toBeTruthy();
     expect(screen.getByText(/Negotiation · \$50,000 · owner Olive Owner/)).toBeTruthy();
+    expect(screen.getByText(/call by Olive Owner/)).toBeTruthy();
     expect(screen.getByText("“Interested again”")).toBeTruthy();
     for (const link of screen.getAllByRole("link")) expect(link.getAttribute("target")).toBe("_blank");
   });

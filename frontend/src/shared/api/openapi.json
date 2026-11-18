@@ -89742,6 +89742,41 @@
             "title": "Extra",
             "type": "object"
           },
+          "last_touch_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest call, email, LinkedIn message, meeting or similar logged on the prospect.",
+            "title": "Last Touch At"
+          },
+          "last_touch_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Touch By"
+          },
+          "last_touch_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Touch Kind"
+          },
           "lead": {
             "$ref": "#/components/schemas/LeadSays"
           },

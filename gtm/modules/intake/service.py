@@ -253,6 +253,13 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
         or_(AccountRecord.domain.in_(domains), AccountRecord.id.in_({r.account_id for r in rows if r.account_id})),
         AccountRecord.deleted_at.is_(None), AccountRecord.merged_into_id.is_(None),
     ))).all() if domains or any(r.account_id for r in rows) else []  # fmt: skip
+    from types import SimpleNamespace
+
+    from gtm.modules.intake import domain_match
+
+    known = {a.domain for a in accounts}
+    for lead_domain, hit in (await domain_match.find(session, {d for d in domains if d not in known})).items():  # another domain of an account, or the main domain of a subdomain: not a new company
+        accounts.append(SimpleNamespace(id=hit.id, name=hit.name, domain=lead_domain, assigned_to_id=hit.assigned_to_id, lead_origin=hit.lead_origin))
     keys = {k.id: k.name for k in (await session.scalars(select(IntegrationKeyRecord).where(IntegrationKeyRecord.id.in_({r.key_id for r in rows if r.key_id})))).all()}
     people = await names(session, {r.decided_by_id for r in rows} | {r.imported_by_id for r in rows} | {a.assigned_to_id for a in accounts})
     options = await sources(session)

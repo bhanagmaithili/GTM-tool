@@ -64,6 +64,9 @@ class ReviewSnapshot(BaseModel):
     lead: LeadSays
     ae_assigned: bool
     sdr_assigned: bool
+    last_touch_at: UtcDatetime | None = Field(None, description="The latest call, email, LinkedIn message, meeting or similar logged on the prospect.")
+    last_touch_kind: str | None = None
+    last_touch_by: str | None = None
     extra: dict[str, Any] = {}
 
 
