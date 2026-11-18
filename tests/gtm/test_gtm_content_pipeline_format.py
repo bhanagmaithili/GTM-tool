@@ -12,12 +12,12 @@ BASE = {"channel": "Comparison pages", "program": "A Be found", "theme": "Beacon
 PAGE_DRAFT = {"meta_title": "T", "meta_description": "D", "slug": "s", "h1": "Pillar H1", "answer_first": "Answer.", "sections": [{"h2": "A", "body_md": "Body [S:fact:1]"}], "faq": [{"q": "Q?", "a": "A."}], "cta_blocks": [], "internal_links": [], "schema_hint": "Article"}
 
 
-@pytest.mark.parametrize("kind,word", [("comparison_page", "comparison"), ("page", "page"), ("article", "article"), ("Comparison_Page", "comparison"), (" article ", "article"), (None, ""), ("listing", "page"), (" Listing ", "page"), ("post", "post"), ("founder_post", "founder_post")])
+@pytest.mark.parametrize("kind,word", [("comparison_page", "comparison"), ("page", "page"), ("article", "article"), ("Comparison_Page", "comparison"), (" article ", "article"), (None, ""), ("listing", "page"), (" Listing ", "page"), ("post", "post"), ("founder_post", "founder_post"), ("video", "script"), (" Video ", "script")])
 def test_the_piece_kind_goes_to_studio_as_the_word_its_format_branch_reads(kind, word):
     assert pipeline.studio_format(kind) == word
 
 
-@pytest.mark.parametrize("kind,word", [("comparison_page", "comparison"), ("page", "page"), ("article", "article"), ("listing", "page")])
+@pytest.mark.parametrize("kind,word", [("comparison_page", "comparison"), ("page", "page"), ("article", "article"), ("listing", "page"), ("video", "script")])
 async def test_format_and_request_asset_type_carry_the_same_studio_word(db_session, kind, word):
     got = await pipeline.payload(db_session, None, asset_type=kind, notes=None, **BASE)
     assert got["format"] == word and got["request"]["asset_type"] == word

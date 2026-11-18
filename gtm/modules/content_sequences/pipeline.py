@@ -27,7 +27,7 @@ from gtm.modules.marketing_backlog import guidelines
 PARTS = ("brief", "draft", "check", "package")
 WRAPPERS = ("data", "output", "result", "text", "answer")
 DRAFT_FIELDS = ("h1", "answer_first", "sections", "faq")  # the structured draft's own fields (what a page's inner draft carries)
-STUDIO_FORMAT = {"comparison_page": "comparison", "listing": "page"}  # Studio's format branch matches exactly article, page or comparison (lower-cased); anything else goes to its general Creator agent
+STUDIO_FORMAT = {"comparison_page": "comparison", "listing": "page", "video": "script"}  # Studio's format branch matches exactly article, page or comparison (lower-cased); anything else goes to its general Creator agent
 
 
 def studio_format(kind: str | None) -> str:
