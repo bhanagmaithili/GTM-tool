@@ -19,7 +19,7 @@ function fake(items = []) {
       calls.push(list)
       for (const change of list) {
         const found = change.id && items.find((i) => i.id === change.id)
-        if (found) Object.assign(found, { slug: change.slug ?? found.slug, fieldData: { ...found.fieldData, ...change.fieldData } })
+        if (found) Object.assign(found, { slug: change.slug ?? found.slug, draft: change.draft ?? false, fieldData: { ...found.fieldData, ...change.fieldData } }) // like Framer: a missing draft flag means "not a draft"
         else items.push({ id: `new-${items.length + 1}`, draft: change.draft ?? false, slug: change.slug, fieldData: change.fieldData })
       }
     },
@@ -61,8 +61,31 @@ test("sending again updates the same item and never un-drafts or re-drafts it", 
   const live = { id: "it-9", draft: false, slug: "a-page", fieldData: { "f-crm": { type: "string", value: "p-1" }, "f-title": { type: "string", value: "Old" } } }
   const { framer, calls, items } = fake([live])
   const out = await run({ op: "upsert_draft", collection: "col-1", crm_id: "p-1", draft: true, fields: { Title: "New", Slug: "a-page" } }, framer)
-  assert.equal(items.length, 1); assert.equal(calls[0][0].id, "it-9"); assert.equal("draft" in calls[0][0], false)
+  assert.equal(items.length, 1); assert.equal(calls[0][0].id, "it-9"); assert.equal(calls[0][0].draft, false) // a live item stays live: its state is re-stated, not changed
   assert.equal(out.draft, false); assert.equal(out.title, "New")
+})
+
+test("every change carries a draft flag: new is a draft, an existing draft stays a draft, a live item stays live", async () => {
+  for (const [existing, want] of [[null, true], [{ draft: true }, true], [{ draft: false }, false], [{}, true]]) {
+    const item = existing && { id: "it-1", slug: "a-page", fieldData: { "f-crm": { type: "string", value: "p-1" } }, ...existing }
+    const { framer, calls, items } = fake(item ? [item] : [])
+    await run({ op: "upsert_draft", collection: "col-1", crm_id: "p-1", fields: { Title: "T", Slug: "a-page" } }, framer)
+    assert.equal(calls[0][0].draft, want, JSON.stringify(existing))
+    assert.equal(items[0].draft, want) // and Framer (which reads a missing flag as false) ends in the same state
+  }
+})
+
+test("a draft is never put live by an update: sending it again leaves draft true", async () => {
+  const draft = { id: "it-2", draft: true, slug: "a-page", fieldData: { "f-crm": { type: "string", value: "p-1" } } }
+  const { framer, items } = fake([draft])
+  for (let i = 0; i < 3; i++) await run({ op: "upsert_draft", collection: "col-1", crm_id: "p-1", fields: { Title: `v${i}`, Slug: "a-page" } }, framer)
+  assert.equal(items[0].draft, true)
+})
+
+test("the only draft value the helper can send is true, or false for an item that is already live", () => {
+  const code = readFileSync(new URL("./bridge.mjs", import.meta.url), "utf8").split("\n").filter((l) => !l.trim().startsWith("//")).join("\n")
+  assert.equal(/draft\s*:\s*false/.test(code), false) // nothing writes draft: false by name
+  assert.match(code, /existing \? existing\.draft !== false : true/) // the one place the flag is decided
 })
 
 test("find_item finds by CRM ID or says null", async () => {

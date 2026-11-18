@@ -81,7 +81,10 @@ export async function run(request, framer) {
   const crm = byName.get(CRM_ID)
   fieldData[crm.id] = { type: "string", value: String(request.crm_id) }
   const slug = given["Slug"]
-  const change = { fieldData, ...(slug ? { slug: String(slug) } : {}), ...(existing ? { id: existing.id } : { draft: true }) }
+  // The draft flag is ALWAYS sent: a missing one is read by Framer as "not a draft" and put a draft live. A new item is a draft; an existing item keeps the state it has
+  // (a draft stays a draft; one a person has put live stays live: the CRM re-states what is there, it never changes it). An unknown state counts as a draft. The CRM never sets draft false on a draft.
+  const draft = existing ? existing.draft !== false : true
+  const change = { fieldData, ...(slug ? { slug: String(slug) } : {}), ...(existing ? { id: existing.id } : {}), draft }
   if (!existing && !slug) throw new Error("A new item needs a slug.")
   if (slug === TEST_SLUG) throw new Error("That address belongs to the Framer test item.")
   if (!existing && slug && (await within("reading the items", collection.getItems())).some((i) => i.slug === slug)) throw new Error("An item with that address already exists in Framer and was not made by the CRM, so nothing was written.")
