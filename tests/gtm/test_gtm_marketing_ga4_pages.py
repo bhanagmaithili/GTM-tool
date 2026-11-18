@@ -3,7 +3,7 @@ shows each page's sessions beside its clicks, and no pages or no GA4 week yet is
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 
 from gtm.modules.marketing_assets.metrics_models import AssetMetric
