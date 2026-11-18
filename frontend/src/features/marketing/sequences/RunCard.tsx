@@ -5,6 +5,7 @@ import type { ContentRunItem } from "@/shared/api/generated/model";
 import { formatDate } from "@/shared/lib/format";
 import { Button, Field, Input, Tag, Textarea, toast } from "@/shared/ui";
 import { STATUS } from "../review/pieces";
+import { RedraftButton } from "./RedraftButton";
 import { AGENT_STATE } from "./sequences";
 
 /** One period: the theme, notes and references the theme step collects, the draft piece it started and how many of its tasks are still open. */
@@ -53,6 +54,7 @@ export function RunCard({ run, onSaved, hasAgent = false, canStart = false }: { 
               Draft it now
             </Button>
           ) : null}
+          {hasAgent && canStart && run.agent_state === "drafted" && run.piece_id ? <RedraftButton run={run} onSaved={onSaved} /> : null}
         </div>
       ) : null}
       <Field label="Theme">

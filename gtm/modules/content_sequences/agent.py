@@ -231,6 +231,14 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
             found, notes, checked = [], None, None  # Studio's own callback said partial: never taken as a draft
     else:
         found, notes = drafts_in(output) if status == "succeeded" else ([], None)
+    from gtm.modules.content_sequences import redraft  # lazy: redraft.py builds on this module
+
+    if redraft.is_redraft(studio):  # a second draft for a run already Drafted: it replaces the body of the same piece, or fails without touching the first draft
+        if status != "succeeded" or not found:
+            await redraft.failed(session, run, error or "Studio finished but sent back no draft text", now)
+        else:
+            await redraft.land(session, studio, run, found[0], checked, notes, now)
+        return
     if status != "succeeded" or not found:
         why = error or "Studio finished but sent back no draft text."
         await _fallback(session, seq, run, steps, f"The agent couldn't draft this period ({why.rstrip('.')}). A Draft task was made for a person instead.", now)

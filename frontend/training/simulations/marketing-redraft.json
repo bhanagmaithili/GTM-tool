@@ -1,0 +1,40 @@
+{
+  "id": "marketing-redraft",
+  "title": "Redraft this period",
+  "personas": [
+    "marketing",
+    "marketing_head",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "When the agent has drafted a period and the piece is still a draft with its author, the sequence's owner or an admin can press Redraft this period. It asks first (a second paid Studio run), the new draft replaces the old one in the same piece, and the old one stays in History.",
+  "learned": [
+    "Where Redraft this period is",
+    "That it asks first because it is a second paid run",
+    "That it is not offered while the piece is in review or approved, and the old draft stays in History"
+  ],
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-redraft",
+  "version": "v5.99-redraft",
+  "duration_min": 2,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Marketing, Sequences and an approved sequence. Under Periods, a period the agent drafted shows Redraft this period next to its status, when its piece is still a draft with its author.",
+      "action": "next",
+      "route": "/marketing/sequences"
+    },
+    {
+      "id": "s2",
+      "text": "Press it. It asks 'a second paid Studio run'. Say yes and the new draft replaces the old one in the same piece; the old draft is kept in the piece's History. While the piece is in review or approved the button is greyed with the reason, and nothing is posted or sent.",
+      "action": "next",
+      "route": "/marketing/sequences"
+    }
+  ]
+}
