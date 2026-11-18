@@ -108,7 +108,7 @@ async def apply_result(session: AsyncSession, piece: Piece, result: dict[str, An
             await posting.apply_posted(session, None, piece, live_url)  # the existing Mark as posted: asset, posted URL, so S3 Measure follows
             await live_asset.after_posted(session, piece)  # A3-3: the tracked link, once
         await publish_audit.trigger(session, "after_deploy")  # X-10: the deploy is seen live, then the page is posted; each starts the audits set to run then (import-tolerant, never blocks)
-        await publish_audit.trigger(session, "after_posted")
+        await publish_audit.trigger(session, "after_posted", {"asset_id": str(piece.asset_id)} if piece.asset_id else None)  # live_page checks this page
     elif status == "failed":
         piece.publish_note = service.tidy(result.get("error")) or "The website step failed."
     else:  # edited, removed

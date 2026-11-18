@@ -17,7 +17,7 @@ MOMENT = "before_publish"
 FINDINGS = "gtm.modules.marketing_plan.findings"  # G10: gate(session, *, urls=(), asset_ids=()) -> {"status": assured|blocked|unchecked, "reason", "findings"}; older builds: open_blocking_findings(...) -> list
 
 
-async def trigger(session: AsyncSession, moment: str) -> list[str]:
+async def trigger(session: AsyncSession, moment: str, subject: dict | None = None) -> list[str]:
     """Start the audits set to run at this moment ('before_publish', 'after_deploy', 'after_posted'); returns the audit keys started ([] while audit runs are off, none is set that way, the module is absent, or it failed).
     Call it on the transition only (a repeat starts the audit again). It never blocks and never sends."""
     try:
@@ -25,7 +25,7 @@ async def trigger(session: AsyncSession, moment: str) -> list[str]:
     except ImportError:
         return []
     try:
-        return [str(key) for key in await schedule.trigger(session, moment)]
+        return [str(key) for key in await (schedule.trigger(session, moment, subject=subject) if subject else schedule.trigger(session, moment))]
     except Exception:  # noqa: BLE001 - an audit problem must never stop a page going to the website
         logger.exception("The %s audit trigger failed; the publish goes on", moment)
         return []

@@ -329,6 +329,10 @@ async def test_a_high_finding_about_a_page_blocks_it_until_dismissed_and_the_ass
     await api.post(f"{BASE}/audits/load", headers=ceo)
     await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
     await api.patch(f"{BASE}/audits/website_sanity", json={"agent_id": "san1", "enabled": True}, headers=ceo)
+    from gtm.modules.marketing_assets.models import AssetRecord
+
+    db_session.add(AssetRecord(asset_key="p-a", title="A", kind="page", url="https://beacon.li/a", status="posted", posted_at=utc_now_naive()))
+    await db_session.commit()
     run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
     assert studio.calls[-1]["query"]["idempotency_key"] == run["id"]
     rows = [{"url": "https://beacon.li/a", "check": "broken_link", "title": "Broken link on /a", "severity": "high", "excerpt": "404", "screenshot_url": "https://shots/1.png", "fingerprint": "a|broken_link"},
@@ -531,3 +535,25 @@ async def test_an_event_hook_passes_only_the_events_four_facts_into_the_audit_qu
     assert audit_hooks.event_context(None) is None and audit_hooks.event_context({"cost": 1}) is None
     assert await audit_hooks.before_event(db_session, {"id": "e1", "name": "SaaStr", "cost": 9000}) == ["capture"]
     assert studio.calls[-1]["query"]["event"] == {"id": "e1", "name": "SaaStr"}
+
+
+async def test_an_audit_with_nothing_to_send_makes_no_paid_run_and_live_page_gets_the_posted_pages(api, db_session, studio):
+    from gtm.modules.marketing_assets.models import AssetRecord
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/live_page", json={"agent_id": "lp1", "enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/website_sanity", json={"agent_id": "san1", "enabled": True}, headers=ceo)
+    run = (await api.post(f"{BASE}/audits/live_page/run", headers=ceo)).json()
+    assert studio.calls == [] and run["status"] == "succeeded" and run["summary"].startswith("No data yet")  # never run blind
+    assert (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()["summary"].startswith("No data yet") and studio.calls == []
+    first = AssetRecord(asset_key="p-1", title="One", kind="page", url="https://beacon.li/one", status="posted", posted_at=utc_now_naive())
+    db_session.add_all([first, AssetRecord(asset_key="p-2", title="Two", kind="page", url="https://beacon.li/two", status="posted", posted_at=utc_now_naive() - timedelta(days=1)), AssetRecord(asset_key="p-3", title="Draft", kind="page", url="https://beacon.li/d", status="draft")])
+    await db_session.commit()
+    from gtm.modules.marketing_plan import audits_schedule
+
+    assert await audits_schedule.trigger(db_session, "after_posted", subject={"asset_id": str(first.id)}) == ["live_page"]
+    query = studio.calls[-1]["query"]
+    assert [p["url"] for p in query["pages"]] == ["https://beacon.li/one"] and query["crm_run_id"] == query["run_id"]
