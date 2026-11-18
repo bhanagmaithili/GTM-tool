@@ -29,6 +29,7 @@ export function ToolPublishPanel({ piece }: { piece: Pick<ContentPieceDetail, "i
   const [confirming, setConfirming] = useState<ToolPublishAction | null>(null);
   const data = view.data;
   if (view.isLoading) return <Skeleton className="h-16 w-full" />;
+  if (data && !data.slot && data.note) return <p role="status" className="rounded-md border border-line px-3 py-2 text-sm text-fg-muted">{data.note}</p>; // a Framer kind whose channel is blank or wrong: said, never skipped silently
   if (!data || !data.slot) return null; // no tool is built for this kind of piece
   const admin = Boolean(me?.is_admin);
   if (!data.on) {

@@ -10,7 +10,7 @@ from gtm.modules.content import draft_text, linkedin_profiles, newsletters_api, 
 from gtm.modules.content import tool_publish as rules
 from gtm.modules.content.schemas import ContentPieceDetail
 from gtm.modules.content.tool_publish_models import PublishSlotRecord as Slot
-from gtm.modules.content.tool_publish_registry import ADAPTERS, for_piece
+from gtm.modules.content.tool_publish_registry import ADAPTERS, channel_gap, for_piece
 from gtm.modules.content.tool_publish_schemas import PublishSlotChange, PublishSlotView, ToolPublishAction, ToolPublishDetailsIn, ToolPublishRefreshed, ToolPublishView
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -87,7 +87,7 @@ async def view(session: DbSession, actor: Actor, piece) -> ToolPublishView:
     if adapter and on and piece.status == "approved" and (row is None or row.state == "none") and (actor.is_admin or actor.user_id == piece.author_id):
         actions.append(_create(adapter))
     return ToolPublishView(slot=adapter.slot if adapter else None, tool=adapter.label if adapter else None, on=on, state=state, words=adapter.words.get(state) if adapter else None,
-                           url=row.url if row else None, note=row.note if row else None, details=dict(row.details or {}) if row else {}, live_at=row.live_at if row else None,
+                           url=row.url if row else None, note=(row.note if row else None) or (None if adapter else channel_gap(piece)), details=dict(row.details or {}) if row else {}, live_at=row.live_at if row else None,
                            checked_at=row.checked_at if row else None, detail_names=list(adapter.detail_names) if adapter else [],
                            can_edit_details=bool(adapter and adapter.detail_names and (actor.is_admin or actor.user_id == piece.author_id) and state in adapter.edit_when and piece.status != "posted"), actions=actions, can_refresh=bool(row and on and rules.may_refresh(actor, row)),
                            by_tool_only=bool(on and ((row and row.state in rules.OPEN_STATES) or (adapter and adapter.no_hand_posting and piece.status == "approved"))), open_url=open_url)  # fmt: skip

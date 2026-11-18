@@ -32,6 +32,17 @@ describe("ToolPublishPanel", () => {
     api.act.mockResolvedValue({});
   });
 
+  it("a Framer kind with no usable channel says why it cannot go to Framer, and a kind with no tool at all says nothing", () => {
+    const words = "This piece has no channel, so it cannot go to Framer. Make it again with the channel typed exactly as Comparison pages (New piece, Channel), or ask an admin.";
+    api.view.mockReturnValue({ ...base, slot: null, tool: null, on: false, state: "none", words: null, note: words });
+    const first = show();
+    expect(screen.getByRole("status")).toHaveTextContent("This piece has no channel, so it cannot go to Framer.");
+    first.unmount();
+    api.view.mockReturnValue({ ...base, slot: null, tool: null, on: false, state: "none", words: null, note: null });
+    const second = show();
+    expect(second.container).toBeEmptyDOMElement();
+  });
+
   it("names the button by what it does, asks first, and posts one piece only after the confirmation", async () => {
     api.view.mockReturnValue({ ...base, actions: [{ name: "post", label: "Post", confirm: "This posts it on LinkedIn now, for everyone to see." }] });
     show();

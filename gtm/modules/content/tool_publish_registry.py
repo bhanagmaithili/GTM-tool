@@ -27,3 +27,20 @@ def for_kind(kind: str) -> Adapter | None:
 def for_piece(piece) -> Adapter | None:
     """The adapter for this piece: its kind and its plan channel. A Case study (kind article) never reaches the Blog articles slot."""
     return next((a for a in ADAPTERS.values() if a.accepts(piece)), None)
+
+
+def channel_gap(piece) -> str | None:
+    """Plain words when a piece of a Framer kind cannot reach Framer only because its channel is blank, or (a Comparison page) is not the Framer channel. None when an adapter takes it, or when no Framer channel is meant."""
+    if for_piece(piece) is not None or piece.status == "posted":
+        return None
+    bound = [a for a in ADAPTERS.values() if piece.kind in a.kinds and a.channels]
+    if not bound:
+        return None
+    from gtm.modules.content_sequence_templates.plan_match import key_of  # lazy, as in Adapter.accepts
+
+    wanted = " or ".join(sorted({name for a in bound for name in a.channels}))
+    if not key_of(piece.channel):
+        return f"This piece has no channel, so it cannot go to Framer. Make it again with the channel typed exactly as {wanted} (New piece, Channel), or ask an admin."
+    if piece.kind == "comparison_page":
+        return f'This piece\'s channel ("{piece.channel}") is not the Framer channel, so it cannot go to Framer. Make it again with the channel typed exactly as {wanted}, or ask an admin.'
+    return None
