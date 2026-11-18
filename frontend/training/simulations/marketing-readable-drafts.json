@@ -3,19 +3,19 @@
   "title": "Readable drafts",
   "personas": [
     "marketing",
-    "marketing_head",
-    "admin"
+    "marketing_head"
   ],
   "feature": "marketing",
   "sandbox": "marketing_workspace_v1",
-  "summary": "Agent drafts open as a readable page in Review & send. Edit changes the words in plain fields, and the Checker panel lists each problem in plain words with where, quote and fix. Checks only advise; nothing is sent or posted.",
+  "summary": "The Checker panel in Review & send now lists each problem in plain words with where, quote and fix. Readable drafts (a preview and plain-field Edit) appear only after an admin switches them on in Settings, Sequences. Nothing is sent or posted.",
   "learned": [
-    "That a draft opens as a preview of the page, not as raw data",
-    "That Edit changes plain fields section by section and keeps the original draft",
-    "That each Checker row says where the problem is, the quoted words and how to fix it, and passes are folded away"
+    "That each Checker row says where the problem is, the quoted words and how to fix it, and passes are folded away",
+    "That the Checker advises and never blocks",
+    "That the preview and plain-field Edit stay off until an admin switches on Readable drafts in Settings, Sequences"
   ],
   "routes": [
-    "/marketing/review-send"
+    "/marketing/review-send",
+    "/settings/sequences"
   ],
   "spec_sections": [
     "18 Nov"
@@ -26,19 +26,13 @@
   "steps": [
     {
       "id": "s1",
-      "text": "Open Review & send and pick a page draft. It opens on Preview: the headline, the answer first, each section, the questions and answers, the call to action and the search result card.",
+      "text": "Open Review & send and pick a draft. The Checker panel starts with a short summary, then one row for each problem: where it is, what is wrong, the quoted words and how to fix it. Checks that passed are folded away. The Checker advises and never blocks.",
       "action": "next",
       "route": "/marketing/review-send"
     },
     {
       "id": "s2",
-      "text": "Switch to Edit to change the words in plain fields, section by section. Your edit keeps the draft's structure underneath, and the original draft stays available if you want to replace it.",
-      "action": "next",
-      "route": "/marketing/review-send"
-    },
-    {
-      "id": "s3",
-      "text": "Read the Checker panel. It starts with a short summary, then one row for each problem: where it is, what is wrong, the quoted words and how to fix it. Checks that passed are folded away. The Checker advises and never blocks.",
+      "text": "Page, comparison and article drafts show as before, with no preview or Edit tab, until an admin switches on Readable drafts in Settings, Sequences. It is off by default.",
       "action": "next",
       "route": "/marketing/review-send"
     }

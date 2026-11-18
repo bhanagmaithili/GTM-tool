@@ -1,0 +1,39 @@
+{
+  "id": "admin-readable-drafts-switch",
+  "title": "Readable drafts switch",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "Admins switch Readable drafts on in Settings, Sequences. It is off by default and turning it on asks first. The Checker rows are already live for everyone.",
+  "learned": [
+    "Where the Readable drafts switch is",
+    "That it is off by default and turning it on asks you first",
+    "That the Checker rows are already live"
+  ],
+  "routes": [
+    "/settings/sequences",
+    "/marketing/review-send"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-readdraft",
+  "version": "v5.99-readdraft",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Settings, Sequences and find the Readable drafts switch. It is off by default, and turning it on asks you first. When it is on, page, comparison and article drafts open as the page they will be, with an Edit tab for plain-field changes.",
+      "action": "next",
+      "route": "/settings/sequences"
+    },
+    {
+      "id": "s2",
+      "text": "The Checker panel in Review & send is already live for everyone: a short summary, then one row for each problem with where, quote and fix. It advises and never blocks.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    }
+  ]
+}
