@@ -2,6 +2,7 @@ import { Fragment } from "react";
 
 import { Markdown } from "@/features/zippy/Markdown";
 import type { Draft } from "./parseDraft";
+import { stripSourceTags as clean } from "./stripSourceTags";
 
 const PATH: Record<string, string> = { page: "", article: "blog/", comparison_page: "compare/" };
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -20,32 +21,33 @@ export function Marked({ text, highlights }: { text: string; highlights: string[
 }
 
 /** A read-only view of the draft: the headline, the answer first, each section, the questions and answers, the call to action, and how it may look in search. */
-export function DraftPreview({ draft, kind, highlights = [] }: { draft: Draft; kind: string; highlights?: string[] }) {
+export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { draft: Draft; kind: string; highlights?: string[] }) {
+  const highlights = rawHighlights.map(clean);
   const flagged = (value: string) => highlights.some((quote) => quote.trim().length > 3 && value.includes(quote.trim()));
   const url = `beacon.li/${PATH[kind] ?? ""}${draft.slug || "…"}`;
   return (
     <article aria-label="Draft preview" className="flex flex-col gap-4 rounded-md border border-border-subtle p-4">
       <div className="rounded-md bg-surface-raised p-3 text-sm" aria-label="How it may look in search">
         <p className="truncate text-xs text-fg-muted">{url}</p>
-        <p className="text-base font-medium text-brand">{draft.metaTitle || draft.h1 || "No title yet"}</p>
-        <p className="text-fg-muted">{draft.metaDescription || "No description yet"}</p>
+        <p className="text-base font-medium text-brand">{clean(draft.metaTitle || draft.h1) || "No title yet"}</p>
+        <p className="text-fg-muted">{clean(draft.metaDescription) || "No description yet"}</p>
       </div>
-      {draft.h1 ? <h2 className="text-xl font-semibold">{draft.h1}</h2> : null}
+      {draft.h1 ? <h2 className="text-xl font-semibold">{clean(draft.h1)}</h2> : null}
       {draft.answerFirst ? (
         <p className="text-base">
-          <Marked text={draft.answerFirst} highlights={highlights} />
+          <Marked text={clean(draft.answerFirst)} highlights={highlights} />
         </p>
       ) : null}
       {draft.sections.map((section, index) => (
         <section key={index} aria-label={section.heading || `Section ${index + 1}`}>
-          {section.heading ? <h3 className="mb-1 text-base font-medium">{section.heading}</h3> : null}
-          {flagged(section.body) ? (
+          {section.heading ? <h3 className="mb-1 text-base font-medium">{clean(section.heading)}</h3> : null}
+          {flagged(clean(section.body)) ? (
             <p className="whitespace-pre-wrap text-sm">
-              <Marked text={section.body} highlights={highlights} />
+              <Marked text={clean(section.body)} highlights={highlights} />
             </p>
           ) : (
             <div className="text-sm">
-              <Markdown text={section.body} />
+              <Markdown text={clean(section.body)} />
             </div>
           )}
         </section>
@@ -56,16 +58,16 @@ export function DraftPreview({ draft, kind, highlights = [] }: { draft: Draft; k
           <dl className="flex flex-col gap-2 text-sm">
             {draft.faq.map((item, index) => (
               <div key={index}>
-                <dt className="font-medium">{item.q}</dt>
+                <dt className="font-medium">{clean(item.q)}</dt>
                 <dd className="text-fg-muted">
-                  <Marked text={item.a} highlights={highlights} />
+                  <Marked text={clean(item.a)} highlights={highlights} />
                 </dd>
               </div>
             ))}
           </dl>
         </section>
       ) : null}
-      {draft.cta ? <p className="rounded-md bg-brand-soft px-3 py-2 text-sm font-medium">Call to action: {draft.cta}</p> : null}
+      {draft.cta ? <p className="rounded-md bg-brand-soft px-3 py-2 text-sm font-medium">Call to action: {clean(draft.cta)}</p> : null}
     </article>
   );
 }
