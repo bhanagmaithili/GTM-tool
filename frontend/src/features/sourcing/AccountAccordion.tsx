@@ -34,7 +34,7 @@ export function AccountAccordion({ accountId, onAction }: { accountId: string; o
     <div className="bg-surface">
       {!account.has_full_evidence ? (
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm md:px-6">
-          <span className="text-fg-muted">{agency ? "This came from an intent check. Company research hasn't run yet." : "This result is from before Studio carried full evidence."}{account.status === "rework_requested" ? " It's with Studio now." : ""}</span>
+          <span className="text-fg-muted">{account.channel === "event" ? `This company is on ${account.source_label ?? "an event"}'s list and has no CRM account yet. Approving makes the account.` : agency ? "This came from an intent check. Company research hasn't run yet." : "This result is from before Studio carried full evidence."}{account.status === "rework_requested" ? " It's with Studio now." : ""}</span>
           {(reviewable || agency) && account.status !== "rework_requested" ? (
             <Button size="sm" disabled={refreshing} onClick={reResearch}>
               <RefreshCw aria-hidden className="size-3.5" /> {agency ? "Research this account" : "Re-research for full evidence"}

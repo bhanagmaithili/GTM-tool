@@ -6,12 +6,10 @@
  */
 import type { NewCompanyDomain } from './newCompanyDomain';
 import type { NewCompanyNote } from './newCompanyNote';
-import type { NewCompanyOwner } from './newCompanyOwner';
 
 export interface NewCompany {
   domain?: NewCompanyDomain;
   name: string;
   note?: NewCompanyNote;
-  owner?: NewCompanyOwner;
   row_id: string;
 }

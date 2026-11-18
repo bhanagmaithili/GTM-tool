@@ -47,7 +47,7 @@ _AGENCY_UNDECIDED = text(
     WHERE c.deleted_at IS NULL AND coalesce(c.priority_tag, '') <> 'agency_2026' AND NOT EXISTS (SELECT 1 FROM sourcing_accounts s WHERE s.company_id = c.id AND s.status IN ('agency_review', 'approved', 'backlog', 'snoozed', 'assigned', 'dismissed', 'ignored'))
     """
 )
-_AGENCY_REVIEW = text("SELECT count(*) FROM sourcing_accounts WHERE status = 'agency_review'")
+_AGENCY_REVIEW = text("SELECT count(*) FROM sourcing_accounts WHERE status = 'agency_review' AND channel IS DISTINCT FROM 'event'")
 _INTENT_MESSAGES = text("SELECT count(*) FROM notification_sends WHERE event = :event AND status = 'sent' AND created_at >= :since")
 _SENDERS_WITHOUT_LINKS = text("SELECT count(*) FROM users u WHERE u.is_active AND u.heyreach_sender_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM contact_linkedin_link l WHERE l.user_id = u.id)")
 _DRAFTS_WAITING = text("SELECT count(*) AS drafts, count(DISTINCT e.sender_id) AS reps FROM outreach_draft d JOIN enrollments e ON e.id = d.enrollment_id WHERE d.status = 'draft'")

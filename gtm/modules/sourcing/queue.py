@@ -92,7 +92,7 @@ def row_fields(row: SourcingAccountRecord) -> dict[str, Any]:
     return {
         "id": row.id, "section": row.section, "motion": row.motion, "domain": row.domain, "company_name": row.company_name, "company_id": row.company_id,
         "status": row.status, "verdict": row.verdict, "tier": row.tier, "icp_fit": row.icp_fit, "intent": row.intent, "confidence": row.confidence,
-        "lead_package": row.lead_package, "source_id": row.source_id, "source_label": source_names.source_label(row.source_id), "channel": row.channel, "exa_fallback": row.exa_fallback,
+        "lead_package": row.lead_package, "source_id": row.source_id, "source_label": f"Event: {research.get('event') or 'event'}" if row.channel == "event" else source_names.source_label(row.source_id), "channel": row.channel, "exa_fallback": row.exa_fallback,
         "possible_duplicate": row.possible_duplicate, "duplicate_of_id": row.duplicate_of_id, "duplicate_of_name": row.duplicate_of_name,
         "is_test": row.is_test, "returning": bool(row.past_context), "run_id": row.run_id, "routing_notes": row.routing_notes or [],
         "hq": row.hq, "region": row.region, "category": row.category, "core_sor": row.core_sor, "fit_type": row.fit_type, "money_band": _band(row), "money_bar_met": _bar_met(row), "revenue_disagrees": derive.sources_disagree(research.get("revenue_metrics")),
@@ -202,7 +202,7 @@ async def facets(session: AsyncSession, filters: QueueFilters) -> QueueFacets:
     base = QueueFilters(section=filters.section, motion=filters.motion, statuses=filters.statuses, show_test=filters.show_test)
     rows = (await session.execute(filtered(
         select(
-            _a.verdict, _a.tier, _a.source_id, _a.fit_type, _a.research["round"].astext.label("round"), _a.confidence, derive.money_band_column(_a).label("band"), _a.ownership, _a.region, _a.category, _a.negative_signal_types,
+            _a.verdict, _a.tier, _a.source_id, _a.fit_type, _a.research["round"].astext.label("round"), _a.confidence, _a.channel, _a.research["event"].astext.label("event_name"), derive.money_band_column(_a).label("band"), _a.ownership, _a.region, _a.category, _a.negative_signal_types,
             _a.icp_fit, shown_intent().label("shown_intent"), _a.revenue_best_usd, _a.funding_total_usd, _a.last_round_date, _a.impl_cycle_max_months, _a.has_ps_hiring, past_context.has_history().label("has_history"),
         ).select_from(_a), base,
     ))).all()  # fmt: skip
@@ -215,7 +215,7 @@ async def facets(session: AsyncSession, filters: QueueFilters) -> QueueFacets:
     fixed = {
         "icp_fit": "icp_fit", "intent": "shown_intent", "revenue": "revenue_best_usd", "funding": "funding_total_usd", "last_round": "last_round_date", "cycle": "impl_cycle_max_months", "ps_hiring": "has_ps_hiring", "past_context": "has_history",
     }  # fmt: skip
-    sources = {source_names.source_key(row.source_id): source_names.source_label(row.source_id) for row in rows if row.source_id and row.source_id.strip()}
+    sources = {source_names.source_key(row.source_id): (f"Event: {row.event_name or 'event'}" if row.channel == "event" else source_names.source_label(row.source_id)) or "" for row in rows if row.source_id and row.source_id.strip()}
     return QueueFacets(
         verdicts=values("verdict"), tiers=values("tier"), sources=[FacetOption(value=key, label=label) for key, label in sorted(sources.items(), key=lambda item: item[1].lower())], fit_types=values("fit_type"), confidences=values("confidence"), money_bands=values("band"),
         ownerships=sorted({known for row in rows if (known := derive.normalize_ownership(row.ownership))}), regions=values("region"), categories=values("category"),

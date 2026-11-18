@@ -1,0 +1,34 @@
+{
+  "id": "events-send-to-review",
+  "title": "Send event companies to review",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "summary": "From an event's Accounts tab, send the companies no account matches to the review queue, tagged with the event. Nothing is sent.",
+  "learned": [
+    "Where New companies and Send to review are",
+    "That nothing becomes an account or gets an owner until the reviewer approves"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-new-companies",
+      "text": "On the Accounts tab, New companies lists approved companies no account matches. Press Send to review: they go to Annie's sourcing review queue tagged with this event. The count you were shown must still be right. No account, owner or rotation turn is made yet, and nothing is sent.",
+      "action": "next"
+    }
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.100-evcoannie",
+  "version": "v5.100-evcoannie",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ]
+}
