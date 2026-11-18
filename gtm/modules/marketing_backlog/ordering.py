@@ -60,6 +60,7 @@ async def back_to_review(session: AsyncSession, actor: Actor, item: Item, now: d
         raise Conflict("Only an idea in Up next can go back to review.")
     item.status, item.accepted_by_id, item.accepted_at, item.awaiting_approval, item.updated_at = "suggested", None, None, False, now
     service.log(session, item, actor.user_id, "to_review", "Moved back to review.", now)
+    await service.refresh_todo(session, item.channel_id, now)
     return item
 
 

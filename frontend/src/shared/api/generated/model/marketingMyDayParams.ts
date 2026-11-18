@@ -11,7 +11,7 @@ tab?: MarketingMyDayTab;
 /**
  * Show only this kind of item.
  */
-tag?: 'london_event' | 'review' | 'lead' | 'audit_finding' | 'measure' | 'task' | null;
+tag?: 'london_event' | 'review' | 'planning' | 'lead' | 'audit_finding' | 'measure' | 'task' | null;
 /**
  * Your time zone: 'today' and 'overdue' follow your clock.
  * @maxLength 64

@@ -94,15 +94,28 @@ async def _pieces(session: AsyncSession, user_id: uuid.UUID, owner: WebsiteOwner
     return [p for p in waiting if p.id not in gone], staged
 
 
+async def grouped_on(session: AsyncSession) -> bool:
+    """The backlog to-do switch (marketing_backlog.todo): on, a channel's ideas are ONE grouped item that links to the Backlog, so the per-idea approval tasks are not listed next to it."""
+    from gtm.modules.marketing_backlog import todo  # imported here: the backlog module is the Marketing workspace's own, My day only reads its switch
+
+    return await todo.switch_on(session)
+
+
 def _task_item(r, zone, today, sunday, names, ident) -> MyDayItem | None:  # noqa: ANN001
     kind, source_id = ident
     due = _due_on(r.due_at, zone)
     label = r.title[len(r.event_name) + 2:] if r.event_name and r.title.startswith(f"{r.event_name}: ") else r.title
     tag = tag_of(kind)
+    link = (r.action_payload or {}).get("link") if kind == "backlog_todo" else None  # a backlog item opens the channel and tab it names (planning)
     open_as, open_id = ("event", str(r.entity_id)) if tag == "london_event" and r.entity_type == "event" else ("finding", source_id) if kind == "audit_finding" else ("task", str(r.id))
     return MyDayItem(key=f"task:{r.id}", source_kind=kind, source_id=source_id, title=label, owner_id=r.assigned_to_id, owner_name=names.get(r.assigned_to_id), due_on=due,
                      group=_group(due, today, sunday) if due else "no_date", tag=tag, tag_label=TAG_LABELS[tag], event_name=r.event_name if tag == "london_event" else None,
-                     status=r.status, open_as=open_as, open_id=open_id, task_id=r.id)  # fmt: skip
+                     status=r.status, open_as=open_as, open_id=open_id, task_id=r.id, link=link)  # fmt: skip
+
+
+def _draft_title(p) -> str:  # noqa: ANN001
+    """'Review draft · <Channel>: <title>' (the channel is the piece's own); a piece with no channel keeps its title."""
+    return f"Review draft · {p.channel}: {p.title}" if getattr(p, "channel", None) else p.title
 
 
 async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: datetime, owner: WebsiteOwner) -> list[MyDayItem]:
@@ -115,7 +128,10 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
     piece_ids, staged_ids = {p.id for p in waiting}, {p.id for p in staged}
     piece_due: dict[uuid.UUID, date] = {}
     found: dict[tuple[str, str], MyDayItem] = {}
+    grouped = await grouped_on(session)
     for r in rows:
+        if grouped and (r.system_key or "").startswith("backlog_accept:"):
+            continue  # the channel's grouped "Approve N accepted ideas" item stands for these (kept open underneath)
         kind, source_id = source_of(r)
         if kind == "content_step" and source_id in steps and steps[source_id][1] in STEP_KINDS_ON_THE_PIECE:
             piece = steps[source_id][0]
@@ -128,8 +144,9 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
         found.setdefault((kind, source_id), item)
     for p in waiting:  # the piece is the row for review / approve / publish
         due = piece_due.get(p.id, today)
-        found[("review_piece", str(p.id))] = MyDayItem(key=f"piece:{p.id}", source_kind="review_piece", source_id=str(p.id), title=p.title, owner_id=p.owner_id, owner_name=names.get(p.owner_id),
-                                                       due_on=due, group=_group(due, today, sunday), tag="review", tag_label=TAG_LABELS["review"], status=p.status, open_as="piece", open_id=str(p.id))  # fmt: skip
+        found[("review_piece", str(p.id))] = MyDayItem(key=f"piece:{p.id}", source_kind="review_piece", source_id=str(p.id), title=_draft_title(p) if grouped else p.title, owner_id=p.owner_id, owner_name=names.get(p.owner_id),
+                                                       due_on=due, group=_group(due, today, sunday), tag="review", tag_label=TAG_LABELS["review"], status=p.status, open_as="piece", open_id=str(p.id),
+                                                       link=f"/marketing/review-send?piece={p.id}" if grouped else None)  # fmt: skip
     if staged:  # website-owner pages on staging: ONE row, until the hourly check sets them live
         first, due = staged[0], min([piece_due.get(p.id, today) for p in staged])
         found[("staged_page", str(first.id))] = MyDayItem(

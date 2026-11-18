@@ -210,5 +210,6 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         created += 1
     asked_partial = partial or status == "partial" or str(body.get("status") or "").lower() == "partial"
     note = ("partial answer: " if asked_partial else "") + f"{created} suggested, {len(skipped)} left out as already covered or empty" + (f", {dropped} unknown fact reference{'s' if dropped != 1 else ''} dropped" if dropped else "") + "."
+    await service.refresh_todo(session, channel.id, now)  # the channel's "Review N new ideas" item
     run.status, run.error, run.ingested_at, run.skipped = "succeeded", None, now, skipped  # the shared route says "couldn't be read" for an answer it has no wrapper key for; this one was read
     run.counts = {**(run.counts or {}), "created": created, "skipped": len(skipped), "dropped_fact_ids": dropped, "note": note, **({"agent_notes": _text(answer.get("notes"), 1000)} if answer.get("notes") else {}), **({"agent_issues": [str(i)[:300] for i in answer["issues"][:10]]} if isinstance(answer.get("issues"), list) and answer["issues"] else {})}

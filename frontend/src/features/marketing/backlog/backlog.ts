@@ -45,3 +45,7 @@ export function nextRunLine(c: Channel): string {
   const head = run?.sequence_name ? `${run.sequence_name}${by ? ` needs a theme by ${by}` : ""}. ` : "";
   return `${head}${next > 0 ? "The top idea in Up next becomes the theme of the next run." : "Nothing is in Up next yet: accept an idea so the next run has a theme."}`;
 }
+
+export type IdeaTab = "review" | "next" | "used";
+/** The tab names a link carries (?tab=to_review | up_next | used) and the tab each opens. */
+export const TAB_OF_LINK: Record<string, IdeaTab> = { to_review: "review", up_next: "next", used: "used" };

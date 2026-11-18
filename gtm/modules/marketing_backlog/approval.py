@@ -111,7 +111,11 @@ async def request(session: AsyncSession, actor: Actor, item: Item, now: datetime
         raise Conflict("Only a Suggested idea that isn't already waiting can be sent for approval.")
     item.awaiting_approval, item.updated_at = True, now
     service.log(session, item, actor.user_id, "approval_asked", "Accepted by the owner; waiting for the approval step.", now)
-    await _task(session, item, channel, await approver_of(session), now)
+    from gtm.modules.marketing_backlog import todo  # imported here: todo imports this module
+
+    if not await todo.switch_on(session):  # with the grouped to-do on, ONE "Approve N accepted ideas" item per channel stands for these; off, nothing changes
+        await _task(session, item, channel, await approver_of(session), now)
+    await service.refresh_todo(session, item.channel_id, now)
     return item
 
 
@@ -127,6 +131,7 @@ async def approve(session: AsyncSession, actor: Actor, item: Item, now: datetime
     item.status, item.awaiting_approval, item.accepted_by_id, item.accepted_at, item.updated_at = "accepted", False, actor.user_id, now, now
     service.log(session, item, actor.user_id, "approved", None, now)
     await _close_task(session, item, now)
+    await service.refresh_todo(session, item.channel_id, now)
     return item
 
 
@@ -135,6 +140,7 @@ async def decline(session: AsyncSession, actor: Actor, item: Item, reason: str, 
     item.status, item.awaiting_approval, item.reject_reason, item.updated_at = "rejected", False, reason.strip(), now
     service.log(session, item, actor.user_id, "declined", reason.strip(), now)
     await _close_task(session, item, now)
+    await service.refresh_todo(session, item.channel_id, now)
     return item
 
 

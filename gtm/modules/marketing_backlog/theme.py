@@ -60,6 +60,7 @@ async def take_next(session: AsyncSession, seq: Sequence, run: Run, now: datetim
     run.notes = f"{run.notes}\n\n{notes_for(item)}" if (run.notes or "").strip() else notes_for(item)
     item.status, item.sequence_id, item.run_id, item.piece_id, item.updated_at = "scheduled", seq.id, run.id, run.piece_id, now
     service.log(session, item, None, "scheduled", f"Taken as the theme of {seq.name} ({run.period_start.isoformat()}).", now)
+    await service.refresh_todo(session, channel.id, now)
     return item
 
 

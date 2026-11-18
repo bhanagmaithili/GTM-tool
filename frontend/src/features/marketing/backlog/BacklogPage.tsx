@@ -8,6 +8,7 @@ import { ChannelHeader } from "./ChannelHeader";
 import { ChannelSettingsDrawer } from "./ChannelSettingsDrawer";
 import { ChannelRail, type RailView } from "./ChannelRail";
 import { GetIdeasBox } from "./GetIdeasBox";
+import { TAB_OF_LINK } from "./backlog";
 import { IdeaTabs } from "./IdeaTabs";
 import { ItemDialog } from "./ItemDialog";
 import { NewItemDialog } from "./NewItemDialog";
@@ -21,6 +22,7 @@ export function BacklogPage() {
   const suggest = useSuggestStatus();
   const ask = useAskForSuggestions();
   const wanted = new URLSearchParams(window.location.search).get("channel")?.toLowerCase(); // a link such as /marketing/backlog?channel=Pillar%20pages opens on that channel (its id or its name)
+  const wantedTab = TAB_OF_LINK[new URLSearchParams(window.location.search).get("tab") ?? ""]; // ?tab=to_review | up_next | used: where a My day item lands
   const [picked, setPicked] = useState<string | null>(null);
   const [chosenView, setChosenView] = useState<RailView | null>(null);
   const [query, setQuery] = useState("");
@@ -86,7 +88,7 @@ export function BacklogPage() {
                   {fallbackNotice ? <p role="status" className="rounded-md bg-surface-raised px-3 py-2 text-sm">{fallbackNotice}</p> : null}
                   <ChannelHeader channel={channel} actions={<Button size="sm" onClick={() => setSettings(true)}><Settings /> Channel settings</Button>} />
                   <GetIdeasBox disabled={!canAsk} busy={ask.isPending} hint={hint} error={askError} running={Boolean(channel.running)} notice={notice} canAdd={channel.can_manage} onAsk={askNow} onAdd={() => setAdding(true)} />
-                  <IdeaTabs key={channel.id} channel={channel} canAct={channel.can_manage} />
+                  <IdeaTabs key={channel.id} channel={channel} canAct={channel.can_manage} initialTab={channel === deepLinked ? wantedTab : undefined} />
                 </>
               ) : (
                 <EmptyState title="No channel to show" description="Nothing matches. Clear the search or switch to All." />

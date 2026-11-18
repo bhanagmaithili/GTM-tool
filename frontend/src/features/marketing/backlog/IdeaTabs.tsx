@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { EmptyState, ErrorState, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui";
 import { type BacklogChannel, type BacklogItem, useBacklogItems } from "./backlogApi";
+import { type IdeaTab } from "./backlog";
 import { IdeaCard } from "./IdeaCard";
 import { ItemDialog } from "./ItemDialog";
 import { UpNextList } from "./UpNextList";
@@ -14,8 +15,8 @@ function List({ items, loading, failed, empty, children }: { items: BacklogItem[
 }
 
 /** The channel's ideas in three tabs: To review, Up next (ordered) and Used & rejected. `canAct` is false for a channel the viewer only reads. */
-export function IdeaTabs({ channel, canAct }: { channel: BacklogChannel; canAct: boolean }) {
-  const [tab, setTab] = useState("review");
+export function IdeaTabs({ channel, canAct, initialTab }: { channel: BacklogChannel; canAct: boolean; initialTab?: IdeaTab }) {
+  const [tab, setTab] = useState<string>(initialTab ?? "review");
   const [open, setOpen] = useState<string | null>(null);
   const review = useBacklogItems(channel.id, "suggested");
   const scheduled = useBacklogItems(channel.id, "scheduled");
