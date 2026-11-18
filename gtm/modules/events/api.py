@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.events import approval_api, brief, fireside_api, deliverables_api, finance_api, fit_research_api, followup_api, foundation_api, results_api, service, spend_api, spend_lines_api, sweeps
+from gtm.modules.events import approval_api, brief, fireside_api, deliverables_api, finance_api, fit_research_api, followup_api, foundation_api, invite_funnel_api, results_api, service, spend_api, spend_lines_api, sweeps
 from gtm.modules.events.schemas import AccountEvent, EventChange, EventCreate, EventSettingsChange, EventsOverview, Participant, SweepStarted
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import Actor, CurrentActor
@@ -22,6 +22,7 @@ router.include_router(deliverables_api.router)  # before /{event_id}
 router.include_router(fit_research_api.router)  # before /{event_id}: /intake/suggested is not an event id
 router.include_router(spend_lines_api.router)
 router.include_router(results_api.router)
+router.include_router(invite_funnel_api.router)
 router.include_router(fireside_api.router)
 router.include_router(approval_api.router)
 router.include_router(foundation_api.router)
