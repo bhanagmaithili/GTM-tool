@@ -5,6 +5,8 @@ import type { Draft } from "./parseDraft";
 import { stripSourceTags as clean } from "./stripSourceTags";
 
 const PATH: Record<string, string> = { page: "", article: "blog/", comparison_page: "compare/" };
+/** A section whose heading is just FAQ / FAQs / Frequently asked questions: the questions show once, from faq[], so the Preview leaves this one out. */
+const isFaqHeading = (heading: string) => /^\s*(?:faqs?|frequently asked questions)\s*[?:]?\s*$/i.test(heading);
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Text with the quoted passages the Checker flagged marked. A quote that is not found is left to the Checker panel. */
@@ -38,7 +40,7 @@ export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { 
           <Marked text={clean(draft.answerFirst)} highlights={highlights} />
         </p>
       ) : null}
-      {draft.sections.map((section, index) => (
+      {draft.sections.filter((section) => !(draft.faq.length && isFaqHeading(section.heading))).map((section, index) => (
         <section key={index} aria-label={section.heading || `Section ${index + 1}`}>
           {section.heading ? <h3 className="mb-1 text-base font-medium">{clean(section.heading)}</h3> : null}
           {flagged(clean(section.body)) ? (
