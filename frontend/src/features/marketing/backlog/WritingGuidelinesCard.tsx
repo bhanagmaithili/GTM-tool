@@ -15,6 +15,7 @@ export function WritingGuidelinesCard({ channelId }: { channelId: string }) {
       guideline={data}
       save={(text) => save.mutateAsync(text)}
       saving={save.isPending}
+      editors="Its owner, a Marketing head or an admin"
     />
   );
 }

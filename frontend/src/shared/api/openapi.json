@@ -44892,6 +44892,132 @@
         "title": "GuideChange",
         "type": "object"
       },
+      "Guideline": {
+        "properties": {
+          "can_edit": {
+            "description": "Whether the viewer (or the person viewed as) can change it. Everyone on the Marketing team can read it.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was last edited (UTC; the screen shows it in the viewer's time).",
+            "title": "Edited At"
+          },
+          "edited_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who last edited it.",
+            "title": "Edited By"
+          },
+          "max_chars": {
+            "default": 4000,
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "text": {
+            "description": "Plain text. Approved facts, client permissions and competitor claims stay hard limits and win over any style.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "can_edit"
+        ],
+        "title": "Guideline",
+        "type": "object"
+      },
+      "GuidelineChange": {
+        "properties": {
+          "text": {
+            "default": "",
+            "description": "The new text; empty clears it.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "GuidelineChange",
+        "type": "object"
+      },
+      "GuidelineSettings": {
+        "properties": {
+          "house_editor_ids": {
+            "description": "The people, besides admins, who edit the house style.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "House Editor Ids",
+            "type": "array"
+          },
+          "house_editor_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "House Editor Names",
+            "type": "array"
+          },
+          "on": {
+            "description": "When on, requests to Studio carry the house style and the channel's guideline. Off: nothing is sent. Words only; nothing is posted or published.",
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on",
+          "house_editor_ids",
+          "house_editor_names"
+        ],
+        "title": "GuidelineSettings",
+        "type": "object"
+      },
+      "GuidelineSettingsChange": {
+        "properties": {
+          "house_editor_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "House Editor Ids"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          }
+        },
+        "title": "GuidelineSettingsChange",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -140069,6 +140195,102 @@
         ]
       }
     },
+    "/api/v2/marketing-backlog/channels/{channel_id}/guidelines": {
+      "get": {
+        "description": "A channel's writing guideline (read by the Marketing team; edited by the channel's owner, a Marketing head or an admin).",
+        "operationId": "get_channel_guidelines",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guideline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Channel Guidelines",
+        "tags": [
+          "marketing-backlog"
+        ]
+      },
+      "put": {
+        "description": "Change a channel's writing guideline (its owner, a Marketing head or an admin). Stamped with who made the change and when.",
+        "operationId": "put_channel_guidelines",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuidelineChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guideline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Channel Guidelines",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
     "/api/v2/marketing-backlog/channels/{channel_id}/suggest": {
       "post": {
         "description": "'Suggest more': ask the Marketing agent for ideas for this channel (its owner, a Marketing head or an admin). The ideas arrive as Suggested items later; nothing is accepted for you. An optional body ``{theme, count}`` asks for ideas that serve your own theme.",
@@ -140125,6 +140347,130 @@
           }
         },
         "summary": "Ask For Suggestions",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/guidelines-settings": {
+      "get": {
+        "description": "Admins only: the switch and the house style editors.",
+        "operationId": "get_guideline_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuidelineSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Guideline Settings",
+        "tags": [
+          "marketing-backlog"
+        ]
+      },
+      "put": {
+        "description": "Admins only. The switch is off until an admin turns it on; the editors are people by id.",
+        "operationId": "put_guideline_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuidelineSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuidelineSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Guideline Settings",
+        "tags": [
+          "marketing-backlog"
+        ]
+      }
+    },
+    "/api/v2/marketing-backlog/guidelines/house-style": {
+      "get": {
+        "description": "The house style the agents are told to write in (read by the Marketing team; edited by its editors and admins).",
+        "operationId": "get_house_style",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guideline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get House Style",
+        "tags": [
+          "marketing-backlog"
+        ]
+      },
+      "put": {
+        "description": "Change the house style (its editors and admins only). The change is stamped with who made it and when.",
+        "operationId": "put_house_style",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuidelineChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guideline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put House Style",
         "tags": [
           "marketing-backlog"
         ]

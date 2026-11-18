@@ -32,6 +32,7 @@ export function HouseStyleCard() {
         guideline={house.data}
         save={(text) => save.mutateAsync(text)}
         saving={save.isPending}
+        editors="An admin or someone an admin listed"
       />
       {isAdmin && settings.data ? (
         <section className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface p-4" aria-label="Writing guidelines switch">

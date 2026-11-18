@@ -10,10 +10,12 @@ interface Props {
   guideline: Guideline;
   save: (text: string) => Promise<unknown>;
   saving: boolean;
+  /** Who edits it, said to everyone who can only read it. */
+  editors: string;
 }
 
 /** One writing-guidelines box: plain text, who last edited it and when, and a Save for the people allowed to edit. Everyone else reads it. */
-export function GuidelineBox({ title, help, guideline, save, saving }: Props) {
+export function GuidelineBox({ title, help, guideline, save, saving, editors }: Props) {
   const [text, setText] = useState(guideline.text);
   const dirty = text.trim() !== guideline.text.trim();
   const submit = async () => {
@@ -36,7 +38,7 @@ export function GuidelineBox({ title, help, guideline, save, saving }: Props) {
             Save
           </Button>
         ) : (
-          <p className="text-xs text-fg-muted">You can read this. Its owner, a Marketing head or an admin edits it.</p>
+          <p className="text-xs text-fg-muted">You can read this. {editors} edits it.</p>
         )}
       </div>
     </section>

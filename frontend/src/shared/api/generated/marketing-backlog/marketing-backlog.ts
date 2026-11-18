@@ -32,6 +32,10 @@ import type {
   BacklogItemChange,
   BacklogItemCreate,
   BacklogItemDetail,
+  Guideline,
+  GuidelineChange,
+  GuidelineSettings,
+  GuidelineSettingsChange,
   HTTPValidationError,
   ListBacklogItemsParams,
   Reject,
@@ -323,6 +327,180 @@ export function useListBacklogChannels<TData = Awaited<ReturnType<typeof listBac
 
 
 /**
+ * A channel's writing guideline (read by the Marketing team; edited by the channel's owner, a Marketing head or an admin).
+ * @summary Get Channel Guidelines
+ */
+export const getGetChannelGuidelinesUrl = (channelId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing-backlog/channels/${channelId}/guidelines`
+}
+
+export const getChannelGuidelines = async (channelId: string, options?: RequestInit): Promise<Guideline> => {
+  
+  return apiFetch<Guideline>(getGetChannelGuidelinesUrl(channelId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetChannelGuidelinesQueryKey = (channelId?: string,) => {
+    return [
+    `/api/v2/marketing-backlog/channels/${channelId}/guidelines`
+    ] as const;
+    }
+
+    
+export const getGetChannelGuidelinesQueryOptions = <TData = Awaited<ReturnType<typeof getChannelGuidelines>>, TError = HTTPValidationError>(channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelGuidelines>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetChannelGuidelinesQueryKey(channelId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getChannelGuidelines>>> = ({ signal }) => getChannelGuidelines(channelId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(channelId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getChannelGuidelines>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetChannelGuidelinesQueryResult = NonNullable<Awaited<ReturnType<typeof getChannelGuidelines>>>
+export type GetChannelGuidelinesQueryError = HTTPValidationError
+
+
+export function useGetChannelGuidelines<TData = Awaited<ReturnType<typeof getChannelGuidelines>>, TError = HTTPValidationError>(
+ channelId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelGuidelines>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getChannelGuidelines>>,
+          TError,
+          Awaited<ReturnType<typeof getChannelGuidelines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetChannelGuidelines<TData = Awaited<ReturnType<typeof getChannelGuidelines>>, TError = HTTPValidationError>(
+ channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelGuidelines>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getChannelGuidelines>>,
+          TError,
+          Awaited<ReturnType<typeof getChannelGuidelines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetChannelGuidelines<TData = Awaited<ReturnType<typeof getChannelGuidelines>>, TError = HTTPValidationError>(
+ channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelGuidelines>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Channel Guidelines
+ */
+
+export function useGetChannelGuidelines<TData = Awaited<ReturnType<typeof getChannelGuidelines>>, TError = HTTPValidationError>(
+ channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelGuidelines>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetChannelGuidelinesQueryOptions(channelId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Change a channel's writing guideline (its owner, a Marketing head or an admin). Stamped with who made the change and when.
+ * @summary Put Channel Guidelines
+ */
+export const getPutChannelGuidelinesUrl = (channelId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing-backlog/channels/${channelId}/guidelines`
+}
+
+export const putChannelGuidelines = async (channelId: string,
+    guidelineChange: GuidelineChange, options?: RequestInit): Promise<Guideline> => {
+  
+  return apiFetch<Guideline>(getPutChannelGuidelinesUrl(channelId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      guidelineChange,)
+  }
+);}
+
+
+
+
+export const getPutChannelGuidelinesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putChannelGuidelines>>, TError,{channelId: string;data: GuidelineChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putChannelGuidelines>>, TError,{channelId: string;data: GuidelineChange}, TContext> => {
+
+const mutationKey = ['putChannelGuidelines'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putChannelGuidelines>>, {channelId: string;data: GuidelineChange}> = (props) => {
+          const {channelId,data} = props ?? {};
+
+          return  putChannelGuidelines(channelId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutChannelGuidelinesMutationResult = NonNullable<Awaited<ReturnType<typeof putChannelGuidelines>>>
+    export type PutChannelGuidelinesMutationBody = GuidelineChange
+    export type PutChannelGuidelinesMutationError = HTTPValidationError
+
+    /**
+ * @summary Put Channel Guidelines
+ */
+export const usePutChannelGuidelines = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putChannelGuidelines>>, TError,{channelId: string;data: GuidelineChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putChannelGuidelines>>,
+        TError,
+        {channelId: string;data: GuidelineChange},
+        TContext
+      > => {
+
+      const mutationOptions = getPutChannelGuidelinesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * 'Suggest more': ask the Marketing agent for ideas for this channel (its owner, a Marketing head or an admin). The ideas arrive as Suggested items later; nothing is accepted for you. An optional body ``{theme, count}`` asks for ideas that serve your own theme.
  * @summary Ask For Suggestions
  */
@@ -392,6 +570,352 @@ export const useAskForSuggestions = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getAskForSuggestionsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Admins only: the switch and the house style editors.
+ * @summary Get Guideline Settings
+ */
+export const getGetGuidelineSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing-backlog/guidelines-settings`
+}
+
+export const getGuidelineSettings = async ( options?: RequestInit): Promise<GuidelineSettings> => {
+  
+  return apiFetch<GuidelineSettings>(getGetGuidelineSettingsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetGuidelineSettingsQueryKey = () => {
+    return [
+    `/api/v2/marketing-backlog/guidelines-settings`
+    ] as const;
+    }
+
+    
+export const getGetGuidelineSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getGuidelineSettings>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuidelineSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGuidelineSettingsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGuidelineSettings>>> = ({ signal }) => getGuidelineSettings({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGuidelineSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGuidelineSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getGuidelineSettings>>>
+export type GetGuidelineSettingsQueryError = unknown
+
+
+export function useGetGuidelineSettings<TData = Awaited<ReturnType<typeof getGuidelineSettings>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuidelineSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGuidelineSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getGuidelineSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGuidelineSettings<TData = Awaited<ReturnType<typeof getGuidelineSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuidelineSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGuidelineSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getGuidelineSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGuidelineSettings<TData = Awaited<ReturnType<typeof getGuidelineSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuidelineSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Guideline Settings
+ */
+
+export function useGetGuidelineSettings<TData = Awaited<ReturnType<typeof getGuidelineSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuidelineSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGuidelineSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins only. The switch is off until an admin turns it on; the editors are people by id.
+ * @summary Put Guideline Settings
+ */
+export const getPutGuidelineSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing-backlog/guidelines-settings`
+}
+
+export const putGuidelineSettings = async (guidelineSettingsChange: GuidelineSettingsChange, options?: RequestInit): Promise<GuidelineSettings> => {
+  
+  return apiFetch<GuidelineSettings>(getPutGuidelineSettingsUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      guidelineSettingsChange,)
+  }
+);}
+
+
+
+
+export const getPutGuidelineSettingsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putGuidelineSettings>>, TError,{data: GuidelineSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putGuidelineSettings>>, TError,{data: GuidelineSettingsChange}, TContext> => {
+
+const mutationKey = ['putGuidelineSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putGuidelineSettings>>, {data: GuidelineSettingsChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  putGuidelineSettings(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutGuidelineSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof putGuidelineSettings>>>
+    export type PutGuidelineSettingsMutationBody = GuidelineSettingsChange
+    export type PutGuidelineSettingsMutationError = HTTPValidationError
+
+    /**
+ * @summary Put Guideline Settings
+ */
+export const usePutGuidelineSettings = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putGuidelineSettings>>, TError,{data: GuidelineSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putGuidelineSettings>>,
+        TError,
+        {data: GuidelineSettingsChange},
+        TContext
+      > => {
+
+      const mutationOptions = getPutGuidelineSettingsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The house style the agents are told to write in (read by the Marketing team; edited by its editors and admins).
+ * @summary Get House Style
+ */
+export const getGetHouseStyleUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing-backlog/guidelines/house-style`
+}
+
+export const getHouseStyle = async ( options?: RequestInit): Promise<Guideline> => {
+  
+  return apiFetch<Guideline>(getGetHouseStyleUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetHouseStyleQueryKey = () => {
+    return [
+    `/api/v2/marketing-backlog/guidelines/house-style`
+    ] as const;
+    }
+
+    
+export const getGetHouseStyleQueryOptions = <TData = Awaited<ReturnType<typeof getHouseStyle>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouseStyle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHouseStyleQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHouseStyle>>> = ({ signal }) => getHouseStyle({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHouseStyle>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetHouseStyleQueryResult = NonNullable<Awaited<ReturnType<typeof getHouseStyle>>>
+export type GetHouseStyleQueryError = unknown
+
+
+export function useGetHouseStyle<TData = Awaited<ReturnType<typeof getHouseStyle>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouseStyle>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHouseStyle>>,
+          TError,
+          Awaited<ReturnType<typeof getHouseStyle>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetHouseStyle<TData = Awaited<ReturnType<typeof getHouseStyle>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouseStyle>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHouseStyle>>,
+          TError,
+          Awaited<ReturnType<typeof getHouseStyle>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetHouseStyle<TData = Awaited<ReturnType<typeof getHouseStyle>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouseStyle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get House Style
+ */
+
+export function useGetHouseStyle<TData = Awaited<ReturnType<typeof getHouseStyle>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouseStyle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetHouseStyleQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Change the house style (its editors and admins only). The change is stamped with who made it and when.
+ * @summary Put House Style
+ */
+export const getPutHouseStyleUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing-backlog/guidelines/house-style`
+}
+
+export const putHouseStyle = async (guidelineChange: GuidelineChange, options?: RequestInit): Promise<Guideline> => {
+  
+  return apiFetch<Guideline>(getPutHouseStyleUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      guidelineChange,)
+  }
+);}
+
+
+
+
+export const getPutHouseStyleMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putHouseStyle>>, TError,{data: GuidelineChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putHouseStyle>>, TError,{data: GuidelineChange}, TContext> => {
+
+const mutationKey = ['putHouseStyle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putHouseStyle>>, {data: GuidelineChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  putHouseStyle(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutHouseStyleMutationResult = NonNullable<Awaited<ReturnType<typeof putHouseStyle>>>
+    export type PutHouseStyleMutationBody = GuidelineChange
+    export type PutHouseStyleMutationError = HTTPValidationError
+
+    /**
+ * @summary Put House Style
+ */
+export const usePutHouseStyle = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putHouseStyle>>, TError,{data: GuidelineChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putHouseStyle>>,
+        TError,
+        {data: GuidelineChange},
+        TContext
+      > => {
+
+      const mutationOptions = getPutHouseStyleMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

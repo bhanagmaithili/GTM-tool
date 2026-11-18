@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from gtm.modules.content_sequences import agent, pipeline, runner
 from gtm.modules.marketing_backlog import guidelines, intel
@@ -65,7 +65,11 @@ async def test_viewing_as_the_owner_gives_the_owners_edit_right_and_nobody_outsi
     await db_session.commit()
     url = f"{URL}/channels/{channel.id}/guidelines"
     as_owner = {**bearer(token_for(owner, "marketing", impersonated_by=admin_id)), **MARKETING}
-    assert (await api.put(url, headers=as_owner, json={"text": "Written while viewing as the owner"})).status_code == 200  # the viewed user is the actor
+    assert (await api.put(url, headers=as_owner, json={"text": "Not allowed"})).status_code == 403  # viewing as without edit rights stays read-only
+    assert (await api.get(url, headers=as_owner)).json()["can_edit"] is True  # but the screen already shows the owner's own right
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:u, 'view_as_write', true)"), {"u": admin_id})
+    await db_session.commit()
+    assert (await api.put(url, headers=as_owner, json={"text": "Written while viewing as the owner"})).status_code == 200  # with edit rights the viewed user is the actor
     for role in ("ae", "sdr", "partnerships", "viewer"):
         who = await make_user(db_session, role=role)
         headers = {**bearer(token_for(who, role)), **MARKETING}
@@ -97,7 +101,8 @@ async def test_the_request_to_studio_carries_the_guidelines_only_while_the_switc
     only_house = await ask()
     assert "house_style" in only_house and "channel_guidelines" not in only_house  # empty text is left out, never sent blank
     assert (await api.put(HOUSE, headers=admin, json={"text": ""})).status_code == 200
-    assert not any(k in await ask() for k in keys)  # nothing written: no keys at all
+    blank = await ask()
+    assert not any(k in blank for k in keys)  # nothing written: no keys at all
     assert (await api.put(HOUSE, headers=admin, json={"text": "Back again"})).status_code == 200
     run = await intel.queue_for(db_session, channel, owner, NOW)
     await db_session.commit()
@@ -114,7 +119,8 @@ async def test_the_sequence_agent_call_carries_the_guidelines_of_its_channel_whe
     await runner.sweep(db_session, date(2026, 11, 18))
     studio = (await db_session.scalars(select(StudioRunRecord))).one()
     assert studio.job_slot == agent.AGENT_SLOT and sid
-    assert not any(k in await agent.build(db_session, studio, NOW) for k in ("house_style", "channel_guidelines"))  # off
+    first = await agent.build(db_session, studio, NOW)
+    assert not any(k in first for k in ("house_style", "channel_guidelines"))  # off
     await guidelines.set_on(db_session, True)
     await guidelines._save(db_session, {**await guidelines._blob(db_session), "house_style": {"text": "House words"}, "channels": {str(channel.id): {"text": "Channel words"}}})
     await db_session.commit()

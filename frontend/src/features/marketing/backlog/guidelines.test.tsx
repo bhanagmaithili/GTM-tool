@@ -49,7 +49,7 @@ describe("Writing guidelines", () => {
     const box = await screen.findByRole("textbox", { name: /Writing guidelines for this channel/ });
     expect(box).toHaveAttribute("readonly");
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
-    expect(screen.getByText(/owner, a Marketing head or an admin edits it/)).toBeInTheDocument();
+    expect(screen.getByText(/Its owner, a Marketing head or an admin edits it/)).toBeInTheDocument();
   });
 
   it("says plainly when it cannot be read, and while it is being read", async () => {
