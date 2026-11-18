@@ -1,7 +1,7 @@
 """What's new: a strong marketing signal asks for follow-up only on Tier 1 and open-deal accounts (18 Nov, C32-3).
 
-Revision ID: 889
-Revises: 882
+Revision ID: 893
+Revises: 892
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "889"
-down_revision = "882"
+revision = "893"
+down_revision = "892"
 branch_labels = None
 depends_on = None
 
