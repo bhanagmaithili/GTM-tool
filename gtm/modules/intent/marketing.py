@@ -12,10 +12,12 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import String, column, select, table, text
+from sqlalchemy import DateTime, String, column, select, table, text
 from sqlalchemy.dialects.postgresql import UUID, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import lifecycle
+from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.schedule import settings_of
 from gtm.modules.intent.vocabulary import DEFAULT_STRENGTH, MARKETING_SOURCE, MARKETING_TRIGGER, STRONG_EVENT_WORDS, STRONG_PAGE_WORDS
@@ -29,6 +31,7 @@ MarketingType = Literal["lead_form_filled", "event_attended", "ad_engagement", "
 _ONE_PER_KEY = text("source = 'marketing'")  # written out: a bound value stops matching the partial index
 _contacts = table("contacts", column("id", UUID), column("email", String))
 _companies = table("companies", column("id", UUID), column("domain", String))
+_accounts = table("companies", column("id", UUID), column("abm_tier", String), column("deleted_at", DateTime))
 
 
 class Company(BaseModel):
@@ -121,6 +124,20 @@ async def _workspace(session: AsyncSession, event: MarketingEvent, domain: str, 
     return "partner" if section == "partner" else "sales"
 
 
+async def _worth_follow_up(session: AsyncSession, watch: IntentWatchRecord, company_id: uuid.UUID | None) -> bool:
+    """C32-3 (sales side): a strong marketing signal asks for follow-up only on a Tier 1 account (the ABM tier) or one with a deal someone is working (open stage); any other account keeps the signal on its timeline only.
+    The partner side is not gated yet (a later row)."""
+    if company_id is not None:
+        if await session.scalar(select(_accounts.c.id).where(_accounts.c.id == company_id, _accounts.c.abm_tier == "tier_1", _accounts.c.deleted_at.is_(None))) is not None:
+            return True
+        if await session.scalar(select(DealRecord.id).where(DealRecord.company_id == company_id, DealRecord.deleted_at.is_(None), DealRecord.stage.not_in(lifecycle.NOT_OPEN)).limit(1).execution_options(**ALL_WORKSPACES)):
+            return True
+    if watch.deal_id is not None:
+        stage = await session.scalar(select(DealRecord.stage).where(DealRecord.id == watch.deal_id, DealRecord.deleted_at.is_(None)).execution_options(**ALL_WORKSPACES))
+        return stage is not None and stage not in lifecycle.NOT_OPEN
+    return False
+
+
 async def _store(session: AsyncSession, event: MarketingEvent, now: datetime, link: dict[str, Any] | None = None) -> tuple[bool, bool, bool]:
     """(stored, matched, flagged). One event, in the caller's savepoint."""
     domain = root_domain(event.company.domain)
@@ -151,7 +168,7 @@ async def _store(session: AsyncSession, event: MarketingEvent, now: datetime, li
         return False, bool(watch or company_id), False
     flagged = False
     # A client is only checked when someone we know moves on; a strong form fill there is stored, never flagged.
-    if watch is not None and strength == "strong" and watch.segment != "client" and not watch.trigger_reason:
+    if watch is not None and strength == "strong" and watch.segment != "client" and not watch.trigger_reason and (info["workspace"] == "partner" or await _worth_follow_up(session, watch, company_id)):
         trigger_watch(watch, MARKETING_TRIGGER, now)
         flagged = True
     return True, bool(watch or company_id), flagged
