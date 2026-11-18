@@ -10,7 +10,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import publish_audit
+from gtm.modules.content import draft_text, publish_audit
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.publish_schemas import PublishBlock
 from gtm.modules.content.tool_publish_framer_channels import FRAMER_SLOTS  # the CRM's own Framer routes (one slot per channel); while any is on, the Studio route below is off
@@ -81,14 +81,20 @@ async def slot_on(session: AsyncSession) -> bool:
     return slot is not None and slot.ready
 
 
+def _seen(piece: Piece) -> draft_text.View:
+    """The piece's meta and address as they read: its own field, else the agent's draft's (a structured draft keeps them inside the body)."""
+    return draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug)
+
+
 def address_end(piece: Piece) -> str:
-    return piece.publish_slug or make_slug(piece.title)
+    return _seen(piece).slug or make_slug(piece.title)
 
 
 def missing(piece: Piece) -> list[str]:
     """What the person still has to fill in, in plain words (the web address ending always has a value: it follows the title)."""
     need = (("meta_title", "a meta title"), ("meta_description", "a meta description"), ("target", "the website section"))
-    return [text for name, text in need if not getattr(piece, f"publish_{name}")] + ([] if address_end(piece) else ["a title to make the address from"])
+    seen = _seen(piece)
+    return [text for name, text in need if not (getattr(seen, name) if name != "target" else piece.publish_target)] + ([] if address_end(piece) else ["a title to make the address from"])
 
 
 async def target_items(session: AsyncSession) -> list[dict[str, str]]:
@@ -129,7 +135,7 @@ async def block(session: AsyncSession, actor: Actor, piece: Piece) -> PublishBlo
         return None
     checked = piece.publish_state in CHECKED_STATES
     verdict = await publish_audit.gate(session, piece) if checked else None
-    return PublishBlock(state=piece.publish_state, slug=address_end(piece), meta_title=piece.publish_meta_title, meta_description=piece.publish_meta_description, target=piece.publish_target,
+    return PublishBlock(state=piece.publish_state, slug=address_end(piece), meta_title=_seen(piece).meta_title or None, meta_description=_seen(piece).meta_description or None, target=piece.publish_target,
                         targets=await targets(session), missing=missing(piece), staging_url=piece.staging_url, live_url=piece.live_url, note=piece.publish_note, checked_at=piece.publish_checked_at, by_check_only=by_check_only(piece),
                         can_edit_details=may_edit_details(actor, piece), can_refresh=may_refresh(actor, piece), can_send=may_send(actor, piece) and await slot_on(session),
                         blocked=verdict.blockers if verdict else [], gate=verdict.status if verdict else "none", gate_reason=verdict.reason if verdict else None)  # fmt: skip
