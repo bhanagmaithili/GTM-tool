@@ -50,3 +50,10 @@ export const FRAMER_STATUS: Record<string, string> = {
   "waiting for the site": "Not a draft in Framer any more, but the page is not up on the website yet. The CRM looks again every hour.",
   live: "Live on the website.",
 };
+
+/** The example address in the "Where it was posted" box, by what the piece is: a video goes on YouTube, a LinkedIn post on LinkedIn. */
+export function postedPlaceholder(piece: { kind?: string | null; channel?: string | null }): string {
+  if (piece.kind === "video" || /youtube/i.test(piece.channel ?? "")) return "https://www.youtube.com/watch?v=...";
+  if (/linkedin/i.test(piece.channel ?? "")) return "https://www.linkedin.com/posts/...";
+  return "https://...";
+}

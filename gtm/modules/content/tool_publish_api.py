@@ -36,10 +36,20 @@ async def _slot_view(session: DbSession, slot: Slot) -> PublishSlotView:
     return PublishSlotView(key=slot.key, tool=adapter.label, kinds=list(adapter.kinds), enabled=slot.enabled, connected=why is None, why_not=why, settings=dict(slot.settings or {}), setting_names=list(adapter.setting_names))
 
 
+async def _ensure_rows(session: DbSession) -> None:
+    """A tool that is built has its slot row, OFF. A row a migration did not make (a slot added on a later train, or lost) is made here, so an admin can always see it and switch it on."""
+    have = set((await session.scalars(select(Slot.key))).all())
+    if missing := sorted(set(ADAPTERS) - have):
+        for key in missing:
+            session.add(Slot(key=key, enabled=False, settings={}))
+        await session.commit()
+
+
 @router.get("/publish-slots", response_model=list[PublishSlotView])
 async def list_content_publish_slots(session: DbSession, actor: CurrentActor) -> list[PublishSlotView]:
     """The publish slots, one per tool kind, and whether each is on and connected. All are off to begin with."""
     service.require_marketing(actor)
+    await _ensure_rows(session)
     rows = (await session.scalars(select(Slot).order_by(Slot.key))).all()
     return [await _slot_view(session, s) for s in rows if s.key in ADAPTERS]
 
@@ -49,6 +59,7 @@ async def change_content_publish_slot(key: str, body: PublishSlotChange, session
     """Admins only: switch a slot on or off and keep its non-secret settings. Keys are never saved here; they belong to the tool's connection in Settings, Integrations."""
     service.require_marketing(actor)
     service.need(actor.is_admin, "Only an admin changes a publish slot.")
+    await _ensure_rows(session)
     slot = await session.get(Slot, key)
     if slot is None or key not in ADAPTERS:
         raise NotFound("That publish slot doesn't exist.")

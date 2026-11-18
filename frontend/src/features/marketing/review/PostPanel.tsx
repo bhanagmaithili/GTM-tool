@@ -5,6 +5,7 @@ import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
 import { Button, Field, Input } from "@/shared/ui";
 import { PublishPanel } from "./PublishPanel";
+import { postedPlaceholder } from "../toolpublish/labels";
 
 interface Props {
   piece: ContentPieceDetail;
@@ -40,7 +41,7 @@ export function PostPanel({ piece, busy, run }: Props) {
     <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
       <p className="text-sm text-fg-muted">Approved. Post it by hand, then say where. The CRM posts nothing.</p>
       <Field label="Where it was posted (required)">
-        <Input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://www.linkedin.com/posts/..." inputMode="url" />
+        <Input value={url} onChange={(event) => setUrl(event.target.value)} placeholder={postedPlaceholder(piece)} inputMode="url" />
       </Field>
       <div>
         <Button variant="primary" disabled={busy || !valid} onClick={() => void run(() => mark.mutateAsync({ pieceId: piece.id, data: { url: url.trim() } }), "Marked as posted")}>

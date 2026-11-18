@@ -120,3 +120,17 @@ async def test_an_unprocessed_public_video_is_not_live_yet_and_the_client_can_on
 
     names = {n for n in dir(youtube.YouTube) if not n.startswith("_")}
     assert names == {"channel", "video", "week"}  # reads only: nothing uploads, publishes or changes privacy
+
+
+async def test_a_built_slot_whose_row_is_missing_is_made_off_and_listed_so_an_admin_can_switch_it_on(api, db_session):
+    from sqlalchemy import text
+
+    _, member = await _marketer(db_session)
+    _, head = await _marketer(db_session, "admin")
+    await db_session.execute(text("DELETE FROM content_publish_slots WHERE key = :k"), {"k": SLOT})
+    await db_session.flush()
+    listed = (await api.get(f"{PIECES}/publish-slots", headers=member)).json()
+    youtube = [s for s in listed if s["key"] == SLOT]
+    assert len(youtube) == 1 and youtube[0]["tool"] == "YouTube video" and youtube[0]["enabled"] is False and youtube[0]["setting_names"] == ["channel_url"]
+    assert (await api.put(f"{PIECES}/publish-slots/{SLOT}", headers=head, json={"enabled": True})).status_code == 200
+    assert [s["enabled"] for s in (await api.get(f"{PIECES}/publish-slots", headers=member)).json() if s["key"] == SLOT] == [True]
