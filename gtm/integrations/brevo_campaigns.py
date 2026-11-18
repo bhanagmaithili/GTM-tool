@@ -47,9 +47,16 @@ class BrevoCampaigns:
             words = words.replace(self._key, "[key]")
         return ToolSaysNo(f"Brevo couldn't {doing} ({status})" + (f": {words[:200]}" if words.strip() else "."))
 
-    async def create_draft(self, *, name: str, subject: str, html: str, sender_name: str, sender_email: str, list_id: int, reply_to: str | None = None, tag: str | None = None) -> int:
-        """A new campaign for one list, left as a draft (no schedule is given, so Brevo sends nothing). Returns Brevo's id for it."""
-        payload: dict[str, Any] = {"name": name, "subject": subject, "sender": {"name": sender_name, "email": sender_email}, "htmlContent": html, "recipients": {"listIds": [int(list_id)]}}
+    async def create_draft(self, *, name: str, subject: str, html: str, sender_name: str, sender_email: str, list_id: int, reply_to: str | None = None, tag: str | None = None,
+                           template_id: int | None = None, params: dict[str, str] | None = None) -> int:  # fmt: skip
+        """A new campaign for one list, left as a draft (no schedule is given, so Brevo sends nothing). Returns Brevo's id for it.
+
+        With a template_id the campaign is made from that Brevo template and `params` fill its {{ params.X }} places; htmlContent is then left out (Brevo uses the template when there is none)."""
+        payload: dict[str, Any] = {"name": name, "subject": subject, "sender": {"name": sender_name, "email": sender_email}, "recipients": {"listIds": [int(list_id)]}}
+        if template_id:
+            payload["templateId"], payload["params"] = int(template_id), dict(params or {})
+        else:
+            payload["htmlContent"] = html
         if reply_to:
             payload["replyTo"] = reply_to
         if tag:
@@ -64,6 +71,32 @@ class BrevoCampaigns:
             return int(response.json()["id"])
         except (ValueError, KeyError, TypeError):
             raise ToolSaysNo("Brevo made no draft: its answer had no campaign id.") from None
+
+    async def update_draft(self, campaign_id: int, *, subject: str | None = None, html: str | None = None, params: dict[str, str] | None = None) -> None:
+        """Change a campaign that is still a draft: its subject and either its HTML or its template params. It only ever sends the fields given; there is no schedule, no send and no status change here."""
+        payload: dict[str, Any] = {}
+        if subject is not None:
+            payload["subject"] = subject
+        if html is not None:
+            payload["htmlContent"] = html
+        if params is not None:
+            payload["params"] = dict(params)
+        response = await self._call("PUT", f"/emailCampaigns/{int(campaign_id)}", "update the draft", json=payload)
+        if response.status_code >= 400:
+            raise self._refusal(response, "update the draft")
+
+    async def template(self, template_id: int) -> dict[str, Any] | None:
+        """A Brevo email template (id, name, whether it is active), read only. None when Brevo has no such template."""
+        response = await self._call("GET", f"/smtp/templates/{int(template_id)}", "read the template")
+        if response.status_code == 404:
+            return None
+        if response.status_code >= 400:
+            raise self._refusal(response, "read the template")
+        try:
+            body = response.json()
+        except ValueError:
+            raise ToolSaysNo("Brevo's answer about the template couldn't be read.") from None
+        return body if isinstance(body, dict) else None
 
     async def send_test(self, campaign_id: int, addresses: list[str]) -> None:
         """Brevo's own test email of a draft, to these addresses only. The caller decides which addresses are allowed."""
