@@ -86,6 +86,9 @@ async def settle(session: AsyncSession, lead: Lead, events: list[Event], cfg: Le
             else:
                 await follow_up.chat_post(session, lead, person, cfg, now)
         return result
+    held = await _guard(session, lead, now)  # a lead on an account that is do-not-contact, on hold, has a live deal, an owner or is in outreach waits for a person (Rakesh, 19 Nov)
+    if held:
+        return "held"
     row, settings = await routing.load(session)
     found = territory.from_form(lead.country, lead.raw, settings.us_countries)
     if found is None:
@@ -116,6 +119,25 @@ async def settle(session: AsyncSession, lead: Lead, events: list[Event], cfg: Le
     activity.add(session, lead.id, "assigned", f"Accepted as a marketing lead and given to {person.name}: {how}, so the rotation for people {label}.", agent=AGENT, actor_id=by, detail={"territory": where, "how": how, "assigned_to": str(person.id)})
     await _follow_up(session, lead, person, cfg, now)
     return "assigned"
+
+
+async def _guard(session: AsyncSession, lead: Lead, now: datetime) -> bool:
+    """True when the lead's matched account says it must not be accepted by itself; the lead stays pending with the reason in its history, once."""
+    from gtm.modules.intake import account_state
+
+    try:
+        async with session.begin_nested():
+            blocker = (await account_state.of_lead(session, lead)).blocker()
+    except Exception:  # noqa: BLE001  a lookup that fails must never block routing of a clean lead, nor accept a doubtful one: it waits
+        activity.add(session, lead.id, "assigned", "The account could not be checked, so the lead waits for a person instead of being accepted by itself.", agent=AGENT, detail={"assigned": False, "held": "unchecked"})
+        return True
+    if blocker is None:
+        return False
+    code, words = blocker
+    already = await session.scalar(select(Event.id).where(Event.lead_id == lead.id, Event.kind == "assigned", Event.detail["held"].astext == code).limit(1))
+    if already is None:
+        activity.add(session, lead.id, "assigned", f"Not accepted by itself: {words} It waits in the inbox for a person to review.", agent=AGENT, detail={"assigned": False, "held": code})
+    return True
 
 
 async def _follow_up(session: AsyncSession, lead: Lead, person: UserRecord, cfg: LeadAutomationRecord, now: datetime) -> None:
