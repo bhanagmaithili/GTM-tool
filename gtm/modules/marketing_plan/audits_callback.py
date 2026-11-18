@@ -24,6 +24,20 @@ from gtm.platform.types import utc_now_naive
 logger = logging.getLogger(__name__)
 router = APIRouter()
 _FAILED = frozenset({"failed", "failure", "error", "errored", "cancelled"})
+_OWN_ANSWER = ("tier1_propose", "listing_check", "answer_check")  # these read their own answer shape (proposals, listings, links), not findings + complete
+
+
+def needs_input(key: str, out: dict[str, Any]) -> str | None:
+    """The agent's reason when it could not do the audit, else None. Its own status error, or an answer with nothing checked, nothing found and not complete, is a run that never looked: never "0 found"."""
+    if key in _OWN_ANSWER:
+        return None
+    said = str(out.get("status") or "").strip().lower()
+    reason = str(out.get("reason") or out.get("error") or out.get("summary") or out.get("message") or "").strip()
+    if said in _FAILED:
+        return reason or "The agent said it could not run."
+    if out.get("complete") is not True and not out.get("checked") and not out.get("findings"):
+        return reason or "The agent checked nothing and did not say it was complete."
+    return None
 
 
 def _run_id(body: dict[str, Any]) -> uuid.UUID | None:
@@ -55,6 +69,8 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
         run.status, run.ended_at, run.error, run.output = "failed", now, str(body.get("error") or "Studio marked the run failed.")[:500], body
     elif out is None:
         run.status, run.ended_at, run.error, run.output = "failed", now, "Studio finished, but its answer could not be read.", body
+    elif (missing := needs_input(audit.key, out)) is not None:
+        run.status, run.ended_at, run.error, run.output = "failed", now, f"Needs input: {missing}"[:500], out  # the answer stays on the run; no finding is filed or closed
     else:
         try:
             async with session.begin_nested():

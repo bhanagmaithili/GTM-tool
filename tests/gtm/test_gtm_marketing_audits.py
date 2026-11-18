@@ -678,3 +678,27 @@ async def test_a_claims_finding_keeps_the_issue_the_excerpt_the_customer_and_the
     assert len(found) == 1 and {k: found[0][k] for k in ("issue", "excerpt", "customer", "approved_alternative")} == {"issue": "unapproved_number", "excerpt": "went live in 3 weeks", "customer": "Encore Co", "approved_alternative": "went live in 6 weeks"}
     other = await api.post(f"{BASE}/audits/links/run", headers=ceo)
     assert other.status_code == 202
+
+
+async def test_an_answer_that_says_error_or_checked_nothing_is_a_run_that_needs_input_not_a_success_with_zero_found(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    kept = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_answer(kept["id"], [{"title": "Tag missing", "url": "https://beacon.li/a"}]), headers=TOKEN)
+    await db_session.commit()
+    for said in ({"status": "error", "summary": "Unable to audit: the required site-audit input (pages) is missing", "findings": [], "complete": False},
+                 {"findings": [], "summary": "I could not access or verify the watched community pages", "checked": [], "complete": False}):
+        run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+        body = _answer(run["id"], [])
+        body["agent_response"]["result"] = json.dumps(said)
+        await api.post(f"{BASE}/audits/callback", json=body, headers=TOKEN)
+        await db_session.commit()
+        row = (await db_session.execute(text("SELECT status, error FROM mp_audit_run WHERE id = :i"), {"i": run["id"]})).one()
+        assert row[0] == "failed" and row[1].startswith("Needs input: ") and said["summary"][:30] in row[1]
+    assert (await db_session.execute(text("SELECT status FROM mp_finding"))).scalar() == "open"  # nothing was closed by the hollow answers
+    ok = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_answer(ok["id"], [], complete=True), headers=TOKEN)  # a real "all checked, nothing wrong" is still a success
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT status FROM mp_audit_run WHERE id = :i"), {"i": ok["id"]})).scalar() == "succeeded"
