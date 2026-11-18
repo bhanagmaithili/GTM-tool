@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { useCreateContentPiece, useGetContentApprovalSettings } from "@/shared/api/generated/content/content";
+import { useChangeContentPieceToolDetails, useCreateContentPiece, useGetContentApprovalSettings } from "@/shared/api/generated/content/content";
 import type { TeamMember } from "@/shared/api/generated/model";
 import { Button, Dialog, Field, Input, Select, Textarea, toast } from "@/shared/ui";
 import { KINDS } from "./pieces";
@@ -14,6 +14,7 @@ interface Props {
 /** A manual draft: paste or write the text (or link to it), say who approves it. Nothing is posted from here. */
 export function NewPieceDialog({ team, onClose, onMade }: Props) {
   const create = useCreateContentPiece();
+  const saveDetails = useChangeContentPieceToolDetails();
   const standing = useGetContentApprovalSettings().data?.approvers;
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<string>("post");
@@ -22,6 +23,7 @@ export function NewPieceDialog({ team, onClose, onMade }: Props) {
   const [byline, setByline] = useState("");
   const [body, setBody] = useState("");
   const [link, setLink] = useState("");
+  const [subject, setSubject] = useState("");
   const [tried, setTried] = useState(false);
   const problem = title.trim().length < 3 ? "Give the piece a title" : null;
 
@@ -40,6 +42,13 @@ export function NewPieceDialog({ team, onClose, onMade }: Props) {
           ...(kind === "founder_post" && byline ? { byline_id: byline } : {}),
         },
       });
+      if (kind === "newsletter" && subject.trim()) {
+        try {
+          await saveDetails.mutateAsync({ pieceId: made.id, data: { details: { subject: subject.trim() } } }); // the subject line Brevo gets (the title is used when it is left empty)
+        } catch {
+          toast.error("The draft was started, but its subject wasn't saved. Set it on the piece.");
+        }
+      }
       toast.success("Draft started");
       onMade(made.id);
     } catch (error) {
@@ -107,6 +116,11 @@ export function NewPieceDialog({ team, onClose, onMade }: Props) {
                 </option>
               ))}
             </Select>
+          </Field>
+        )}
+        {kind === "newsletter" && (
+          <Field label="Subject line (optional)" hint="What the email's subject says. The title is used when this is empty.">
+            <Input value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="What changed in November" />
           </Field>
         )}
         <Field label="Draft">
