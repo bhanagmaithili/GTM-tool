@@ -26,6 +26,14 @@ from gtm.modules.marketing_backlog import guidelines
 
 PARTS = ("brief", "draft", "check", "package")
 WRAPPERS = ("data", "output", "result", "text", "answer")
+DRAFT_FIELDS = ("h1", "answer_first", "sections", "faq")  # the structured draft's own fields (what a page's inner draft carries)
+STUDIO_FORMAT = {"comparison_page": "comparison"}  # Studio's format branch matches exactly article, page or comparison (lower-cased); anything else goes to its general Creator agent
+
+
+def studio_format(kind: str | None) -> str:
+    """The word Studio's pipeline wants for a piece kind: article, page, or comparison (our comparison_page)."""
+    word = (kind or "").strip().lower()
+    return STUDIO_FORMAT.get(word, word)
 
 
 SALES_MOTIONS = ("M1", "M2", "M3", "M4", "M5")  # M1 Enterprise, M2 Mid-market/SMB, M3 SI Partner Suite, M4 Outcome-priced support, M5 Agent Studio via SIs
@@ -71,6 +79,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     partner default for M3 and M5). ``tier`` is the ABM tier of the piece's account, else of the one customer the facts are about, else "unknown". ``source_library`` carries the approved facts sent
     and the client permissions in force (granted, not expired) for the customers they are about. The three lists have exactly Studio's shapes (see ``studio_shapes``): approved_facts [{fact_id, text, source_id}], client_permissions [{client, name_ok, quote_ok, numbers_ok, logo_ok, notes}], source_library [{source_id, title, type, summary, url}].
     ``claims_audit_inputs`` {facts: [{fact_id, expires_on, approved_wording, display_name}], permissions: [{client, display_name, named}]} is a separate additive key for the claims-audit call; nothing in it names an anonymised customer."""
+    asset_type = studio_format(asset_type)  # request.asset_type and format carry Studio's word (comparison_page goes as comparison)
     accounts: list[dict[str, Any]] = []
     own = piece.account_id if piece is not None else None
     words = " ".join(part for part in (theme, notes, piece.title if piece is not None else None) if part)
@@ -146,13 +155,17 @@ def failure(found: dict[str, Any] | None) -> str | None:
 
 def draft_of(found: dict[str, Any]) -> tuple[list[dict[str, str]], str | None]:
     """The one draft (title, text, the pipeline's own check) and the brief as research notes."""
+    if not isinstance(found, dict):
+        return [], None
     part = found.get("draft")
     part = part if isinstance(part, dict) else {"body": part} if isinstance(part, str) else {}
-    body = _words(part.get("body") or part.get("text") or part.get("draft") or part.get("content"))
+    body = _words(part.get("body") or part.get("text") or part.get("draft") or part.get("content"))  # a page's answer: the whole draft agent's answer, its structured draft in part["draft"]
+    if not body and any(part.get(key) for key in DRAFT_FIELDS):
+        body = json.dumps(part, ensure_ascii=False, default=str)  # a draft agent (comparison) that sends the structured fields directly in "draft": the body stays that JSON, like a page's
     if not body:
         return [], None
     check = _words(found.get("check"))
-    return [{"title": _words(part.get("title"))[:300], "body": body, "check": check}], _words(found.get("brief")) or None
+    return [{"title": (_words(part.get("title")) or _words(part.get("h1")))[:300], "body": body, "check": check}], _words(found.get("brief")) or None
 
 
 def package_of(found: dict[str, Any] | None) -> dict[str, Any] | None:
