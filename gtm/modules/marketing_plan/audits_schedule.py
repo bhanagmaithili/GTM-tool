@@ -48,12 +48,12 @@ async def due(session: AsyncSession, now: datetime | None = None) -> list[AuditR
     return out
 
 
-async def _start_all(session: AsyncSession, audits: list[AuditRecord], event: dict | None = None) -> list[str]:
+async def _start_all(session: AsyncSession, audits: list[AuditRecord], event: dict | None = None, subject: dict | None = None) -> list[str]:
     started = []
     for audit in audits:
         key, audit_id = audit.key, audit.id
         try:
-            await audits_run.start(session, audit, None, event=event)
+            await audits_run.start(session, audit, None, event=event, subject=subject)
             started.append(key)
         except Unprocessable as why:  # switched off, no agent id yet, already running: skipped without noise
             await session.rollback()
@@ -74,9 +74,9 @@ async def run_due(session: AsyncSession, now: datetime | None = None) -> list[st
     return await _start_all(session, await due(session, now))
 
 
-async def trigger(session: AsyncSession, schedule: str, event: dict | None = None) -> list[str]:
+async def trigger(session: AsyncSession, schedule: str, event: dict | None = None, subject: dict | None = None) -> list[str]:
     """Start the audits set to run at an event moment (``before_event``, ``before_publish``, ``after_posted``, ``after_import``, ``after_event``, ``after_deploy``). Called by the Events or publish code when that moment comes."""
     if schedule not in EVENT_SCHEDULES or not await audits_run.enabled(session):
         return []
     audits = list(await session.scalars(select(AuditRecord).where(AuditRecord.schedule == schedule, AuditRecord.enabled.is_(True)).order_by(AuditRecord.sort_order)))
-    return await _start_all(session, audits, event)
+    return await _start_all(session, audits, event, subject)

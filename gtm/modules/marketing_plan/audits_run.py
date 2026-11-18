@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError, studio_client
-from gtm.modules.marketing_plan import audits_known, findings
+from gtm.modules.marketing_plan import audits_inputs, audits_known, findings
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
 from gtm.modules.marketing_plan.models import MotionRecord
 from gtm.modules.sourcing import connection
@@ -95,7 +95,16 @@ async def _running(session: AsyncSession, audit: AuditRecord) -> bool:
     return bool(await session.scalar(select(func.count()).select_from(AuditRunRecord).where(AuditRunRecord.audit_id == audit.id, AuditRunRecord.status == "running")))
 
 
-async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None, event: dict | None = None) -> AuditRunRecord:
+async def _skipped(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, reason: str) -> AuditRunRecord:
+    """Nothing to send: no paid Studio call, a plain reason, and nothing found before is called fixed (never run blind)."""
+    out = {"findings": [], "summary": reason}
+    await findings.apply(session, audit, run, out, complete=False)
+    run.status, run.ended_at, run.summary, run.output = "succeeded", utc_now_naive(), reason, out
+    await session.commit()
+    return run
+
+
+async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None, event: dict | None = None, subject: dict | None = None) -> AuditRunRecord:
     """Start one run. Raises with the reason when it cannot. The run row is saved before Studio is called, so the answer always finds it."""
     await expire(session)
     reason = blocked(audit, await enabled(session))
@@ -139,6 +148,11 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
         from gtm.modules.marketing_plan import audits_claims
 
         claims_input = await audits_claims.inputs(session, audit.key, run.id)
+    inputs, skip = await audits_inputs.build(session, audit.key, subject, event)  # the audit's own data; nothing to send = no paid run, a plain reason
+    if audit.key == "website_sanity" and not pages:
+        skip = "No data yet: the CRM holds no posted page with an address."
+    if skip:
+        return await _skipped(session, audit, run, skip)
     answers = None
     if audit.key == "answer_check":  # W1: the answer links of cards still waiting or not checked
         from gtm.modules.community_watch import answer_check
@@ -154,9 +168,11 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
         from gtm.modules.community_watch import service as watch_service
 
         watch_rows = await watch_service.for_scout(session)
+    if audit.key == "community_scout" and not watch_rows and not (audit.watch or "").strip():
+        return await _skipped(session, audit, run, "No data yet: the watch list is empty.")
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
-    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": watch_rows or [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "answers": answers, **claims_input, "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
+    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": watch_rows or [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "answers": answers, **claims_input, **inputs, "crm_run_id": str(run.id), "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
     if event:  # the event an Events hook started this run for: {id, name, date_start, date_end}
         query["event"] = event
     if audit.key == "answer_check":
