@@ -591,3 +591,26 @@ async def test_ads_gets_campaign_rows_from_recent_exports_and_skips_when_none(db
     await db_session.commit()
     data, skip = await audits_in_ads.inputs(db_session, None, None)
     assert skip is None and data["ads"] == [{"platform": "linkedin", "campaign": "ABM Q4", "spend": "150.50", "impressions": 2000, "clicks": 30, "ctr": 0.015, "leads": 3, "period_from": "2026-11-01", "period_to": "2026-11-14", "currency": "USD"}]  # the 60-day-old export is not sent
+
+async def test_tier1_propose_is_sent_the_hunt_list_and_candidates_and_asks_for_proposals_and_skips_with_no_list(api, db_session, studio):
+    from tests.gtm.factories import make_account
+
+    from gtm.modules.accounts.models import AccountRecord
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/tier1_propose", json={"agent_id": "t1p", "enabled": True}, headers=ceo)
+    run = (await api.post(f"{BASE}/audits/tier1_propose/run", headers=ceo)).json()
+    assert studio.calls == [] and run["summary"].startswith("No data yet")
+    top, other, gone = await make_account(db_session, name="Top Co"), await make_account(db_session, name="Pool Co"), await make_account(db_session, name="Out Co")
+    for account_id, values in ((top, {"abm_tier": "tier_1"}), (gone, {"abm_excluded_reason": "competitor"})):
+        record = await db_session.get(AccountRecord, account_id)
+        for k, v in values.items():
+            setattr(record, k, v)
+    await db_session.commit()
+    assert (await api.post(f"{BASE}/audits/tier1_propose/run", headers=ceo)).status_code == 202
+    query = studio.calls[-1]["query"]
+    assert [r["account"] for r in query["hunt_list"]] == ["Top Co"] and [r["account"] for r in query["candidates"]] == ["Pool Co"]
+    assert "proposals" in query["callback"] and set(query["hunt_list"][0]) == {"account", "domain", "tier", "owner", "signals"}

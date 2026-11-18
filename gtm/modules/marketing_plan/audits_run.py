@@ -172,7 +172,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
         return await _skipped(session, audit, run, "No data yet: the watch list is empty.")
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
-    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": watch_rows or [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "answers": answers, **claims_input, **inputs, "crm_run_id": str(run.id), "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
+    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": watch_rows or [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "answers": answers, **claims_input, **inputs, "crm_run_id": str(run.id), "idempotency_key": str(run.id), "callback": inputs.get("callback") or "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
     if event:  # the event an Events hook started this run for: {id, name, date_start, date_end}
         query["event"] = event
     if audit.key == "answer_check":
