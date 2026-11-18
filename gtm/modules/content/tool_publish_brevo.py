@@ -105,7 +105,7 @@ async def _start(call: Call, piece: Piece, row: Row) -> Outcome:
         return Outcome(state="staged")
     campaign_id = await call.client.create_draft(
         name=piece.title.strip()[:200], subject=_subject(piece, row), html=linked_html(piece.body), sender_name=_text(call.settings, "sender_name"), sender_email=_text(call.settings, "sender_email"),
-        list_id=list_id, reply_to=_text(call.settings, "reply_to") or None, tag=row.key,
+        list_id=list_id, reply_to=_text(call.settings, "reply_to") or None,  # no campaign tag: Brevo plans without the tag option refuse the draft; the stored campaign id finds it again
     )  # fmt: skip
     return Outcome(state="staged", external_id=str(campaign_id), note=None, details={"campaign_id": campaign_id, "list_id": list_id})
 

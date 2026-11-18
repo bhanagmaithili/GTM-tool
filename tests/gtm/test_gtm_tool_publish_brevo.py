@@ -111,7 +111,7 @@ async def test_approval_makes_one_draft_for_the_list_and_the_piece_stays_approve
     assert len(FAKE.drafts) == 1
     draft = FAKE.drafts[0]
     assert (draft["name"], draft["subject"], draft["list_id"], draft["sender_name"], draft["sender_email"], draft["reply_to"]) == ("November news", "What changed in November", 7, "Beacon", "news@beacon.li", "hello@beacon.li")
-    assert draft["tag"] == row.key and '<a href="https://beacon.li/news">https://beacon.li/news</a>' in draft["html"]  # the link as written, nothing added
+    assert "tag" not in draft and '<a href="https://beacon.li/news">https://beacon.li/news</a>' in draft["html"]  # the link as written, nothing added
     assert (row.state, row.external_id, row.details["campaign_id"], row.details["list_id"]) == ("staged", "101", 101, 7)
     view = await _view(api, pid, mine)
     assert (view["state"], view["words"], [a["name"] for a in view["actions"]], view["by_tool_only"]) == ("staged", "Draft in Brevo", ["test"], True)
@@ -401,3 +401,35 @@ async def test_a_fortnightly_newsletter_is_every_14_days_and_a_custom_one_needs_
     assert bad.status_code == 422
     bad = await api.post("/api/v2/content-pieces/publish-slots/newsletters", headers=head, json={**base, "name": "Mail", "cadence": "weekly", "delivery": {"sender_email": "nope"}})
     assert bad.status_code == 422
+
+
+async def test_the_draft_is_made_without_a_tag_and_a_tag_refusal_is_retried_once_without_it():
+    seen: list[dict] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        if "tag" in body:
+            return httpx.Response(405, json={"code": "method_not_allowed", "message": "You are not allowed to avail tag option for your campaign"})
+        return httpx.Response(201, json={"id": 77})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
+        client = BrevoCampaigns(KEY, http)
+        args = dict(name="N", subject="S", html="<p>Hi</p>", sender_name="Beacon", sender_email="news@beacon.li", list_id=7)
+        assert await client.create_draft(**args) == 77 and "tag" not in seen[-1]  # nothing asks for a tag by default
+        seen.clear()
+        assert await client.create_draft(**args, tag="k1") == 77  # a caller that does ask: refused once, retried once without it
+        assert ["tag" in body for body in seen] == [True, False]
+
+
+async def test_a_405_that_is_not_about_the_tag_is_not_retried():
+    calls: list[int] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(405, json={"code": "method_not_allowed", "message": "Something else is not allowed"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
+        with pytest.raises(ToolSaysNo):
+            await BrevoCampaigns(KEY, http).create_draft(name="N", subject="S", html="x", sender_name="B", sender_email="b@beacon.li", list_id=7, tag="k1")
+    assert calls == [1]

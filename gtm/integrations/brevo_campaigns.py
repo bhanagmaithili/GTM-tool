@@ -5,6 +5,7 @@ It holds no state, and the key is never logged, returned or put in an error.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import httpx
@@ -54,6 +55,9 @@ class BrevoCampaigns:
         if tag:
             payload["tag"] = tag
         response = await self._call("POST", "/emailCampaigns", "make the draft", json=payload)
+        if response.status_code == 405 and "tag" in payload and re.search(r"\btag\b", response.text, re.I):
+            payload.pop("tag")  # Brevo's plan does not allow campaign tags ("not allowed to avail tag option"): make the draft once more without it
+            response = await self._call("POST", "/emailCampaigns", "make the draft", json=payload)
         if response.status_code >= 400:
             raise self._refusal(response, "make the draft")
         try:
