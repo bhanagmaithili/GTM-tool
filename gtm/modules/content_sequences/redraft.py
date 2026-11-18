@@ -21,7 +21,8 @@ from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 
 PREVIOUS = "The previous draft, kept here because the piece was redrafted:"
 LOCKED = "This piece is already {where}, so it is with someone else. A second draft must not overwrite it: ask for changes first (it comes back to its author as a draft), then redraft."
-WHERE = {"in_review": "in review", "approved": "approved", "posted": "posted", "changes": "sent back for changes"}
+REDRAFTABLE = ("draft", "sent_back")  # the same set the author may edit in (content.service.EDITABLE): a piece sent back for changes can be redrafted too
+WHERE = {"in_review": "in review", "approved": "approved", "posted": "posted", "sent_back": "sent back for changes"}
 
 
 def is_redraft(studio: StudioRunRecord) -> bool:
@@ -40,7 +41,7 @@ async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step
         return "This period has several drafts; redraft is only for a period with one draft."
     if piece is None or run.agent_state not in ("drafted", "package_queued", "packaged", "package_failed"):
         return "There is no agent draft for this period yet. Use Draft it now."
-    if piece.status != "draft":
+    if piece.status not in REDRAFTABLE:
         return LOCKED.format(where=WHERE.get(piece.status, piece.status))
     if run.agent_state != "drafted":
         return LOCKED.format(where="approved")
@@ -70,11 +71,11 @@ async def failed(session: AsyncSession, run: Run, why: str, now: datetime) -> No
 
 
 async def land(session: AsyncSession, studio: StudioRunRecord, run: Run, draft: dict[str, Any], checked: dict[str, Any] | None, notes: str | None, now: datetime) -> None:
-    """Take the second draft in: it replaces the body of the same piece while that is still a draft; otherwise it is kept in History only."""
+    """Take the second draft in: it replaces the body of the same piece while that is still a draft or sent back; otherwise it is kept in History only."""
     piece = await session.get(Piece, run.piece_id) if run.piece_id else None
     if piece is None:
         return await failed(session, run, "its piece is gone", now)
-    if piece.status != "draft":
+    if piece.status not in REDRAFTABLE:
         session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=f"A redraft arrived after this piece went on, so it was not applied. It is kept here:\n\n{draft['body']}", created_at=now))
         run.agent_state = "drafted"
         run.agent_message = "The redraft arrived after the piece went to review, so it was not applied. It is kept in the piece's History."

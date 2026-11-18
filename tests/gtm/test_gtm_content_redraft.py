@@ -139,3 +139,26 @@ async def test_other_workspaces_get_403_and_a_marketer_who_does_not_own_the_sequ
     assert (await api.post(f"{BASE}/runs/{run['id']}/redraft", headers=stranger)).status_code == 403
     assert len(await _studio_runs(db_session)) == 1
 
+
+
+async def test_a_piece_sent_back_for_changes_can_be_redrafted_and_the_new_draft_lands_with_the_piece_still_sent_back(api, db_session):
+    run, piece, mine, _, _, sid = await _drafted(api, db_session)
+    piece.status = "sent_back"  # what Send back in Review and send leaves
+    await db_session.flush()
+    started = await api.post(f"{BASE}/runs/{run['id']}/redraft", headers=mine)
+    assert started.status_code == 200 and started.json()["agent_state"] == "queued"
+    second = (await _studio_runs(db_session))[1]
+    await agent.finish(db_session, second, status="succeeded", output=_out("The second draft.", "Encore, again"), error=None, now=NOW.replace(hour=10))
+    assert "replaced the old one" in (await _the_run(api, mine, sid))["agent_message"]  # the request commits what landed
+    await db_session.refresh(piece)
+    assert (piece.status, piece.title, piece.body) == ("sent_back", "Encore, again", "The second draft.")
+    assert any(h.startswith(redraft.PREVIOUS) and "The first draft." in h for h in await _history(db_session, piece.id))
+
+
+async def test_a_piece_in_review_still_says_in_review_and_a_sent_back_one_is_named_plainly(api, db_session):
+    run, piece, mine, _, _, _ = await _drafted(api, db_session)
+    assert redraft.WHERE["sent_back"] == "sent back for changes"
+    piece.status = "in_review"
+    await db_session.flush()
+    refused = await api.post(f"{BASE}/runs/{run['id']}/redraft", headers=mine)
+    assert refused.status_code == 409 and "in review" in refused.text
