@@ -683,3 +683,37 @@ async def test_the_google_failure_task_is_closed_by_the_next_good_run(api, db_se
     assert (await service.scheduled(db_session, lambda key: Fake(any_week=True), date(2026, 11, 17)))["status"] == "ok"
     rows = (await db_session.execute(select(tasks.c.status).where(tasks.c.source == "google_sync"))).all()
     assert [r.status for r in rows] == ["completed"]
+
+
+class WithQueries(Fake):
+    def __init__(self, fail_queries: bool = False, **kw) -> None:
+        super().__init__(**kw)
+        self.fail_queries = fail_queries
+
+    async def search_analytics(self, site, start, end, *, dimensions, exclude_query_regex=None):
+        if dimensions != ["page", "query"]:
+            return await super().search_analytics(site, start, end, dimensions=dimensions, exclude_query_regex=exclude_query_regex)
+        if self.fail_queries:
+            raise GoogleReportError("Google answered 500.", status=500)
+        return [
+            {"keys": ["https://beacon.li/big-book", "Payroll Software"], "clicks": 6, "impressions": 300, "ctr": 0.02, "position": 4.0},
+            {"keys": ["https://www.beacon.li/big-book/?utm=x", "payroll software"], "clicks": 4, "impressions": 100, "ctr": 0.04, "position": 8.0},  # same page and query, another spelling
+            {"keys": ["https://beacon.li/no-asset", "erp rollout"], "clicks": 1, "impressions": 50, "ctr": 0.02, "position": 20.0},
+            {"keys": ["https://beacon.li/big-book", ""], "clicks": 9, "impressions": 9, "ctr": 1.0, "position": 1.0},  # no query text: left out
+        ]
+
+
+async def test_the_queries_behind_each_page_are_kept_per_week_replaced_on_a_rerun_and_never_fail_the_page_sync(api, db_session):
+    from gtm.modules.google_sync.models import SearchQueryRow
+
+    await _asset(api, db_session)
+    await service.sync_week(db_session, WithQueries(), WEEK, dry_run=True)
+    assert await db_session.scalar(select(func.count()).select_from(SearchQueryRow)) == 0  # a dry run keeps nothing
+    await service.sync_week(db_session, WithQueries(), WEEK, dry_run=False)
+    await service.sync_week(db_session, WithQueries(), WEEK, dry_run=False)  # a rerun replaces the week, never doubles it
+    rows = (await db_session.scalars(select(SearchQueryRow).order_by(SearchQueryRow.impressions.desc()))).all()
+    assert [(r.page_key, r.query, r.clicks, r.impressions) for r in rows] == [("beacon.li/big-book", "payroll software", 10, 400), ("beacon.li/no-asset", "erp rollout", 1, 50)]
+    assert round(rows[0].position, 2) == 5.0 and round(rows[0].ctr, 3) == 0.025  # position weighted by impressions, ctr recomputed
+    broken = await service.sync_week(db_session, WithQueries(fail_queries=True), WEEK, dry_run=False)
+    assert broken.page_rows_written > 0  # the page numbers still land
+    assert await db_session.scalar(select(func.count()).select_from(SearchQueryRow)) == 2  # and the week's earlier rows are kept

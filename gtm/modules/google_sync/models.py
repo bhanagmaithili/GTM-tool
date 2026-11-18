@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, Integer, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, Float, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -47,3 +47,19 @@ class GoogleSyncRun(Base):
     error: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SearchQueryRow(Base):
+    """One query that showed one page in one synced week (migration 888): the top rows by impressions, replaced when the week is read again."""
+
+    __tablename__ = "marketing_search_queries"
+    __table_args__ = (UniqueConstraint("week_start", "page_key", "query", name="uq_marketing_search_queries"), Index("ix_marketing_search_queries_week_impr", "week_start", "impressions"))
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    week_start: Mapped[date] = mapped_column(Date)
+    page_key: Mapped[str] = mapped_column(String(500))
+    query: Mapped[str] = mapped_column(String(500))
+    clicks: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    impressions: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    ctr: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    position: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
