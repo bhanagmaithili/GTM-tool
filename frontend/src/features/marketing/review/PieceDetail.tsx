@@ -29,6 +29,7 @@ import { CheckerPanel } from "./CheckerPanel";
 import { FindingPanel } from "./FindingPanel";
 import { FaqPanel } from "./FaqPanel";
 import { StageNote, webLink } from "./StageNote";
+import { FinalFileLink } from "./FinalFileLink";
 import { HandPost } from "../toolpublish/HandPost";
 import { PostPanel } from "./PostPanel";
 import { StagingLink } from "./StagingLink";
@@ -100,6 +101,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
       </div>
       <ChainProgress steps={piece.chain} />
       <StageNote piece={piece} />
+      <FinalFileLink piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       {webLink(piece.link) && !(piece.kind === "video" && (piece.stage ?? 1) >= 2) ? (
         <a className="text-sm text-brand underline" href={webLink(piece.link) as string} target="_blank" rel="noreferrer">
           Open the draft link
