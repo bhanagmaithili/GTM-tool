@@ -90,6 +90,19 @@ export function ToolPublishPanel({ piece }: { piece: Pick<ContentPieceDetail, "i
       ) : null}
       {!isFramer(data.slot) && !data.open_url && data.state === "staged" ? <p className="text-sm text-fg-muted">A draft is waiting in {data.tool}. A person sends it from there; the CRM does not send it.</p> : null}
       {data.state === "live" && data.live_at ? <p className="text-sm text-fg-muted">Done {formatDateTime(data.live_at)}.</p> : null}
+      {data.slot === "marketing.email_publish" && typeof (data.details as Record<string, unknown>).campaign_id === "number" ? (
+        <p className="text-sm text-fg-muted">
+          Campaign #{String((data.details as Record<string, unknown>).campaign_id)}
+          {typeof (data.details as Record<string, unknown>).campaign_url === "string" ? (
+            <>
+              {" "}
+              <a className="text-brand underline" href={String((data.details as Record<string, unknown>).campaign_url)} target="_blank" rel="noreferrer">
+                Open in Brevo
+              </a>
+            </>
+          ) : null}
+        </p>
+      ) : null}
       {data.url ? (
         <a className="break-all text-sm text-brand underline" href={data.url} target="_blank" rel="noreferrer">
           {isFramer(data.slot) ? "Open the live page" : `Open it in ${data.tool}`}

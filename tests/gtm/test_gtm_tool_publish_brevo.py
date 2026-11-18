@@ -624,3 +624,29 @@ async def test_create_again_is_refused_when_the_slot_has_no_template(api, db_ses
     await db_session.flush()
     await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/recreate", headers=mine)
     assert len(FAKE.drafts) == 1 and "No Brevo template is set" in (await _view(api, pid, mine))["note"]
+
+
+async def test_a_brevo_draft_links_to_its_campaign_in_brevo_and_an_old_staged_row_gets_the_link_at_the_next_check(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approved(api, db_session)
+    view = await _view(api, pid, mine)
+    assert (view["details"]["campaign_id"], view["details"]["campaign_url"], view["url"]) == (101, "https://app.brevo.com/marketing-campaign/edit/101", None)  # the share address stays for a SENT campaign only
+    row = await _row(db_session, pid)
+    row.details = {k: v for k, v in row.details.items() if k != "campaign_url"}  # a row staged before the link existed
+    await db_session.flush()
+    await api.post("/api/v2/content-pieces/tool-publish-refresh", headers=mine)
+    assert (await _view(api, pid, mine))["details"]["campaign_url"] == "https://app.brevo.com/marketing-campaign/edit/101"
+
+
+async def test_create_the_draft_again_shows_at_once_for_a_draft_made_before_the_template_without_a_refusal_first(api, db_session):
+    await _on(api, db_session)  # no template
+    pid, mine = await _approved(api, db_session)
+    assert "recreate" not in [a["name"] for a in (await _view(api, pid, mine))["actions"]]
+    await _on(api, db_session, template_id="61")  # the template is set afterwards
+    assert "recreate" in [a["name"] for a in (await _view(api, pid, mine))["actions"]]  # no Update press and no hourly check needed
+    assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/recreate", headers=mine)).status_code == 200
+    assert "recreate" not in [a["name"] for a in (await _view(api, pid, mine))["actions"]] and len(FAKE.drafts) == 2
+    FAKE.campaigns[102]["status"] = "queued"  # and never once Brevo no longer shows a draft
+    await _on(api, db_session)
+    await api.post("/api/v2/content-pieces/tool-publish-refresh", headers=mine)
+    assert "recreate" not in [a["name"] for a in (await _view(api, pid, mine))["actions"]]

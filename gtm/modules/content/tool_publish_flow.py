@@ -181,7 +181,7 @@ async def act(session: AsyncSession, actor: Actor, piece: Piece, name: str, clie
     action = adapter.action(name)
     if row is None or action is None:
         raise Conflict("That can't be done for this piece.")
-    if not rules.may_act(actor, piece, row, action):
+    if not rules.may_act(actor, piece, row, action, dict(slot.settings or {})):
         raise Forbidden("Only its author can do that, and only while it is waiting." if action.who == "author_only" else "Only its author or an admin can do that, and only while it is waiting.")
     row.acted_by_id, row.acted_at = actor.user_id, now
     await _run(session, piece, row, action.run, await _call(session, adapter, slot, piece, now, client, actor), actor.user_id, fails_row=action.fails_row)

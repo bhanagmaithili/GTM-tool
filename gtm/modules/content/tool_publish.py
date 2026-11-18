@@ -83,6 +83,7 @@ class Action:
     who: str = "author"
     confirm: str = ""
     fails_row: bool = True  # False for a side button (Send test): the tool refusing it is a note, the piece stays where it is
+    when_settings: Callable[[Row, dict[str, Any]], bool] | None = None  # the same, when the slot's settings matter too (Brevo: Create the draft again once the slot has a template the draft was made without)
     when: Callable[[Row], bool] | None = None  # a further condition on the row for the button to show (Framer: only while the item is still a draft there)
 
 
@@ -133,10 +134,12 @@ def new_key() -> str:
     return str(uuid.uuid4())
 
 
-def may_act(actor: Actor, piece: Piece, row: Row, action: Action) -> bool:
+def may_act(actor: Actor, piece: Piece, row: Row, action: Action, settings: dict[str, Any] | None = None) -> bool:
     if row.state not in action.states or piece.status != "approved":
         return False
     if action.when is not None and not action.when(row):
+        return False
+    if action.when_settings is not None and not action.when_settings(row, settings or {}):
         return False
     if action.who == "author_only":
         return actor.user_id == piece.author_id

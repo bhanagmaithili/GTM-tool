@@ -89,12 +89,13 @@ async def view(session: DbSession, actor: Actor, piece) -> ToolPublishView:
     on = await flow.adapter_on(session, piece) is not None
     state = row.state if row else "none"
     actions: list[ToolPublishAction] = []
+    slot = await session.get(Slot, adapter.slot) if adapter else None
     if adapter and row and on:
-        actions = [ToolPublishAction(name=a.name, label=a.label, confirm=a.confirm) for a in adapter.actions if rules.may_act(actor, piece, row, a)]
+        settings = dict(slot.settings or {}) if slot is not None else {}
+        actions = [ToolPublishAction(name=a.name, label=a.label, confirm=a.confirm) for a in adapter.actions if rules.may_act(actor, piece, row, a, settings)]
         if row.state == "failed" and piece.status == "approved" and (actor.is_admin or actor.user_id == piece.author_id):
             actions.append(RETRY)
-    slot = await session.get(Slot, adapter.slot) if adapter and "channel_url" in adapter.setting_names else None
-    open_url = (str((slot.settings or {}).get("channel_url") or "").strip() or "https://studio.youtube.com/") if slot is not None else None  # YouTube: the channel (or Studio) a person uploads on
+    open_url = (str((slot.settings or {}).get("channel_url") or "").strip() or "https://studio.youtube.com/") if slot is not None and "channel_url" in adapter.setting_names else None  # YouTube: the channel (or Studio) a person uploads on
     if adapter and on and piece.status == "approved" and (row is None or row.state == "none") and (actor.is_admin or actor.user_id == piece.author_id):
         actions.append(_create(adapter))
     return ToolPublishView(slot=adapter.slot if adapter else None, tool=adapter.label if adapter else None, on=on, state=state, words=adapter.words.get(state) if adapter else None,

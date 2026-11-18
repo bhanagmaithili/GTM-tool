@@ -42,7 +42,7 @@ const FRAMER_CONFIRM = "Pages go to Framer as drafts only; a person makes them l
 export const SLOT_CONFIRM: Record<string, string> = Object.fromEntries(FRAMER_SLOTS.map((slot) => [slot, FRAMER_CONFIRM]));
 
 /** What the tool told us that is only for the program (ids, what was sent): never shown as a line of its own. */
-export const HIDDEN_DETAILS = new Set(["collection_id", "sent_title", "sent_slug", "framer", "faq", "faq_note", "staging_url", "staging_words", "live_seen_by_check"]);
+export const HIDDEN_DETAILS = new Set(["collection_id", "sent_title", "sent_slug", "framer", "faq", "faq_note", "staging_url", "staging_words", "live_seen_by_check", "campaign_url"]);
 
 export const FRAMER_STATUS: Record<string, string> = {
   draft: "A draft in Framer: open it there.",
