@@ -138,7 +138,7 @@ async def _write(call: Call, piece: Piece, row: Row, channel: Channel, seen: dra
 
 
 def _view(call: Call, piece: Piece) -> draft_text.View:
-    return draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, _text(call.settings, "cta_links"))  # a structured draft becomes the words and meta Framer needs; plain text is as it was
+    return draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, _text(call.settings, "cta_links"), piece.kind)  # a structured draft becomes the words and meta Framer needs; plain text is as it was
 
 
 def _start(channel: Channel):

@@ -283,3 +283,64 @@ async def test_the_link_names_are_saved_on_all_three_framer_slots_by_an_admin_an
         assert (await api.put(url, headers=marketer, json={"settings": {"cta_links": "{}"}})).status_code == 403  # not an admin
         cleared = await api.put(url, headers=admin, json={"settings": {"cta_links": None}})
         assert cleared.status_code == 200 and "cta_links" not in cleared.json()["settings"]
+
+
+ARTICLE = "An onboarding platform shortens go-live.\n\n# Why it matters\n\nIt plans the work. Request a demo of the planner in the next section.\n\n# Where to go from here\n\nIt keeps every step visible.\n\nInterested in seeing Beacon? Request a demo.\n\n## FAQ\n\n### What is it?\n\nA platform. Request a demo to learn more."
+DEMO = {"demo_request": CONTACT}
+
+
+def test_an_articles_closing_request_a_demo_links_to_the_demo_address_once_and_only_those_words():
+    linked = draft_text.view(ARTICLE, None, None, None, LINK_JSON, "article").text
+    assert linked.count(f"[Request a demo]({CONTACT})") == 1 and "Interested in seeing Beacon? [Request a demo](" + CONTACT + ")." in linked
+    assert "Request a demo of the planner" in linked and f"[Request a demo]({CONTACT}) of the planner" not in linked  # a mention in the middle is never linked
+    assert "A platform. Request a demo to learn more." in linked  # nor one in the FAQ
+    assert linked.replace(f"[Request a demo]({CONTACT})", "Request a demo") == ARTICLE  # nothing else changed
+
+
+def test_without_a_mapping_or_for_other_kinds_or_when_already_a_link_the_article_goes_exactly_as_it_was():
+    assert draft_text.view(ARTICLE, None, None, None, None, "article").text == ARTICLE and draft_text.view(ARTICLE, None, None, None, "", "article").text == ARTICLE
+    assert draft_text.view(ARTICLE, None, None, None, json.dumps({"other": CONTACT}), "article").text == ARTICLE  # no demo_request: never guessed
+    for kind in ("page", "comparison_page", "post", None):
+        assert draft_text.view(ARTICLE, None, None, None, LINK_JSON, kind).text == ARTICLE
+    done = ARTICLE.replace("Interested in seeing Beacon? Request a demo.", "Interested in seeing Beacon? [Request a demo](https://www.beacon.li/other).")
+    assert draft_text.view(done, None, None, None, LINK_JSON, "article").text == done  # already a link: left alone, not linked twice
+    html = ARTICLE.replace("Request a demo.", '<a href="https://x.io">Request a demo</a>.')
+    assert draft_text.view(html, None, None, None, LINK_JSON, "article").text == html
+    assert draft_text.link_closing_demo(ARTICLE, DEMO) != ARTICLE and draft_text.link_closing_demo("", DEMO) == "" and draft_text.link_closing_demo(ARTICLE, {}) == ARTICLE
+
+
+def test_only_the_last_paragraph_before_the_faq_counts_so_a_heading_a_list_or_an_earlier_paragraph_is_never_linked():
+    cases = [
+        "Intro.\n\nRequest a demo today.\n\n# More\n\nThe end.",  # the demo words are not in the last paragraph
+        "Intro.\n\n# Request a demo",  # the last block is a heading
+        "Intro.\n\n- Request a demo\n- Book a demo",  # a list
+        "Intro.\n\n1. Request a demo",
+    ]
+    for text_ in cases:
+        assert draft_text.link_closing_demo(text_, DEMO) == text_, text_
+    assert draft_text.link_closing_demo("Intro.\n\nBook a demo or Request a demo.", DEMO) == f"Intro.\n\nBook a demo or [Request a demo]({CONTACT}).", "the last of the words in the paragraph"
+    assert draft_text.link_closing_demo("Intro.\n\nSchedule a demo.\n\n## Frequently asked questions\n\n### Q?\n\nA.", DEMO).count(f"[Schedule a demo]({CONTACT})") == 1
+
+
+def test_a_structured_article_draft_gets_the_same_link_and_the_pillar_page_is_unchanged():
+    draft = {**REAL, "sections": [*REAL["sections"], {"h2": "Next", "body_md": "Interested in seeing Beacon? Request a demo."}], "cta_blocks": []}
+    assert f"Interested in seeing Beacon? [Request a demo]({CONTACT})." in draft_text.view(json.dumps(draft), None, None, None, LINK_JSON, "article").text
+    assert "[Request a demo](" not in draft_text.view(json.dumps(draft), None, None, None, LINK_JSON, "page").text
+    assert draft_text.view(json.dumps(FIRST_REAL), None, None, None, LINK_JSON, "page").text == draft_text.view(json.dumps(FIRST_REAL), None, None, None, LINK_JSON).text  # a Pillar page reads as before
+
+
+async def test_an_article_in_framer_links_its_closing_request_a_demo_only_when_the_slot_has_the_demo_address(api, db_session):
+    _collections()
+    await _on(api, db_session, ARTICLES.slot)
+    admin = (await _marketer(db_session, "admin"))[1]
+    pid, _ = await _approved_draft(api, db_session, "article", "Blog articles", body=ARTICLE, title="Closing link, none", own_meta=True)
+    assert (await _row(db_session, pid)).state == "staged"
+    plain = FAKE.upserts[0]["fields"]["Content"]
+    assert "<a " not in plain.split("Interested in seeing Beacon?")[1].split("<h")[0] and plain.count("Request a demo") >= 2  # words only, as before
+    FAKE.upserts.clear()
+    saved = await api.put(f"/api/v2/content-pieces/publish-slots/{ARTICLES.slot}", headers=admin, json={"settings": {"cta_links": LINK_JSON}})
+    assert saved.status_code == 200
+    pid2, _ = await _approved_draft(api, db_session, "article", "Blog articles", body=ARTICLE, title="Closing link, mapped", own_meta=True)
+    assert (await _row(db_session, pid2)).state == "staged"
+    linked = FAKE.upserts[0]["fields"]["Content"]
+    assert linked.count(f'<a href="{CONTACT}">Request a demo</a>') == 1 and "Request a demo of the planner" in linked

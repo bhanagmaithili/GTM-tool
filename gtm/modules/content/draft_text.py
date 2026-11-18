@@ -8,6 +8,8 @@ Markdown text plus the piece's own meta and address fields, so this turns one in
 - Source tags such as [S:fact:<id>] are for the Checker and the source list; they are taken out of every word that goes to the website (strip_source_tags).
 - A call to action (cta_blocks: {position, text, route}) is placed by its position (loosely read) and said once: not again when its sentence is already in the page. Its route is a link only when it is an address or a path, or when an admin has
   given the route name an https address in the Framer slot's non-secret "cta_links" setting, one JSON object (never guessed); the first place the sentence stands then becomes the link.
+- An ARTICLE's closing "Request a demo" line (the article's own words have no call-to-action block) links to the "demo_request" address from the same cta_links setting: only the last
+  paragraph before the FAQ, only the "Request/Book a demo" words, only when the admin has given demo_request an address, and never when those words already sit in a link (link_closing_demo).
 - Meta title, meta description and address end come from the draft when the piece's own fields are empty (view), so the author sees them on the piece and can still write their own.
 - A body that is not a JSON draft (plain text) passes through exactly as it is.
 Tolerant of the key names the agent uses, as the Preview's parseDraft.ts is.
@@ -241,14 +243,48 @@ def to_text(draft: Draft, links: dict[str, str] | None = None) -> str:
     return strip_source_tags("\n\n".join(blocks))
 
 
+_DEMO_WORDS = re.compile(r"\b(?:request|book|schedule)\s+a\s+demo\b", re.IGNORECASE)
+_LINKED = re.compile(r"\[[^\]\n]*\]\([^)\n]*\)|<a\s[^>]*>.*?</a>", re.IGNORECASE | re.DOTALL)  # a Markdown or HTML link, wherever it stands
+
+
+def link_closing_demo(text: str, links: dict[str, str] | None) -> str:
+    """An article's closing "Request a demo" words as a link to the admin's demo_request address.
+
+    Conservative: only when links has demo_request (an address the admin typed, never guessed); only the last paragraph before the FAQ (a heading, a list or a mid-article mention is never touched); only the last
+    "request/book a demo" words in it; and never when those words already sit inside a link. Everything else comes back exactly as it was."""
+    href = (links or {}).get("demo_request")
+    if not href or not text:
+        return text
+    blocks = text.split("\n\n")
+    end = next((i for i, block in enumerate(blocks) if re.match(r"^#{1,6}\s*(?:faqs?|frequently asked questions)\b", block.lstrip(), re.IGNORECASE)), len(blocks))
+    last = next((i for i in range(end - 1, -1, -1) if blocks[i].strip()), None)
+    if last is None or blocks[last].lstrip().startswith(("#", "-", "*", ">", "|")) or re.match(r"^\s*\d+[.)]\s", blocks[last]):
+        return text
+    block = blocks[last]
+    spans = [m.span() for m in _LINKED.finditer(block)]
+    free = [m for m in _DEMO_WORDS.finditer(block) if not any(a <= m.start() < b for a, b in spans)]
+    if not free:
+        return text
+    found = free[-1]
+    blocks[last] = f"{block[: found.start()]}[{found.group(0)}]({href}){block[found.end():]}"
+    return "\n\n".join(blocks)
+
+
 def _line(text: str) -> str:
     return " ".join(strip_source_tags(text).split())
 
 
-def view(body: str | None, meta_title: str | None, meta_description: str | None, slug: str | None, cta_links: str | None = None) -> View:
-    """The text to send and the effective meta and address: the piece's own fields win; an empty one is taken from the draft. A plain-text body comes back as it is, with the piece's own fields only."""
+def view(body: str | None, meta_title: str | None, meta_description: str | None, slug: str | None, cta_links: str | None = None, kind: str | None = None) -> View:
+    """The text to send and the effective meta and address: the piece's own fields win; an empty one is taken from the draft. A plain-text body comes back as it is, with the piece's own fields only.
+
+    kind is the piece's kind: for an article its closing "Request a demo" words are linked when the admin has mapped demo_request (link_closing_demo); no other kind is touched."""
     own = (meta_title or "", meta_description or "", slug or "")
     draft = parse(body)
+    links = link_map(cta_links)
     if draft is None:
-        return View(body or "", *own, structured=False)
-    return View(to_text(draft, link_map(cta_links)), own[0] or _line(draft.meta_title)[:120], own[1] or _line(draft.meta_description), own[2] or (make_slug(draft.slug) if draft.slug else ""), structured=True)
+        text = link_closing_demo(body or "", links) if kind == "article" else (body or "")
+        return View(text, *own, structured=False)
+    text = to_text(draft, links)
+    if kind == "article":
+        text = link_closing_demo(text, links)
+    return View(text, own[0] or _line(draft.meta_title)[:120], own[1] or _line(draft.meta_description), own[2] or (make_slug(draft.slug) if draft.slug else ""), structured=True)
