@@ -69,7 +69,7 @@ async def test_me_returns_identity_role_capabilities_and_flags(api, db_session):
     assert body["role"] == "ae"
     assert body["is_admin"] is False
     # Configured overrides win; unset keys keep the role default (an AE exports lists and captures event leads at the booth).
-    assert body["capabilities"] == ["export_data", "run_pre_meeting_intel", "work_event_leads"]
+    assert body["capabilities"] == ["export_data", "make_event_accounts", "run_pre_meeting_intel", "work_event_leads"]
     assert body["flags"] == ["accounts_v2"]
 
 

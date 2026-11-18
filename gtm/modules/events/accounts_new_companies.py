@@ -53,7 +53,7 @@ class NewCompaniesDone(BaseModel):
 
 
 def _section() -> str:
-    return "partner" if workspace.current() == workspace.PARTNER else "sales"
+    return "partner" if workspace.current() in (workspace.PARTNER,) else "sales"
 
 
 async def _rows(session: AsyncSession, event_id: uuid.UUID) -> list[EventAccountRecord]:
@@ -90,7 +90,7 @@ async def _plan(session: AsyncSession, event_id: uuid.UUID) -> tuple[list[tuple[
 
 
 def _queue_words() -> str:
-    return "the Partnerships sourcing review queue" if _section() == "partner" else "Annie's sourcing review queue"
+    return "the Partnerships sourcing review queue" if _section() in ("partner",) else "Annie's sourcing review queue"
 
 
 def _view(chosen: list[tuple[EventAccountRecord, str]], left: list[NewCompany]) -> NewCompanies:
@@ -114,8 +114,8 @@ async def create(session: AsyncSession, event_id: uuid.UUID, expected: int) -> N
     section, now = _section(), utc_now_naive()
     for row, domain in chosen:
         session.add(SourcingAccountRecord(
-            id=uuid.uuid4(), section=section, motion="M3" if section == "partner" else "M1", domain=domain, company_name=row.raw_name or domain,
-            status="pending_review" if section == "partner" else AGENCY_REVIEW, channel=CHANNEL, source_id=f"{SOURCE_PREFIX}{event_id}",
+            id=uuid.uuid4(), section=section, motion="M3" if section in ("partner",) else "M1", domain=domain, company_name=row.raw_name or domain,
+            status="pending_review" if section in ("partner",) else AGENCY_REVIEW, channel=CHANNEL, source_id=f"{SOURCE_PREFIX}{event_id}",
             research={"source": "event_list", "event": name, "event_id": str(event_id)}, research_history=[], review_loop_state="none",
             routing_notes=[{"reason": f"Event: {name}. Approved onto the event's list with no CRM account; the reviewer gives the final approval.", "routed_from": "event_list", "at": now.isoformat()}],
             created_at=now, updated_at=now,
