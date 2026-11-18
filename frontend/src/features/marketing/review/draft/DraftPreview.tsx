@@ -8,6 +8,9 @@ import { stripSourceTags } from "./stripSourceTags";
 /** What a reader sees of the draft's words: no source tags, and no link to a route name (/demo_request) that goes nowhere. */
 const clean = (value: string) => dropRouteLinks(stripSourceTags(value));
 
+/** The same words without Markdown marks (bold, italic, code stars; a link keeps its words): for an answer shown as plain text with the Checker's passage marked, where the stars would otherwise show. */
+const unmark = (value: string) => value.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*(.+?)\*\*/g, "$1").replace(/(?<![*\w])\*(?!\s)(.+?)\*(?!\w)/g, "$1").replace(/`([^`]+)`/g, "$1");
+
 const PATH: Record<string, string> = { page: "", article: "blog/", comparison_page: "compare/" };
 /** A section whose heading is just FAQ / FAQs / Frequently asked questions: the questions show once, from faq[], so the Preview leaves this one out. */
 const isFaqHeading = (heading: string) => /^\s*(?:faqs?|frequently asked questions)\s*[?:]?\s*$/i.test(heading);
@@ -108,7 +111,7 @@ export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { 
   const words = (value: string) =>
     flagged(value) ? (
       <p className="whitespace-pre-wrap">
-        <Marked text={value} highlights={highlights} />
+        <Marked text={unmark(value)} highlights={highlights.map(unmark)} />
       </p>
     ) : (
       <Markdown text={value} />
