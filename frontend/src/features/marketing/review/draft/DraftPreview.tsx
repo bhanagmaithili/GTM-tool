@@ -59,6 +59,47 @@ function CtaBlocks({ blocks }: { blocks: Draft["ctaBlocks"] }) {
   );
 }
 
+/** A comparison's summary table: a real table (words and the source tags taken out), or its words when the agent wrote it as text. A source address is a link. */
+function SummaryTable({ table }: { table: Draft["table"] }) {
+  if (!table) return null;
+  if (typeof table === "string") return <Markdown text={clean(table)} />;
+  return (
+    <section aria-label="At a glance">
+      <h3 className="mb-1 text-base font-medium">At a glance</h3>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr>
+              {table.head.map((cellHead, index) => (
+                <th key={index} className="border-b border-border px-2 py-1 font-medium">
+                  {cellHead}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((row, rowIndex) => (
+              <tr key={rowIndex}>
+                {row.map((value, index) => (
+                  <td key={index} className="border-b border-border px-2 py-1 align-top">
+                    {table.head[index] === "Source" && /^https?:\/\/\S+$/i.test(value) ? (
+                      <a href={value} target="_blank" rel="noopener noreferrer" className="text-brand underline">
+                        Source
+                      </a>
+                    ) : (
+                      clean(value)
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 /** A read-only view of the draft: the headline, the answer first, each section, the questions and answers, the call to action, and how it may look in search. */
 export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { draft: Draft; kind: string; highlights?: string[] }) {
   const highlights = rawHighlights.map(clean);
@@ -87,12 +128,20 @@ export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { 
         <div className="text-base">{words(clean(draft.answerFirst))}</div>
       ) : null}
       <CtaBlocks blocks={ctaBlocks.filter((block) => isEarly(block.position))} />
+      <SummaryTable table={draft.table} />
       {draft.sections.filter((section) => !(draft.faq.length && isFaqHeading(section.heading))).map((section, index) => (
         <section key={index} aria-label={section.heading || `Section ${index + 1}`}>
           {section.heading ? <h3 className="mb-1 text-base font-medium">{clean(section.heading)}</h3> : null}
           <div className="text-sm">{words(clean(section.body))}</div>
         </section>
       ))}
+      {draft.parts.map((part) => (
+        <section key={part.heading} aria-label={part.heading}>
+          <h3 className="mb-1 text-base font-medium">{part.heading}</h3>
+          <div className="text-sm">{words(clean(part.text))}</div>
+        </section>
+      ))}
+      {draft.lastVerified ? <p className="text-xs text-fg-muted">Last verified: {draft.lastVerified}</p> : null}
       {draft.faq.length ? (
         <section aria-label="Questions and answers">
           <h3 className="mb-1 text-base font-medium">Questions and answers</h3>
@@ -106,7 +155,7 @@ export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { 
           </dl>
         </section>
       ) : null}
-      {draft.cta ? <p className="rounded-md bg-brand-soft px-3 py-2 text-sm font-medium">Call to action: {clean(draft.cta)}</p> : null}
+      {draft.cta && !draft.ctaObject ? <p className="rounded-md bg-brand-soft px-3 py-2 text-sm font-medium">Call to action: {clean(draft.cta)}</p> : null}
       <CtaBlocks blocks={ctaBlocks.filter((block) => !isEarly(block.position))} />
     </article>
   );

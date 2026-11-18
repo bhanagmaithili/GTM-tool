@@ -12,8 +12,8 @@ import { parseDoc } from "./structured";
 const PAGE_KINDS = ["page", "article", "comparison_page"];
 
 /** The draft box: Preview first, then Edit (plain fields). A body that is not a JSON draft stays a plain text box. */
-export function DraftTabs({ kind, value, onChange, canEdit, original, highlights, factNames }: { kind: string; value: string; onChange: (text: string) => void; canEdit: boolean; original?: string | null; highlights?: string[]; factNames?: Record<string, string> }) {
-  const draft = useMemo(() => (PAGE_KINDS.includes(kind) ? parseDraft(value) : null), [kind, value]);
+export function DraftTabs({ kind, value, onChange, canEdit, original, highlights, factNames, rival }: { kind: string; value: string; onChange: (text: string) => void; canEdit: boolean; original?: string | null; highlights?: string[]; factNames?: Record<string, string>; rival?: string | null }) {
+  const draft = useMemo(() => (PAGE_KINDS.includes(kind) ? parseDraft(value, rival ?? "") : null), [kind, value, rival]);
   const doc = useMemo(() => (draft ? null : parseDoc(value)), [draft, value]);
   const [tab, setTab] = useState("preview");
   if (!draft && !doc) return <Textarea rows={10} value={value} readOnly={!canEdit} className={canEdit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => onChange(event.target.value)} />;
