@@ -29,6 +29,7 @@ class MatchState(BaseModel):
     account_name: str | None = None
     account_status: str | None = Field(None, description="The account's status (cold, in outreach, customer, dnd, closed lost, ...), as the CRM stores it.")
     account_status_label: str | None = None
+    account_marketing: bool = Field(False, description="A Marketing Inbound account: lead approvers may assign its people.")
     prospect_id: uuid.UUID | None = None
     prospect_name: str | None = None
     owner: str | None = Field(None, description="The account's AE, when it has one.")

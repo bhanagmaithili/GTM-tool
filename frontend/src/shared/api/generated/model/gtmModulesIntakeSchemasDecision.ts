@@ -16,6 +16,8 @@ export interface GtmModulesIntakeSchemasDecision {
   account_id?: GtmModulesIntakeSchemasDecisionAccountId;
   /** Who the accepted lead went to. */
   assignee_id?: GtmModulesIntakeSchemasDecisionAssigneeId;
+  /** With duplicate on a lead that matches a person or account we have: note the prospect's timeline and tell the account's AE and SDR in My Day. Nothing is sent or started. */
+  nudge?: boolean;
   prospect_id?: GtmModulesIntakeSchemasDecisionProspectId;
   reason?: GtmModulesIntakeSchemasDecisionReason;
   routing_reason?: GtmModulesIntakeSchemasDecisionRoutingReason;

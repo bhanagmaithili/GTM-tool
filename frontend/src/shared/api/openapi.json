@@ -59827,6 +59827,12 @@
             ],
             "title": "Account Id"
           },
+          "account_marketing": {
+            "default": false,
+            "description": "A Marketing Inbound account: lead approvers may assign its people.",
+            "title": "Account Marketing",
+            "type": "boolean"
+          },
           "account_name": {
             "anyOf": [
               {
@@ -109509,6 +109515,12 @@
             ],
             "description": "Who the accepted lead went to.",
             "title": "Assignee Id"
+          },
+          "nudge": {
+            "default": false,
+            "description": "With duplicate on a lead that matches a person or account we have: note the prospect's timeline and tell the account's AE and SDR in My Day. Nothing is sent or started.",
+            "title": "Nudge",
+            "type": "boolean"
           },
           "prospect_id": {
             "anyOf": [

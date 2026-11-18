@@ -178,6 +178,7 @@ class Decision(BaseModel):
     assignee_id: uuid.UUID | None = Field(None, description="Who the accepted lead went to.")
     routing_reason: Literal["works_account", "works_prospects", "rotation", "chosen"] | None = None
     territory: Literal["us", "outside_us"] | None = Field(None, description="The rotation it came from, so the next lead goes to the next rep.")
+    nudge: bool = Field(False, description="With duplicate on a lead that matches a person or account we have: note the prospect's timeline and tell the account's AE and SDR in My Day. Nothing is sent or started.")
 
 
 Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]

@@ -76,10 +76,22 @@ async def chat_post(session: AsyncSession, lead: Lead, person: UserRecord, cfg: 
         return "not_allowed"
     settings = await session.scalar(select(NotificationSettingsRecord).limit(1))
     who = audience.mention_or_name(person.email, person.name, settings)  # a real tag only with their numeric Chat ID, else their name in plain words
+    existing = ""
+    try:  # a lead on an account we already have says so, with its status, and tags the account's AE too
+        from gtm.modules.intake import account_state
+
+        state = await account_state.of_lead(session, lead)
+        if state.account_id is not None:
+            existing = f" Existing account ({state.status.replace('_', ' ') if state.status else 'no status'})"
+            if state.owner_id and state.owner_id != person.id and (ae := await session.get(UserRecord, state.owner_id)) is not None:
+                existing += f", AE {audience.mention_or_name(ae.email, ae.name, settings)}"
+            existing += "."
+    except Exception:  # noqa: BLE001  the post goes out without it
+        existing = ""
     name = " ".join(filter(None, [lead.first_name, lead.last_name])) or lead.email or "A lead"
     company = lead.company_name or lead.domain
     try:
-        text = f"{TEST_LABEL if lead.is_test else ''}Marketing lead received: {name}{f' ({company})' if company else ''}, assigned to {who}.{side.importance_line(lead)}"
+        text = f"{TEST_LABEL if lead.is_test else ''}Marketing lead received: {name}{f' ({company})' if company else ''}, assigned to {who}.{existing}{side.importance_line(lead)}"
         await google_chat.post(url, text)
     except Exception as error:  # a chat problem never undoes the assignment
         log.warning("marketing lead chat post failed: %s", error)

@@ -1,20 +1,55 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useGetLeadReview } from "@/shared/api/generated/intake/intake";
 import type { InboundLead } from "@/shared/api/generated/model";
 import { formatRelative } from "@/shared/lib/format";
-import { Skeleton } from "@/shared/ui";
+import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { isApiError } from "@/shared/api/http";
+import { assignAccounts } from "@/shared/api/legacy";
+import { useMe } from "@/shared/session/me";
+import { Button, PersonPicker, Popover, PopoverContent, PopoverTrigger, Skeleton, toast } from "@/shared/ui";
 
 const money = (value: number | null | undefined) => (value == null ? null : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value));
 const tab = { target: "_blank", rel: "noopener noreferrer" } as const;
 
+/** Fill an empty AE or SDR slot right here, by the same endpoint as the Hand-off list: lead approvers for Marketing Inbound accounts, admins for any account. */
+function AssignPeople({ accountId, role, marketing, name }: { accountId: string; role: "ae" | "sdr"; marketing: boolean; name: string }) {
+  const [open, setOpen] = useState(false);
+  const team = useListTeamMembers({ query: { staleTime: 5 * 60_000 } }).data;
+  const done = useState(false);
+  const assign = async (userId: string | null) => {
+    setOpen(false);
+    try {
+      await assignAccounts([accountId], role, userId, marketing ? "marketing" : undefined);
+      toast.success(`${team?.find((m) => m.id === userId)?.name ?? "They"} now works ${name} as ${role.toUpperCase()}`, { description: "They get the usual assignment email." });
+      done[1](true);
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "The account wasn't assigned");
+    }
+  };
+  if (done[0]) return <span className="text-fg-muted">Assigned</span>;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="ghost">Assign {role.toUpperCase()}</Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-60" align="end">
+        <PersonPicker people={team} preferRole={role} onPick={(userId) => void assign(userId)} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** What the CRM already knows about the account and person a lead matches, so the person deciding sees the new signal against it. Read only. */
 export function ReviewSnapshot({ lead }: { lead: InboundLead }) {
   const review = useGetLeadReview(lead.id);
+  const { data: me } = useMe();
   if (review.isPending) return <Skeleton className="h-24 w-full" />;
   if (review.isError || !review.data) return <p className="text-sm text-fg-muted">The account details could not load. You can still decide.</p>;
   const { state, prospect, lead: says } = review.data;
-  const people = [`AE: ${state.owner ?? "not assigned"}`, `SDR: ${state.sdr ?? "not assigned"}`];
+  const may = Boolean(me && !me.view_only && (me.is_admin || state.account_marketing)); // the server decides again: approvers only reach Marketing Inbound accounts, admins any
+  const missing = [...(state.owner ? [] : ["ae" as const]), ...(state.sdr ? [] : ["sdr" as const])];
   return (
     <section aria-label="What the CRM already knows" className="flex flex-col gap-2 rounded-md border border-line p-3 text-sm">
       <h3 className="font-medium">What the CRM already knows</h3>
@@ -39,7 +74,11 @@ export function ReviewSnapshot({ lead }: { lead: InboundLead }) {
           </>
         ) : null}
         <dt className="text-fg-muted">People</dt>
-        <dd>{people.join(" · ")}</dd>
+        <dd className="flex flex-wrap items-center gap-x-2">
+          <span>AE: {state.owner ?? "not assigned"}</span>
+          <span>SDR: {state.sdr ?? "not assigned"}</span>
+          {may && state.account_id ? missing.map((role) => <AssignPeople key={role} accountId={state.account_id as string} role={role} marketing={Boolean(state.account_marketing)} name={state.account_name ?? "the account"} />) : null}
+        </dd>
         {state.campaign ? (
           <>
             <dt className="text-fg-muted">In a campaign</dt>

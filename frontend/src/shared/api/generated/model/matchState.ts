@@ -21,6 +21,8 @@ import type { MatchStateSdr } from './matchStateSdr';
 
 export interface MatchState {
   account_id?: MatchStateAccountId;
+  /** A Marketing Inbound account: lead approvers may assign its people. */
+  account_marketing?: boolean;
   account_name?: MatchStateAccountName;
   /** The account's status (cold, in outreach, customer, dnd, closed lost, ...), as the CRM stores it. */
   account_status?: MatchStateAccountStatus;

@@ -73,7 +73,7 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
     setError(null);
     try {
       if (status === "duplicate") {
-        await decideInboundLead(lead.id, { status, reason: "Already a prospect", prospect_id: lead.prospect?.id ?? null });
+        await decideInboundLead(lead.id, { status, reason: "existing prospect", prospect_id: lead.prospect?.id ?? null, nudge: true });
       } else {
         const account = lead.account;
         let created: { id: string; company_id?: string };
@@ -100,7 +100,7 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
         // A sales (maybe shared) account's own owners are the sourcing team's: the marketing role leaves them be.
         await assignOwner(choice, accountId, created.id, setsAccountOwner(path, Boolean(me?.is_admin && !me.view_only)));
       }
-      toast.success(status === "duplicate" ? "Marked as a duplicate" : `${leadName(lead)} is now a prospect`);
+      toast.success(status === "duplicate" ? "Marked as a duplicate and the team is nudged" : `${leadName(lead)} is now a prospect`);
       onDone();
     } catch (problem) {
       setError(isApiError(problem) ? problem.message : "That didn't work. Try again.");
@@ -121,7 +121,7 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
           <Button onClick={onClose}>Cancel</Button>
           {path === "existing" ? (
             <Button variant="primary" disabled={busy} onClick={() => void run("duplicate")}>
-              Mark as a duplicate
+              Mark as duplicate and nudge team
             </Button>
           ) : (
             <Button

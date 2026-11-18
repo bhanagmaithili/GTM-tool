@@ -183,6 +183,13 @@ async def tick(session: AsyncSession, now: datetime, *, allowed: bool = True) ->
     if allowed:  # the daily "no SDR yet" notice to approvers: its own switch (off), never raises
         await unassigned_notice.notify(session, now, cfg)
         await session.commit()
+        from gtm.modules.intake import nudge
+
+        try:  # a nudge closes itself once its person has acted on the prospect; never raises into the tick
+            await nudge.sweep(session, now)
+            await session.commit()
+        except Exception:  # noqa: BLE001
+            await session.rollback()
     if not allowed:
         return 0
     sent = 0

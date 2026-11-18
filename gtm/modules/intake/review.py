@@ -20,7 +20,7 @@ def _label(value: str | None) -> str | None:
 def view(state: account_state.State) -> MatchState:
     blocker = state.blocker()
     return MatchState(
-        account_id=state.account_id, account_name=state.account_name, account_status=state.status, account_status_label=_label(state.status), prospect_id=state.prospect_id,
+        account_id=state.account_id, account_name=state.account_name, account_status=state.status, account_status_label=_label(state.status), account_marketing=state.marketing, prospect_id=state.prospect_id,
         prospect_name=state.prospect_name, owner=state.owner, sdr=state.sdr, dnd=state.dnd or state.prospect_dnd, on_hold=state.on_hold, hold_by=state.hold_by, campaign=state.campaign,
         campaign_step=state.campaign_step, campaign_status=state.campaign_status, blocker=Blocker(code=blocker[0], words=blocker[1]) if blocker else None,
         deals=[DealView(id=d.id, name=d.name, stage=d.stage, stage_label=_label(d.stage) or d.stage, owner=d.owner, value=d.value, last_activity_at=d.last_activity_at) for d in state.deals],

@@ -54,6 +54,7 @@ class State:
     campaign_step: int | None = None
     campaign_status: str | None = None
     on_hold: bool = False
+    marketing: bool = False  # a Marketing Inbound account: marketing-only, or shared with marketing
 
     @property
     def matched(self) -> bool:
@@ -110,6 +111,7 @@ async def of_lead(session: AsyncSession, lead: Lead) -> State:
     state.account_id, state.account_name, state.status = account.id, account.name, account.account_status
     state.dnd = (account.account_status or "").lower() == "dnd"
     state.owner_id, state.sdr_id = account.assigned_to_id, account.sdr_id
+    state.marketing = account.lead_origin == "marketing" or getattr(account, "marketing_shared_at", None) is not None
     state.owner, state.sdr = await _name(session, account.assigned_to_id), await _name(session, account.sdr_id)
     hold = account_holds.on(await account_holds.active(session, {account.id}, datetime.now(UTC).date()), account.id)
     if hold is not None:
