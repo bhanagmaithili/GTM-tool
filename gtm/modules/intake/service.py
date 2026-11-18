@@ -305,6 +305,15 @@ async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: 
     said = {"accepted": "Accepted by hand", "rejected": "Rejected", "duplicate": "Marked a duplicate", "pending": "Put back in the inbox"}[body.status]
     await activity.record(session, lead.id, {"accepted": "accepted_by_hand", "rejected": "rejected", "duplicate": "duplicate", "pending": "reopened"}[body.status],
                  f"{said}{': ' + lead.reason if lead.reason else ''}", actor_id=actor.user_id, detail={"from": before, "to": body.status})  # fmt: skip
+    if body.nudge and body.status == "duplicate":
+        from gtm.modules.intake import nudge
+
+        try:
+            async with session.begin_nested():
+                done = await nudge.came_again(session, lead, actor.user_id, datetime.now(UTC).replace(tzinfo=None))
+            await activity.record(session, lead.id, "duplicate", f"Told the team: {done['nudged']} nudge{'s' if done['nudged'] != 1 else ''} raised in My Day" + ("; noted on the prospect's timeline." if done["noted"] else "."), actor_id=actor.user_id, detail=done)
+        except Exception as error:  # noqa: BLE001  a failed nudge never undoes the decision
+            await activity.record(session, lead.id, "duplicate", f"The team could not be nudged: {str(error)[:200]}", actor_id=actor.user_id, detail={"nudged": 0})
     await session.commit()
 
 

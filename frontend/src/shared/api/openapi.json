@@ -11482,6 +11482,25 @@
         "title": "BattleCard",
         "type": "object"
       },
+      "Blocker": {
+        "properties": {
+          "code": {
+            "description": "dnd, hold, live_deal, in_outreach or owned: why auto-accept never takes this lead.",
+            "title": "Code",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "words"
+        ],
+        "title": "Blocker",
+        "type": "object"
+      },
       "Body_apply_claims_import": {
         "properties": {
           "confirm_sha": {
@@ -28185,6 +28204,69 @@
           "label"
         ],
         "title": "DealRep",
+        "type": "object"
+      },
+      "DealView": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage",
+          "stage_label"
+        ],
+        "title": "DealView",
         "type": "object"
       },
       "DealsActual": {
@@ -48155,6 +48237,17 @@
             "title": "Source",
             "type": "string"
           },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a waiting lead that matches an account or person: the account's status, deals, owners, hold, campaign, and why auto-accept never takes it."
+          },
           "status": {
             "enum": [
               "pending",
@@ -52981,6 +53074,64 @@
           "name"
         ],
         "title": "LeadMatch",
+        "type": "object"
+      },
+      "LeadSays": {
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "form": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "received_at"
+        ],
+        "title": "LeadSays",
         "type": "object"
       },
       "LeadsActual": {
@@ -59660,6 +59811,183 @@
           "title"
         ],
         "title": "MarketingTaskCreate",
+        "type": "object"
+      },
+      "MatchState": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "account_marketing": {
+            "default": false,
+            "description": "A Marketing Inbound account: lead approvers may assign its people.",
+            "title": "Account Marketing",
+            "type": "boolean"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "account_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's status (cold, in outreach, customer, dnd, closed lost, ...), as the CRM stores it.",
+            "title": "Account Status"
+          },
+          "account_status_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Status Label"
+          },
+          "blocker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Blocker"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sequence the person is in now.",
+            "title": "Campaign"
+          },
+          "campaign_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Status"
+          },
+          "campaign_step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Step"
+          },
+          "deals": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DealView"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "dnd": {
+            "default": false,
+            "title": "Dnd",
+            "type": "boolean"
+          },
+          "hold_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold By"
+          },
+          "on_hold": {
+            "default": false,
+            "title": "On Hold",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's AE, when it has one.",
+            "title": "Owner"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "prospect_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Name"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr"
+          }
+        },
+        "title": "MatchState",
         "type": "object"
       },
       "MeRead": {
@@ -72181,6 +72509,45 @@
           "name"
         ],
         "title": "PersonChoice",
+        "type": "object"
+      },
+      "PersonFacts": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "PersonFacts",
         "type": "object"
       },
       "PersonLookup": {
@@ -89274,6 +89641,48 @@
           "cells"
         ],
         "title": "ReviewSite",
+        "type": "object"
+      },
+      "ReviewSnapshot": {
+        "properties": {
+          "ae_assigned": {
+            "title": "Ae Assigned",
+            "type": "boolean"
+          },
+          "extra": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Extra",
+            "type": "object"
+          },
+          "lead": {
+            "$ref": "#/components/schemas/LeadSays"
+          },
+          "prospect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sdr_assigned": {
+            "title": "Sdr Assigned",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MatchState"
+          }
+        },
+        "required": [
+          "state",
+          "lead",
+          "ae_assigned",
+          "sdr_assigned"
+        ],
+        "title": "ReviewSnapshot",
         "type": "object"
       },
       "ReviewWindow": {
@@ -109106,6 +109515,12 @@
             ],
             "description": "Who the accepted lead went to.",
             "title": "Assignee Id"
+          },
+          "nudge": {
+            "default": false,
+            "description": "With duplicate on a lead that matches a person or account we have: note the prospect's timeline and tell the account's AE and SDR in My Day. Nothing is sent or started.",
+            "title": "Nudge",
+            "type": "boolean"
           },
           "prospect_id": {
             "anyOf": [
@@ -138838,6 +139253,50 @@
           }
         },
         "summary": "Overturn Not A Fit",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/leads/{lead_id}/review": {
+      "get": {
+        "description": "What a lead that matches an existing account or person needs before someone decides: the account's status, its deals, whether the person is in a campaign, who the AE and SDR are, and what this lead says.",
+        "operationId": "get_lead_review",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Lead Review",
         "tags": [
           "intake"
         ]

@@ -15,7 +15,9 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Res
 from sqlalchemy import select
 
 from gtm.modules.intake import activity, automation, by_page, keys, linkedin_csv, location, qualify_leads, routing, service, side as lead_side, website
+from gtm.modules.intake import review as lead_review
 from gtm.modules.intake.models import IntegrationKeyRecord
+from gtm.modules.intake.review_schemas import ReviewSnapshot
 from gtm.modules.intake.schemas import (
     AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, SideChange, RoutingSuggestion, RoutingView, SequenceRule, SequenceRules, WebsiteForms, WebsiteSecret, WebsiteSetup,
 )  # fmt: skip
@@ -75,6 +77,7 @@ async def get_lead_inbox(
     """The lead inbox, newest first (or most important first), with the account and prospect each lead matches, and whether you can work it."""
     page = await service.inbox(session, status, q, limit, offset, company=company, designation=designation, date_from=date_from, date_to=date_to, side=side, importance=importance, sort=sort)
     page.can_approve = not actor.impersonated_by and await routing.is_approver(session, actor)
+    await lead_review.attach(session, page.items, approver=bool(page.can_approve))
     return page
 
 
@@ -83,6 +86,13 @@ async def leads_by_page(session: DbSession, actor: CurrentActor) -> by_page.Lead
     """Leads per landing page and per asset (Marketing side)."""
     await _triage(session, actor)
     return await by_page.count(session)
+
+
+@router.get("/leads/{lead_id}/review", response_model=ReviewSnapshot, dependencies=[Depends(reads_sales_view)])
+async def get_lead_review(lead_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ReviewSnapshot:
+    """What a lead that matches an existing account or person needs before someone decides: the account's status, its deals, whether the person is in a campaign, who the AE and SDR are, and what this lead says."""
+    await _triage(session, actor)
+    return await lead_review.snapshot(session, lead_id)
 
 
 @router.get("/leads/{lead_id}/history", response_model=list[LeadEvent], dependencies=[Depends(reads_sales_view)])

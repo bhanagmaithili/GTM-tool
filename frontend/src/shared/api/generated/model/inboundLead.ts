@@ -31,6 +31,7 @@ import type { InboundLeadSender } from './inboundLeadSender';
 import type { InboundLeadSide } from './inboundLeadSide';
 import type { InboundLeadSideSetBy } from './inboundLeadSideSetBy';
 import type { InboundLeadSource } from './inboundLeadSource';
+import type { InboundLeadState } from './inboundLeadState';
 import type { InboundLeadStatus } from './inboundLeadStatus';
 import type { InboundLeadTitle } from './inboundLeadTitle';
 
@@ -83,6 +84,8 @@ export interface InboundLead {
   side_set_by?: InboundLeadSideSetBy;
   /** api (a sender with a key), import (a list someone uploaded) or website (a website form delivery). The stored value for a website lead is import; it is shown as website. */
   source: InboundLeadSource;
+  /** For a waiting lead that matches an account or person: the account's status, deals, owners, hold, campaign, and why auto-accept never takes it. */
+  state?: InboundLeadState;
   status: InboundLeadStatus;
   title: InboundLeadTitle;
 }

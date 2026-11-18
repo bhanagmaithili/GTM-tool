@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
@@ -54,6 +54,7 @@ class State:
     campaign_step: int | None = None
     campaign_status: str | None = None
     on_hold: bool = False
+    marketing: bool = False  # a Marketing Inbound account: marketing-only, or shared with marketing
 
     @property
     def matched(self) -> bool:
@@ -77,44 +78,89 @@ class State:
         return None
 
 
-async def _name(session: AsyncSession, user_id: uuid.UUID | None) -> str | None:
-    return await session.scalar(select(UserRecord.name).where(UserRecord.id == user_id)) if user_id else None
-
-
 async def of_lead(session: AsyncSession, lead: Lead) -> State:
     """The state of the account and person this lead matches (by the lead's account id or exact domain, and its email)."""
-    state = State()
-    account = None
-    if lead.account_id:
-        account = await session.get(AccountRecord, lead.account_id)
-    if account is None and (lead.domain or "").strip():
-        account = await session.scalar(select(AccountRecord).where(AccountRecord.domain == lead.domain.strip().lower()).limit(1))
-    if account is not None and (account.deleted_at is not None or account.merged_into_id is not None):
-        account = None
-    email = (lead.email or "").strip().lower()
-    prospect = await session.scalar(select(ProspectRecord).where(func.lower(ProspectRecord.email) == email).limit(1)) if email else None
-    if prospect is not None and account is None and prospect.company_id:
-        account = await session.get(AccountRecord, prospect.company_id)
-    if prospect is not None:
-        state.prospect_id, state.prospect_name = prospect.id, f"{prospect.first_name or ''} {prospect.last_name or ''}".strip() or prospect.email
-        state.prospect_dnd = bool(prospect.do_not_contact)
-        row = (await session.execute(
-            select(SequenceRecord.name, EnrollmentRecord.current_step, EnrollmentRecord.status)
+    return (await states_for(session, [lead]))[lead.id]
+
+
+async def states_for(session: AsyncSession, leads: list[Lead]) -> dict[uuid.UUID, State]:
+    """The same answer for many leads in a handful of set-based queries (accounts, people, enrolments, holds, deals, names), never one set per lead."""
+    out: dict[uuid.UUID, State] = {lead.id: State() for lead in leads}
+    if not leads:
+        return out
+    domains = {(lead.domain or "").strip().lower() for lead in leads} - {""}
+    emails = {(lead.email or "").strip().lower() for lead in leads} - {""}
+    ids = {lead.account_id for lead in leads if lead.account_id}
+    live = (AccountRecord.deleted_at.is_(None), AccountRecord.merged_into_id.is_(None))
+    prospects: dict[str, ProspectRecord] = {}
+    if emails:
+        for person in (await session.scalars(select(ProspectRecord).where(func.lower(ProspectRecord.email).in_(emails)).order_by(ProspectRecord.id))).all():
+            prospects.setdefault((person.email or "").lower(), person)
+    ids |= {p.company_id for p in prospects.values() if p.company_id}
+    accounts: list[AccountRecord] = []
+    if ids or domains:
+        wanted = [AccountRecord.id.in_(ids)] if ids else []
+        if domains:
+            wanted.append(AccountRecord.domain.in_(domains))
+        accounts = list((await session.scalars(select(AccountRecord).where(or_(*wanted)).order_by(AccountRecord.id))).all())
+    by_id = {a.id: a for a in accounts}
+    by_domain: dict[str, AccountRecord] = {}
+    for a in accounts:
+        if a.deleted_at is None and a.merged_into_id is None:
+            by_domain.setdefault((a.domain or "").strip().lower(), a)
+    campaigns: dict[uuid.UUID, tuple[str, int, str]] = {}
+    if prospects:
+        for contact_id, name, step, status in (await session.execute(
+            select(EnrollmentRecord.contact_id, SequenceRecord.name, EnrollmentRecord.current_step, EnrollmentRecord.status)
             .join(SequenceRecord, SequenceRecord.id == EnrollmentRecord.sequence_id)
-            .where(EnrollmentRecord.contact_id == prospect.id, EnrollmentRecord.status.in_(ACTIVE_ENROLMENT)).order_by(EnrollmentRecord.enrolled_at.desc()).limit(1)
-        )).first()
-        if row is not None:
-            state.campaign, state.campaign_step, state.campaign_status = row
-    if account is None:
-        return state
-    state.account_id, state.account_name, state.status = account.id, account.name, account.account_status
-    state.dnd = (account.account_status or "").lower() == "dnd"
-    state.owner_id, state.sdr_id = account.assigned_to_id, account.sdr_id
-    state.owner, state.sdr = await _name(session, account.assigned_to_id), await _name(session, account.sdr_id)
-    hold = account_holds.on(await account_holds.active(session, {account.id}, datetime.now(UTC).date()), account.id)
-    if hold is not None:
-        state.on_hold, state.hold_by_id = True, hold.rep_user_id
-        state.hold_by = await _name(session, hold.rep_user_id)
-    deals = (await session.scalars(select(DealRecord).where(DealRecord.company_id == account.id, DealRecord.deleted_at.is_(None), DealRecord.stage.not_in(CLOSED)).order_by(DealRecord.last_activity_at.desc().nullslast()))).all()
-    state.deals = [DealFact(d.id, d.name, d.stage, await _name(session, d.assigned_to_id), float(d.value) if d.value is not None else None, d.last_activity_at) for d in deals]
-    return state
+            .where(EnrollmentRecord.contact_id.in_({p.id for p in prospects.values()}), EnrollmentRecord.status.in_(ACTIVE_ENROLMENT)).order_by(EnrollmentRecord.enrolled_at.desc())
+        )).all():  # fmt: skip
+            campaigns.setdefault(contact_id, (name, step, status))
+    chosen: dict[uuid.UUID, AccountRecord | None] = {}
+    for lead in leads:
+        account = by_id.get(lead.account_id) if lead.account_id else None
+        if account is None and (lead.domain or "").strip():
+            account = by_domain.get(lead.domain.strip().lower())
+        person = prospects.get((lead.email or "").strip().lower())
+        if account is not None and (account.deleted_at is not None or account.merged_into_id is not None):
+            account = None
+        if person is not None and account is None and person.company_id:
+            account = by_id.get(person.company_id)
+            if account is not None and (account.deleted_at is not None or account.merged_into_id is not None):
+                account = None
+        chosen[lead.id] = account
+    shown = {a.id for a in chosen.values() if a is not None}
+    held = await account_holds.active(session, shown, datetime.now(UTC).date()) if shown else {}
+    deals: dict[uuid.UUID, list[DealRecord]] = {}
+    if shown:
+        for deal in (await session.scalars(select(DealRecord).where(DealRecord.company_id.in_(shown), DealRecord.deleted_at.is_(None), DealRecord.stage.not_in(CLOSED)).order_by(DealRecord.last_activity_at.desc().nullslast()))).all():
+            deals.setdefault(deal.company_id, []).append(deal)
+    people_ids = set()
+    for a in chosen.values():
+        if a is not None:
+            people_ids |= {a.assigned_to_id, a.sdr_id}
+            if (hold := account_holds.on(held, a.id)) is not None:
+                people_ids.add(hold.rep_user_id)
+    for group in deals.values():
+        people_ids |= {d.assigned_to_id for d in group}
+    people_ids.discard(None)
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(people_ids)))).all()) if people_ids else {}
+    for lead in leads:
+        state, account = out[lead.id], chosen[lead.id]
+        person = prospects.get((lead.email or "").strip().lower())
+        if person is not None:
+            state.prospect_id, state.prospect_name = person.id, f"{person.first_name or ''} {person.last_name or ''}".strip() or person.email
+            state.prospect_dnd = bool(person.do_not_contact)
+            if person.id in campaigns:
+                state.campaign, state.campaign_step, state.campaign_status = campaigns[person.id]
+        if account is None:
+            continue
+        state.account_id, state.account_name, state.status = account.id, account.name, account.account_status
+        state.dnd = (account.account_status or "").lower() == "dnd"
+        state.owner_id, state.sdr_id = account.assigned_to_id, account.sdr_id
+        state.marketing = account.lead_origin == "marketing" or getattr(account, "marketing_shared_at", None) is not None
+        state.owner, state.sdr = names.get(account.assigned_to_id), names.get(account.sdr_id)
+        if (hold := account_holds.on(held, account.id)) is not None:
+            state.on_hold, state.hold_by_id, state.hold_by = True, hold.rep_user_id, names.get(hold.rep_user_id)
+        state.deals = [DealFact(d.id, d.name, d.stage, names.get(d.assigned_to_id), float(d.value) if d.value is not None else None, d.last_activity_at) for d in deals.get(account.id, [])]
+    return out

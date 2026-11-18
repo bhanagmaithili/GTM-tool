@@ -78,3 +78,18 @@ describe("LeadRow page the lead came from", () => {
     expect(screen.queryByLabelText("Page the lead came from")).toBeNull();
   });
 });
+
+describe("LeadRow matched account", () => {
+  const state = { account_name: "Shown Co", account_status_label: "In outreach", dnd: false, on_hold: false, deals: [{ id: "d1", name: "Shown - Beacon", stage_label: "Negotiation", owner: "Olive Owner" }], blocker: { code: "live_deal", words: "Shown Co has a live deal." }, campaign: null };
+
+  it("shows the account status and the deal, and every link to the CRM opens in a new tab", () => {
+    show({ account: { id: "a1", name: "Shown Co", owner: "Olive Owner", marketing: false }, prospect: { id: "p1", name: "Wes Known" }, state });
+    expect(screen.getByText("Account: In outreach")).toBeTruthy();
+    expect(screen.getByText("Deal: Negotiation · Olive Owner")).toBeTruthy();
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.getAttribute("target")).toBe("_blank");
+      expect(link.getAttribute("rel")).toContain("noopener");
+    }
+    expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/prospects/p1", "/accounts/a1", "/deals/d1"]);
+  });
+});

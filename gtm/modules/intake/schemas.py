@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_serializer
 
 from gtm.modules.intake.attribution import ATTRIBUTION_KEYS, LIMIT, URL_LIMIT, normalise
+from gtm.modules.intake.review_schemas import MatchState
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -132,6 +133,7 @@ class InboundLead(BaseModel):
     reason: str | None
     account: LeadMatch | None = Field(description="The account it went to, or the one its domain matches while pending.")
     prospect: LeadMatch | None = Field(description="The prospect it became, or the one its email matches while pending.")
+    state: MatchState | None = Field(None, description="For a waiting lead that matches an account or person: the account's status, deals, owners, hold, campaign, and why auto-accept never takes it.")
     decided_by: PersonRef | None
     decided_at: UtcDatetime | None
     side: Literal["sales", "partnership", "unclear"] | None = Field(None, description="Which side the lead is on. Null = never asked; the Sales inbox treats it as sales.")
@@ -176,6 +178,7 @@ class Decision(BaseModel):
     assignee_id: uuid.UUID | None = Field(None, description="Who the accepted lead went to.")
     routing_reason: Literal["works_account", "works_prospects", "rotation", "chosen"] | None = None
     territory: Literal["us", "outside_us"] | None = Field(None, description="The rotation it came from, so the next lead goes to the next rep.")
+    nudge: bool = Field(False, description="With duplicate on a lead that matches a person or account we have: note the prospect's timeline and tell the account's AE and SDR in My Day. Nothing is sent or started.")
 
 
 Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]

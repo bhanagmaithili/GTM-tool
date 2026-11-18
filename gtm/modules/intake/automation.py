@@ -129,7 +129,9 @@ async def _guard(session: AsyncSession, lead: Lead, now: datetime) -> bool:
         async with session.begin_nested():
             blocker = (await account_state.of_lead(session, lead)).blocker()
     except Exception:  # noqa: BLE001  a lookup that fails must never block routing of a clean lead, nor accept a doubtful one: it waits
-        activity.add(session, lead.id, "assigned", "The account could not be checked, so the lead waits for a person instead of being accepted by itself.", agent=AGENT, detail={"assigned": False, "held": "unchecked"})
+        said = await session.scalar(select(Event.id).where(Event.lead_id == lead.id, Event.kind == "assigned", Event.detail["held"].astext == "unchecked").limit(1))
+        if said is None:  # once per lead, not on every minute pass
+            activity.add(session, lead.id, "assigned", "The account could not be checked, so the lead waits for a person instead of being accepted by itself.", agent=AGENT, detail={"assigned": False, "held": "unchecked"})
         return True
     if blocker is None:
         return False
@@ -183,6 +185,13 @@ async def tick(session: AsyncSession, now: datetime, *, allowed: bool = True) ->
     if allowed:  # the daily "no SDR yet" notice to approvers: its own switch (off), never raises
         await unassigned_notice.notify(session, now, cfg)
         await session.commit()
+        from gtm.modules.intake import nudge
+
+        try:  # a nudge closes itself once its person has acted on the prospect; never raises into the tick
+            await nudge.sweep(session, now)
+            await session.commit()
+        except Exception:  # noqa: BLE001
+            await session.rollback()
     if not allowed:
         return 0
     sent = 0

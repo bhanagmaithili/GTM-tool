@@ -25,23 +25,50 @@ function SideTags({ lead }: { lead: SidedLead }) {
   );
 }
 
+const tab = { target: "_blank", rel: "noopener noreferrer" } as const;
+
+/** What the lead matches in the CRM, with the account's status and any deal, each a link that opens in a new tab so the inbox is not lost. */
 function Match({ lead }: { lead: InboundLead }) {
+  const state = lead.state;
+  const chips = state ? (
+    <>
+      {state.account_status_label ? <Tag color={state.dnd ? "red" : "gray"}>Account: {state.account_status_label}</Tag> : null}
+      {(state.deals ?? []).map((deal) => (
+        <Link key={deal.id} to={`/deals/${deal.id}`} {...tab} title={`Open ${deal.name}`}>
+          <Tag color="purple">Deal: {deal.stage_label}{deal.owner ? ` · ${deal.owner}` : ""}</Tag>
+        </Link>
+      ))}
+      {state.campaign ? <Tag color="amber">In outreach: {state.campaign}</Tag> : null}
+      {state.blocker && !state.campaign && state.blocker.code !== "live_deal" ? <Tag color="amber">{state.blocker.words}</Tag> : null}
+    </>
+  ) : null;
   if (lead.prospect) {
     return (
-      <Link to={`/prospects/${lead.prospect.id}`}>
-        <Tag color="amber">{lead.status === "accepted" ? `Prospect: ${lead.prospect.name}` : `Already a prospect: ${lead.prospect.name}`}</Tag>
-      </Link>
+      <>
+        <Link to={`/prospects/${lead.prospect.id}`} {...tab} title={`Open ${lead.prospect.name}`}>
+          <Tag color="amber">{lead.status === "accepted" ? `Prospect: ${lead.prospect.name}` : `Already a prospect: ${lead.prospect.name}`}</Tag>
+        </Link>
+        {lead.account ? (
+          <Link to={`/accounts/${lead.account.id}`} {...tab} title={`Open ${lead.account.name}`}>
+            <Tag color="blue">Open {lead.account.name}</Tag>
+          </Link>
+        ) : null}
+        {chips}
+      </>
     );
   }
   if (lead.account) {
     return (
-      <Link to={`/accounts/${lead.account.id}`}>
-        <Tag color={lead.account.marketing ? "green" : "blue"}>
-          {lead.account.name}
-          {lead.account.owner ? ` · ${lead.account.owner}` : ""}
-          {lead.account.marketing ? "" : " · sales account"}
-        </Tag>
-      </Link>
+      <>
+        <Link to={`/accounts/${lead.account.id}`} {...tab} title={`Open ${lead.account.name}`}>
+          <Tag color={lead.account.marketing ? "green" : "blue"}>
+            {lead.account.name}
+            {lead.account.owner ? ` · ${lead.account.owner}` : ""}
+            {lead.account.marketing ? "" : " · sales account"}
+          </Tag>
+        </Link>
+        {chips}
+      </>
     );
   }
   return lead.status === "pending" ? <Tag color="gray">New company</Tag> : null;
