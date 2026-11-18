@@ -9,9 +9,12 @@ const PATH: Record<string, string> = { page: "", article: "blog/", comparison_pa
 const isFaqHeading = (heading: string) => /^\s*(?:faqs?|frequently asked questions)\s*[?:]?\s*$/i.test(heading);
 /** Where a call to action's route leads, when it is an address (https://…) or a path (/demo, on the website); anything else is shown as words only. */
 const hrefOf = (route: string) => (/^https?:\/\/\S+$/i.test(route.trim()) ? route.trim() : /^\/(?!\/)\S*$/.test(route.trim()) ? `https://beacon.li${route.trim()}` : null);
-/** These positions sit right after the answer; end, bottom or any other position goes last (as the website write puts them). */
-const EARLY = ["top", "start", "intro", "after_answer", "after_intro", "after_answer_first"];
-const isEarly = (position: string) => EARLY.includes(position.trim().toLowerCase().replace(/[\s-]+/g, "_"));
+/** Loose, as the website write reads it: 'Top of page', 'After intro' and 'after_answer' sit right after the answer; 'End of page', bottom or anything else goes last. */
+const isEarly = (position: string) => {
+  const said = String(position ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  if (["end", "bottom", "last", "footer", "close", "closing"].some((word) => said.split("_").includes(word))) return false;
+  return ["top", "start", "intro", "beginning", "answer", "first", "header"].some((word) => said.includes(word));
+};
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Text with the quoted passages the Checker flagged marked. A quote that is not found is left to the Checker panel. */
@@ -26,6 +29,9 @@ export function Marked({ text, highlights }: { text: string; highlights: string[
     </>
   );
 }
+
+/** For comparing a call to action's sentence with the page's words: no source tags, lower case, spaces collapsed, end punctuation ignored. */
+const norm = (value: string) => clean(value).toLowerCase().replace(/\s+/g, " ").trim().replace(/^[\s.!?:;,]+|[\s.!?:;,]+$/g, "");
 
 function CtaBlocks({ blocks }: { blocks: Draft["ctaBlocks"] }) {
   return (
@@ -42,7 +48,6 @@ function CtaBlocks({ blocks }: { blocks: Draft["ctaBlocks"] }) {
             ) : (
               clean(block.text)
             )}
-            {block.route && !href ? <span className="ml-2 text-xs font-normal text-fg-muted">({clean(block.route)})</span> : null}
           </p>
         );
       })}
@@ -54,6 +59,8 @@ function CtaBlocks({ blocks }: { blocks: Draft["ctaBlocks"] }) {
 export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { draft: Draft; kind: string; highlights?: string[] }) {
   const highlights = rawHighlights.map(clean);
   const flagged = (value: string) => highlights.some((quote) => quote.trim().length > 3 && value.includes(quote.trim()));
+  const pageWords = norm([draft.answerFirst, ...draft.sections.map((section) => section.body)].join(" "));
+  const ctaBlocks = draft.ctaBlocks.filter((block) => !norm(block.text) || !pageWords.includes(norm(block.text))); // a call to action whose sentence is already in the page is not shown twice
   const url = `beacon.li/${PATH[kind] ?? ""}${draft.slug || "…"}`;
   return (
     <article aria-label="Draft preview" className="flex flex-col gap-4 rounded-md border border-border-subtle p-4">
@@ -68,7 +75,7 @@ export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { 
           <Marked text={clean(draft.answerFirst)} highlights={highlights} />
         </p>
       ) : null}
-      <CtaBlocks blocks={draft.ctaBlocks.filter((block) => isEarly(block.position))} />
+      <CtaBlocks blocks={ctaBlocks.filter((block) => isEarly(block.position))} />
       {draft.sections.filter((section) => !(draft.faq.length && isFaqHeading(section.heading))).map((section, index) => (
         <section key={index} aria-label={section.heading || `Section ${index + 1}`}>
           {section.heading ? <h3 className="mb-1 text-base font-medium">{clean(section.heading)}</h3> : null}
@@ -99,7 +106,7 @@ export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { 
         </section>
       ) : null}
       {draft.cta ? <p className="rounded-md bg-brand-soft px-3 py-2 text-sm font-medium">Call to action: {clean(draft.cta)}</p> : null}
-      <CtaBlocks blocks={draft.ctaBlocks.filter((block) => !isEarly(block.position))} />
+      <CtaBlocks blocks={ctaBlocks.filter((block) => !isEarly(block.position))} />
     </article>
   );
 }

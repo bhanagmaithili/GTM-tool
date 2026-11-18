@@ -125,4 +125,18 @@ describe("DraftTabs", () => {
     expect(blocks[0]).toContain("Start here");
     expect(blocks[1]).toContain("See it in action");
   });
+
+  it("does not show a call to action twice when its sentence is already in the page, and a symbolic route stays words only", () => {
+    const sentence = "Request a demo to see how Beacon can execute implementation work inside your product.";
+    const real = JSON.stringify({
+      h1: "H", answer_first: "Answer.", sections: [{ h2: "See how execution fits your implementation process", body_md: `${sentence} It plugs in.` }], faq: [],
+      cta_blocks: [{ position: "End of page", text: sentence, route: "demo_request" }, { position: "End of page", text: "Talk to sales", route: "demo_request" }],
+    });
+    render(<DraftTabs kind="page" value={real} onChange={vi.fn()} canEdit={false} />);
+    expect(screen.getAllByText(new RegExp(sentence.slice(0, 40))).length).toBe(1); // in the section only
+    expect(screen.getAllByLabelText("Call to action")).toHaveLength(1);
+    expect(screen.getByLabelText("Call to action")).toHaveTextContent("Talk to sales");
+    expect(screen.queryByText(/demo_request/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Talk to sales" })).not.toBeInTheDocument();
+  });
 });
