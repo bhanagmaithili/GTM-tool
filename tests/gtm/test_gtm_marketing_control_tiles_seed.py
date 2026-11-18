@@ -23,7 +23,7 @@ def _by_label(report):
 async def test_the_dry_run_lists_every_tile_writes_nothing_and_holds_back_crm_record_tiles(db_session):
     await _loaded(db_session)
     report = await seed_tiles.apply(db_session, dry_run=True)
-    assert report["dry_run"] is True and report["tile counts"] == {"to create": 31, "to create, no source yet": 5}
+    assert report["dry_run"] is True and report["tile counts"] == {"to create": 34, "to create, no source yet": 5}
     tiles = _by_label(report)
     assert tiles["AI answers naming Beacon, 30 days"]["action"] == "create" and tiles["AI answers naming Beacon, 30 days"]["source_ref"] == "beacontrack_prompts_mentioned"
     assert tiles["Newsletter sends, last 60 days"]["kind"] == "manual" and tiles["Tier 1 accounts approved"]["action"] == "create" and tiles["London checklist done"]["action"] == "create, no source yet"
@@ -36,19 +36,19 @@ async def test_the_dry_run_lists_every_tile_writes_nothing_and_holds_back_crm_re
 async def test_apply_creates_the_readable_tiles_once_journals_them_and_leaves_edits_alone(db_session):
     await _loaded(db_session)
     first = await seed_tiles.apply(db_session, dry_run=False)
-    assert first["tile counts"]["to create"] == 31 and first["tile counts"]["to create, no source yet"] == 5
+    assert first["tile counts"]["to create"] == 34 and first["tile counts"]["to create, no source yet"] == 5
     rows = (await db_session.scalars(select(TileRecord))).all()
     assert {(r.label, r.source_kind, r.source_ref) for r in rows} >= {("Non-brand search clicks, 28 days", "metric", "search_console_nonbrand_clicks"), ("Newsletter sends, last 60 days", "manual", None), ("London checklist done", "manual", None)}
     assert all(r.value is None for r in rows)  # no typed figure
     log = (await db_session.scalars(select(LogRecord).where(LogRecord.kind == "data_load"))).all()
-    assert any("Results tiles loaded from the plan: 11 tiles" in e.text and e.by_user_id is None for e in log)
-    assert (await db_session.scalar(select(func.count()).select_from(TrailRecord).where(TrailRecord.record_kind == "tile"))) == 36
+    assert any("Results tiles loaded from the plan: 14 tiles" in e.text and e.by_user_id is None for e in log)
+    assert (await db_session.scalar(select(func.count()).select_from(TrailRecord).where(TrailRecord.record_kind == "tile"))) == 39
     # An admin edits one; the next run says so and changes nothing.
     edited = next(r for r in rows if r.label == "Tracked AI prompts")
     edited.target = 12
     await db_session.commit()
     again = await seed_tiles.apply(db_session, dry_run=False)
-    assert again["tile counts"].get("to create", 0) == 0 and again["tile counts"]["already there"] == 35 and again["tile counts"]["differs, left alone"] == 1
+    assert again["tile counts"].get("to create", 0) == 0 and again["tile counts"]["already there"] == 38 and again["tile counts"]["differs, left alone"] == 1
     await db_session.refresh(edited)
     assert edited.target == 12
 
@@ -108,3 +108,16 @@ async def test_the_three_review_directory_visit_tiles_read_the_sync_keys_over_se
     assert got["ga4_referral_sessions_g2"]["label"] == "Visits from the G2 listing"
     plan = json.loads(seed_tiles.TILES_FILE.read_text())["tiles"]
     assert all("No value until the Google sync is on" in t["context"] for t in plan if t.get("ref") in keys)
+
+
+async def test_the_review_site_tiles_read_what_the_review_numbers_page_stores_and_the_rank_is_typed(db_session):
+    from gtm.modules.marketing_plan import review_numbers
+
+    await _loaded(db_session)
+    report = await seed_tiles.apply(db_session, dry_run=True)
+    got = {t["label"]: t for t in report["tiles"]}
+    reviews, rating, rank = got["Reviews on G2"], got["Rating on G2"], got["G2 category rank"]
+    assert reviews["kind"] == "metric" and reviews["source_ref"] == review_numbers.key_of("g2", "count") and rating["source_ref"] == review_numbers.key_of("g2", "rating")
+    assert {reviews["source_ref"], rating["source_ref"]} <= seed_tiles.METRIC_KEYS  # the keys the entry page writes
+    assert rank["kind"] == "manual" and rank["source_ref"] is None  # no feed and no stored key: typed on the tile
+    assert all(t["motion"] == "be-found" and t["action"] == "create" for t in (reviews, rating, rank))

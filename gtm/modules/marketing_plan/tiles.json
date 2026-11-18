@@ -323,6 +323,33 @@
    "target": null,
    "window_days": 7,
    "context": "Website visits (GA4 sessions) whose source is gartner.com, as of the Sunday; website total by source site. No value until the Google sync is on. The lead counts are in Referrals by listing."
+  },
+  {
+   "motion": "be-found",
+   "label": "Reviews on G2",
+   "kind": "metric",
+   "ref": "review_g2_count",
+   "target": null,
+   "window_days": null,
+   "context": "Review count on G2, the latest monthly number. Typed on the review-site numbers page (Review sites row) until a G2 feed fills it; No value until a month is entered."
+  },
+  {
+   "motion": "be-found",
+   "label": "Rating on G2",
+   "kind": "metric",
+   "ref": "review_g2_rating",
+   "target": null,
+   "window_days": null,
+   "context": "Average star rating on G2, the latest monthly number. Typed on the review-site numbers page (Review sites row); No value until a month is entered."
+  },
+  {
+   "motion": "be-found",
+   "label": "G2 category rank",
+   "kind": "manual",
+   "ref": null,
+   "target": null,
+   "window_days": null,
+   "context": "Our rank in the G2 category, typed with its date each month (G2 gives no feed). No value until someone types it."
   }
  ],
  "overview_not_loaded": [

@@ -33,6 +33,7 @@ METRIC_KEYS = frozenset({
     "community_answers_weekly", "community_answers_verified_weekly", "reddit_referral_sessions",  # W1 (A7-2): answered and verified counts are computed by gtm.modules.community_watch.metrics; Reddit referral sessions come from M2's CF-3 sync
     *(f"ga4_event_{k}" for k in ("book_a_demo", "generate_lead", "roi_calculator_submit")),  # weekly site-wide GA4 event counts, written by the Google sync (as of the Sunday)
     *(f"ga4_referral_sessions_{k}" for k in ("g2", "capterra", "gartner")),  # weekly GA4 sessions from the review directories, written by the Google sync (A10-4)
+    "review_g2_count", "review_g2_rating",  # typed monthly on the review-site numbers page (A6-3): reviews and average rating on G2
     "linkedin_buyer_persona_share", "linkedin_founder_profile_views", "linkedin_founder_post_impressions", "linkedin_inbound_messages",
     "press_mentions_analyst_monthly", "press_mentions_press_monthly",  # typed by hand on the Press targets page (B21-3)
 })  # the keys documented for the CSV import (metric-inputs README); a key outside it is refused

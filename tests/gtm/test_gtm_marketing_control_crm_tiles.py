@@ -129,6 +129,6 @@ async def test_the_loader_creates_the_tiles_that_now_have_a_reader(db_session):
     await seed.apply(db_session, dry_run=False)
     await seed_sources.apply(db_session, dry_run=False)  # the lead tiles resolve their lead source by name
     report = await seed_tiles.apply(db_session, dry_run=True)
-    assert report["tile counts"]["to create"] == 31 and report["tile counts"]["to create, no source yet"] == 5
+    assert report["tile counts"]["to create"] == 34 and report["tile counts"]["to create, no source yet"] == 5
     assert {t["label"] for t in report["tiles"] if t["action"] == "create" and t["kind"] == "crm_record"} >= {"Tier 1 accounts approved", "Meetings from Tier 1", "Reference customers"}
     assert tile_values.COMPUTED >= {"crm_record"} and MotionRecord
