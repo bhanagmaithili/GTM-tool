@@ -74,7 +74,7 @@ async def apply(session: AsyncSession, piece: Piece, row: Row, outcome: Outcome 
     if outcome.details and any(row.details.get(k) != v for k, v in outcome.details.items()):
         row.details, changed = {**(row.details or {}), **outcome.details}, True
     moving = bool(outcome.state) and outcome.state != row.state
-    note = outcome.note if outcome.note is not None or not moving else None  # a move with no words clears the old note
+    note = (outcome.note or None) if outcome.note is not None or not moving else None  # a move with no words clears the old note; an empty note ("") clears it without a move
     if (outcome.note is not None or moving) and note != row.note:
         row.note, changed = note, True
     if outcome.state and outcome.state != row.state:

@@ -559,3 +559,44 @@ async def test_a_clean_update_says_updated_and_keeps_the_button_and_a_scheduled_
     FAKE.campaigns[101]["status"] = "queued"
     await api.post("/api/v2/content-pieces/tool-publish-refresh", headers=mine)
     assert "update" not in [a["name"] for a in (await _view(api, pid, mine))["actions"]]
+
+
+async def test_a_plain_draft_cannot_become_a_template_one_so_update_says_so_and_create_again_makes_a_new_draft_from_the_template(api, db_session):
+    await _on(api, db_session)  # no template yet
+    pid, mine = await _approved(api, db_session)
+    assert FAKE.drafts[0].get("template_id") is None
+    await _on(api, db_session, template_id="61")  # the admin sets the template AFTER the draft was made
+    await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)
+    view = await _view(api, pid, mine)
+    assert FAKE.updates == [] and "made before the Brevo template was set" in view["note"]  # nothing was pushed to the old draft
+    assert [a["name"] for a in view["actions"]] == ["test", "recreate", "update"]
+    assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/recreate", headers=mine)).status_code == 200
+    assert len(FAKE.drafts) == 2 and FAKE.drafts[1]["template_id"] == 61 and FAKE.drafts[1]["params"]["BODY"]
+    row = await _row(db_session, pid)
+    assert (row.external_id, row.details["previous_campaign_id"], row.details["template_id"]) == ("102", 101, 61)
+    assert FAKE.campaigns[101]["status"] == "draft"  # the old campaign is untouched
+    view = await _view(api, pid, mine)
+    assert view["note"] is None and [a["name"] for a in view["actions"]] == ["test", "update"]  # recreate is gone, update works on the template draft
+    await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)
+    assert FAKE.updates[0][0] == 102 and "params" in FAKE.updates[0][1]
+
+
+async def test_the_hourly_check_flags_a_plain_draft_once_the_slot_has_a_template_and_a_draft_made_with_one_is_never_flagged(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approved(api, db_session)
+    await _on(api, db_session, template_id="61")
+    await api.post("/api/v2/content-pieces/tool-publish-refresh", headers=mine)
+    assert "recreate" in [a["name"] for a in (await _view(api, pid, mine))["actions"]]
+    pid2, mine2 = await _approved(api, db_session)  # made WITH the template
+    await api.post("/api/v2/content-pieces/tool-publish-refresh", headers=mine2)
+    assert "recreate" not in [a["name"] for a in (await _view(api, pid2, mine2))["actions"]]
+
+
+async def test_create_again_is_refused_when_the_slot_has_no_template(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approved(api, db_session)
+    row = await _row(db_session, pid)
+    row.details = {**row.details, "template_stale": True}
+    await db_session.flush()
+    await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/recreate", headers=mine)
+    assert len(FAKE.drafts) == 1 and "No Brevo template is set" in (await _view(api, pid, mine))["note"]
