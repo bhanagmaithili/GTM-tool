@@ -790,10 +790,10 @@ async def test_the_watch_list_fetcher_follows_a_redirect_only_to_another_watched
 
     from gtm.modules.marketing_plan import page_text
 
-    async def public(url):  # no DNS in the test: a name is public unless it is a private address
-        return "10." not in url and "localhost" not in url
+    async def dns(host):  # no DNS in the test: a name is public unless it is a private address
+        return [host] if host.startswith("10.") else ["127.0.0.1"] if host == "localhost" else ["93.184.216.34"]
 
-    monkeypatch.setattr(page_text, "public_ok", public)
+    monkeypatch.setattr(page_text, "resolve", dns)
     seen = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -812,4 +812,36 @@ async def test_the_watch_list_fetcher_follows_a_redirect_only_to_another_watched
     assert "off the allowed" in (await page_text.fetch("https://forum.example/to-stranger", hosts=hosts, client=client, public=True))["error"]  # a public host that is not on the watch list
     assert "off the allowed" in (await page_text.fetch("https://forum.example/to-private", hosts=hosts, client=client, public=True))["error"]  # on the list or not, a private address is never fetched
     assert (await page_text.fetch("https://localhost/x", hosts={"localhost"}, client=client, public=True))["error"] and all(ua == "BeaconCRM-PageReader/1.0" for ua in seen)
+    await client.aclose()
+
+
+async def test_the_fetcher_connects_to_the_address_it_checked_so_a_name_that_answers_differently_the_second_time_changes_nothing(monkeypatch):
+    import httpx
+
+    from gtm.modules.marketing_plan import page_text
+
+    answers = {"rebind.example": [["93.184.216.34"], ["10.0.0.5"]], "hop.example": [["10.0.0.7"]]}  # public first, then private; the redirect target is private at once
+    asked = []
+
+    async def dns(host):
+        asked.append(host)
+        found = answers.get(host) or [["93.184.216.34"]]
+        return found.pop(0) if len(found) > 1 else found[0]
+
+    monkeypatch.setattr(page_text, "resolve", dns)
+    connected = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        connected.append((request.url.host, request.headers.get("host"), request.extensions.get("sni_hostname")))
+        if request.url.path == "/hop":
+            return httpx.Response(302, headers={"location": "https://hop.example/in"})
+        return httpx.Response(200, html="<p>Open question</p>")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False)
+    got = await page_text.fetch("https://rebind.example/page", hosts={"rebind.example", "hop.example"}, client=client, public=True)
+    assert got["text"] == "Open question" and connected == [("93.184.216.34", "rebind.example", "rebind.example")] and asked == ["rebind.example"]  # one lookup; the connection went to the checked address, name kept for Host and TLS
+    connected.clear()
+    hop = await page_text.fetch("https://other.example/hop", hosts={"other.example", "hop.example"}, client=client, public=True)
+    assert "off the allowed" in hop["error"] and connected == [("93.184.216.34", "other.example", "other.example")]  # the redirect target resolves private: refused before any request to it
+    assert (await page_text.fetch("https://rebind.example/x", hosts={"rebind.example"}, client=httpx.AsyncClient(follow_redirects=True), public=True))["error"].startswith("the client must not follow")
     await client.aclose()
