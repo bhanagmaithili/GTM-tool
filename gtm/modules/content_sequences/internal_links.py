@@ -1,6 +1,6 @@
 """Live pages the draft can link to: ``internal_links`` in the pipeline's input (top level and inside ``request``), so the content pipeline agent can fill the draft's own internal_links (the Checker asks for at least two).
 
-5 to 10 ``{title, url}`` pairs from marketing assets of kind page or article that already have a live address (one once tidied by ``normalise_url``, so two assets with one address give one link).
+5 to 10 ``{title, url, asset_id}`` items (the same list also goes as ``site_map``, which the live Studio pipeline reads) from marketing assets of kind page or article that already have a live address (one once tidied by ``normalise_url``, so two assets with one address give one link).
 Assets of the same channel or program come first, then the newest. A page whose title or address names an anonymised customer is left out, and the piece's own asset is never its own link. Read only: nothing is written or sent, and there is no switch.
 """
 from __future__ import annotations
@@ -41,7 +41,7 @@ async def for_brief(session: AsyncSession, *, channel: str | None, program: str 
         if key in seen:
             continue
         seen.add(key)
-        out.append({"title": a.title.strip(), "url": a.url.strip()})
+        out.append({"title": a.title.strip(), "url": a.url.strip(), "asset_id": str(a.id)})
         if len(out) >= cap:
             break
     return out

@@ -36,10 +36,10 @@ async def _slots(session, ready=True):
     await session.flush()
 
 
-async def _setup(api, db_session, steps=STEPS):
+async def _setup(api, db_session, steps=STEPS, persona="Head of Implementation", motion="M2 - mid-market, Tier 1"):
     owner, mine = await _marketer(db_session)
     approver, theirs = await _marketer(db_session, "marketing_head")
-    made = await api.post(BASE, headers=mine, json={"name": "Weekly post", "channel": "LinkedIn company page", "start_date": "2026-11-16", "approver_id": str(approver)})
+    made = await api.post(BASE, headers=mine, json={"name": "Weekly post", "channel": "LinkedIn company page", "start_date": "2026-11-16", "approver_id": str(approver), "persona": persona, "motion": motion})
     sid = made.json()["id"]
     await api.put(f"{BASE}/{sid}/steps", headers=mine, json=[{**s, "user_id": str(owner)} for s in steps])
     await api.post(f"{BASE}/{sid}/submit", headers=mine)
