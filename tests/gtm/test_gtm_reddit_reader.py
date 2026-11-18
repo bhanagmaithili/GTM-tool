@@ -106,3 +106,78 @@ async def test_without_the_connection_the_scout_says_reddit_is_not_connected_and
 
 def test_the_subreddit_forms():
     assert [scout_in.subreddit(x) for x in ("r/ERP", "/r/ERP/", "https://www.reddit.com/r/ERP/new/", "https://old.reddit.com/r/ERP", "forum.example.com", "https://example.com/r/x")] == ["ERP", "ERP", "ERP", "ERP", None, None]
+
+
+# ---- the answer check, CRM-side, for Reddit answers --------------------------------------------------------------------------------------------------------
+
+from gtm.modules.community_watch import answer_check  # noqa: E402
+from tests.gtm.test_gtm_community_watch import CARDS, _card  # noqa: E402
+from tests.gtm.test_gtm_marketing_audits import BASE, _plan  # noqa: E402
+from tests.gtm.test_gtm_marketing_control import _person  # noqa: E402
+
+THREAD = "https://www.reddit.com/r/ERP/comments/abc/how_do_you/"
+MINE = THREAD + "cm1"
+INFO = {"cm1": {"link_id": "t3_abc", "author": "us", "body": "Try phasing the rollout."}, "gone": {"link_id": "t3_abc", "author": "[deleted]", "body": "[deleted]"},
+        "mod": {"link_id": "t3_abc", "author": "us", "body": "[removed]"}, "other": {"link_id": "t3_zzz", "author": "us", "body": "hi"}}
+
+
+def _info_http(seen):
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, str(request.url)))
+        if request.url.host == "www.reddit.com":
+            return httpx.Response(200, json={"access_token": "tok"})
+        wanted = request.url.params.get("id", "").removeprefix("t1_")
+        data = INFO.get(wanted)
+        return httpx.Response(200, json={"data": {"children": [{"data": data}] if data else []}})
+
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+def test_reddit_links_are_read_into_post_and_comment():
+    assert answer_check.reddit_ids(MINE + "?context=3") == ("abc", "cm1") and answer_check.reddit_ids(THREAD) == ("abc", None) and answer_check.reddit_ids("https://example.com/x") == (None, None)
+    assert answer_check.is_reddit(THREAD) and answer_check.is_reddit("https://old.reddit.com/r/x") and not answer_check.is_reddit("https://notreddit.com/x")
+
+
+async def test_a_reddit_answer_is_verified_only_when_the_comment_is_live_on_that_thread(monkeypatch):
+    seen: list = []
+    client = RedditApi("id", "secret", http=_info_http(seen))
+
+    class C:
+        thread_url = THREAD
+
+        def __init__(self, url):
+            self.answer_url = url
+
+    verdict = lambda url: answer_check.verify_reddit(C(url), client)  # noqa: E731
+    assert await verdict(THREAD + "cm1") == ("verified", None)
+    assert await verdict(THREAD + "gone") == ("unverified", "the comment was removed or deleted") and await verdict(THREAD + "mod") == ("unverified", "the comment was removed or deleted")
+    assert (await verdict(THREAD + "nope"))[1] == "Reddit has no comment at that link" and (await verdict(THREAD + "other"))[1].startswith("the comment is on a different thread")
+    assert (await verdict(THREAD))[0] == "unverified" and (await verdict("https://redd.it/xyz"))[0] == "not_checked"
+    assert {m for m, _ in seen} == {"POST", "GET"} and all("/api/info" in u or "access_token" in u for _, u in seen)  # only the token and reads
+
+
+async def test_mark_answered_on_a_reddit_card_is_checked_at_once_through_the_reddit_connection(api, db_session, sealed, monkeypatch):
+    owner, _ = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    me, mine = await _person(db_session, "marketing")
+    card = await _card(api, mine, me, THREAD)
+    first = (await api.post(f"{CARDS}/{card['id']}/answered", headers=mine, json={"answer_url": MINE})).json()
+    assert first["check_status"] == "not_checked" and "Reddit is not connected" in first["check_label"]  # no credentials yet: never shown as verified
+    await service.save_values(db_session, "reddit_api", {"client_id": "id", "client_secret": "secret"})
+    await service.set_enabled(db_session, "reddit_api", True)
+    await db_session.commit()
+    monkeypatch.setattr(reddit_api_spec, "_client", lambda values: RedditApi("id", "secret", http=_info_http([])))
+    second = (await _card(api, mine, me, THREAD + "x/"))
+    done = (await api.post(f"{CARDS}/{second['id']}/answered", headers=mine, json={"answer_url": MINE})).json()
+    assert done["check_status"] == "verified" and done["check_label"] == "Verified live"
+    # the daily check run catches the first card up, with no Studio agent and no Studio call
+    from gtm.modules.marketing_plan import audits_run as runs
+
+    await runs.load_known(db_session)
+    ceo_h = (await _person(db_session, "ceo"))[1]
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo_h)
+    await api.patch(f"{BASE}/audits/answer_check", json={"enabled": True}, headers=ceo_h)
+    run = (await api.post(f"{BASE}/audits/answer_check/run", headers=ceo_h)).json()
+    assert run["status"] == "succeeded" and run["summary"] == "Reddit answers: 1 verified, 0 not verified, 0 not checked."
+    again = [c for c in (await api.get(CARDS, headers=mine)).json() if c["id"] == card["id"]][0]
+    assert again["check_status"] == "verified"
