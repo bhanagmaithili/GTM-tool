@@ -236,21 +236,10 @@ async def sync_period(
 
 
 async def dry_run(session: AsyncSession, tool: str) -> ToolDryRunResult:
-    """Never a 500: a refusal from the tool, or anything unexpected, comes back as a plain 422 message the card shows."""
     spec = spec_of(tool)
-    try:
-        return await sync_period(
-            session, spec, await _client(session, spec), period_for(spec, datetime.now(UTC).date()), dry_run=True
-        )
-    except ToolError as error:
-        await session.rollback()
-        raise Unprocessable(str(error)) from error
-    except (Unprocessable, NotFound):
-        raise
-    except Exception as error:  # noqa: BLE001 - a plain message for the person, the detail in the server log
-        logger.exception("%s dry run failed", spec.tool)
-        await session.rollback()
-        raise Unprocessable("The dry run hit an unexpected error. It is in the server log.") from error
+    return await sync_period(
+        session, spec, await _client(session, spec), period_for(spec, datetime.now(UTC).date()), dry_run=True
+    )
 
 
 # ---- runs, failures and the schedule ------------------------------------------------------------------------------------------------------------------
