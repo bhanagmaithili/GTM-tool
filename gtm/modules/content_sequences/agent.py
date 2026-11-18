@@ -231,7 +231,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
     if status == "succeeded" and (studio.request or {}).get("agent") == "pipeline":
         parsed = pipeline.answer(output)
         found, notes = (pipeline.draft_of(parsed) if parsed is not None and pipeline.failure(parsed) is None else ([], None))
-        error = error or pipeline.failure(parsed) or ("the pipeline only partly finished" if partial else None)
+        error = error or pipeline.failure(parsed) or (pipeline.partly(parsed) if partial else None)
         checked = checker.parse(parsed) if found else None
         if checked is not None and parsed is not None and parsed.get("brief"):
             checked["brief"] = parsed["brief"]  # kept with the check so a later re-check can send the brief

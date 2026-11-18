@@ -147,10 +147,33 @@ def failure(found: dict[str, Any] | None) -> str | None:
     if found is None:
         return "Studio's answer could not be read"
     status = str(found.get("status") or "").lower()
-    errors = [_words(e) for e in found.get("errors") or [] if e] if isinstance(found.get("errors"), list) else []
     if status in ("failed", "partial"):
-        return f"the pipeline {'only partly finished' if status == 'partial' else 'failed'}" + (f": {'; '.join(errors)[:300]}" if errors else "")
+        return partly(found) if status == "partial" else "the pipeline failed" + _why(found)
     return None
+
+
+def reasons(found: dict[str, Any] | None) -> list[str]:
+    """What Studio said went wrong, in its own words: the strings (or a reason/message/error field) in errors[], the answer's own reason, and a draft agent's reason when its draft is empty (status error, draft null)."""
+    if not isinstance(found, dict):
+        return []
+    said: list[str] = []
+    for e in found.get("errors") if isinstance(found.get("errors"), list) else []:
+        said.append(_words(next((e[key] for key in ("reason", "message", "error", "text") if isinstance(e, dict) and isinstance(e.get(key), str) and e[key].strip()), e)) if e else "")
+    said.append(_words(found.get("reason")) if isinstance(found.get("reason"), str) else "")
+    part = found.get("draft")
+    if isinstance(part, dict):
+        said.append(_words(part.get("reason")) if isinstance(part.get("reason"), str) and (not part.get("draft") or str(part.get("status") or "").lower() in ("error", "failed")) else "")
+    return list(dict.fromkeys(line.strip() for line in said if line and line.strip()))
+
+
+def _why(found: dict[str, Any] | None) -> str:
+    said = "; ".join(reasons(found))
+    return f": {said[:400]}" if said else ""
+
+
+def partly(found: dict[str, Any] | None) -> str:
+    """The run's message when Studio said partial: it names the reason Studio gave, when it gave one."""
+    return "the pipeline only partly finished" + _why(found)
 
 
 def draft_of(found: dict[str, Any]) -> tuple[list[dict[str, str]], str | None]:
