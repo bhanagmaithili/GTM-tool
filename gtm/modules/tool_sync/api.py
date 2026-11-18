@@ -6,8 +6,9 @@ from fastapi import APIRouter
 
 from gtm.modules.tool_sync.access import ToolAdmin
 from gtm.modules.tool_sync import recotap_switches as switches
-from gtm.modules.tool_sync import service
+from gtm.modules.tool_sync import brevo_lists, service
 from gtm.modules.tool_sync.schemas import (
+    BrevoListsView,
     RecotapFeedStatus,
     RecotapTierStatus,
     ToolConnectionList,
@@ -26,6 +27,12 @@ router = APIRouter(prefix="/marketing/tools", tags=["marketing tool connections"
 async def list_tool_connections(session: DbSession, actor: ToolAdmin) -> ToolConnectionList:
     """Every tool the CRM can read: its fields (secrets show only whether they are saved), the switch and when it last synced."""
     return await service.listing(session)
+
+
+@router.get("/brevo/lists", response_model=BrevoListsView)
+async def brevo_lists_and_senders(session: DbSession, actor: ToolAdmin) -> BrevoListsView:
+    """Brevo's contact lists (id, name, size) and configured senders (name, email, active). A read with the saved key: nothing is changed or sent, and the key is never returned."""
+    return await brevo_lists.read(session)
 
 
 @router.get("/recotap-feed", response_model=RecotapFeedStatus)
