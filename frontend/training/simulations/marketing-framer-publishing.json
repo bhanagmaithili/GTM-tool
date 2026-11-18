@@ -1,0 +1,38 @@
+{
+  "id": "marketing-framer-publishing",
+  "title": "Framer publishing",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "Admins switch each website collection on or off in Settings, Integrations. All start off, turning one on asks first, and nothing is sent to Framer while it is off.",
+  "learned": [
+    "Where the three Framer publish switches are",
+    "That every switch starts off and turning one on asks you first",
+    "That an approved piece becomes a draft in Framer and a person makes it live there"
+  ],
+  "routes": [
+    "/settings/integrations"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-readdraft",
+  "version": "v5.99-readdraft",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Settings, Integrations and find the Framer publishing card. It has three switches: Framer pages, comparison pages and blog articles. Each starts off, and while one is off an approved page is never sent to Framer.",
+      "action": "next",
+      "route": "/settings/integrations"
+    },
+    {
+      "id": "s2",
+      "text": "Turning a switch on asks you first. Once it is on, an approved piece becomes a draft in Framer and a person makes it live there. Marketing and other roles do not see this card.",
+      "action": "next",
+      "route": "/settings/integrations"
+    }
+  ]
+}

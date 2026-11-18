@@ -1,0 +1,46 @@
+{
+  "id": "marketing-readable-drafts",
+  "title": "Readable drafts",
+  "personas": [
+    "marketing",
+    "marketing_head",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "Agent drafts open as a readable page in Review & send. Edit changes the words in plain fields, and the Checker panel lists each problem in plain words with where, quote and fix. Checks only advise; nothing is sent or posted.",
+  "learned": [
+    "That a draft opens as a preview of the page, not as raw data",
+    "That Edit changes plain fields section by section and keeps the original draft",
+    "That each Checker row says where the problem is, the quoted words and how to fix it, and passes are folded away"
+  ],
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-readdraft",
+  "version": "v5.99-readdraft",
+  "duration_min": 2,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Review & send and pick a page draft. It opens on Preview: the headline, the answer first, each section, the questions and answers, the call to action and the search result card.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    },
+    {
+      "id": "s2",
+      "text": "Switch to Edit to change the words in plain fields, section by section. Your edit keeps the draft's structure underneath, and the original draft stays available if you want to replace it.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    },
+    {
+      "id": "s3",
+      "text": "Read the Checker panel. It starts with a short summary, then one row for each problem: where it is, what is wrong, the quoted words and how to fix it. Checks that passed are folded away. The Checker advises and never blocks.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    }
+  ]
+}
