@@ -58,6 +58,7 @@ import type {
   MeasureCard,
   MeasureDays,
   MeasureDaysChange,
+  NewsletterCreate,
   NewsletterDelivery,
   NewsletterItem,
   PublishDetailsIn,
@@ -853,6 +854,78 @@ export function useListContentNewsletters<TData = Awaited<ReturnType<typeof list
 
 
 /**
+ * Admins only: make a newsletter in one step: a DRAFT sequence from the Newsletter template (name, cadence, owner, approver) and its own Brevo list and sender. Nothing is sent or scheduled and the Brevo slot is not touched.
+ * @summary Create Content Newsletter
+ */
+export const getCreateContentNewsletterUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/publish-slots/newsletters`
+}
+
+export const createContentNewsletter = async (newsletterCreate: NewsletterCreate, options?: RequestInit): Promise<NewsletterItem> => {
+  
+  return apiFetch<NewsletterItem>(getCreateContentNewsletterUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      newsletterCreate,)
+  }
+);}
+
+
+
+
+export const getCreateContentNewsletterMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createContentNewsletter>>, TError,{data: NewsletterCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createContentNewsletter>>, TError,{data: NewsletterCreate}, TContext> => {
+
+const mutationKey = ['createContentNewsletter'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createContentNewsletter>>, {data: NewsletterCreate}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createContentNewsletter(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateContentNewsletterMutationResult = NonNullable<Awaited<ReturnType<typeof createContentNewsletter>>>
+    export type CreateContentNewsletterMutationBody = NewsletterCreate
+    export type CreateContentNewsletterMutationError = HTTPValidationError
+
+    /**
+ * @summary Create Content Newsletter
+ */
+export const useCreateContentNewsletter = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createContentNewsletter>>, TError,{data: NewsletterCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createContentNewsletter>>,
+        TError,
+        {data: NewsletterCreate},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateContentNewsletterMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Admins only: set a newsletter's own Brevo list and sender. An empty value clears it, so the Brevo slot's value is used.
  * @summary Change Content Newsletter
  */

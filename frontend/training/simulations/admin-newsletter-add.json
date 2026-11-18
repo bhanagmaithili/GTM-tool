@@ -1,0 +1,30 @@
+{
+  "id": "admin-newsletter-add",
+  "title": "Add a newsletter in one form",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "B18"
+  ],
+  "release": "v5.99-newsadd",
+  "version": "v5.99-newsadd",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/publish-slots"
+  ],
+  "summary": "Add a newsletter with its own cadence, owner, approver, Brevo list and sender",
+  "learned": [
+    "How to add a newsletter without code"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/publish-slots",
+      "text": "Admins: under the Brevo slot in Publish slots, press Add newsletter. One form takes the name, how often it goes out, the owner and approver, and its own Brevo list and sender. It is made as a draft sequence for you to send for approval as usual. Nothing is sent or scheduled.",
+      "action": "next"
+    }
+  ]
+}

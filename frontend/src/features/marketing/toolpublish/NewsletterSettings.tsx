@@ -4,6 +4,7 @@ import { useState } from "react";
 import { getListContentNewslettersQueryKey, useChangeContentNewsletter, useListContentNewsletters } from "@/shared/api/generated/content/content";
 import type { NewsletterItem } from "@/shared/api/generated/model";
 import { Button, Field, Input, toast } from "@/shared/ui";
+import { NewNewsletter } from "./NewNewsletter";
 
 const NAMES = ["list_id", "sender_name", "sender_email", "reply_to", "test_addresses", "reply_mailbox"] as const;
 type Name = (typeof NAMES)[number];
@@ -13,10 +14,16 @@ const shown = (item: NewsletterItem, name: Name) => {
   return Array.isArray(value) ? value.join(", ") : value == null ? "" : String(value);
 };
 
-/** Under the Brevo slot: each newsletter's OWN list and sender. Empty means the Brevo slot's value is used. Admins edit; everyone in Marketing reads. A new newsletter is made from the Newsletter template in Sequences. */
+/** Under the Brevo slot: each newsletter's OWN list and sender. Empty means the Brevo slot's value is used. Admins edit; everyone in Marketing reads. An admin adds a new newsletter here. */
 export function NewsletterSettings({ admin }: { admin: boolean }) {
   const list = useListContentNewsletters();
-  if (!list.data?.length) return <p className="text-sm text-fg-muted">No newsletter has its own settings yet. Make one from the Newsletter template in Sequences, then give it a Brevo list here. Until then every newsletter uses the values above.</p>;
+  if (!list.data?.length)
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="text-sm text-fg-muted">No newsletter has its own settings yet. Until you add one, every newsletter uses the values above.</p>
+        {admin ? <NewNewsletter /> : null}
+      </div>
+    );
   return (
     <div className="flex flex-col gap-2">
       <h4 className="text-sm font-medium">Newsletters</h4>
@@ -24,6 +31,7 @@ export function NewsletterSettings({ admin }: { admin: boolean }) {
       {list.data.map((item) => (
         <Row key={item.sequence_id} item={item} admin={admin} />
       ))}
+      {admin ? <NewNewsletter /> : null}
     </div>
   );
 }
