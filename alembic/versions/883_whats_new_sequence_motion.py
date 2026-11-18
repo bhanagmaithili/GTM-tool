@@ -1,7 +1,7 @@
 """What's new: a sequence an agent drafts asks for its sales motion and persona when it is approved (18 Nov), and house style and channel writing guidelines go with each draft.
 
-Revision ID: 881
-Revises: 880
+Revision ID: 883
+Revises: 882
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number and the parent are placeholders until Build renumbers it onto its train. Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "881"
-down_revision = "880"
+revision = "883"
+down_revision = "882"
 branch_labels = None
 depends_on = None
 
