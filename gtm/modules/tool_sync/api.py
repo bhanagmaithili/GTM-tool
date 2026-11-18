@@ -6,11 +6,10 @@ from fastapi import APIRouter
 
 from gtm.modules.tool_sync.access import ToolAdmin
 from gtm.modules.tool_sync import recotap_switches as switches
-from gtm.modules.tool_sync import brevo_lists, reddit_connect, service
+from gtm.modules.tool_sync import brevo_lists, service
 from gtm.modules.tool_sync.schemas import (
     BrevoListsView,
     RecotapFeedStatus,
-    ToolConnectLink,
     RecotapTierStatus,
     ToolConnectionList,
     ToolConnectionView,
@@ -34,14 +33,6 @@ async def list_tool_connections(session: DbSession, actor: ToolAdmin) -> ToolCon
 async def brevo_lists_and_senders(session: DbSession, actor: ToolAdmin) -> BrevoListsView:
     """Brevo's contact lists (id, name, size) and configured senders (name, email, active). A read with the saved key: nothing is changed or sent, and the key is never returned."""
     return await brevo_lists.read(session)
-
-
-@router.post("/reddit_ads/connect", response_model=ToolConnectLink)
-async def connect_reddit(session: DbSession, actor: ToolAdmin) -> ToolConnectLink:
-    """The Reddit consent link (read-only access). Needs the client id and secret saved. Writes only a one-use, 10-minute state on the Reddit Ads row; the connection stays OFF."""
-    url = await reddit_connect.start(session, actor)
-    await session.commit()
-    return ToolConnectLink(url=url)
 
 
 @router.get("/recotap-feed", response_model=RecotapFeedStatus)

@@ -28,7 +28,6 @@ vi.mock("@/shared/api/generated/marketing-tool-connections/marketing-tool-connec
 
 vi.mock("./GoogleSyncCard", () => ({ GoogleSyncCard: () => null }));
 vi.mock("./BrevoLists", () => ({ BrevoLists: () => null }));
-vi.mock("./RedditConnect", () => ({ RedditConnect: () => null }));
 
 const show = () => render(<QueryClientProvider client={new QueryClient()}><ToolConnectionsCard /></QueryClientProvider>);
 

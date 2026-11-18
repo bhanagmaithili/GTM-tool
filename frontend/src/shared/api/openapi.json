@@ -103215,20 +103215,6 @@
         "title": "ToneSwitch",
         "type": "object"
       },
-      "ToolConnectLink": {
-        "properties": {
-          "url": {
-            "description": "Where to send the browser to approve read-only access on the tool's own site.",
-            "title": "Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "url"
-        ],
-        "title": "ToolConnectLink",
-        "type": "object"
-      },
       "ToolConnectionList": {
         "properties": {
           "can_save_secrets": {
@@ -147603,28 +147589,6 @@
           }
         },
         "summary": "Switch Recotap Tier",
-        "tags": [
-          "marketing tool connections"
-        ]
-      }
-    },
-    "/api/v2/marketing/tools/reddit_ads/connect": {
-      "post": {
-        "description": "The Reddit consent link (read-only access). Needs the client id and secret saved. Writes only a one-use, 10-minute state on the Reddit Ads row; the connection stays OFF.",
-        "operationId": "connect_reddit",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ToolConnectLink"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Connect Reddit",
         "tags": [
           "marketing tool connections"
         ]

@@ -174,8 +174,6 @@ def _signed_in_routes(app):
 # their own key (the extension's, Watchtower's scoped token, the feedback build keys, the context service token, Studio's), health and metrics.
 # A Finance token opens none of them as a person (their keys are not user sessions), and none returns a signed-in person's records.
 # A new route here fails the test until someone has looked at it.
-# GET /api/v2/oauth/reddit/callback: Reddit's redirect cannot carry a sign-in. The one-time state vouches for it (one use, only its hash kept, 10 minutes, constant-time compare,
-# the person who asked must still be a marketing admin, a fixed redirect target), the same as the outreach inbox callback. It returns no record, only a redirect.
 OPEN_ROUTES = """
 GET /api/v1/auth/google/login
 GET /api/v1/auth/google/callback
@@ -222,7 +220,6 @@ GET /api/v1/settings/email-sync/google/callback
 GET /api/v1/personal-email-sync/callback
 GET /api/v1/zippy/documents/{token}
 GET /api/v2/outreach/inboxes/callback
-GET /api/v2/oauth/reddit/callback
 POST /api/v2/intake/leads
 POST /api/v2/intake/webhooks/framer/{form_key}
 GET /api/v2/feedback/agent/tasks

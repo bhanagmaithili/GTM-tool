@@ -102,7 +102,3 @@ class BrevoListsView(BaseModel):
     message: str | None = Field(None, description="Why the lists could not be read, in words.")
     lists: list[BrevoListRow]
     senders: list[BrevoSenderRow]
-
-
-class ToolConnectLink(BaseModel):
-    url: str = Field(description="Where to send the browser to approve read-only access on the tool's own site.")
