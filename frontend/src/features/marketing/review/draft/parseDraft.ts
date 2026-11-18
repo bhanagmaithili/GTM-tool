@@ -2,7 +2,9 @@
  * Tolerant of the key names the agent uses; keys it does not know are kept as they were, so an edit never drops anything. */
 export type Section = { heading: string; body: string; raw: Record<string, unknown> };
 export type Faq = { q: string; a: string; raw: Record<string, unknown> };
-export type Draft = { h1: string; answerFirst: string; metaTitle: string; metaDescription: string; slug: string; cta: string; sections: Section[]; faq: Faq[]; raw: Record<string, unknown> };
+/** A call to action block the agent lists in cta_blocks: where it goes (position), its words (text) and where it leads (route, an address or a path). Read only: the editor leaves cta_blocks as the agent wrote it. */
+export type CtaBlock = { position: string; text: string; route: string };
+export type Draft = { h1: string; answerFirst: string; metaTitle: string; metaDescription: string; slug: string; cta: string; ctaBlocks: CtaBlock[]; sections: Section[]; faq: Faq[]; raw: Record<string, unknown> };
 
 const FIELDS = {
   h1: ["h1", "title", "headline"],
@@ -30,6 +32,9 @@ const list = (obj: Record<string, unknown>, names: readonly string[]) => {
   return found ? (obj[found] as unknown[]) : [];
 };
 
+const ctaBlocks = (data: Record<string, unknown>): CtaBlock[] =>
+  list(data, ["cta_blocks", "ctas"]).filter(isObj).map((raw) => ({ position: text(raw, ["position"]), text: text(raw, ["text", "label", "title"]), route: text(raw, ["route", "url", "href"]) })).filter((block) => block.text.trim());
+
 /** The draft as fields, or null when the body is not a JSON draft (plain text stays a plain text box). */
 export function parseDraft(body: string): Draft | null {
   let data: unknown;
@@ -42,7 +47,7 @@ export function parseDraft(body: string): Draft | null {
   const sections = list(data, ["sections", "body_sections"]).filter(isObj).map((raw) => ({ heading: text(raw, SECTION_HEAD), body: text(raw, SECTION_BODY), raw }));
   const faq = list(data, ["faq", "faqs"]).filter(isObj).map((raw) => ({ q: text(raw, FAQ_Q), a: text(raw, FAQ_A), raw }));
   if (!sections.length && !text(data, FIELDS.h1) && !text(data, FIELDS.answerFirst) && !faq.length) return null;
-  return { h1: text(data, FIELDS.h1), answerFirst: text(data, FIELDS.answerFirst), metaTitle: text(data, FIELDS.metaTitle), metaDescription: text(data, FIELDS.metaDescription), slug: text(data, FIELDS.slug), cta: text(data, FIELDS.cta), sections, faq, raw: data };
+  return { h1: text(data, FIELDS.h1), answerFirst: text(data, FIELDS.answerFirst), metaTitle: text(data, FIELDS.metaTitle), metaDescription: text(data, FIELDS.metaDescription), slug: text(data, FIELDS.slug), cta: text(data, FIELDS.cta), ctaBlocks: ctaBlocks(data), sections, faq, raw: data };
 }
 
 /** The draft back as the text for piece.body: the original JSON with only the known fields rewritten. */

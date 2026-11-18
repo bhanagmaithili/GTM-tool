@@ -7,6 +7,11 @@ import { stripSourceTags as clean } from "./stripSourceTags";
 const PATH: Record<string, string> = { page: "", article: "blog/", comparison_page: "compare/" };
 /** A section whose heading is just FAQ / FAQs / Frequently asked questions: the questions show once, from faq[], so the Preview leaves this one out. */
 const isFaqHeading = (heading: string) => /^\s*(?:faqs?|frequently asked questions)\s*[?:]?\s*$/i.test(heading);
+/** Where a call to action's route leads, when it is an address (https://…) or a path (/demo, on the website); anything else is shown as words only. */
+const hrefOf = (route: string) => (/^https?:\/\/\S+$/i.test(route.trim()) ? route.trim() : /^\/(?!\/)\S*$/.test(route.trim()) ? `https://beacon.li${route.trim()}` : null);
+/** These positions sit right after the answer; end, bottom or any other position goes last (as the website write puts them). */
+const EARLY = ["top", "start", "intro", "after_answer", "after_intro", "after_answer_first"];
+const isEarly = (position: string) => EARLY.includes(position.trim().toLowerCase().replace(/[\s-]+/g, "_"));
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Text with the quoted passages the Checker flagged marked. A quote that is not found is left to the Checker panel. */
@@ -18,6 +23,29 @@ export function Marked({ text, highlights }: { text: string; highlights: string[
       {text.split(new RegExp(`(${quotes.map(escape).join("|")})`)).map((part, index) => (
         <Fragment key={index}>{quotes.includes(part) ? <mark className="rounded bg-warning/20 px-0.5">{part}</mark> : part}</Fragment>
       ))}
+    </>
+  );
+}
+
+function CtaBlocks({ blocks }: { blocks: Draft["ctaBlocks"] }) {
+  return (
+    <>
+      {blocks.map((block, index) => {
+        const href = hrefOf(block.route);
+        return (
+          <p key={index} aria-label="Call to action" className="rounded-md bg-brand-soft px-3 py-2 text-sm font-medium">
+            Call to action:{" "}
+            {href ? (
+              <a href={href} target="_blank" rel="noopener noreferrer" className="text-brand underline">
+                {clean(block.text)}
+              </a>
+            ) : (
+              clean(block.text)
+            )}
+            {block.route && !href ? <span className="ml-2 text-xs font-normal text-fg-muted">({clean(block.route)})</span> : null}
+          </p>
+        );
+      })}
     </>
   );
 }
@@ -40,6 +68,7 @@ export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { 
           <Marked text={clean(draft.answerFirst)} highlights={highlights} />
         </p>
       ) : null}
+      <CtaBlocks blocks={draft.ctaBlocks.filter((block) => isEarly(block.position))} />
       {draft.sections.filter((section) => !(draft.faq.length && isFaqHeading(section.heading))).map((section, index) => (
         <section key={index} aria-label={section.heading || `Section ${index + 1}`}>
           {section.heading ? <h3 className="mb-1 text-base font-medium">{clean(section.heading)}</h3> : null}
@@ -70,6 +99,7 @@ export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { 
         </section>
       ) : null}
       {draft.cta ? <p className="rounded-md bg-brand-soft px-3 py-2 text-sm font-medium">Call to action: {clean(draft.cta)}</p> : null}
+      <CtaBlocks blocks={draft.ctaBlocks.filter((block) => !isEarly(block.position))} />
     </article>
   );
 }

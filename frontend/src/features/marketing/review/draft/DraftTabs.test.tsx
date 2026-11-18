@@ -108,4 +108,21 @@ describe("DraftTabs", () => {
     expect(screen.getByRole("heading", { name: "FAQs" })).toBeInTheDocument();
     expect(screen.getByText("Only here.")).toBeInTheDocument();
   });
+
+  it("shows cta_blocks from the real shape: a URL route is a link, a path goes to the website, 'end' comes last, 'top' right after the answer", () => {
+    const real = JSON.stringify({
+      meta_title: "T", slug: "s", h1: "Real headline", answer_first: "Answer.", sections: [{ h2: "What it does", body_md: "It plans." }], faq: [{ q: "What is it?", a: "A platform." }],
+      cta_blocks: [{ position: "end", text: "See it in action", route: "https://www.beacon.li/demo" }, { position: "top", text: "Start here", route: "/start" }, { position: "end", text: "Just words", route: "soon" }], internal_links: [], schema_hint: "Article",
+    });
+    render(<DraftTabs kind="page" value={real} onChange={vi.fn()} canEdit={false} />);
+    expect(screen.getByRole("heading", { name: "What it does" })).toBeInTheDocument();
+    expect(screen.getByText("What is it?")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See it in action" })).toHaveAttribute("href", "https://www.beacon.li/demo");
+    expect(screen.getByRole("link", { name: "Start here" })).toHaveAttribute("href", "https://beacon.li/start");
+    expect(screen.queryByRole("link", { name: "Just words" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Just words/)).toBeInTheDocument();
+    const blocks = screen.getAllByLabelText("Call to action").map((el) => el.textContent ?? "");
+    expect(blocks[0]).toContain("Start here");
+    expect(blocks[1]).toContain("See it in action");
+  });
 });
