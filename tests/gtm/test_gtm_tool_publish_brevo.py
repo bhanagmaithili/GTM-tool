@@ -28,6 +28,7 @@ class FakeBrevo:
         self.drafts: list[dict] = []
         self.tests: list[tuple[int, list[str]]] = []
         self.updates: list[tuple[int, dict]] = []
+        self.templates: dict[int, dict | None] = {}
         self.campaigns: dict[int, dict] = {}
 
     async def create_draft(self, **given) -> int:
@@ -35,6 +36,11 @@ class FakeBrevo:
         number = 100 + len(self.drafts)
         self.campaigns[number] = {"id": number, "status": "draft", "subject": given["subject"]}
         return number
+
+    async def template(self, template_id: int) -> dict | None:
+        if template_id in self.templates:
+            return self.templates[template_id]
+        return {"id": template_id, "name": "Bulletin", "isActive": True, "htmlContent": "<html><h1>{{ params.TITLE }}</h1><div>{{ params.BODY }}</div><p>{{ params.SUBJECT }}</p></html>"}
 
     async def update_draft(self, campaign_id: int, **given) -> None:
         self.updates.append((campaign_id, given))
@@ -465,14 +471,32 @@ async def test_a_body_that_is_only_a_subject_line_is_a_plain_no_text_failure(api
     assert FAKE.drafts == []
 
 
-async def test_with_a_template_the_draft_is_made_from_it_with_body_subject_and_title_and_without_html(api, db_session):
+async def test_with_a_template_its_html_is_read_and_filled_and_the_campaign_is_made_with_html_and_no_template_id(api, db_session):
     await _on(api, db_session, template_id="12")
-    pid, mine = await _approved(api, db_session, subject="What changed", body="Subject: What changed\n\nHello **team**")
+    pid, mine = await _approved(api, db_session, subject="What <changed>", body="Subject: What changed\n\nHello **team**")
     draft = FAKE.drafts[0]
-    assert (draft["template_id"], draft["list_id"]) == (12, 7)
-    assert set(draft["params"]) == {"BODY", "SUBJECT", "TITLE"} and draft["params"]["SUBJECT"] == "What changed" and draft["params"]["TITLE"] == "November news"
-    assert "<strong>team</strong>" in draft["params"]["BODY"] and "Subject:" not in draft["params"]["BODY"]
+    assert draft["list_id"] == 7 and "template_id" not in draft and "params" not in draft  # Brevo does not fill params for a campaign: nothing is left for it to fill
+    html = draft["html"]
+    assert "{{" not in html and "<strong>team</strong>" in html and "Subject:" not in html
+    assert "<h1>November news</h1>" in html and "<p>What &lt;changed&gt;</p>" in html  # the subject and title are escaped
     assert (await _row(db_session, pid)).details["template_id"] == 12
+
+
+async def test_a_template_with_no_body_place_or_inactive_or_missing_is_a_plain_failure_and_nothing_is_made(api, db_session):
+    await _on(api, db_session, template_id="12")
+    for template, words in (
+        ({"id": 12, "isActive": True, "htmlContent": "<p>No place here</p>"}, "Template 12 has no {{ params.BODY }} place"),
+        ({"id": 12, "isActive": False, "htmlContent": "{{ params.BODY }}"}, "Template 12 is inactive in Brevo: activate it"),
+        (None, "Template 12 was not found in Brevo"),
+    ):
+        FAKE.templates[12] = template
+        pid, mine = await _approved(api, db_session)
+        view = await _view(api, pid, mine)
+        assert FAKE.drafts == [] and view["state"] == "failed" and words in view["note"]
+        assert [a["name"] for a in view["actions"]] == ["retry"]  # the button stays for when the cause is fixed
+    FAKE.templates.clear()  # the template is fixed in Brevo: Try again makes the draft
+    assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/retry", headers=mine)).status_code == 200
+    assert len(FAKE.drafts) == 1 and (await _view(api, pid, mine))["state"] == "staged"
 
 
 async def test_a_template_that_is_not_a_number_is_a_plain_failure_and_none_means_plain_html(api, db_session):
@@ -484,7 +508,7 @@ async def test_a_template_that_is_not_a_number_is_a_plain_failure_and_none_means
     assert FAKE.drafts == []
 
 
-async def test_update_the_draft_pushes_the_current_text_into_a_template_draft_and_only_while_it_is_a_draft(api, db_session):
+async def test_update_the_draft_re_reads_the_template_and_pushes_html_only_while_it_is_a_draft(api, db_session):
     await _on(api, db_session, template_id="12")
     pid, mine = await _approved(api, db_session, subject="First")
     piece = await db_session.get(flow.Piece, uuid.UUID(pid))
@@ -492,7 +516,7 @@ async def test_update_the_draft_pushes_the_current_text_into_a_template_draft_an
     await db_session.flush()
     assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)).status_code == 200
     number, given = FAKE.updates[0]
-    assert number == 101 and given["subject"] == "First" and "Edited text" in given["params"]["BODY"] and "html" not in given
+    assert number == 101 and given["subject"] == "First" and "Edited text" in given["html"] and "{{" not in given["html"] and "params" not in given
     FAKE.campaigns[101]["status"] = "queued"  # a person scheduled it in Brevo
     refused = await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)
     assert refused.status_code == 200 and len(FAKE.updates) == 1
@@ -571,14 +595,14 @@ async def test_a_plain_draft_cannot_become_a_template_one_so_update_says_so_and_
     assert FAKE.updates == [] and "made before the Brevo template was set" in view["note"]  # nothing was pushed to the old draft
     assert [a["name"] for a in view["actions"]] == ["test", "recreate", "update"]
     assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/recreate", headers=mine)).status_code == 200
-    assert len(FAKE.drafts) == 2 and FAKE.drafts[1]["template_id"] == 61 and FAKE.drafts[1]["params"]["BODY"]
+    assert len(FAKE.drafts) == 2 and "template_id" not in FAKE.drafts[1] and "{{" not in FAKE.drafts[1]["html"] and "Hello" in FAKE.drafts[1]["html"]
     row = await _row(db_session, pid)
     assert (row.external_id, row.details["previous_campaign_id"], row.details["template_id"]) == ("102", 101, 61)
     assert FAKE.campaigns[101]["status"] == "draft"  # the old campaign is untouched
     view = await _view(api, pid, mine)
     assert view["note"] is None and [a["name"] for a in view["actions"]] == ["test", "update"]  # recreate is gone, update works on the template draft
     await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)
-    assert FAKE.updates[0][0] == 102 and "params" in FAKE.updates[0][1]
+    assert FAKE.updates[0][0] == 102 and "{{" not in FAKE.updates[0][1]["html"]
 
 
 async def test_the_hourly_check_flags_a_plain_draft_once_the_slot_has_a_template_and_a_draft_made_with_one_is_never_flagged(api, db_session):

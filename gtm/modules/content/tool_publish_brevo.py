@@ -9,6 +9,7 @@ nothing in a mailbox, and never keeps, shows or logs a key.
 from __future__ import annotations
 
 import json
+from html import escape
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -101,9 +102,22 @@ def _template_id(settings: dict[str, Any]) -> int | None:
     return found
 
 
-def _params(piece: Piece, row: Row) -> dict[str, str]:
-    """What fills the template's {{ params.BODY }}, {{ params.SUBJECT }} and {{ params.TITLE }}."""
-    return {"BODY": linked_html(body_text(piece.body)), "SUBJECT": _subject(piece, row), "TITLE": piece.title.strip()}
+_PLACE = re.compile(r"\{\{\s*params\.(BODY|SUBJECT|TITLE)\s*\}\}")
+
+
+async def _render(call: Call, template_id: int, piece: Piece, row: Row) -> str:
+    """The newsletter as the page of the slot's Brevo template: Brevo does not fill a template's {{ params.X }} for a campaign, so the template's own HTML is read here and the three places are filled
+    ({{ params.BODY }} with the linked body, {{ params.SUBJECT }} and {{ params.TITLE }} with escaped text). The campaign is then made with that HTML and no template id."""
+    template = await call.client.template(template_id)
+    if template is None:
+        raise ToolSaysNo(f"Template {template_id} was not found in Brevo. An admin needs to check the template number.")
+    if template.get("isActive") is False:
+        raise ToolSaysNo(f"Template {template_id} is inactive in Brevo: activate it, then try again.")
+    html = str(template.get("htmlContent") or "")
+    if "BODY" not in {m.group(1) for m in _PLACE.finditer(html)}:
+        raise ToolSaysNo(f"Template {template_id} has no {{{{ params.BODY }}}} place, so the newsletter text has nowhere to go. Add it in Brevo.")
+    values = {"BODY": linked_html(body_text(piece.body)), "SUBJECT": escape(_subject(piece, row)), "TITLE": escape(piece.title.strip())}
+    return _PLACE.sub(lambda m: values[m.group(1)], html)
 
 
 def _subject(piece: Piece, row: Row) -> str:
@@ -138,9 +152,10 @@ async def _start(call: Call, piece: Piece, row: Row) -> Outcome:
 async def _make_draft(call: Call, piece: Piece, row: Row, list_id: int) -> tuple[int, int | None]:
     """One new draft campaign for the list, from the slot's template when it has one. Returns (Brevo's campaign id, the template id used)."""
     template_id = _template_id(call.settings)
+    html = await _render(call, template_id, piece, row) if template_id else linked_html(body_text(piece.body))
     campaign_id = await call.client.create_draft(
-        name=piece.title.strip()[:200], subject=_subject(piece, row), html=linked_html(body_text(piece.body)), sender_name=_text(call.settings, "sender_name"), sender_email=_text(call.settings, "sender_email"),
-        list_id=list_id, reply_to=_text(call.settings, "reply_to") or None, template_id=template_id, params=_params(piece, row) if template_id else None,  # no campaign tag: Brevo plans without the tag option refuse the draft; the stored campaign id finds it again
+        name=piece.title.strip()[:200], subject=_subject(piece, row), html=html, sender_name=_text(call.settings, "sender_name"), sender_email=_text(call.settings, "sender_email"),
+        list_id=list_id, reply_to=_text(call.settings, "reply_to") or None,   # no campaign tag: Brevo plans without the tag option refuse the draft; the stored campaign id finds it again
     )  # fmt: skip
     return campaign_id, template_id
 
@@ -174,7 +189,7 @@ async def _update(call: Call, piece: Piece, row: Row) -> Outcome:
     if not body_text(piece.body).strip():
         raise ToolSaysNo("The newsletter has no text yet, so nothing was changed in Brevo.")
     if (row.details or {}).get("template_id"):
-        await call.client.update_draft(id_, subject=_subject(piece, row), params=_params(piece, row))
+        await call.client.update_draft(id_, subject=_subject(piece, row), html=await _render(call, int(row.details["template_id"]), piece, row))
     else:
         await call.client.update_draft(id_, subject=_subject(piece, row), html=linked_html(body_text(piece.body)))
     after = await call.client.campaign(id_)  # read it back: Brevo, not our own call, says whether it is still a draft
