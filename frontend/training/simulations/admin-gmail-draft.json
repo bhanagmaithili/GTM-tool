@@ -1,0 +1,30 @@
+{
+  "id": "admin-gmail-draft",
+  "title": "Pitches as Gmail drafts",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "B21"
+  ],
+  "release": "v5.99-gmaildraft",
+  "version": "v5.99-gmaildraft",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/publish-slots"
+  ],
+  "summary": "Why a mailbox is asked for draft permission",
+  "learned": [
+    "Why a mailbox is asked for draft permission"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/publish-slots",
+      "text": "Connecting a mailbox now also asks Google for permission to make drafts. It is used only for press and analyst pitches. If your Google app limits permissions, add gmail.compose there. Mailboxes connected before need connecting again.",
+      "action": "next"
+    }
+  ]
+}

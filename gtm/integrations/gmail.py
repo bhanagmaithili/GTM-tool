@@ -18,6 +18,7 @@ SCOPES = (
     "https://www.googleapis.com/auth/gmail.send",
     "https://www.googleapis.com/auth/gmail.readonly",
     "https://www.googleapis.com/auth/gmail.settings.basic",
+    "https://www.googleapis.com/auth/gmail.compose",  # a press or analyst pitch is made as a DRAFT in the author's own mailbox (B21-2); the CRM never sends it. Owner-approved 18 Nov.
 )
 # Errors that mean Google wants this inbox to slow down or stop, rather than that this one email is wrong.
 _LIMIT_REASONS = frozenset({"rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded", "quotaExceeded", "abuse", "domainPolicy", "sendingLimitExceeded"})

@@ -206,7 +206,7 @@ async def test_no_mailbox_and_no_draft_permission_are_said_plainly(api, db_sessi
     assert ((await _view(api, pid, mine))["state"], (await _view(api, pid, mine))["note"]) == ("failed", "Its author has no mailbox connected to the CRM.")
     pid, mine = await _pitch(api, db_session, scopes=READ_ONLY)  # what the CRM asks for today
     view = await _view(api, pid, mine)
-    assert (view["state"], view["note"]) == ("failed", "This mailbox has to be connected again with permission to make drafts. The CRM does not ask for that permission yet.")
+    assert (view["state"], view["note"]) == ("failed", "This mailbox has to be connected again with permission to make drafts.")
     assert (await _piece(api, pid, mine))["status"] == "approved"
     assert GMAIL.made == [] and GMAIL.tokens == set()  # Gmail was never asked
 
@@ -268,3 +268,11 @@ async def test_the_token_is_used_for_gmail_and_shown_nowhere(api, db_session):
     shown = json.dumps([await _view(api, pid, mine), await _piece(api, pid, mine)])
     assert TOKEN not in stored and TOKEN not in shown and "refresh-secret" not in stored + shown
     assert TOKEN not in repr(adapter.Mailbox(gmail=GMAIL, token=TOKEN, sender="maya@beacon.test"))
+
+
+def test_the_connect_step_asks_for_the_draft_permission_and_still_has_what_it_had():
+    from gtm.integrations import gmail, gmail_drafts
+
+    assert gmail_drafts.DRAFT_SCOPE in gmail.SCOPES
+    assert {"https://www.googleapis.com/auth/gmail.send", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.settings.basic"} <= set(gmail.SCOPES)
+    assert "https://mail.google.com/" not in gmail.SCOPES  # nothing broader than the draft permission was added
