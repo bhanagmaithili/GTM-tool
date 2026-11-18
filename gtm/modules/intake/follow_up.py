@@ -21,7 +21,7 @@ from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.intake.models import LeadAutomationRecord
 from gtm.modules.notifications import audience
 from gtm.modules.notifications import settings as notification_settings
-from gtm.modules.notifications.models import ChatSpaceRecord, NotificationSettingsRecord
+from gtm.modules.notifications.models import NotificationSettingsRecord
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.sourcing.vocabulary import AGENCY_REVIEW
 from gtm.platform.identity import UserRecord
