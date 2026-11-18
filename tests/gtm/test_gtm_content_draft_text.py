@@ -344,3 +344,58 @@ async def test_an_article_in_framer_links_its_closing_request_a_demo_only_when_t
     assert (await _row(db_session, pid2)).state == "staged"
     linked = FAKE.upserts[0]["fields"]["Content"]
     assert linked.count(f'<a href="{CONTACT}">Request a demo</a>') == 1 and "Request a demo of the planner" in linked
+
+
+# A link to a route NAME is not an address of ours: the pipeline's own Markdown link to /demo_request would be a dead link on the website.
+BLOG_CLOSING = "Intro.\n\nInterested in seeing Beacon? [Request a demo](/demo_request). Confirm the migration plan first.\n\n## FAQ\n\n### Q?\n\nA."
+
+
+def test_the_blogs_own_link_to_the_demo_route_name_becomes_the_admins_address_once():
+    for kind in ("article", "page", "comparison_page", "post", None):
+        out = draft_text.view(BLOG_CLOSING, None, None, None, LINK_JSON, kind).text
+        assert out.count(f"[Request a demo]({CONTACT})") == 1 and "/demo_request" not in out and "demo_request" not in out, kind
+        assert out.replace(f"[Request a demo]({CONTACT})", "[Request a demo](/demo_request)") == BLOG_CLOSING  # nothing else changed
+
+
+def test_with_no_address_for_the_route_the_link_is_taken_off_and_the_words_stay():
+    for links in (None, "", json.dumps({"other": CONTACT}), "not json", json.dumps({"demo_request": "http://insecure.example/x"})):
+        for kind in ("article", "page", None):
+            out = draft_text.view(BLOG_CLOSING, None, None, None, links, kind).text
+            assert "Interested in seeing Beacon? Request a demo. Confirm the migration plan first." in out and "](" not in out and "demo_request" not in out, (links, kind)
+
+
+def test_every_way_of_writing_the_route_name_is_read_and_a_real_link_is_never_touched():
+    for target in ("/demo_request", "demo_request", "#demo_request", "/Demo_Request/", "/demo_request?utm=x", "/demo-request", " /demo_request ", "<demo_request>"):
+        text_ = f"See [Request a demo]({target}) now."
+        assert draft_text.rewrite_symbolic_links(text_, DEMO) == f"See [Request a demo]({CONTACT}) now.", target
+        assert draft_text.rewrite_symbolic_links(text_, {}) == "See Request a demo now.", target
+    anchor = 'See <a href="/demo_request" class="x">Request a demo</a> now.'
+    assert draft_text.rewrite_symbolic_links(anchor, DEMO) == f"See [Request a demo]({CONTACT}) now." and draft_text.rewrite_symbolic_links(anchor, {}) == "See Request a demo now."
+    for keep in ("A [real link](https://www.example.com/demo_request_guide) stays.", "A [path](/pricing) stays.", "A [page](https://www.beacon.li/contact-us) stays.", '<a href="https://x.io">Request a demo</a>', "Plain demo_request word", "[](/demo_request) empty"):
+        assert draft_text.rewrite_symbolic_links(keep, DEMO) == keep or keep.startswith("[](/demo_request)"), keep
+    assert draft_text.rewrite_symbolic_links("[](/demo_request) empty", DEMO) == " empty"  # a link with no words has nothing to keep
+    assert draft_text.rewrite_symbolic_links("", DEMO) == "" and draft_text.rewrite_symbolic_links(None, DEMO) is None
+
+
+def test_a_closing_sentence_already_linked_by_the_route_name_is_one_correct_link_and_the_call_to_action_block_is_not_said_twice():
+    draft = {**REAL, "sections": [*REAL["sections"], {"h2": "Next", "body_md": "Interested in seeing Beacon? [Request a demo](/demo_request). Confirm the migration."}], "cta_blocks": [{"position": "End of page", "text": "Interested in seeing Beacon? Request a demo", "route": "demo_request"}]}
+    for kind in ("article", "page", "comparison_page"):
+        out = draft_text.view(json.dumps(draft), None, None, None, LINK_JSON, kind).text
+        assert out.count("Request a demo") == 1 and out.count(f"[Request a demo]({CONTACT})") == 1 and "/demo_request" not in out, kind
+        plain = draft_text.view(json.dumps(draft), None, None, None, None, kind).text
+        assert plain.count("Request a demo") == 1 and "[Request a demo](" not in plain and "demo_request" not in plain, kind
+    block = {**REAL, "cta_blocks": [{"position": "End of page", "text": "Request a demo to see how Beacon fits.", "route": "/demo_request"}]}
+    assert f"[Request a demo to see how Beacon fits.]({CONTACT})" in draft_text.view(json.dumps(block), None, None, None, LINK_JSON, "page").text  # a path-looking route name is not an address
+    assert "Request a demo to see how Beacon fits." in draft_text.view(json.dumps(block), None, None, None, None, "page").text and "/demo_request" not in draft_text.view(json.dumps(block), None, None, None, None, "page").text
+
+
+def test_the_route_name_link_is_rewritten_in_an_faq_answer_and_a_pillar_page_without_one_is_unchanged():
+    draft = {**REAL, "faq": [{"q": "How?", "a": "Just [request a demo](#demo_request) today."}], "cta_blocks": []}
+    assert f"Just [request a demo]({CONTACT}) today." in draft_text.view(json.dumps(draft), None, None, None, LINK_JSON, "article").text
+    assert "Just request a demo today." in draft_text.view(json.dumps(draft), None, None, None, None, "article").text
+    assert draft_text.view(json.dumps(FIRST_REAL), None, None, None, LINK_JSON, "page").text == draft_text.view(json.dumps(FIRST_REAL), None, None, None, LINK_JSON).text
+
+
+def test_the_route_name_reader_knows_only_route_names():
+    assert draft_text.symbolic("/demo_request") == "demo_request" and draft_text.symbolic("/pricing") is None and draft_text.symbolic(None) is None and draft_text.symbolic("") is None
+    assert draft_text.symbolic("https://www.beacon.li/demo_request") is None  # an address is an address

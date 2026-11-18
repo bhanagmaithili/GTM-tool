@@ -10,6 +10,8 @@ Markdown text plus the piece's own meta and address fields, so this turns one in
   given the route name an https address in the Framer slot's non-secret "cta_links" setting, one JSON object (never guessed); the first place the sentence stands then becomes the link.
 - An ARTICLE's closing "Request a demo" line (the article's own words have no call-to-action block) links to the "demo_request" address from the same cta_links setting: only the last
   paragraph before the FAQ, only the "Request/Book a demo" words, only when the admin has given demo_request an address, and never when those words already sit in a link (link_closing_demo).
+- A link the agent wrote to a route NAME (a Markdown link or HTML anchor to /demo_request, demo_request or #demo_request) is not an address of ours: it becomes a link to the admin's address for that route, or, with no address,
+  plain words with no link (rewrite_symbolic_links, run on every kind and on plain-text bodies). Any other link is left exactly as it is.
 - Meta title, meta description and address end come from the draft when the piece's own fields are empty (view), so the author sees them on the piece and can still write their own.
 - A body that is not a JSON draft (plain text) passes through exactly as it is.
 Tolerant of the key names the agent uses, as the Preview's parseDraft.ts is.
@@ -163,6 +165,11 @@ def _norm(words: str) -> str:
     return " ".join(strip_source_tags(words).lower().split()).strip(" .!?:;,")
 
 
+def _flat(text: str) -> str:
+    """The page's words with every link taken to its label (so a sentence linked in the page still counts as said there)."""
+    return re.sub(r"</?a\b[^>]*>", "", re.sub(r"\[([^\]\n]*)\]\([^)\n]*\)", r"\1", text or ""), flags=re.IGNORECASE)
+
+
 def _sentence_pattern(words: str) -> re.Pattern[str]:
     """The sentence as it may stand in the text: any case, any spacing, not already inside a link's label."""
     core = " ".join(words.split()).strip(" .!?:;,")
@@ -196,6 +203,16 @@ def _key(route: str) -> str:
     return re.sub(r"[\s-]+", "_", route.strip().lower())
 
 
+# Route names the agents write as a link target instead of an address (demo_request first). Not an address of ours: a link to one is rewritten to the admin's address, or taken off (rewrite_symbolic_links).
+SYMBOLIC_ROUTES = ("demo_request",)
+
+
+def symbolic(target: str | None) -> str | None:
+    """The route name when a link target is one of SYMBOLIC_ROUTES ('/demo_request', 'demo_request', '#demo_request', a trailing slash, query or fragment, any case); otherwise None."""
+    name = re.split(r"[?#]", str(target or "").strip().strip("<>").lstrip("/#"), maxsplit=1)[0].rstrip("/")
+    return _key(name) if _key(name) in SYMBOLIC_ROUTES else None
+
+
 def _link_in(page: list[str], words: str, href: str) -> None:
     """Make the first place the sentence stands in the page's blocks a link (the words stay as they are; a sentence already inside a link is left alone)."""
     pattern = _sentence_pattern(words)
@@ -227,10 +244,12 @@ def to_text(draft: Draft, links: dict[str, str] | None = None) -> str:
         if words:
             page.append(words)
     early: list[str] = []
-    late: list[str] = [draft.cta] if draft.cta and _norm(draft.cta) not in _norm(" ".join(page)) else []
+    late: list[str] = [draft.cta] if draft.cta and _norm(draft.cta) not in _norm(_flat(" ".join(page))) else []
     for position, words, route in draft.cta_blocks:
-        href = _address(route) or links.get(_key(route))
-        if _norm(words) and _norm(words) in _norm(" ".join(page)):  # already in the page: said once, and linked there when there is an address
+        name = symbolic(route)
+        href = None if name else _address(route)
+        href = href or links.get(name or _key(route))
+        if _norm(words) and _norm(words) in _norm(_flat(" ".join(page))):  # already in the page: said once, and linked there when there is an address
             if href:
                 _link_in(page, words, href)
             continue
@@ -241,6 +260,32 @@ def to_text(draft: Draft, links: dict[str, str] | None = None) -> str:
         for question, answer in pairs:
             blocks.append(f"### {question}\n\n{answer}")
     return strip_source_tags("\n\n".join(blocks))
+
+
+_MD_LINK = re.compile(r"\[([^\]\n]*)\]\(\s*<?([^)\s>]*)>?(?:\s+\"[^\"\n]*\")?\s*\)")
+_HTML_LINK = re.compile(r"<a\s[^>]*?href\s*=\s*[\"']([^\"']*)[\"'][^>]*>(.*?)</a>", re.IGNORECASE | re.DOTALL)
+
+
+def rewrite_symbolic_links(text: str, links: dict[str, str] | None) -> str:
+    """A link whose target is a route name (a Markdown link or an HTML anchor to /demo_request, demo_request or #demo_request) becomes a link to the admin's address for that route, the words kept. With no address for it
+    the link is taken off and the words stay: never a link to a path that is not ours. Every other link, and every word, comes back exactly as it was."""
+    if not text:
+        return text
+    links = links or {}
+
+    def md(found: re.Match[str]) -> str:
+        name = symbolic(found.group(2))
+        if name is None:
+            return found.group(0)
+        return f"[{found.group(1)}]({links[name]})" if links.get(name) and found.group(1).strip() else found.group(1)
+
+    def html(found: re.Match[str]) -> str:
+        name = symbolic(found.group(1))
+        if name is None:
+            return found.group(0)
+        return f"[{found.group(2).strip()}]({links[name]})" if links.get(name) and found.group(2).strip() else found.group(2)
+
+    return _HTML_LINK.sub(html, _MD_LINK.sub(md, text))
 
 
 _DEMO_WORDS = re.compile(r"\b(?:request|book|schedule)\s+a\s+demo\b", re.IGNORECASE)
@@ -282,9 +327,10 @@ def view(body: str | None, meta_title: str | None, meta_description: str | None,
     draft = parse(body)
     links = link_map(cta_links)
     if draft is None:
-        text = link_closing_demo(body or "", links) if kind == "article" else (body or "")
+        text = rewrite_symbolic_links(body or "", links)
+        text = link_closing_demo(text, links) if kind == "article" else text
         return View(text, *own, structured=False)
-    text = to_text(draft, links)
+    text = rewrite_symbolic_links(to_text(draft, links), links)
     if kind == "article":
         text = link_closing_demo(text, links)
     return View(text, own[0] or _line(draft.meta_title)[:120], own[1] or _line(draft.meta_description), own[2] or (make_slug(draft.slug) if draft.slug else ""), structured=True)

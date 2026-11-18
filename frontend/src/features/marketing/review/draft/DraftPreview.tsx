@@ -2,13 +2,17 @@ import { Fragment } from "react";
 
 import { Markdown } from "@/features/zippy/Markdown";
 import type { Draft } from "./parseDraft";
-import { stripSourceTags as clean } from "./stripSourceTags";
+import { dropRouteLinks, isRouteName } from "./routeLinks";
+import { stripSourceTags } from "./stripSourceTags";
+
+/** What a reader sees of the draft's words: no source tags, and no link to a route name (/demo_request) that goes nowhere. */
+const clean = (value: string) => dropRouteLinks(stripSourceTags(value));
 
 const PATH: Record<string, string> = { page: "", article: "blog/", comparison_page: "compare/" };
 /** A section whose heading is just FAQ / FAQs / Frequently asked questions: the questions show once, from faq[], so the Preview leaves this one out. */
 const isFaqHeading = (heading: string) => /^\s*(?:faqs?|frequently asked questions)\s*[?:]?\s*$/i.test(heading);
 /** Where a call to action's route leads, when it is an address (https://…) or a path (/demo, on the website); anything else is shown as words only. */
-const hrefOf = (route: string) => (/^https?:\/\/\S+$/i.test(route.trim()) ? route.trim() : /^\/(?!\/)\S*$/.test(route.trim()) ? `https://beacon.li${route.trim()}` : null);
+const hrefOf = (route: string) => (isRouteName(route) ? null : /^https?:\/\/\S+$/i.test(route.trim()) ? route.trim() : /^\/(?!\/)\S*$/.test(route.trim()) ? `https://beacon.li${route.trim()}` : null);
 /** Loose, as the website write reads it: 'Top of page', 'After intro' and 'after_answer' sit right after the answer; 'End of page', bottom or anything else goes last. */
 const isEarly = (position: string) => {
   const said = String(position ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
