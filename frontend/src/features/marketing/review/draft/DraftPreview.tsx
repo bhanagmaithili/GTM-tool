@@ -63,6 +63,15 @@ function CtaBlocks({ blocks }: { blocks: Draft["ctaBlocks"] }) {
 export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { draft: Draft; kind: string; highlights?: string[] }) {
   const highlights = rawHighlights.map(clean);
   const flagged = (value: string) => highlights.some((quote) => quote.trim().length > 3 && value.includes(quote.trim()));
+  /** Words as a reader sees them: a passage the Checker flagged is marked (as plain words); otherwise Markdown, so a link is a link and never raw [words](address). */
+  const words = (value: string) =>
+    flagged(value) ? (
+      <p className="whitespace-pre-wrap">
+        <Marked text={value} highlights={highlights} />
+      </p>
+    ) : (
+      <Markdown text={value} />
+    );
   const pageWords = norm([draft.answerFirst, ...draft.sections.map((section) => section.body)].join(" "));
   const ctaBlocks = draft.ctaBlocks.filter((block) => !norm(block.text) || !pageWords.includes(norm(block.text))); // a call to action whose sentence is already in the page is not shown twice
   const url = `beacon.li/${PATH[kind] ?? ""}${draft.slug || "…"}`;
@@ -75,23 +84,13 @@ export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { 
       </div>
       {draft.h1 ? <h2 className="text-xl font-semibold">{clean(draft.h1)}</h2> : null}
       {draft.answerFirst ? (
-        <p className="text-base">
-          <Marked text={clean(draft.answerFirst)} highlights={highlights} />
-        </p>
+        <div className="text-base">{words(clean(draft.answerFirst))}</div>
       ) : null}
       <CtaBlocks blocks={ctaBlocks.filter((block) => isEarly(block.position))} />
       {draft.sections.filter((section) => !(draft.faq.length && isFaqHeading(section.heading))).map((section, index) => (
         <section key={index} aria-label={section.heading || `Section ${index + 1}`}>
           {section.heading ? <h3 className="mb-1 text-base font-medium">{clean(section.heading)}</h3> : null}
-          {flagged(clean(section.body)) ? (
-            <p className="whitespace-pre-wrap text-sm">
-              <Marked text={clean(section.body)} highlights={highlights} />
-            </p>
-          ) : (
-            <div className="text-sm">
-              <Markdown text={clean(section.body)} />
-            </div>
-          )}
+          <div className="text-sm">{words(clean(section.body))}</div>
         </section>
       ))}
       {draft.faq.length ? (
@@ -101,9 +100,7 @@ export function DraftPreview({ draft, kind, highlights: rawHighlights = [] }: { 
             {draft.faq.map((item, index) => (
               <div key={index}>
                 <dt className="font-medium">{clean(item.q)}</dt>
-                <dd className="text-fg-muted">
-                  <Marked text={clean(item.a)} highlights={highlights} />
-                </dd>
+                <dd className="text-fg-muted">{words(clean(item.a))}</dd>
               </div>
             ))}
           </dl>

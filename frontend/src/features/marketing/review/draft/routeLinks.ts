@@ -8,10 +8,12 @@ export const isRouteName = (target: string): boolean => {
   return ROUTE_NAMES.has(name.toLowerCase().replace(/[\s-]+/g, "_"));
 };
 
-const MARKDOWN_LINK = /\[([^\]\n]*)\]\(\s*<?([^)\s>]*)>?(?:\s+"[^"\n]*")?\s*\)/g;
+const MARKDOWN_LINK = /\[([^\]\n]*)\]\(\s*<?([^)\s>]*)>?(\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/g;
 const HTML_LINK = /<a\s[^>]*?href\s*=\s*["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
 
 export const dropRouteLinks = (value: string): string =>
   value && (value.includes("](") || /<a\s/i.test(value))
-    ? value.replace(MARKDOWN_LINK, (whole, label: string, target: string) => (isRouteName(target) ? label : whole)).replace(HTML_LINK, (whole, target: string, label: string) => (isRouteName(target) ? label : whole))
+    ? value.replace(MARKDOWN_LINK, (whole, label: string, target: string, title?: string) => (isRouteName(target) ? label : title ? `[${label}](${target})` : whole)).replace(HTML_LINK, (whole, target: string, label: string) => (isRouteName(target) ? label : whole))
     : value;
+
+// A link may carry a title: [words](address "asset_id: …"). The title is the agent's own note, not words for a reader, so a titled link is drawn as the plain link (dropRouteLinks).

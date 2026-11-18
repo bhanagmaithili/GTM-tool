@@ -35,3 +35,26 @@ describe("a link to a route name", () => {
     expect(screen.getByLabelText("Call to action").querySelector("a")).toBeNull();
   });
 });
+
+describe("a link with a title", () => {
+  const TITLED = '[Rocketlane vs X guide](https://www.beacon.li/blog/some-post "asset_id: 1234abcd")';
+
+  it("is drawn as the plain link: the title is dropped, the words and the address stay", () => {
+    expect(dropRouteLinks(`Read ${TITLED} first.`)).toBe("Read [Rocketlane vs X guide](https://www.beacon.li/blog/some-post) first.");
+    expect(dropRouteLinks("Read [a](/pricing 'asset_id: 9') now.")).toBe("Read [a](/pricing) now.");
+    expect(dropRouteLinks('See [Request a demo](/demo_request "asset_id: 7") now.')).toBe("See Request a demo now.");
+  });
+
+  it("never shows the title in the Preview, in a section, a question or a call to action", () => {
+    const body = JSON.stringify({
+      h1: "Blog", answer_first: `Start with ${TITLED}.`,
+      sections: [{ h2: "Next", body_md: `Also read ${TITLED}.` }],
+      faq: [{ q: "Where?", a: `In ${TITLED}.` }],
+    });
+    render(<DraftTabs kind="article" value={body} onChange={() => undefined} canEdit={false} />);
+    const page = screen.getByLabelText("Draft preview");
+    expect(page).not.toHaveTextContent("asset_id");
+    expect(page).not.toHaveTextContent("](");
+    expect(screen.getAllByRole("link", { name: "Rocketlane vs X guide" }).length).toBeGreaterThanOrEqual(3);
+  });
+});
