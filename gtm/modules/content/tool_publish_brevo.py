@@ -9,6 +9,7 @@ nothing in a mailbox, and never keeps, shows or logs a key.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -78,6 +79,14 @@ def _list_id(settings: dict[str, Any]) -> int:
         raise ToolSaysNo("The Brevo list on the slot must be the list's number. An admin needs to set it.") from None
 
 
+_SUBJECT_LINE = re.compile(r"^\s*(?:\*\*)?\s*subject\s*:(?:\*\*)?[^\n]*(?:\n|$)", re.I)
+
+
+def body_text(text: str) -> str:
+    """The newsletter's body as Brevo should show it: a first line that repeats the subject ("Subject: ...", also in bold) is dropped, since the subject goes to Brevo on its own. Any other line, or a Subject line further down, stays."""
+    return _SUBJECT_LINE.sub("", (text or "").lstrip("\r\n"), count=1).lstrip("\r\n")
+
+
 def _subject(piece: Piece, row: Row) -> str:
     return str((row.details or {}).get("subject") or "").strip() or piece.title.strip()
 
@@ -99,12 +108,12 @@ async def _start(call: Call, piece: Piece, row: Row) -> Outcome:
     if lacking := _missing(call.settings):
         raise ToolSaysNo(lacking)
     list_id = _list_id(call.settings)
-    if not (piece.body or "").strip():
+    if not body_text(piece.body).strip():
         raise ToolSaysNo("The newsletter has no text yet, so no draft was made in Brevo.")
     if row.external_id:
         return Outcome(state="staged")
     campaign_id = await call.client.create_draft(
-        name=piece.title.strip()[:200], subject=_subject(piece, row), html=linked_html(piece.body), sender_name=_text(call.settings, "sender_name"), sender_email=_text(call.settings, "sender_email"),
+        name=piece.title.strip()[:200], subject=_subject(piece, row), html=linked_html(body_text(piece.body)), sender_name=_text(call.settings, "sender_name"), sender_email=_text(call.settings, "sender_email"),
         list_id=list_id, reply_to=_text(call.settings, "reply_to") or None,  # no campaign tag: Brevo plans without the tag option refuse the draft; the stored campaign id finds it again
     )  # fmt: skip
     return Outcome(state="staged", external_id=str(campaign_id), note=None, details={"campaign_id": campaign_id, "list_id": list_id})

@@ -433,3 +433,26 @@ async def test_a_405_that_is_not_about_the_tag_is_not_retried():
         with pytest.raises(ToolSaysNo):
             await BrevoCampaigns(KEY, http).create_draft(name="N", subject="S", html="x", sender_name="B", sender_email="b@beacon.li", list_id=7, tag="k1")
     assert calls == [1]
+
+
+def test_a_first_line_that_repeats_the_subject_is_dropped_from_the_body_and_nothing_else_is():
+    assert brevo.body_text("Subject: What changed in November\n\nHello team,\nSee below.") == "Hello team,\nSee below."
+    assert brevo.body_text("\n  **Subject:** What changed\nHello") == "Hello"
+    assert brevo.body_text("SUBJECT : Big news\r\n\r\nHi") == "Hi"  # Windows line breaks too
+    assert brevo.body_text("Hello\n\nSubject: stays, it is not the first line") == "Hello\n\nSubject: stays, it is not the first line"
+    assert brevo.body_text("Subjects we cover this month:\n- a") == "Subjects we cover this month:\n- a"
+    assert brevo.body_text("Subject line tips are inside.") == "Subject line tips are inside."
+    assert brevo.body_text("") == ""
+
+
+async def test_the_draft_html_has_no_subject_line_and_the_subject_goes_on_its_own(api, db_session):
+    await _on(api, db_session)
+    await _approved(api, db_session, subject="What changed in November", body="Subject: What changed in November\n\nHello, see https://beacon.li/news")
+    draft = FAKE.drafts[0]
+    assert draft["subject"] == "What changed in November" and "Subject:" not in draft["html"] and "Hello" in draft["html"]
+
+
+async def test_a_body_that_is_only_a_subject_line_is_a_plain_no_text_failure(api, db_session):
+    await _on(api, db_session)
+    await _approved(api, db_session, body="Subject: Just a subject")
+    assert FAKE.drafts == []
