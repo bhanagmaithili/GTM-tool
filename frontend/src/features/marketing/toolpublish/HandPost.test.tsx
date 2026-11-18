@@ -50,6 +50,13 @@ describe("HandPost", () => {
     await waitFor(() => expect(window.open).toHaveBeenCalledWith("https://www.linkedin.com/in/rakesh", "_blank", "noopener,noreferrer"));
   });
 
+  it("opens the company page for a founder post with no byline, and the hint says so", async () => {
+    render(<HandPost piece={changed({ kind: "founder_post", channel: "LinkedIn founder and leader posts", byline: null })} />);
+    expect(screen.getByText(/opens the company page/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Copy post and open LinkedIn" }));
+    await waitFor(() => expect(window.open).toHaveBeenCalledWith("https://www.linkedin.com/company/beacon-li", "_blank", "noopener,noreferrer"));
+  });
+
   it("shows nothing for other kinds even on a LinkedIn channel", () => {
     for (const kind of ["comparison_page", "article", "email_template", "other"]) {
       const { container } = render(<HandPost piece={changed({ kind })} />);
