@@ -54,7 +54,7 @@ async def _approved(api, db_session, kind, channel, title="A piece", body="Some 
 def test_one_slot_per_channel_from_one_factory_and_the_standard_reads_the_exported_list():
     assert FRAMER_SLOTS == ("marketing.framer_publish", "marketing.framer_comparison", "marketing.framer_articles") == tuple(a.slot for a in FRAMER_ADAPTERS)
     assert all(slot in ADAPTERS for slot in FRAMER_SLOTS) and len({c.slot for c in CHANNELS}) == 3
-    assert all(a.no_hand_posting and not a.actions for a in FRAMER_ADAPTERS)  # none can make a page live, none lets it be posted by hand
+    assert all(a.no_hand_posting and [x.name for x in a.actions] == ["update_draft"] for a in FRAMER_ADAPTERS)  # the one button rewrites the draft item: none can make a page live, none lets it be posted by hand
 
 
 class _Piece:

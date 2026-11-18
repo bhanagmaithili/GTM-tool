@@ -212,7 +212,62 @@ async def test_an_item_deleted_in_framer_fails_the_row_and_try_again_makes_a_new
 
 
 async def test_the_adapter_has_no_button_that_makes_a_page_live():
-    assert framer.ADAPTER.actions == () and framer.ADAPTER.kinds == ("page",) and framer.ADAPTER.first_state == "staged"
+    assert [a.name for a in framer.ADAPTER.actions] == ["update_draft"] and framer.ADAPTER.kinds == ("page",) and framer.ADAPTER.first_state == "staged"  # its one button rewrites the draft item
+    assert not any(hasattr(FAKE, name) for name in ("publish", "deploy", "make_live"))  # and the client it is given has nothing that makes a page live
+
+
+async def _update(api, pid, who):
+    return await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update_draft", headers=who)
+
+
+async def _buttons(api, pid, who):
+    return [a["name"] for a in (await api.get(f"/api/v2/content-pieces/{pid}/tool-publish", headers=who)).json()["actions"]]
+
+
+async def test_update_the_framer_draft_writes_the_current_words_into_the_same_item_and_never_makes_a_second(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approved(api, db_session)
+    _, other = await _marketer(db_session)
+    assert await _buttons(api, pid, mine) == ["update_draft"] and await _buttons(api, pid, other) == []  # its author (or an admin), nobody else
+    piece = await db_session.get(flow.Piece, uuid.UUID(pid))
+    piece.body = BODY.replace("First paragraph", "A new first paragraph")
+    await db_session.commit()
+    assert (await _update(api, pid, other)).status_code == 403 and len(FAKE.upserts) == 1
+    assert (await _update(api, pid, mine)).status_code == 200
+    row = await _row(db_session, pid)
+    await db_session.refresh(row)
+    assert len(FAKE.upserts) == 2 and len(FAKE.items) == 1  # written again, the same item: no second one
+    assert FAKE.upserts[1]["crm_id"] == pid and "A new first paragraph" in FAKE.upserts[1]["fields"]["Body"] and FAKE.items[pid]["draft"] is True
+    assert (row.state, row.external_id, row.details["framer"], row.note) == ("staged", "item-1", "draft", framer.UPDATED) and row.details["updated_at"]
+    assert (await api.get(f"/api/v2/content-pieces/{pid}", headers=mine)).json()["status"] == "approved"  # the piece is where it was: nothing is published
+
+
+async def test_update_the_framer_draft_leaves_a_published_changed_or_missing_item_alone_and_says_why(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approved(api, db_session)
+    FAKE.items[pid]["title"] = "Edited in Framer"  # a person changed the title in Framer
+    assert (await _update(api, pid, mine)).status_code == 200
+    row = await _row(db_session, pid)
+    await db_session.refresh(row)
+    assert (len(FAKE.upserts), row.state, row.note) == (1, "staged", framer.EDITED)  # a refusal is a note; the row is not failed
+    FAKE.items[pid].update(title="Why onboarding stalls", draft=False)  # a person made it live in Framer
+    assert (await _update(api, pid, mine)).status_code == 200
+    await db_session.refresh(row)
+    assert (len(FAKE.upserts), row.state, row.note) == (1, "staged", framer.NOT_A_DRAFT)
+    del FAKE.items[pid]
+    assert (await _update(api, pid, mine)).status_code == 200
+    await db_session.refresh(row)
+    assert (len(FAKE.upserts), row.note) == (1, framer.NO_ITEM)
+
+
+async def test_the_update_button_shows_only_while_the_item_is_a_draft_in_framer(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approved(api, db_session)
+    assert await _buttons(api, pid, mine) == ["update_draft"]
+    FAKE.items[pid]["title"] = "Edited in Framer"
+    await _refresh(api, mine)  # the check sees the edit
+    assert (await _row(db_session, pid)).details["framer"] == "edited in Framer" and await _buttons(api, pid, mine) == []
+    assert (await _update(api, pid, mine)).status_code == 403 and len(FAKE.upserts) == 1  # and the press itself is refused
 
 
 async def test_a_page_with_no_faq_section_leaves_the_faq_empty_and_says_so_and_a_collection_with_no_faq_field_gets_none(api, db_session):

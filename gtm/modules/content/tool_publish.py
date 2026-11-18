@@ -83,6 +83,7 @@ class Action:
     who: str = "author"
     confirm: str = ""
     fails_row: bool = True  # False for a side button (Send test): the tool refusing it is a note, the piece stays where it is
+    when: Callable[[Row], bool] | None = None  # a further condition on the row for the button to show (Framer: only while the item is still a draft there)
 
 
 @dataclass(frozen=True)
@@ -133,6 +134,8 @@ def new_key() -> str:
 
 def may_act(actor: Actor, piece: Piece, row: Row, action: Action) -> bool:
     if row.state not in action.states or piece.status != "approved":
+        return False
+    if action.when is not None and not action.when(row):
         return False
     if action.who == "author_only":
         return actor.user_id == piece.author_id
