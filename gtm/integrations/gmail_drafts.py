@@ -1,7 +1,7 @@
 """Gmail drafts, for a mail a person sends themselves: make a draft in their mailbox, see whether it is still there, and read its thread to learn it was sent or answered.
 
 It never sends: there is no call to messages.send or drafts.send here. It keeps no state and never logs or returns a token. Every problem becomes ToolSaysNo with plain words that are safe to show.
-Making a draft needs a permission the CRM's connect step does not ask for yet (see DRAFT_SCOPES); asking every rep for it is a separate, owner-approved change.
+Making a draft needs the gmail.compose permission. The CRM's connect step asks for it (gtm.integrations.gmail.SCOPES, owner-approved 18 Nov); a mailbox connected before that has to be connected again.
 """
 from __future__ import annotations
 

@@ -29,7 +29,7 @@ from gtm.platform.outbound import is_test_lead
 SLOT = "marketing.mail_draft"
 WATCH_DAYS = 30  # how long after it was sent the thread is read for an answer
 NO_MAILBOX = "Its author has no mailbox connected to the CRM."
-NO_DRAFT_PERMISSION = f"{gmail_drafts.NEEDS_DRAFT_PERMISSION} The CRM does not ask for that permission yet."
+NO_DRAFT_PERMISSION = gmail_drafts.NEEDS_DRAFT_PERMISSION
 RECONNECT = "Its author's mailbox has to be connected to the CRM again."
 NEEDS_TO = "Say who it goes to first (one email address)."
 DELETED = "The draft was deleted in Gmail. Try again makes a new one."

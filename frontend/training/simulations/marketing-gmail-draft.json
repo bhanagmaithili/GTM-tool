@@ -1,0 +1,30 @@
+{
+  "id": "marketing-gmail-draft",
+  "title": "Pitches as Gmail drafts",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "B21"
+  ],
+  "release": "v5.99-gmaildraft",
+  "version": "v5.99-gmaildraft",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "Pitches become Gmail drafts you send yourself",
+  "learned": [
+    "Pitches become Gmail drafts you send yourself"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "An approved press or analyst pitch can be made as a draft in your own Gmail, and you send it from Gmail yourself. Connect your mailbox again once so Google can ask for permission to make drafts. The CRM never sends it.",
+      "action": "next"
+    }
+  ]
+}
