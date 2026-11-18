@@ -86,9 +86,11 @@ async def test_a_wrong_or_missing_state_changes_nothing(api, db_session, sealed,
     await _ready(api, h)
     seen = _fake_exchange(monkeypatch)
     await _state(api, h)
-    for params in ({"code": "C", "state": "not-it"}, {"code": "C"}, {"state": "x"}):
+    wrong = await api.get(CALLBACK, params={"code": "C", "state": "not-it"}, follow_redirects=False)
+    assert wrong.headers["location"].endswith("reddit=failed")
+    for params in ({"code": "C"}, {"state": "x"}, {}):  # nothing to vouch for it: a plain redirect, never a 500
         response = await api.get(CALLBACK, params=params, follow_redirects=False)
-        assert response.headers["location"].endswith("reddit=failed")
+        assert response.status_code == 302 and response.headers["location"].endswith("reddit=error")
     assert seen == [] and "refresh_token" not in await _secrets_of(db_session)
 
 
@@ -144,3 +146,16 @@ async def test_the_real_exchange_uses_basic_auth_and_never_leaks_the_secret():
         with pytest.raises(ToolError) as caught:
             await reddit_oauth.exchange_code("ID", "SECRET", "u", "C", httpx.AsyncClient(transport=httpx.MockTransport(lambda r, resp=response: resp)))
         assert "SECRET" not in str(caught.value) and caught.value.access
+
+
+async def test_a_fault_while_finishing_is_a_redirect_not_a_500(api, db_session, sealed, monkeypatch):
+    h = await _admin(db_session)
+    await _ready(api, h)
+    state = await _state(api, h)
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(reddit_connect.service, "peek", boom)
+    response = await api.get(CALLBACK, params={"code": "C", "state": state}, follow_redirects=False)
+    assert response.status_code == 302 and response.headers["location"].endswith("reddit=error")

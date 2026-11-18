@@ -6,6 +6,7 @@ Nothing here turns the connection on. Nothing is live until Reddit approves API 
 from __future__ import annotations
 
 import hashlib
+import logging
 import hmac
 import secrets
 import uuid
@@ -23,6 +24,7 @@ from gtm.platform.config import get_settings
 from gtm.platform.errors import Unprocessable
 from gtm.platform.types import utc_now_naive
 
+logger = logging.getLogger(__name__)
 TOOL = "reddit_ads"
 STATE_TTL = timedelta(minutes=10)
 KEY = "connect_state"
@@ -51,8 +53,18 @@ async def start(session: AsyncSession, actor: Actor, now: datetime | None = None
 
 
 async def finish(session: AsyncSession, code: str | None, state: str | None, error: str | None, now: datetime | None = None) -> str:
-    """Where to send the browser after Reddit sends it back. Any failure leaves the saved token as it was."""
-    now = now or utc_now_naive()
+    """Where to send the browser after Reddit sends it back. Never raises: a missing or wrong state, or any fault, is a redirect to ?reddit=error (or failed), never a 500. Any failure leaves the saved token as it was."""
+    if not state or not (code or error):
+        return _landing("error")  # nothing to vouch for it: no database read at all
+    try:
+        return await _finish(session, code, state, error, now or utc_now_naive())
+    except Exception:  # noqa: BLE001  a public route: whatever went wrong, the browser gets a plain redirect and the log gets the reason
+        logger.exception("Reddit connect callback failed")
+        await session.rollback()
+        return _landing("error")
+
+
+async def _finish(session: AsyncSession, code: str | None, state: str, error: str | None, now: datetime) -> str:
     spec = service.spec_of(TOOL)
     row = await service.peek(session, TOOL)
     pending = (row.settings or {}).get(KEY) if row.settings else None

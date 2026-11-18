@@ -7,6 +7,7 @@ const MESSAGES: Record<string, string> = {
   connected: "Reddit is connected (read-only). Run Test connection, then decide on the switch.",
   declined: "Reddit access was not approved, so nothing changed.",
   expired: "That Reddit link expired (they last 10 minutes). Press Connect Reddit again.",
+  error: "Reddit sent the browser back without what is needed, so nothing changed. Press Connect Reddit again.",
   failed: "Reddit could not be connected, and the saved login is unchanged. Check the client id, the secret and the redirect address, then try again.",
 };
 
