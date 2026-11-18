@@ -1,8 +1,6 @@
 """The Events side of the audit moments: after_import once per real import, only the four event facts go out, and a failing audit never undoes an import."""
 from __future__ import annotations
 
-from sqlalchemy import select
-
 from gtm.modules.events import audit_call
 from gtm.modules.events.models import EventRecord
 from gtm.modules.marketing_plan import audit_hooks
