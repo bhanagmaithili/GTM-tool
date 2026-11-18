@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import chains, competitor, links, posting, publish_api, recheck_api, research_notes, service, tool_publish_api, tool_publish_flow
+from gtm.modules.content import account_pages, chains, competitor, links, posting, publish_api, recheck_api, research_notes, service, tool_publish_api, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content_sequences import measure_api
 from gtm.modules.content.models import ContentPieceRecord as Record
@@ -17,6 +17,7 @@ from gtm.platform.errors import Conflict
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/content-pieces", tags=["content"])
+router.include_router(account_pages.router)  # lane 2 row 28: /account-pages, before /{piece_id}
 router.include_router(posting.router)  # R2: first, so /settings is not read as a piece id
 router.include_router(publish_api.router)  # publish step P1: /publish-targets before /{piece_id}
 router.include_router(tool_publish_api.router)  # X-2: /publish-slots, /tool-publish-refresh and /{piece_id}/tool-publish

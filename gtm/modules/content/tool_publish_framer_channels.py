@@ -40,6 +40,7 @@ class Channel:
     optional: tuple[str, ...]
     build: Builder
     details: tuple[tuple[str, str], ...] = field(default=())  # (detail name, plain words) the author fills in on the piece before it goes out (required)
+    needs_account: bool = False  # the piece must be about an account (its account link); the account's name goes in the "Account" field
 
 
 def _web_page(title: str, slug: str, body: str, meta_title: str, meta_description: str, today: date, available: list[str], extra: dict[str, Any]) -> Built:
@@ -51,6 +52,8 @@ def _web_page(title: str, slug: str, body: str, meta_title: str, meta_descriptio
     }  # fmt: skip
     if extra.get("competitor"):
         fields["Competitor"] = extra["competitor"]
+    if extra.get("account") and "Account" in available:
+        fields["Account"] = extra["account"]
     if "FAQ" not in available:
         return Built(fields, "no field")
     if not faq:
@@ -93,6 +96,11 @@ ARTICLES = Channel(
     optional=tuple(f"FAQ {part} {n}" for n in range(1, MAX_FAQ + 1) for part in ("Question", "Answer")), build=_article,
 )  # fmt: skip
 
-CHANNELS: tuple[Channel, ...] = (PILLAR, COMPARISON, ARTICLES)
+ACCOUNT_PAGES = Channel(
+    slot="marketing.framer_account_pages", label="Framer (Account pages)", kind="account_page", channels=("Account pages",), collection="Account pages", live_example="https://www.beacon.li/accounts/",
+    required=(*_PAGE_REQUIRED, "Account"), optional=("FAQ",), build=_web_page, needs_account=True,
+)  # fmt: skip
+
+CHANNELS: tuple[Channel, ...] = (PILLAR, COMPARISON, ARTICLES, ACCOUNT_PAGES)
 FRAMER_SLOTS: tuple[str, ...] = tuple(c.slot for c in CHANNELS)  # the Standard and the one-path rule read this, never a single key
 BY_SLOT: dict[str, Channel] = {c.slot: c for c in CHANNELS}

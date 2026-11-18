@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.brevo import ToolError
 from gtm.integrations.framer import TEST_SLUG, Framer
-from gtm.modules.content import draft_text, live_asset, page_html
+from gtm.modules.content import account_pages, draft_text, live_asset, page_html
 from gtm.modules.content.tool_publish_framer_channels import BY_SLOT, CHANNELS, FRAMER_SLOTS, Channel
 from gtm.modules.content import tool_publish as rules
 from gtm.modules.content.models import ContentPieceRecord as Piece
@@ -104,6 +104,8 @@ async def _check_ready(call: Call, piece: Piece, row: Row, channel: Channel, see
         raise ToolSaysNo(f"The page still needs {' and '.join(missing)} before it goes to Framer.")
     if lacking_details := [words for name, words in channel.details if not str((row.details or {}).get(name) or "").strip()]:
         raise ToolSaysNo(f"The page still needs {' and '.join(lacking_details)} before it goes to Framer.")
+    if channel.needs_account and not piece.account_id:
+        raise ToolSaysNo("The page needs the account it is about (the piece's Account link) before it goes to Framer.")
     if address_end(piece) == TEST_SLUG:
         raise ToolSaysNo("That address belongs to the Framer test item, so nothing was put in Framer. Give the page its own address.")
     if not seen.text.strip():
@@ -122,6 +124,8 @@ async def _write(call: Call, piece: Piece, row: Row, channel: Channel, seen: dra
     """Write the piece into its draft item (Framer finds it by CRM ID, so the same item is written again and never a second one) and say what was sent. Always a draft."""
     collection = await _collection(call, channel)
     extra = {**(row.details or {}), "author": await _author(call.session, piece)}
+    if channel.needs_account:
+        extra["account"] = await account_pages.name_of(call.session, piece.account_id)
     built = channel.build(piece.title.strip(), address_end(piece), seen.text, seen.meta_title, seen.meta_description, call.now.date(), collection["fields"], extra)
     item = await _asking(call.client.upsert_draft(collection["id"], str(piece.id), {k: v for k, v in built.fields.items() if k in collection["fields"]}))
     slug = built.fields["Slug"]
