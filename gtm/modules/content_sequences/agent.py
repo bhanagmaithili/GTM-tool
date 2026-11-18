@@ -218,7 +218,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
             payload["payload_spec"] = YOUTUBE_PAYLOAD_SPEC  # Studio's Publisher shapes package.payload by this top-level spec (without it the model picks its own keys); the video is uploaded by a person, so it stays private
     names = await pipeline.hidden_names(session, piece, " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part))  # an anonymised customer is never named to Studio, in the draft call or the package call
     inner = payload.get("request")
-    studio.request = {**(studio.request or {}), "payload_keys": sorted(payload), "request_keys": sorted(inner) if isinstance(inner, dict) else []}  # what was sent, by KEY NAME only (never a value), so a field Studio drops can be seen in the run log
+    studio.request = {**(studio.request or {}), "payload_keys": sorted(payload), "request_keys": sorted(inner) if isinstance(inner, dict) else [], "client_labels": sorted(str(c.get("client")) for c in payload.get("client_permissions") or [] if isinstance(c, dict))}  # and which clients the permissions list names (the labels already sent to Studio: a stand-in for an anonymised customer, never its real name), so a refusal about a client can be read from the run  # what was sent, by KEY NAME only (never a value), so a field Studio drops can be seen in the run log
     return anonymise.scrub_deep(payload, names) if names else payload
 
 

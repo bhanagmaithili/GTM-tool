@@ -80,6 +80,7 @@ async def test_the_draft_call_and_the_package_call_never_name_an_anonymised_cust
         studio.request = {**studio.request, "piece_id": str(piece.id)}
         sent = await agent.build(db_session, studio, datetime(2026, 11, 19))
         assert "keka" not in json.dumps(sent).lower(), studio.request["stage"]
+        assert isinstance(studio.request["client_labels"], list) and "keka" not in json.dumps(studio.request).lower()  # the labels logged with the run never carry the real name
     assert sent["piece"]["body"] == "a customer cut setup to 4 weeks."
 
 

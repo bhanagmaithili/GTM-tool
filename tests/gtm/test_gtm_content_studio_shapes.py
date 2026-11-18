@@ -121,3 +121,18 @@ def test_claims_audit_inputs_has_exactly_these_keys_and_leaves_the_three_lists_a
     assert [(p["client"], p["display_name"], p["named"]) for p in out["permissions"]] == [("Encore Co", "Encore Co", True), ("a UK payroll provider", "a UK payroll provider", False)]
     assert (shapes.approved_facts([named, hidden]), permissions) == before, "the three lists are unchanged by building the audit key"
     assert tuple(before[0][0]) == shapes.FACT_KEYS and all(tuple(p) == shapes.PERMISSION_KEYS for p in permissions)
+
+
+def test_one_account_whose_facts_carry_different_stand_ins_gets_an_entry_for_each_stand_in_and_is_never_named():
+    first, second = _fact_for("a global order-to-cash software provider", named=False), _fact_for("a global finance software provider", named=False)
+    owners = {first.id: OTHER, second.id: OTHER}
+    labels = {OTHER: "a customer"}  # the account's own label is generic because its facts do not agree on one stand-in
+    got = shapes.client_permissions([_permission("quote", account=OTHER)], labels.__getitem__, lambda _: True, [first, second], lambda f: owners[f.id])
+    assert sorted(e["client"] for e in got) == ["a customer", "a global finance software provider", "a global order-to-cash software provider"]
+    assert all(e["numbers_ok"] is True and e["name_ok"] is False and e["quote_ok"] is True for e in got)  # the account's quote permission covers its stand-in entries too
+
+
+def test_a_named_fact_without_a_permission_row_is_unchanged_and_a_requested_row_adds_nothing():
+    fact = _fact()
+    [entry] = shapes.client_permissions([_permission("case_study", status="requested")], label, lambda _: False, [fact], lambda _: ACCOUNT)
+    assert entry == {"client": "Encore Co", "name_ok": False, "quote_ok": False, "numbers_ok": True, "logo_ok": False, "notes": ""}
