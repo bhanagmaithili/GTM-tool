@@ -35,6 +35,7 @@ NO_ITEM = "The item is no longer in Framer, so there is nothing to update."
 NOT_A_DRAFT = "The item is not a draft in Framer any more, so the CRM left it as it is. Change a published page in Framer itself."
 EDITED = "The item was changed in Framer (its title or address is not what the CRM sent), so the CRM did not overwrite it. Make the change in Framer, or set the title and address back there first."
 UPDATED = "The draft in Framer now has the piece's current words."
+NOT_A_DRAFT_AFTER = "The words were written, but the item is NOT a draft in Framer now. Open it in Framer and set it back to draft before the site is published; nothing more is written to it from here."
 
 
 def _text(settings: dict[str, Any], name: str) -> str:
@@ -174,6 +175,9 @@ def _update(channel: Channel):
         if item.get("title") is not None and (item.get("title"), item.get("slug")) != (details.get("sent_title"), details.get("sent_slug")):
             raise ToolSaysNo(EDITED)
         written = await _write(call, piece, row, channel, seen)
+        after = await _asking(call.client.find_item(str(written.details["collection_id"]), str(piece.id)))  # read it back: an update must leave the item a draft, and this says so loudly if Framer did not
+        if after is None or not after.get("draft"):
+            return Outcome(external_id=written.external_id, note=NOT_A_DRAFT_AFTER, details={**written.details, "framer": "not a draft after the update", "updated_at": call.now.isoformat()})  # the button hides: no second write
         return Outcome(external_id=written.external_id, note=UPDATED, details={**written.details, "updated_at": call.now.isoformat()})  # the row stays staged: nothing here can make a page live
 
     return update
