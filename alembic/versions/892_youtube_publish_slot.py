@@ -1,7 +1,7 @@
 """The YouTube video publish slot (option B: a person uploads, the CRM watches), OFF, and its What's new row.
 
-Revision ID: 894
-Revises: 893
+Revision ID: 892
+Revises: 891
 Create Date: 2026-11-18
 
 The slot is seeded OFF. A What's new row for Marketing and admin. Nothing is uploaded or sent by the CRM. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "894"
-down_revision = "893"
+revision = "892"
+down_revision = "891"
 branch_labels = None
 depends_on = None
 
