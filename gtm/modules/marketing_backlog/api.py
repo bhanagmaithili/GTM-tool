@@ -9,7 +9,7 @@ from sqlalchemy import select
 from gtm.modules.marketing_backlog import approval, fill_waiting, intel, ordering, service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
 from gtm.modules.marketing_backlog.schemas import AcceptStep, AcceptStepChange, BacklogChannel, BacklogItem, BacklogItemDetail, BacklogItemChange, BacklogItemCreate, BacklogSuggestAsk, Reject, Status, SuggestStarted, SuggestStatus
-from gtm.modules.marketing_backlog import todo_api
+from gtm.modules.marketing_backlog import guidelines_api, todo_api
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Conflict, Forbidden
@@ -17,6 +17,7 @@ from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/marketing-backlog", tags=["marketing-backlog"])
 router.include_router(todo_api.router)  # the admin switches for My day as the to-do list
+router.include_router(guidelines_api.router)  # house style and per-channel writing guidelines
 
 
 async def _shown(session: DbSession, actor: CurrentActor, item: Item) -> BacklogItemDetail:

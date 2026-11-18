@@ -22,6 +22,7 @@ from gtm.modules.content_sequences import author_first, brief_inputs, checker, i
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
+from gtm.modules.marketing_backlog import guidelines
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.modules.tasks.repo import tasks
@@ -157,6 +158,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     }  # fmt: skip
     if request.get("agent") == "sequence_run":
         payload["max_drafts"] = MAX_DRAFTS
+        payload.update(await guidelines.for_request(session, channel_text=seq.channel, program=seq.program))  # additive, only while the writing-guidelines switch is on
     piece = await session.get(Piece, uuid.UUID(str(request["piece_id"]))) if request.get("piece_id") else None
     steps = await service.steps_of(session, seq.id)
     step = agent_step(steps)

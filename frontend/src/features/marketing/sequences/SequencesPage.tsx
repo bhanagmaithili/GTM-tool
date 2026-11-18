@@ -16,6 +16,7 @@ import { TemplatePicker } from "./TemplatePicker";
 import { rhythmText, SEQ_STATUS } from "./sequences";
 import { RunsInProgress } from "./RunsInProgress";
 import { SequenceDetail } from "./SequenceDetail";
+import { HouseStyleCard } from "./HouseStyleCard";
 
 const MINUTE = 60_000;
 
@@ -71,6 +72,7 @@ export function SequencesPage() {
         }
       />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
+        <HouseStyleCard />
         {me.data?.is_admin && settings.data ? (
           <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-3">
             <div className="flex items-start justify-between gap-3">

@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.client_facts.models import ClientFactRecord as Fact
 from gtm.modules.content_sequences import internal_links
-from gtm.modules.marketing_backlog import inputs, service
+from gtm.modules.marketing_backlog import guidelines, inputs, service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -109,6 +109,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     for key, value in (("theme", str(request.get("theme") or "").strip()), ("search_gaps", inputs.search_gaps(rows)), ("competitors", await inputs.claim_competitors(session))):
         if value:
             payload[key] = value
+    payload.update(await guidelines.for_request(session, channel=channel))  # additive, only while the writing-guidelines switch is on
     hidden = await inputs.hidden_names(session)  # the last guard: an anonymised customer is never named to Studio, not even in a typed theme or a title
     return anonymise.scrub_deep(payload, hidden) if hidden else payload
 

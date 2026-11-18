@@ -22,6 +22,7 @@ from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import internal_links, plain_names
 from gtm.modules.content_sequences import studio_shapes as shapes
 from gtm.modules.marketing.tables import companies
+from gtm.modules.marketing_backlog import guidelines
 
 PARTS = ("brief", "draft", "check", "package")
 WRAPPERS = ("data", "output", "result", "text", "answer")
@@ -106,6 +107,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     rival = (await competitor.values(session, [piece])).get(piece.id) if piece is not None else None
     if rival:
         out["competitor"] = rival  # additive: the competitor a comparison page is about (named by its author); the claims above are about the same one
+    out.update(await guidelines.for_request(session, channel_text=channel, program=program))  # additive, only while the writing-guidelines switch is on: house_style, channel_guidelines (the Checker reads them from this call too)
     return anonymise.scrub_deep(out, names) if names else out  # the theme, notes, title, brief fields and permission scope are scrubbed too
 
 
