@@ -163,7 +163,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     due = run.period_start + timedelta(days=step.offset_days if step else 0)
     words = " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part)
     derived, missing = await brief_inputs.derive(session, seq, piece, words)
-    if request.get("stage") != "package" and missing:  # the safety net behind start_draft: a run queued before the rule, or a sequence edited since, never reaches Studio blind
+    if request.get("stage") not in ("package", "recheck") and missing:  # the safety net behind start_draft: a run queued before the rule, or a sequence edited since, never reaches Studio blind
         raise StudioError(f"Not sent to Studio: {' '.join(missing)}")
     owner = await session.get(UserRecord, seq.owner_id) if seq.owner_id else None
     asked = {"motion_text": seq.motion, "sales_motion": derived["motion"], "persona": derived["persona"], "tier_given": derived["tier"], "tier_missing": None}
@@ -180,6 +180,12 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         links = await internal_links.for_brief(session, channel=plain_names.plain(seq.channel), program=plain_names.plain(seq.program), hidden=await pipeline.hidden_names(session, piece, words), own_asset_id=piece.asset_id if piece is not None else None)
         payload["request"] = {"asset_type": seq.piece_kind, "channel": plain_names.plain(seq.channel), "program": plain_names.plain(seq.program), "theme": run.theme, "title": plain_names.plain(piece.title) if piece else None, **brief, "internal_links": links}
         payload["internal_links"] = payload["site_map"] = links
+    if request.get("stage") == "recheck" and piece is not None:  # the Checker reads the piece as it is now; the brief, facts, sources and guidelines above are the same ones the draft's Checker step got
+        from gtm.modules.content_sequences import recheck  # lazy: recheck imports this module
+
+        payload["piece"] = recheck.piece_input(piece)
+        if (kept := checker.checked_brief(piece.check_raw)):
+            payload["brief"] = kept  # the Checker's C6 only warns "cannot verify" without it
     if request.get("stage") == "package" and piece is not None:
         who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
         payload["piece"] = {"title": plain_names.plain(piece.title), "body": piece.body, "kind": piece.kind, "channel": plain_names.plain(piece.channel)}
@@ -225,6 +231,8 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         found, notes = (pipeline.draft_of(parsed) if parsed is not None and pipeline.failure(parsed) is None else ([], None))
         error = error or pipeline.failure(parsed) or ("the pipeline only partly finished" if partial else None)
         checked = checker.parse(parsed) if found else None
+        if checked is not None and parsed is not None and parsed.get("brief"):
+            checked["brief"] = parsed["brief"]  # kept with the check so a later re-check can send the brief
         if partial:
             found, notes, checked = [], None, None  # Studio's own callback said partial: never taken as a draft
     else:
@@ -314,6 +322,11 @@ async def finish(session: AsyncSession, studio: StudioRunRecord, *, status: str,
     seq = await session.get(Sequence, run.sequence_id) if run else None
     if run is None or seq is None:
         return
+    if (studio.request or {}).get("stage") == "recheck":
+        from gtm.modules.content_sequences import recheck  # lazy: recheck imports this module
+
+        await recheck.finish_recheck(session, studio, status=status, output=output, error=error, now=now, partial=partial)
+        return
     if (studio.request or {}).get("stage") == "package":
         await finish_package(session, studio, status=status, output=output, error=error, now=now, run=run, partial=partial)
     else:
@@ -323,3 +336,10 @@ async def finish(session: AsyncSession, studio: StudioRunRecord, *, status: str,
 def task_note(step: Step) -> str | None:
     return "Agent drafting is switched off, so this Draft step is for a person to write." if step.kind == "agent" and step.agent else None
 
+
+
+async def recheck_before_review(session: AsyncSession, piece: Piece, now: datetime) -> None:
+    """Send for review: the Checker reads an edited draft once more (see recheck)."""
+    from gtm.modules.content_sequences import recheck  # lazy: recheck imports this module
+
+    await recheck.before_review(session, piece, now)

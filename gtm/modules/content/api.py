@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import chains, competitor, links, posting, publish_api, service, tool_publish_api, tool_publish_flow
+from gtm.modules.content import chains, competitor, links, posting, publish_api, recheck_api, service, tool_publish_api, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content_sequences import measure_api
 from gtm.modules.content.models import ContentPieceRecord as Record
@@ -21,6 +21,7 @@ router.include_router(posting.router)  # R2: first, so /settings is not read as 
 router.include_router(publish_api.router)  # publish step P1: /publish-targets before /{piece_id}
 router.include_router(tool_publish_api.router)  # X-2: /publish-slots, /tool-publish-refresh and /{piece_id}/tool-publish
 router.include_router(measure_api.router)  # S3: /{piece_id}/measure
+router.include_router(recheck_api.router)  # /{piece_id}/recheck: the Checker reads an edited draft again
 
 
 @router.get("", response_model=list[ContentPiece])
@@ -122,6 +123,7 @@ async def submit_content_piece(piece_id: uuid.UUID, session: DbSession, actor: C
     service.need_approver(piece)
     piece.status, piece.owner_id = "in_review", piece.approver_id
     service.log(session, piece, actor, "submitted")
+    await content_agent.recheck_before_review(session, piece, utc_now_naive())  # once, only if edited since the last check; display only, never blocks the send
     await session.commit()
     return await service.detail(session, actor, piece)
 

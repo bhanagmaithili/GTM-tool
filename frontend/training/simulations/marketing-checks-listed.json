@@ -1,0 +1,46 @@
+{
+  "id": "marketing-checks-listed",
+  "title": "Every check, in plain words",
+  "personas": [
+    "marketing",
+    "marketing_head",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "The Checker panel lists every check with its id, plain name and what it verifies; passes are folded behind a count.",
+  "learned": [
+    "What C1 to C11 stand for",
+    "That passed checks are listed when you open the folded count",
+    "That the Checker only advises and never blocks"
+  ],
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-recheck",
+  "version": "v5.99-recheck",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Review and send, open a draft with a Checker verdict and find the Checker panel. Each problem is one row: where, the words, how to fix it.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    },
+    {
+      "id": "s2",
+      "text": "Open the folded 'checks passed' line: each passed check shows its id, plain name and what it verifies, for example 'C1 \u00b7 Facts'.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    },
+    {
+      "id": "s3",
+      "text": "C11 Guidelines appears only when house style or writing guidelines were sent with the draft. The Checker only advises: nothing is blocked, sent or posted.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    }
+  ]
+}

@@ -88,8 +88,23 @@ async def detail(session: AsyncSession, actor: Actor, piece: Piece) -> ContentPi
     rows = (await session.scalars(select(Event).where(Event.piece_id == piece.id).order_by(Event.created_at, Event.id))).all()
     people = await _people(session, *[e.by_id for e in rows])
     events = [ContentPieceEvent(id=e.id, kind=e.kind, by=_ref(people.get(e.by_id)), body=e.body, created_at=e.created_at) for e in rows]
-    return ContentPieceDetail(**(await items(session, actor, [piece]))[0].model_dump(), events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece), readable=piece.kind in readable.KINDS and await readable.switch_on(session),
+    running, why_not, stale, timed_out = await recheck_state(session, actor, piece)
+    again = {"check_stale": stale, "can_recheck": may_recheck(actor, piece) and why_not is None, "rechecking": running, "recheck_note": (why_not or timed_out) if may_recheck(actor, piece) else None}  # the piece's own re-check state (the list leaves these at their defaults)
+    return ContentPieceDetail(**{**(await items(session, actor, [piece]))[0].model_dump(), **again}, events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece), readable=piece.kind in readable.KINDS and await readable.switch_on(session),
                               faq_items=[PieceFaqItem(**i) for i in faq.split(piece.body)] if piece.kind == "article" else [])  # fmt: skip
+
+
+def may_recheck(actor: Actor, piece: Piece) -> bool:
+    """Asking the Checker to read a draft again is a paid run: its author, its current owner or an admin."""
+    return actor.is_admin or actor.user_id in (piece.author_id, piece.owner_id)
+
+
+async def recheck_state(session: AsyncSession, actor: Actor, piece: Piece) -> tuple[bool, str | None, bool, str | None]:
+    """(a check is running, why a new one can't start, edited since the last check, the last check got no answer in time) for the Checker panel."""
+    from gtm.modules.content_sequences import recheck  # lazy: the sequences package imports this one
+
+    running, why_not, lapsed = await recheck.notes(session, piece)
+    return running, why_not, recheck.stale(piece), (recheck.TIMED_OUT if lapsed else None)
 
 
 async def get(session: AsyncSession, piece_id: uuid.UUID) -> Piece:

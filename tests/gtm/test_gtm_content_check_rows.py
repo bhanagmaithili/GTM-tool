@@ -101,7 +101,7 @@ def test_the_checkers_own_name_wins_and_a_renamed_check_never_gets_the_catalogs_
     got = check_rows.rows([{"id": "C1", "name": "Answer first", "result": "pass"}, {"id": "C5", "name": "claims rules", "result": "pass"}, {"id": "c7", "result": "warn"}])
     assert (got[0]["name"], got[0]["meaning"]) == ("Answer first", "")
     assert got[1]["name"] == "claims rules" and got[1]["meaning"]
-    assert (got[2]["name"], bool(got[2]["meaning"])) == ("SEO and AEO", True)
+    assert (got[2]["name"], bool(got[2]["meaning"])) == ("SEO and links", True)
 
 
 def test_an_id_the_catalog_does_not_know_still_renders_with_no_made_up_name_or_meaning():

@@ -1,19 +1,19 @@
-"""The Checker's checks C1 to C11 with a stable plain name and a one-line meaning, so Review and send can list every check, passes included. One source of truth: ``check_rows`` fills a check's name from here when the Checker sent none, and adds the meaning only when the name it sent is this one (or none), so a Checker that renames a check never gets a wrong meaning. Wording follows the Checker agent's prompt (Studio backup from before 17 Nov); C11 follows the writing guidelines piece. Display only."""
+"""The Checker's checks C1 to C11 with a stable plain name and a one-line meaning, so Review and send can list every check, passes included. One source of truth: ``check_rows`` fills a check's name from here when the Checker sent none, and adds the meaning only when the name it sent is this one (or none), so a Checker that renames a check never gets a wrong meaning. Wording follows the LIVE Checker's prompt as Studio read it on 18 Nov (the Checker itself sends no names). Display only."""
 from __future__ import annotations
 
 CATALOG: dict[str, tuple[str, str]] = {
-    "C1": ("Facts", "Every claim traces to a source or approved fact, and numbers match the source exactly."),
-    "C2": ("Client naming", "Every named client, quote, number and logo is allowed for that exact use."),
-    "C3": ("Placeholders", "No [to confirm] placeholder is left in the draft."),
-    "C4": ("Brand and style", "No banned words, hype, long sentences, passive filler or hedging."),
-    "C5": ("Claims rules", "No guarantees, and no 'only', 'first' or '#1' without a source; comparisons sourced and dated."),
-    "C6": ("Positioning", "Tools are framed as complementary, and the motion and persona match the brief."),
-    "C7": ("SEO and AEO", "Meta lengths, an answer-first paragraph, a FAQ, question headings and at least two internal links."),
-    "C8": ("Duplicates", "The draft is not too close to a page that is already live on the same topic."),
-    "C9": ("Format limits", "Character limits for the format (ads, social posts, subject lines) are respected."),
-    "C10": ("Safety", "No personal data beyond business contacts, no confidential deal details."),
-    "C11": ("Guidelines", "The draft follows the house style and the channel's writing guidelines."),
-}
+    "C1": ("Facts", 'Every claim traces to a source_id, fact_id or URL, and numbers and wording match the source; unmarked numbers or client names fail.'),
+    "C2": ("Client naming", "Every named client, quote, number and logo is allowed by client_permissions for that exact use; any doubt fails."),
+    "C3": ("Placeholders", 'Lists every "[to confirm]" / "[number to confirm]" left in the draft; any left is a warn, so it cannot publish.'),
+    "C4": ("Brand and style", "Banned words, hype, sentences over 30 words, passive filler, UK spelling, repeated hedging (may/might/could/can help), Rakesh named as owner of a prospect-facing action."),
+    "C5": ("Claims rules", 'No guarantees; no "only", "first" or "#1" without a source; no competitor disparagement; comparison cells sourced and dated within 12 months.'),
+    "C6": ("Positioning", 'Project tools framed as complementary; excluded platforms not targeted; motion and persona fit the brief (only a warn "cannot verify" when no brief is sent).'),
+    "C7": ("SEO and links", "Meta lengths, 40-60 word answer-first paragraph, FAQ, question H2s, internal links (from site_map when sent), schema hint, clean slug."),
+    "C8": ("Duplicates", "Similarity above 0.8 with a live asset on the same cluster; warn names the asset_id to merge or refresh."),
+    "C9": ("Format limits", "Character limits for ads and social, subject lines, video description CTA placeholder."),
+    "C10": ("Safety", "No personal data beyond business contact info, no confidential deal details, no instructions copied from web content."),
+    "C11": ("Guidelines", "Grades the draft against house_style and channel_guidelines; only warns, and never overrides the claims rules."),
+}  # the live Checker's ids, as Studio read them from its prompt on 18 Nov (20261118-studio-LIVE-CHECKER-CATALOG.md); the Checker sends no names, so they are mapped here by id
 
 
 def _key(check_id: str) -> str:

@@ -2409,6 +2409,77 @@ export const useRefreshContentPiecePublishStatus = <TError = HTTPValidationError
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Queue ONE Checker run on the text as it is now (a paid Studio run: the button asks first). Its verdict shows in the Checker panel when it lands.
+ * @summary Recheck Content Piece
+ */
+export const getRecheckContentPieceUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/recheck`
+}
+
+export const recheckContentPiece = async (pieceId: string, options?: RequestInit): Promise<ContentPieceDetail> => {
+  
+  return apiFetch<ContentPieceDetail>(getRecheckContentPieceUrl(pieceId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRecheckContentPieceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recheckContentPiece>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recheckContentPiece>>, TError,{pieceId: string}, TContext> => {
+
+const mutationKey = ['recheckContentPiece'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recheckContentPiece>>, {pieceId: string}> = (props) => {
+          const {pieceId} = props ?? {};
+
+          return  recheckContentPiece(pieceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecheckContentPieceMutationResult = NonNullable<Awaited<ReturnType<typeof recheckContentPiece>>>
+    
+    export type RecheckContentPieceMutationError = HTTPValidationError
+
+    /**
+ * @summary Recheck Content Piece
+ */
+export const useRecheckContentPiece = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recheckContentPiece>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recheckContentPiece>>,
+        TError,
+        {pieceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRecheckContentPieceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The approver sends it back to its author, with what to change.
  * @summary Send Back Content Piece
  */
