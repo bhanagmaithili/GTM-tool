@@ -77,7 +77,7 @@ async def get_lead_inbox(
     """The lead inbox, newest first (or most important first), with the account and prospect each lead matches, and whether you can work it."""
     page = await service.inbox(session, status, q, limit, offset, company=company, designation=designation, date_from=date_from, date_to=date_to, side=side, importance=importance, sort=sort)
     page.can_approve = not actor.impersonated_by and await routing.is_approver(session, actor)
-    await lead_review.attach(session, page.items)
+    await lead_review.attach(session, page.items, approver=bool(page.can_approve))
     return page
 
 

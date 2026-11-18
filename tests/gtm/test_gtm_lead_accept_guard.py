@@ -191,3 +191,65 @@ async def test_the_chat_post_says_existing_account_with_its_status_and_tags_the_
     assert await follow_up.chat_post(db_session, lead, person, cfg, NOW) == "posted"
     assert "assigned to <users/111>." in posted[-1] and "Existing account (cold), AE <users/222>." in posted[-1]
     assert await follow_up.chat_post(db_session, new, person, cfg, NOW) == "posted" and "Existing account" not in posted[-1]
+
+
+async def test_the_batched_state_agrees_with_the_single_one_and_does_not_scale_with_the_page(api, db_session):
+    from sqlalchemy import event
+
+    owner = await make_user(db_session, role="ae", name="Olive Owner")
+    leads = []
+    for i in range(50):
+        acct = await make_account(db_session, name=f"Co {i}", domain=f"co{i}.example", assigned_to_id=owner if i % 2 else None, account_status="dnd" if i % 5 == 0 else "cold")
+        if i % 3 == 0:
+            await make_deal(db_session, acct, stage="demo_done", assigned_to_id=owner)
+        if i % 4 == 0:
+            await make_prospect(db_session, acct, first_name="P", last_name=str(i), email=f"p{i}@co{i}.example")
+        leads.append(await _fit_lead(db_session, f"p{i}@co{i}.example", f"co{i}.example"))
+    leads.append(await _fit_lead(db_session, "nobody@nowhere.example", "nowhere.example"))
+    batched = await account_state.states_for(db_session, leads)
+    for lead in leads:
+        assert batched[lead.id] == await account_state.of_lead(db_session, lead)  # one code path: the same answer, blocker included
+        assert batched[lead.id].blocker() == (await account_state.of_lead(db_session, lead)).blocker()
+
+    counts = []
+    for size in (5, 50):
+        seen: list[str] = []
+        engine = db_session.sync_session.get_bind()
+        def listener(conn, cursor, statement, *a, seen=seen):
+            seen.append(statement)
+
+        event.listen(engine, "before_cursor_execute", listener)
+        try:
+            await account_state.states_for(db_session, leads[:size])
+        finally:
+            event.remove(engine, "before_cursor_execute", listener)
+        counts.append(len(seen))
+    assert counts[1] <= counts[0] + 2 and counts[1] <= 12  # a handful of set-based queries, however long the page
+
+
+async def test_only_a_lead_approver_gets_the_account_state_on_the_inbox_rows(api, db_session):
+    admin_id, token, _ = await _team(api, db_session)
+    owner = await make_user(db_session, role="ae", name="Olive Owner")
+    acct = await make_account(db_session, name="Shown Co", domain="shown.example", assigned_to_id=owner, account_status="in_outreach")
+    await make_deal(db_session, acct, stage="negotiation", assigned_to_id=owner, value=50000)
+    await _fit_lead(db_session, "wes@shown.example", "shown.example")
+    plain = token_for(await make_user(db_session, role="ae"), "ae")
+    as_admin = (await api.get("/api/v2/intake/leads", headers=bearer(token))).json()["items"][0]
+    as_plain = (await api.get("/api/v2/intake/leads", headers=bearer(plain))).json()
+    assert as_admin["state"]["deals"][0]["value"] == 50000
+    assert as_plain["can_approve"] is False and as_plain["items"][0].get("state") is None
+    assert "50000" not in str(as_plain) and "Olive Owner" in str(as_plain)  # today's plain chip still names the account's owner; no deal, value, hold or campaign
+
+
+async def test_the_could_not_be_checked_line_is_written_once_per_lead_not_on_every_pass(api, db_session, monkeypatch):
+    admin_id, _, _ = await _team(api, db_session)
+    lead = await _fit_lead(db_session, "x@broken.example", "broken.example")
+
+    async def broken(session, one):
+        raise RuntimeError("lookup down")
+
+    monkeypatch.setattr(account_state, "of_lead", broken)
+    for _ in range(3):
+        out, _, events = await _settle(db_session, lead)
+        assert out == "held"
+    assert len([e for e in events if e.detail.get("held") == "unchecked"]) == 1

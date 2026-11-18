@@ -27,18 +27,20 @@ def view(state: account_state.State) -> MatchState:
     )  # fmt: skip
 
 
-async def attach(session: AsyncSession, items: list) -> None:
-    """Add the state to each waiting lead that matches an account or person. A lookup that fails leaves the row as it was."""
-    waiting = [i for i in items if i.status == "pending" and (i.account or i.prospect)]
+async def attach(session: AsyncSession, items: list, *, approver: bool) -> None:
+    """Add the state to each waiting lead that matches an account or person, in one batch, and only for a lead approver: everyone else keeps the plain chips (no deal value, hold, owner detail or campaign)."""
+    waiting = [i for i in items if approver and i.status == "pending" and (i.account or i.prospect)]
     if not waiting:
         return
-    rows = {r.id: r for r in (await session.scalars(select(Lead).where(Lead.id.in_([i.id for i in waiting])))).all()}
+    rows = list((await session.scalars(select(Lead).where(Lead.id.in_([i.id for i in waiting])))).all())
+    try:
+        async with session.begin_nested():
+            states = await account_state.states_for(session, rows)
+    except Exception:  # noqa: BLE001  a failed lookup leaves the rows as they were
+        return
     for item in waiting:
-        try:
-            async with session.begin_nested():
-                item.state = view(await account_state.of_lead(session, rows[item.id]))
-        except Exception:  # noqa: BLE001
-            continue
+        if item.id in states:
+            item.state = view(states[item.id])
 
 
 async def snapshot(session: AsyncSession, lead_id: uuid.UUID) -> ReviewSnapshot:
