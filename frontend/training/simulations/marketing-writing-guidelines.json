@@ -27,13 +27,13 @@
   "steps": [
     {
       "id": "s1",
-      "text": "Admins: open Marketing, Sequences, settings. Find the House style box and the switch beside it. The switch is off until you turn it on.",
+      "text": "Admins: open Marketing, Sequences. The House style card is at the top of the page, with the switch that sends it to the agents under it. The switch is off until you turn it on.",
       "action": "next",
       "route": "/marketing/sequences"
     },
     {
       "id": "s2",
-      "text": "Channel owners and marketing heads: open Plan, Backlog, pick one of your channels and open Channel settings. The Writing guidelines box shows who edited it last and when. Other people see it read-only.",
+      "text": "Channel owners and marketing heads: open Marketing, Backlog, pick one of your channels and press Channel settings in its header. The Writing guidelines box shows who edited it last and when. Other people see it read-only.",
       "action": "next",
       "route": "/marketing/backlog"
     },

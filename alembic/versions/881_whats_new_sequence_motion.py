@@ -22,11 +22,27 @@ depends_on = None
 VERSION = "v5.99-seqmotion"
 _BASE = "When a content sequence has a Draft step that an agent writes, it now needs two things before it can be approved: which sales motion it serves (M1 Enterprise, M2 Mid-market & SMB, M3 SI partners, M4 Support automation or M5 Partners) and who the content is for. Without them the agent would wait with a 'Set a motion' note instead of drafting, so the approval screen asks for both."
 _NOTES = {
-    "marketing": _BASE + " If you own a sequence, you can write them in its Audience and Motion boxes ahead of time; the approver can still fill them in when they approve. A sequence a person drafts doesn't need either. If you own a channel, its Writing guidelines box in Channel settings is yours to fill in.",
-    "marketing_head": _BASE + " On a sequence waiting for you, pick the motion and type the persona above Approve. Approve stays greyed out until both are filled, and your answer is saved with the approval. As head of marketing you can also edit the Writing guidelines box in Channel settings (sent with each draft once an admin switches it on).",
-    "admin": _BASE + " You can approve with them filled in on the approval screen. Nothing to switch on: it only stops an approval that would leave the agent unable to start. Sequences that are already approved are untouched. Also new for you: House style (Sequences settings) and per-channel Writing guidelines (Channel settings) are now sent with each draft so the agent writes in your voice; facts, permissions and claims stay hard limits. Off until an admin switches it on. You see the House style box and its switch in Sequences settings.",
+    "marketing": _BASE + " If you own a sequence, you can write them in its Audience and Motion boxes ahead of time; the approver can still fill them in when they approve. A sequence a person drafts doesn't need either. If you own a channel, its Writing guidelines box is yours to fill in: Marketing, Backlog, pick your channel, then the Channel settings button in its header.",
+    "marketing_head": _BASE + " On a sequence waiting for you, pick the motion and type the persona above Approve. Approve stays greyed out until both are filled, and your answer is saved with the approval. As head of marketing you can also edit the Writing guidelines box: Marketing, Backlog, pick a channel, then the Channel settings button in its header (the guidelines are sent with each draft once an admin switches it on).",
+    "admin": _BASE + " You can approve with them filled in on the approval screen. Nothing to switch on: it only stops an approval that would leave the agent unable to start. Sequences that are already approved are untouched. Also new for you: House style (on Marketing, Sequences) and per-channel Writing guidelines (Channel settings, from a channel's header on Marketing, Backlog) are now sent with each draft so the agent writes in your voice; facts, permissions and claims stay hard limits. Off until an admin switches it on. You see the House style card at the top of Marketing, Sequences, with the switch that sends it under it.",
 }
 _SIMULATIONS = {"marketing-sequence-approval": ["marketing", "marketing_head", "admin"], "marketing-writing-guidelines": ["admin", "marketing_head", "marketing"]}
+
+
+# The 880 row named the wrong place for the Readable drafts switch ("Settings, Sequences"); it is on the Marketing Sequences page, in the admin settings area at the top. Only that row's text is changed; nothing happens if the row is absent or already says it.
+_FIXES = (
+    ("switches on Readable drafts in Settings, Sequences.", "switches on Readable drafts on Marketing, Sequences (the admin settings area at the top of the page)."),
+    ("Readable drafts is yours to switch on: Settings, Sequences, Readable drafts (off by default; turning it on asks you first).", "Readable drafts is yours to switch on: Marketing, Sequences, in the admin settings area at the top of the page (off by default; turning it on asks you first)."),
+)
+
+
+def _fix_880_text() -> None:
+    bind = op.get_bind()
+    for old, new in _FIXES:
+        bind.execute(
+            sa.text("UPDATE release SET notes_by_persona = CAST(replace(CAST(notes_by_persona AS text), :old, :new) AS jsonb) WHERE version = 'v5.99-readdraft' AND CAST(notes_by_persona AS text) LIKE '%' || :old || '%'"),
+            {"old": old, "new": new},
+        )
 
 
 def upgrade() -> None:
@@ -44,6 +60,7 @@ def upgrade() -> None:
             "personas": json.dumps(_SIMULATIONS),
         },
     )
+    _fix_880_text()
 
 
 def downgrade() -> None:
