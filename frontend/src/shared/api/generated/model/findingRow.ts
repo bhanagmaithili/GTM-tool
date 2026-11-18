@@ -4,20 +4,28 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { FindingRowApprovedAlternative } from './findingRowApprovedAlternative';
 import type { FindingRowAssetRef } from './findingRowAssetRef';
 import type { FindingRowChannel } from './findingRowChannel';
+import type { FindingRowCustomer } from './findingRowCustomer';
 import type { FindingRowDetail } from './findingRowDetail';
+import type { FindingRowExcerpt } from './findingRowExcerpt';
+import type { FindingRowIssue } from './findingRowIssue';
 import type { FindingRowScreenshotUrl } from './findingRowScreenshotUrl';
 import type { FindingRowStatus } from './findingRowStatus';
 import type { FindingRowTaskId } from './findingRowTaskId';
 
 export interface FindingRow {
+  approved_alternative?: FindingRowApprovedAlternative;
   asset_ref?: FindingRowAssetRef;
   channel: FindingRowChannel;
+  customer?: FindingRowCustomer;
   detail: FindingRowDetail;
+  excerpt?: FindingRowExcerpt;
   first_seen_at: string;
   flagged: boolean;
   id: string;
+  issue?: FindingRowIssue;
   last_seen_at: string;
   screenshot_url?: FindingRowScreenshotUrl;
   severity: string;

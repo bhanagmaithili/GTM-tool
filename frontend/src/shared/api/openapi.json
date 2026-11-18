@@ -40766,6 +40766,17 @@
       },
       "FindingRow": {
         "properties": {
+          "approved_alternative": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Alternative"
+          },
           "asset_ref": {
             "anyOf": [
               {
@@ -40788,6 +40799,17 @@
             ],
             "title": "Channel"
           },
+          "customer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer"
+          },
           "detail": {
             "anyOf": [
               {
@@ -40798,6 +40820,17 @@
               }
             ],
             "title": "Detail"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
           },
           "first_seen_at": {
             "format": "date-time",
@@ -40812,6 +40845,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue"
           },
           "last_seen_at": {
             "format": "date-time",
