@@ -7,7 +7,7 @@ import { Button, Dialog, toast } from "@/shared/ui";
 const WHERE: Record<string, string> = { in_review: "in review", approved: "approved", posted: "posted" };
 
 /** Why Redraft this period isn't offered now, in plain words; null when it is. Only a drafted period's piece that is still a draft with its author can be redrafted. */
-export const redraftHint = (run: ContentRunItem): string | null => {
+const redraftHint = (run: ContentRunItem): string | null => {
   if (run.piece_status && run.piece_status !== "draft") {
     return `This piece is already ${WHERE[run.piece_status] ?? run.piece_status}, so it is with someone else. A second draft must not overwrite it: ask for changes first, then redraft.`;
   }

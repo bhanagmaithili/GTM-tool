@@ -1,0 +1,52 @@
+{
+  "id": "marketing-recheck",
+  "title": "Re-check the Checker",
+  "personas": [
+    "marketing",
+    "marketing_head",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "The Checker re-runs once automatically when you press Send for review on an edited draft, and you can press Re-check in the Checker panel at any time. Each Checker run is paid, so Re-check asks first; Send for review is never blocked.",
+  "learned": [
+    "That the panel says 'Edited since the last check' after you save an edit",
+    "That Re-check asks first because it is a paid run",
+    "That Send for review re-checks once automatically and never waits for it"
+  ],
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-recheck",
+  "version": "v5.99-recheck",
+  "duration_min": 3,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Marketing, Review & send and a piece the agent drafted. The Checker panel shows its verdict.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    },
+    {
+      "id": "s2",
+      "text": "Edit the draft text and save. The panel now says 'Edited since the last check'.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    },
+    {
+      "id": "s3",
+      "text": "Press Re-check. It asks 'This runs the Checker again in Studio. It is a paid run. Run it?'. Say yes: the panel shows 'Checking now', and the new verdict appears when it lands, with 'Re-checked after an edit' in History.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    },
+    {
+      "id": "s4",
+      "text": "Press Send for review on an edited draft. The Checker runs once automatically (History says 'Re-checked before review') and the send goes ahead without waiting for it. If the Checker is switched off or not ready, the panel says so in plain words and sending is never blocked.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    }
+  ]
+}

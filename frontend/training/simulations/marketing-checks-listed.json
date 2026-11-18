@@ -1,0 +1,33 @@
+{
+  "id": "marketing-checks-listed",
+  "title": "Every check listed",
+  "personas": [
+    "marketing",
+    "marketing_head",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "The Checker panel lists every check, passes included, with the check's id, plain name and what it verifies. Passes are folded behind 'N checks passed'.",
+  "learned": [
+    "That each check has an id, a plain name and what it verifies",
+    "That passes are folded behind 'N checks passed' until you open them"
+  ],
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-chklist",
+  "version": "v5.99-chklist",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Marketing, Review & send and a piece with a Checker verdict. In the Checker panel open 'N checks passed': each row shows the check, for example 'C1 \u00b7 Facts: Every claim traces to a source', up to C11 Guidelines.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    }
+  ]
+}

@@ -65,6 +65,7 @@ async def test_an_approved_piece_is_never_redrafted(api, db_session):
 
 async def test_one_press_makes_one_paid_run_and_the_new_draft_replaces_the_old_in_the_same_piece(api, db_session):
     run, piece, mine, _, _, sid = await _drafted(api, db_session)
+    piece_id = piece.id  # read before the requests commit and expire the row
     piece.status = "draft"  # an author-first channel keeps the draft with its author
     await db_session.flush()
 
@@ -73,7 +74,7 @@ async def test_one_press_makes_one_paid_run_and_the_new_draft_replaces_the_old_i
     again = await api.post(f"{BASE}/runs/{run['id']}/redraft", headers=mine)
     assert again.status_code == 409 and "right now" in again.text
     runs = await _studio_runs(db_session)
-    assert len(runs) == 2 and runs[1].request["redraft"] is True and runs[1].request["piece_id"] == str(piece.id)  # a second press queued nothing
+    assert len(runs) == 2 and runs[1].request["redraft"] is True and runs[1].request["piece_id"] == str(piece_id)  # a second press queued nothing
 
     await agent.finish(db_session, runs[1], status="succeeded", output=_out("The second draft.", "Encore, again"), error=None, now=NOW.replace(hour=10))
     await agent.finish(db_session, runs[1], status="succeeded", output=_out("A third."), error=None, now=NOW.replace(hour=11))  # once only
@@ -81,7 +82,7 @@ async def test_one_press_makes_one_paid_run_and_the_new_draft_replaces_the_old_i
     assert after["piece_id"] == run["piece_id"] and after["agent_state"] == "drafted" and "replaced the old one" in after["agent_message"]
     await db_session.refresh(piece)
     assert (piece.status, piece.title, piece.body) == ("draft", "Encore, again", "The second draft.")  # the same piece, still with its author
-    history = await _history(db_session, piece.id)
+    history = await _history(db_session, piece_id)
     assert any(h.startswith(redraft.PREVIOUS) and "The first draft." in h for h in history)  # the old draft is kept
     assert not any("A third." in h for h in history)
 
