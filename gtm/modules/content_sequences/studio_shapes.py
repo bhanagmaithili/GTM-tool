@@ -57,23 +57,26 @@ def client_permissions(found: Iterable[Permission], label: Callable[[Any], str],
     clients that are both called "a customer" stay two entries and never share flags."""
     clients: dict[Any, dict[str, Any]] = {}
 
-    def entry_for(key: Any, name: str, anonymised: bool, with_fact: bool) -> dict[str, Any]:
-        entry = clients.setdefault(key, {"client": name, **{k: False for k in FLAG_KINDS}, "notes": [], "hidden": anonymised, "fact": False})
+    def entry_for(key: Any, name: str, anonymised: bool, with_fact: bool, account: Any = None) -> dict[str, Any]:
+        entry = clients.setdefault(key, {"client": name, **{k: False for k in FLAG_KINDS}, "notes": [], "hidden": anonymised, "fact": False, "account": account})
         entry["fact"] = entry["fact"] or with_fact
         return entry
 
     for f in facts:
         account = owner(f) if owner is not None else None
         if account is not None:
-            entry_for(account, label(account), hidden(account), True)
+            entry_for(account, label(account), hidden(account), True, account)
+            if hidden(account) and f.customer.strip() and f.customer != label(account):  # the account's facts carry different stand-ins: the account is called by the generic word, but this fact's own words still need an entry of their own
+                entry_for((account, f.customer.strip().lower()), f.customer, True, True, account)
         else:  # a typed customer name: the fact's own customer is already the stand-in when it is anonymised
             entry_for(("typed", f.customer.strip().lower(), f.named), f.customer, not f.named, True)
     for p in in_force(found):
-        entry = entry_for(p.account_id, label(p.account_id), hidden(p.account_id), False)
-        for flag, kinds in FLAG_KINDS.items():
-            entry[flag] = entry[flag] or p.kind in kinds
-        if p.scope:
-            entry["notes"].append(p.scope.strip())
+        entry_for(p.account_id, label(p.account_id), hidden(p.account_id), False, p.account_id)
+        for entry in (e for e in clients.values() if e["account"] == p.account_id):  # the account's own entry and any stand-in entry of it
+            for flag, kinds in FLAG_KINDS.items():
+                entry[flag] = entry[flag] or p.kind in kinds
+            if p.scope:
+                entry["notes"].append(p.scope.strip())
     out = []
     for entry in clients.values():
         entry["name_ok"] = entry["name_ok"] and not entry["hidden"]
