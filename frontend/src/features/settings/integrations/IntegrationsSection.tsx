@@ -1,6 +1,7 @@
 import { meCan } from "@/shared/session/can";
 import type { SectionProps } from "../sectionProps";
 import { AgentStudioCard } from "./AgentStudioCard";
+import { FramerSlotsCard } from "./FramerSlotsCard";
 import { InboundKeysCard } from "./InboundKeysCard";
 import { ReportSenderCard } from "./MailboxCards";
 import { TldvCard, ZippyCalendarCard } from "./SyncCards";
@@ -22,6 +23,7 @@ export function IntegrationsSection({ me, canEdit }: SectionProps) {
       <TldvCard canEdit={canEdit} />
       <ZippyCalendarCard canEdit={canEdit} />
       {meCan(me, "marketing_admin") ? <ToolConnectionsCard /> : null}
+      {me.is_admin && !me.view_only ? <FramerSlotsCard /> : null}
     </div>
   );
 }
