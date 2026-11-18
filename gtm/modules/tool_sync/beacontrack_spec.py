@@ -45,11 +45,12 @@ async def _test(client: BeaconTrack) -> str:
 
 
 def _flag(value: Any) -> int:
+    """A yes/no that may be a bool, a number, a null, or text (a cited URL counts as yes; false/no/0/null/empty as no)."""
     if isinstance(value, bool):
         return int(value)
     if isinstance(value, (int, float)):
         return 1 if value > 0 else 0
-    return 1 if str(value or "").strip().lower() in ("true", "t", "yes", "y", "1") else 0
+    return 0 if str(value or "").strip().lower() in ("", "false", "f", "no", "n", "0", "null", "none", "nan") else 1
 
 
 def engines_block(rows: list[dict[str, Any]], columns: list[str], sunday: date) -> list[dict[str, Any]]:

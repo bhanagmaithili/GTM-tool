@@ -23,9 +23,9 @@ MAX_PAGES = 50  # 50,000 answers in a week is far past anything real; this only 
 TABLE = re.compile(r"^[a-z0-9_]{1,63}$")
 DATE_COLUMNS = ("created_at", "checked_at", "run_at", "answered_at", "date", "timestamp")
 ENGINE_COLUMNS = ("engine", "model", "provider", "platform")
-MENTION_COLUMNS = ("mentioned", "brand_mentioned", "is_mentioned", "mentions", "beacon_mentioned")
-CITE_COLUMNS = ("cited", "brand_cited", "is_cited", "citations", "beacon_cited")
-PROMPT_COLUMNS = ("prompt_id", "prompt", "question_id", "question")
+MENTION_COLUMNS = ("mentioned", "brand_mentioned", "is_mentioned", "mentions", "beacon_mentioned", "cited", "cited_url")  # a table that only records citations: a citation is the mention
+CITE_COLUMNS = ("cited", "brand_cited", "is_cited", "citations", "beacon_cited", "cited_url")
+PROMPT_COLUMNS = ("prompt_id", "prompt", "question_id", "question", "query")
 
 
 def check_url(value: str) -> str:
