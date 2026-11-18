@@ -15,8 +15,7 @@ import {
   useSubmitContentPiece,
 } from "@/shared/api/generated/content/content";
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
-import { formatDateTime } from "@/shared/lib/format";
-import { utc } from "./utcTime";
+import { stamp } from "./utcTime";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { DraftTabs } from "./draft/DraftTabs";
@@ -186,7 +185,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
             .map((event) => (
               <li key={event.id} className="text-sm">
                 <span className="font-medium">{event.by?.name ?? "Someone"}</span> {EVENT_TEXT[event.kind] ?? event.kind}
-                <span className="text-fg-muted"> · {formatDateTime(utc(event.created_at))}</span>
+                <span className="text-fg-muted"> · {stamp(event.created_at)}</span>
                 {event.body ? <p className="mt-0.5 whitespace-pre-wrap text-fg-muted">{event.body}</p> : null}
               </li>
             ))}
