@@ -78,7 +78,7 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("manage_event_accounts", "Run event account lists", "Import an account list onto an event, set who owns each company, start a sequence for a whole group and run the booth schedule. Reps keep viewing, nominating a pass and starting sequences for their own accounts.", "Events",
                ("marketing", "marketing_head")),
     Permission("approve_event_accounts", "Approve an event's accounts", "Decide which imported accounts join an event's list: approve and add, or ignore with a reason.", "Events", ()),
-    Permission("make_event_accounts", "Send an event's new companies to review", "On an event's Accounts tab, send the companies no account matches to the sourcing review queue, tagged with the event. A reviewer gives the final approval; nothing becomes an account or gets an owner until then.", "Events", ("ae", "sdr", "sales_head")),
+    Permission("make_event_accounts", "Send an event's new companies to review", "On an event's Accounts tab, send the companies no account matches to the sourcing review queue, tagged with the event. A reviewer gives the final approval; nothing becomes an account or gets an owner until then.", "Events", ()),
     Permission("view_event_finance", "See event finance approvals", "Read every event's approval requests and its summary on the Approvals page. Deciding stays with the people named in the approval order.",
                "Events", (FINANCE_ROLE,)),
     Permission("view_audit_log", "Read the audit log", "See who viewed as whom, changed permissions, exported, wiped or deleted in bulk.", "Admin"),

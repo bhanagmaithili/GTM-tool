@@ -16,7 +16,7 @@
       "id": "s1",
       "route": "/events",
       "target": "event-new-companies",
-      "text": "On the Accounts tab, New companies lists approved companies no account matches. Press Send to review: they go to Annie's sourcing review queue tagged with this event. The count you were shown must still be right. No account, owner or rotation turn is made yet, and nothing is sent.",
+      "text": "On the Accounts tab, New companies lists approved companies no account matches. Admins (or someone an admin has granted it to) press Send to review; you do not see the button unless it was granted to you. Pressing it sends them to Annie's sourcing review queue tagged with this event. The count you were shown must still be right. No account, owner or rotation turn is made yet, and nothing is sent.",
       "action": "next"
     }
   ],

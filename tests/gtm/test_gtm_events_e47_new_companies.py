@@ -54,10 +54,10 @@ async def test_sending_needs_the_count_the_person_saw_and_queues_each_once_with_
     assert again.status_code == 200 and again.json()["created"] == 0  # a second press sends nothing more (the domain is queued)
 
 
-async def test_sales_people_may_send_but_a_marketing_person_may_not(api, db_session):
+async def test_only_admin_level_roles_may_send_an_ae_sdr_or_marketing_person_may_not(api, db_session):
     admin, event_id = await seeded(db_session, workspace="sales")
     url = f"/api/v2/events/{event_id}/accounts/new-companies"
-    for role, allowed in (("ae", True), ("sdr", True), ("sales_head", True), ("marketing", False)):
+    for role, allowed in (("ae", False), ("sdr", False), ("marketing", False), ("sales_head", True)):  # the sales head is admin-level
         user = await make_user(db_session, role=role)
         got = await api.get(url, headers=bearer(token_for(user, role)))
         assert (got.status_code == 200) is allowed, (role, got.status_code)
@@ -86,11 +86,10 @@ async def test_approving_an_event_row_makes_the_account_links_the_event_list_and
     assert await db_session.scalar(text("SELECT count(*) FROM companies WHERE domain = 'newco.com'")) == 1
 
 
-def test_the_capability_is_for_ae_sdr_and_sales_head_while_approving_imports_stays_admin_only():
+def test_the_capability_has_no_default_roles_so_only_admins_or_a_granted_person_press_it():
     from gtm.platform.identity import CAPABILITIES, resolve_role
 
     assert "make_event_accounts" in CAPABILITIES
-    for role in ("ae", "sdr", "sales_head"):
-        assert "make_event_accounts" in resolve_role(role, None)
-    assert "make_event_accounts" not in resolve_role("marketing", None)
+    for role in ("ae", "sdr", "marketing"):  # the sales head is admin-level, so every capability comes with the role
+        assert "make_event_accounts" not in resolve_role(role, None)
     assert "approve_event_accounts" not in resolve_role("ae", None)

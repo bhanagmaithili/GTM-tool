@@ -22,8 +22,8 @@ depends_on = None
 VERSION = "v5.100-evcoannie"
 _BASE = "On an event's Accounts tab, Send to review (was Make accounts) puts the companies no account matches in the sourcing review queue, tagged Event: <name>. It no longer makes accounts or moves the lead rotation: the reviewer gives the final approval, then the account is made and the normal Account Backlog flow starts. Nothing is sent."
 _NOTES = {
-    "ae": _BASE + " You can press it now.",
-    "sdr": _BASE + " You can press it now.",
+    "ae": _BASE + " Admins press it; you only see the button if an admin has granted it to you.",
+    "sdr": _BASE + " Admins press it; you only see the button if an admin has granted it to you.",
     "admin": _BASE + " Admins press it too, with the same rule. Approving the row is the review in Account Sourcing.",
     "annie": _BASE + " These rows wait in your Account Sourcing queue with an Event tag. Approve makes the account and moves it to the Account Backlog, where you assign the AE and SDR.",
     "partner": _BASE + " For a Partnerships event the rows go to the Partner sourcing queue as pending review, for the partner reviewer.",
