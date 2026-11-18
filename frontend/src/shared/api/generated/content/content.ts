@@ -58,6 +58,8 @@ import type {
   MeasureCard,
   MeasureDays,
   MeasureDaysChange,
+  NewsletterDelivery,
+  NewsletterItem,
   PublishDetailsIn,
   PublishRefreshed,
   PublishSlotChange,
@@ -750,6 +752,180 @@ export function useListContentPublishSlots<TData = Awaited<ReturnType<typeof lis
 
 
 /**
+ * Every newsletter (a content sequence of kind newsletter) with its own delivery settings, if it has any.
+ * @summary List Content Newsletters
+ */
+export const getListContentNewslettersUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/publish-slots/newsletters`
+}
+
+export const listContentNewsletters = async ( options?: RequestInit): Promise<NewsletterItem[]> => {
+  
+  return apiFetch<NewsletterItem[]>(getListContentNewslettersUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListContentNewslettersQueryKey = () => {
+    return [
+    `/api/v2/content-pieces/publish-slots/newsletters`
+    ] as const;
+    }
+
+    
+export const getListContentNewslettersQueryOptions = <TData = Awaited<ReturnType<typeof listContentNewsletters>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentNewsletters>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListContentNewslettersQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContentNewsletters>>> = ({ signal }) => listContentNewsletters({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listContentNewsletters>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListContentNewslettersQueryResult = NonNullable<Awaited<ReturnType<typeof listContentNewsletters>>>
+export type ListContentNewslettersQueryError = unknown
+
+
+export function useListContentNewsletters<TData = Awaited<ReturnType<typeof listContentNewsletters>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentNewsletters>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContentNewsletters>>,
+          TError,
+          Awaited<ReturnType<typeof listContentNewsletters>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContentNewsletters<TData = Awaited<ReturnType<typeof listContentNewsletters>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentNewsletters>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContentNewsletters>>,
+          TError,
+          Awaited<ReturnType<typeof listContentNewsletters>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContentNewsletters<TData = Awaited<ReturnType<typeof listContentNewsletters>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentNewsletters>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Content Newsletters
+ */
+
+export function useListContentNewsletters<TData = Awaited<ReturnType<typeof listContentNewsletters>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentNewsletters>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListContentNewslettersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins only: set a newsletter's own Brevo list and sender. An empty value clears it, so the Brevo slot's value is used.
+ * @summary Change Content Newsletter
+ */
+export const getChangeContentNewsletterUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/publish-slots/newsletters/${sequenceId}`
+}
+
+export const changeContentNewsletter = async (sequenceId: string,
+    newsletterDelivery: NewsletterDelivery, options?: RequestInit): Promise<NewsletterItem> => {
+  
+  return apiFetch<NewsletterItem>(getChangeContentNewsletterUrl(sequenceId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      newsletterDelivery,)
+  }
+);}
+
+
+
+
+export const getChangeContentNewsletterMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentNewsletter>>, TError,{sequenceId: string;data: NewsletterDelivery}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeContentNewsletter>>, TError,{sequenceId: string;data: NewsletterDelivery}, TContext> => {
+
+const mutationKey = ['changeContentNewsletter'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeContentNewsletter>>, {sequenceId: string;data: NewsletterDelivery}> = (props) => {
+          const {sequenceId,data} = props ?? {};
+
+          return  changeContentNewsletter(sequenceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeContentNewsletterMutationResult = NonNullable<Awaited<ReturnType<typeof changeContentNewsletter>>>
+    export type ChangeContentNewsletterMutationBody = NewsletterDelivery
+    export type ChangeContentNewsletterMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Content Newsletter
+ */
+export const useChangeContentNewsletter = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentNewsletter>>, TError,{sequenceId: string;data: NewsletterDelivery}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeContentNewsletter>>,
+        TError,
+        {sequenceId: string;data: NewsletterDelivery},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeContentNewsletterMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Admins only: switch a slot on or off and keep its non-secret settings. Keys are never saved here; they belong to the tool's connection in Settings, Integrations.
  * @summary Change Content Publish Slot
  */

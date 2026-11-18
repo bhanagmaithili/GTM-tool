@@ -1,0 +1,30 @@
+{
+  "id": "marketing-newsletters",
+  "title": "More than one newsletter",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "B18"
+  ],
+  "release": "v5.99-newsltrs",
+  "version": "v5.99-newsltrs",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/publish-slots"
+  ],
+  "summary": "Which Brevo list and sender a newsletter uses",
+  "learned": [
+    "Which Brevo list and sender a newsletter uses"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/publish-slots",
+      "text": "Each newsletter can have its own Brevo list and sender, shown under the Brevo slot in Publish slots (admins edit it). A newsletter with nothing set uses the slot's list and sender. A draft goes to Brevo only after final approval, and a person sends it from Brevo.",
+      "action": "next"
+    }
+  ]
+}
