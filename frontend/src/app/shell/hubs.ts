@@ -61,6 +61,7 @@ export const MARKETING_HUBS: Hub[] = [
       { label: "Campaigns", to: "/marketing/campaigns", page: "campaigns/CampaignsPage" },
       { label: "Competitor claims", to: "/marketing/competitor-claims", page: "claims/ClaimsPage" },
       { label: "Directories", to: "/marketing/directories", page: "directories/DirectoriesPage" },
+      { label: "PE operating partners", to: "/marketing/pe-partners", page: "pepartners/PePartnersPage" },
       { label: "Press targets", to: "/marketing/press-targets", page: "press/PressTargetsPage" },
       { label: "Share kit", to: "/marketing/share-kit", page: "sharekit/ShareKitPage" },
     ],

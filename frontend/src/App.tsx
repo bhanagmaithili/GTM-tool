@@ -79,6 +79,7 @@ const AdvocacyAsksPage = lazy(() => import("@/features/marketing/advocacy/AsksPa
 const CommunityPage = lazy(() => import("@/features/marketing/community/CommunityPage"));
 const AccountPagesPage = lazy(() => import("@/features/marketing/accountpages/AccountPagesPage"));
 const DirectoriesPage = lazy(() => import("@/features/marketing/directories/DirectoriesPage"));
+const PePartnersPage = lazy(() => import("@/features/marketing/pepartners/PePartnersPage"));
 const PressTargetsPage = lazy(() => import("@/features/marketing/press/PressTargetsPage"));
 const ShareKitPage = lazy(() => import("@/features/marketing/sharekit/ShareKitPage"));
 const ExpansionPage = lazy(() => import("@/features/marketing/expansion/ExpansionPage"));
@@ -235,6 +236,7 @@ export default function App() {
                     <Route path="marketing/community" element={<WorkspacePage workspace="marketing"><CommunityPage /></WorkspacePage>} />
                     <Route path="marketing/account-pages" element={<WorkspacePage workspace="marketing"><AccountPagesPage /></WorkspacePage>} />
                     <Route path="marketing/directories" element={<WorkspacePage workspace="marketing"><DirectoriesPage /></WorkspacePage>} />
+                    <Route path="marketing/pe-partners" element={<WorkspacePage workspace="marketing"><PePartnersPage /></WorkspacePage>} />
                     <Route path="marketing/press-targets" element={<WorkspacePage workspace="marketing"><PressTargetsPage /></WorkspacePage>} />
                     <Route path="marketing/share-kit" element={<WorkspacePage workspace="marketing"><ShareKitPage /></WorkspacePage>} />
                     {/* The same kit for everyone else: read-only (the server decides who edits). */}
