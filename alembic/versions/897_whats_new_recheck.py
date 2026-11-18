@@ -1,7 +1,7 @@
 """What's new: the Checker re-runs after an edit, and every check is listed with its plain name (18 Nov).
 
-Revision ID: 895
-Revises: 882
+Revision ID: 897
+Revises: 896
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number and the down revision are placeholders until Build renumbers this onto its train (it chains from 882, the head on the tip this was cut from). Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "895"
-down_revision = "882"
+revision = "897"
+down_revision = "896"
 branch_labels = None
 depends_on = None
 
