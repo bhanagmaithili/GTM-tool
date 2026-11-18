@@ -27,6 +27,7 @@ class FakeBrevo:
     def __init__(self) -> None:
         self.drafts: list[dict] = []
         self.tests: list[tuple[int, list[str]]] = []
+        self.updates: list[tuple[int, dict]] = []
         self.campaigns: dict[int, dict] = {}
 
     async def create_draft(self, **given) -> int:
@@ -34,6 +35,9 @@ class FakeBrevo:
         number = 100 + len(self.drafts)
         self.campaigns[number] = {"id": number, "status": "draft", "subject": given["subject"]}
         return number
+
+    async def update_draft(self, campaign_id: int, **given) -> None:
+        self.updates.append((campaign_id, given))
 
     async def send_test(self, campaign_id: int, addresses: list[str]) -> None:
         self.tests.append((campaign_id, list(addresses)))
@@ -114,7 +118,7 @@ async def test_approval_makes_one_draft_for_the_list_and_the_piece_stays_approve
     assert "tag" not in draft and '<a href="https://beacon.li/news">https://beacon.li/news</a>' in draft["html"]  # the link as written, nothing added
     assert (row.state, row.external_id, row.details["campaign_id"], row.details["list_id"]) == ("staged", "101", 101, 7)
     view = await _view(api, pid, mine)
-    assert (view["state"], view["words"], [a["name"] for a in view["actions"]], view["by_tool_only"]) == ("staged", "Draft in Brevo", ["test"], True)
+    assert (view["state"], view["words"], [a["name"] for a in view["actions"]], view["by_tool_only"]) == ("staged", "Draft in Brevo", ["test", "update"], True)
     assert (await api.get(f"/api/v2/content-pieces/{pid}", headers=mine)).json()["status"] == "approved"
 
 
@@ -233,7 +237,7 @@ async def test_a_reply_mailbox_that_is_not_connected_is_a_note_and_nothing_fails
 
 async def test_the_client_only_drafts_tests_and_reads_and_never_shows_the_key():
     public = {name for name in dir(BrevoCampaigns) if not name.startswith("_")}
-    assert public == {"create_draft", "send_test", "campaign"}
+    assert public == {"create_draft", "update_draft", "template", "send_test", "campaign"}
     assert not any(word in name.lower() for name in dir(BrevoCampaigns) for word in ("sendnow", "send_now", "schedule", "status"))
     seen: list[httpx.Request] = []
 
@@ -456,3 +460,69 @@ async def test_a_body_that_is_only_a_subject_line_is_a_plain_no_text_failure(api
     await _on(api, db_session)
     await _approved(api, db_session, body="Subject: Just a subject")
     assert FAKE.drafts == []
+
+
+async def test_with_a_template_the_draft_is_made_from_it_with_body_subject_and_title_and_without_html(api, db_session):
+    await _on(api, db_session, template_id="12")
+    pid, mine = await _approved(api, db_session, subject="What changed", body="Subject: What changed\n\nHello **team**")
+    draft = FAKE.drafts[0]
+    assert (draft["template_id"], draft["list_id"]) == (12, 7)
+    assert set(draft["params"]) == {"BODY", "SUBJECT", "TITLE"} and draft["params"]["SUBJECT"] == "What changed" and draft["params"]["TITLE"] == "November news"
+    assert "<strong>team</strong>" in draft["params"]["BODY"] and "Subject:" not in draft["params"]["BODY"]
+    assert (await _row(db_session, pid)).details["template_id"] == 12
+
+
+async def test_a_template_that_is_not_a_number_is_a_plain_failure_and_none_means_plain_html(api, db_session):
+    await _on(api, db_session, template_id="abc")
+    await _approved(api, db_session)
+    assert FAKE.drafts == []
+    FAKE.__init__()
+    pid, _ = await _approved(api, db_session)  # still the bad template on the slot
+    assert FAKE.drafts == []
+
+
+async def test_update_the_draft_pushes_the_current_text_into_a_template_draft_and_only_while_it_is_a_draft(api, db_session):
+    await _on(api, db_session, template_id="12")
+    pid, mine = await _approved(api, db_session, subject="First")
+    piece = await db_session.get(flow.Piece, uuid.UUID(pid))
+    piece.body = "Edited text for the issue"
+    await db_session.flush()
+    assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)).status_code == 200
+    number, given = FAKE.updates[0]
+    assert number == 101 and given["subject"] == "First" and "Edited text" in given["params"]["BODY"] and "html" not in given
+    FAKE.campaigns[101]["status"] = "queued"  # a person scheduled it in Brevo
+    refused = await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)
+    assert refused.status_code == 200 and len(FAKE.updates) == 1
+    view = await _view(api, pid, mine)
+    assert view["state"] == "staged" and "no longer a draft in Brevo (queued)" in view["note"]  # a note, the draft stays where it is
+
+
+async def test_update_the_draft_without_a_template_sends_html_and_a_gone_draft_is_said(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approved(api, db_session)
+    assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)).status_code == 200
+    assert "html" in FAKE.updates[0][1] and "params" not in FAKE.updates[0][1]
+    FAKE.campaigns.pop(101)
+    await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)
+    assert (await _view(api, pid, mine))["state"] == "staged" and len(FAKE.updates) == 1
+
+
+async def test_the_client_makes_a_template_campaign_without_html_updates_only_what_it_is_given_and_reads_templates():
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.method == "POST":
+            return httpx.Response(201, json={"id": 90})
+        if request.method == "PUT":
+            return httpx.Response(204)
+        return httpx.Response(404, json={"message": "Template not found"}) if request.url.path.endswith("/999") else httpx.Response(200, json={"id": 12, "name": "Bulletin", "isActive": True})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
+        client = BrevoCampaigns(KEY, http)
+        assert await client.create_draft(name="N", subject="S", html="<p>ignored</p>", sender_name="B", sender_email="b@beacon.li", list_id=7, template_id=12, params={"BODY": "<p>x</p>"}) == 90
+        sent = json.loads(seen[0].content)
+        assert sent["templateId"] == 12 and sent["params"] == {"BODY": "<p>x</p>"} and "htmlContent" not in sent and "scheduledAt" not in sent
+        await client.update_draft(90, params={"BODY": "<p>y</p>"})
+        assert (seen[1].method, seen[1].url.path, json.loads(seen[1].content)) == ("PUT", "/v3/emailCampaigns/90", {"params": {"BODY": "<p>y</p>"}})
+        assert (await client.template(12))["name"] == "Bulletin" and await client.template(999) is None

@@ -87,6 +87,25 @@ def body_text(text: str) -> str:
     return _SUBJECT_LINE.sub("", (text or "").lstrip("\r\n"), count=1).lstrip("\r\n")
 
 
+def _template_id(settings: dict[str, Any]) -> int | None:
+    """The Brevo template an admin saved on the slot (a number), or None: then the newsletter goes as plain HTML, as before."""
+    raw = _text(settings, "template_id")
+    if not raw:
+        return None
+    try:
+        found = int(raw)
+    except ValueError:
+        raise ToolSaysNo("The Brevo template on the slot must be the template's number. An admin needs to set it.") from None
+    if found < 1:
+        raise ToolSaysNo("The Brevo template on the slot must be the template's number. An admin needs to set it.")
+    return found
+
+
+def _params(piece: Piece, row: Row) -> dict[str, str]:
+    """What fills the template's {{ params.BODY }}, {{ params.SUBJECT }} and {{ params.TITLE }}."""
+    return {"BODY": linked_html(body_text(piece.body)), "SUBJECT": _subject(piece, row), "TITLE": piece.title.strip()}
+
+
 def _subject(piece: Piece, row: Row) -> str:
     return str((row.details or {}).get("subject") or "").strip() or piece.title.strip()
 
@@ -112,11 +131,12 @@ async def _start(call: Call, piece: Piece, row: Row) -> Outcome:
         raise ToolSaysNo("The newsletter has no text yet, so no draft was made in Brevo.")
     if row.external_id:
         return Outcome(state="staged")
+    template_id = _template_id(call.settings)
     campaign_id = await call.client.create_draft(
         name=piece.title.strip()[:200], subject=_subject(piece, row), html=linked_html(body_text(piece.body)), sender_name=_text(call.settings, "sender_name"), sender_email=_text(call.settings, "sender_email"),
-        list_id=list_id, reply_to=_text(call.settings, "reply_to") or None,  # no campaign tag: Brevo plans without the tag option refuse the draft; the stored campaign id finds it again
+        list_id=list_id, reply_to=_text(call.settings, "reply_to") or None, template_id=template_id, params=_params(piece, row) if template_id else None,  # no campaign tag: Brevo plans without the tag option refuse the draft; the stored campaign id finds it again
     )  # fmt: skip
-    return Outcome(state="staged", external_id=str(campaign_id), note=None, details={"campaign_id": campaign_id, "list_id": list_id})
+    return Outcome(state="staged", external_id=str(campaign_id), note=None, details={"campaign_id": campaign_id, "list_id": list_id, **({"template_id": template_id} if template_id else {})})
 
 
 async def internal_only(session: AsyncSession, given: Any) -> list[str]:
@@ -124,6 +144,29 @@ async def internal_only(session: AsyncSession, given: Any) -> list[str]:
     internal = await internal_domains(session)
     found = [address for value in (given if isinstance(given, list | tuple) else [given]) for address in addresses(value)]
     return list(dict.fromkeys(address for address in found if is_internal_address(address, internal)))
+
+
+NOT_A_DRAFT = "That campaign is no longer a draft in Brevo ({status}), so nothing was changed. Edit it in Brevo."
+
+
+async def _update(call: Call, piece: Piece, row: Row) -> Outcome:
+    """Update the Brevo draft: push the piece's current text (and subject) into the campaign, only while Brevo still has it as a draft. It never sends or schedules."""
+    if not row.external_id:
+        raise ToolSaysNo(GONE)
+    campaign = await call.client.campaign(int(row.external_id))
+    if campaign is None:
+        raise ToolSaysNo(GONE)
+    status = str(campaign.get("status") or "").lower()
+    if status != "draft":
+        raise ToolSaysNo(NOT_A_DRAFT.format(status=status or "unknown"))
+    if not body_text(piece.body).strip():
+        raise ToolSaysNo("The newsletter has no text yet, so nothing was changed in Brevo.")
+    template_id = (row.details or {}).get("template_id")
+    if template_id:
+        await call.client.update_draft(int(row.external_id), subject=_subject(piece, row), params=_params(piece, row))
+    else:
+        await call.client.update_draft(int(row.external_id), subject=_subject(piece, row), html=linked_html(body_text(piece.body)))
+    return Outcome(note=None, details={"draft_updated_at": call.now.isoformat()})
 
 
 async def _test(call: Call, piece: Piece, row: Row) -> Outcome:
@@ -207,7 +250,8 @@ async def _check(call: Call, piece: Piece, row: Row) -> Outcome | None:
 
 ADAPTER = Adapter(
     slot=SLOT, label="Brevo newsletter", kinds=("newsletter",), first_state="staged", connect=_connect, check=_check, start=_start, why_not=_why_not,
-    actions=(Action("test", "Send test", ("staged",), _test, who="author", fails_row=False),),  # deliberately no action that sends the campaign to its list: a person does that in Brevo
-    setting_names=("list_id", "sender_name", "sender_email", "reply_to", "test_addresses", "reply_mailbox"), detail_names=("subject",),
+    actions=(Action("test", "Send test", ("staged",), _test, who="author", fails_row=False),
+             Action("update", "Update the Brevo draft", ("staged",), _update, who="author", fails_row=False, confirm="This puts the newsletter's current text into the draft in Brevo. It stays a draft: nothing is sent or scheduled."),),  # deliberately no action that sends the campaign to its list: a person does that in Brevo
+    setting_names=("list_id", "sender_name", "sender_email", "reply_to", "test_addresses", "reply_mailbox", "template_id"), detail_names=("subject",),
     delivery=delivery_for, words={"staged": "Draft in Brevo", "live": "Sent", "failed": "Not in Brevo"},
 )  # fmt: skip
