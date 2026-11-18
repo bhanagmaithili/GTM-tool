@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import author_first, checker, pipeline, plain_names, service
+from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, pipeline, plain_names, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -107,6 +107,11 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
     if theme_missing(steps, run):
         run.agent_state, run.agent_message = "waiting", WAIT_FOR_THEME
         return run.agent_message
+    held = await session.get(Piece, run.piece_id) if run.piece_id else None
+    gap = await brief_inputs.gap_message(session, seq, held, " ".join(part for part in (run.theme, run.notes, held.title if held is not None else None) if part))
+    if gap:  # the Brief agent rejects a missing motion or persona: the run waits with the reason shown, no Studio call is made, and the daily check starts it once they are set
+        run.agent_state, run.agent_message = "waiting", gap
+        return gap
     drafter = step.user_id or seq.owner_id
     piece = await ensure_piece(session, seq, run, drafter, now)
     slot = await session.get(StudioJobSlotRecord, SLOTS[step.agent or "pipeline"])
@@ -153,16 +158,28 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     if request.get("agent") == "sequence_run":
         payload["max_drafts"] = MAX_DRAFTS
     piece = await session.get(Piece, uuid.UUID(str(request["piece_id"]))) if request.get("piece_id") else None
+    steps = await service.steps_of(session, seq.id)
+    step = agent_step(steps)
+    due = run.period_start + timedelta(days=step.offset_days if step else 0)
+    words = " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part)
+    derived, missing = await brief_inputs.derive(session, seq, piece, words)
+    if request.get("stage") != "package" and missing:  # the safety net behind start_draft: a run queued before the rule, or a sequence edited since, never reaches Studio blind
+        raise StudioError(f"Not sent to Studio: {' '.join(missing)}")
+    owner = await session.get(UserRecord, seq.owner_id) if seq.owner_id else None
+    asked = {"motion_text": seq.motion, "sales_motion": derived["motion"], "persona": derived["persona"], "tier_given": derived["tier"], "tier_missing": None}
     if request.get("agent") == "pipeline":
-        owner = await session.get(UserRecord, seq.owner_id) if seq.owner_id else None
-        step = agent_step(await service.steps_of(session, seq.id))
-        due = run.period_start + timedelta(days=step.offset_days if step else 0)
         payload.update(await pipeline.payload(session, piece, asset_type=seq.piece_kind, channel=plain_names.plain(seq.channel), program=plain_names.plain(seq.program), theme=run.theme, request_id=str(studio.id), due_hint=due.isoformat(),
-                                              requested_by=(owner.name if owner else "") or "", notes=run.notes, persona=seq.persona, motion_text=seq.motion))
+                                              requested_by=(owner.name if owner else "") or "", notes=run.notes, **asked))
         for said in (payload.get("approved_facts_note"), payload.get("competitor_claims_note")):
             line = f"{said[0].upper()}{said[1:]}." if said else ""
             if line and line not in (run.agent_message or ""):
                 run.agent_message = f"{(run.agent_message or '').rstrip()} {line}".strip()  # the run says which facts and competitor claims it sent
+    if request.get("agent") == "sequence_run":  # the same Brief inputs and live pages as the pipeline call, in a request block and top level internal_links (additive; the sequence, theme, notes and references stay as they were)
+        brief = pipeline.brief_block(request_id=str(studio.id), channel=plain_names.plain(seq.channel), program=plain_names.plain(seq.program), notes=run.notes, due_hint=due.isoformat(), requested_by=(owner.name if owner else "") or "",
+                                     sales_motion=derived["motion"], motion_text=seq.motion, persona=derived["persona"], tier=derived["tier"], tier_missing=None)
+        links = await internal_links.for_brief(session, channel=plain_names.plain(seq.channel), program=plain_names.plain(seq.program), hidden=await pipeline.hidden_names(session, piece, words), own_asset_id=piece.asset_id if piece is not None else None)
+        payload["request"] = {"asset_type": seq.piece_kind, "channel": plain_names.plain(seq.channel), "program": plain_names.plain(seq.program), "theme": run.theme, "title": plain_names.plain(piece.title) if piece else None, **brief, "internal_links": links}
+        payload["internal_links"] = payload["site_map"] = links
     if request.get("stage") == "package" and piece is not None:
         who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
         payload["piece"] = {"title": plain_names.plain(piece.title), "body": piece.body, "kind": piece.kind, "channel": plain_names.plain(piece.channel)}

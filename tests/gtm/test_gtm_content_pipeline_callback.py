@@ -54,7 +54,7 @@ async def test_every_call_carries_crm_run_id_and_the_brief_agents_eight_inputs(a
         assert key in sent and key in sent["request"], key
         assert isinstance(sent[key], str), f"{key} is sent as text, empty when the CRM has no value"
     assert (sent["channel"], sent["due_hint"]) == ("LinkedIn company page", "2026-11-17") and sent["requested_by"] and sent["notes"].endswith("use the Encore story")
-    assert (sent["motion"], sent["persona"], sent["tier"]) == ("unknown", pipeline.PERSONA, "unknown")
+    assert (sent["motion"], sent["persona"], sent["tier"]) == ("M2", "Head of Implementation", "tier_1")  # derived from the sequence, never a default
     for key in ("request", "format", "cluster", "accounts", "event", "source_library", "approved_facts", "client_permissions", "registry_overlap", "brief_rework"):
         assert key in sent, key
     studio.request = {**studio.request, "stage": "package"}  # the second call is built the same way

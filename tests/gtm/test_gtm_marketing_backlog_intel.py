@@ -87,6 +87,20 @@ async def test_the_request_has_the_contract_keys_empty_inputs_as_lists_and_never
     assert "keka" not in json.dumps(payload).lower() and not any("Not approved" in f["statement"] for f in given)  # an anonymised customer is never named; a draft fact is never sent
 
 
+async def test_the_idea_request_carries_the_live_pages_of_ours(db_session):
+    from gtm.modules.marketing_assets.models import AssetRecord
+
+    owner, _ = await marketer(db_session)
+    channel = await make_channel(db_session, owner=owner)
+    asset_id = uuid.uuid4()
+    db_session.add(AssetRecord(id=asset_id, asset_key=f"k-{asset_id.hex[:10]}", kind="page", title="Encore case study", url="https://beacon.li/encore", created_at=NOW))
+    await _slot(db_session)
+    run = await intel.queue_for(db_session, channel, owner, NOW)
+    await db_session.commit()
+    built = await intel.build(db_session, run, NOW)
+    assert built["internal_links"] == built["site_map"] == [{"title": "Encore case study", "url": "https://beacon.li/encore", "asset_id": str(asset_id)}]
+
+
 def test_a_call_mention_never_carries_a_quote_and_says_whether_the_call_was_sales_or_partner():
     from datetime import date
 

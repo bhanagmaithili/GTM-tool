@@ -52,7 +52,17 @@ async def hidden_names(session: AsyncSession, piece: Piece | None, words: str) -
     return {**chosen.hidden, **await anonymous_names(session, piece)}
 
 
-async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None, motion_text: str | None = None) -> dict[str, Any]:
+def brief_block(*, request_id: str, channel: str | None, program: str | None, notes: str | None, due_hint: str, requested_by: str, sales_motion: str | None, motion_text: str | None, persona: str | None, tier: str | None, tier_missing: Any = "unknown") -> dict[str, Any]:
+    """The Brief agent's eight required inputs, always text. ``motion`` is the SALES motion (M1 to M5) when known, else the sequence's own words, else "unknown"; ``persona`` the given one, else Studio's default (the partner default for M3 and M5);
+    ``tier`` the given one, else ``tier_missing`` ("unknown" for callers that never derived it, null for the content calls, which Studio accepts). The content calls derive all three first (brief_inputs) and stop with a plain reason when one can't be, so the fallbacks here only serve callers that never derived them."""
+    motion = (sales_motion or "").strip().upper()
+    typed = (motion_text or "").strip()
+    motion = motion if motion in SALES_MOTIONS else typed or "unknown"  # the sales motion when known, else the sequence's own words, else unknown
+    said = " ".join(part for part in (f"Marketing program: {program}." if program else "", f"Marketing motion: {typed}." if typed and motion == typed else "", (notes or "").strip()) if part)
+    return {"request_id": request_id, "channel": channel or "", "motion": motion, "persona": (persona or "").strip() or (PARTNER_PERSONA if motion in ("M3", "M5") else PERSONA), "tier": tier or tier_missing, "due_hint": due_hint, "requested_by": requested_by, "notes": said}
+
+
+async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None, motion_text: str | None = None, tier_given: str | None = None, tier_missing: Any = "unknown") -> dict[str, Any]:
     """The flattened input the pipeline's Start step reads (crm_run_id is added by the sender, on every call). Only approved facts and permissions that are still in force go in. ``approved_facts`` are the piece account's facts, else the customer's the theme, notes or title name, else all usable ones (at most 40, newest first; ``approved_facts_note`` says when no customer matched).
 
     The brief agent's eight required inputs are always present, inside ``request`` and at the top level, always as text. ``motion`` is the SALES motion (M1 to M5) when the CRM knows it, else the sequence's own words (a marketing motion letter and audience, also kept in ``notes``), else
@@ -79,12 +89,8 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     library = shapes.source_library(chosen.facts, found, label)
     stand_ins = {label(a) for a in named if label(a) != named[a]} | {f.customer for f in chosen.facts if not f.named}  # what stands in for an anonymised customer
     audit = shapes.claims_audit_inputs(chosen.facts, permissions, stand_ins)  # a key of its own, used only by the claims-audit call
-    motion = (sales_motion or "").strip().upper()
-    typed = (motion_text or "").strip()
-    motion = motion if motion in SALES_MOTIONS else typed or "unknown"  # the sales motion when known, else the sequence's own words, else unknown
-    said = " ".join(part for part in (f"Marketing program: {program}." if program else "", f"Marketing motion: {typed}." if typed and motion == typed else "", (notes or "").strip()) if part)
-    brief = {"request_id": request_id, "channel": channel or "", "motion": motion, "persona": (persona or "").strip() or (PARTNER_PERSONA if motion in ("M3", "M5") else PERSONA), "tier": tier or "unknown",
-             "due_hint": due_hint, "requested_by": requested_by, "notes": said}
+    tier = tier_given or tier  # a tier the sequence's own derivation found (brief_inputs) wins when the account has none
+    brief = brief_block(request_id=request_id, channel=channel, program=program, notes=notes, due_hint=due_hint, requested_by=requested_by, sales_motion=sales_motion, motion_text=motion_text, persona=persona, tier=tier, tier_missing=tier_missing)
     if names:
         accounts = [{"id": a["id"], "name": next((names[v.lower()] for v in anonymise.names_for(a["name"]) if v.lower() in names), a["name"])} for a in accounts]  # the id stays; an anonymised customer's name never goes to Studio
     out = {
@@ -96,6 +102,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     links = await internal_links.for_brief(session, channel=channel, program=program, hidden=names, own_asset_id=piece.asset_id if piece is not None else None)
     out["internal_links"] = links  # additive: 5 to 10 {title, url} live pages of ours; the draft's own internal_links come from these (brief.internal_links for the agent)
     out["request"]["internal_links"] = links
+    out["site_map"] = links  # the same list under the name the live Studio pipeline reads (at least two are wanted as anchor + url)
     rival = (await competitor.values(session, [piece])).get(piece.id) if piece is not None else None
     if rival:
         out["competitor"] = rival  # additive: the competitor a comparison page is about (named by its author); the claims above are about the same one

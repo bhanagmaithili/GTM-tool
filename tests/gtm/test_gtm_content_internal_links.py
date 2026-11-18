@@ -20,11 +20,12 @@ async def _payload(db_session, **kw):
 
 
 async def test_the_input_has_internal_links_top_level_and_in_the_request_and_nothing_else_changes(db_session):
-    db_session.add(_asset("Pillar one", "https://beacon.li/pillar-one", channel="Pillar pages (5)"))
+    one = _asset("Pillar one", "https://beacon.li/pillar-one", channel="Pillar pages (5)")
+    db_session.add(one)
     await db_session.flush()
     before = await _payload(db_session)
-    assert before["internal_links"] == before["request"]["internal_links"] == [{"title": "Pillar one", "url": "https://beacon.li/pillar-one"}]
-    rest = {k: v for k, v in before.items() if k not in ("internal_links",)}
+    assert before["internal_links"] == before["request"]["internal_links"] == before["site_map"] == [{"title": "Pillar one", "url": "https://beacon.li/pillar-one", "asset_id": str(one.id)}]  # site_map is the same list, with each asset's id
+    rest = {k: v for k, v in before.items() if k not in ("internal_links", "site_map")}
     assert {"request", "approved_facts", "source_library", "client_permissions", "author_voice", "format", "channel"} <= rest.keys()
 
 

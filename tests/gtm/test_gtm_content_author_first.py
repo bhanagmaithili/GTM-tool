@@ -25,7 +25,7 @@ async def _page_run(api, db_session, *, switch: bool):
     seo, seo_h = await _marketer(db_session)
     admin_id = await make_user(db_session, role="admin")
     admin = {**bearer(token_for(admin_id, "admin")), workspace.HEADER: "marketing"}
-    made = await api.post(BASE, headers=mine, json={"name": "Pillar page", "channel": "Pillar pages", "piece_kind": "page", "start_date": "2026-11-16", "approver_id": str(head)})
+    made = await api.post(BASE, headers=mine, json={"name": "Pillar page", "channel": "Pillar pages", "piece_kind": "page", "start_date": "2026-11-16", "approver_id": str(head), "persona": "Head of Implementation", "motion": "M2 - mid-market"})
     sid = made.json()["id"]
     await api.put(f"{BASE}/{sid}/steps", headers=mine, json=[{**s, "user_id": str(author)} for s in STEPS])
     await api.post(f"{BASE}/{sid}/submit", headers=mine)

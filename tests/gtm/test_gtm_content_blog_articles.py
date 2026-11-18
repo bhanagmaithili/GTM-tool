@@ -75,6 +75,7 @@ async def _blog_sequence(api, db_session, *, agent_on: bool, start: str = "2026-
     await _on(api, admin_h, agent_on=agent_on)
     made = await api.post(f"{TEMPLATES}/blog_articles/create", headers=mine, json={"channel": "Blog articles", "start_date": start})
     assert made.status_code == 201, made.text
+    await db_session.execute(text("UPDATE content_sequences SET persona = 'Head of Implementation', motion = 'M2 - mid-market' WHERE id = :id"), {"id": made.json()["id"]})  # the Brief agent needs both: a template-made sequence has none until a person writes them
     return made.json(), mine, theirs, head, admin_h
 
 

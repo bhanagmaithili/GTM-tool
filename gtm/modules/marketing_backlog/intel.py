@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.client_facts.models import ClientFactRecord as Fact
+from gtm.modules.content_sequences import internal_links
 from gtm.modules.marketing_backlog import inputs, service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
@@ -104,6 +105,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "channel": channel.name, "format": format_of(channel.name), "motion": (motion.letter or motion.key) if motion else None, "count": count if isinstance(count, int) and COUNTS[0] <= count <= COUNTS[1] else DEFAULT_COUNT,
         "approved_facts": await inputs.approved_facts(session), "published_titles": await inputs.published_titles(session, rows), "existing_suggestions": list(dict.fromkeys([*open_titles, *rejected])),
     }  # fmt: skip
+    payload["internal_links"] = payload["site_map"] = await internal_links.for_brief(session, channel=channel.name, program=None, hidden=await inputs.hidden_names(session))  # additive: live pages of ours (title, url) so ideas can build on what is already posted
     for key, value in (("theme", str(request.get("theme") or "").strip()), ("search_gaps", inputs.search_gaps(rows)), ("competitors", await inputs.claim_competitors(session))):
         if value:
             payload[key] = value
