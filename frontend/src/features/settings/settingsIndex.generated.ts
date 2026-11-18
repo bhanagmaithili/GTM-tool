@@ -350,6 +350,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "integrations", kind: "row", title: "runAgent API secret", anchor: "runagent-api-secret", card: "Agent Studio", cardAnchor: "agent-studio", adminOnly: true },
   { section: "integrations", kind: "row", title: "Studio user ID", anchor: "studio-user-id", card: "Agent Studio", cardAnchor: "agent-studio", adminOnly: true, help: "Which Studio user the CRM's agent calls run as." },
   { section: "integrations", kind: "card", title: "Copy the token now", inside: true, adminOnly: true },
+  { section: "integrations", kind: "card", title: "Framer publishing", anchor: "framer-publishing", adminOnly: true, help: "Switch each website collection on or off. A slot starts OFF; while it is off, an approved page is never sent to Framer. When it is on, an approved piece becomes a draft in Framer and a person makes it live there." },
   { section: "integrations", kind: "row", title: "Key file (paste the whole JSON)", inside: true },
   { section: "integrations", kind: "row", title: "GA4 event name", inside: true },
   { section: "integrations", kind: "card", title: "Inbound leads", anchor: "inbound-leads", help: "Website forms, LinkedIn lead forms and other senders post leads to the lead inbox with a key. Marketing accepts each one before it reaches the CRM." },
