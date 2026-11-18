@@ -702,3 +702,63 @@ async def test_an_answer_that_says_error_or_checked_nothing_is_a_run_that_needs_
     await api.post(f"{BASE}/audits/callback", json=_answer(ok["id"], [], complete=True), headers=TOKEN)  # a real "all checked, nothing wrong" is still a success
     await db_session.commit()
     assert (await db_session.execute(text("SELECT status FROM mp_audit_run WHERE id = :i"), {"i": ok["id"]})).scalar() == "succeeded"
+
+
+async def test_the_site_audit_is_sent_at_most_five_live_pages_with_the_rules_facts_and_known_addresses_and_no_real_name_of_an_anonymised_customer(api, db_session, studio):
+    from gtm.modules.client_facts.models import ClientFactRecord
+    from gtm.modules.marketing_assets.models import AssetRecord
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/site", json={"enabled": True}, headers=ceo)
+    first = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    assert first["status"] == "succeeded" and "No data yet" in first["summary"] and not studio.calls  # no live page: no paid call
+    secret = await make_account(db_session, name="Secretco Pay", domain="secretco.com")
+    for n in range(7):
+        db_session.add(AssetRecord(asset_key=f"a{n}", title=f"Page {n}", kind="blog" if n else "roi_calculator", url=f"https://beacon.li/p{n}", status="posted"))
+    db_session.add(ClientFactRecord(account_id=secret, named=False, anonymised_name="a UK payroll provider", kind="number", claim="Secretco Pay cut cycle time by 40%", status="approved"))
+    await db_session.commit()
+    await api.post(f"{BASE}/audits/callback", json=_answer(first["id"], []), headers=TOKEN)
+    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    assert run["status"] == "running"
+    sent = studio.calls[-1]["query"]
+    assert 1 <= len(sent["pages"]) <= 5 and all(p["url"].startswith("https://beacon.li/") and p["page_id"] and p["page_type"] in ("blog", "roi_calculator") for p in sent["pages"])
+    assert len(sent["known_urls"]) == 7 and sent["max_link_checks"] == 20
+    assert sent["naming_rules"]["anonymised"] == [{"label": "a UK payroll provider", "aliases": []}]
+    assert sent["approved_facts"] and "Secretco" not in json.dumps(sent)
+
+
+async def test_the_community_scout_is_sent_the_text_of_the_watched_pages_and_not_run_when_none_can_be_read(api, db_session, studio, monkeypatch):
+    from gtm.modules.marketing_plan import audits_in_community_scout as scout_in
+    from gtm.modules.marketing_plan import page_text
+
+    assert scout_in.address("r/ERP") == "https://www.reddit.com/r/ERP/new/" and scout_in.address("forum.example.com") == "https://forum.example.com" and scout_in.address("http://a.io/x") == "https://a.io/x" and scout_in.address("not a link") == ""
+    assert not await page_text.public_ok("https://127.0.0.1/") and not await page_text.public_ok("http://example.com/") and not await page_text.public_ok("https://localhost/") and not await page_text.public_ok("https://user@example.com/")
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/community_scout", json={"agent_id": "scout1", "enabled": True, "watch": "r/ERP\nforum.example.com"}, headers=ceo)
+    seen = []
+
+    async def fake(url, hosts=(), client=None, public=False):
+        seen.append((url, public))
+        return {"item_id": url, "url": url, "text": "How do you cut implementation time?"} if "reddit" in url else {"item_id": url, "url": url, "text": "", "error": "page answered 403"}
+
+    monkeypatch.setattr(page_text, "fetch", fake)
+    run = (await api.post(f"{BASE}/audits/community_scout/run", headers=ceo)).json()
+    assert run["status"] == "running" and all(p for _, p in seen)
+    sent = studio.calls[-1]["query"]
+    assert [p["url"] for p in sent["pages"]] == ["https://www.reddit.com/r/ERP/new/", "https://forum.example.com"] and sent["pages"][0]["text"].startswith("How do you") and sent["pages"][1]["error"] == "page answered 403"
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], []), headers=TOKEN)
+    await db_session.commit()
+
+    async def none(url, hosts=(), client=None, public=False):
+        return {"item_id": url, "url": url, "text": "", "error": "page answered 403"}
+
+    monkeypatch.setattr(page_text, "fetch", none)
+    calls = len(studio.calls)
+    run = (await api.post(f"{BASE}/audits/community_scout/run", headers=ceo)).json()
+    assert run["status"] == "succeeded" and "none of the watched pages could be read" in run["summary"] and len(studio.calls) == calls

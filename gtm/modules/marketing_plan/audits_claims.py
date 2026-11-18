@@ -83,6 +83,8 @@ async def inputs(session: AsyncSession, key: str = "claims", run_id: Any = None)
         out["approved_facts_truncated"] = True  # only said when there were more than CAP
     out = anonymise.scrub_deep(out, hidden) if hidden else out
     # What is audited goes in as it is: the agent must see a real name in a piece to flag it. Only the facts and permissions above are scrubbed.
+    if key == "site":  # the site audit reads only the facts and permissions (it reads its pages itself)
+        return out
     out.update(await _items(session, key))
     out["today"] = today.isoformat()
     if run_id is not None:

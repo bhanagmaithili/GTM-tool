@@ -5,7 +5,10 @@ Never raises: a page that cannot be read comes back as an empty item with an ``e
 """
 from __future__ import annotations
 
+import asyncio
+import ipaddress
 import re
+import socket
 from html.parser import HTMLParser
 from typing import Any, Iterable
 from urllib.parse import urljoin, urlsplit
@@ -49,11 +52,29 @@ def allowed(url: str, hosts: Iterable[str] = ()) -> bool:
     return parts.scheme == "https" and (parts.hostname or "").lower() in (HOSTS | {h.lower() for h in hosts})
 
 
-async def fetch(url: str, hosts: Iterable[str] = (), client: httpx.AsyncClient | None = None) -> dict[str, Any]:
-    """{item_id, url, text} and, when the page could not be read, ``error`` (text is then empty)."""
+async def public_ok(url: str) -> bool:
+    """A watched community page (any host): https on the default port, and every address the host resolves to is public (never loopback, private, link-local or reserved), so the fetcher cannot be pointed at the inside of the network."""
+    parts = urlsplit(url or "")
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or not host or parts.port not in (None, 443) or parts.username or parts.password:
+        return False
+    try:
+        found = await asyncio.get_running_loop().getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        addresses = {ipaddress.ip_address(row[4][0].split("%")[0]) for row in found}
+    except (OSError, ValueError):
+        return False
+    return bool(addresses) and all(a.is_global for a in addresses)
+
+
+async def fetch(url: str, hosts: Iterable[str] = (), client: httpx.AsyncClient | None = None, public: bool = False) -> dict[str, Any]:
+    """{item_id, url, text} and, when the page could not be read, ``error`` (text is then empty). ``public`` allows any public https host (the community scout's watch list) instead of beacon.li."""
     item: dict[str, Any] = {"item_id": url, "url": url, "text": ""}
-    if not allowed(url, hosts):
-        item["error"] = "address not allowed (https on beacon.li only)"
+
+    async def ok(target: str) -> bool:
+        return await public_ok(target) if public else allowed(target, hosts)
+
+    if not await ok(url):
+        item["error"] = "address not allowed (a public https address is needed)" if public else "address not allowed (https on beacon.li only)"
         return item
     own = client is None
     http = client or httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False)  # a fresh client keeps no cookies
@@ -63,7 +84,7 @@ async def fetch(url: str, hosts: Iterable[str] = (), client: httpx.AsyncClient |
             async with http.stream("GET", current, timeout=TIMEOUT, headers={"Accept": "text/html"}) as response:
                 if response.is_redirect:
                     current = urljoin(current, response.headers.get("location", ""))
-                    if not allowed(current, hosts):
+                    if not await ok(current):
                         item["error"] = "redirected off the allowed hosts"
                         return item
                     continue
