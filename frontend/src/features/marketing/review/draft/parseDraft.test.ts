@@ -58,4 +58,20 @@ describe("parseDraft", () => {
     expect(originalOf([{ kind: "created" }, { kind: "comment", body: `${ORIGINAL_PREFIX}\n\n{"h1":"x"}` }])).toBe('{"h1":"x"}');
     expect(originalOf([{ kind: "comment", body: "hello" }])).toBeNull();
   });
+
+  it("reads the Pillar draft's real shape: h2/body_md sections, q/a questions and cta_blocks, and an edit keeps cta_blocks", () => {
+    const real = {
+      meta_title: "AI implementation platform | Beacon", meta_description: "How go-live gets shorter.", slug: "ai-implementation-platform", h1: "The AI implementation platform", answer_first: "It takes a customer from signed to live.",
+      sections: [{ h2: "What it does", body_md: "It plans the work." }, { h2: "Who uses it", body_md: "Delivery teams." }], faq: [{ q: "What is it?", a: "A platform for go-live." }],
+      cta_blocks: [{ position: "end", text: "See it in action", route: "https://www.beacon.li/demo" }], internal_links: [], schema_hint: "Article",
+    };
+    const d = parseDraft(JSON.stringify(real))!;
+    expect(d.sections.map((s) => [s.heading, s.body])).toEqual([["What it does", "It plans the work."], ["Who uses it", "Delivery teams."]]);
+    expect(d.faq[0]).toMatchObject({ q: "What is it?", a: "A platform for go-live." });
+    expect(d.ctaBlocks).toEqual([{ position: "end", text: "See it in action", route: "https://www.beacon.li/demo" }]);
+    const back = JSON.parse(serializeDraft({ ...d, h1: "Changed" }));
+    expect(back.cta_blocks).toEqual(real.cta_blocks);
+    expect(back.schema_hint).toBe("Article");
+    expect(back.cta).toBeUndefined();
+  });
 });
