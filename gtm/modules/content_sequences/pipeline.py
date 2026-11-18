@@ -19,6 +19,7 @@ from gtm.modules.client_facts import service as fact_rules
 from gtm.modules.competitor_claims import brief as claim_brief
 from gtm.modules.content import competitor
 from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content_sequences import plain_names
 from gtm.modules.content_sequences import studio_shapes as shapes
 from gtm.modules.marketing.tables import companies
 
@@ -87,7 +88,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     if names:
         accounts = [{"id": a["id"], "name": next((names[v.lower()] for v in anonymise.names_for(a["name"]) if v.lower() in names), a["name"])} for a in accounts]  # the id stays; an anonymised customer's name never goes to Studio
     out = {
-        "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
+        "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": plain_names.plain(piece.title) if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
         "accounts": accounts, "event": None, "source_library": library, "approved_facts": facts, "approved_facts_truncated": chosen.truncated, "approved_facts_note": chosen.note, "client_permissions": permissions, "claims_audit_inputs": audit, "registry_overlap": [], "brief_rework": None,
         "competitor_claims": claims.claims, "competitor_claims_expired": claims.expired, "competitor_claims_truncated": claims.truncated, "competitor_claims_note": claims.note,
         "author_voice": await author_voice.for_agent(session, (piece.byline_id or piece.author_id) if piece is not None else None),  # additive: whose voice the draft should sound like (the person a founder post is for, else its author)

@@ -11,19 +11,20 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import author_first, checker, pipeline, service
+from gtm.modules.content_sequences import author_first, checker, pipeline, plain_names, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.settings import load as load_settings
+from gtm.modules.tasks.repo import tasks
 from gtm.platform.identity import UserRecord
 
 PIPELINE_SLOT, AGENT_SLOT = "marketing.content_pipeline", "marketing.content_sequence_run"
@@ -81,7 +82,16 @@ async def ensure_piece(session: AsyncSession, seq: Sequence, run: Run, drafter: 
 
 
 def theme_missing(steps: list[Step], run: Run) -> bool:
-    return any(st.kind == "theme_request" for st in steps) and not (run.theme or "").strip()
+    """A run with an empty theme waits: for a theme_request step's answer, or (no such step, the content pipeline drafting) for the backlog's next idea or a typed theme. The pipeline never drafts blind; the sequence agent, which researches its own topics, still may."""
+    return (any(st.kind == "theme_request" for st in steps) or needs_theme(steps)) and not (run.theme or "").strip()
+
+
+def needs_theme(steps: list[Step]) -> bool:
+    step = agent_step(steps)
+    return step is not None and step.agent == "pipeline"
+
+
+WAIT_FOR_THEME = "Waiting for a theme: accept an idea for this channel in Backlog (Up next), or type one on this run. The agent drafts once it is in."
 
 
 async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step], now: datetime) -> str | None:
@@ -95,7 +105,7 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
     if why:
         return why
     if theme_missing(steps, run):
-        run.agent_state, run.agent_message = "waiting", "Waiting for the theme: the agent starts once it is filled in."
+        run.agent_state, run.agent_message = "waiting", WAIT_FOR_THEME
         return run.agent_message
     drafter = step.user_id or seq.owner_id
     piece = await ensure_piece(session, seq, run, drafter, now)
@@ -137,7 +147,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     request = studio.request or {}
     payload: dict[str, Any] = {
         "run_type": RUN_TYPE, "stage": request.get("stage"), "agent": request.get("agent"), "content_run_id": str(run.id), "period_start": run.period_start.isoformat(),
-        "sequence": {"name": seq.name, "channel": seq.channel, "program": seq.program, "piece_kind": seq.piece_kind, "rhythm": seq.rhythm},
+        "sequence": {"name": plain_names.plain(seq.name), "channel": plain_names.plain(seq.channel), "program": plain_names.plain(seq.program), "piece_kind": seq.piece_kind, "rhythm": seq.rhythm},
         "theme": run.theme, "notes": run.notes, "references": run.references, "nothing_is_sent": True,
     }  # fmt: skip
     if request.get("agent") == "sequence_run":
@@ -147,7 +157,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         owner = await session.get(UserRecord, seq.owner_id) if seq.owner_id else None
         step = agent_step(await service.steps_of(session, seq.id))
         due = run.period_start + timedelta(days=step.offset_days if step else 0)
-        payload.update(await pipeline.payload(session, piece, asset_type=seq.piece_kind, channel=seq.channel, program=seq.program, theme=run.theme, request_id=str(studio.id), due_hint=due.isoformat(),
+        payload.update(await pipeline.payload(session, piece, asset_type=seq.piece_kind, channel=plain_names.plain(seq.channel), program=plain_names.plain(seq.program), theme=run.theme, request_id=str(studio.id), due_hint=due.isoformat(),
                                               requested_by=(owner.name if owner else "") or "", notes=run.notes, persona=seq.persona, motion_text=seq.motion))
         for said in (payload.get("approved_facts_note"), payload.get("competitor_claims_note")):
             line = f"{said[0].upper()}{said[1:]}." if said else ""
@@ -155,7 +165,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
                 run.agent_message = f"{(run.agent_message or '').rstrip()} {line}".strip()  # the run says which facts and competitor claims it sent
     if request.get("stage") == "package" and piece is not None:
         who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
-        payload["piece"] = {"title": piece.title, "body": piece.body, "kind": piece.kind, "channel": piece.channel}
+        payload["piece"] = {"title": plain_names.plain(piece.title), "body": piece.body, "kind": piece.kind, "channel": plain_names.plain(piece.channel)}
         payload["approver"] = {"id": str(piece.approved_by_id) if piece.approved_by_id else None, "name": who.name if who else None}
         payload["approved_at"] = piece.approved_at.isoformat() if piece.approved_at else None
     names = await pipeline.hidden_names(session, piece, " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part))  # an anonymised customer is never named to Studio, in the draft call or the package call
@@ -233,6 +243,8 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         run.notes += f"Research notes (agent): {notes}"
     run.agent_piece_ids = [str(p.id) for p in pieces]
     run.agent_state = "drafted"
+    if step is not None:  # a retry after a failure: the Draft task the failure made for a person is no longer needed once the agent's draft has landed
+        await session.execute(update(tasks).where(tasks.c.system_key == service.task_key(run.id, step.id), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
     held = all(p.status == "draft" for p in pieces) and await author_first.applies(session, pieces[0].kind)
     run.agent_message = f"Drafted by {who}: {len(pieces)} piece{'s' if len(pieces) != 1 else ''} in Review and send, " + ("with its author to read and send for review" if held else "waiting for the approver") + ". Nothing is posted or sent."
 

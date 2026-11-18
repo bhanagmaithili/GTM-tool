@@ -49,3 +49,19 @@ async def fill(session: AsyncSession, now: datetime, channel_id: uuid.UUID | Non
         await _close_theme_task(session, seq, run, now)
         filled += 1
     return filled
+
+
+async def fill_agent_runs(session: AsyncSession, now: datetime) -> int:
+    """A run that waits for its theme only because it has an agent Draft step and no theme_request step (Pillar pages) takes the channel's top Accepted idea, the same way run creation does (so not behind the switch above).
+    A typed theme is never touched; a run whose agent failed or already drafted is left alone. Returns how many were filled; the caller commits."""
+    from gtm.modules.content_sequences import agent  # lazy: agent imports this package's seams
+
+    filled = 0
+    rows = (await session.execute(select(Run, Sequence).join(Sequence, Sequence.id == Run.sequence_id).where(Sequence.status == "approved", Run.agent_state == "waiting", (Run.theme.is_(None)) | (Run.theme == "")).order_by(Run.period_start, Run.id))).all()
+    for run, seq in rows:
+        steps = await seq_service.steps_of(session, seq.id)
+        if not agent.needs_theme(steps) or any(st.kind == "theme_request" for st in steps):
+            continue
+        if await theme.take_next(session, seq, run, now) is not None:
+            filled += 1
+    return filled

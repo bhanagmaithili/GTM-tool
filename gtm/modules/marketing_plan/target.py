@@ -11,7 +11,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import trail
+from gtm.modules.marketing_plan import program_match, trail
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.marketing_plan.vocabulary import CAPABILITY
 from gtm.platform.auth import Actor
@@ -75,8 +75,14 @@ async def set_target(session: AsyncSession, motion: MotionRecord, channel: Chann
 
 
 async def of_channel(session: AsyncSession, program: str | None, channel_name: str | None) -> ChannelRecord | None:
-    """The channel a sequence works for: its name in the motion whose program the sequence has."""
+    """The channel a sequence works for: its name in the motion whose program the sequence has. The program may be the motion's key, its label or 'A Be found' (program_match); the name ignores case, spacing and a trailing '(5)'."""
     if not program or not channel_name:
         return None
-    return await session.scalar(select(ChannelRecord).join(MotionRecord, MotionRecord.id == ChannelRecord.motion_id)
-                                .where(MotionRecord.program_value == program, ChannelRecord.name == channel_name).limit(1))
+    canon = await program_match.canon(session)
+    rows = (await session.execute(select(ChannelRecord, MotionRecord).join(MotionRecord, MotionRecord.id == ChannelRecord.motion_id).order_by(MotionRecord.sort_order, ChannelRecord.sort_order))).all()
+    mine = [c for c, m in rows if canon(m.program_value or m.key) == canon(program)]
+    for loose in (False, True):
+        found = [c for c in mine if program_match.channel_key(c.name, loose=loose) == program_match.channel_key(channel_name, loose=loose)]
+        if found:
+            return found[0]
+    return None

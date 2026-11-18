@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
@@ -17,16 +17,20 @@ from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.marketing_backlog import service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
+from gtm.modules.marketing_plan import program_match
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 
 
 async def channel_for(session: AsyncSession, channel: str | None, program: str | None) -> ChannelRecord | None:
-    """The Marketing plan channel a sequence's channel name means; None when the name matches no channel, or more than one that its program cannot tell apart."""
-    if not (channel or "").strip():
+    """The Marketing plan channel a sequence's channel name means; None when the name matches no channel, or more than one that its program cannot tell apart.
+    Names compare with case, spacing and a trailing count or note such as '(5)' ignored on both sides; the program may be the motion's key, its label or 'A Be found' (program_match)."""
+    wanted = program_match.channel_key(channel, loose=True)
+    if not wanted:
         return None
-    rows = (await session.execute(select(ChannelRecord, MotionRecord).join(MotionRecord, MotionRecord.id == ChannelRecord.motion_id).where(func.lower(ChannelRecord.name) == channel.strip().lower()))).all()
+    rows = [(c, m) for c, m in (await session.execute(select(ChannelRecord, MotionRecord).join(MotionRecord, MotionRecord.id == ChannelRecord.motion_id))).all() if program_match.channel_key(c.name, loose=True) == wanted]
     if len(rows) > 1 and program:
-        rows = [(c, m) for c, m in rows if program in (m.program_value, m.key)]
+        canon = await program_match.canon(session)
+        rows = [(c, m) for c, m in rows if canon(m.program_value or m.key) == canon(program)]
     return rows[0][0] if len(rows) == 1 else None
 
 
