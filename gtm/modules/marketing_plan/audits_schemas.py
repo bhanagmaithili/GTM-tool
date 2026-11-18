@@ -60,6 +60,10 @@ class FindingRow(BaseModel):
     task_id: uuid.UUID | None
     asset_ref: str | None = None
     screenshot_url: str | None = None
+    issue: str | None = None  # the claims audit's words: what is wrong, what the page said, whose number, the wording to use
+    excerpt: str | None = None
+    customer: str | None = None
+    approved_alternative: str | None = None
     first_seen_at: UtcDatetime
     last_seen_at: UtcDatetime
 

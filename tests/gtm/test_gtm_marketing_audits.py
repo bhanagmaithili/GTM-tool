@@ -591,3 +591,23 @@ async def test_ads_gets_campaign_rows_from_recent_exports_and_skips_when_none(db
     await db_session.commit()
     data, skip = await audits_in_ads.inputs(db_session, None, None)
     assert skip is None and data["ads"] == [{"platform": "linkedin", "campaign": "ABM Q4", "spend": "150.50", "impressions": 2000, "clicks": 30, "ctr": 0.015, "leads": 3, "period_from": "2026-11-01", "period_to": "2026-11-14", "currency": "USD"}]  # the 60-day-old export is not sent
+
+
+async def test_a_claims_finding_keeps_the_issue_the_excerpt_the_customer_and_the_wording_to_use(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/claims", json={"enabled": True}, headers=ceo)
+    from gtm.modules.content.models import ContentPieceRecord as Piece
+
+    db_session.add(Piece(title="Case study", body="Encore went live in 3 weeks", status="in_review"))
+    await db_session.commit()
+    run = (await api.post(f"{BASE}/audits/claims/run", headers=ceo)).json()
+    row = {"title": "Encore: unapproved number", "detail": "Says 3 weeks", "severity": "high", "fingerprint": "p|encore|unapproved_number", "asset_ref": "https://beacon.li/cs",
+           "issue": "unapproved_number", "excerpt": "went live in 3 weeks", "customer": "Encore Co", "approved_alternative": "went live in 6 weeks", "ignored": "x"}
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], [row]), headers=TOKEN)
+    found = (await api.get(f"{BASE}/audits/claims/findings", headers=ceo)).json()
+    assert len(found) == 1 and {k: found[0][k] for k in ("issue", "excerpt", "customer", "approved_alternative")} == {"issue": "unapproved_number", "excerpt": "went live in 3 weeks", "customer": "Encore Co", "approved_alternative": "went live in 6 weeks"}
+    other = await api.post(f"{BASE}/audits/links/run", headers=ceo)
+    assert other.status_code == 202

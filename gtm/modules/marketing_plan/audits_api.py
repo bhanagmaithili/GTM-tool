@@ -148,7 +148,7 @@ async def run_audit(key: str, session: DbSession, actor: MarketingAdmin) -> Audi
 async def audit_findings(key: str, session: DbSession, actor: MarketingAdmin) -> list[FindingRow]:
     audit = await _audit(session, key)
     rows = (await session.scalars(select(FindingRecord).where(FindingRecord.audit_id == audit.id).order_by(FindingRecord.status.asc(), FindingRecord.last_seen_at.desc()))).all()
-    return [FindingRow(id=f.id, title=f.title, detail=f.detail, channel=f.channel, severity=f.severity, status=f.status, flagged=f.flagged, task_id=f.task_id, asset_ref=f.asset_ref, screenshot_url=f.screenshot_url,  # type: ignore[arg-type]
+    return [FindingRow(id=f.id, title=f.title, detail=f.detail, channel=f.channel, severity=f.severity, status=f.status, flagged=f.flagged, task_id=f.task_id, asset_ref=f.asset_ref, screenshot_url=f.screenshot_url, **{k: (f.meta or {}).get(k) for k in findings.META_KEYS},  # type: ignore[arg-type]
                        first_seen_at=f.first_seen_at, last_seen_at=f.last_seen_at) for f in rows]  # fmt: skip
 
 
