@@ -1,6 +1,11 @@
 import { Fragment } from "react";
 
-import { type Obj, empty, humanise, isObj, orderedKeys, plain, titleKey } from "./structured";
+import { type Obj, SOURCE_KEY, empty, humanise, isObj, orderedKeys, plain, sourceWords, titleKey } from "./structured";
+
+/** What each cited approved fact says, by fact id (the piece detail carries it): a Source cell shows these words, not the id. */
+type Names = Record<string, string>;
+/** True when a cell is nothing but source tags and ids, whatever its key is called. */
+const sourceCell = (text: string): boolean => /\bS:[a-z_]+:[0-9a-f]{8}-/i.test(text) && text.replace(/\[?S:[a-z_]+:[0-9a-f-]{36}\]?/gi, "").replace(/[\s,;|]+/g, "") === "";
 
 const PLACEHOLDER = /\[[^\]\n]*(?:confirm|tbc|tbd|placeholder|insert)[^\]\n]*\]/gi;
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -20,11 +25,12 @@ function Rich({ text, highlights }: { text: string; highlights: string[] }) {
 }
 
 /** Any JSON value as something readable: words as paragraphs, lists as bullets, objects as a small table. Never raw JSON. */
-function Value({ value, highlights }: { value: unknown; highlights: string[] }) {
+function Value({ value, highlights, names, field = "" }: { value: unknown; highlights: string[]; names: Names; field?: string }) {
+  const said = (text: string) => plain(SOURCE_KEY.test(field) || sourceCell(text) ? sourceWords(text, names) : text);
   if (typeof value === "string") {
     return (
       <p className="whitespace-pre-wrap text-sm">
-        <Rich text={plain(value)} highlights={highlights} />
+        <Rich text={said(value)} highlights={highlights} />
       </p>
     );
   }
@@ -37,7 +43,7 @@ function Value({ value, highlights }: { value: unknown; highlights: string[] }) 
         <ul className="list-disc pl-5 text-sm">
           {items.map((item, index) => (
             <li key={index}>
-              <Rich text={plain(String(item))} highlights={highlights} />
+              <Rich text={said(String(item))} highlights={highlights} />
             </li>
           ))}
         </ul>
@@ -47,7 +53,7 @@ function Value({ value, highlights }: { value: unknown; highlights: string[] }) 
       <div className="flex flex-col gap-2">
         {items.map((item, index) => (
           <div key={index} className="rounded-md border border-border-subtle p-2">
-            <Value value={item} highlights={highlights} />
+            <Value value={item} highlights={highlights} names={names} field={field} />
           </div>
         ))}
       </div>
@@ -60,7 +66,7 @@ function Value({ value, highlights }: { value: unknown; highlights: string[] }) 
           <Fragment key={key}>
             <dt className="text-fg-muted">{humanise(key)}</dt>
             <dd>
-              <Value value={item} highlights={highlights} />
+              <Value value={item} highlights={highlights} names={names} field={key} />
             </dd>
           </Fragment>
         ))}
@@ -84,7 +90,7 @@ function Client({ doc }: { doc: Obj }) {
 }
 
 /** A read-only view of a structured draft of any kind (a case study, a video script, a listing…): the headline as the title, then each part in its own titled block. */
-export function StructuredPreview({ doc, highlights: raw = [] }: { doc: Obj; highlights?: string[] }) {
+export function StructuredPreview({ doc, highlights: raw = [], factNames: names = {} }: { doc: Obj; highlights?: string[]; factNames?: Names }) {
   const highlights = raw.map(plain);
   const head = titleKey(doc);
   const keys = orderedKeys(doc, [...(head ? [head] : []), "named", "client_label"]).filter((key) => !empty(doc[key]));
@@ -95,7 +101,7 @@ export function StructuredPreview({ doc, highlights: raw = [] }: { doc: Obj; hig
       {keys.map((key) => (
         <section key={key} aria-label={humanise(key)}>
           <h3 className="mb-1 text-base font-medium">{humanise(key)}</h3>
-          <Value value={doc[key]} highlights={highlights} />
+          <Value value={doc[key]} highlights={highlights} names={names} field={key} />
         </section>
       ))}
     </article>

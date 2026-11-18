@@ -1407,6 +1407,7 @@ export * from './contentPieceDetailCheckAt';
 export * from './contentPieceDetailCheckSummary';
 export * from './contentPieceDetailCheckVerdict';
 export * from './contentPieceDetailCompetitor';
+export * from './contentPieceDetailFactNames';
 export * from './contentPieceDetailFinding';
 export * from './contentPieceDetailKind';
 export * from './contentPieceDetailLink';

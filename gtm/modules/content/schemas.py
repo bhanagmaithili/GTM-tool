@@ -198,6 +198,7 @@ class ContentPieceDetail(ContentPiece):
     publish: PublishBlock | None = Field(None, description="The publish step, for a page, article or comparison page only; empty for every other kind.")
     staging_link: str | None = Field(None, description="A page's staging preview address (http or https), when the website step wrote one; empty for every other piece.")
     finding: FindingBlock | None = Field(None, description="The audit finding a Website fix was made from; empty for every other piece.")
+    fact_names: dict[str, str] = Field(default_factory=dict, description="What each approved fact the draft cites says, by fact id (an anonymised fact never carries its customer's name), so the Preview can show a Source cell as words, not an id. Display only; empty when the draft cites none.")
     readable: bool = Field(False, description="Whether this piece's draft opens on a Preview with an Edit tab: the admin switch is on and the piece is a page, article or comparison page.")
 
 

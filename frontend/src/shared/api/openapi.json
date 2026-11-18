@@ -22422,6 +22422,14 @@
             "title": "Events",
             "type": "array"
           },
+          "fact_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What each approved fact the draft cites says, by fact id (an anonymised fact never carries its customer's name), so the Preview can show a Source cell as words, not an id. Display only; empty when the draft cites none.",
+            "title": "Fact Names",
+            "type": "object"
+          },
           "facts": {
             "description": "The facts it uses, with what each is today.",
             "items": {

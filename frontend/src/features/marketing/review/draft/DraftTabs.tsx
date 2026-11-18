@@ -12,7 +12,7 @@ import { parseDoc } from "./structured";
 const PAGE_KINDS = ["page", "article", "comparison_page"];
 
 /** The draft box: Preview first, then Edit (plain fields). A body that is not a JSON draft stays a plain text box. */
-export function DraftTabs({ kind, value, onChange, canEdit, original, highlights }: { kind: string; value: string; onChange: (text: string) => void; canEdit: boolean; original?: string | null; highlights?: string[] }) {
+export function DraftTabs({ kind, value, onChange, canEdit, original, highlights, factNames }: { kind: string; value: string; onChange: (text: string) => void; canEdit: boolean; original?: string | null; highlights?: string[]; factNames?: Record<string, string> }) {
   const draft = useMemo(() => (PAGE_KINDS.includes(kind) ? parseDraft(value) : null), [kind, value]);
   const doc = useMemo(() => (draft ? null : parseDoc(value)), [draft, value]);
   const [tab, setTab] = useState("preview");
@@ -23,7 +23,7 @@ export function DraftTabs({ kind, value, onChange, canEdit, original, highlights
         <TabsTrigger value="preview">Preview</TabsTrigger>
         {canEdit ? <TabsTrigger value="edit">Edit</TabsTrigger> : null}
       </TabsList>
-      <TabsContent value="preview">{draft ? <DraftPreview draft={draft} kind={kind} highlights={highlights} /> : <StructuredPreview doc={doc!} highlights={highlights} />}</TabsContent>
+      <TabsContent value="preview">{draft ? <DraftPreview draft={draft} kind={kind} highlights={highlights} /> : <StructuredPreview doc={doc!} highlights={highlights} factNames={factNames} />}</TabsContent>
       {canEdit ? (
         <TabsContent value="edit">
           {draft ? <DraftEditor draft={draft} onChange={(next) => onChange(serializeDraft(next))} /> : <StructuredEditor doc={doc!} onChange={(next) => onChange(JSON.stringify(next, null, 2))} />}

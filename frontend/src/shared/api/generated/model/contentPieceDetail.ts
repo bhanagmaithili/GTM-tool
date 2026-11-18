@@ -20,6 +20,7 @@ import type { ContentPieceDetailCheckVerdict } from './contentPieceDetailCheckVe
 import type { LinkedClaim } from './linkedClaim';
 import type { ContentPieceDetailCompetitor } from './contentPieceDetailCompetitor';
 import type { ContentPieceEvent } from './contentPieceEvent';
+import type { ContentPieceDetailFactNames } from './contentPieceDetailFactNames';
 import type { LinkedFact } from './linkedFact';
 import type { PieceFaqItem } from './pieceFaqItem';
 import type { ContentPieceDetailFinding } from './contentPieceDetailFinding';
@@ -78,6 +79,8 @@ export interface ContentPieceDetail {
   competitor?: ContentPieceDetailCompetitor;
   created_at: string;
   events: ContentPieceEvent[];
+  /** What each approved fact the draft cites says, by fact id (an anonymised fact never carries its customer's name), so the Preview can show a Source cell as words, not an id. Display only; empty when the draft cites none. */
+  fact_names?: ContentPieceDetailFactNames;
   /** The facts it uses, with what each is today. */
   facts: LinkedFact[];
   /** An article's '## FAQ' section split into up to five question and answer pairs for the website; derived from the text, never changes it. Empty for every other kind or an article with no FAQ. */
