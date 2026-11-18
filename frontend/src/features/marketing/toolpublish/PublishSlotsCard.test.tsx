@@ -63,4 +63,19 @@ describe("PublishSlotsCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     await waitFor(() => expect(api.change).toHaveBeenCalledWith({ key: "marketing.social_publish", data: { settings: { organization_id: "515605957" } } }));
   });
+
+  it("a Framer slot shows 'Link for CTA button names' as one box; a wrong entry is explained and cannot be saved, a right one is saved as it is typed", async () => {
+    api.me.mockReturnValue({ is_admin: true });
+    api.slots.mockReturnValue([{ ...slot, key: "marketing.framer_publish", tool: "Framer (website)", setting_names: ["collection", "cta_links"], settings: {} }]);
+    show();
+    const box = screen.getByLabelText("Link for CTA button names");
+    fireEvent.change(box, { target: { value: '{"demo_request": "http://www.beacon.li/contact-us"}' } });
+    expect(screen.getByText(/must be a full https:\/\/ address/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+    const good = '{"demo_request": "https://www.beacon.li/contact-us"}';
+    fireEvent.change(box, { target: { value: good } });
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(api.change).toHaveBeenCalledWith({ key: "marketing.framer_publish", data: { settings: { cta_links: good } } }));
+  });
 });

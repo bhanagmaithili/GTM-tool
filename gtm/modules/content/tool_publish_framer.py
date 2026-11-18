@@ -114,7 +114,7 @@ async def _check_ready(call: Call, piece: Piece, row: Row, channel: Channel, see
 def _start(channel: Channel):
     async def start(call: Call, piece: Piece, row: Row) -> Outcome:
         """On final approval: one draft item in the channel's collection. An item the row already knows of is never made twice (and Framer is asked by CRM ID, so even a lost row finds its item)."""
-        seen = draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug)  # a structured draft becomes the words and meta Framer needs; plain text is as it was
+        seen = draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, _text(call.settings, "cta_links"))  # a structured draft becomes the words and meta Framer needs; plain text is as it was
         await _check_ready(call, piece, row, channel, seen)
         if row.external_id:
             return Outcome(state="staged")
@@ -165,7 +165,7 @@ def make_adapter(channel: Channel) -> Adapter:
     return Adapter(
         slot=channel.slot, label=channel.label, kinds=(channel.kind,), channels=channel.channels, first_state="staged", connect=_connect, check=_check, start=_start(channel), why_not=_why_not(channel),
         actions=(),  # deliberately nothing that makes a page live: a person does that in Framer
-        setting_names=("collection", "live_page_base", "staging_base"), detail_names=tuple(name for name, _ in channel.details), no_hand_posting=True,
+        setting_names=("collection", "live_page_base", "staging_base", "cta_links"), detail_names=tuple(name for name, _ in channel.details), no_hand_posting=True,  # cta_links: the admin's non-secret "Link for CTA button names", read by draft_text
         words={"staged": "Draft in Framer", "live": "Live on the website", "failed": "Not in Framer"}, before_live=live_asset.before_posted, after_live=live_asset.after_posted,  # A3-3, as the Studio route does it
     )  # fmt: skip
 

@@ -6,6 +6,8 @@ Markdown text plus the piece's own meta and address fields, so this turns one in
 - Text: the answer first, then each section as a heading and its words (no h1: the page's Title carries it), then the call to action. The FAQ goes in once, last, as a "## FAQ" section with a
   ### heading per question, which the builders already split into the FAQ field (or an article's FAQ Question/Answer 1..5). A section the agent headed FAQ is left out when faq[] has pairs.
 - Source tags such as [S:fact:<id>] are for the Checker and the source list; they are taken out of every word that goes to the website (strip_source_tags).
+- A call to action (cta_blocks: {position, text, route}) is placed by its position (loosely read) and said once: not again when its sentence is already in the page. Its route is a link only when it is an address or a path, or when an admin has
+  given the route name an https address in the Framer slot's non-secret "cta_links" setting, one JSON object (never guessed); the first place the sentence stands then becomes the link.
 - Meta title, meta description and address end come from the draft when the piece's own fields are empty (view), so the author sees them on the piece and can still write their own.
 - A body that is not a JSON draft (plain text) passes through exactly as it is.
 Tolerant of the key names the agent uses, as the Preview's parseDraft.ts is.
@@ -30,7 +32,8 @@ _META_DESCRIPTION = ("meta_description", "seo_description")
 _SLUG = ("slug",)
 _CTA = ("cta", "call_to_action")
 _CTA_BLOCKS = ("cta_blocks", "ctas")  # a list of {position, text, route}
-_EARLY = ("top", "start", "intro", "after_answer", "after_intro", "after_answer_first")  # these go right after the answer; any other position (end, bottom, none) goes last
+_LATE_WORDS = ("end", "bottom", "last", "footer", "close", "closing")  # a position that says one of these goes last; any other not matched below goes last too
+_EARLY_WORDS = ("top", "start", "intro", "beginning", "answer", "first", "header", "after_intro")  # these go right after the answer ("Top of page", "After intro", "after_answer")
 _SECTIONS = ("sections", "body_sections")
 _SECTION_HEAD = ("heading", "title", "h2")
 _SECTION_BODY = ("body_md", "body", "text", "content")
@@ -55,8 +58,7 @@ class Draft:
     meta_description: str
     slug: str
     cta: str
-    cta_early: tuple[str, ...]
-    cta_late: tuple[str, ...]
+    cta_blocks: tuple[tuple[str, str, str], ...]  # (position, text, route)
     sections: tuple[tuple[str, str], ...]
     faq: tuple[tuple[str, str], ...]
 
@@ -101,22 +103,68 @@ def _cta(obj: dict[str, Any]) -> str:
     return ""
 
 
-def _link(words: str, route: str) -> str:
-    """The call to action as words, linked when its route is an address (https://...) or a path (/contact); anything else stays words."""
-    return f"[{words}]({route})" if words and re.match(r"^(?:https?://|/(?!/))\S+$", route) else words
+def _early(position: str) -> bool:
+    """Loose: 'End of page' goes last, 'Top of page', 'After intro' or 'after_answer' go right after the answer; anything else (or nothing) goes last. Never raises."""
+    said = re.sub(r"[^a-z0-9]+", "_", str(position or "").lower()).strip("_")
+    parts = set(said.split("_"))
+    if any(word in parts for word in _LATE_WORDS):
+        return False
+    return any(word in said for word in _EARLY_WORDS)
 
 
-def _cta_blocks(obj: dict[str, Any]) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """(the calls to action that go right after the answer, the ones that go last), from cta_blocks [{position, text, route}]."""
-    early: list[str] = []
-    late: list[str] = []
+def _address(route: str) -> str | None:
+    """The route as an address (https://… or a /path), or None when it is a symbolic name such as demo_request."""
+    return route if re.match(r"^(?:https?://|/(?!/))\S+$", route) else None
+
+
+LINKS_EXAMPLE = '{"demo_request": "https://www.beacon.li/contact-us"}'
+_HTTPS = re.compile(r"^https://[^\s/$.?#][^\s]*$", re.IGNORECASE)
+
+
+def check_link_names(cta_links: str | None) -> str | None:
+    """Plain words about what is wrong with the admin's 'Link for CTA button names', or None when it is fine (or empty). It is one JSON object: each key a route name the agent uses, each value a full https:// address."""
+    text = (cta_links or "").strip()
+    if not text:
+        return None
+    try:
+        data = json.loads(text)
+    except ValueError as error:
+        return f"Link for CTA button names must be a JSON object such as {LINKS_EXAMPLE}. This is not valid JSON ({error})."
+    if not isinstance(data, dict):
+        return f"Link for CTA button names must be a JSON object such as {LINKS_EXAMPLE}, not a list or a single value."
+    for name, address in data.items():
+        if not str(name).strip():
+            return "Each button name (the part before the colon) needs a name, such as demo_request."
+        if not isinstance(address, str) or not _HTTPS.match(address.strip()):
+            return f'The link for "{name}" must be a full https:// address (not http://, a path such as /demo, or javascript:). Got: {address if isinstance(address, str) else type(address).__name__}.'
+    return None
+
+
+def link_map(cta_links: str | None) -> dict[str, str]:
+    """The admin's 'Link for CTA button names' as {route name: https address}, names read without case or spaces. Anything that does not pass check_link_names gives no links at all (never a guess)."""
+    if check_link_names(cta_links) or not (cta_links or "").strip():
+        return {}
+    return {re.sub(r"[\s-]+", "_", str(name).strip().lower()): address.strip() for name, address in json.loads(cta_links or "").items()}
+
+
+def _cta_blocks(obj: dict[str, Any]) -> tuple[tuple[str, str, str], ...]:
+    out = []
     for block in _items(obj, _CTA_BLOCKS):
         words = _words(block, ("text", "label", "title"))
-        if not words:
-            continue
-        line = _link(words, str(block.get("route") or block.get("url") or block.get("href") or "").strip())
-        (early if str(block.get("position") or "").strip().lower().replace(" ", "_").replace("-", "_") in _EARLY else late).append(line)
-    return tuple(early), tuple(late)
+        if words:
+            out.append((str(block.get("position") or "").strip(), words, str(block.get("route") or block.get("url") or block.get("href") or "").strip()))
+    return tuple(out)
+
+
+def _norm(words: str) -> str:
+    """For comparing a sentence with the page's words: no source tags, lower case, spaces collapsed, end punctuation ignored."""
+    return " ".join(strip_source_tags(words).lower().split()).strip(" .!?:;,")
+
+
+def _sentence_pattern(words: str) -> re.Pattern[str]:
+    """The sentence as it may stand in the text: any case, any spacing, not already inside a link's label."""
+    core = " ".join(words.split()).strip(" .!?:;,")
+    return re.compile(r"(?<!\[)" + r"\s+".join(re.escape(piece) for piece in core.split(" ")), re.IGNORECASE)
 
 
 def parse(body: str | None) -> Draft | None:
@@ -135,36 +183,57 @@ def parse(body: str | None) -> Draft | None:
     h1, answer = _words(data, _H1), _words(data, _ANSWER)
     if not sections and not h1 and not answer and not faq:
         return None
-    early, late = _cta_blocks(data)
-    return Draft(h1, answer, _words(data, _META_TITLE), _words(data, _META_DESCRIPTION), _words(data, _SLUG), _cta(data), early, late, sections, faq)
+    return Draft(h1, answer, _words(data, _META_TITLE), _words(data, _META_DESCRIPTION), _words(data, _SLUG), _cta(data), _cta_blocks(data), sections, faq)
 
 
 def _is_faq_heading(heading: str) -> bool:
     return bool(_FAQ_WORDS.match(heading or ""))
 
 
-def to_text(draft: Draft) -> str:
-    """The page's words as the Markdown the Framer builders read. No h1 (the Title carries it); the FAQ exactly once, last."""
+def _key(route: str) -> str:
+    return re.sub(r"[\s-]+", "_", route.strip().lower())
+
+
+def _link_in(page: list[str], words: str, href: str) -> None:
+    """Make the first place the sentence stands in the page's blocks a link (the words stay as they are; a sentence already inside a link is left alone)."""
+    pattern = _sentence_pattern(words)
+    for index, block in enumerate(page):
+        if found := pattern.search(block):
+            page[index] = f"{block[: found.start()]}[{found.group(0)}]({href}){block[found.end():]}"
+            return
+
+
+def to_text(draft: Draft, links: dict[str, str] | None = None) -> str:
+    """The page's words as the Markdown the Framer builders read. No h1 (the Title carries it); the FAQ exactly once, last.
+
+    A call to action whose sentence is already in the page's words is not said twice. When the admin has given its route name an address (links), the first place the sentence stands becomes the link; with no address it is
+    words only. A route that is itself an address or a path links as it is. A symbolic route (demo_request) is never guessed into a link."""
+    links = links or {}
     pairs = [(q, a) for q, a in draft.faq if q and a]
-    blocks: list[str] = []
-    if draft.answer_first:
-        blocks.append(draft.answer_first)
-    blocks.extend(draft.cta_early)
+    page: list[str] = [draft.answer_first] if draft.answer_first else []
+    after_answer = len(page)
     for heading, words in draft.sections:
         if _is_faq_heading(heading):
             if pairs:
                 continue  # the FAQ field carries it
-            blocks.append("## FAQ")  # no faq[]: the section stays and the builders split it as they always did
+            page.append("## FAQ")  # no faq[]: the section stays and the builders split it as they always did
             if words:
-                blocks.append(words)
+                page.append(words)
             continue
         if heading:
-            blocks.append(f"# {heading}")
+            page.append(f"# {heading}")
         if words:
-            blocks.append(words)
-    if draft.cta:
-        blocks.append(draft.cta)
-    blocks.extend(draft.cta_late)
+            page.append(words)
+    early: list[str] = []
+    late: list[str] = [draft.cta] if draft.cta and _norm(draft.cta) not in _norm(" ".join(page)) else []
+    for position, words, route in draft.cta_blocks:
+        href = _address(route) or links.get(_key(route))
+        if _norm(words) and _norm(words) in _norm(" ".join(page)):  # already in the page: said once, and linked there when there is an address
+            if href:
+                _link_in(page, words, href)
+            continue
+        (early if _early(position) else late).append(f"[{words}]({href})" if href else words)
+    blocks = [*page[:after_answer], *early, *page[after_answer:], *late]
     if pairs:
         blocks.append("## FAQ")
         for question, answer in pairs:
@@ -176,10 +245,10 @@ def _line(text: str) -> str:
     return " ".join(strip_source_tags(text).split())
 
 
-def view(body: str | None, meta_title: str | None, meta_description: str | None, slug: str | None) -> View:
+def view(body: str | None, meta_title: str | None, meta_description: str | None, slug: str | None, cta_links: str | None = None) -> View:
     """The text to send and the effective meta and address: the piece's own fields win; an empty one is taken from the draft. A plain-text body comes back as it is, with the piece's own fields only."""
     own = (meta_title or "", meta_description or "", slug or "")
     draft = parse(body)
     if draft is None:
         return View(body or "", *own, structured=False)
-    return View(to_text(draft), own[0] or _line(draft.meta_title)[:120], own[1] or _line(draft.meta_description), own[2] or (make_slug(draft.slug) if draft.slug else ""), structured=True)
+    return View(to_text(draft, link_map(cta_links)), own[0] or _line(draft.meta_title)[:120], own[1] or _line(draft.meta_description), own[2] or (make_slug(draft.slug) if draft.slug else ""), structured=True)

@@ -5,7 +5,9 @@ import { getListContentPublishSlotsQueryKey, useChangeContentPublishSlot, useLis
 import type { PublishSlotView } from "@/shared/api/generated/model";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, EmptyState, ErrorState, Field, Input, Skeleton, Switch, Tag, toast } from "@/shared/ui";
+import { CtaLinksField } from "./CtaLinksField";
 import { NewsletterSettings } from "./NewsletterSettings";
+import { checkCtaLinks } from "./ctaLinks";
 import { SEND_CONFIRM, SLOT_CONFIRM, SLOT_NOTE } from "./labels";
 
 const say = (error: unknown) => toast.error(error instanceof Error ? error.message : "That didn't go through");
@@ -68,19 +70,21 @@ export function SlotRow({ slot, admin }: { slot: PublishSlotView; admin: boolean
       {SLOT_NOTE[slot.key] ? <p className="text-sm text-fg-muted">{SLOT_NOTE[slot.key]}</p> : null}
       {!slot.connected && slot.why_not ? <p className="text-sm text-fg-muted">{slot.why_not}</p> : null}
       {slot.setting_names.map((name) =>
-        admin ? (
+        name === "cta_links" && admin ? (
+          <CtaLinksField key={name} value={form[name] ?? text(settings[name])} onChange={(next) => setForm({ ...form, [name]: next })} />
+        ) : admin ? (
           <Field key={name} label={name.replace(/_/g, " ")}>
             <Input value={form[name] ?? text(settings[name])} onChange={(event) => setForm({ ...form, [name]: event.target.value })} />
           </Field>
         ) : (
           <p key={name} className="text-sm text-fg-muted">
-            {name.replace(/_/g, " ")}: {text(settings[name]) || "not set"}
+            {name === "cta_links" ? "Link for CTA button names" : name.replace(/_/g, " ")}: {text(settings[name]) || "not set"}
           </p>
         ),
       )}
       {admin && slot.setting_names.length > 0 ? (
         <div>
-          <Button disabled={change.isPending || Object.keys(form).length === 0} onClick={() => void keep()}>
+          <Button disabled={change.isPending || Object.keys(form).length === 0 || Boolean(checkCtaLinks(form.cta_links ?? ""))} onClick={() => void keep()}>
             Save settings
           </Button>
         </div>

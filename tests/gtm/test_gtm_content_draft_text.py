@@ -190,3 +190,96 @@ async def test_the_real_pillar_draft_goes_to_framer_as_a_page_and_as_an_article(
     assert (await _row(db_session, pid2)).state == "staged"
     article = FAKE.upserts[0]["fields"]
     assert (article["FAQ Question 1"], article["FAQ Question 2"], article["Meta Title"]) == ("What is it?", "Who is it for?", "AI implementation platform | Beacon") and "[S:" not in article["Content"] and "{" not in article["Content"]
+
+
+SENTENCE = "Request a demo to see how Beacon can execute implementation work inside your product."
+FIRST_REAL = {  # Deploy's read of the first Pillar draft: the call to action's sentence is already the start of the last section, and its route is a name, not an address
+    **REAL,
+    "sections": [*REAL["sections"], {"h2": "See how execution fits your implementation process", "body_md": f"{SENTENCE} It plugs into the work you already do."}],
+    "cta_blocks": [{"position": "End of page", "text": SENTENCE, "route": "demo_request"}],
+}
+
+
+CONTACT = "https://www.beacon.li/contact-us"
+LINK_JSON = json.dumps({"demo_request": CONTACT})
+
+
+def _words_of(draft: dict, links: str | None = None) -> str:
+    return draft_text.view(json.dumps(draft), None, None, None, links).text
+
+
+def test_a_call_to_action_already_in_the_page_is_said_once_and_a_symbolic_route_is_never_a_link_without_a_mapping():
+    said = _words_of(FIRST_REAL)
+    assert said.count(SENTENCE) == 1 and "demo_request" not in said and "](" not in said  # once, words only
+    assert said.count("Request a demo to see how Beacon") == 1
+
+
+def test_with_a_mapping_the_first_place_the_sentence_stands_becomes_the_link_not_a_second_copy():
+    said = _words_of(FIRST_REAL, LINK_JSON)
+    link = f"[{SENTENCE[:-1]}]({CONTACT})."
+    assert said.count("Request a demo to see how Beacon") == 1 and link + " It plugs into the work you already do." in said
+    assert "demo_request" not in said
+
+
+def test_a_call_to_action_not_in_the_page_is_added_once_as_words_or_as_a_link_when_mapped():
+    other = {**FIRST_REAL, "sections": REAL["sections"]}
+    plain = _words_of(other)
+    assert plain.count(SENTENCE) == 1 and "](demo_request)" not in plain and plain.index(SENTENCE) < plain.index("## FAQ")
+    linked = _words_of(other, json.dumps({"Demo Request": CONTACT}))  # a name is read without case or spaces
+    assert linked.count(SENTENCE) == 1 and f"[{SENTENCE}]({CONTACT})" in linked
+
+
+def test_position_words_are_read_loosely_and_never_raise():
+    def where(position) -> str:
+        text_ = _words_of({**REAL, "cta_blocks": [{"position": position, "text": "Go now", "route": "/go"}]})
+        return "after the answer" if text_.index("[Go now](/go)") < text_.index("# What it does") else "last"
+
+    assert [where(p) for p in ("End of page", "Top of page", "After intro", "after_answer", "bottom", "Footer")] == ["last", "after the answer", "after the answer", "after the answer", "last", "last"]
+    assert [where(p) for p in ("somewhere odd", "", None, 7, ["x"])] == ["last"] * 5  # unknown goes last
+
+
+def test_the_admins_link_names_are_one_json_object_of_https_addresses_and_anything_else_is_said_in_plain_words():
+    assert draft_text.check_link_names(None) is None and draft_text.check_link_names("  ") is None and draft_text.check_link_names(LINK_JSON) is None
+    assert draft_text.link_map(LINK_JSON) == {"demo_request": CONTACT} and draft_text.link_map(None) == {} and draft_text.link_map("") == {}
+    assert "not valid JSON" in draft_text.check_link_names("demo_request=https://x.io") and "JSON object" in draft_text.check_link_names("[1, 2]")
+    for bad in ("http://www.beacon.li/contact-us", "/contact-us", "javascript:alert(1)", "www.beacon.li", "ftp://x.io/a", ""):
+        said = draft_text.check_link_names(json.dumps({"demo_request": bad}))
+        assert said and "demo_request" in said and "https://" in said, bad
+        assert draft_text.link_map(json.dumps({"demo_request": bad})) == {}  # never a half-used map
+    assert "needs a name" in draft_text.check_link_names(json.dumps({" ": CONTACT})) and "full https:// address" in draft_text.check_link_names(json.dumps({"a": ["x"]}))
+
+
+async def test_the_slots_link_names_reach_the_framer_body_and_without_them_the_call_to_action_is_words_only(api, db_session):
+    _collections()
+    body = json.dumps(FIRST_REAL)
+    admin = (await _marketer(db_session, "admin"))[1]
+    pillar = {"collection": "Pillar pages", "live_page_base": "https://www.beacon.li/pillar/"}
+    assert (await api.put(f"/api/v2/content-pieces/publish-slots/{PILLAR.slot}", headers=admin, json={"enabled": True, "settings": pillar})).status_code == 200
+    pid, _ = await _approved_draft(api, db_session, "page", "Pillar pages", body=body, title="First pillar")
+    assert (await _row(db_session, pid)).state == "staged"
+    plain = FAKE.upserts[0]["fields"]["Body"]
+    assert plain.count("Request a demo to see how Beacon") == 1 and "<a " not in plain.split("See how execution")[1] and "demo_request" not in plain  # words only, once
+    FAKE.upserts.clear()
+    mapped = await api.put(f"/api/v2/content-pieces/publish-slots/{PILLAR.slot}", headers=admin, json={"settings": {"cta_links": LINK_JSON}})
+    assert mapped.status_code == 200 and json.loads(mapped.json()["settings"]["cta_links"]) == {"demo_request": CONTACT}
+    pid2, _ = await _approved_draft(api, db_session, "page", "Pillar pages", body=body, title="Second pillar")
+    assert (await _row(db_session, pid2)).state == "staged"
+    linked = FAKE.upserts[0]["fields"]["Body"]
+    assert linked.count("Request a demo to see how Beacon") == 1 and f'<a href="{CONTACT}">{SENTENCE[:-1]}</a>.' in linked
+
+
+async def test_the_link_names_are_saved_on_all_three_framer_slots_by_an_admin_and_a_wrong_one_is_refused_in_plain_words(api, db_session):
+    admin = (await _marketer(db_session, "admin"))[1]
+    marketer = (await _marketer(db_session))[1]
+    for slot in (PILLAR.slot, COMPARISON.slot, ARTICLES.slot):
+        url = f"/api/v2/content-pieces/publish-slots/{slot}"
+        assert "cta_links" in next(v for v in (await api.get("/api/v2/content-pieces/publish-slots", headers=admin)).json() if v["key"] == slot)["setting_names"]
+        ok = await api.put(url, headers=admin, json={"settings": {"cta_links": LINK_JSON}})
+        assert ok.status_code == 200 and json.loads(ok.json()["settings"]["cta_links"]) == {"demo_request": CONTACT}
+        for bad, words in (("demo_request=https://x.io", "not valid JSON"), ('{"demo_request": "http://www.beacon.li/contact-us"}', "full https:// address"), ('{"demo_request": "/contact-us"}', "full https:// address"), ('{"demo_request": "javascript:alert(1)"}', "full https:// address"), ('["x"]', "JSON object")):
+            refused = await api.put(url, headers=admin, json={"settings": {"cta_links": bad}})
+            assert refused.status_code == 422 and words in refused.text, (bad, refused.text)
+        assert json.loads((await api.put(url, headers=admin, json={"settings": {}})).json()["settings"]["cta_links"]) == {"demo_request": CONTACT}  # a refused save changed nothing
+        assert (await api.put(url, headers=marketer, json={"settings": {"cta_links": "{}"}})).status_code == 403  # not an admin
+        cleared = await api.put(url, headers=admin, json={"settings": {"cta_links": None}})
+        assert cleared.status_code == 200 and "cta_links" not in cleared.json()["settings"]
