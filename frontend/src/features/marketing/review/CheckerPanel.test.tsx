@@ -84,6 +84,23 @@ describe("CheckerPanel in plain words", () => {
     expect(details).toHaveTextContent("C1 · Headline");
   });
 
+  it("lists each passed check with a mark, its name and what it verified once opened", () => {
+    const rows = [
+      { id: "C5", name: "Claims rules", meaning: "No guarantees, and no 'only' without a source.", result: "fail", flags: [{ issue: "Uses only", fix: "Source it", evidence: "only 6 weeks", location: "Intro" }] },
+      { id: "C1", name: "Facts", meaning: "Every claim traces to a source.", result: "pass", flags: [] },
+      { id: "C3", name: "Placeholders", meaning: "", result: "pass", flags: [] },
+      { id: "C99", name: "", result: "pass", flags: [] },
+    ];
+    render(<CheckerPanel piece={{ ...real(), check_rows: rows } as never} />);
+    expect(screen.getByText("3 checks passed")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Checks that passed" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(list).toHaveTextContent("C1 · Facts: Every claim traces to a source.");
+    expect(list).toHaveTextContent("C3 · Placeholders");
+    expect(list).toHaveTextContent("C99");
+    expect(list.textContent).not.toContain("C3 · Placeholders:");
+  });
+
   it("does not show the old flat issue list when it has the rows, and still blocks nothing", () => {
     render(<CheckerPanel piece={real()} />);
     expect(screen.queryByText("Passive phrasing", { selector: "span" })).not.toBeInTheDocument();

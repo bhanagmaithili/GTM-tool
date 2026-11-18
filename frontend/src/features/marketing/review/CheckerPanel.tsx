@@ -3,6 +3,7 @@ import { formatDateTime } from "@/shared/lib/format";
 import { Tag, type TagColor } from "@/shared/ui";
 
 import { CheckerRows, type CheckRowView } from "./CheckerRows";
+import { RecheckBar, type RecheckExtras } from "./RecheckBar";
 
 /** The fields the Checker verdict adds to a piece (gtm/modules/content/schemas.py); not in the generated type until it is regenerated. */
 export interface CheckerExtras {
@@ -22,7 +23,8 @@ export const CHECK_VERDICT: Record<string, { label: string; color: TagColor; tex
 /** What the pipeline's Checker said about the draft. It shows what was found and blocks nothing: approving stays a person's call. A fail is in red, placed above the Approve button. */
 export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
   const { check_verdict: verdict, check_issues: issues = [], check_summary: summary, check_at: at, check_rows: rows = [] } = piece as ContentPieceDetail & CheckerExtras;
-  if (!verdict && issues.length === 0 && rows.length === 0) return null;
+  const again = piece as ContentPieceDetail & RecheckExtras;
+  if (!verdict && issues.length === 0 && rows.length === 0 && !again.can_recheck && !again.rechecking && !again.recheck_note) return null;
   const state = verdict ? CHECK_VERDICT[verdict] : null;
   const failed = verdict === "fail";
   return (
@@ -31,6 +33,7 @@ export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
         Checker {state ? <Tag color={state.color}>{state.label}</Tag> : <Tag color="gray">No verdict</Tag>}
         {at ? <span className="text-xs font-normal text-fg-muted">{formatDateTime(at)}</span> : null}
       </h3>
+      <RecheckBar piece={piece} />
       {summary ? <p className="text-sm">{summary}</p> : null}
       <p role={failed ? "alert" : undefined} className={`text-sm ${failed ? "text-danger" : "text-fg-muted"}`}>
         {state?.text ?? "The Checker answered without a pass, flag or fail."}

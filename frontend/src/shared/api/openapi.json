@@ -16690,9 +16690,15 @@
             "title": "Id",
             "type": "string"
           },
+          "meaning": {
+            "default": "",
+            "description": "One line on what this check verifies, from the CRM's catalog; empty when the Checker's own name for it is not the catalog's.",
+            "title": "Meaning",
+            "type": "string"
+          },
           "name": {
             "default": "",
-            "description": "The check's name when it sent one; empty otherwise.",
+            "description": "The check's name when it sent one, else the catalog's name for a known id; empty otherwise.",
             "title": "Name",
             "type": "string"
           },
@@ -21501,6 +21507,12 @@
             "title": "Can Post",
             "type": "boolean"
           },
+          "can_recheck": {
+            "default": false,
+            "description": "You may ask the Checker to read this draft again (its author, owner or an admin, on a draft the agent pipeline made). A paid Studio run: the button asks first.",
+            "title": "Can Recheck",
+            "type": "boolean"
+          },
           "can_review": {
             "description": "You may approve it or send it back (its approver or an admin, while it is in review).",
             "title": "Can Review",
@@ -21558,6 +21570,12 @@
             },
             "title": "Check Rows",
             "type": "array"
+          },
+          "check_stale": {
+            "default": false,
+            "description": "The text was edited after the Checker last read it, so its verdict may no longer hold.",
+            "title": "Check Stale",
+            "type": "boolean"
           },
           "check_summary": {
             "anyOf": [
@@ -21730,6 +21748,24 @@
             ],
             "description": "Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed.",
             "title": "Publish State"
+          },
+          "recheck_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a new check can't start now, in plain words (for example the Checker is switched off); empty when it can.",
+            "title": "Recheck Note"
+          },
+          "rechecking": {
+            "default": false,
+            "description": "A Checker run on this draft is queued or running now.",
+            "title": "Rechecking",
+            "type": "boolean"
           },
           "stage": {
             "default": 1,
@@ -22230,6 +22266,12 @@
             "title": "Can Post",
             "type": "boolean"
           },
+          "can_recheck": {
+            "default": false,
+            "description": "You may ask the Checker to read this draft again (its author, owner or an admin, on a draft the agent pipeline made). A paid Studio run: the button asks first.",
+            "title": "Can Recheck",
+            "type": "boolean"
+          },
           "can_review": {
             "description": "You may approve it or send it back (its approver or an admin, while it is in review).",
             "title": "Can Review",
@@ -22287,6 +22329,12 @@
             },
             "title": "Check Rows",
             "type": "array"
+          },
+          "check_stale": {
+            "default": false,
+            "description": "The text was edited after the Checker last read it, so its verdict may no longer hold.",
+            "title": "Check Stale",
+            "type": "boolean"
           },
           "check_summary": {
             "anyOf": [
@@ -22501,6 +22549,24 @@
             "default": false,
             "description": "Whether this piece's draft opens on a Preview with an Edit tab: the admin switch is on and the piece is a page, article or comparison page.",
             "title": "Readable",
+            "type": "boolean"
+          },
+          "recheck_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a new check can't start now, in plain words (for example the Checker is switched off); empty when it can.",
+            "title": "Recheck Note"
+          },
+          "rechecking": {
+            "default": false,
+            "description": "A Checker run on this draft is queued or running now.",
+            "title": "Rechecking",
             "type": "boolean"
           },
           "stage": {
@@ -121328,6 +121394,50 @@
         "summary": "Refresh Content Piece Publish Status",
         "tags": [
           "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/recheck": {
+      "post": {
+        "description": "Queue ONE Checker run on the text as it is now (a paid Studio run: the button asks first). Its verdict shows in the Checker panel when it lands.",
+        "operationId": "recheck_content_piece",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recheck Content Piece",
+        "tags": [
           "content"
         ]
       }

@@ -12,7 +12,9 @@ export interface CheckRow {
   flags?: CheckFlag[];
   /** The check's id as the Checker sent it, e.g. C7. */
   id?: string;
-  /** The check's name when it sent one; empty otherwise. */
+  /** One line on what this check verifies, from the CRM's catalog; empty when the Checker's own name for it is not the catalog's. */
+  meaning?: string;
+  /** The check's name when it sent one, else the catalog's name for a known id; empty otherwise. */
   name?: string;
   /** What this check found: pass, warn or fail; empty when it said something else. */
   result?: CheckRowResult;

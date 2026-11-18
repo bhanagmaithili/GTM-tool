@@ -138,7 +138,8 @@ class CheckFlag(BaseModel):
 
 class CheckRow(BaseModel):
     id: str = Field("", description="The check's id as the Checker sent it, e.g. C7.")
-    name: str = Field("", description="The check's name when it sent one; empty otherwise.")
+    name: str = Field("", description="The check's name when it sent one, else the catalog's name for a known id; empty otherwise.")
+    meaning: str = Field("", description="One line on what this check verifies, from the CRM's catalog; empty when the Checker's own name for it is not the catalog's.")
     result: Literal["pass", "warn", "fail", ""] = Field("", description="What this check found: pass, warn or fail; empty when it said something else.")
     flags: list[CheckFlag] = Field(default_factory=list, description="What it flagged under this check.")
 
@@ -178,6 +179,10 @@ class ContentPiece(BaseModel):
     check_at: datetime | None = Field(None, description="When the Checker's answer came in.")
     check_summary: str | None = Field(None, description="The Checker's one-paragraph note for the approver, when it sent one.")
     check_rows: list[CheckRow] = Field(default_factory=list, description="The Checker's answer one check at a time (passes included), for the plain-words panel; empty when it sent no per-check list. Display only.")
+    check_stale: bool = Field(False, description="The text was edited after the Checker last read it, so its verdict may no longer hold.")
+    can_recheck: bool = Field(False, description="You may ask the Checker to read this draft again (its author, owner or an admin, on a draft the agent pipeline made). A paid Studio run: the button asks first.")
+    rechecking: bool = Field(False, description="A Checker run on this draft is queued or running now.")
+    recheck_note: str | None = Field(None, description="Why a new check can't start now, in plain words (for example the Checker is switched off); empty when it can.")
 
 
 class PieceFaqItem(BaseModel):

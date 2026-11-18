@@ -1,0 +1,52 @@
+{
+  "id": "marketing-recheck",
+  "title": "Re-check after an edit",
+  "personas": [
+    "marketing",
+    "marketing_head",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "After you edit a draft, the Checker panel says so and re-runs once when you press Send for review; you can also press Re-check at any time (it asks first, each run is paid).",
+  "learned": [
+    "That the panel says 'Edited since the last check' after you save",
+    "That Send for review re-runs the Checker once and never waits for it",
+    "That Re-check asks first because each run is a paid Checker run"
+  ],
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-recheck",
+  "version": "v5.99-recheck",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Review and send and open a draft the agent wrote. In the Checker panel, find its verdict and when it was checked.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    },
+    {
+      "id": "s2",
+      "text": "Edit the draft text and save. The Checker panel now says 'Edited since the last check'.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    },
+    {
+      "id": "s3",
+      "text": "Press Re-check. It asks first, because it is a paid Checker run; say yes and the panel shows 'Checking now'. When the new verdict lands it replaces the old one and History says 'Re-checked after an edit'.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    },
+    {
+      "id": "s4",
+      "text": "Press Send for review on an edited draft: the Checker runs once on its own (History: 'Re-checked before review') and the send goes ahead without waiting. If the Checker is off, or does not answer within ten minutes, the panel says so and you can press Re-check again.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    }
+  ]
+}

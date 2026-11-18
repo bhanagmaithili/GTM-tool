@@ -5,6 +5,7 @@ is kept as sent in ``check_raw`` and the verdict stays empty. An answer with no 
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime
 from typing import Any
@@ -89,6 +90,7 @@ def parse(found: dict[str, Any] | None) -> dict[str, Any] | None:
     issues: list[dict[str, str]] = []
     if isinstance(part, dict):
         said = str(part.get("verdict") or "").strip().lower()
+        said = "flag" if said in ("pass_with_warnings", "pass with warnings") else said  # the live Checker's word for "only warnings"
         verdict = said if said in VERDICTS else None
         raw_issues = part.get("issues") if isinstance(part.get("issues"), list) else part.get("flags") if isinstance(part.get("flags"), list) else []
         issues = [i for i in (_issue(x) for x in raw_issues[:MAX_ISSUES]) if i]
@@ -96,10 +98,36 @@ def parse(found: dict[str, Any] | None) -> dict[str, Any] | None:
     return {"verdict": verdict, "issues": issues, "raw": _raw(part)}
 
 
-def apply(piece: Piece, checked: dict[str, Any] | None, now: datetime, *, replaced: bool = False) -> None:
-    """Keep the check on the piece; nothing changes when the answer had none, unless the body was replaced: a verdict about the old text must not stay on the new one."""
+def body_sha(body: str | None) -> str:
+    """A short fingerprint of the draft text, so the panel can say "edited since the last check" and the same text is never re-checked twice."""
+    return hashlib.sha256((body or "").strip().encode()).hexdigest()[:16]
+
+
+BRIEF_LIMIT = 3000
+
+
+def checked_brief(raw: Any) -> Any:
+    """The brief the draft was made from, when it was kept with the stamp."""
+    mark = raw.get("_crm") if isinstance(raw, dict) else None
+    return mark.get("brief") if isinstance(mark, dict) else None
+
+
+def checked_sha(raw: Any) -> str | None:
+    """The fingerprint of the text the kept check was about, when it was stamped (an older check has none and is never called stale)."""
+    mark = raw.get("_crm") if isinstance(raw, dict) else None
+    return mark.get("body_sha") if isinstance(mark, dict) else None
+
+
+def apply(piece: Piece, checked: dict[str, Any] | None, now: datetime, *, replaced: bool = False, sha: str | None = None) -> None:
+    """Keep the check on the piece; nothing changes when the answer had none, unless the body was replaced: a verdict about the old text must not stay on the new one. ``sha`` is the fingerprint of the text that was checked (default: the piece's text now)."""
     if not checked:
         if replaced:
             piece.check_verdict, piece.check_issues, piece.check_raw, piece.check_at = None, [], None, None
         return
-    piece.check_verdict, piece.check_issues, piece.check_raw, piece.check_at = checked["verdict"], checked["issues"], checked["raw"], now
+    raw = checked["raw"]
+    mark: dict[str, Any] = {"body_sha": sha or body_sha(piece.body)}
+    kept_brief = checked.get("brief") or checked_brief(piece.check_raw)  # the draft's brief rides along with the stamp so a re-check can send it (the Checker's C6 only warns without one)
+    if kept_brief and len(json.dumps(kept_brief, default=str)) <= BRIEF_LIMIT:
+        mark["brief"] = kept_brief
+    stamped = {**raw, "_crm": mark} if isinstance(raw, dict) else raw
+    piece.check_verdict, piece.check_issues, piece.check_raw, piece.check_at = checked["verdict"], checked["issues"], stamped, now

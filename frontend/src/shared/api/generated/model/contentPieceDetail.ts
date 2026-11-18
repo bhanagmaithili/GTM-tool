@@ -31,6 +31,7 @@ import type { ContentPieceDetailPostedUrl } from './contentPieceDetailPostedUrl'
 import type { ContentPieceDetailProgram } from './contentPieceDetailProgram';
 import type { ContentPieceDetailPublish } from './contentPieceDetailPublish';
 import type { ContentPieceDetailPublishState } from './contentPieceDetailPublishState';
+import type { ContentPieceDetailRecheckNote } from './contentPieceDetailRecheckNote';
 import type { ContentPieceDetailStagingLink } from './contentPieceDetailStagingLink';
 import type { ContentPieceDetailStatus } from './contentPieceDetailStatus';
 
@@ -49,6 +50,8 @@ export interface ContentPieceDetail {
   can_edit: boolean;
   /** You may mark it as posted (its author or an admin, once it is approved). */
   can_post: boolean;
+  /** You may ask the Checker to read this draft again (its author, owner or an admin, on a draft the agent pipeline made). A paid Studio run: the button asks first. */
+  can_recheck?: boolean;
   /** You may approve it or send it back (its approver or an admin, while it is in review). */
   can_review: boolean;
   /** You may send it for review. */
@@ -62,6 +65,8 @@ export interface ContentPieceDetail {
   check_issues?: CheckIssue[];
   /** The Checker's answer one check at a time (passes included), for the plain-words panel; empty when it sent no per-check list. Display only. */
   check_rows?: CheckRow[];
+  /** The text was edited after the Checker last read it, so its verdict may no longer hold. */
+  check_stale?: boolean;
   /** The Checker's one-paragraph note for the approver, when it sent one. */
   check_summary?: ContentPieceDetailCheckSummary;
   /** What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call. */
@@ -92,6 +97,10 @@ export interface ContentPieceDetail {
   publish_state?: ContentPieceDetailPublishState;
   /** Whether this piece's draft opens on a Preview with an Edit tab: the admin switch is on and the piece is a page, article or comparison page. */
   readable?: boolean;
+  /** Why a new check can't start now, in plain words (for example the Checker is switched off); empty when it can. */
+  recheck_note?: ContentPieceDetailRecheckNote;
+  /** A Checker run on this draft is queued or running now. */
+  rechecking?: boolean;
   /** Which approval stage it is in. Only a video has a second one: the script first, then the final file. */
   stage?: number;
   /** A page's staging preview address (http or https), when the website step wrote one; empty for every other piece. */
