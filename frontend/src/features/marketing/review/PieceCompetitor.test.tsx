@@ -23,6 +23,11 @@ describe("Competitor on a comparison page", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("tells the author to name one company, not a category", () => {
+    show(piece());
+    expect(screen.getByText(/Name one company \(for example Rocketlane\), not a category/)).toBeInTheDocument();
+  });
+
   it("saves the name typed, trimmed, under the key competitor", async () => {
     const save = show(piece());
     expect(screen.getByRole("button", { name: "Save competitor" })).toBeDisabled();

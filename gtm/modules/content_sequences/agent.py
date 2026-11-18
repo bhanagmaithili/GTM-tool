@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, pipeline, plain_names, research_inputs, service
+from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, pipeline, plain_names, refresh_inputs, research_inputs, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -178,6 +178,14 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         if request.get("stage") == "draft" and (gap := await research_inputs.gap_message(session, run, piece, seq.piece_kind)):  # the safety net behind start_draft
             raise StudioError(f"Not sent to Studio: {gap.removeprefix('Not started: ')}")
         payload.update(await research_inputs.for_run(session, run, piece, seq.piece_kind, payload.get("source_library")))  # research / competitor_research: the drafters refuse to write without them
+        if refresh := await refresh_inputs.for_run(session, run, await research_inputs.idea_of(session, run), seq.piece_kind):  # a (refresh) theme: the page it replaces, so the Brief does not ask for it
+            payload.update(refresh)
+            payload["request"].update(refresh)
+            page = refresh["existing_asset"]
+            payload["registry_overlap"] = [*(payload.get("registry_overlap") or []), {"asset_id": page.get("asset_id"), "title": page.get("title") or "", "url": page.get("url"), "cluster_id": None}]  # where the Brief looks for the page a run replaces (its answer is then refresh_existing with that asset)
+            line = f"Refresh existing page {page.get('url')}" + (f", asset {page['asset_id']}" if page.get("asset_id") else "") + "."
+            for part in (payload, payload["request"]):
+                part["notes"] = f"{part.get('notes') or ''} {line}".strip()  # and in words: the Brief reads request.notes
         for said in (payload.get("approved_facts_note"), payload.get("competitor_claims_note")):
             line = f"{said[0].upper()}{said[1:]}." if said else ""
             if line and line not in (run.agent_message or ""):
@@ -200,6 +208,8 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         payload["approver"] = {"id": str(piece.approved_by_id) if piece.approved_by_id else None, "name": who.name if who else None}
         payload["approved_at"] = piece.approved_at.isoformat() if piece.approved_at else None
     names = await pipeline.hidden_names(session, piece, " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part))  # an anonymised customer is never named to Studio, in the draft call or the package call
+    inner = payload.get("request")
+    studio.request = {**(studio.request or {}), "payload_keys": sorted(payload), "request_keys": sorted(inner) if isinstance(inner, dict) else []}  # what was sent, by KEY NAME only (never a value), so a field Studio drops can be seen in the run log
     return anonymise.scrub_deep(payload, names) if names else payload
 
 

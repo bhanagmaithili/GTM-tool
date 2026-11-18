@@ -116,6 +116,11 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     rival = (await competitor.values(session, [piece])).get(piece.id) if piece is not None else None
     if rival:
         out["competitor"] = rival  # additive: the competitor a comparison page is about (named by its author); the claims above are about the same one
+        out["request"]["competitor"] = rival  # and where the Brief step reads the rest of its request
+        out["request"].setdefault("goal", f"Comparison page: Beacon vs {rival}.")  # the Brief reads only request{request_id, source, asset_type, channel, motion, persona, tier, goal, due_hint, requested_by, notes}: a key of its own for the rival is dropped before it, so it is also said in words
+        said = f"Comparison page: Beacon vs {rival}. Name the competitor {rival}."
+        for part in (out, out["request"]):
+            part["notes"] = f"{part.get('notes') or ''} {said}".strip()
     out.update(await guidelines.for_request(session, channel_text=channel, program=program))  # additive, only while the writing-guidelines switch is on: house_style, channel_guidelines (the Checker reads them from this call too)
     return anonymise.scrub_deep(out, names) if names else out  # the theme, notes, title, brief fields and permission scope are scrubbed too
 

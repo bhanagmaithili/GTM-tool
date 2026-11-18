@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content import competitor, research_notes
 from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content_sequences import refresh_inputs
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Idea
 
 MAX_ITEMS = 12  # per source of research
@@ -87,6 +88,8 @@ async def for_run(session: AsyncSession, run: Any, piece: Piece | None, kind: st
 
 async def gap_message(session: AsyncSession, run: Any, piece: Piece | None, kind: str) -> str | None:
     """Why the pipeline can't be asked yet, in plain words; None when it can. Only a comparison page can wait: it needs the rival named and the author's pasted research about them (its drafter refuses without them); an article and a page never wait."""
+    if said := await refresh_inputs.gap(session, run, await idea_of(session, run), kind):  # a (refresh) theme with no address for the page it replaces: the Brief would ask for it and end the run
+        return said
     if kind not in NEEDS:
         return None
     notes = (await research_notes.values(session, [piece])).get(piece.id) if piece is not None else None

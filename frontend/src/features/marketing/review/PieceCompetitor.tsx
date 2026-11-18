@@ -22,7 +22,7 @@ export function PieceCompetitor({ piece, busy, save }: { piece: ContentPieceDeta
   }
   return (
     <section aria-label="Competitor" className="flex flex-col gap-2">
-      <Field label="Competitor">
+      <Field label="Competitor" hint="Name one company (for example Rocketlane), not a category. The writer needs a real company to compare us with.">
         <div className="flex flex-wrap items-center gap-2">
           <Input aria-label="Competitor" className="min-w-0 flex-1" value={value} maxLength={120} placeholder="Competitor's name" onChange={(event) => setTyped(event.target.value)} />
           <Button disabled={busy || value.trim() === saved} onClick={() => save(asChange(value.trim()))}>
