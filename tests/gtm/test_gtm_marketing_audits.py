@@ -901,3 +901,28 @@ async def test_an_answer_cut_off_mid_string_keeps_the_findings_that_arrived_whol
     assert row[0] == "succeeded" and row[1] == "Partial: the answer was cut off (2 findings kept); re-run with fewer pages." and row[2] is None and "beac" in json.dumps(row[3])  # the body is kept
     states = dict((await db_session.execute(text("SELECT fingerprint, status FROM mp_finding"))).all())
     assert states == {"t:old": "open", "t:1": "open", "t:2": "open"}  # the earlier finding is not closed by a cut-off answer
+
+
+async def test_the_same_finding_on_two_pages_makes_two_tasks_that_each_name_their_page(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/website_sanity", json={"agent_id": "san1", "enabled": True}, headers=ceo)
+    run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
+    same = "Remove the publishing-preview placeholder"
+    rows = [{"title": same, "detail": "Paste headings above to preview.", "channel": "Blog articles", "severity": "medium", "fingerprint": "t:a", "asset_ref": "https://www.beacon.li/blog/a"},
+            {"title": same, "detail": "Paste headings above to preview.", "channel": "Blog articles", "severity": "medium", "fingerprint": "t:b", "url": "https://beacon.li/blog/b/"},
+            {"title": "No address given", "detail": "words", "channel": "Blog articles", "severity": "low", "fingerprint": "t:c"},
+            {"title": "Check beacon.li/blog/d now", "channel": "Blog articles", "severity": "low", "fingerprint": "t:d", "asset_ref": "beacon.li/blog/d"},
+            {"title": "An asset id", "channel": "Blog articles", "severity": "low", "fingerprint": "t:e", "asset_ref": "asset-123"}]
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], rows), headers=TOKEN)
+    await db_session.commit()
+    got = {r[0]: (r[1], r[2]) for r in (await db_session.execute(text("SELECT f.fingerprint, t.title, t.description FROM mp_finding f JOIN tasks t ON t.id = f.task_id"))).all()}
+    assert got["t:a"] == (f"Website sanity check: {same} (/blog/a)", "Page: https://beacon.li/blog/a\n\nPaste headings above to preview.")
+    assert got["t:b"][0] == f"Website sanity check: {same} (/blog/b)" and got["t:b"][1].startswith("Page: https://beacon.li/blog/b")
+    assert got["t:c"] == ("Website sanity check: No address given", "words")  # no address: as before
+    assert got["t:d"] == ("Website sanity check: Check beacon.li/blog/d now", "Page: https://beacon.li/blog/d")  # the title already names the page
+    assert got["t:e"] == ("Website sanity check: An asset id", None)  # an asset id is not a page address
+    shown = {f["title"] + f["asset_ref"]: f for f in (await api.get(f"{BASE}/audits/website_sanity/findings", headers=ceo)).json() if f["asset_ref"]}
+    assert shown[same + "beacon.li/blog/a"]["asset_ref"] == "beacon.li/blog/a"

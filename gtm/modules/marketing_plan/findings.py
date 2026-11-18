@@ -58,6 +58,15 @@ def norm_ref(value: Any) -> str | None:
     return f"{host}{path}"[:2000]
 
 
+def page_of(ref: str | None) -> tuple[str, str] | None:
+    """(the page's https address, its path or host) when a finding's ``asset_ref`` is a page address; None for an asset id or anything else."""
+    text = (ref or "").strip()
+    host, _, rest = text.partition("/")
+    if not text or " " in text or "." not in host:
+        return None
+    return f"https://{text}", (f"/{rest}" if rest else host)
+
+
 META_KEYS = ("issue", "excerpt", "customer", "approved_alternative")  # the claims audit's own words about a finding, kept as sent (text, each cut to 1000)
 
 
@@ -155,8 +164,14 @@ async def _task(session: AsyncSession, audit: AuditRecord, finding: FindingRecor
         return None
     channel = finding.channel or audit.channel
     task_id, now = uuid.uuid4(), utc_now_naive()
+    title, description = f"{audit.name}: {finding.title}", finding.detail
+    page = page_of(finding.asset_ref)
+    if page:  # the task must say which page: the same words on five pages are five different tasks
+        description = f"Page: {page[0]}" + (f"\n\n{finding.detail}" if finding.detail else "")
+        if page[1] not in finding.title and page[0] not in finding.title:
+            title = f"{title} ({page[1]})"
     await session.execute(tasks.insert().values(
-        id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=f"{audit.name}: {finding.title}"[:500], description=finding.detail, status="open",
+        id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=title[:500], description=description, status="open",
         priority="high" if finding.severity == "high" else "medium", source="audit_finding", due_at=now + DUE, assigned_to_id=owner, created_by_id=by,
         program=(motion.program_value or motion.key) if motion else None, channel=channel, action_payload={"item_type": "audit_finding", "finding_id": str(finding.id)},
         created_at=now, updated_at=now, workspace="marketing",

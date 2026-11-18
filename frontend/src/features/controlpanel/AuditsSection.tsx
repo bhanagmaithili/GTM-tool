@@ -38,6 +38,10 @@ function Findings({ auditKey }: { auditKey: string }) {
           <div className="min-w-0 flex-1">
             <p className="break-words font-medium">{f.title}</p>
             {f.detail ? <p className="break-words text-fg-muted">{f.detail}</p> : null}
+            {f.asset_ref && f.asset_ref.split("/")[0].includes(".") && !f.asset_ref.includes(" ") ? (
+              <p className="break-words text-fg-muted">Page: <a className="underline" href={`https://${f.asset_ref}`} target="_blank" rel="noreferrer">{f.asset_ref}</a></p>
+            ) : null}
+            {f.screenshot_url ? <p className="break-words text-fg-muted"><a className="underline" href={f.screenshot_url} target="_blank" rel="noreferrer">Screenshot</a></p> : null}
             {f.excerpt ? <p className="break-words text-fg-muted">The page said: “{f.excerpt}”</p> : null}
             {f.issue ? <p className="break-words text-fg-muted">What is wrong: {ISSUES[f.issue] ?? f.issue}{f.customer ? ` (${f.customer})` : ""}</p> : null}
             {f.approved_alternative ? <p className="break-words text-fg-muted">Use instead: {f.approved_alternative}</p> : null}
