@@ -28,6 +28,7 @@ import type { ContentPiecePostedUrl } from './contentPiecePostedUrl';
 import type { ContentPieceProgram } from './contentPieceProgram';
 import type { ContentPiecePublishState } from './contentPiecePublishState';
 import type { ContentPieceRecheckNote } from './contentPieceRecheckNote';
+import type { ContentPieceResearchNotes } from './contentPieceResearchNotes';
 import type { ContentPieceStatus } from './contentPieceStatus';
 
 export interface ContentPiece {
@@ -87,6 +88,8 @@ export interface ContentPiece {
   recheck_note?: ContentPieceRecheckNote;
   /** A Checker run on this draft is queued or running now. */
   rechecking?: boolean;
+  /** The research notes an author pasted for an article or a comparison page (what the content pipeline's drafter reads as research); empty for every other kind or until set. */
+  research_notes?: ContentPieceResearchNotes;
   /** Which approval stage it is in. Only a video has a second one: the script first, then the final file. */
   stage?: number;
   status: ContentPieceStatus;

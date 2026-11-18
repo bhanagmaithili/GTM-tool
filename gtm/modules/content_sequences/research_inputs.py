@@ -1,0 +1,97 @@
+"""What the content pipeline's drafter reads as research. Studio's article and comparison drafters REFUSE to draft (status error, no draft) when ``research`` (article) or ``competitor_research`` (comparison page) is empty,
+so the CRM builds both from what it already has and, when there is nothing to build them from, the run waits with a plain reason instead of failing at Studio.
+
+- ``research`` (a list of {title, url, summary, source}, the shape of Studio's own default ``[]``): the call's source-library summaries (approved facts: title, summary, url), the evidence and notes of the backlog idea this run took as its theme, the theme brief
+  (why now, audience, angle), and the author's pasted Research notes (an article's, and a comparison page's too, since its drafter reads ``research`` as well).
+- ``competitor_research`` (the same shape): the author's pasted Research notes on a comparison page, one item per pasted block.
+
+Only a comparison page waits: until the rival is named and research about them is pasted. An article and a page run exactly as they did before, with ``research`` carrying whatever items there are (an empty list when none). Read only; nothing is sent or written here.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.content import competitor, research_notes
+from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.marketing_backlog.models import BacklogItemRecord as Idea
+
+MAX_ITEMS = 12  # per source of research
+MAX_TOTAL = 24
+NEEDS = ("comparison_page",)  # the kind that waits: its drafter refuses without research about the rival (an article and a page have drafted without any)
+_URL = re.compile(r"https?://[^\s<>\")\]]+", re.IGNORECASE)
+
+
+def _item(title: str, summary: str, *, url: str | None = None, source: str) -> dict[str, Any]:
+    return {"title": " ".join(title.split())[:200], "url": url, "summary": summary.strip()[:1500], "source": source}
+
+
+def notes_items(text: str | None, *, source: str) -> list[dict[str, Any]]:
+    """One item per pasted block (blocks are separated by a blank line); a block's first web address is its url and its first line its title."""
+    out = []
+    for block in (b.strip() for b in (text or "").replace("\r\n", "\n").split("\n\n")):
+        if not block:
+            continue
+        found = _URL.search(block)
+        first = block.splitlines()[0].strip()
+        out.append(_item(first or "Research note", block, url=found.group(0).rstrip(".,;") if found else None, source=source))
+    return out[:MAX_ITEMS]
+
+
+async def idea_of(session: AsyncSession, run: Any) -> Idea | None:
+    """The backlog idea this run took as its theme (the idea records the run that used it)."""
+    return await session.scalar(select(Idea).where(Idea.run_id == run.id).order_by(Idea.updated_at.desc()).limit(1)) if run is not None else None
+
+
+def idea_items(idea: Idea | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(the idea's evidence, one item each; the theme brief: why now, who it is for, the angle, the phrase to win)."""
+    if idea is None:
+        return [], []
+    evidence = []
+    for e in idea.evidence or []:
+        e = e if isinstance(e, dict) else {"excerpt": str(e)}
+        said = str(e.get("excerpt") or "").strip()
+        ref = str(e.get("ref") or "").strip()
+        if said or ref:
+            evidence.append(_item(str(e.get("source") or ref or "Evidence"), said or ref, url=ref if ref.lower().startswith(("http://", "https://")) else None, source="backlog idea evidence"))
+    brief = [f"{label}: {value}" for label, value in (("Why now", idea.why_now), ("Audience", idea.audience), ("Angle", idea.angle), ("Phrase to win", idea.target_phrase)) if (value or "").strip()]
+    return evidence[:MAX_ITEMS], ([_item(f"Theme brief: {idea.title}", "\n".join(brief), source="backlog idea")] if brief else [])
+
+
+def library_items(library: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """The source library's entries that say something, as research items (title, summary, url)."""
+    return [_item(str(s.get("title") or s.get("source_id") or "Source"), str(s.get("summary") or ""), url=s.get("url") or None, source="source library") for s in (library or []) if str(s.get("summary") or "").strip()][:MAX_ITEMS]
+
+
+def _run_notes(run: Any) -> list[dict[str, Any]]:
+    said = (getattr(run, "notes", None) or "").strip()
+    return [_item("Notes for this theme", said, source="idea notes")] if said else []
+
+
+async def for_run(session: AsyncSession, run: Any, piece: Piece | None, kind: str, library: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """{research, competitor_research} for the pipeline call, both lists (empty when there is nothing). ``library`` is the call's own source_library."""
+    evidence, brief = idea_items(await idea_of(session, run))
+    notes = (await research_notes.values(session, [piece])).get(piece.id) if piece is not None else None
+    pasted = notes_items(notes, source="author's research notes")
+    sources = library_items(library)
+    said = _run_notes(run)
+    if kind == "comparison_page":
+        return {"research": [*evidence, *said, *brief, *sources, *pasted][:MAX_TOTAL], "competitor_research": pasted}
+    if kind == "article":
+        return {"research": [*evidence, *said, *brief, *pasted, *sources][:MAX_TOTAL], "competitor_research": []}
+    return {"research": [*evidence, *said, *brief, *sources][:MAX_TOTAL], "competitor_research": []}  # a page: no Research notes box, so what its sources, idea and the run's notes say
+
+
+async def gap_message(session: AsyncSession, run: Any, piece: Piece | None, kind: str) -> str | None:
+    """Why the pipeline can't be asked yet, in plain words; None when it can. Only a comparison page can wait: it needs the rival named and the author's pasted research about them (its drafter refuses without them); an article and a page never wait."""
+    if kind not in NEEDS:
+        return None
+    notes = (await research_notes.values(session, [piece])).get(piece.id) if piece is not None else None
+    named = (await competitor.values(session, [piece])).get(piece.id) if piece is not None else None
+    missing = [words for words, found in (("name the competitor", named), ("paste public, recent research about them under Research notes (links and key facts, one block per source)", notes)) if not found]
+    if not missing:
+        return None
+    return f"Not started: add research notes. A comparison page needs the rival and real research about them: {' and '.join(missing)}. Do it on this period's piece in Review and send, then press Draft now (or the daily check starts it)."

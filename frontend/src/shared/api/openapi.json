@@ -21767,6 +21767,18 @@
             "title": "Rechecking",
             "type": "boolean"
           },
+          "research_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The research notes an author pasted for an article or a comparison page (what the content pipeline's drafter reads as research); empty for every other kind or until set.",
+            "title": "Research Notes"
+          },
           "stage": {
             "default": 1,
             "description": "Which approval stage it is in. Only a video has a second one: the script first, then the final file.",
@@ -21988,6 +22000,19 @@
               }
             ],
             "title": "Program"
+          },
+          "research_notes": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public, recent sources about the topic (an article) or the rival (a comparison page): links and key facts, one block per source. The drafter reads them; it will not write without research.",
+            "title": "Research Notes"
           },
           "title": {
             "anyOf": [
@@ -22568,6 +22593,18 @@
             "description": "A Checker run on this draft is queued or running now.",
             "title": "Rechecking",
             "type": "boolean"
+          },
+          "research_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The research notes an author pasted for an article or a comparison page (what the content pipeline's drafter reads as research); empty for every other kind or until set.",
+            "title": "Research Notes"
           },
           "stage": {
             "default": 1,

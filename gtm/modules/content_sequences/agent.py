@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, pipeline, plain_names, service
+from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, pipeline, plain_names, research_inputs, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -113,6 +113,9 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
     if gap:  # the Brief agent rejects a missing motion or persona: the run waits with the reason shown, no Studio call is made, and the daily check starts it once they are set
         run.agent_state, run.agent_message = "waiting", gap
         return gap
+    if (step.agent or "pipeline") == "pipeline" and (gap := await research_inputs.gap_message(session, run, held, seq.piece_kind)):  # Studio's article and comparison drafters refuse without research: the run waits and says "add research notes", no Studio call is made
+        run.agent_state, run.agent_message = "waiting", gap
+        return gap
     drafter = step.user_id or seq.owner_id
     piece = await ensure_piece(session, seq, run, drafter, now)
     slot = await session.get(StudioJobSlotRecord, SLOTS[step.agent or "pipeline"])
@@ -172,6 +175,9 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     if request.get("agent") == "pipeline":
         payload.update(await pipeline.payload(session, piece, asset_type=seq.piece_kind, channel=plain_names.plain(seq.channel), program=plain_names.plain(seq.program), theme=run.theme, request_id=str(studio.id), due_hint=due.isoformat(),
                                               requested_by=(owner.name if owner else "") or "", notes=run.notes, **asked))
+        if request.get("stage") == "draft" and (gap := await research_inputs.gap_message(session, run, piece, seq.piece_kind)):  # the safety net behind start_draft
+            raise StudioError(f"Not sent to Studio: {gap.removeprefix('Not started: ')}")
+        payload.update(await research_inputs.for_run(session, run, piece, seq.piece_kind, payload.get("source_library")))  # research / competitor_research: the drafters refuse to write without them
         for said in (payload.get("approved_facts_note"), payload.get("competitor_claims_note")):
             line = f"{said[0].upper()}{said[1:]}." if said else ""
             if line and line not in (run.agent_message or ""):

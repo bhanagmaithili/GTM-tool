@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent, brief_inputs, checker
+from gtm.modules.content_sequences import agent, brief_inputs, checker, research_inputs
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -50,6 +50,8 @@ async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step
         return "Redrafting needs the period's theme. Type one on this run first."
     gap = await brief_inputs.gap_message(session, seq, piece, " ".join(part for part in (run.theme, run.notes, piece.title) if part))
     if gap:
+        return gap
+    if gap := await research_inputs.gap_message(session, run, piece, seq.piece_kind):
         return gap
     slot = await session.get(StudioJobSlotRecord, agent.PIPELINE_SLOT)
     studio = agent._queue(session, run, agent="pipeline", stage="draft", now=now, extra={"piece_id": str(piece.id), "redraft": True}, slot=slot)  # type: ignore[arg-type]

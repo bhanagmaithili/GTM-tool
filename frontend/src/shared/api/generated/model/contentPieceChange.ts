@@ -15,6 +15,7 @@ import type { ContentPieceChangeFactIds } from './contentPieceChangeFactIds';
 import type { ContentPieceChangeKind } from './contentPieceChangeKind';
 import type { ContentPieceChangeLink } from './contentPieceChangeLink';
 import type { ContentPieceChangeProgram } from './contentPieceChangeProgram';
+import type { ContentPieceChangeResearchNotes } from './contentPieceChangeResearchNotes';
 import type { ContentPieceChangeTitle } from './contentPieceChangeTitle';
 
 /**
@@ -32,5 +33,7 @@ export interface ContentPieceChange {
   kind?: ContentPieceChangeKind;
   link?: ContentPieceChangeLink;
   program?: ContentPieceChangeProgram;
+  /** Public, recent sources about the topic (an article) or the rival (a comparison page): links and key facts, one block per source. The drafter reads them; it will not write without research. */
+  research_notes?: ContentPieceChangeResearchNotes;
   title?: ContentPieceChangeTitle;
 }

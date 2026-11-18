@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import chains, competitor, links, posting, publish_api, recheck_api, service, tool_publish_api, tool_publish_flow
+from gtm.modules.content import chains, competitor, links, posting, publish_api, recheck_api, research_notes, service, tool_publish_api, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content_sequences import measure_api
 from gtm.modules.content.models import ContentPieceRecord as Record
@@ -97,6 +97,8 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
             setattr(piece, name, service.tidy(sent[name]))
     if "competitor" in sent:
         await competitor.set_value(session, piece, sent["competitor"], utc_now_naive())
+    if "research_notes" in sent:
+        await research_notes.set_value(session, piece, sent["research_notes"], utc_now_naive())
     service.log(session, piece, actor, "edited")
     await session.commit()
     return await service.detail(session, actor, piece)

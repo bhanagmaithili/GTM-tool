@@ -81,6 +81,7 @@ class ContentPieceChange(BaseModel):
     _link_ok = field_validator("link")(_web_link)
     claim_ids: list[uuid.UUID] | None = Field(None, max_length=30)
     competitor: str | None = Field(None, max_length=120)
+    research_notes: str | None = Field(None, max_length=8000, description="Public, recent sources about the topic (an article) or the rival (a comparison page): links and key facts, one block per source. The drafter reads them; it will not write without research.")
 
 
 class Say(BaseModel):
@@ -166,6 +167,7 @@ class ContentPiece(BaseModel):
     stage: int = Field(1, description="Which approval stage it is in. Only a video has a second one: the script first, then the final file.")
     claims: list[LinkedClaim] = Field(default_factory=list, description="The competitor claims it uses, with what each is today.")
     competitor: str | None = Field(None, description="The competitor a comparison page compares us with; empty for every other kind until set.")
+    research_notes: str | None = Field(None, description="The research notes an author pasted for an article or a comparison page (what the content pipeline's drafter reads as research); empty for every other kind or until set.")
     chain: list[ChainState] = Field(description="Its approval steps, when this kind of piece has a chain: who, and which are done. Empty for a single approval.")
     created_at: datetime
     updated_at: datetime
