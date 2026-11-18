@@ -45,6 +45,7 @@ import type {
   OverturnNotAFit200,
   PicklistOption,
   ReceiveLeadsBody,
+  ReviewSnapshot,
   RoutingSettings,
   RoutingSuggestion,
   RoutingView,
@@ -1326,6 +1327,107 @@ export const useOverturnNotAFit = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * What a lead that matches an existing account or person needs before someone decides: the account's status, its deals, whether the person is in a campaign, who the AE and SDR are, and what this lead says.
+ * @summary Get Lead Review
+ */
+export const getGetLeadReviewUrl = (leadId: string,) => {
+
+
+  
+
+  return `/api/v2/intake/leads/${leadId}/review`
+}
+
+export const getLeadReview = async (leadId: string, options?: RequestInit): Promise<ReviewSnapshot> => {
+  
+  return apiFetch<ReviewSnapshot>(getGetLeadReviewUrl(leadId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetLeadReviewQueryKey = (leadId?: string,) => {
+    return [
+    `/api/v2/intake/leads/${leadId}/review`
+    ] as const;
+    }
+
+    
+export const getGetLeadReviewQueryOptions = <TData = Awaited<ReturnType<typeof getLeadReview>>, TError = HTTPValidationError>(leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLeadReviewQueryKey(leadId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLeadReview>>> = ({ signal }) => getLeadReview(leadId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(leadId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLeadReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLeadReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getLeadReview>>>
+export type GetLeadReviewQueryError = HTTPValidationError
+
+
+export function useGetLeadReview<TData = Awaited<ReturnType<typeof getLeadReview>>, TError = HTTPValidationError>(
+ leadId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadReview>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadReview<TData = Awaited<ReturnType<typeof getLeadReview>>, TError = HTTPValidationError>(
+ leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadReview>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadReview<TData = Awaited<ReturnType<typeof getLeadReview>>, TError = HTTPValidationError>(
+ leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Lead Review
+ */
+
+export function useGetLeadReview<TData = Awaited<ReturnType<typeof getLeadReview>>, TError = HTTPValidationError>(
+ leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLeadReviewQueryOptions(leadId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Who should get this lead and why: whoever already works its account, else the next rep in the rotation for where the account is based.
  * @summary Get Lead Routing
  */

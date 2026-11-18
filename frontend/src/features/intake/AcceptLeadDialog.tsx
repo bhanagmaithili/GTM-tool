@@ -12,6 +12,7 @@ import { channelFor, parseChannel, secondChoices, secondKind, serializeChannel }
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
 import { acceptPath, leadName, setsAccountOwner } from "./leads";
+import { ReviewSnapshot } from "./ReviewSnapshot";
 import { RoutingPick } from "./RoutingPick";
 import { useLeadRouting, type RoutingChoice } from "./useRouting";
 
@@ -136,11 +137,12 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
     >
       <div className="flex flex-col gap-3">
         {error ? <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null}
+        {lead.state ? <ReviewSnapshot lead={lead} /> : null}
         {blocked ? (
           <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-fg">Only admins and the marketing team can add leads to marketing accounts, so one of them needs to accept this one.</p>
         ) : null}
         {path === "existing" && lead.prospect ? (
-          <Link to={`/prospects/${lead.prospect.id}`} className="text-sm text-fg underline underline-offset-2">
+          <Link to={`/prospects/${lead.prospect.id}`} target="_blank" rel="noopener noreferrer" className="text-sm text-fg underline underline-offset-2">
             Open {lead.prospect.name}
           </Link>
         ) : (

@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_serializer
 
 from gtm.modules.intake.attribution import ATTRIBUTION_KEYS, LIMIT, URL_LIMIT, normalise
+from gtm.modules.intake.review_schemas import MatchState
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -132,6 +133,7 @@ class InboundLead(BaseModel):
     reason: str | None
     account: LeadMatch | None = Field(description="The account it went to, or the one its domain matches while pending.")
     prospect: LeadMatch | None = Field(description="The prospect it became, or the one its email matches while pending.")
+    state: MatchState | None = Field(None, description="For a waiting lead that matches an account or person: the account's status, deals, owners, hold, campaign, and why auto-accept never takes it.")
     decided_by: PersonRef | None
     decided_at: UtcDatetime | None
     side: Literal["sales", "partnership", "unclear"] | None = Field(None, description="Which side the lead is on. Null = never asked; the Sales inbox treats it as sales.")
