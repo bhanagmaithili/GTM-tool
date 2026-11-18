@@ -125,6 +125,23 @@ async def _reddit_sessions(client: ReportingClient, prop: str, start: date, end:
     return sum(float(r.get("sessions") or 0) for r in rows)
 
 
+LISTING_HOSTS = {"g2": "g2.com", "capterra": "capterra.com", "gartner": "gartner.com"}  # review directories whose listings send visitors (A10-4); one site number each, ga4_referral_sessions_<site>
+
+
+async def _listing_sessions(client: ReportingClient, prop: str, start: date, end: date) -> dict[str, float]:
+    """A10-4 / CF-3: sessions whose source is a review directory (g2.com, capterra.com, gartner.com ...) in the week. A site number each, a real 0 when GA4 saw none."""
+    flt = {"orGroup": {"expressions": [{"filter": {"fieldName": "sessionSource", "stringFilter": {"matchType": "CONTAINS", "value": host, "caseSensitive": False}}} for host in LISTING_HOSTS.values()]}}
+    rows = await client.ga4_report(prop, start, end, dimensions=["sessionSource"], metrics=["sessions"], dimension_filter=flt)
+    totals = dict.fromkeys(LISTING_HOSTS, 0.0)
+    for row in rows:
+        source = str(row.get("sessionSource") or "").lower()
+        for site, host in LISTING_HOSTS.items():
+            if host in source:
+                totals[site] += float(row.get("sessions") or 0)
+                break
+    return {f"ga4_referral_sessions_{site}": total for site, total in totals.items()}
+
+
 async def _ga4_extras(
     client: ReportingClient, prop: str, start: date, end: date, calculator_event: str | None
 ) -> dict[str, float]:
@@ -170,6 +187,7 @@ async def _ga4_extras(
     if calculator_event:
         out["ga4_calculator_completions"] = counts.get(calculator_event, 0.0)
     out["reddit_referral_sessions"] = await _reddit_sessions(client, prop, start, end)  # the key community_watch.metrics reads
+    out.update(await _listing_sessions(client, prop, start, end))  # A10-4: sessions from the review directories
     return out
 
 

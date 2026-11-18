@@ -69,6 +69,9 @@ class Fake:
                 {"sessionCampaignName": "Q4 Launch", "sessions": 50.0, "keyEvents": 5.0},
                 {"sessionCampaignName": "(not set)", "sessions": 900.0, "keyEvents": 1.0},
             ]
+        if dimensions == ["sessionSource"] and "orGroup" in dimension_filter:  # A10-4: sessions from the review directories
+            assert {e["filter"]["stringFilter"]["value"] for e in dimension_filter["orGroup"]["expressions"]} == {"g2.com", "capterra.com", "gartner.com"}
+            return [{"sessionSource": "www.g2.com", "sessions": 20.0}, {"sessionSource": "g2.com", "sessions": 5.0}, {"sessionSource": "reviews.capterra.com", "sessions": 7.0}]
         if dimensions == ["sessionSource"]:  # A7-2: Reddit referral sessions
             assert dimension_filter["filter"]["stringFilter"]["value"] == "reddit"
             return [{"sessionSource": "reddit.com", "sessions": 30.0}, {"sessionSource": "out.reddit.com", "sessions": 12.0}]
@@ -149,11 +152,12 @@ async def test_week_lands_on_the_asset_and_the_site_and_a_rerun_changes_nothing(
     )  # the named events are counted whether or not GA4 marks them
     assert site["ga4_event_roi_calculator_submit"][0] == 0  # a name with no event that week reads 0, not no value
     assert site["reddit_referral_sessions"][0] == 42  # A7-2: Reddit referral sessions
+    assert (site["ga4_referral_sessions_g2"][0], site["ga4_referral_sessions_capterra"][0], site["ga4_referral_sessions_gartner"][0]) == (25, 7, 0)  # A10-4: a real 0 for a directory GA4 saw none from
     assert rows[("ga4", "page_views")] == 55  # C28-3: views of the asset's own page, "/big-book/" matched the asset
     again = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
     assert again.page_rows_written == first.page_rows_written and await _rows(db_session) == rows
     assert (
-        await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 16
+        await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 19
     )  # 7 totals + 3 return-visit numbers + 2 for the campaign + 3 named events + 1 Reddit sessions; replaced in place, not added
 
 
