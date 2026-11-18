@@ -338,3 +338,38 @@ async def test_changing_a_newsletters_list_later_never_moves_a_draft_that_exists
     piece = await db_session.get(flow.Piece, uuid.UUID(pid))
     assert (await flow.on_approved(db_session, piece)).state == "staged"
     assert len(FAKE.drafts) == 1 and FAKE.drafts[0]["list_id"] == 11
+
+
+async def _sequence(db_session, kind="newsletter", name="The Beacon Bulletin"):
+    sequence = uuid.uuid4()
+    await db_session.execute(text("INSERT INTO content_sequences (id, name, piece_kind, rhythm, start_date, status) VALUES (:s, :n, :k, 'monthly', '2026-11-01', 'approved')"), {"s": sequence, "n": name, "k": kind})
+    await db_session.flush()
+    return sequence
+
+
+async def test_an_admin_sets_a_newsletters_list_and_sender_and_everyone_in_marketing_reads_it(api, db_session):
+    sequence = await _sequence(db_session)
+    _, head = await _marketer(db_session, "admin")
+    _, member = await _marketer(db_session)
+    listed = (await api.get("/api/v2/content-pieces/publish-slots/newsletters", headers=member)).json()
+    assert [(n["name"], n["rhythm"], n["delivery"]["list_id"]) for n in listed] == [("The Beacon Bulletin", "monthly", None)]
+    body = {"list_id": 15, "sender_name": "The Beacon Bulletin", "sender_email": "bulletin@beacon.li", "reply_to": None, "test_addresses": ["a@beacon.li", "a@beacon.li", ""], "reply_mailbox": None}
+    saved = await api.put(f"/api/v2/content-pieces/publish-slots/newsletters/{sequence}", headers=head, json=body)
+    assert saved.status_code == 200 and saved.json()["delivery"]["test_addresses"] == ["a@beacon.li"]
+    again = (await api.get("/api/v2/content-pieces/publish-slots/newsletters", headers=member)).json()
+    assert (again[0]["delivery"]["list_id"], again[0]["delivery"]["sender_email"]) == (15, "bulletin@beacon.li")
+    cleared = await api.put(f"/api/v2/content-pieces/publish-slots/newsletters/{sequence}", headers=head, json={})
+    assert cleared.json()["delivery"]["list_id"] is None  # an empty value clears it: the slot's is used again
+
+
+async def test_only_an_admin_changes_a_newsletter_and_only_a_newsletter_and_the_slot_is_untouched(api, db_session):
+    await _on(api, db_session)
+    sequence, other = await _sequence(db_session), await _sequence(db_session, kind="post", name="Weekly post")
+    _, head = await _marketer(db_session, "admin")
+    _, member = await _marketer(db_session)
+    assert (await api.put(f"/api/v2/content-pieces/publish-slots/newsletters/{sequence}", headers=member, json={"list_id": 15})).status_code == 403
+    assert (await api.put(f"/api/v2/content-pieces/publish-slots/newsletters/{other}", headers=head, json={"list_id": 15})).status_code == 422
+    for bad in ({"list_id": 0}, {"sender_email": "not an address"}, {"test_addresses": ["a@b.com, c@d.com"]}):
+        assert (await api.put(f"/api/v2/content-pieces/publish-slots/newsletters/{sequence}", headers=head, json=bad)).status_code == 422
+    slots = (await api.get("/api/v2/content-pieces/publish-slots", headers=member)).json()
+    assert [s["settings"]["list_id"] for s in slots if s["key"] == SLOT] == ["7"]
