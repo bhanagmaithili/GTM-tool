@@ -1,7 +1,7 @@
 """What's new: Redraft this period (18 Nov); also corrects where the Readable drafts switch is.
 
-Revision ID: 896
-Revises: 895
+Revision ID: 895
+Revises: 894
 Create Date: 2026-11-18
 
 No schema change: one What's new row (Redraft period; the Re-check and Checks-listed rows live in the Checker fork's own migration), plus an idempotent UPDATE of the 880 row's text (the Readable drafts switch is on
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "896"
-down_revision = "895"
+revision = "895"
+down_revision = "894"
 branch_labels = None
 depends_on = None
 

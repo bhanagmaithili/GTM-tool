@@ -1,7 +1,7 @@
 """What's new: a piece approved before its tool was switched on gets a Create the draft now button.
 
-Revision ID: 895
-Revises: 894
+Revision ID: 894
+Revises: 893
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "895"
-down_revision = "894"
+revision = "894"
+down_revision = "893"
 branch_labels = None
 depends_on = None
 

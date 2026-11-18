@@ -1,7 +1,7 @@
 """What's new: a LinkedIn (lead forms) card in Settings > Integrations, off (18 Nov).
 
-Revision ID: 890
-Revises: 889
+Revision ID: 889
+Revises: 888
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "890"
-down_revision = "889"
+revision = "889"
+down_revision = "888"
 branch_labels = None
 depends_on = None
 
