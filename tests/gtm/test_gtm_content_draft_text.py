@@ -445,3 +445,92 @@ def test_a_call_to_action_block_with_no_route_links_only_to_the_optional_default
     assert f"[{words}]({CONTACT})" in _words_of(named, json.dumps({"Contact Us": CONTACT}))  # a name the admin mapped links
     inside = {**plain, "sections": [*REAL["sections"], {"h2": "Close", "body_md": f"{words} It plugs in."}]}
     assert f"[{words[:-1]}]({CONTACT})." in _words_of(inside, with_default) and _words_of(inside, with_default).count("See how Beacon executes") == 1  # already in the page: linked there once
+
+
+FACT_A, FACT_B = "cf18c5c9-d81b-4330-8d6c-f70f4081ef5b", "7a1b2c3d-0000-4000-8000-000000000001"
+CMP = {  # Data's read of the real Comparison draft (piece 13477663): the keys and the shapes of its values, redacted
+    "meta_title": "Beacon vs PSA software | Beacon",
+    "meta_description": "How Beacon compares with PSA software for implementation work.",
+    "slug": "beacon-vs-psa-software",
+    "h1": "Beacon vs PSA software",
+    "answer_first": "Beacon executes implementation work; a PSA tool tracks it.",
+    "summary_table": [
+        {"criterion": "Primary role", "beacon": "Execute implementation work; complement existing project-management tools.", "other": "Not stated publicly", "source_url": ""},
+        {"criterion": "Work automated", "beacon": f"Configuration work is one validated example: a global order-to-cash software provider reported configuration tasks completed about 85% faster with Beacon agents. [S:fact:{FACT_A}]", "other": "Not stated publicly", "source_url": ""},
+        {"criterion": "Where it fits in the project", "beacon": f"Runs alongside the tools you already use. [S:fact:{FACT_B}]", "other": "Not stated publicly", "source_url": ""},
+    ],
+    "when_to_choose_other": "Keep evaluating your PSA software when your immediate need is the work it already supports in your organization. This page does not assess any specific PSA product.",
+    "when_to_choose_beacon": "Evaluate Beacon when your team wants to address the execution of implementation work, rather than only assess project visibility.",
+    "use_together": "Keep your project tool; Beacon does the implementation work it tracks. Use the demo to examine how execution fits alongside your existing setup.",
+    "sections": [{"h2": "How the two differ", "body_md": "Read [how to manage configuration dependencies](https://www.beacon.li/blog/how-to-manage-configuration-dependencies-in-complex-enterprise-software-implementations \"asset_id: a6a57739-1\") and [how to standardize enterprise SaaS implementations](https://www.beacon.li/blog/how-to-standardize-enterprise-saas-implementations \"asset_id: 91dc4ad0-2\")."}],
+    "faq": [{"q": "Do I replace my PSA tool?", "a": "No. Keep it."}],
+    "cta": {"text": "See how Beacon executes implementation work alongside your existing tools.", "route": "demo_request"},
+    "last_verified": "2026-11-18",
+}
+CMP_WORDS = "See how Beacon executes implementation work alongside your existing tools."
+
+
+def test_a_cta_object_with_a_route_name_links_through_the_slots_names_and_is_words_only_without_them():
+    plain = _words_of(CMP)
+    assert plain.count(CMP_WORDS) == 1 and "demo_request" not in plain and f"[{CMP_WORDS}]" not in plain
+    linked = _words_of(CMP, LINK_JSON)
+    assert linked.count(CMP_WORDS) == 1 and f"[{CMP_WORDS}]({CONTACT})" in linked and linked.index(CMP_WORDS) < linked.index("## FAQ")
+    assert f"[{CMP_WORDS}]({CONTACT})" not in _words_of({**CMP, "cta": {"text": CMP_WORDS, "route": "pricing_page"}}, LINK_JSON)  # a route name the admin has not mapped stays words
+    string_cta = _words_of({**CMP, "cta": "Talk to us"})
+    assert string_cta.count("Talk to us") == 1  # a cta written as one string goes as before
+
+
+def test_the_summary_table_is_a_markdown_table_with_the_rival_in_its_column_and_no_source_tags():
+    said = draft_text.view(json.dumps(CMP), None, None, None, rival="PSA software").text
+    assert "# At a glance\n\n| Criterion | Beacon | PSA software |\n| --- | --- | --- |\n| Primary role | Execute implementation work; complement existing project-management tools. | Not stated publicly |" in said
+    assert said.count("| Not stated publicly |") == 3 and "[S:" not in said and "Source" not in said.split("# At a glance")[1].split("# How the two differ")[0]  # no source column when no row has an address
+    assert "| Criterion | Beacon | Other |" in _words_of(CMP)  # no rival known: Other
+    assert "| Criterion | Beacon | Acme |" in _words_of({**CMP, "competitor": "Acme"})  # the draft may name it itself
+    sourced = {**CMP, "summary_table": [{**CMP["summary_table"][0], "source_url": "https://example.com/p"}, CMP["summary_table"][1]]}
+    out = _words_of(sourced)
+    assert "| Criterion | Beacon | Other | Source |" in out and "[Source](https://example.com/p)" in out
+    assert said.index("# At a glance") < said.index("# How the two differ")  # right after the answer, before the sections
+
+
+def test_the_choose_parts_use_together_and_last_verified_follow_the_sections_in_plain_words():
+    said = draft_text.view(json.dumps(CMP), None, None, None, rival="PSA software").text
+    order = [said.index(x) for x in ("# How the two differ", "# When to choose PSA software", "# When to choose Beacon", "# Using them together", "Last verified: 18 Nov 2026", CMP_WORDS, "## FAQ")]
+    assert order == sorted(order)
+    assert "Keep evaluating your PSA software when your immediate need" in said and "Keep your project tool; Beacon does the implementation work it tracks." in said
+    assert "# When to choose the other option" in _words_of(CMP) and "Last verified: not-a-date" in _words_of({**CMP, "last_verified": "not-a-date"})
+    assert "{" not in said and "'" not in said.split("# When to choose PSA software")[0].split("# At a glance")[0]  # nothing as raw JSON or a Python repr
+
+
+def test_other_ways_of_writing_the_table_and_the_parts_are_read_and_nothing_unreadable_is_shown_as_raw_json():
+    for table in (
+        {"columns": ["Criterion", "Beacon", "Other"], "rows": [["Role", "Does the work", "Tracks it"]]},
+        [["Criterion", "Beacon", "Other"], ["Role", "Does the work", "Tracks it"]],
+        {"headers": ["Criterion", "Beacon"], "rows": [{"Criterion": "Role", "Beacon": "Does the work"}]},
+        "| Criterion | Beacon |\n| --- | --- |\n| Role | Does the work |",
+    ):
+        out = _words_of({**CMP, "summary_table": table})
+        assert "| Role |" in out and "Does the work" in out and "{" not in out.split("# How the two differ")[0], table
+    listed = _words_of({**CMP, "when_to_choose_beacon": ["Fast go-live", {"title": "Capacity", "body": "More done"}], "use_together": {"items": ["One", "Two"]}})
+    assert "- Fast go-live\n- **Capacity:** More done" in listed and "- One\n- Two" in listed
+    odd = _words_of({**CMP, "summary_table": 7, "when_to_choose_other": None, "use_together": 3.5})
+    assert "At a glance" not in odd and "When to choose the other" not in odd and "{" not in odd
+    pipe = _words_of({**CMP, "summary_table": [{"criterion": "A|B", "beacon": "x\ny", "other": "z"}]})
+    assert "| A\\|B | x y | z |" in pipe
+
+
+async def test_the_real_comparison_draft_reaches_framer_with_a_linked_cta_a_table_the_titled_links_and_the_faq_once(api, db_session):
+    _collections()
+    await _on(api, db_session, COMPARISON.slot)
+    admin = (await _marketer(db_session, "admin"))[1]
+    assert (await api.put(f"/api/v2/content-pieces/publish-slots/{COMPARISON.slot}", headers=admin, json={"settings": {"cta_links": LINK_JSON}})).status_code == 200
+    pid, mine = await _approved_draft(api, db_session, "comparison_page", "Comparison pages", body=json.dumps(CMP), title="Beacon vs PSA software")
+    assert (await api.patch(f"/api/v2/content-pieces/{pid}/tool-publish", headers=mine, json={"details": {"competitor": "PSA software"}})).status_code == 200
+    assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/retry", headers=mine)).status_code == 200
+    fields = FAKE.upserts[0]["fields"]
+    body = fields["Body"]
+    assert f'<a href="{CONTACT}">{CMP_WORDS[:-1]}</a>' in body and body.count("See how Beacon executes") == 1 and "demo_request" not in body
+    assert body.count('<a href="https://www.beacon.li/blog/how-to-manage-configuration-dependencies-in-complex-enterprise-software-implementations">how to manage configuration dependencies</a>') == 1
+    assert "asset_id" not in body and "](" not in body and "[S:" not in body and "{" not in body and "&quot;" not in body
+    assert "<th>PSA software</th>" in body or "PSA software" in body.split("When to choose")[0]
+    assert "Last verified: 18 Nov 2026" in body and "Do I replace my PSA tool?" not in body and fields["FAQ"].count("Do I replace my PSA tool?") == 1
+    assert fields["Competitor"] == "PSA software" and fields["Meta title"] == "Beacon vs PSA software | Beacon"

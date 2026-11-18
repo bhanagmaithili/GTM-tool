@@ -137,14 +137,14 @@ async def _write(call: Call, piece: Piece, row: Row, channel: Channel, seen: dra
     return Outcome(state="staged", external_id=str(item["id"]), note=None, details=sent)
 
 
-def _view(call: Call, piece: Piece) -> draft_text.View:
-    return draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, _text(call.settings, "cta_links"), piece.kind)  # a structured draft becomes the words and meta Framer needs; plain text is as it was
+def _view(call: Call, piece: Piece, row: Row | None = None) -> draft_text.View:
+    return draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, _text(call.settings, "cta_links"), piece.kind, str(((row.details if row else None) or {}).get("competitor") or ""))  # a structured draft becomes the words and meta Framer needs; plain text is as it was
 
 
 def _start(channel: Channel):
     async def start(call: Call, piece: Piece, row: Row) -> Outcome:
         """On final approval: one draft item in the channel's collection. An item the row already knows of is never made twice (and Framer is asked by CRM ID, so even a lost row finds its item)."""
-        seen = _view(call, piece)
+        seen = _view(call, piece, row)
         await _check_ready(call, piece, row, channel, seen)
         if row.external_id:
             return Outcome(state="staged")
@@ -165,7 +165,7 @@ def _update(channel: Channel):
         collection_id = str(details.get("collection_id") or "")
         if not row.external_id or not collection_id:
             raise ToolSaysNo(NO_ITEM)
-        seen = _view(call, piece)
+        seen = _view(call, piece, row)
         await _check_ready(call, piece, row, channel, seen)
         item = await _asking(call.client.find_item(collection_id, str(piece.id)))
         if item is None:
