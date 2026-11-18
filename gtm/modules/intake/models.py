@@ -180,3 +180,38 @@ class WebsiteCaptureRecord(Base):
     lead_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("inbound_leads.id", ondelete="SET NULL"))
     outcome: Mapped[str] = mapped_column(String(24), default="received")  # received, lead, duplicate, spam, error
     error: Mapped[str | None] = mapped_column(Text)
+
+
+class LeadFeedRecord(Base):
+    """A sheet (or any sender) whose rows are mapped to leads by the CRM: one row per feed, Marketing > Plan > Lead feeds (migration 903)."""
+
+    __tablename__ = "lead_feeds"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    channel: Mapped[str] = mapped_column(String(160))
+    key_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("integration_keys.id", ondelete="RESTRICT"))
+    sheet_url: Mapped[str | None] = mapped_column(Text)  # a reference only; the CRM never reads the sheet
+    column_map: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)  # lead field -> sheet column; a field left out is found by the usual aliases
+    form: Mapped[str] = mapped_column(String(200))  # the form or campaign name its leads carry
+    dedupe: Mapped[str] = mapped_column(String(24), default="id_else_email_date", server_default="id_else_email_date")
+    retire_note: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    key_paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # the feed's switch (not a person) revoked the key
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LeadFeedRowRecord(Base):
+    """What became of each row a feed sent: the feed's health."""
+
+    __tablename__ = "lead_feed_rows"
+    __table_args__ = (Index("ix_lead_feed_rows_feed_at", "feed_id", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    feed_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("lead_feeds.id", ondelete="CASCADE"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    outcome: Mapped[str] = mapped_column(String(16))  # sent, duplicate, test or rejected
+    reason: Mapped[str | None] = mapped_column(Text)
+    row_ref: Mapped[str | None] = mapped_column(String(200))  # the row's id or email, to find it in the sheet

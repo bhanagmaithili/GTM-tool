@@ -224,6 +224,7 @@ GET /api/v1/zippy/documents/{token}
 GET /api/v2/outreach/inboxes/callback
 GET /api/v2/oauth/reddit/callback
 POST /api/v2/intake/leads
+POST /api/v2/intake/feeds/{feed_id}/rows
 POST /api/v2/intake/webhooks/framer/{form_key}
 GET /api/v2/feedback/agent/tasks
 POST /api/v2/feedback/agent/{feedback_id}/progress
