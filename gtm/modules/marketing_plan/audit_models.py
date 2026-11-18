@@ -68,6 +68,7 @@ class FindingRecord(Base):
     detail_hash: Mapped[str | None] = mapped_column(String(40))  # what the detail said when it was dismissed
     asset_ref: Mapped[str | None] = mapped_column(Text)  # the page url or asset id this finding is about (claims, website sanity): what blocks a staged piece
     screenshot_url: Mapped[str | None] = mapped_column(Text)
+    meta: Mapped[dict | None] = mapped_column(JSONB)  # what the audit said beyond the plain fields: {issue, excerpt, customer, approved_alternative} (claims audits)
     task_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     flagged: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # fixed because a later run no longer found it: a person should look
     first_seen_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

@@ -17,6 +17,13 @@ import { problem, useRefreshPlan } from "./forms";
 
 const RUN_WORDS: Record<string, string> = { running: "Running", succeeded: "Done", failed: "Failed" };
 
+const ISSUES: Record<string, string> = {
+  unapproved_number: "a number that has not been approved",
+  named_when_anonymised: "a customer named who has not agreed to be named",
+  expired_fact: "a fact that is past its end date",
+  wording_differs: "the wording differs from the approved wording",
+};
+
 function Findings({ auditKey }: { auditKey: string }) {
   const query = useAuditFindings(auditKey);
   const refresh = useRefreshPlan();
@@ -31,6 +38,9 @@ function Findings({ auditKey }: { auditKey: string }) {
           <div className="min-w-0 flex-1">
             <p className="break-words font-medium">{f.title}</p>
             {f.detail ? <p className="break-words text-fg-muted">{f.detail}</p> : null}
+            {f.excerpt ? <p className="break-words text-fg-muted">The page said: “{f.excerpt}”</p> : null}
+            {f.issue ? <p className="break-words text-fg-muted">What is wrong: {ISSUES[f.issue] ?? f.issue}{f.customer ? ` (${f.customer})` : ""}</p> : null}
+            {f.approved_alternative ? <p className="break-words text-fg-muted">Use instead: {f.approved_alternative}</p> : null}
             <p className="text-xs text-fg-muted">{[f.channel, `seen ${formatDateTime(f.last_seen_at)}`].filter(Boolean).join(", ")}</p>
           </div>
           <span className="flex flex-wrap items-center gap-1.5">

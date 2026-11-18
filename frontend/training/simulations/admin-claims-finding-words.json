@@ -1,0 +1,37 @@
+{
+  "id": "admin-claims-finding-words",
+  "title": "Claims findings: what to change",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "A finding from the claims audit shows what the page said, what is wrong with it, which customer it is about and the approved wording to use. Looking changes nothing and sends nothing.",
+  "learned": [
+    "That a claims finding quotes the page, says the issue in plain words and gives the approved wording",
+    "That Dismiss works as before"
+  ],
+  "routes": [
+    "/marketing/control/overview"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-claimfind",
+  "version": "v5.99-claimfind",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open the Control panel and the Audits list, then open the Claims audit's findings. Each one is a line about one page.",
+      "action": "next",
+      "route": "/marketing/control/overview"
+    },
+    {
+      "id": "s2",
+      "text": "Under the title you now see what the page said (the quote), the issue in plain words, the customer, and the approved wording to use instead. Edit the page to that wording; Dismiss only if the finding is wrong.",
+      "action": "next",
+      "route": "/marketing/control/overview"
+    }
+  ]
+}

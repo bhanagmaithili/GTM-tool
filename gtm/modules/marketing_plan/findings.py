@@ -58,6 +58,14 @@ def norm_ref(value: Any) -> str | None:
     return f"{host}{path}"[:2000]
 
 
+META_KEYS = ("issue", "excerpt", "customer", "approved_alternative")  # the claims audit's own words about a finding, kept as sent (text, each cut to 1000)
+
+
+def _meta(row: dict[str, Any]) -> dict[str, str] | None:
+    kept = {k: str(row[k]).strip()[:1000] for k in META_KEYS if row.get(k) not in (None, "") and str(row[k]).strip()}
+    return kept or None
+
+
 def read(raw: Any) -> list[dict[str, Any]]:
     """The findings in what Studio sent: a list of {title, detail, channel, severity, fingerprint}. Rows with no title are skipped."""
     rows = raw.get("findings") if isinstance(raw, dict) else raw if isinstance(raw, list) else []
@@ -68,7 +76,7 @@ def read(raw: Any) -> list[dict[str, Any]]:
         severity = str(row.get("severity") or "medium").lower()
         out.append({"title": str(row["title"]).strip()[:300], "detail": (str(row["detail"]).strip() if row.get("detail") else None), "channel": (str(row["channel"]).strip()[:200] or None) if row.get("channel") else None,
                     "severity": severity if severity in SEVERITIES else "medium", "fingerprint": row.get("fingerprint"), "raw": row,
-                    "asset_ref": norm_ref(row.get("asset_ref") or row.get("asset") or row.get("url")), "screenshot_url": (str(row.get("screenshot_url") or "").strip()[:2000] or None)})  # fmt: skip
+                    "asset_ref": norm_ref(row.get("asset_ref") or row.get("asset") or row.get("url")), "screenshot_url": (str(row.get("screenshot_url") or "").strip()[:2000] or None), "meta": _meta(row)})  # fmt: skip
     return out
 
 
@@ -193,18 +201,18 @@ async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, 
         reopen = found is not None and (found.status == "fixed" or (found.status == "dismissed" and found.detail_hash != _hash(row["detail"])))
         if found is None:
             found = FindingRecord(audit_id=audit.id, run_id=run.id, fingerprint=fp, title=row["title"], detail=row["detail"], channel=row["channel"], severity=row["severity"], first_seen_at=now,
-                                  asset_ref=row["asset_ref"], screenshot_url=row["screenshot_url"])  # fmt: skip
+                                  asset_ref=row["asset_ref"], screenshot_url=row["screenshot_url"], meta=row["meta"])  # fmt: skip
             session.add(found)
             await session.flush()
             new += 1
         elif reopen:
             found.status, found.closed_at, found.closed_by_id, found.flagged = "open", None, None, False
             found.title, found.detail, found.channel, found.severity = row["title"], row["detail"], row["channel"], row["severity"]
-            found.asset_ref, found.screenshot_url = row["asset_ref"], row["screenshot_url"]
+            found.asset_ref, found.screenshot_url, found.meta = row["asset_ref"], row["screenshot_url"], row["meta"]
             new += 1
         elif found.status == "open":
             found.detail, found.severity = row["detail"] or found.detail, row["severity"]
-            found.asset_ref, found.screenshot_url = row["asset_ref"] or found.asset_ref, row["screenshot_url"] or found.screenshot_url
+            found.asset_ref, found.screenshot_url, found.meta = row["asset_ref"] or found.asset_ref, row["screenshot_url"] or found.screenshot_url, row["meta"] or found.meta
         found.last_run_id, found.last_seen_at = run.id, now
         if audit.key == audits_scout.KEY:  # the scout's finding is a thread to answer: a community card with the answerer's task, not a generic audit task
             if found.status == "open" and found.task_id is None:
