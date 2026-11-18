@@ -28,6 +28,7 @@ import type {
   HTTPValidationError,
   RecotapFeedStatus,
   RecotapTierStatus,
+  ToolConnectLink,
   ToolConnectionList,
   ToolConnectionView,
   ToolDryRunResult,
@@ -588,6 +589,77 @@ export const useSwitchRecotapTier = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSwitchRecotapTierMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The Reddit consent link (read-only access). Needs the client id and secret saved. Writes only a one-use, 10-minute state on the Reddit Ads row; the connection stays OFF.
+ * @summary Connect Reddit
+ */
+export const getConnectRedditUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/tools/reddit_ads/connect`
+}
+
+export const connectReddit = async ( options?: RequestInit): Promise<ToolConnectLink> => {
+  
+  return apiFetch<ToolConnectLink>(getConnectRedditUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getConnectRedditMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectReddit>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof connectReddit>>, TError,void, TContext> => {
+
+const mutationKey = ['connectReddit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectReddit>>, void> = () => {
+          
+
+          return  connectReddit(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectRedditMutationResult = NonNullable<Awaited<ReturnType<typeof connectReddit>>>
+    
+    export type ConnectRedditMutationError = unknown
+
+    /**
+ * @summary Connect Reddit
+ */
+export const useConnectReddit = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectReddit>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof connectReddit>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getConnectRedditMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
