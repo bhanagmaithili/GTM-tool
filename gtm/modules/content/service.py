@@ -6,7 +6,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains, check_rows, competitor, faq, links, publish, site_fix
+from gtm.modules.content import chains, check_rows, competitor, faq, links, publish, readable, site_fix
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import CheckIssue, CheckRow, ContentPiece, ContentPieceDetail, ContentPieceEvent, PieceFaqItem
@@ -88,7 +88,7 @@ async def detail(session: AsyncSession, actor: Actor, piece: Piece) -> ContentPi
     rows = (await session.scalars(select(Event).where(Event.piece_id == piece.id).order_by(Event.created_at, Event.id))).all()
     people = await _people(session, *[e.by_id for e in rows])
     events = [ContentPieceEvent(id=e.id, kind=e.kind, by=_ref(people.get(e.by_id)), body=e.body, created_at=e.created_at) for e in rows]
-    return ContentPieceDetail(**(await items(session, actor, [piece]))[0].model_dump(), events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece),
+    return ContentPieceDetail(**(await items(session, actor, [piece]))[0].model_dump(), events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece), readable=piece.kind in readable.KINDS and await readable.switch_on(session),
                               faq_items=[PieceFaqItem(**i) for i in faq.split(piece.body)] if piece.kind == "article" else [])  # fmt: skip
 
 

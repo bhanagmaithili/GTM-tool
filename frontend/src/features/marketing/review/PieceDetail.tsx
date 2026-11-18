@@ -18,6 +18,8 @@ import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
+import { DraftTabs } from "./draft/DraftTabs";
+import { originalOf } from "./draft/parseDraft";
 import { PieceClaims } from "./PieceClaims";
 import { PieceCompetitor } from "./PieceCompetitor";
 import { PieceLinks } from "./PieceLinks";
@@ -105,7 +107,11 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
       <PieceCompetitor piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceClaims piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <Field label="Draft">
-        <Textarea rows={10} value={text} readOnly={!piece.can_edit} className={piece.can_edit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => setText(event.target.value)} />
+        {piece.readable ? (
+          <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit={piece.can_edit} original={originalOf(piece.events)} highlights={(piece.check_issues ?? []).map((issue) => issue.excerpt ?? "")} />
+        ) : (
+          <Textarea rows={10} value={text} readOnly={!piece.can_edit} className={piece.can_edit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => setText(event.target.value)} />
+        )}
       </Field>
       <div className="flex flex-wrap gap-2">
         {piece.can_edit ? (

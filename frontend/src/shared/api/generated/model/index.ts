@@ -1522,6 +1522,7 @@ export * from './contentSequenceSettingsChange';
 export * from './contentSequenceSettingsChangeAgentOn';
 export * from './contentSequenceSettingsChangeAuthorReviewsOn';
 export * from './contentSequenceSettingsChangeComparisonCompetitorOn';
+export * from './contentSequenceSettingsChangeReadableDraftsOn';
 export * from './contentSequenceSettingsChangeRunnerOn';
 export * from './contentStep';
 export * from './contentStepAgent';
