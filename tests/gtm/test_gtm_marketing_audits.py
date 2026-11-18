@@ -557,3 +557,37 @@ async def test_an_audit_with_nothing_to_send_makes_no_paid_run_and_live_page_get
     assert await audits_schedule.trigger(db_session, "after_posted", subject={"asset_id": str(first.id)}) == ["live_page"]
     query = studio.calls[-1]["query"]
     assert [p["url"] for p in query["pages"]] == ["https://beacon.li/one"] and query["crm_run_id"] == query["run_id"]
+
+
+async def test_search_gaps_gets_the_page_level_search_rows_and_skips_with_none(db_session):
+    from gtm.modules.google_sync import search_rows
+    from gtm.modules.marketing_assets.metrics_models import AssetMetric
+    from gtm.modules.marketing_assets.models import AssetRecord
+    from gtm.modules.marketing_plan import audits_in_search_gaps
+
+    data, skip = await audits_in_search_gaps.inputs(db_session, None, None)
+    assert data == {} and skip.startswith("No data yet: Google Search Console not synced")
+    asset = AssetRecord(asset_key="sg-1", title="Page", kind="page", url="https://beacon.li/sg", status="posted")
+    db_session.add(asset)
+    await db_session.flush()
+    monday = search_rows._last_full_monday(utc_now_naive().date())
+    db_session.add_all([AssetMetric(asset_id=asset.id, week_start=monday, source="search_console", metric=m, value=v) for m, v in (("clicks", 10), ("impressions", 200), ("position", 4))])
+    await db_session.commit()
+    data, skip = await audits_in_search_gaps.inputs(db_session, None, None)
+    row = data["search_rows"][0]
+    assert skip is None and row["url"] == "https://beacon.li/sg" and row["clicks"] == 10 and row["impressions"] == 200 and row["ctr"] == 0.05 and row["position"] == 4.0 and row["week"] == monday.isoformat()
+    assert "query" not in row  # page level only
+
+
+async def test_ads_gets_campaign_rows_from_recent_exports_and_skips_when_none(db_session):
+    from gtm.modules.marketing_ads.models import AdExportRecord
+    from gtm.modules.marketing_plan import audits_in_ads
+
+    data, skip = await audits_in_ads.inputs(db_session, None, None)
+    assert data == {} and skip == "No data yet: no ad export uploaded in the last 35 days (ad card not connected)."
+    rows = [{"campaign": "ABM Q4", "date": "2026-11-01", "date_end": "2026-11-07", "spend": "100.50", "currency": "USD", "impressions": 1000, "clicks": 20, "conversions": 2},
+            {"campaign": "ABM Q4", "date": "2026-11-08", "date_end": "2026-11-14", "spend": "50", "currency": "USD", "impressions": 1000, "clicks": 10, "conversions": 1}]
+    db_session.add_all([AdExportRecord(platform="linkedin", file_name="new.csv", rows=rows, totals={}), AdExportRecord(platform="reddit", file_name="old.csv", rows=[{"campaign": "Old", "spend": "9", "currency": "USD"}], totals={}, created_at=utc_now_naive() - timedelta(days=60))])
+    await db_session.commit()
+    data, skip = await audits_in_ads.inputs(db_session, None, None)
+    assert skip is None and data["ads"] == [{"platform": "linkedin", "campaign": "ABM Q4", "spend": "150.50", "impressions": 2000, "clicks": 30, "ctr": 0.015, "leads": 3, "period_from": "2026-11-01", "period_to": "2026-11-14", "currency": "USD"}]  # the 60-day-old export is not sent
