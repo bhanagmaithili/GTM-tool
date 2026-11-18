@@ -28,7 +28,7 @@ export function PublishSlotsCard() {
   );
 }
 
-function SlotRow({ slot, admin }: { slot: PublishSlotView; admin: boolean }) {
+export function SlotRow({ slot, admin }: { slot: PublishSlotView; admin: boolean }) {
   const client = useQueryClient();
   const change = useChangeContentPublishSlot();
   const [asking, setAsking] = useState(false);
