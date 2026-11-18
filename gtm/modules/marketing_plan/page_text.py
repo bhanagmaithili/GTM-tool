@@ -71,7 +71,7 @@ async def fetch(url: str, hosts: Iterable[str] = (), client: httpx.AsyncClient |
     item: dict[str, Any] = {"item_id": url, "url": url, "text": ""}
 
     async def ok(target: str) -> bool:
-        return await public_ok(target) if public else allowed(target, hosts)
+        return (await public_ok(target) and (urlsplit(target).hostname or "").lower() in {h.lower() for h in hosts}) if public else allowed(target, hosts)
 
     if not await ok(url):
         item["error"] = "address not allowed (a public https address is needed)" if public else "address not allowed (https on beacon.li only)"
@@ -81,7 +81,7 @@ async def fetch(url: str, hosts: Iterable[str] = (), client: httpx.AsyncClient |
     try:
         current = url
         for _ in range(MAX_REDIRECTS + 1):
-            async with http.stream("GET", current, timeout=TIMEOUT, headers={"Accept": "text/html"}) as response:
+            async with http.stream("GET", current, timeout=TIMEOUT, headers={"Accept": "text/html", "User-Agent": "BeaconCRM-PageReader/1.0"}) as response:
                 if response.is_redirect:
                     current = urljoin(current, response.headers.get("location", ""))
                     if not await ok(current):

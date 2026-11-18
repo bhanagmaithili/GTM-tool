@@ -58,6 +58,25 @@ def _answer(run_id, findings, summary="done", complete=True):
     return {"requestMetadata": {"metadata": {"crm_run_id": run_id}}, "agent_response": {"result": json.dumps({"findings": findings, "summary": summary, "complete": complete})}}
 
 
+async def _live_page(db_session):
+    from gtm.modules.marketing_assets.models import AssetRecord
+
+    db_session.add(AssetRecord(asset_key="live-1", title="Live page", kind="blog", url="https://beacon.li/live-1", status="posted"))
+    await db_session.commit()
+
+@pytest.fixture(autouse=True)
+def _watched_pages_are_readable(monkeypatch, request):
+    if "fetcher" in request.node.name:  # the fetcher's own tests use the real one
+        return
+    from gtm.modules.marketing_plan import page_text
+
+    async def fake(url, hosts=(), client=None, public=False):
+        return {"item_id": url, "url": url, "text": "A question on the page"}
+
+    monkeypatch.setattr(page_text, "fetch", fake)  # no real network in tests
+
+
+
 async def test_load_list_switch_and_why_a_run_is_blocked(api, db_session):
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)
@@ -130,6 +149,7 @@ async def test_a_studio_run_comes_back_as_findings_and_tasks_once_each(api, db_s
 async def test_a_run_nobody_answers_fails_after_30_minutes_and_run_all_skips_with_reasons(api, db_session, studio):
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)
+    await _live_page(db_session)
     await api.post(f"{BASE}/audits/load", headers=ceo)
     await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
     run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
@@ -239,6 +259,7 @@ async def test_due_audits_start_once_a_period_only_while_both_switches_are_on(ap
 
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)
+    await _live_page(db_session)
     await api.post(f"{BASE}/audits/load", headers=ceo)
     await api.patch(f"{BASE}/audits/links", json={"agent_id": "abc", "schedule": "daily"}, headers=ceo)
     assert await audits_schedule.run_due(db_session) == []  # the audit switch is off
@@ -762,3 +783,33 @@ async def test_the_community_scout_is_sent_the_text_of_the_watched_pages_and_not
     calls = len(studio.calls)
     run = (await api.post(f"{BASE}/audits/community_scout/run", headers=ceo)).json()
     assert run["status"] == "succeeded" and "none of the watched pages could be read" in run["summary"] and len(studio.calls) == calls
+
+
+async def test_the_watch_list_fetcher_follows_a_redirect_only_to_another_watched_public_host(monkeypatch):
+    import httpx
+
+    from gtm.modules.marketing_plan import page_text
+
+    async def public(url):  # no DNS in the test: a name is public unless it is a private address
+        return "10." not in url and "localhost" not in url
+
+    monkeypatch.setattr(page_text, "public_ok", public)
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("user-agent"))
+        if request.url.path == "/to-other":
+            return httpx.Response(302, headers={"location": "https://other.example/ok"})
+        if request.url.path == "/to-stranger":
+            return httpx.Response(302, headers={"location": "https://stranger.example/ok"})
+        if request.url.path == "/to-private":
+            return httpx.Response(302, headers={"location": "https://10.0.0.5/ok"})
+        return httpx.Response(200, html="<p>Question here</p>")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    hosts = {"forum.example", "other.example", "10.0.0.5"}
+    assert (await page_text.fetch("https://forum.example/to-other", hosts=hosts, client=client, public=True))["text"] == "Question here"
+    assert "off the allowed" in (await page_text.fetch("https://forum.example/to-stranger", hosts=hosts, client=client, public=True))["error"]  # a public host that is not on the watch list
+    assert "off the allowed" in (await page_text.fetch("https://forum.example/to-private", hosts=hosts, client=client, public=True))["error"]  # on the list or not, a private address is never fetched
+    assert (await page_text.fetch("https://localhost/x", hosts={"localhost"}, client=client, public=True))["error"] and all(ua == "BeaconCRM-PageReader/1.0" for ua in seen)
+    await client.aclose()

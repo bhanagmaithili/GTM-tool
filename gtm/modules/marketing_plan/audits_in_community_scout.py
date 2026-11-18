@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from urllib.parse import urlsplit
 from typing import Any
 
 from sqlalchemy import select
@@ -39,10 +40,11 @@ async def inputs(session: AsyncSession, subject: dict | None, event: dict | None
     if not rows:
         return {}, None  # audits_run says the watch list is empty
     rows = rows[:SOURCES]
+    allowed_hosts = {h for h in (urlsplit(address(r.get("url") or r.get("name") or "")).hostname for r in rows) if h}  # a redirect may only go to another host on the watch list
 
     async def one(row: dict) -> dict[str, Any]:
         url = address(row.get("url") or row.get("name") or "")
-        item = await page_text.fetch(url, public=True) if url else {"item_id": row.get("name"), "url": row.get("url"), "text": "", "error": "not an address the CRM can open"}
+        item = await page_text.fetch(url, hosts=allowed_hosts, public=True) if url else {"item_id": row.get("name"), "url": row.get("url"), "text": "", "error": "not an address the CRM can open"}
         item.update({"name": row.get("name"), "kind": row.get("kind"), "keywords": row.get("keywords")})
         item["text"] = item["text"][:TEXT]
         return item

@@ -70,6 +70,16 @@ async def test_the_head_of_marketing_and_admins_change_the_list_and_the_rest_of_
     assert off.status_code == 200 and off.json()["entries"][0]["active"] is False and off.json()["entries"][0]["keywords"] is None
     assert (await api.delete(f"{URL}/{entry['id']}", headers=admin_h)).json()["entries"] == []
 
+@pytest.fixture(autouse=True)
+def _watched_pages_are_readable(monkeypatch):
+    from gtm.modules.marketing_plan import page_text
+
+    async def fake(url, hosts=(), client=None, public=False):
+        return {"item_id": url, "url": url, "text": "A question on the page"}
+
+    monkeypatch.setattr(page_text, "fetch", fake)  # no real network in tests
+
+
 
 async def test_the_list_refuses_a_bad_link_a_repeated_name_and_an_answerer_who_is_not_in_marketing(api, db_session):
     head, head_h = await _person(db_session, "marketing_head")
