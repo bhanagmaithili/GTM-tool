@@ -1,0 +1,46 @@
+{
+  "id": "marketing-sequence-approval",
+  "title": "Sequence setup",
+  "personas": [
+    "marketing",
+    "marketing_head",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "A content sequence whose Draft step is written by an agent asks for its sales motion (M1 to M5) and who it is for when it is approved. Approve stays off until both are filled.",
+  "learned": [
+    "That a sequence an agent drafts needs a sales motion and a persona before it can be approved",
+    "That the approver picks the motion and types the persona on the approval screen, and they are saved with the approval",
+    "That a sequence a person writes doesn't need either"
+  ],
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-seqmotion",
+  "version": "v5.99-seqmotion",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Marketing, Sequences, and open a sequence that is waiting for approval and has a Draft step written by an agent.",
+      "action": "next",
+      "route": "/marketing/sequences"
+    },
+    {
+      "id": "s2",
+      "text": "Above Approve, pick the sales motion (M1 Enterprise to M5 Partners) and type who the content is for. Approve stays greyed out until both are filled.",
+      "action": "next",
+      "route": "/marketing/sequences"
+    },
+    {
+      "id": "s3",
+      "text": "Press Approve. Your motion and persona are saved with the approval, so the agent can start its first draft instead of waiting for you to set them.",
+      "action": "next",
+      "route": "/marketing/sequences"
+    }
+  ]
+}

@@ -26,6 +26,7 @@ import type {
 import type {
   ApprovalLink,
   ApproveByLink,
+  ApproveContentSequenceBody,
   ContentApprovalSettings,
   ContentApprovalSettingsChange,
   ContentChannelLoad,
@@ -4447,7 +4448,7 @@ export const useChangeContentSequence = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Its approver or an admin; with a second approver, the approver first and then the second one. Not its owner, unless an admin.
+ * Its approver or an admin; with a second approver, the approver first and then the second one. Not its owner, unless an admin. A sequence whose Draft step has an agent needs a motion (M1 to M5) and a persona: say them here or have them written on it.
  * @summary Approve Content Sequence
  */
 export const getApproveContentSequenceUrl = (sequenceId: string,) => {
@@ -4458,14 +4459,16 @@ export const getApproveContentSequenceUrl = (sequenceId: string,) => {
   return `/api/v2/content-sequences/${sequenceId}/approve`
 }
 
-export const approveContentSequence = async (sequenceId: string, options?: RequestInit): Promise<ContentSequenceDetail> => {
+export const approveContentSequence = async (sequenceId: string,
+    approveContentSequenceBody: ApproveContentSequenceBody, options?: RequestInit): Promise<ContentSequenceDetail> => {
   
   return apiFetch<ContentSequenceDetail>(getApproveContentSequenceUrl(sequenceId),
   {      
     ...options,
-    method: 'POST'
-    
-    
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approveContentSequenceBody,)
   }
 );}
 
@@ -4473,8 +4476,8 @@ export const approveContentSequence = async (sequenceId: string, options?: Reque
 
 
 export const getApproveContentSequenceMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentSequence>>, TError,{sequenceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof approveContentSequence>>, TError,{sequenceId: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentSequence>>, TError,{sequenceId: string;data: ApproveContentSequenceBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveContentSequence>>, TError,{sequenceId: string;data: ApproveContentSequenceBody}, TContext> => {
 
 const mutationKey = ['approveContentSequence'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -4486,10 +4489,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveContentSequence>>, {sequenceId: string}> = (props) => {
-          const {sequenceId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveContentSequence>>, {sequenceId: string;data: ApproveContentSequenceBody}> = (props) => {
+          const {sequenceId,data} = props ?? {};
 
-          return  approveContentSequence(sequenceId,requestOptions)
+          return  approveContentSequence(sequenceId,data,requestOptions)
         }
 
         
@@ -4498,18 +4501,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ApproveContentSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof approveContentSequence>>>
-    
+    export type ApproveContentSequenceMutationBody = ApproveContentSequenceBody
     export type ApproveContentSequenceMutationError = HTTPValidationError
 
     /**
  * @summary Approve Content Sequence
  */
 export const useApproveContentSequence = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentSequence>>, TError,{sequenceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentSequence>>, TError,{sequenceId: string;data: ApproveContentSequenceBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof approveContentSequence>>,
         TError,
-        {sequenceId: string},
+        {sequenceId: string;data: ApproveContentSequenceBody},
         TContext
       > => {
 

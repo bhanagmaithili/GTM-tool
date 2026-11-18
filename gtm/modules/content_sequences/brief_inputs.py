@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.client_facts import brief as brief_facts
 from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.marketing.tables import companies
 
 SALES_MOTIONS = ("M1", "M2", "M3", "M4", "M5")
@@ -69,3 +70,16 @@ async def gap_message(session: AsyncSession, seq: Any, piece: Piece | None, word
     """Why the agent can't be asked yet, in plain words; None when all three are known."""
     _, missing = await derive(session, seq, piece, words)
     return f"Not started: the Brief agent needs a motion and a persona, and the CRM never guesses them. {' '.join(missing)} Then press Draft now (or the daily check starts it)." if missing else None
+
+
+async def approval_gap(session: AsyncSession, seq: Any, said: Any = None) -> str | None:
+    """On approving: the motion and persona the approver says (kept on the sequence, which is being approved now, so it isn't sent back) and, for a sequence whose Draft step has an agent, why it can't be approved yet in plain words; None when fine or when no agent drafts it."""
+    if said is not None:
+        for field in ("motion", "persona"):
+            value = getattr(said, field, None)
+            if value is not None:
+                setattr(seq, field, value.strip() or None)
+    if not await session.scalar(select(Step.id).where(Step.sequence_id == seq.id, Step.kind == "agent", Step.agent.isnot(None), Step.agent != "").limit(1)):
+        return None
+    _, missing = await derive(session, seq, None)
+    return " ".join(missing) or None

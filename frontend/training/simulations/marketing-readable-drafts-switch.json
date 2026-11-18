@@ -1,0 +1,38 @@
+{
+  "id": "marketing-readable-drafts-switch",
+  "title": "Readable drafts switch",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "Admins can turn on the preview-and-edit view of page drafts from Sequences settings. It starts off and asks first.",
+  "learned": [
+    "Where the Readable drafts switch is: Marketing, Sequences, settings",
+    "That it starts off and asks before it turns on",
+    "That marketing and marketing head people don't see the switch"
+  ],
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-seqmotion",
+  "version": "v5.99-seqmotion",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Marketing, Sequences. In the settings at the top, find the Readable drafts switch. It is off.",
+      "action": "next",
+      "route": "/marketing/sequences"
+    },
+    {
+      "id": "s2",
+      "text": "Turn it on. It asks first. Once on, page drafts open as a preview with a plain editor. Turning it off saves straight away.",
+      "action": "next",
+      "route": "/marketing/sequences"
+    }
+  ]
+}

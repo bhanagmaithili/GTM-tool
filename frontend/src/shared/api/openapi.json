@@ -22960,6 +22960,39 @@
         "title": "ContentRunProgress",
         "type": "object"
       },
+      "ContentSequenceApprove": {
+        "description": "Optional: the motion and persona the approver sets as they approve (the approver may not edit the sequence). A sequence whose Draft step has an agent can't be approved without both.",
+        "properties": {
+          "motion": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sales motion, written with its M-number: 'M3 SI partners'.",
+            "title": "Motion"
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the content is for, in your words.",
+            "title": "Persona"
+          }
+        },
+        "title": "ContentSequenceApprove",
+        "type": "object"
+      },
       "ContentSequenceChange": {
         "description": "Only the fields sent change. Changing an approved sequence puts it back to awaiting approval.",
         "properties": {
@@ -122096,7 +122129,7 @@
     },
     "/api/v2/content-sequences/{sequence_id}/approve": {
       "post": {
-        "description": "Its approver or an admin; with a second approver, the approver first and then the second one. Not its owner, unless an admin.",
+        "description": "Its approver or an admin; with a second approver, the approver first and then the second one. Not its owner, unless an admin. A sequence whose Draft step has an agent needs a motion (M1 to M5) and a persona: say them here or have them written on it.",
         "operationId": "approve_content_sequence",
         "parameters": [
           {
@@ -122110,6 +122143,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ContentSequenceApprove"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

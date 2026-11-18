@@ -3,6 +3,7 @@ Review and send for the approver, approval triggers the package call, a failure 
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from datetime import date, datetime
 
@@ -44,6 +45,9 @@ async def _setup(api, db_session, steps=STEPS, persona="Head of Implementation",
     await api.put(f"{BASE}/{sid}/steps", headers=mine, json=[{**s, "user_id": str(owner)} for s in steps])
     await api.post(f"{BASE}/{sid}/submit", headers=mine)
     await api.post(f"{BASE}/{sid}/approve", headers=theirs)
+    if not (persona and re.search(r"(?<![A-Za-z0-9])M[1-5](?![A-Za-z0-9])", motion or "", re.IGNORECASE)):  # approving an agent sequence now asks for both; one approved before that rule (or edited since) can still lack them
+        await db_session.execute(text("UPDATE content_sequences SET status = 'approved', approved_at = now() WHERE id = :id"), {"id": sid})
+        await db_session.commit()
     admin = await make_user(db_session, role="admin")
     return sid, owner, mine, theirs, {**bearer(token_for(admin, "admin")), **MARKETING}
 

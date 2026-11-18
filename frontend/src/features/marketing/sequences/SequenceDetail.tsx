@@ -18,6 +18,7 @@ import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } fro
 import { kindLabel } from "../review/pieces";
 import { Approvers } from "./Approvers";
 import { OwnerPicker } from "./OwnerPicker";
+import { ApproveAudience, type ApproveAnswer } from "./ApproveAudience";
 import { AudienceMotion } from "./AudienceMotion";
 import { RunCard } from "./RunCard";
 import { TargetEditor } from "@/features/controlpanel/TargetEditor";
@@ -49,6 +50,8 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
   const approve = useApproveContentSequence();
   const back = useSendBackContentSequence();
   const pause = usePauseContentSequence();
+  const [said, setSaid] = useState<ApproveAnswer>({ data: undefined, ready: true });  // the motion and persona picked on the approval screen
+  const agentDrafts = sequence.step_list.some((step) => step.kind === "agent" && Boolean(step.agent));
   const busy = [putSteps, change, submit, approve, back, pause].some((m) => m.isPending);
   const status = SEQ_STATUS[sequence.status] ?? { label: sequence.status, color: "gray" as const };
   const refresh = () => {
@@ -115,8 +118,9 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
           <Field label="Your note (needed to send it back)">
             <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
           </Field>
+          <ApproveAudience key={`${sequence.id}:${sequence.persona ?? ""}:${sequence.motion ?? ""}`} motion={sequence.motion} persona={sequence.persona} needed={agentDrafts} onChange={setSaid} />
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" disabled={busy} onClick={() => void run(() => approve.mutateAsync({ sequenceId: sequence.id }), "Approved")}>
+            <Button variant="primary" disabled={busy || !said.ready} onClick={() => void run(() => approve.mutateAsync({ sequenceId: sequence.id, data: said.data ?? {} }), "Approved")}>
               Approve
             </Button>
             <Button disabled={busy || !note.trim()} onClick={() => void run(() => back.mutateAsync({ sequenceId: sequence.id, data: { note: note.trim() } }), "Sent back", true)}>

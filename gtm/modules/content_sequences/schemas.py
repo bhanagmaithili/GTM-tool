@@ -135,6 +135,13 @@ class ContentSequenceNote(BaseModel):
     note: str | None = Field(None, max_length=2000)
 
 
+class ContentSequenceApprove(BaseModel):
+    """Optional: the motion and persona the approver sets as they approve (the approver may not edit the sequence). A sequence whose Draft step has an agent can't be approved without both."""
+
+    motion: str | None = Field(None, max_length=120, description="The sales motion, written with its M-number: 'M3 SI partners'.")
+    persona: str | None = Field(None, max_length=300, description="Who the content is for, in your words.")
+
+
 class ContentSequenceSettings(BaseModel):
     runner_on: bool = Field(description="Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on.")
     author_reviews_on: bool = Field(False, description="Pillar pages: when on, an agent's draft of a page lands with its author (a draft, theirs) to edit or replace, and goes on to the approval steps only when they Send for review. Off: it goes straight to the approver.")

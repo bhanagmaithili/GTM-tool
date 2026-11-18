@@ -8,11 +8,11 @@ from fastapi import APIRouter, Query
 from sqlalchemy import delete, select
 
 from gtm.modules.content import competitor, readable
-from gtm.modules.content_sequences import agent, author_first, measure_settings_api, overview, review_load, runner, service
+from gtm.modules.content_sequences import agent, author_first, brief_inputs, measure_settings_api, overview, review_load, runner, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as ContentSeq
 from gtm.modules.content_sequences.models import ContentStepRecord as ContentStep
-from gtm.modules.content_sequences.schemas import ContentRunChange, ContentRunItem, ContentSequenceNote, ContentSeqStatus, ContentSequenceChange, ContentSequenceCreate, ContentSequenceDetail, ContentSequenceItem, ContentSequenceSettings, ContentSequenceSettingsChange, ContentStepIn
+from gtm.modules.content_sequences.schemas import ContentRunChange, ContentRunItem, ContentSequenceApprove, ContentSequenceNote, ContentSeqStatus, ContentSequenceChange, ContentSequenceCreate, ContentSequenceDetail, ContentSequenceItem, ContentSequenceSettings, ContentSequenceSettingsChange, ContentStepIn
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -206,14 +206,16 @@ async def submit_content_sequence(sequence_id: uuid.UUID, session: DbSession, ac
 
 
 @router.post("/{sequence_id}/approve", response_model=ContentSequenceDetail)
-async def approve_content_sequence(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
-    """Its approver or an admin; with a second approver, the approver first and then the second one. Not its owner, unless an admin."""
+async def approve_content_sequence(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor, body: ContentSequenceApprove | None = None) -> ContentSequenceDetail:
+    """Its approver or an admin; with a second approver, the approver first and then the second one. Not its owner, unless an admin. A sequence whose Draft step has an agent needs a motion (M1 to M5) and a persona: say them here or have them written on it."""
     service.require_marketing(actor)
     seq = await service.get(session, sequence_id)
     service.need(service.may_decide(actor, seq), "Only the person whose turn it is, or an admin, can approve it.")
     service.need_status(seq, "awaiting_approval")
     if service.reviews_own(actor, seq):
         raise Conflict("Someone else has to approve this.")
+    if (gap := await brief_inputs.approval_gap(session, seq, body)) is not None:
+        raise Unprocessable(gap)
     now = utc_now_naive()
     if seq.approval_stage == 0 and seq.second_approver_id is not None:
         seq.approval_stage, seq.updated_at = 1, now  # the first approval is in; the second approver is next
