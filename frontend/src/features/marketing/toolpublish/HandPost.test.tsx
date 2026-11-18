@@ -44,6 +44,19 @@ describe("HandPost", () => {
     await waitFor(() => expect(window.open).toHaveBeenCalledWith("https://www.linkedin.com/", "_blank", "noopener,noreferrer"));
   });
 
+  it("shows for a founder post as well as a company post, and opens the founder's own profile", async () => {
+    render(<HandPost piece={changed({ kind: "founder_post", channel: "LinkedIn founder and leader posts" })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy post and open LinkedIn" }));
+    await waitFor(() => expect(window.open).toHaveBeenCalledWith("https://www.linkedin.com/in/rakesh", "_blank", "noopener,noreferrer"));
+  });
+
+  it("shows nothing for other kinds even on a LinkedIn channel", () => {
+    for (const kind of ["comparison_page", "article", "email_template", "other"]) {
+      const { container } = render(<HandPost piece={changed({ kind })} />);
+      expect(container).toBeEmptyDOMElement();
+    }
+  });
+
   it("shows nothing for anything that is not an approved LinkedIn post", () => {
     const { container } = render(<HandPost piece={changed({ channel: "Blog articles" })} />);
     expect(container).toBeEmptyDOMElement();

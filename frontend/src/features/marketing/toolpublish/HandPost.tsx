@@ -4,13 +4,14 @@ import { Button, toast } from "@/shared/ui";
 import { copyText } from "./copyText";
 
 const LINKEDIN = "https://www.linkedin.com/";
+const HAND_KINDS: ReadonlySet<string> = new Set(["post", "founder_post"]);
 
 /**
  * An approved LinkedIn post, posted by a person. One button copies the text and opens the right profile (the person the post is for, else the company page) in a new tab.
  * The CRM posts nothing and calls LinkedIn never. Images are added by the person on LinkedIn; Mark as posted stays where it is.
  */
 export function HandPost({ piece }: { piece: ContentPieceDetail }) {
-  if (piece.status !== "approved" || piece.kind !== "post" || !/linkedin/i.test(piece.channel ?? "")) return null;
+  if (piece.status !== "approved" || !HAND_KINDS.has(piece.kind) || !/linkedin/i.test(piece.channel ?? "")) return null;
   return <Ready piece={piece} />;
 }
 
