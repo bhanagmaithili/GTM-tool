@@ -1,0 +1,31 @@
+{
+  "id": "admin-g2-closes-asks",
+  "title": "A G2 review closes its Review ask",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 6"
+  ],
+  "release": "v5.99-g2closes",
+  "version": "v5.99-g2closes",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "A new G2 review closes the matching open Review ask, with a note.",
+  "learned": [
+    "That a G2 review closes the ask by itself",
+    "That declined or finished asks are never touched"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "Settings > Integrations > G2: once connected and turned on, the weekly read also closes a customer's open Review ask when a G2 review from that company shows up (Done, with a note naming the review). It never touches a declined or finished ask and sends nothing. G2 stays Off until you turn it on.",
+      "action": "next"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "id": "marketing-g2-closes-asks",
+  "title": "A G2 review closes its Review ask",
+  "personas": [
+    "marketing",
+    "marketing_head"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 6"
+  ],
+  "release": "v5.99-g2closes",
+  "version": "v5.99-g2closes",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/advocacy-asks"
+  ],
+  "summary": "A new G2 review closes the matching open Review ask, with a note.",
+  "learned": [
+    "That a G2 review closes the ask by itself",
+    "That declined or finished asks are never touched"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/advocacy-asks",
+      "text": "When the G2 connection is on, a new G2 review from one of your customers closes that customer's open Review ask on Advocacy asks: it moves to Done, with a note saying which G2 review it was. Only an ask that is still open is closed, and only when the reviewer's company matches exactly one customer; declined or finished asks are never touched. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

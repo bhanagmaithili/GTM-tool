@@ -15,12 +15,14 @@ from gtm.integrations.brevo import ToolError
 BASE = "https://data.g2.com/api/v1"
 _TIMEOUT = 30
 PAGE = 100
+COMPANY_FIELDS = ("reviewer_company_name", "reviewer_company", "company_name", "user_company", "company")
 MAX_PAGES = 20  # 2,000 reviews is far more than a week holds; this only stops a runaway loop
 
 
 class G2:
     def __init__(self, token: str, product_id: str, http: httpx.AsyncClient | None = None) -> None:
         self._token, self._product, self._http = token, product_id.strip(), http
+        self._reviews: list[dict[str, Any]] | None = None
 
     async def _get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         headers = {
@@ -50,19 +52,30 @@ class G2:
         """The product's attributes: name, star rating and review count where G2 reports them."""
         return (await self._get(f"/products/{self._product}")).get("data", {}).get("attributes") or {}
 
-    async def review_days(self) -> list[date]:
-        """The submitted day of each review, newest first, up to MAX_PAGES pages."""
-        days: list[date] = []
+    async def reviews(self) -> list[dict[str, Any]]:
+        """Each review, newest first, up to MAX_PAGES pages: ``{"id", "day", "company"}``. The reviewer's company is read from the first of these attributes G2 sends (names are UNVERIFIED against a real token); None when G2 shows none."""
+        if self._reviews is not None:
+            return self._reviews
+        out: list[dict[str, Any]] = []
         for page in range(1, MAX_PAGES + 1):
             data = await self._get(
                 f"/products/{self._product}/reviews",
                 {"page[size]": PAGE, "page[number]": page, "sort": "-submitted_at"},
             )
             rows = data.get("data") or []
-            days += [d for r in rows if (d := _day((r.get("attributes") or {}).get("submitted_at")))]
+            for row in rows:
+                attrs = row.get("attributes") or {}
+                if day := _day(attrs.get("submitted_at")):
+                    company = next((str(attrs[k]).strip() for k in COMPANY_FIELDS if attrs.get(k)), None)
+                    out.append({"id": str(row.get("id") or ""), "day": day, "company": company})
             if len(rows) < PAGE:
                 break
-        return days
+        self._reviews = out
+        return out
+
+    async def review_days(self) -> list[date]:
+        """The submitted day of each review, newest first."""
+        return [r["day"] for r in await self.reviews()]
 
 
 def _day(value: Any) -> date | None:

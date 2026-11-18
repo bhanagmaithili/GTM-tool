@@ -1,6 +1,6 @@
 """G2 (A6-1): every Tuesday, the product's review count, its rating and how many reviews arrived in the week, into the metric store. Read only.
 
-Closing a review ask when its review shows up (the second half of A6-1) waits for the review-ask records and is not part of this sync.
+Closing a review ask when its review shows up (the second half of A6-1) is in g2_asks.py: `pull` matches the week's reviews to accounts by company name and closes the one open Review ask, once.
 """
 
 from __future__ import annotations
@@ -9,7 +9,11 @@ from datetime import date, timedelta
 
 from gtm.integrations.brevo import ToolError
 from gtm.integrations.g2 import G2
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.tool_sync import g2_asks
 from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
+from gtm.platform.types import utc_now_naive
 
 KEYS = ("g2_review_count", "g2_rating", "g2_new_reviews")
 
@@ -36,6 +40,10 @@ async def _fetch(client: G2, week: date) -> list[Site]:
     ]
 
 
+async def _pull(session: AsyncSession, client: G2, week: date) -> dict[str, int]:
+    return await g2_asks.close_for(session, await client.reviews(), week, utc_now_naive())
+
+
 SPEC = ToolSpec(
     tool="g2",
     label="G2 (reviews)",
@@ -45,6 +53,7 @@ SPEC = ToolSpec(
     make_client=_client,
     test=_test,
     fetch=_fetch,
+    pull=_pull,
     csv_fallback="Type the review count and rating in Control panel > Edit tiles and numbers.",
     keys=KEYS,
 )

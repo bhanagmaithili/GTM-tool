@@ -237,6 +237,9 @@ class FakeG2:
     async def review_days(self):
         return [date(2026, 11, 12), date(2026, 11, 10), date(2026, 11, 3)]  # two in the week of 9 Nov, one before it
 
+    async def reviews(self):
+        return []  # no reviewer companies: nothing for the ask-closing half to match
+
 
 async def test_g2_needs_both_fields_reads_weekly_on_tuesdays_and_counts_the_new_reviews(
     api, db_session, sealed, monkeypatch
