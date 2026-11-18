@@ -103,6 +103,8 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     outreach_oauth_redirect_uri: str = "http://localhost:8000/api/v2/outreach/inboxes/callback"
+    # Connect Reddit (Settings > Integrations > Reddit Ads): register exactly this address on the Reddit app.
+    reddit_oauth_redirect_uri: str = "http://localhost:8000/api/v2/oauth/reddit/callback"
     google_oauth_base: str = "https://accounts.google.com"
     google_token_url: str = "https://oauth2.googleapis.com/token"
     gmail_api_base: str = "https://gmail.googleapis.com"

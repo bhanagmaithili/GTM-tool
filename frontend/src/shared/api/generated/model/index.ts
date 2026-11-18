@@ -6548,6 +6548,7 @@ export * from './toneStatus';
 export * from './toneStatusLastReadAt';
 export * from './toneStatusNote';
 export * from './toneSwitch';
+export * from './toolConnectLink';
 export * from './toolConnectionList';
 export * from './toolConnectionView';
 export * from './toolConnectionViewLastError';

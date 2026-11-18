@@ -10,6 +10,7 @@ _PUBLIC_GETS = {
     "/api/v1/settings/email-sync/google/callback",
     "/api/v1/personal-email-sync/callback",
     "/api/v2/outreach/inboxes/callback",
+    "/api/v2/oauth/reddit/callback",  # like the outreach inbox callback: Reddit's redirect cannot carry a sign-in; a one-time hashed state (10 minutes) vouches for it and the redirect target is fixed
     "/api/v1/zippy/documents/{token}",  # capability token, checked by that handler
     "/metrics", "/zippy_outputs/{filename:path}", "/health", "/",
 }
