@@ -7,6 +7,7 @@ matching and then undoes the writes.
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -17,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.google_reporting import ReportingClient
+from gtm.modules.google_sync import query_rows
 from gtm.modules.google_sync.matcher import page_key
 from gtm.modules.google_sync.models import SITE_HOST
 from gtm.modules.google_sync.schemas import GoogleSyncUnmatched, GoogleSyncWeek
@@ -26,6 +28,7 @@ from gtm.modules.marketing_assets.metrics_service import _address_map, upsert_ma
 from gtm.modules.marketing_assets.models import AssetRecord
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 
+logger = logging.getLogger(__name__)
 BRAND_REGEX = r"beacon\.li|beaconli|beacon li|rare bits"  # 'beacon' alone is NOT in it: too broad
 SC_SOURCE, GA4_SOURCE = "search_console", "ga4"
 SC_TEXT, GA4_TEXT = "Google sync (Search Console)", "Google sync (GA4)"
@@ -258,6 +261,11 @@ async def sync_week(
         await client.ga4_report(prop, start, end, dimensions=["pagePath"], metrics=["screenPageViews"])
     )
     extra = await _ga4_extras(client, prop, start, end, calculator_event)
+    try:  # CF-3: the queries behind each page; a failure here is logged and never fails the page numbers
+        queries = query_rows.fold(await client.search_analytics(site, start, end, dimensions=["page", "query"]))
+    except Exception:  # noqa: BLE001
+        logger.exception("Search Console query rows could not be read for the week of %s; the page numbers go on", start)
+        queries = None
 
     addresses = await _address_map(session)
     pages = set(sc_pages) | set(sc_brandless) | set(ga_pages) | set(ga_views)
@@ -335,6 +343,8 @@ async def sync_week(
     nested = await session.begin_nested()
     written_pages, skipped_pages = await _write_pages(session, entries)
     written_site, skipped_site = await _write_site(session, week, site_rows)
+    if queries is not None:
+        await query_rows.replace_week(session, week, queries)
     result = GoogleSyncWeek(
         week_start=start, week_end=end, dry_run=dry_run, pages_read=len(pages), pages_matched=matched, page_rows_written=written_pages, page_rows_skipped_manual=skipped_pages,
         site_rows_written=written_site, site_rows_skipped_manual=skipped_site, unmatched=unmatched[:UNMATCHED_SHOWN], site=site_totals,
