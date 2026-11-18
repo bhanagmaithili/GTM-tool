@@ -9,6 +9,7 @@ import type { ToolPublishViewCheckedAt } from './toolPublishViewCheckedAt';
 import type { ToolPublishViewDetails } from './toolPublishViewDetails';
 import type { ToolPublishViewLiveAt } from './toolPublishViewLiveAt';
 import type { ToolPublishViewNote } from './toolPublishViewNote';
+import type { ToolPublishViewOpenUrl } from './toolPublishViewOpenUrl';
 import type { ToolPublishViewSlot } from './toolPublishViewSlot';
 import type { ToolPublishViewState } from './toolPublishViewState';
 import type { ToolPublishViewTool } from './toolPublishViewTool';
@@ -32,6 +33,8 @@ export interface ToolPublishView {
   note: ToolPublishViewNote;
   /** The slot is switched on. While off, the piece is posted by hand and marked as posted, as before. */
   on: boolean;
+  /** Where a person goes to do the tool's own step by hand (YouTube: our channel's upload page); set only for a tool that has one. */
+  open_url?: ToolPublishViewOpenUrl;
   /** The publish slot this kind of piece uses; null when no tool is built for it. */
   slot: ToolPublishViewSlot;
   /** none: not with the tool. ready: approved and waiting for its owner's click here. staged: a draft exists in the tool and a person sends it there. live: posted or sent. failed: it can be tried again. */

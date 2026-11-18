@@ -79,7 +79,15 @@ export function ToolPublishPanel({ piece }: { piece: Pick<ContentPieceDetail, "i
       </h3>
       {data.state === "ready" ? <p className="text-sm text-fg-muted">Approved. Nothing is posted until its owner clicks the button below.</p> : null}
       {isFramer(data.slot) ? <FramerNotes state={data.state} details={shown} /> : null}
-      {!isFramer(data.slot) && data.state === "staged" ? <p className="text-sm text-fg-muted">A draft is waiting in {data.tool}. A person sends it from there; the CRM does not send it.</p> : null}
+      {data.open_url && data.state === "staged" ? (
+        <p className="text-sm text-fg-muted">
+          Upload the video on our YouTube channel, then paste its link below. The CRM uploads nothing and marks it public when YouTube says it is.{" "}
+          <a className="text-brand underline" href={data.open_url} target="_blank" rel="noreferrer">
+            Open our YouTube channel
+          </a>
+        </p>
+      ) : null}
+      {!isFramer(data.slot) && !data.open_url && data.state === "staged" ? <p className="text-sm text-fg-muted">A draft is waiting in {data.tool}. A person sends it from there; the CRM does not send it.</p> : null}
       {data.state === "live" && data.live_at ? <p className="text-sm text-fg-muted">Done {formatDateTime(data.live_at)}.</p> : null}
       {data.url ? (
         <a className="break-all text-sm text-brand underline" href={data.url} target="_blank" rel="noreferrer">

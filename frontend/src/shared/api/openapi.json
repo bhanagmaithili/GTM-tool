@@ -103349,6 +103349,18 @@
             "title": "On",
             "type": "boolean"
           },
+          "open_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a person goes to do the tool's own step by hand (YouTube: our channel's upload page); set only for a tool that has one.",
+            "title": "Open Url"
+          },
           "slot": {
             "anyOf": [
               {

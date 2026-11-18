@@ -20,6 +20,7 @@ from gtm.integrations.oauth_refresh import access_token
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 ANALYTICS = "https://youtubeanalytics.googleapis.com/v2/reports"
 DATA = "https://www.googleapis.com/youtube/v3/channels"
+VIDEOS = "https://www.googleapis.com/youtube/v3/videos"
 METRICS = ("views", "estimatedMinutesWatched", "subscribersGained", "likes")
 _TIMEOUT = 30
 
@@ -79,6 +80,14 @@ class YouTube:
         if not items:
             raise ToolError("YouTube has no channel with that id. Check the channel id.", access=True)
         return {"title": (items[0].get("snippet") or {}).get("title"), **(items[0].get("statistics") or {})}
+
+    async def video(self, video_id: str) -> dict[str, Any] | None:
+        """One video, read only (Data API videos.list): {channel_id, title, privacy, upload, published_at}, or None when YouTube has no such video (or it is private to someone else)."""
+        items = (await self._get(VIDEOS, {"part": "snippet,status", "id": video_id})).get("items") or []
+        if not items:
+            return None
+        snippet, status = items[0].get("snippet") or {}, items[0].get("status") or {}
+        return {"channel_id": snippet.get("channelId"), "title": snippet.get("title"), "privacy": status.get("privacyStatus"), "upload": status.get("uploadStatus"), "published_at": snippet.get("publishedAt")}
 
     async def week(self, start: date, end: date) -> dict[str, float]:
         """The channel's totals between two days (inclusive) by metric name, from the Analytics API."""

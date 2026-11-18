@@ -24,7 +24,7 @@ export const SLOT_NOTE: Record<string, string> = {
 
 export const SEND_CONFIRM = "External sends are held until Rakesh approves. Turn this on only after his word. Keys stay in Settings > Integrations.";
 
-export const DETAIL_LABEL: Record<string, string> = { to: "Who it is to", subject: "Subject line", competitor: "Competitor" };
+export const DETAIL_LABEL: Record<string, string> = { to: "Who it is to", subject: "Subject line", competitor: "Competitor", youtube_link: "YouTube link" };
 
 /** The website (Framer) slot: a page goes to Framer as a DRAFT and a person makes it live there. */
 export const FRAMER_SLOT = "marketing.framer_publish";

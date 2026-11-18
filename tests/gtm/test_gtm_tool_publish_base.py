@@ -83,7 +83,7 @@ async def _on(api, db_session, settings=None):
 
 
 async def test_every_slot_is_seeded_off_and_approval_changes_nothing(api, db_session):
-    assert (await db_session.execute(text("SELECT count(*), bool_or(enabled) FROM content_publish_slots"))).one() == (6, False)
+    assert (await db_session.execute(text("SELECT count(*), bool_or(enabled) FROM content_publish_slots"))).one() == (7, False)
     pid, mine, _ = await _approved(api, db_session)
     view = (await api.get(f"/api/v2/content-pieces/{pid}/tool-publish", headers=mine)).json()
     assert (view["on"], view["state"], view["actions"], view["by_tool_only"]) == (False, "none", [], False)

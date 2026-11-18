@@ -72,11 +72,13 @@ async def view(session: DbSession, actor: Actor, piece) -> ToolPublishView:
         actions = [ToolPublishAction(name=a.name, label=a.label, confirm=a.confirm) for a in adapter.actions if rules.may_act(actor, piece, row, a)]
         if row.state == "failed" and piece.status == "approved" and (actor.is_admin or actor.user_id == piece.author_id):
             actions.append(RETRY)
+    slot = await session.get(Slot, adapter.slot) if adapter and "channel_url" in adapter.setting_names else None
+    open_url = (str((slot.settings or {}).get("channel_url") or "").strip() or "https://studio.youtube.com/") if slot is not None else None  # YouTube: the channel (or Studio) a person uploads on
     return ToolPublishView(slot=adapter.slot if adapter else None, tool=adapter.label if adapter else None, on=on, state=state, words=adapter.words.get(state) if adapter else None,
                            url=row.url if row else None, note=row.note if row else None, details=dict(row.details or {}) if row else {}, live_at=row.live_at if row else None,
                            checked_at=row.checked_at if row else None, detail_names=list(adapter.detail_names) if adapter else [],
-                           can_edit_details=bool(adapter and adapter.detail_names and (actor.is_admin or actor.user_id == piece.author_id) and state in ("none", "failed") and piece.status != "posted"), actions=actions, can_refresh=bool(row and on and rules.may_refresh(actor, row)),
-                           by_tool_only=bool(on and ((row and row.state in rules.OPEN_STATES) or (adapter and adapter.no_hand_posting and piece.status == "approved"))))  # fmt: skip
+                           can_edit_details=bool(adapter and adapter.detail_names and (actor.is_admin or actor.user_id == piece.author_id) and state in adapter.edit_when and piece.status != "posted"), actions=actions, can_refresh=bool(row and on and rules.may_refresh(actor, row)),
+                           by_tool_only=bool(on and ((row and row.state in rules.OPEN_STATES) or (adapter and adapter.no_hand_posting and piece.status == "approved"))), open_url=open_url)  # fmt: skip
 
 
 @router.post("/tool-publish-refresh", response_model=ToolPublishRefreshed)

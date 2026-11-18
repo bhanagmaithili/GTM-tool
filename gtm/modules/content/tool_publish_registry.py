@@ -5,7 +5,7 @@ import importlib
 
 from gtm.modules.content.tool_publish import Adapter
 
-MODULES = ("tool_publish_linkedin", "tool_publish_brevo", "tool_publish_gmail_draft", "tool_publish_framer")  # each is its own change; one that is not on this build is skipped
+MODULES = ("tool_publish_linkedin", "tool_publish_brevo", "tool_publish_gmail_draft", "tool_publish_framer", "tool_publish_youtube")  # each is its own change; one that is not on this build is skipped
 ADAPTERS: dict[str, Adapter] = {}
 
 for _name in MODULES:

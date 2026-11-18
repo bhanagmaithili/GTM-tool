@@ -1,0 +1,30 @@
+{
+  "id": "admin-youtube-watch",
+  "title": "The YouTube video slot",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "A8"
+  ],
+  "release": "v5.99-ytwatch",
+  "version": "v5.99-ytwatch",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/publish-slots"
+  ],
+  "summary": "Where the YouTube video slot is switched on",
+  "learned": [
+    "Where the YouTube video slot is switched on"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/publish-slots",
+      "text": "Publish slots has a YouTube video slot, off until you turn it on. It needs the YouTube connection switched on in Settings, Integrations. Save the channel address it opens for uploads. It only reads and never changes a video.",
+      "action": "next"
+    }
+  ]
+}

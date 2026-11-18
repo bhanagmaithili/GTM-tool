@@ -1,0 +1,30 @@
+{
+  "id": "marketing-youtube-watch",
+  "title": "Videos: upload, then watch",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "A8"
+  ],
+  "release": "v5.99-ytwatch",
+  "version": "v5.99-ytwatch",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "How an approved video goes live",
+  "learned": [
+    "How an approved video goes live"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Once a video is fully approved, its card asks you to upload it on our YouTube channel and paste the link. The CRM uploads nothing. It checks that video every hour and marks the piece posted when YouTube says it is public.",
+      "action": "next"
+    }
+  ]
+}

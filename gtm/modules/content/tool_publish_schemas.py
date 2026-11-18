@@ -30,6 +30,7 @@ class ToolPublishView(BaseModel):
     actions: list[ToolPublishAction] = Field(description="The buttons you may press now.")
     can_refresh: bool
     by_tool_only: bool = Field(description="True while the tool reports on this piece: there is no Mark as posted by hand then.")
+    open_url: str | None = Field(None, description="Where a person goes to do the tool's own step by hand (YouTube: our channel's upload page); set only for a tool that has one.")
 
 
 class PublishSlotView(BaseModel):

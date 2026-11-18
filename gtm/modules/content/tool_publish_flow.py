@@ -236,7 +236,7 @@ async def set_details(session: AsyncSession, actor: Actor, piece: Piece, given: 
     if row is None:
         row = Row(id=uuid.uuid4(), piece_id=piece.id, slot=adapter.slot, state="none", details={}, created_at=now, updated_at=now)
         session.add(row)
-    if row.state not in ("none", "failed") or piece.status == "posted":
+    if row.state not in adapter.edit_when or piece.status == "posted":
         raise Conflict("These can't change once the piece is with its tool.")
     kept = dict(row.details or {})
     for name, value in given.items():

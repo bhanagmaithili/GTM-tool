@@ -43,6 +43,17 @@ describe("ToolPublishPanel", () => {
     await waitFor(() => expect(api.act).toHaveBeenCalledWith({ pieceId: "p1", action: "post" }));
   });
 
+  it("a video asks for the upload on our channel and the pasted link, and saves the link", async () => {
+    api.view.mockReturnValue({ ...base, slot: "marketing.youtube_publish", tool: "YouTube video", state: "staged", words: "Upload on YouTube", detail_names: ["youtube_link"], can_edit_details: true, open_url: "https://www.youtube.com/@beacon", actions: [], note: "Upload the video on our YouTube channel, then paste its link here. The CRM uploads nothing." });
+    api.save.mockResolvedValue({});
+    show();
+    expect(screen.getByText(/Upload the video on our YouTube channel, then paste its link below/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open our YouTube channel" })).toHaveAttribute("href", "https://www.youtube.com/@beacon");
+    fireEvent.change(screen.getByLabelText("YouTube link"), { target: { value: "https://youtu.be/dQw4w9WgXcQ" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save these" }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith({ pieceId: "p1", data: { details: { youtube_link: "https://youtu.be/dQw4w9WgXcQ" } } }));
+  });
+
   it("shows only the buttons the API returned, with a send-test label that says where it goes", () => {
     api.view.mockReturnValue({ ...base, slot: "marketing.email_publish", tool: "Brevo newsletter", state: "staged", words: "Draft in Brevo", actions: [{ name: "test", label: "Send test", confirm: "" }], can_refresh: true });
     show();

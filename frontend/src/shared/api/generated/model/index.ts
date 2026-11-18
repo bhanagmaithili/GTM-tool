@@ -6546,6 +6546,7 @@ export * from './toolPublishViewCheckedAt';
 export * from './toolPublishViewDetails';
 export * from './toolPublishViewLiveAt';
 export * from './toolPublishViewNote';
+export * from './toolPublishViewOpenUrl';
 export * from './toolPublishViewSlot';
 export * from './toolPublishViewState';
 export * from './toolPublishViewTool';
