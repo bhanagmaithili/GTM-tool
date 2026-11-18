@@ -4291,7 +4291,6 @@ export * from './newCompaniesDone';
 export * from './newCompany';
 export * from './newCompanyDomain';
 export * from './newCompanyNote';
-export * from './newCompanyOwner';
 export * from './newItem';
 export * from './newItemDueOn';
 export * from './newItemOwnerUserId';

@@ -76,6 +76,10 @@ async def approve(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str],
         row.status, row.backlog_at = "approved", now
         _mark_reviewed(row, actor_id, now)
         outcome.changed += 1
+        if row.channel == "event":  # an event's company with no account yet: the approval makes it (events/accounts_new_companies.py)
+            from gtm.modules.events import accounts_new_companies as event_rows
+
+            await event_rows.link_on_approval(session, row, now)
         await account_motion.carry_from_sourcing(session, row, actor_id, now)  # the row's motion becomes the account's, unless a person set one
         if row.company_id:
             # A returning account the qualifier said Needs review: Annie's approval qualifies it (sourcing/returning.py).

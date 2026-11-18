@@ -8,7 +8,7 @@ import type { NewCompany } from './newCompany';
 
 export interface NewCompanies {
   items: NewCompany[];
-  no_rotation: boolean;
+  queue: string;
   skipped: number;
   will_create: number;
 }

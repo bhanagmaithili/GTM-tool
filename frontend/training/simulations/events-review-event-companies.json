@@ -1,0 +1,33 @@
+{
+  "id": "events-review-event-companies",
+  "title": "Review an event's companies",
+  "personas": [
+    "annie",
+    "admin",
+    "partner"
+  ],
+  "summary": "Companies sent from an event wait in Account Sourcing with an Event tag. Approving one makes the account and starts the normal backlog flow.",
+  "learned": [
+    "How to tell an event's company in the queue by its Event tag",
+    "That Approve makes the account, links it to the event's list and sends it to the Account Backlog"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing",
+      "text": "In Account Sourcing, rows from an event show an Event: <name> tag. Open one: it says the company is on that event's list and has no CRM account yet. Approve makes the account, links it to the event's list and moves it to the Account Backlog, where you assign the AE and SDR as usual. For a Partnerships event the row is in the Partner queue as pending review for the partner reviewer.",
+      "action": "next"
+    }
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.100-evcoannie",
+  "version": "v5.100-evcoannie",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ]
+}

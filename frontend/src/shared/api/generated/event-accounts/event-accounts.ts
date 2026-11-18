@@ -578,7 +578,7 @@ export const usePreviewEventAccountImport = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Every approved company on the list that no account matches, and who would own it (the next person in the lead rotation). Reads only.
+ * Every approved company on the list that no account matches, and whose review queue it would go to. Reads only.
  * @summary Preview New Event Companies
  */
 export const getPreviewNewEventCompaniesUrl = (eventId: string,) => {
@@ -679,7 +679,7 @@ export function usePreviewNewEventCompanies<TData = Awaited<ReturnType<typeof pr
 
 
 /**
- * Make those accounts with their rotation owners. Refused if the list is not the one that was previewed. Nothing is sent.
+ * Send those companies to the review queue, tagged with the event: no account, owner or rotation turn yet. Refused if the list is not the one that was previewed. Nothing is sent.
  * @summary Create New Event Companies
  */
 export const getCreateNewEventCompaniesUrl = (eventId: string,
