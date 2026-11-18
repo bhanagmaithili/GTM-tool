@@ -18,21 +18,30 @@ from gtm.modules.marketing_plan import audits_schedule
 logger = logging.getLogger(__name__)
 
 
-async def fire(session: AsyncSession, moment: str) -> list[str]:
+EVENT_KEYS = ("id", "name", "date_start", "date_end")  # the only event facts an audit is told: no people, accounts, website or costs
+
+
+def event_context(context: dict | None) -> dict | None:
+    """The event an audit is about, cut to EVENT_KEYS (text, never anything else). None when there is nothing usable."""
+    kept = {k: str(context[k]) for k in EVENT_KEYS if context and context.get(k) not in (None, "")}
+    return kept or None
+
+
+async def fire(session: AsyncSession, moment: str, context: dict | None = None) -> list[str]:
     try:
-        return [str(key) for key in await audits_schedule.trigger(session, moment)]
+        return [str(key) for key in await audits_schedule.trigger(session, moment, event=event_context(context))]
     except Exception:  # noqa: BLE001 - an audit problem must never stop an event
         logger.exception("The %s audit trigger failed; the event goes on", moment)
         return []
 
 
-async def before_event(session: AsyncSession) -> list[str]:
-    return await fire(session, "before_event")
+async def before_event(session: AsyncSession, context: dict | None = None) -> list[str]:
+    return await fire(session, "before_event", context)
 
 
-async def after_import(session: AsyncSession) -> list[str]:
-    return await fire(session, "after_import")
+async def after_import(session: AsyncSession, context: dict | None = None) -> list[str]:
+    return await fire(session, "after_import", context)
 
 
-async def after_event(session: AsyncSession) -> list[str]:
-    return await fire(session, "after_event")
+async def after_event(session: AsyncSession, context: dict | None = None) -> list[str]:
+    return await fire(session, "after_event", context)
