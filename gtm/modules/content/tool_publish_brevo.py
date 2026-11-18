@@ -8,10 +8,11 @@ nothing in a mailbox, and never keeps, shows or logs a key.
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import Boolean, String, column, func, select, table
+from sqlalchemy import Boolean, String, column, func, select, table, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +40,25 @@ NO_REPLY_MAILBOX = "The reply mailbox isn't connected, so replies are not counte
 REPLIES_NOT_READ = "The reply mailbox couldn't be read, so replies were not counted this time."
 _OPEN_IN_BREVO = ("draft", "queued", "in_process", "suspended")
 _connections = table("user_email_connections", column("id", UUID(as_uuid=True)), column("user_id", UUID(as_uuid=True)), column("email_address", String), column("is_active", Boolean))
+
+
+_DELIVERY = ("list_id", "sender_name", "sender_email", "reply_to", "test_addresses", "reply_mailbox")
+
+
+async def delivery_for(session: AsyncSession, piece: Piece, slot: dict[str, Any]) -> dict[str, Any]:
+    """The slot's settings with this piece's own newsletter's values over them (an empty value there keeps the slot's). A piece with no newsletter behind it gets the slot's, as before."""
+    found = (await session.execute(
+        text("SELECT n.list_id, n.sender_name, n.sender_email, n.reply_to, n.test_addresses, n.reply_mailbox FROM content_newsletters n JOIN content_sequence_runs r ON r.sequence_id = n.sequence_id "
+             "WHERE r.piece_id = :p OR r.agent_piece_ids @> CAST(:one AS jsonb) ORDER BY r.period_start DESC LIMIT 1"),
+        {"p": piece.id, "one": json.dumps([str(piece.id)])},
+    )).first()  # fmt: skip
+    if found is None:
+        return slot
+    merged = dict(slot)
+    for name, value in zip(_DELIVERY, found, strict=True):
+        if value not in (None, "", []):
+            merged[name] = value
+    return merged
 
 
 def _text(settings: dict[str, Any], name: str) -> str:
@@ -180,5 +200,5 @@ ADAPTER = Adapter(
     slot=SLOT, label="Brevo newsletter", kinds=("newsletter",), first_state="staged", connect=_connect, check=_check, start=_start, why_not=_why_not,
     actions=(Action("test", "Send test", ("staged",), _test, who="author", fails_row=False),),  # deliberately no action that sends the campaign to its list: a person does that in Brevo
     setting_names=("list_id", "sender_name", "sender_email", "reply_to", "test_addresses", "reply_mailbox"), detail_names=("subject",),
-    words={"staged": "Draft in Brevo", "live": "Sent", "failed": "Not in Brevo"},
+    delivery=delivery_for, words={"staged": "Draft in Brevo", "live": "Sent", "failed": "Not in Brevo"},
 )  # fmt: skip

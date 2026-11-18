@@ -55,6 +55,8 @@ async def by_tool_only(session: AsyncSession, piece: Piece) -> bool:
 
 async def _call(session: AsyncSession, adapter: Adapter, slot: Slot, piece: Piece, now: datetime, client: Any, actor: Actor | None = None, *, connect: bool = True) -> Call:
     settings = dict(slot.settings or {})
+    if adapter.delivery is not None:
+        settings = await adapter.delivery(session, piece, settings)
     if client is None and connect:
         client = await adapter.connect(session, piece, settings, now)
     return Call(session=session, now=now, settings=settings, client=client, actor=actor)

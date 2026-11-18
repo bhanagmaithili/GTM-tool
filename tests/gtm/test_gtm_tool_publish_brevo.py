@@ -273,3 +273,68 @@ async def test_the_client_only_drafts_tests_and_reads_and_never_shows_the_key():
         with pytest.raises(ToolSaysNo) as unreachable:
             await BrevoCampaigns(KEY, http).campaign(1)
     assert str(unreachable.value) == "Brevo couldn't read the campaign: it couldn't be reached." and unreachable.value.__cause__ is None
+
+
+async def _newsletter(db_session, piece_id, **delivery):
+    """A newsletter (a newsletter-kind content sequence with one run that started this piece) and its delivery settings."""
+    sequence, run = uuid.uuid4(), uuid.uuid4()
+    await db_session.execute(text("INSERT INTO content_sequences (id, name, piece_kind, rhythm, start_date, status) VALUES (:s, 'The Beacon Bulletin', 'newsletter', 'monthly', '2026-11-01', 'approved')"), {"s": sequence})
+    await db_session.execute(text("INSERT INTO content_sequence_runs (id, sequence_id, period_start, piece_id) VALUES (:r, :s, '2026-11-01', :p)"), {"r": run, "s": sequence, "p": uuid.UUID(piece_id)})
+    columns = {"list_id": None, "sender_name": None, "sender_email": None, "reply_to": None, "test_addresses": "[]", "reply_mailbox": None, **delivery}
+    await db_session.execute(text("INSERT INTO content_newsletters (id, sequence_id, list_id, sender_name, sender_email, reply_to, test_addresses, reply_mailbox) VALUES (:id, :s, :list_id, :sender_name, :sender_email, :reply_to, CAST(:test_addresses AS jsonb), :reply_mailbox)"), {"id": uuid.uuid4(), "s": sequence, **columns})
+    await db_session.flush()
+
+
+async def _approve_newsletter_piece(api, db_session, **delivery):
+    """Approve a newsletter piece, with its newsletter row made before approval (a run started the piece)."""
+    author, mine = await _marketer(db_session)
+    approver, theirs = await _marketer(db_session)
+    pid = (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Bulletin", "kind": "newsletter", "body": "Hello", "approver_id": str(approver)})).json()["id"]
+    await _newsletter(db_session, pid, **delivery)
+    await api.post(f"/api/v2/content-pieces/{pid}/submit", headers=mine)
+    assert (await api.post(f"/api/v2/content-pieces/{pid}/approve", headers=theirs)).status_code == 200
+    return pid, mine
+
+
+async def test_a_newsletter_makes_its_draft_on_its_own_list_and_sender(api, db_session):
+    await _on(api, db_session)
+    await _approve_newsletter_piece(api, db_session, list_id=15, sender_name="The Beacon Bulletin", sender_email="bulletin@beacon.li")
+    draft = FAKE.drafts[0]
+    assert (draft["list_id"], draft["sender_name"], draft["sender_email"], draft["reply_to"]) == (15, "The Beacon Bulletin", "bulletin@beacon.li", "hello@beacon.li")  # reply-to is the slot's: the newsletter left it empty
+
+
+async def test_a_newsletter_with_only_a_list_uses_the_slots_sender(api, db_session):
+    await _on(api, db_session)
+    await _approve_newsletter_piece(api, db_session, list_id=11)
+    draft = FAKE.drafts[0]
+    assert (draft["list_id"], draft["sender_name"], draft["sender_email"]) == (11, "Beacon", "news@beacon.li")
+
+
+async def test_a_newsletter_alone_can_supply_the_list_and_sender_the_slot_lacks(api, db_session):
+    await _on(api, db_session, list_id=None, sender_name=None, sender_email=None)
+    await _approve_newsletter_piece(api, db_session, list_id=15, sender_name="Bulletin", sender_email="b@beacon.li")
+    assert [(d["list_id"], d["sender_email"]) for d in FAKE.drafts] == [(15, "b@beacon.li")]
+
+
+async def test_two_newsletters_make_their_drafts_on_their_own_lists(api, db_session):
+    await _on(api, db_session)
+    await _approve_newsletter_piece(api, db_session, list_id=11)
+    await _approve_newsletter_piece(api, db_session, list_id=15)
+    await _approved(api, db_session)  # no newsletter: the slot's list
+    assert [d["list_id"] for d in FAKE.drafts] == [11, 15, 7]
+
+
+async def test_a_newsletters_test_goes_to_its_own_internal_addresses_only(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approve_newsletter_piece(api, db_session, test_addresses=json.dumps(["editor@beacon.li", "outsider@gmail.com"]))
+    assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/test", headers=mine)).status_code == 200
+    assert FAKE.tests == [(101, ["editor@beacon.li"])]
+
+
+async def test_changing_a_newsletters_list_later_never_moves_a_draft_that_exists(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approve_newsletter_piece(api, db_session, list_id=11)
+    await db_session.execute(text("UPDATE content_newsletters SET list_id = 15"))
+    piece = await db_session.get(flow.Piece, uuid.UUID(pid))
+    assert (await flow.on_approved(db_session, piece)).state == "staged"
+    assert len(FAKE.drafts) == 1 and FAKE.drafts[0]["list_id"] == 11

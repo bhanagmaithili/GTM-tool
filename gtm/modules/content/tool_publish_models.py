@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.modules.content.models import ContentPieceRecord  # noqa: F401  (the foreign key below resolves through it)
+from gtm.modules.content_sequences.models import ContentSequenceRecord  # noqa: F401  (the newsletter's foreign key resolves through it)
 from gtm.platform.db import Base
 
 
@@ -44,5 +45,23 @@ class ToolPublishRecord(Base):
     acted_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))  # who clicked Post
     acted_at: Mapped[datetime | None] = mapped_column(DateTime)
     live_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class NewsletterRecord(Base):
+    """What one newsletter (a content sequence of kind newsletter) delivers with: its own Brevo list and sender. Every column is optional: an empty one falls back to the Brevo slot's value. Name, rhythm, owner and approver stay on the sequence."""
+
+    __tablename__ = "content_newsletters"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    sequence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("content_sequences.id", ondelete="CASCADE"), unique=True)
+    list_id: Mapped[int | None] = mapped_column()
+    sender_name: Mapped[str | None] = mapped_column(String(200))
+    sender_email: Mapped[str | None] = mapped_column(String(320))
+    reply_to: Mapped[str | None] = mapped_column(String(320))
+    test_addresses: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    reply_mailbox: Mapped[str | None] = mapped_column(String(320))
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
