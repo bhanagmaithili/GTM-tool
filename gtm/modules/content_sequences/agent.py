@@ -33,6 +33,7 @@ SLOTS = {"pipeline": PIPELINE_SLOT, "sequence_run": AGENT_SLOT}
 RUN_TYPE = "content_sequence"
 SWITCH_KEY = "content_sequences_agent_on"  # beside the runner switch in the Marketing settings map: no migration
 MAX_DRAFTS = 5
+YOUTUBE_PAYLOAD_SPEC = {"youtube": {"title": "", "description": "", "chapters": [{"time": "", "title": ""}], "tags": [], "privacy": "private"}}
 LABEL = {"pipeline": "the Marketing content pipeline", "sequence_run": "the content sequence agent"}
 
 
@@ -213,6 +214,8 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         payload["piece"] = {"title": plain_names.plain(piece.title), "body": piece.body, "kind": piece.kind, "channel": plain_names.plain(piece.channel)}
         payload["approver"] = {"id": str(piece.approved_by_id) if piece.approved_by_id else None, "name": who.name if who else None}
         payload["approved_at"] = piece.approved_at.isoformat() if piece.approved_at else None
+        if piece.kind == "video":
+            payload["payload_spec"] = YOUTUBE_PAYLOAD_SPEC  # Studio's Publisher shapes package.payload by this top-level spec (without it the model picks its own keys); the video is uploaded by a person, so it stays private
     names = await pipeline.hidden_names(session, piece, " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part))  # an anonymised customer is never named to Studio, in the draft call or the package call
     inner = payload.get("request")
     studio.request = {**(studio.request or {}), "payload_keys": sorted(payload), "request_keys": sorted(inner) if isinstance(inner, dict) else []}  # what was sent, by KEY NAME only (never a value), so a field Studio drops can be seen in the run log
