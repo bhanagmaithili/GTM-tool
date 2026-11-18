@@ -124,6 +124,9 @@ async def _workspace(session: AsyncSession, event: MarketingEvent, domain: str, 
     return "partner" if section == "partner" else "sales"
 
 
+GATED_SIDES = ("sales",)  # C32-3: the sides whose strong signals are gated; the partner side is not (a later row)
+
+
 async def _worth_follow_up(session: AsyncSession, watch: IntentWatchRecord, company_id: uuid.UUID | None) -> bool:
     """C32-3 (sales side): a strong marketing signal asks for follow-up only on a Tier 1 account (the ABM tier) or one with a deal someone is working (open stage); any other account keeps the signal on its timeline only.
     The partner side is not gated yet (a later row)."""
@@ -168,7 +171,7 @@ async def _store(session: AsyncSession, event: MarketingEvent, now: datetime, li
         return False, bool(watch or company_id), False
     flagged = False
     # A client is only checked when someone we know moves on; a strong form fill there is stored, never flagged.
-    if watch is not None and strength == "strong" and watch.segment != "client" and not watch.trigger_reason and (info["workspace"] == "partner" or await _worth_follow_up(session, watch, company_id)):
+    if watch is not None and strength == "strong" and watch.segment != "client" and not watch.trigger_reason and (info["workspace"] not in GATED_SIDES or await _worth_follow_up(session, watch, company_id)):
         trigger_watch(watch, MARKETING_TRIGGER, now)
         flagged = True
     return True, bool(watch or company_id), flagged
