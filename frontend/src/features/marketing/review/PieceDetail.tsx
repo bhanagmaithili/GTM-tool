@@ -28,6 +28,7 @@ import { CheckerPanel } from "./CheckerPanel";
 import { FindingPanel } from "./FindingPanel";
 import { FaqPanel } from "./FaqPanel";
 import { StageNote, webLink } from "./StageNote";
+import { HandPost } from "../toolpublish/HandPost";
 import { PostPanel } from "./PostPanel";
 import { StagingLink } from "./StagingLink";
 import { ToolPublishPanel } from "../toolpublish/ToolPublishPanel";
@@ -164,6 +165,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
         </p>
       ) : null}
       <FaqPanel piece={piece} />
+      <HandPost piece={piece} />
       <PostPanel piece={piece} busy={busy} run={run} />
       <StagingLink piece={piece} />
       {piece.status === "approved" || piece.status === "posted" ? <ToolPublishPanel piece={piece} /> : null}

@@ -53773,6 +53773,62 @@
         "title": "LinkedinCsvResult",
         "type": "object"
       },
+      "LinkedinProfiles": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileOut"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company",
+          "people"
+        ],
+        "title": "LinkedinProfiles",
+        "type": "object"
+      },
+      "LinkedinProfilesIn": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The company page's address. Empty clears it.",
+            "title": "Company"
+          },
+          "people": {
+            "description": "Each person's own profile address; this replaces the whole list.",
+            "items": {
+              "$ref": "#/components/schemas/ProfileIn"
+            },
+            "maxItems": 20,
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "title": "LinkedinProfilesIn",
+        "type": "object"
+      },
       "ListedMention": {
         "properties": {
           "author": {
@@ -77763,6 +77819,57 @@
           "name"
         ],
         "title": "PreviousEdition",
+        "type": "object"
+      },
+      "ProfileIn": {
+        "properties": {
+          "url": {
+            "maxLength": 300,
+            "title": "Url",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "url"
+        ],
+        "title": "ProfileIn",
+        "type": "object"
+      },
+      "ProfileOut": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "url"
+        ],
+        "title": "ProfileOut",
         "type": "object"
       },
       "ProgramOption": {
@@ -119947,6 +120054,72 @@
         },
         "summary": "View Content Piece By Link",
         "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/linkedin-profiles": {
+      "get": {
+        "description": "The LinkedIn addresses an approved post opens: the company page and each founder's own profile.",
+        "operationId": "get_content_linkedin_profiles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedinProfiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Content Linkedin Profiles",
+        "tags": [
+          "content",
+          "content",
+          "content"
+        ]
+      },
+      "put": {
+        "description": "Admins only: save the company page and each founder's profile address. Replaces what was saved.",
+        "operationId": "change_content_linkedin_profiles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkedinProfilesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedinProfiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Content Linkedin Profiles",
+        "tags": [
+          "content",
           "content",
           "content"
         ]

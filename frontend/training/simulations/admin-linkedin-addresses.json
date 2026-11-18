@@ -1,0 +1,30 @@
+{
+  "id": "admin-linkedin-addresses",
+  "title": "LinkedIn addresses",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "B13"
+  ],
+  "release": "v5.99-lihand",
+  "version": "v5.99-lihand",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/publish-slots"
+  ],
+  "summary": "Where the LinkedIn addresses are saved",
+  "learned": [
+    "Where the LinkedIn addresses are saved"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/publish-slots",
+      "text": "In Publish slots, the LinkedIn addresses card holds the company page and each founder's own profile address. Save them once. The button on an approved LinkedIn post opens the right one. The CRM never calls LinkedIn.",
+      "action": "next"
+    }
+  ]
+}

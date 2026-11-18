@@ -1,0 +1,30 @@
+{
+  "id": "marketing-linkedin-by-hand",
+  "title": "Post on LinkedIn by hand",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "B13"
+  ],
+  "release": "v5.99-lihand",
+  "version": "v5.99-lihand",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "How to post an approved LinkedIn post",
+  "learned": [
+    "How to post an approved LinkedIn post"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Open an approved LinkedIn post in Review & send. The button Copy post and open LinkedIn copies the text and opens the profile of the person the post is for, else the company page. Paste it, add the images yourself, then press Mark as posted. The CRM posts nothing.",
+      "action": "next"
+    }
+  ]
+}

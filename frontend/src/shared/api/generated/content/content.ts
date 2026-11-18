@@ -51,6 +51,8 @@ import type {
   GetReviewLoadParams,
   HTTPValidationError,
   LinkView,
+  LinkedinProfiles,
+  LinkedinProfilesIn,
   ListContentPiecesParams,
   ListContentSequencesParams,
   ListContentTemplatesParams,
@@ -577,6 +579,179 @@ export const useViewContentPieceByLink = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getViewContentPieceByLinkMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The LinkedIn addresses an approved post opens: the company page and each founder's own profile.
+ * @summary Get Content Linkedin Profiles
+ */
+export const getGetContentLinkedinProfilesUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/linkedin-profiles`
+}
+
+export const getContentLinkedinProfiles = async ( options?: RequestInit): Promise<LinkedinProfiles> => {
+  
+  return apiFetch<LinkedinProfiles>(getGetContentLinkedinProfilesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetContentLinkedinProfilesQueryKey = () => {
+    return [
+    `/api/v2/content-pieces/linkedin-profiles`
+    ] as const;
+    }
+
+    
+export const getGetContentLinkedinProfilesQueryOptions = <TData = Awaited<ReturnType<typeof getContentLinkedinProfiles>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentLinkedinProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContentLinkedinProfilesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContentLinkedinProfiles>>> = ({ signal }) => getContentLinkedinProfiles({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContentLinkedinProfiles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContentLinkedinProfilesQueryResult = NonNullable<Awaited<ReturnType<typeof getContentLinkedinProfiles>>>
+export type GetContentLinkedinProfilesQueryError = unknown
+
+
+export function useGetContentLinkedinProfiles<TData = Awaited<ReturnType<typeof getContentLinkedinProfiles>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentLinkedinProfiles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentLinkedinProfiles>>,
+          TError,
+          Awaited<ReturnType<typeof getContentLinkedinProfiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentLinkedinProfiles<TData = Awaited<ReturnType<typeof getContentLinkedinProfiles>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentLinkedinProfiles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentLinkedinProfiles>>,
+          TError,
+          Awaited<ReturnType<typeof getContentLinkedinProfiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentLinkedinProfiles<TData = Awaited<ReturnType<typeof getContentLinkedinProfiles>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentLinkedinProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Content Linkedin Profiles
+ */
+
+export function useGetContentLinkedinProfiles<TData = Awaited<ReturnType<typeof getContentLinkedinProfiles>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentLinkedinProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContentLinkedinProfilesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins only: save the company page and each founder's profile address. Replaces what was saved.
+ * @summary Change Content Linkedin Profiles
+ */
+export const getChangeContentLinkedinProfilesUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/linkedin-profiles`
+}
+
+export const changeContentLinkedinProfiles = async (linkedinProfilesIn: LinkedinProfilesIn, options?: RequestInit): Promise<LinkedinProfiles> => {
+  
+  return apiFetch<LinkedinProfiles>(getChangeContentLinkedinProfilesUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      linkedinProfilesIn,)
+  }
+);}
+
+
+
+
+export const getChangeContentLinkedinProfilesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentLinkedinProfiles>>, TError,{data: LinkedinProfilesIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeContentLinkedinProfiles>>, TError,{data: LinkedinProfilesIn}, TContext> => {
+
+const mutationKey = ['changeContentLinkedinProfiles'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeContentLinkedinProfiles>>, {data: LinkedinProfilesIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  changeContentLinkedinProfiles(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeContentLinkedinProfilesMutationResult = NonNullable<Awaited<ReturnType<typeof changeContentLinkedinProfiles>>>
+    export type ChangeContentLinkedinProfilesMutationBody = LinkedinProfilesIn
+    export type ChangeContentLinkedinProfilesMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Content Linkedin Profiles
+ */
+export const useChangeContentLinkedinProfiles = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentLinkedinProfiles>>, TError,{data: LinkedinProfilesIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeContentLinkedinProfiles>>,
+        TError,
+        {data: LinkedinProfilesIn},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeContentLinkedinProfilesMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

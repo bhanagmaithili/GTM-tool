@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useListContentPieces: (params: { scope: string }) => ({ data: api.list(params.scope), isLoading: false, error: null }),
+  useGetContentLinkedinProfiles: () => ({ data: { company: "https://www.linkedin.com/company/beacon-li", people: [] } }),  // the LinkedIn by-hand button on an approved LinkedIn post
   useGetContentPieceCounts: () => ({ data: { waiting_on_me: 1, approving: 1 } }),
   useGetContentPiece: () => ({ data: api.detail(), isLoading: false, error: null }),
   useCreateContentPiece: () => ({ mutateAsync: vi.fn(), isPending: false }),
