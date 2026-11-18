@@ -40,8 +40,12 @@ export function RuleDialog({ open, rule, view, onClose, onSaved }: { open: boole
   const schedule = draft.schedule ?? BLANK_RULE.schedule!;
   const event = view.events.find((item) => item.key === draft.event);
   const isDemos = draft.event === DEMOS;
+  const builtIn = Boolean(event?.built_in) || isDemos;
+  const hasChat = Boolean(draft.chat_space_id) || Object.values(draft.chat_space_by_workspace ?? {}).some(Boolean);
+  const bySide = draft.chat_space_by_workspace ?? {};
+  const sideDefault = (side: "partner" | "marketing") => view.spaces.find((space) => space.id === view.side_defaults?.[side])?.name;
   const timed = Boolean(event?.scheduled) || draft.timing === "digest";
-  const problem = ruleProblem(draft);
+  const problem = ruleProblem(draft, builtIn);
   const save = async () => {
     setSaving(true);
     try {
@@ -86,7 +90,7 @@ export function RuleDialog({ open, rule, view, onClose, onSaved }: { open: boole
             ))}
           </Select>
         </Field>
-        {!isDemos && draft.event === HIGH_INTENT ? (
+        {!builtIn && draft.event === HIGH_INTENT ? (
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium text-fg">Only when</span>
             <div className="flex flex-wrap gap-2">
@@ -139,7 +143,7 @@ export function RuleDialog({ open, rule, view, onClose, onSaved }: { open: boole
             <Input type="number" min={0} value={filters.qualified_below ?? ""} onChange={(change) => patch({ filters: { ...filters, qualified_below: change.target.value === "" ? null : Number(change.target.value) } })} />
           </Field>
         ) : null}
-        <Field label="Chat space">
+        <Field label={event?.sides ? "Chat space for Sales" : "Chat space"}>
           <Select value={draft.chat_space_id ?? ""} onChange={(change) => patch({ chat_space_id: change.target.value || null })}>
             <option value="">No chat</option>
             {view.spaces.map((space) => (
@@ -149,14 +153,30 @@ export function RuleDialog({ open, rule, view, onClose, onSaved }: { open: boole
             ))}
           </Select>
         </Field>
-        {!isDemos ? (
+        {event?.sides
+          ? (["partner", "marketing"] as const)
+              .filter((side) => !(side === "marketing" && draft.event.startsWith("lead.")))
+              .map((side) => (
+                <Field key={side} label={`Chat space for ${side === "partner" ? "Partnerships" : "Marketing"}`} hint="Left on the default, it posts where it always has.">
+                  <Select value={bySide[side] ?? ""} onChange={(change) => patch({ chat_space_by_workspace: { ...bySide, [side]: change.target.value || null } })}>
+                    <option value="">{sideDefault(side) ? `Default: ${sideDefault(side)}` : "Default"}</option>
+                    {view.spaces.map((space) => (
+                      <option key={space.id} value={space.id}>
+                        {space.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ))
+          : null}
+        {!builtIn ? (
           <span className="flex items-center gap-2 text-sm text-fg">
             <Switch checked={Boolean(draft.send_email)} label="Send email" onChange={(send_email) => patch({ send_email })} /> Send email
           </span>
         ) : null}
-        {!isDemos && draft.send_email ? <Audience title="Who gets the email" event={draft.event} value={draft.recipients ?? {}} onChange={(recipients) => patch({ recipients })} /> : null}
-        {!isDemos && draft.chat_space_id ? <Audience title="Who gets tagged in chat" event={draft.event} value={draft.tags ?? {}} onChange={(tags) => patch({ tags })} /> : null}
-        {!event?.scheduled ? (
+        {!builtIn && draft.send_email ? <Audience title="Who gets the email" event={draft.event} value={draft.recipients ?? {}} onChange={(recipients) => patch({ recipients })} /> : null}
+        {!builtIn && hasChat ? <Audience title="Who gets tagged in chat" event={draft.event} value={draft.tags ?? {}} onChange={(tags) => patch({ tags })} /> : null}
+        {!event?.scheduled && !builtIn ? (
           <Field label="When">
             <Select value={draft.timing ?? "instant"} onChange={(change) => patch({ timing: change.target.value as RuleBody["timing"] })}>
               <option value="instant">Right away</option>
@@ -181,7 +201,7 @@ export function RuleDialog({ open, rule, view, onClose, onSaved }: { open: boole
             ) : null}
           </div>
         ) : null}
-        {!isDemos ? (
+        {!builtIn ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Don't repeat within (hours)" hint="The same thing twice within this long is logged, not sent. 0 repeats freely.">
               <Input type="number" min={0} value={draft.dedupe_hours ?? 0} onChange={(change) => patch({ dedupe_hours: Number(change.target.value) || 0 })} />
@@ -193,12 +213,12 @@ export function RuleDialog({ open, rule, view, onClose, onSaved }: { open: boole
             ) : null}
           </div>
         ) : null}
-        {!isDemos && draft.chat_space_id ? (
+        {!builtIn && hasChat ? (
           <Field label="Chat message" hint={tokenHelp(event)}>
             <Textarea rows={10} value={draft.chat_template ?? ""} onChange={(change) => patch({ chat_template: change.target.value })} />
           </Field>
         ) : null}
-        {!isDemos && draft.send_email ? (
+        {!builtIn && draft.send_email ? (
           <>
             <Field label="Email subject">
               <Input value={draft.email_subject ?? ""} onChange={(change) => patch({ email_subject: change.target.value })} />
@@ -209,6 +229,7 @@ export function RuleDialog({ open, rule, view, onClose, onSaved }: { open: boole
           </>
         ) : null}
         {isDemos ? <p className="text-sm text-fg-muted">The digest's content comes from tomorrow's meetings, as it always has.</p> : null}
+        {builtIn && !isDemos ? <p className="text-sm text-fg-muted">The CRM writes this post itself. Here you choose where it goes and switch it on or off; the rule's own switch and the one in Lead automation must both be on.</p> : null}
       </div>
     </Dialog>
   );

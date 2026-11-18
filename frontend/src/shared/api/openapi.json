@@ -37179,6 +37179,12 @@
       },
       "EventView": {
         "properties": {
+          "built_in": {
+            "default": false,
+            "description": "The CRM writes the message; the rule only chooses whether it posts and where.",
+            "title": "Built In",
+            "type": "boolean"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -37201,6 +37207,12 @@
               }
             ],
             "title": "Scheduled"
+          },
+          "sides": {
+            "default": false,
+            "description": "The space can be chosen per side (Sales, Partnerships, Marketing).",
+            "title": "Sides",
+            "type": "boolean"
           },
           "tokens": {
             "items": {
@@ -66637,6 +66649,22 @@
           "settings": {
             "$ref": "#/components/schemas/SettingsBody"
           },
+          "side_defaults": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Where a side posts when a rule leaves it unchosen: workspace -> space id.",
+            "title": "Side Defaults",
+            "type": "object"
+          },
           "spaces": {
             "items": {
               "$ref": "#/components/schemas/SpaceView"
@@ -90659,6 +90687,28 @@
       },
       "RuleBody": {
         "properties": {
+          "chat_space_by_workspace": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Where the Partnerships and Marketing sides post. A side left out posts where it always has.",
+            "propertyNames": {
+              "enum": [
+                "partner",
+                "marketing"
+              ]
+            },
+            "title": "Chat Space By Workspace",
+            "type": "object"
+          },
           "chat_space_id": {
             "anyOf": [
               {
@@ -90669,6 +90719,7 @@
                 "type": "null"
               }
             ],
+            "description": "Where Sales posts (and the only place for a rule with one side).",
             "title": "Chat Space Id"
           },
           "chat_template": {
@@ -90965,6 +91016,28 @@
       },
       "RuleView": {
         "properties": {
+          "chat_space_by_workspace": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Where the Partnerships and Marketing sides post. A side left out posts where it always has.",
+            "propertyNames": {
+              "enum": [
+                "partner",
+                "marketing"
+              ]
+            },
+            "title": "Chat Space By Workspace",
+            "type": "object"
+          },
           "chat_space_id": {
             "anyOf": [
               {
@@ -90975,6 +91048,7 @@
                 "type": "null"
               }
             ],
+            "description": "Where Sales posts (and the only place for a rule with one side).",
             "title": "Chat Space Id"
           },
           "chat_template": {

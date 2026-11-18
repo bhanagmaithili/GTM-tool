@@ -87,7 +87,7 @@ def default_webhook(monkeypatch):
 
 async def test_the_starting_rules_and_spaces_are_there(db_session):
     found = {rule.key: rule for rule in (await db_session.scalars(select(NotificationRuleRecord))).all()}
-    assert set(found) == {"market_intel", "feedback_received", "feedback_needs_you", "feedback_live", "feedback_roadmap", "deal_highlights", "deal_nudge", "deal_escalation", "deal_day_review", "deal_alerts", "library_links", "training_outstanding", "migration_stopped", "migration_summary_am", "migration_summary_pm", "inbox_paused", "inbox_resumed", "linkedin_paused", "linkedin_resumed", "capacity_short", "contacts_thin", "contacts_to_review", "champion_moved", "active_deal_alert", "high_intent_no_owner", "high_intent_alert", "demos_tomorrow", "pre_event_list", "research_ready", "run_failed_or_short", "run_issues", "backlog_below_floor", "watchtower_calibration", "campaign_missing_data", "event_approval_request", "audit_findings", "content_backlog_low"}
+    assert set(found) == {"market_intel", "feedback_received", "feedback_needs_you", "feedback_live", "feedback_roadmap", "deal_highlights", "deal_nudge", "deal_escalation", "deal_day_review", "deal_alerts", "library_links", "training_outstanding", "migration_stopped", "migration_summary_am", "migration_summary_pm", "inbox_paused", "inbox_resumed", "linkedin_paused", "linkedin_resumed", "capacity_short", "contacts_thin", "contacts_to_review", "champion_moved", "active_deal_alert", "high_intent_no_owner", "high_intent_alert", "demos_tomorrow", "pre_event_list", "research_ready", "run_failed_or_short", "run_issues", "backlog_below_floor", "watchtower_calibration", "campaign_missing_data", "event_approval_request", "audit_findings", "content_backlog_low", "marketing_lead_received", "partner_lead_received", "website_lead_new", "partner_lead_late_24h"}
     spaces = {space.key: space for space in (await db_session.scalars(select(ChatSpaceRecord))).all()}
     assert {space.name for space in spaces.values()} == {"High Intent Leads", "Demos tomorrow", "AE daily briefing", "Partner Leads", "Marketing leads", "Partnership leads"}  # Partner Leads: Partnerships (46.10); Marketing leads: lead automation (off, no webhook); Partnership leads: the 24-hour alert (off, no webhook)
     assert found["demos_tomorrow"].chat_space_id == spaces["demos_tomorrow"].id and found["demos_tomorrow"].schedule["time"] == "18:00" and found["demos_tomorrow"].schedule["timezone"] == "Asia/Kolkata"
@@ -766,6 +766,8 @@ async def test_every_rule_can_be_test_sent(db_session):
     for rule in (await db_session.scalars(select(NotificationRuleRecord))).all():
         if rule.event not in EVENTS:
             continue  # the old LinkedIn pause rules: see the orphan test below
+        if EVENTS[rule.event].built_in and rule.event != "demos.digest":
+            continue  # the CRM writes these lead posts itself; their test is the chat space's Test (see the starting lead rules test)
         assert (await rules.test_rule(db_session, rule.id, "me@beacon.li", NOW)).queued >= 1, rule.key
 
 
@@ -812,7 +814,7 @@ async def test_settings_are_for_people_who_manage_alerts(api, db_session):
     assert (await api.get("/api/v2/notifications", headers=bearer(token_for(ae, role="ae")))).status_code == 403
     headers = bearer(token_for(admin, role="admin"))
     view = (await api.get("/api/v2/notifications", headers=headers)).json()
-    assert view["can_edit"] is True and len(view["rules"]) == 37 and {event["key"] for event in view["events"]} >= {"intent.high_trigger", "demos.digest"}
+    assert view["can_edit"] is True and len(view["rules"]) == 41 and {event["key"] for event in view["events"]} >= {"intent.high_trigger", "demos.digest"}
 
     body = {**view["settings"], "paused": True, "fallback_emails": ["Annie@Beacon.li", "annie@beacon.li"]}
     saved = await api.put("/api/v2/notifications/settings", json=body, headers=headers)
@@ -862,3 +864,100 @@ async def test_a_high_intent_alert_reaches_the_ae_and_the_accounts_sdr_one_each(
     email = await sends(db_session, channel="email")
     assert sorted(row.recipients[0] for row in email) == sorted([await email_of(db_session, owner), await email_of(db_session, sdr)])
     assert all(len(row.recipients) == 1 for row in email)
+
+
+async def test_the_lead_posts_are_starting_rules_pointing_where_they_always_went(db_session):
+    spaces = {space.key: space for space in (await db_session.scalars(select(ChatSpaceRecord))).all() if space.key}
+    found = {key: await rule_named(db_session, key) for key in ("marketing_lead_received", "partner_lead_received", "website_lead_new", "partner_lead_late_24h")}
+    assert all(rule.enabled and rule.chat_template == "" and not rule.send_email for rule in found.values())
+    assert found["marketing_lead_received"].chat_space_id == spaces["marketing_leads"].id
+    assert found["partner_lead_received"].chat_space_id == spaces["partner_leads"].id
+    assert found["partner_lead_late_24h"].chat_space_id == spaces["partnership_leads"].id
+    assert found["website_lead_new"].chat_space_id == spaces["marketing_leads"].id and found["website_lead_new"].chat_space_by_workspace == {"partner": str(spaces["partner_leads"].id)}
+    assert (await rule_named(db_session, "deal_highlights")).chat_space_by_workspace == {}  # no 'Partner Briefs' space with a webhook here: highlights keep going to Partner Leads
+    with pytest.raises(Unprocessable, match="Test on the chat space"):
+        await rules.test_rule(db_session, found["partner_lead_received"].id, "me@beacon.li", NOW)
+
+
+async def _highlights(session, workspace_name: str):
+    await service.emit(session, "deal.highlights", {"workspace": workspace_name, "owner": None, "dedupe": uuid.uuid4().hex, "tokens": {"highlights": "Acme Tue 10:00", "meeting": "Acme and Beacon", "url": "https://x"}}, NOW)
+    await session.flush()
+    return [row for row in await sends(session, channel="chat") if row.event == "deal.highlights"]
+
+
+async def _partner_picker(session, *, webhook: str | None = WEBHOOK, enabled: bool = True):
+    leads = await session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == "partner_leads"))
+    leads.webhook_sealed, leads.enabled = seal(WEBHOOK), True
+    briefs = await space_with(session, webhook=webhook, enabled=enabled)
+    briefs.name = "Partner Briefs"
+    rule = await rule_named(session, "deal_highlights")
+    rule.chat_space_by_workspace = {"partner": str(briefs.id)}
+    await session.flush()
+    return leads, briefs
+
+
+async def test_a_partner_side_space_chosen_on_a_rule_takes_that_sides_chat_only(db_session):
+    leads, briefs = await _partner_picker(db_session)
+    rows = await _highlights(db_session, "partner")
+    assert [row.chat_space_id for row in rows] == [briefs.id]
+
+
+async def test_an_unchosen_partner_side_still_posts_to_partner_leads(db_session):
+    leads = await db_session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == "partner_leads"))
+    leads.webhook_sealed, leads.enabled = seal(WEBHOOK), True
+    await db_session.flush()
+    assert [row.chat_space_id for row in await _highlights(db_session, "partner")] == [leads.id]
+
+
+@pytest.mark.parametrize("kwargs", [{"webhook": None}, {"enabled": False}])
+async def test_a_chosen_space_that_cant_be_posted_to_falls_back_to_partner_leads(db_session, kwargs):
+    leads, _ = await _partner_picker(db_session, **kwargs)
+    assert [row.chat_space_id for row in await _highlights(db_session, "partner")] == [leads.id]
+
+
+async def test_the_sales_side_ignores_the_partner_pick(db_session):
+    _, briefs = await _partner_picker(db_session)
+    sales_space = (await rule_named(db_session, "deal_highlights")).chat_space_id
+    rows = await _highlights(db_session, "sales")
+    assert briefs.id not in [row.chat_space_id for row in rows] and [row.chat_space_id for row in rows] == [sales_space]
+
+
+async def test_a_rule_saves_per_side_spaces_only_for_events_that_have_sides_and_needs_no_template_for_a_built_in_post(db_session):
+    space = await space_with(db_session)
+    quiet = {"send_email": False, "email_subject": "", "email_template": ""}
+    await rules.add_rule(db_session, body_for(event="deal.highlights", chat_space_id=space.id, chat_template="{highlights}", chat_space_by_workspace={"partner": space.id}, **quiet), NOW)
+    await rules.add_rule(db_session, body_for(event="research.ready", chat_space_id=space.id, chat_template="{section}", chat_space_by_workspace={"partner": space.id}, **quiet), NOW)
+    by_event = {rule.event: rule for rule in (await db_session.scalars(select(NotificationRuleRecord).where(NotificationRuleRecord.name == "New rule"))).all()}
+    assert by_event["deal.highlights"].chat_space_by_workspace == {"partner": str(space.id)} and by_event["research.ready"].chat_space_by_workspace == {}
+    await rules.add_rule(db_session, body_for(event="lead.partner_received", chat_space_id=space.id, **quiet), NOW)  # no message to write: the CRM words it
+    with pytest.raises(Unprocessable, match="chat message is empty"):
+        await rules.add_rule(db_session, body_for(event="deal.nudge", chat_space_id=space.id, **quiet), NOW)
+    with pytest.raises(Unprocessable, match="doesn't exist"):
+        await rules.add_rule(db_session, body_for(event="deal.highlights", chat_template="{url}", chat_space_by_workspace={"partner": uuid.uuid4()}, **quiet), NOW)
+
+
+async def test_the_posts_the_crm_writes_follow_their_rules_choice_and_switch(db_session):
+    from gtm.modules.intake import side
+
+    leads = await db_session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == "partner_leads"))
+    leads.webhook_sealed, leads.enabled = seal(WEBHOOK), True
+    elsewhere = await space_with(db_session)
+    rule = await rule_named(db_session, "partner_lead_received")
+    space, on = await service.post_space(db_session, "partner_lead_received", None, side.PARTNER_SPACE)
+    assert on and space.id == leads.id  # the seeded choice is the space it has always used
+    rule.chat_space_id = elsewhere.id
+    space, on = await service.post_space(db_session, "partner_lead_received", None, side.PARTNER_SPACE)
+    assert on and space.id == elsewhere.id  # chosen in Settings
+    elsewhere.enabled = False
+    space, on = await service.post_space(db_session, "partner_lead_received", None, side.PARTNER_SPACE)
+    assert on and space.id == leads.id  # chosen space off: today's behaviour
+    rule.enabled = False
+    assert await service.post_space(db_session, "partner_lead_received", None, side.PARTNER_SPACE) == (None, False)
+    website = await rule_named(db_session, "website_lead_new")
+    website.chat_space_by_workspace = {"partner": str(await _usable_space(db_session))}
+    space, _ = await service.post_space(db_session, "website_lead_new", "partner", side.PARTNER_SPACE)
+    assert str(space.id) == website.chat_space_by_workspace["partner"]
+
+
+async def _usable_space(session):
+    return (await space_with(session)).id

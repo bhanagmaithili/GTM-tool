@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { RuleBodyChatSpaceByWorkspace } from './ruleBodyChatSpaceByWorkspace';
 import type { RuleBodyChatSpaceId } from './ruleBodyChatSpaceId';
 import type { RuleFilters } from './ruleFilters';
 import type { RuleBodyFollowupHours } from './ruleBodyFollowupHours';
@@ -12,6 +13,9 @@ import type { RuleSchedule } from './ruleSchedule';
 import type { RuleBodyTiming } from './ruleBodyTiming';
 
 export interface RuleBody {
+  /** Where the Partnerships and Marketing sides post. A side left out posts where it always has. */
+  chat_space_by_workspace?: RuleBodyChatSpaceByWorkspace;
+  /** Where Sales posts (and the only place for a rule with one side). */
   chat_space_id?: RuleBodyChatSpaceId;
   /** @maxLength 5000 */
   chat_template?: string;

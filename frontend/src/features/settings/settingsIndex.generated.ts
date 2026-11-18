@@ -202,7 +202,6 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "notifications", kind: "row", title: "Workspace", inside: true },
   { section: "notifications", kind: "row", title: "Ownership", inside: true },
   { section: "notifications", kind: "row", title: "Counts as short below", inside: true, help: "A failed run always counts." },
-  { section: "notifications", kind: "row", title: "Chat space", inside: true },
   { section: "notifications", kind: "row", title: "When", inside: true },
   { section: "notifications", kind: "row", title: "At", inside: true },
   { section: "notifications", kind: "row", title: "Don't repeat within (hours)", inside: true, help: "The same thing twice within this long is logged, not sent. 0 repeats freely." },

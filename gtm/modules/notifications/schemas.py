@@ -47,7 +47,8 @@ class RuleBody(BaseModel):
     enabled: bool = True
     exclusive: bool = False
     filters: RuleFilters = RuleFilters()
-    chat_space_id: uuid.UUID | None = None
+    chat_space_id: uuid.UUID | None = Field(None, description="Where Sales posts (and the only place for a rule with one side).")
+    chat_space_by_workspace: dict[Literal["partner", "marketing"], uuid.UUID | None] = Field(default_factory=dict, description="Where the Partnerships and Marketing sides post. A side left out posts where it always has.")
     send_email: bool = False
     recipients: RuleAudience = RuleAudience()
     tags: RuleAudience = RuleAudience()
@@ -115,6 +116,8 @@ class EventView(BaseModel):
     description: str
     tokens: list[str]
     scheduled: str | None
+    built_in: bool = Field(False, description="The CRM writes the message; the rule only chooses whether it posts and where.")
+    sides: bool = Field(False, description="The space can be chosen per side (Sales, Partnerships, Marketing).")
 
 
 class NotificationsOverview(BaseModel):
@@ -126,6 +129,7 @@ class NotificationsOverview(BaseModel):
     spaces: list[SpaceView]
     rules: list[RuleView]
     events: list[EventView]
+    side_defaults: dict[str, uuid.UUID | None] = Field(default_factory=dict, description="Where a side posts when a rule leaves it unchosen: workspace -> space id.")
     failed_last_day: int = 0
 
 

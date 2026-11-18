@@ -266,7 +266,7 @@ async def arrival_alert(session: AsyncSession, lead: Lead, cfg: LeadAutomationRe
     space = side.PARTNER_SPACE if lead.side == "partnership" else follow_up.SPACE_KEY
     try:
         async with session.begin_nested():
-            return await side._post(session, space, lead, f"New website lead: {side._who(lead)}, {lead.form or 'a website form'}. It is in the lead inbox, waiting for qualification.", now, "chat_posted", "new-lead alert", "the approvers")
+            return await side._post(session, space, lead, f"New website lead: {side._who(lead)}, {lead.form or 'a website form'}. It is in the lead inbox, waiting for qualification.", now, "chat_posted", "new-lead alert", "the approvers", rule="website_lead_new", side="partner" if lead.side == "partnership" else None)
     except Exception as error:  # noqa: BLE001
         activity.add(session, lead.id, "chat_posted", f"The new-lead alert failed: {str(error)[:200]}", agent="Website form")
         return "failed"

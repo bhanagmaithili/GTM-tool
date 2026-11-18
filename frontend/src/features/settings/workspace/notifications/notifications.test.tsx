@@ -154,6 +154,37 @@ describe("Settings: Notifications", () => {
     await waitFor(() => expect(api.saveRule).toHaveBeenCalledWith("r9", expect.objectContaining({ filters: expect.objectContaining({ dry_run: false }) })));
   });
 
+  it("lets a rule pick a chat space per side, defaulting to where each side posts today", async () => {
+    api.view = overview({
+      rules: [rule({ id: "r8", key: "deal_highlights", name: "Meeting highlights", event: "deal.highlights", chat_space_id: "s1", chat_template: "{highlights}", send_email: false, chat_space_by_workspace: {} })],
+      events: [{ key: "deal.highlights", label: "Meeting highlights", description: "Booked.", tokens: ["highlights", "url"], scheduled: null, sides: true }],
+      side_defaults: { partner: "s2", marketing: null },
+    });
+    show();
+    fireEvent.click(within(ruleRow("Meeting highlights")).getByRole("button", { name: "Edit" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const partner = dialog.getByLabelText("Chat space for Partnerships") as HTMLSelectElement;
+    expect(partner.value).toBe("");
+    expect(within(partner).getByText("Default: Demos tomorrow")).toBeTruthy();
+    expect(dialog.getByLabelText("Chat space for Marketing")).toBeTruthy();
+    fireEvent.change(partner, { target: { value: "s3" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.saveRule).toHaveBeenCalledWith("r8", expect.objectContaining({ chat_space_id: "s1", chat_space_by_workspace: { partner: "s3" } })));
+  });
+
+  it("shows a post the CRM writes as only where it goes", () => {
+    api.view = overview({
+      rules: [rule({ id: "r7", key: "partner_lead_received", name: "A partnership lead was received", event: "lead.partner_received", chat_space_id: "s1", chat_template: "", send_email: false })],
+      events: [{ key: "lead.partner_received", label: "A partnership lead was received", description: "Assigned.", tokens: [], scheduled: null, built_in: true }],
+    });
+    show();
+    fireEvent.click(within(ruleRow("A partnership lead was received")).getByRole("button", { name: "Edit" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.queryByLabelText("Chat message")).toBeNull();
+    expect(dialog.getByText(/The CRM writes this post itself/)).toBeTruthy();
+    expect((dialog.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("shows the demos digest as only a time and a place", () => {
     show();
     fireEvent.click(within(ruleRow("Demos tomorrow digest")).getByRole("button", { name: "Edit" }));

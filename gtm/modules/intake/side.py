@@ -260,13 +260,17 @@ async def _partner_prospect(session: AsyncSession, lead: Lead, company_id: uuid.
     lead.prospect_id = person.id
 
 
-async def _post(session: AsyncSession, space_key: str, lead: Lead, text: str, now: datetime, kind: str, label: str, who: str) -> str:
+async def _post(session: AsyncSession, space_key: str, lead: Lead, text: str, now: datetime, kind: str, label: str, who: str, *, rule: str, side: str | None = None) -> str:
+    """One post to a chat space. `rule` is the starting rule in Settings → Notifications that says where it goes (and can switch it off); `space_key` is where it has always gone, used when that choice is missing, off or has no webhook."""
     from gtm.modules.intake import follow_up
+    from gtm.modules.notifications import service as notification_service
 
     if lead.is_test and space_key != follow_up.SPACE_KEY:  # test data never reaches Partnerships or its chat; only the Marketing leads space gets a [TEST] post
         activity.add(session, lead.id, kind, f"[TEST] A test lead: nothing was posted to the {label} chat.", agent=AGENT, detail={"ok": None, "test": True}, at=now.replace(tzinfo=UTC))
         return "test"
-    space = await session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == space_key).limit(1))
+    space, on = await notification_service.post_space(session, rule, side, space_key)
+    if not on:
+        return "off"
     if notification_settings.can_post(space) is not None:
         return "no_space"
     url = notification_settings.webhook_of(space)
@@ -295,7 +299,7 @@ async def chat_post(session: AsyncSession, lead: Lead, person: UserRecord, cfg: 
         return "off"
     settings = await session.scalar(select(NotificationSettingsRecord).limit(1))
     who = audience.mention_or_name(person.email, person.name, settings)  # a real tag only with their numeric Chat ID, else their name in plain words
-    return await _post(session, PARTNER_SPACE, lead, f"Partnership lead received: {_who(lead)}{', ' + lead.motion if lead.motion else ''}, assigned to {who}.{importance_line(lead)}", now, "chat_posted", "Partner Leads", person.name)
+    return await _post(session, PARTNER_SPACE, lead, f"Partnership lead received: {_who(lead)}{', ' + lead.motion if lead.motion else ''}, assigned to {who}.{importance_line(lead)}", now, "chat_posted", "Partner Leads", person.name, rule="partner_lead_received")
 
 
 # ---- the 24-hour alert -------------------------------------------------------------------------------------------------------------------------
@@ -327,8 +331,10 @@ async def late_alert(session: AsyncSession, now: datetime, cfg: LeadAutomationRe
     """One message per partnership lead nobody has acted on in 24 hours, tagging the people the space names. Once per lead (its history says late_alert). Nothing posts until the space is set."""
     if not cfg.partner_alert_on:
         return 0
-    space = await session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == ALERT_SPACE).limit(1))
-    if notification_settings.can_post(space) is not None or space is None:
+    from gtm.modules.notifications import service as notification_service
+
+    space, on = await notification_service.post_space(session, "partner_lead_late_24h", None, ALERT_SPACE)
+    if not on or notification_settings.can_post(space) is not None or space is None:
         return 0
     url = notification_settings.webhook_of(space)
     if not url or not google_chat.allowed_here(url):

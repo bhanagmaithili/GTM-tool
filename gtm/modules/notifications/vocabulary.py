@@ -1,7 +1,7 @@
 """What can set a notification off, and what each one's templates can say (spec 10.3 and 10.4)."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 HIGH_INTENT = "intent.high_trigger"
@@ -40,6 +40,11 @@ CONTENT_STAGED = "content.staged"
 # Marketing alerts (17 Nov). The rules are seeded OFF with no space: an admin switches one on and picks where it posts.
 AUDIT_FINDINGS = "audit.findings"
 CONTENT_BACKLOG_LOW = "content.backlog_low"
+# Chat posts the CRM writes itself in lead handling (gtm/modules/intake). Each has a starting rule so its space can be chosen in Settings; they post straight away, not through the send queue.
+LEAD_MARKETING_RECEIVED = "lead.marketing_received"
+LEAD_PARTNER_RECEIVED = "lead.partner_received"
+LEAD_WEBSITE_NEW = "lead.website_new"
+LEAD_PARTNER_LATE = "lead.partner_late"
 DEMOS_RULE = "demos_tomorrow"
 DEMOS_SPACE = "demos_tomorrow"
 
@@ -57,6 +62,10 @@ class EventInfo:
     # daily or weekly when the event comes from a schedule, not from something happening.
     scheduled: str | None = None
     sample: dict[str, Any] = field(default_factory=dict)
+    # The CRM writes the message itself (a rule here only says whether it posts and to which space), so it has no template to edit.
+    built_in: bool = False
+    # Can come from a Partnerships or Marketing deal or lead as well as Sales': the rule's space can be chosen per side.
+    sides: bool = False
 
 
 _INTENT_TOKENS = ("company", "trigger", "kind", "stage", "owner", "owner_note", "days_in_stage", "score", "trend", "why_now", "past_context", "contacts", "next_step", "evidence", "url", "person", "new_company", "person_title")
@@ -105,5 +114,11 @@ EVENTS: dict[str, EventInfo] = {
     ),
     AUDIT_FINDINGS: EventInfo("An audit posted findings", "A scheduled audit or scout finished and found things for someone to look at.", ("audit", "count", "findings", "owner", "url"), sample={"audit": "AI answers monitor", "count": "3", "findings": "- Beacon missing from 2 answers about implementation automation", "owner": "Vinay", "url": ""}),
     CONTENT_BACKLOG_LOW: EventInfo("The content backlog is running low", "Checked weekly: approved content ready to publish is about to run out.", ("left", "days", "floor", "url"), scheduled="weekly", sample={"left": "3", "days": "6", "floor": "5", "url": ""}),
-    DEMOS: EventInfo("Tomorrow's demos", "The list of tomorrow's account meetings. Its content comes from the meetings, not a template.", (), scheduled="daily"),
+    DEMOS: EventInfo("Tomorrow's demos", "The list of tomorrow's account meetings. Its content comes from the meetings, not a template.", (), scheduled="daily", built_in=True),
+    LEAD_MARKETING_RECEIVED: EventInfo("A marketing lead was received", "A Sales-side lead was assigned to an SDR: the CRM posts 'Marketing lead received', tagging them. It also needs Chat post on in Settings → Lead automation. Its words are written by the CRM.", (), built_in=True),
+    LEAD_PARTNER_RECEIVED: EventInfo("A partnership lead was received", "A Partnerships lead was assigned: the CRM posts 'Partnership lead received', tagging the person. It also needs Chat post on in Settings → Lead automation. Its words are written by the CRM.", (), built_in=True),
+    LEAD_WEBSITE_NEW: EventInfo("A new website lead arrived", "A website form lead is waiting for qualification: the CRM posts 'New website lead'. The Sales space takes Sales leads, the Partnerships space takes Partnerships leads. It also needs the arrival alert on in Settings → Lead automation. Its words are written by the CRM.", (), built_in=True, sides=True),
+    LEAD_PARTNER_LATE: EventInfo("A partnership lead waited 24 hours", "Nobody acted on a Partnerships lead in 24 hours: the CRM posts one message per lead, tagging the people the space names. It also needs the partner alert on in Settings → Lead automation. Its words are written by the CRM.", (), built_in=True),
 }
+for _key in (HIGH_INTENT, DEAL_HIGHLIGHTS, DEAL_NUDGE, DEAL_ESCALATION):
+    EVENTS[_key] = replace(EVENTS[_key], sides=True)
