@@ -90,4 +90,22 @@ describe("DraftTabs", () => {
     fireEvent.change(screen.getByDisplayValue("Just plain words"), { target: { value: "More words" } });
     expect(onChange).toHaveBeenCalledWith("More words");
   });
+
+  it("shows the questions once: a body section headed FAQ is left out of the Preview when faq[] has pairs, but Edit still lists it", () => {
+    const body = JSON.stringify({ h1: "H", sections: [{ heading: "First", body_md: "Text." }, { heading: "FAQ", body_md: "### Why?\n\nBecause." }], faq: [{ question: "Why?", answer: "Because." }] });
+    render(<DraftTabs kind="page" value={body} onChange={vi.fn()} canEdit />);
+    expect(screen.getAllByText("Why?")).toHaveLength(1);
+    expect(screen.queryByRole("heading", { name: "FAQ" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Questions and answers" })).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Edit" }));
+    expect(screen.getByDisplayValue("FAQ")).toBeInTheDocument();
+  });
+
+  it("keeps a FAQ-headed section when the draft has no faq[]", () => {
+    const body = JSON.stringify({ h1: "H", sections: [{ heading: "FAQs", body_md: "Only here." }] });
+    render(<DraftTabs kind="page" value={body} onChange={vi.fn()} canEdit={false} />);
+    expect(screen.getByRole("heading", { name: "FAQs" })).toBeInTheDocument();
+    expect(screen.getByText("Only here.")).toBeInTheDocument();
+  });
 });
