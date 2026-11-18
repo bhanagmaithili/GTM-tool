@@ -176,6 +176,7 @@ class ContentPieceDetail(ContentPiece):
     publish: PublishBlock | None = Field(None, description="The publish step, for a page, article or comparison page only; empty for every other kind.")
     staging_link: str | None = Field(None, description="A page's staging preview address (http or https), when the website step wrote one; empty for every other piece.")
     finding: FindingBlock | None = Field(None, description="The audit finding a Website fix was made from; empty for every other piece.")
+    readable: bool = Field(False, description="Whether this piece's draft opens on a Preview with an Edit tab: the admin switch is on and the piece is a page, article or comparison page.")
 
 
 class ContentPieceCounts(BaseModel):

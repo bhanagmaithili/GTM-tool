@@ -22314,6 +22314,12 @@
             "description": "Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed.",
             "title": "Publish State"
           },
+          "readable": {
+            "default": false,
+            "description": "Whether this piece's draft opens on a Preview with an Edit tab: the admin switch is on and the piece is a page, article or comparison page.",
+            "title": "Readable",
+            "type": "boolean"
+          },
           "stage": {
             "default": 1,
             "description": "Which approval stage it is in. Only a video has a second one: the script first, then the final file.",
@@ -23863,6 +23869,12 @@
             "title": "Comparison Competitor On",
             "type": "boolean"
           },
+          "readable_drafts_on": {
+            "default": false,
+            "description": "Pages, articles and comparison pages open on a Preview with an Edit tab in Review & send. Off: the draft is the plain text box it always was.",
+            "title": "Readable Drafts On",
+            "type": "boolean"
+          },
           "runner_on": {
             "description": "Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on.",
             "title": "Runner On",
@@ -23909,6 +23921,17 @@
               }
             ],
             "title": "Comparison Competitor On"
+          },
+          "readable_drafts_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readable Drafts On"
           },
           "runner_on": {
             "anyOf": [

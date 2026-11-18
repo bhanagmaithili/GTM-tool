@@ -87,6 +87,8 @@ export interface ContentPieceDetail {
   publish?: ContentPieceDetailPublish;
   /** Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed. */
   publish_state?: ContentPieceDetailPublishState;
+  /** Whether this piece's draft opens on a Preview with an Edit tab: the admin switch is on and the piece is a page, article or comparison page. */
+  readable?: boolean;
   /** Which approval stage it is in. Only a video has a second one: the script first, then the final file. */
   stage?: number;
   /** A page's staging preview address (http or https), when the website step wrote one; empty for every other piece. */

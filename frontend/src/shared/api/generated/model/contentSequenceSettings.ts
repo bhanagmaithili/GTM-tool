@@ -14,6 +14,8 @@ export interface ContentSequenceSettings {
   author_reviews_on?: boolean;
   /** Comparison pages: when on, a comparison page can't be sent for review until its competitor is named. Off: it is sent as before. */
   comparison_competitor_on?: boolean;
+  /** Pages, articles and comparison pages open on a Preview with an Edit tab in Review & send. Off: the draft is the plain text box it always was. */
+  readable_drafts_on?: boolean;
   /** Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on. */
   runner_on: boolean;
 }
