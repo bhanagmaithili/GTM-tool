@@ -66658,6 +66658,77 @@
         "title": "NotificationsOverview",
         "type": "object"
       },
+      "Nudge": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Email"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at"
+        ],
+        "title": "Nudge",
+        "type": "object"
+      },
       "NudgeIgnoreSignal": {
         "description": "One person's ignores against the nudges made for them. Shown to admins.",
         "properties": {
@@ -66696,6 +66767,22 @@
           "made_30"
         ],
         "title": "NudgeIgnoreSignal",
+        "type": "object"
+      },
+      "NudgeList": {
+        "properties": {
+          "nudges": {
+            "items": {
+              "$ref": "#/components/schemas/Nudge"
+            },
+            "title": "Nudges",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nudges"
+        ],
+        "title": "NudgeList",
         "type": "object"
       },
       "Nudged": {
@@ -139474,6 +139561,28 @@
           }
         },
         "summary": "Upload Linkedin Form Csv",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/nudges": {
+      "get": {
+        "description": "The signed-in person's open \"a marketing lead came in for someone you work\" nudges: the top alerts on Review & send. They close by themselves once you act on the prospect.",
+        "operationId": "my_nudges",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NudgeList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Nudges",
         "tags": [
           "intake"
         ]

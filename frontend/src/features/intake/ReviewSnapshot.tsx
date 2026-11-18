@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { useGetLeadReview } from "@/shared/api/generated/intake/intake";
+import { useGetLeadReview, useGetLeadRouting } from "@/shared/api/generated/intake/intake";
 import type { InboundLead } from "@/shared/api/generated/model";
 import { formatRelative } from "@/shared/lib/format";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
@@ -14,8 +14,11 @@ const money = (value: number | null | undefined) => (value == null ? null : new 
 const tab = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 /** Fill an empty AE or SDR slot right here, by the same endpoint as the Hand-off list: lead approvers for Marketing Inbound accounts, admins for any account. */
-function AssignPeople({ accountId, role, marketing, name }: { accountId: string; role: "ae" | "sdr"; marketing: boolean; name: string }) {
+function AssignPeople({ leadId, accountId, role, marketing, name }: { leadId: string; accountId: string; role: "ae" | "sdr"; marketing: boolean; name: string }) {
   const [open, setOpen] = useState(false);
+  // The round-robin pick (or whoever else the routing rule names) for this lead, offered as one click; shown only when it is for this slot.
+  const routing = useGetLeadRouting(leadId, undefined, { query: { staleTime: 30_000 } }).data;
+  const suggested = routing?.assignee && routing.role === role ? routing.assignee : null;
   const team = useListTeamMembers({ query: { staleTime: 5 * 60_000 } }).data;
   const done = useState(false);
   const assign = async (userId: string | null) => {
@@ -30,6 +33,8 @@ function AssignPeople({ accountId, role, marketing, name }: { accountId: string;
   };
   if (done[0]) return <span className="text-fg-muted">Assigned</span>;
   return (
+    <>
+    {suggested ? <Button size="sm" variant="secondary" title={routing?.detail ?? undefined} onClick={() => void assign(suggested.id)}>Assign {role.toUpperCase()}: {suggested.name} (suggested)</Button> : null}
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button size="sm" variant="ghost">Assign {role.toUpperCase()}</Button>
@@ -38,6 +43,7 @@ function AssignPeople({ accountId, role, marketing, name }: { accountId: string;
         <PersonPicker people={team} preferRole={role} onPick={(userId) => void assign(userId)} />
       </PopoverContent>
     </Popover>
+    </>
   );
 }
 
@@ -78,7 +84,7 @@ export function ReviewSnapshot({ lead }: { lead: InboundLead }) {
           <span>AE: {state.owner ?? "not assigned"}</span>
           <span>SDR: {state.sdr ?? "not assigned"}</span>
           {!may && state.account_id && missing.length ? <span className="text-fg-muted">Not assigned: ask an admin to assign people on this account.</span> : null}
-          {may && state.account_id ? missing.map((role) => <AssignPeople key={role} accountId={state.account_id as string} role={role} marketing={Boolean(state.account_marketing)} name={state.account_name ?? "the account"} />) : null}
+          {may && state.account_id ? missing.map((role) => <AssignPeople key={role} leadId={lead.id} accountId={state.account_id as string} role={role} marketing={Boolean(state.account_marketing)} name={state.account_name ?? "the account"} />) : null}
         </dd>
         {state.campaign ? (
           <>

@@ -253,3 +253,18 @@ async def test_the_could_not_be_checked_line_is_written_once_per_lead_not_on_eve
         out, _, events = await _settle(db_session, lead)
         assert out == "held"
     assert len([e for e in events if e.detail.get("held") == "unchecked"]) == 1
+
+
+async def test_my_nudges_lists_only_my_open_ones_for_the_review_and_send_alert(api, db_session):
+    admin_id, token, _ = await _team(api, db_session)
+    ae = await make_user(db_session, role="ae", name="Olive AE")
+    sdr = await make_user(db_session, role="sdr", name="Sam SDR")
+    acct = await make_account(db_session, name="Shown Co", domain="shown.example", assigned_to_id=ae, sdr_id=sdr)
+    person = await make_prospect(db_session, acct, first_name="Wes", last_name="Known", email="wes@shown.example")
+    await db_session.commit()
+    lead = await _fit_lead(db_session, "wes@shown.example", "shown.example")
+    await api.post(f"/api/v2/intake/leads/{lead.id}/decision", json={"status": "duplicate", "reason": "existing prospect", "nudge": True}, headers=bearer(token))
+    mine = (await api.get("/api/v2/intake/nudges", headers=bearer(token_for(ae, "ae")))).json()["nudges"]
+    assert len(mine) == 1 and mine[0]["prospect_id"] == str(person) and mine[0]["account_id"] == str(acct) and mine[0]["lead_email"] == "wes@shown.example"
+    assert "also came in as a marketing lead" in mine[0]["title"]
+    assert (await api.get("/api/v2/intake/nudges", headers=bearer(token))).json()["nudges"] == []  # someone it was not raised for sees none

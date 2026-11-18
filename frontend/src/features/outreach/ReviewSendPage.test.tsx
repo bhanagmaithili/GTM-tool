@@ -9,8 +9,7 @@ import ReviewSendPage from "./ReviewSendPage";
 const api = vi.hoisted(() => ({ tone: vi.fn(async () => ({ ran: true, flags: [], note: null })),
   data: null as unknown, manual: vi.fn(), retry: vi.fn(), open: vi.fn(), edit: vi.fn(), approve: vi.fn(), unapprove: vi.fn(), bulk: vi.fn(), regenerate: vi.fn(), skip: vi.fn(), discard: vi.fn(), markSent: vi.fn(), start: vi.fn(), dismiss: vi.fn(), finish: vi.fn(), setCall: vi.fn(), params: [] as unknown[],
 }));
-
-vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) }));
+vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) })); vi.mock("./LeadNudges", () => ({ LeadNudges: () => null })); // prettier-ignore
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@/features/tasks/TaskWork", () => ({ TaskWork: () => null })); vi.mock("./LinkedInSuggestions", () => ({ LinkedInSuggestions: () => null, useSuggestionCount: () => 0 })); // prettier-ignore
 vi.mock("@/features/dealcycle/DealCycleTab", () => ({ DealCycleTab: () => <p>The deal cycle cards</p> }));

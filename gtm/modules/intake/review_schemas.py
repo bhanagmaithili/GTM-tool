@@ -65,3 +65,17 @@ class ReviewSnapshot(BaseModel):
     ae_assigned: bool
     sdr_assigned: bool
     extra: dict[str, Any] = {}
+
+
+class Nudge(BaseModel):
+    id: uuid.UUID
+    title: str
+    description: str | None = None
+    created_at: UtcDatetime
+    prospect_id: uuid.UUID | None = None
+    account_id: uuid.UUID | None = None
+    lead_email: str | None = None
+
+
+class NudgeList(BaseModel):
+    nudges: list[Nudge]

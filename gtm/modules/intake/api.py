@@ -17,7 +17,7 @@ from sqlalchemy import select
 from gtm.modules.intake import activity, automation, by_page, keys, linkedin_csv, location, qualify_leads, routing, service, side as lead_side, website
 from gtm.modules.intake import review as lead_review
 from gtm.modules.intake.models import IntegrationKeyRecord
-from gtm.modules.intake.review_schemas import ReviewSnapshot
+from gtm.modules.intake.review_schemas import NudgeList, ReviewSnapshot
 from gtm.modules.intake.schemas import (
     AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, SideChange, RoutingSuggestion, RoutingView, SequenceRule, SequenceRules, WebsiteForms, WebsiteSecret, WebsiteSetup,
 )  # fmt: skip
@@ -93,6 +93,14 @@ async def get_lead_review(lead_id: uuid.UUID, session: DbSession, actor: Current
     """What a lead that matches an existing account or person needs before someone decides: the account's status, its deals, whether the person is in a campaign, who the AE and SDR are, and what this lead says."""
     await _triage(session, actor)
     return await lead_review.snapshot(session, lead_id)
+
+
+@router.get("/nudges", response_model=NudgeList)
+async def my_nudges(session: DbSession, actor: CurrentActor) -> NudgeList:
+    """The signed-in person's open "a marketing lead came in for someone you work" nudges: the top alerts on Review & send. They close by themselves once you act on the prospect."""
+    from gtm.modules.intake import nudge
+
+    return NudgeList(nudges=await nudge.open_for(session, actor.user_id))
 
 
 @router.get("/leads/{lead_id}/history", response_model=list[LeadEvent], dependencies=[Depends(reads_sales_view)])

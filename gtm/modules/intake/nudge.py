@@ -100,3 +100,16 @@ async def sweep(session: AsyncSession, now: datetime) -> int:
             await session.execute(update(tasks).where(tasks.c.id == row.id, tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
             closed += 1
     return closed
+
+
+async def open_for(session: AsyncSession, user_id: uuid.UUID) -> list[dict[str, object]]:
+    """This person's open nudges, newest first, for the top alerts on Review & send (My Day shows the same rows as top-priority tasks)."""
+    rows = (await session.execute(select(tasks.c.id, tasks.c.title, tasks.c.description, tasks.c.created_at, tasks.c.action_payload).where(tasks.c.source == SOURCE, tasks.c.status == "open", tasks.c.assigned_to_id == user_id).order_by(tasks.c.created_at.desc()).limit(50))).all()
+    out: list[dict[str, object]] = []
+    for row in rows:
+        payload = row.action_payload if isinstance(row.action_payload, dict) else json.loads(row.action_payload or "{}")
+        email = None
+        if payload.get("lead_id"):
+            email = await session.scalar(select(Lead.email).where(Lead.id == uuid.UUID(payload["lead_id"])))
+        out.append({"id": row.id, "title": row.title, "description": row.description, "created_at": row.created_at, "prospect_id": payload.get("prospect_id"), "account_id": payload.get("account_id"), "lead_email": email})
+    return out
