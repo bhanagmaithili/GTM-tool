@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import delete, select
 
 from gtm.modules.content import competitor, readable
-from gtm.modules.content_sequences import agent, author_first, brief_inputs, measure_settings_api, overview, redraft, review_load, runner, service
+from gtm.modules.content_sequences import agent, author_first, brief_inputs, measure_settings_api, overview, package_again, redraft, review_load, runner, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as ContentSeq
 from gtm.modules.content_sequences.models import ContentStepRecord as ContentStep
@@ -129,6 +129,24 @@ async def redraft_content_run(run_id: uuid.UUID, session: DbSession, actor: Curr
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can redraft it.")
     service.need_status(seq, "approved")
     why = await redraft.start(session, seq, run, await service.steps_of(session, seq.id), utc_now_naive())
+    if why is not None:
+        await session.rollback()
+        raise Conflict(why)
+    await session.commit()
+    return service.run_item(run)
+
+
+@router.post("/runs/{run_id}/package-again", response_model=ContentRunItem)
+async def package_again_content_run(run_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentRunItem:
+    """One paid Studio package run again for a run whose packaging failed (its owner, creator or an admin). Only the package step re-runs on the approved piece; the piece is not changed."""
+    service.require_marketing(actor)
+    run = await session.get(Run, run_id, with_for_update=True)  # one press, one paid run: a second press waits here, then finds the run queued
+    if run is None:
+        raise NotFound("That run doesn't exist.")
+    seq = await service.get(session, run.sequence_id)
+    service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can package it again.")
+    service.need_status(seq, "approved")
+    why = await package_again.start(session, seq, run, await service.steps_of(session, seq.id), utc_now_naive())
     if why is not None:
         await session.rollback()
         raise Conflict(why)

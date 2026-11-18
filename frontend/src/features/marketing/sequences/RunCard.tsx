@@ -5,6 +5,7 @@ import type { ContentRunItem } from "@/shared/api/generated/model";
 import { formatDate } from "@/shared/lib/format";
 import { Button, Field, Input, Tag, Textarea, toast } from "@/shared/ui";
 import { STATUS } from "../review/pieces";
+import { PackageAgainButton } from "./PackageAgainButton";
 import { RedraftButton } from "./RedraftButton";
 import { AGENT_STATE } from "./sequences";
 
@@ -55,6 +56,7 @@ export function RunCard({ run, onSaved, hasAgent = false, canStart = false }: { 
             </Button>
           ) : null}
           {hasAgent && canStart && run.agent_state === "drafted" && run.piece_id ? <RedraftButton run={run} onSaved={onSaved} /> : null}
+          {hasAgent && canStart && run.agent_state === "package_failed" && run.piece_id ? <PackageAgainButton run={run} onSaved={onSaved} /> : null}
         </div>
       ) : null}
       <Field label="Theme">

@@ -4355,6 +4355,77 @@ export const useRedraftContentRun = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * One paid Studio package run again for a run whose packaging failed (its owner, creator or an admin). Only the package step re-runs on the approved piece; the piece is not changed.
+ * @summary Package Again Content Run
+ */
+export const getPackageAgainContentRunUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/runs/${runId}/package-again`
+}
+
+export const packageAgainContentRun = async (runId: string, options?: RequestInit): Promise<ContentRunItem> => {
+  
+  return apiFetch<ContentRunItem>(getPackageAgainContentRunUrl(runId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getPackageAgainContentRunMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof packageAgainContentRun>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof packageAgainContentRun>>, TError,{runId: string}, TContext> => {
+
+const mutationKey = ['packageAgainContentRun'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof packageAgainContentRun>>, {runId: string}> = (props) => {
+          const {runId} = props ?? {};
+
+          return  packageAgainContentRun(runId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PackageAgainContentRunMutationResult = NonNullable<Awaited<ReturnType<typeof packageAgainContentRun>>>
+    
+    export type PackageAgainContentRunMutationError = HTTPValidationError
+
+    /**
+ * @summary Package Again Content Run
+ */
+export const usePackageAgainContentRun = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof packageAgainContentRun>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof packageAgainContentRun>>,
+        TError,
+        {runId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getPackageAgainContentRunMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Content Sequence Settings
  */
 export const getGetContentSequenceSettingsUrl = () => {
