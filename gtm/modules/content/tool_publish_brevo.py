@@ -146,6 +146,8 @@ async def internal_only(session: AsyncSession, given: Any) -> list[str]:
     return list(dict.fromkeys(address for address in found if is_internal_address(address, internal)))
 
 
+READBACK_GONE = "Brevo no longer has the campaign after the update, so it is not said to be updated. Check Brevo."
+READBACK_NOT_DRAFT = "After the update Brevo shows the campaign as {status}, not a draft, so it is not said to be updated. Check it in Brevo."
 NOT_A_DRAFT = "That campaign is no longer a draft in Brevo ({status}), so nothing was changed. Edit it in Brevo."
 
 
@@ -153,20 +155,31 @@ async def _update(call: Call, piece: Piece, row: Row) -> Outcome:
     """Update the Brevo draft: push the piece's current text (and subject) into the campaign, only while Brevo still has it as a draft. It never sends or schedules."""
     if not row.external_id:
         raise ToolSaysNo(GONE)
-    campaign = await call.client.campaign(int(row.external_id))
+    id_ = int(row.external_id)
+    campaign = await call.client.campaign(id_)
     if campaign is None:
-        raise ToolSaysNo(GONE)
+        return _blocked(GONE)
     status = str(campaign.get("status") or "").lower()
     if status != "draft":
-        raise ToolSaysNo(NOT_A_DRAFT.format(status=status or "unknown"))
+        return _blocked(NOT_A_DRAFT.format(status=status or "unknown"), status)
     if not body_text(piece.body).strip():
         raise ToolSaysNo("The newsletter has no text yet, so nothing was changed in Brevo.")
-    template_id = (row.details or {}).get("template_id")
-    if template_id:
-        await call.client.update_draft(int(row.external_id), subject=_subject(piece, row), params=_params(piece, row))
+    if (row.details or {}).get("template_id"):
+        await call.client.update_draft(id_, subject=_subject(piece, row), params=_params(piece, row))
     else:
-        await call.client.update_draft(int(row.external_id), subject=_subject(piece, row), html=linked_html(body_text(piece.body)))
-    return Outcome(note=None, details={"draft_updated_at": call.now.isoformat()})
+        await call.client.update_draft(id_, subject=_subject(piece, row), html=linked_html(body_text(piece.body)))
+    after = await call.client.campaign(id_)  # read it back: Brevo, not our own call, says whether it is still a draft
+    if after is None:
+        return _blocked(READBACK_GONE)
+    now_status = str(after.get("status") or "").lower()
+    if now_status != "draft":
+        return _blocked(READBACK_NOT_DRAFT.format(status=now_status or "unknown"), now_status)
+    return Outcome(note=None, details={"draft_updated_at": call.now.isoformat(), "update_blocked": False})
+
+
+def _blocked(note: str, status: str | None = None) -> Outcome:
+    """Nothing is said to have been updated: the note says what Brevo shows, and the Update button goes away (a person edits it in Brevo)."""
+    return Outcome(note=note, details={"update_blocked": True, **({"brevo_status": status} if status else {})})
 
 
 async def _test(call: Call, piece: Piece, row: Row) -> Outcome:
@@ -245,13 +258,13 @@ async def _check(call: Call, piece: Piece, row: Row) -> Outcome | None:
             details["sent_subject"] = sent_subject[:500]
         link = str(campaign.get("shareLink") or "").strip()
         return Outcome(state="live", at=_sent_at(campaign.get("sentDate")), url=link or None, note=None, details=details)
-    return Outcome(details={"brevo_status": status}) if status in _OPEN_IN_BREVO else None
+    return Outcome(details={"brevo_status": status, "update_blocked": status != "draft"}) if status in _OPEN_IN_BREVO else None
 
 
 ADAPTER = Adapter(
     slot=SLOT, label="Brevo newsletter", kinds=("newsletter",), first_state="staged", connect=_connect, check=_check, start=_start, why_not=_why_not,
     actions=(Action("test", "Send test", ("staged",), _test, who="author", fails_row=False),
-             Action("update", "Update the Brevo draft", ("staged",), _update, who="author", fails_row=False, confirm="This puts the newsletter's current text into the draft in Brevo. It stays a draft: nothing is sent or scheduled."),),  # deliberately no action that sends the campaign to its list: a person does that in Brevo
+             Action("update", "Update the Brevo draft", ("staged",), _update, who="author", fails_row=False, when=lambda row: not (row.details or {}).get("update_blocked"), confirm="This puts the newsletter's current text into the draft in Brevo. It stays a draft: nothing is sent or scheduled."),),  # deliberately no action that sends the campaign to its list: a person does that in Brevo
     setting_names=("list_id", "sender_name", "sender_email", "reply_to", "test_addresses", "reply_mailbox", "template_id"), detail_names=("subject",),
     delivery=delivery_for, words={"staged": "Draft in Brevo", "live": "Sent", "failed": "Not in Brevo"},
 )  # fmt: skip

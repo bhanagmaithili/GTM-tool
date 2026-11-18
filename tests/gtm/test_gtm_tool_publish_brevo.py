@@ -38,6 +38,8 @@ class FakeBrevo:
 
     async def update_draft(self, campaign_id: int, **given) -> None:
         self.updates.append((campaign_id, given))
+        if getattr(self, "after_update", None):
+            self.after_update(campaign_id)  # a test can make Brevo change the campaign while the update is made
 
     async def send_test(self, campaign_id: int, addresses: list[str]) -> None:
         self.tests.append((campaign_id, list(addresses)))
@@ -52,6 +54,7 @@ FAKE = FakeBrevo()
 @pytest.fixture(autouse=True)
 def _brevo(monkeypatch):
     FAKE.__init__()
+    FAKE.after_update = None
 
     async def saved(session, tool, needed):
         assert (tool, needed) == ("brevo", ("api_key",))
@@ -526,3 +529,33 @@ async def test_the_client_makes_a_template_campaign_without_html_updates_only_wh
         await client.update_draft(90, params={"BODY": "<p>y</p>"})
         assert (seen[1].method, seen[1].url.path, json.loads(seen[1].content)) == ("PUT", "/v3/emailCampaigns/90", {"params": {"BODY": "<p>y</p>"}})
         assert (await client.template(12))["name"] == "Bulletin" and await client.template(999) is None
+
+
+async def test_after_the_update_brevo_is_read_again_and_a_campaign_that_is_no_longer_a_draft_is_not_called_updated(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approved(api, db_session)
+    FAKE.after_update = lambda number: FAKE.campaigns[number].update(status="queued")  # scheduled in Brevo while we updated it
+    assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)).status_code == 200
+    view = await _view(api, pid, mine)
+    assert "After the update Brevo shows the campaign as queued" in view["note"] and "draft_updated_at" not in view["details"]
+    assert view["state"] == "staged" and "update" not in [a["name"] for a in view["actions"]]  # the button is gone
+
+
+async def test_a_campaign_gone_after_the_update_is_said_and_the_button_hides(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approved(api, db_session)
+    FAKE.after_update = lambda number: FAKE.campaigns.pop(number)
+    await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)
+    view = await _view(api, pid, mine)
+    assert "no longer has the campaign after the update" in view["note"] and "update" not in [a["name"] for a in view["actions"]]
+
+
+async def test_a_clean_update_says_updated_and_keeps_the_button_and_a_scheduled_draft_loses_it_at_the_hourly_check(api, db_session):
+    await _on(api, db_session)
+    pid, mine = await _approved(api, db_session)
+    await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/update", headers=mine)
+    view = await _view(api, pid, mine)
+    assert "draft_updated_at" in view["details"] and view["note"] is None and "update" in [a["name"] for a in view["actions"]]
+    FAKE.campaigns[101]["status"] = "queued"
+    await api.post("/api/v2/content-pieces/tool-publish-refresh", headers=mine)
+    assert "update" not in [a["name"] for a in (await _view(api, pid, mine))["actions"]]
