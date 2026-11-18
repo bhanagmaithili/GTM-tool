@@ -539,6 +539,9 @@ async def test_an_event_hook_passes_only_the_events_four_facts_into_the_audit_qu
 
 async def test_an_audit_with_nothing_to_send_makes_no_paid_run_and_live_page_gets_the_posted_pages(api, db_session, studio):
     from gtm.modules.marketing_assets.models import AssetRecord
+    from sqlalchemy import select
+
+    from gtm.modules.marketing_plan.audit_models import AuditRunRecord
 
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)
@@ -548,7 +551,10 @@ async def test_an_audit_with_nothing_to_send_makes_no_paid_run_and_live_page_get
     await api.patch(f"{BASE}/audits/website_sanity", json={"agent_id": "san1", "enabled": True}, headers=ceo)
     run = (await api.post(f"{BASE}/audits/live_page/run", headers=ceo)).json()
     assert studio.calls == [] and run["status"] == "succeeded" and run["summary"].startswith("No data yet")  # never run blind
-    assert (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()["summary"].startswith("No data yet") and studio.calls == []
+    assert (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).status_code == 202 and len(studio.calls) == 1  # Studio adds the sitemap itself, so no CRM page is not "nothing to check"
+    for r in (await db_session.scalars(select(AuditRunRecord))).all():
+        r.status = "failed"
+    await db_session.commit()
     first = AssetRecord(asset_key="p-1", title="One", kind="page", url="https://beacon.li/one", status="posted", posted_at=utc_now_naive())
     db_session.add_all([first, AssetRecord(asset_key="p-2", title="Two", kind="page", url="https://beacon.li/two", status="posted", posted_at=utc_now_naive() - timedelta(days=1)), AssetRecord(asset_key="p-3", title="Draft", kind="page", url="https://beacon.li/d", status="draft")])
     await db_session.commit()
@@ -591,6 +597,67 @@ async def test_ads_gets_campaign_rows_from_recent_exports_and_skips_when_none(db
     await db_session.commit()
     data, skip = await audits_in_ads.inputs(db_session, None, None)
     assert skip is None and data["ads"] == [{"platform": "linkedin", "campaign": "ABM Q4", "spend": "150.50", "impressions": 2000, "clicks": 30, "ctr": 0.015, "leads": 3, "period_from": "2026-11-01", "period_to": "2026-11-14", "currency": "USD"}]  # the 60-day-old export is not sent
+
+async def test_tier1_propose_is_sent_the_hunt_list_and_candidates_and_asks_for_proposals_and_still_runs_with_no_list(api, db_session, studio):
+    from tests.gtm.factories import make_account
+
+    from gtm.modules.accounts.models import AccountRecord
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/tier1_propose", json={"agent_id": "t1p", "enabled": True}, headers=ceo)
+    run = (await api.post(f"{BASE}/audits/tier1_propose/run", headers=ceo)).json()
+    assert len(studio.calls) == 1 and run["status"] == "running" and "hunt_list" not in studio.calls[0]["query"] and "proposals" in studio.calls[0]["query"]["callback"]  # an empty hunt list still runs: the agent proposes from scratch
+    from sqlalchemy import select
+
+    from gtm.modules.marketing_plan.audit_models import AuditRunRecord
+
+    for r in (await db_session.scalars(select(AuditRunRecord))).all():
+        r.status = "failed"
+    await db_session.commit()
+    top, other, gone = await make_account(db_session, name="Top Co"), await make_account(db_session, name="Pool Co"), await make_account(db_session, name="Out Co")
+    for account_id, values in ((top, {"abm_tier": "tier_1"}), (gone, {"abm_excluded_reason": "competitor"})):
+        record = await db_session.get(AccountRecord, account_id)
+        for k, v in values.items():
+            setattr(record, k, v)
+    await db_session.commit()
+    assert (await api.post(f"{BASE}/audits/tier1_propose/run", headers=ceo)).status_code == 202
+    query = studio.calls[-1]["query"]
+    assert [r["account"] for r in query["hunt_list"]] == ["Top Co"] and [r["account"] for r in query["candidates"]] == ["Pool Co"]
+    assert "proposals" in query["callback"] and set(query["hunt_list"][0]) == {"account", "domain", "tier", "owner", "signals"}
+
+
+async def test_the_event_audits_are_sent_that_events_data_only_and_skip_with_no_event(api, db_session, studio):
+    from datetime import date
+
+    from tests.gtm.factories import make_account
+
+    from gtm.modules.events.models import EventParticipationRecord, EventRecord
+    from gtm.modules.marketing_plan import audit_hooks
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/event_fit_score", json={"agent_id": "fit1", "enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/event_review", json={"agent_id": "rev1", "enabled": True}, headers=ceo)
+    assert await audit_hooks.after_import(db_session) == ["event_fit_score"]  # no event given: saved with a plain reason, nothing sent
+    assert studio.calls == []
+    event = EventRecord(name="SaaStr", date_start=date(2026, 12, 1), date_end=date(2026, 12, 3), edition_year=2026)
+    db_session.add(event)
+    await db_session.flush()
+    company = await make_account(db_session, name="Acme")
+    db_session.add(EventParticipationRecord(event_id=event.id, company_id=company, edition_year=2026, role="sponsor", confirmed=True, rejected=False))
+    await db_session.commit()
+    ctx = {"id": str(event.id), "name": "SaaStr", "date_start": "2026-12-01"}
+    await audit_hooks.after_import(db_session, ctx)
+    data = studio.calls[-1]["query"]["event_data"]
+    assert data["event"]["name"] == "SaaStr" and [p["company_id"] for p in data["participants"]] == [str(company)] and data["participants_total"] == 1
+    await audit_hooks.after_event(db_session, ctx)
+    review = studio.calls[-1]["query"]["event_data"]
+    assert review["event"]["id"] == str(event.id) and set(review) == {"event", "previous_edition", "goals", "actuals"}
 
 
 async def test_a_claims_finding_keeps_the_issue_the_excerpt_the_customer_and_the_wording_to_use(api, db_session, studio):
