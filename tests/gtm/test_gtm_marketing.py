@@ -62,6 +62,9 @@ async def test_queues_and_drill_downs_list_the_leads_behind_a_number(api, db_ses
     queue = (await api.get("/api/v2/marketing/accounts", params={"missing": "touched"}, headers=bearer(token))).json()
     assert names(queue) == ["MQL Late", "MQL Loose"]  # oldest first
     assert [(row["pickup"], row["nudged"], (row["owner"] or {}).get("name")) for row in queue] == [("overdue", True, "Ada AE"), ("unassigned", False, None)]
+    loose_only = (await api.get("/api/v2/marketing/accounts", params={"pickup": "unassigned"}, headers=bearer(token))).json()
+    assert names(loose_only) == ["MQL Loose"] and loose_only[0]["pickup"] == "unassigned"  # the list behind the unassigned notice
+    assert (await api.get("/api/v2/marketing/accounts", params={"pickup": "overdue"}, headers=bearer(token))).status_code == 422
     no_demo = (await api.get("/api/v2/marketing/accounts", params={"missing": "demo_scheduled"}, headers=bearer(token))).json()
     assert names(no_demo) == ["MQL Late", "MQL Loose"]
     won = (await api.get("/api/v2/marketing/accounts", params={"reached": "closed_won"}, headers=bearer(token))).json()

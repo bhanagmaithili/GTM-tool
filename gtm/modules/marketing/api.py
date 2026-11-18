@@ -40,8 +40,9 @@ async def list_marketing_accounts(
     reached: Step | None = None,
     missing: Annotated[Literal["touched", "demo_scheduled"] | None, Query(description="Still missing this step: the pickup and demo queues, oldest first.")] = None,
     channel: Annotated[str | None, Query(description='A stored channel value; "" for unspecified.')] = None,
+    pickup: Annotated[Literal["unassigned"] | None, Query(description="Only leads with no SDR and no owner, oldest first (the list behind the daily unassigned notice).")] = None,
 ) -> list[MarketingAccount]:
-    return await service.accounts(session, days, reached=reached, missing=missing, channel=channel)
+    return await service.accounts(session, days, reached=reached, missing=missing, channel=channel, pickup=pickup)
 
 
 @router.get("/deals", response_model=list[MarketingDeal])

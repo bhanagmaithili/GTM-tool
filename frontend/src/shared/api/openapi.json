@@ -142613,6 +142613,25 @@
               "description": "A stored channel value; \"\" for unspecified.",
               "title": "Channel"
             }
+          },
+          {
+            "description": "Only leads with no SDR and no owner, oldest first (the list behind the daily unassigned notice).",
+            "in": "query",
+            "name": "pickup",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "unassigned",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only leads with no SDR and no owner, oldest first (the list behind the daily unassigned notice).",
+              "title": "Pickup"
+            }
           }
         ],
         "responses": {

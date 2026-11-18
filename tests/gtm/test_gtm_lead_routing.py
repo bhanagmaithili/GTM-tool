@@ -212,3 +212,7 @@ async def test_an_approver_decides_and_sets_the_side_of_a_lead_from_the_marketin
     decision = {"status": "rejected", "reason": "Test row"}
     assert (await api.post(f"/api/v2/intake/leads/{lead}/decision", json=decision, headers={**bearer(token_for(other, "marketing")), **under})).status_code == 403
     assert (await api.post(f"/api/v2/intake/leads/{lead}/decision", json=decision, headers={**bearer(token_for(annie, "marketing")), **under})).status_code == 204
+    side = {"side": "partnership", "motion": "M3"}
+    lead2 = await insert_row(db_session, "inbound_leads", source="api", status="pending", email="side@newco.example", first_name="Side", domain="newco.example")
+    assert (await api.post(f"/api/v2/intake/leads/{lead2}/side", json=side, headers={**bearer(token_for(other, "marketing")), **under})).status_code == 403
+    assert (await api.post(f"/api/v2/intake/leads/{lead2}/side", json=side, headers={**bearer(token_for(annie, "marketing")), **under})).status_code == 204

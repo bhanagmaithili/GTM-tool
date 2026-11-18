@@ -203,7 +203,7 @@ async def live_deals(session: AsyncSession, account_ids: list[uuid.UUID]) -> dic
     return found
 
 
-async def accounts(session: AsyncSession, days: int, *, reached: str | None, missing: str | None, channel: str | None) -> list[MarketingAccount]:
+async def accounts(session: AsyncSession, days: int, *, reached: str | None, missing: str | None, channel: str | None, pickup: str | None = None) -> list[MarketingAccount]:
     """The leads behind a funnel step or channel, or the ones still missing a step (the pickup and demo queues)."""
     leads = await cohort.leads(session, days)
     if reached:
@@ -212,9 +212,11 @@ async def accounts(session: AsyncSession, days: int, *, reached: str | None, mis
         leads = [lead for lead in leads if not REACHED[missing](lead)]
     if channel is not None:
         leads = [lead for lead in leads if lead.channel == channel.strip()]
-    # Queues read oldest first, so whoever has waited longest is on top; drill-downs newest first.
-    leads = leads[:MAX_ROWS] if missing else list(reversed(leads))[:MAX_ROWS]
     now = utc_now_naive()
+    if pickup:
+        leads = [lead for lead in leads if lead.pickup(now) == pickup]
+    # Queues read oldest first, so whoever has waited longest is on top; drill-downs newest first.
+    leads = leads[:MAX_ROWS] if (missing or pickup) else list(reversed(leads))[:MAX_ROWS]
     label = await cohort.channel_labels(session)
     people = await _people(session, {lead.sdr_id for lead in leads} | {lead.owner_id for lead in leads})
     deals = await live_deals(session, [lead.id for lead in leads])

@@ -21,4 +21,8 @@ missing?: 'touched' | 'demo_scheduled' | null;
  * A stored channel value; "" for unspecified.
  */
 channel?: string | null;
+/**
+ * Only leads with no SDR and no owner, oldest first (the list behind the daily unassigned notice).
+ */
+pickup?: 'unassigned' | null;
 };
