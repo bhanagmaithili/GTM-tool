@@ -54,6 +54,17 @@ describe("ToolPublishPanel", () => {
     await waitFor(() => expect(api.save).toHaveBeenCalledWith({ pieceId: "p1", data: { details: { youtube_link: "https://youtu.be/dQw4w9WgXcQ" } } }));
   });
 
+  it("an approved piece the tool never started offers Create the draft now, and asks first", async () => {
+    api.view.mockReturnValue({ ...base, state: "none", words: null, actions: [{ name: "create", label: "Create the draft now", confirm: "This starts the piece in LinkedIn post now, as if it had just been approved. Nothing is posted or sent." }] });
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Create the draft now" }));
+    expect(api.act).not.toHaveBeenCalled();
+    expect(screen.getByText(/as if it had just been approved/)).toBeInTheDocument();
+    const buttons = screen.getAllByRole("button", { name: "Create the draft now" });
+    fireEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() => expect(api.act).toHaveBeenCalledWith({ pieceId: "p1", action: "create" }));
+  });
+
   it("shows only the buttons the API returned, with a send-test label that says where it goes", () => {
     api.view.mockReturnValue({ ...base, slot: "marketing.email_publish", tool: "Brevo newsletter", state: "staged", words: "Draft in Brevo", actions: [{ name: "test", label: "Send test", confirm: "" }], can_refresh: true });
     show();

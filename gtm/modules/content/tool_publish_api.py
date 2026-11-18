@@ -23,6 +23,13 @@ router.include_router(newsletters_api.router)  # row 18: /publish-slots/newslett
 RETRY = ToolPublishAction(name="retry", label="Try again")
 
 
+def _create(adapter) -> ToolPublishAction:  # noqa: ANN001
+    """An approved piece the tool has not started (it was approved before the slot was switched on): start it now, once, the same way approval does."""
+    ready = adapter.first_state == "ready"
+    return ToolPublishAction(name="create", label="Make it ready to post" if ready else "Create the draft now",
+                             confirm=f"This starts the piece in {adapter.label} now, as if it had just been approved. Nothing is posted or sent.")
+
+
 async def _slot_view(session: DbSession, slot: Slot) -> PublishSlotView:
     adapter = ADAPTERS[slot.key]
     why = await adapter.why_not(session, dict(slot.settings or {})) if adapter.why_not else None
@@ -75,6 +82,8 @@ async def view(session: DbSession, actor: Actor, piece) -> ToolPublishView:
             actions.append(RETRY)
     slot = await session.get(Slot, adapter.slot) if adapter and "channel_url" in adapter.setting_names else None
     open_url = (str((slot.settings or {}).get("channel_url") or "").strip() or "https://studio.youtube.com/") if slot is not None else None  # YouTube: the channel (or Studio) a person uploads on
+    if adapter and on and piece.status == "approved" and (row is None or row.state == "none") and (actor.is_admin or actor.user_id == piece.author_id):
+        actions.append(_create(adapter))
     return ToolPublishView(slot=adapter.slot if adapter else None, tool=adapter.label if adapter else None, on=on, state=state, words=adapter.words.get(state) if adapter else None,
                            url=row.url if row else None, note=row.note if row else None, details=dict(row.details or {}) if row else {}, live_at=row.live_at if row else None,
                            checked_at=row.checked_at if row else None, detail_names=list(adapter.detail_names) if adapter else [],

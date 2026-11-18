@@ -166,6 +166,10 @@ async def act(session: AsyncSession, actor: Actor, piece: Piece, name: str, clie
         raise NotConnected("This publish slot is switched off.")
     adapter, slot = found
     now = now or utc_now_naive()
+    if name == "create":
+        if piece.status != "approved" or (row is not None and row.state != "none") or not (actor.is_admin or actor.user_id == piece.author_id):
+            raise Conflict("There is nothing to create for this piece.")  # also a second press: the first already made the row
+        return await on_approved(session, piece, now, client) or row
     if name == "retry":
         if row is None or row.state != "failed" or not (actor.is_admin or actor.user_id == piece.author_id):
             raise Conflict("There is nothing to try again for this piece.")

@@ -1,0 +1,30 @@
+{
+  "id": "marketing-create-draft-now",
+  "title": "Start an approved piece now",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X2"
+  ],
+  "release": "v5.99-startnow",
+  "version": "v5.99-startnow",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "Create the draft now",
+  "learned": [
+    "What to do with a piece approved before its tool was on"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "If a piece was approved before its tool was switched on, its card has a button: Create the draft now. It asks first, then starts the piece in the tool the way approval would have. Nothing is sent or posted. If a setting is missing, the card says which.",
+      "action": "next"
+    }
+  ]
+}
