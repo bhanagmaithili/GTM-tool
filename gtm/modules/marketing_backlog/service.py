@@ -13,6 +13,7 @@ from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing_backlog.models import BacklogEventRecord as Event
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
 from gtm.modules.marketing_backlog.schemas import BacklogChannel, BacklogEvent, BacklogItem, BacklogItemDetail, Counters, BacklogEvidence
+from gtm.modules.marketing_plan import program_match
 from gtm.modules.marketing_plan import roles as plan_roles
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.platform.auth import Actor
@@ -70,7 +71,8 @@ async def duplicate_reason(session: AsyncSession, channel: ChannelRecord, *, key
     hit = await session.scalar(query.where(Item.id != exclude) if exclude else query)
     if hit is not None:
         return f"already in the backlog as \"{hit.title}\" ({hit.status})"
-    posted = (await session.scalars(select(Piece.title).where(Piece.status == "posted", Piece.channel == channel.name).limit(500))).all()
+    wanted = program_match.channel_key(channel.name, loose=True)  # a piece keeps its sequence's channel text ('Pillar pages (5)'), the plan channel may have been renamed since
+    posted = [t for t, c in (await session.execute(select(Piece.title, Piece.channel).where(Piece.status == "posted", Piece.channel.is_not(None)).order_by(Piece.posted_at.desc().nullslast()).limit(1500))).all() if program_match.channel_key(c, loose=True) == wanted]
     if any(normalise(t) == key for t in posted):
         return "a piece with this title is already posted on this channel"
     return None

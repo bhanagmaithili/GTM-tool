@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
@@ -14,6 +14,7 @@ from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequen
 from gtm.modules.marketing_backlog import intel, service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
 from gtm.modules.marketing_backlog.schemas import BacklogChannel, NextRun
+from gtm.modules.marketing_plan import program_match
 from gtm.modules.marketing_plan import roles as plan_roles
 from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.platform.auth import Actor
@@ -69,7 +70,8 @@ def _cadence(c: ChannelRecord) -> str | None:
 
 
 async def _next_run(session: AsyncSession, c: ChannelRecord, top: Item | None) -> NextRun | None:
-    seq = await session.scalar(select(Sequence).where(Sequence.status == "approved", func.lower(Sequence.channel) == c.name.lower()).order_by(Sequence.start_date, Sequence.id).limit(1))
+    wanted = program_match.channel_key(c.name, loose=True)  # the sequence may still say 'Pillar pages (5)' after the plan channel was renamed 'Pillar Pages'
+    seq = next((s for s in (await session.scalars(select(Sequence).where(Sequence.status == "approved").order_by(Sequence.start_date, Sequence.id))).all() if program_match.channel_key(s.channel, loose=True) == wanted), None)
     if seq is None:
         return None
     waiting = await session.scalar(select(Run.period_start).where(Run.sequence_id == seq.id, (Run.theme.is_(None)) | (Run.theme == "")).order_by(Run.period_start).limit(1))

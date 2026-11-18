@@ -47,7 +47,7 @@ async def _make_run(session: AsyncSession, seq: Sequence, period: date, now: dat
         taken = await backlog_theme.take_next(session, seq, run, now) or await backlog_theme.scheduled_for(session, run)  # (theme_for above already took it when the seam found one)
     why = await agent.unavailable(session, step.agent) if step is not None else None
     if step is not None and why is None:
-        run.agent_state, run.agent_message = "waiting", "Waiting for the agent: it drafts once the theme is in."
+        run.agent_state, run.agent_message = "waiting", "Waiting for the agent: it drafts once the theme is in." if (run.theme or "").strip() else agent.WAIT_FOR_THEME
     elif step is not None:
         run.agent_message = why
     for st in steps:
@@ -68,6 +68,7 @@ async def sweep(session: AsyncSession, today: date) -> int:
         if period is None:
             continue
         made += await _make_run(session, seq, period, now)
+    await fill_waiting.fill_agent_runs(session, now)  # an agent-drafted run with no theme step takes the top Accepted idea instead of drafting blind
     await fill_waiting.fill(session, now)  # Pillar pages P1 (OFF): a run still waiting for its theme takes the next Accepted idea
     await agent.start_due(session, today, now)
     await backlog_theme.sync(session, now)  # X-8: a Scheduled idea whose piece is now posted becomes Done
