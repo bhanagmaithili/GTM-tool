@@ -22,6 +22,7 @@ from gtm.modules.google_sync.service import _admin_fallback
 from gtm.modules.marketing_assets import metrics_parse as mp
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.tasks.repo import tasks
+from gtm.modules.tool_sync.dry_run import never_500
 from gtm.modules.tool_sync.models import ToolConnection, ToolSyncRun
 from gtm.modules.tool_sync.registry import SPECS
 from gtm.modules.tool_sync.schemas import (
@@ -236,21 +237,12 @@ async def sync_period(
 
 
 async def dry_run(session: AsyncSession, tool: str) -> ToolDryRunResult:
-    """Never a 500: a refusal from the tool, or anything unexpected, comes back as a plain 422 message the card shows."""
     spec = spec_of(tool)
-    try:
-        return await sync_period(
-            session, spec, await _client(session, spec), period_for(spec, datetime.now(UTC).date()), dry_run=True
-        )
-    except ToolError as error:
-        await session.rollback()
-        raise Unprocessable(str(error)) from error
-    except (Unprocessable, NotFound):
-        raise
-    except Exception as error:  # noqa: BLE001 - a plain message for the person, the detail in the server log
-        logger.exception("%s dry run failed", spec.tool)
-        await session.rollback()
-        raise Unprocessable("The dry run hit an unexpected error. It is in the server log.") from error
+
+    async def read() -> ToolDryRunResult:
+        return await sync_period(session, spec, await _client(session, spec), period_for(spec, datetime.now(UTC).date()), dry_run=True)
+
+    return await never_500(session, tool, read)
 
 
 # ---- runs, failures and the schedule ------------------------------------------------------------------------------------------------------------------
