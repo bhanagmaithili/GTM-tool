@@ -4,11 +4,12 @@ import { useRedraftContentRun } from "@/shared/api/generated/content/content";
 import type { ContentRunItem } from "@/shared/api/generated/model";
 import { Button, Dialog, toast } from "@/shared/ui";
 
-const WHERE: Record<string, string> = { in_review: "in review", approved: "approved", posted: "posted" };
+const REDRAFTABLE = ["draft", "sent_back"]; // the same set the backend accepts: a piece still with its author, or sent back to them for changes
+const WHERE: Record<string, string> = { in_review: "in review", approved: "approved", posted: "posted", sent_back: "sent back for changes" };
 
-/** Why Redraft this period isn't offered now, in plain words; null when it is. Only a drafted period's piece that is still a draft with its author can be redrafted. */
+/** Why Redraft this period isn't offered now, in plain words; null when it is. Only a drafted period's piece that is still a draft (or sent back) with its author can be redrafted. */
 const redraftHint = (run: ContentRunItem): string | null => {
-  if (run.piece_status && run.piece_status !== "draft") {
+  if (run.piece_status && !REDRAFTABLE.includes(run.piece_status)) {
     return `This piece is already ${WHERE[run.piece_status] ?? run.piece_status}, so it is with someone else. A second draft must not overwrite it: ask for changes first, then redraft.`;
   }
   return null;

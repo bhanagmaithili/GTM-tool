@@ -54,6 +54,12 @@ describe("Redraft this period", () => {
     expect(screen.getByText(new RegExp(`already ${words}`))).toBeInTheDocument();
   });
 
+  it("is clickable while the piece is sent back for changes", () => {
+    show({}, { ...RUN, piece_status: "sent_back" } as ContentRunItem);
+    expect(screen.getByRole("button", { name: "Redraft this period" })).toBeEnabled();
+    expect(screen.queryByText(/already/)).not.toBeInTheDocument();
+  });
+
   it("is not offered to someone who may not start the agent, before a draft exists, or while the agent is drafting", () => {
     show({ canStart: false });
     expect(screen.queryByRole("button", { name: "Redraft this period" })).toBeNull();
