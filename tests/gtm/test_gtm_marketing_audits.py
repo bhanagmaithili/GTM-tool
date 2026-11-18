@@ -539,6 +539,9 @@ async def test_an_event_hook_passes_only_the_events_four_facts_into_the_audit_qu
 
 async def test_an_audit_with_nothing_to_send_makes_no_paid_run_and_live_page_gets_the_posted_pages(api, db_session, studio):
     from gtm.modules.marketing_assets.models import AssetRecord
+    from sqlalchemy import select
+
+    from gtm.modules.marketing_plan.audit_models import AuditRunRecord
 
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)
@@ -548,7 +551,10 @@ async def test_an_audit_with_nothing_to_send_makes_no_paid_run_and_live_page_get
     await api.patch(f"{BASE}/audits/website_sanity", json={"agent_id": "san1", "enabled": True}, headers=ceo)
     run = (await api.post(f"{BASE}/audits/live_page/run", headers=ceo)).json()
     assert studio.calls == [] and run["status"] == "succeeded" and run["summary"].startswith("No data yet")  # never run blind
-    assert (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()["summary"].startswith("No data yet") and studio.calls == []
+    assert (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).status_code == 202 and len(studio.calls) == 1  # Studio adds the sitemap itself, so no CRM page is not "nothing to check"
+    for r in (await db_session.scalars(select(AuditRunRecord))).all():
+        r.status = "failed"
+    await db_session.commit()
     first = AssetRecord(asset_key="p-1", title="One", kind="page", url="https://beacon.li/one", status="posted", posted_at=utc_now_naive())
     db_session.add_all([first, AssetRecord(asset_key="p-2", title="Two", kind="page", url="https://beacon.li/two", status="posted", posted_at=utc_now_naive() - timedelta(days=1)), AssetRecord(asset_key="p-3", title="Draft", kind="page", url="https://beacon.li/d", status="draft")])
     await db_session.commit()
@@ -592,7 +598,7 @@ async def test_ads_gets_campaign_rows_from_recent_exports_and_skips_when_none(db
     data, skip = await audits_in_ads.inputs(db_session, None, None)
     assert skip is None and data["ads"] == [{"platform": "linkedin", "campaign": "ABM Q4", "spend": "150.50", "impressions": 2000, "clicks": 30, "ctr": 0.015, "leads": 3, "period_from": "2026-11-01", "period_to": "2026-11-14", "currency": "USD"}]  # the 60-day-old export is not sent
 
-async def test_tier1_propose_is_sent_the_hunt_list_and_candidates_and_asks_for_proposals_and_skips_with_no_list(api, db_session, studio):
+async def test_tier1_propose_is_sent_the_hunt_list_and_candidates_and_asks_for_proposals_and_still_runs_with_no_list(api, db_session, studio):
     from tests.gtm.factories import make_account
 
     from gtm.modules.accounts.models import AccountRecord
@@ -603,7 +609,14 @@ async def test_tier1_propose_is_sent_the_hunt_list_and_candidates_and_asks_for_p
     await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
     await api.patch(f"{BASE}/audits/tier1_propose", json={"agent_id": "t1p", "enabled": True}, headers=ceo)
     run = (await api.post(f"{BASE}/audits/tier1_propose/run", headers=ceo)).json()
-    assert studio.calls == [] and run["summary"].startswith("No data yet")
+    assert len(studio.calls) == 1 and run["status"] == "running" and "hunt_list" not in studio.calls[0]["query"] and "proposals" in studio.calls[0]["query"]["callback"]  # an empty hunt list still runs: the agent proposes from scratch
+    from sqlalchemy import select
+
+    from gtm.modules.marketing_plan.audit_models import AuditRunRecord
+
+    for r in (await db_session.scalars(select(AuditRunRecord))).all():
+        r.status = "failed"
+    await db_session.commit()
     top, other, gone = await make_account(db_session, name="Top Co"), await make_account(db_session, name="Pool Co"), await make_account(db_session, name="Out Co")
     for account_id, values in ((top, {"abm_tier": "tier_1"}), (gone, {"abm_excluded_reason": "competitor"})):
         record = await db_session.get(AccountRecord, account_id)

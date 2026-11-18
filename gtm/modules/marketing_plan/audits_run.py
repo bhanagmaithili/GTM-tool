@@ -149,8 +149,6 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
 
         claims_input = await audits_claims.inputs(session, audit.key, run.id)
     inputs, skip = await audits_inputs.build(session, audit.key, subject, event)  # the audit's own data; nothing to send = no paid run, a plain reason
-    if audit.key == "website_sanity" and not pages:
-        skip = "No data yet: the CRM holds no posted page with an address."
     if skip:
         return await _skipped(session, audit, run, skip)
     answers = None
