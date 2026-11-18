@@ -17,6 +17,7 @@ import { Button, ErrorState, Field, Input, Skeleton, toast } from "@/shared/ui";
 import { SettingsCard } from "../ui/SettingsCard";
 import { BrevoLists } from "./BrevoLists";
 import { GoogleSyncCard } from "./GoogleSyncCard";
+import { RedditConnect } from "./RedditConnect";
 import { RecotapFeedCard } from "./RecotapFeedCard";
 import { RecotapTierCard } from "./RecotapTierCard";
 
@@ -112,6 +113,7 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
           <p className="text-xs text-fg-muted">On, and has not run yet.</p>
         ) : null}
         {tool.tool === "brevo" && tool.ready ? <BrevoLists /> : null}
+        {tool.tool === "reddit_ads" ? <RedditConnect tool={tool} /> : null}
         {tool.csv_fallback ? <p className="text-xs text-fg-muted">Without this connection: {tool.csv_fallback}</p> : null}
       </div>
     </SettingsCard>
