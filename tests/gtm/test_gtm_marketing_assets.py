@@ -170,3 +170,14 @@ async def test_community_is_a_built_in_marketing_channel(api, db_session):
     assert "community" in {o["value"] for o in channels["options"]}
     kinds = next(item for item in body if (item["entity"], item["field"]) == ("marketing_asset", "kind"))
     assert [o["value"] for o in kinds["options"]][:2] == ["page", "post"]  # admins edit the kinds in Settings
+
+
+async def test_a_lead_from_a_registered_page_matches_that_asset_by_host_and_path_and_two_assets_on_one_page_match_none(api, db_session):
+    admin = await _who(db_session, "admin")
+    page = (await _add(api, admin, title="Pricing page", url="https://www.beacon.li/pricing/")).json()
+    send = {"X-Beacon-Key": await _key(api, admin)}
+    for email, url in (("a@northwind.example", "http://beacon.li/Pricing?ref=x#top"), ("b@northwind.example", "https://beacon.li/other")):
+        assert (await api.post("/api/v2/intake/leads", json={"email": email, "landing_page_url": url}, headers=send)).status_code == 202
+    items = await _inbox(api, admin)
+    assert items["a@northwind.example"]["attribution"]["asset_id"] == page["id"]
+    assert "asset_id" not in items["b@northwind.example"]["attribution"]
