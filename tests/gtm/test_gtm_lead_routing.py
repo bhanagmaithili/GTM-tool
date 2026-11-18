@@ -193,3 +193,22 @@ async def test_the_rotation_skips_a_rep_who_has_left(api, db_session):
     assert (await route("four.example"))["assignee"]["name"] == "Priya"  # round again, past Gone
     view = (await api.get("/api/v2/intake/routing", headers=bearer(admin))).json()
     assert view["next_up"]["outside_us"] == str(priya)
+
+
+async def test_an_approver_decides_and_sets_the_side_of_a_lead_from_the_marketing_workspace_too(api, db_session):
+    """The Marketing copy of the lead inbox offers these (they run as Sales), so the server must take them under X-Workspace: marketing, and still refuse a non-approver."""
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    annie = await make_user(db_session, role="marketing", name="Annie")
+    other = await make_user(db_session, role="marketing", name="Other")
+    for who in (annie, other):
+        await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'marketing_workspace', true)"), {"id": who})
+    await db_session.commit()
+    await _routing(api, admin, approver_ids=[str(annie)])
+    lead = await insert_row(db_session, "inbound_leads", source="api", status="pending", email="sheet@newco.example", first_name="Sheet", domain="newco.example")
+    under = {"X-Workspace": "marketing"}
+    inbox = await api.get("/api/v2/intake/leads?side=unclear", headers={**bearer(token_for(annie, "marketing")), **under})
+    assert inbox.status_code == 200 and inbox.json()["can_approve"] is True
+    assert (await api.get("/api/v2/intake/leads", headers={**bearer(token_for(other, "marketing")), **under})).json()["can_approve"] is False
+    decision = {"status": "rejected", "reason": "Test row"}
+    assert (await api.post(f"/api/v2/intake/leads/{lead}/decision", json=decision, headers={**bearer(token_for(other, "marketing")), **under})).status_code == 403
+    assert (await api.post(f"/api/v2/intake/leads/{lead}/decision", json=decision, headers={**bearer(token_for(annie, "marketing")), **under})).status_code == 204

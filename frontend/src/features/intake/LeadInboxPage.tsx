@@ -61,8 +61,10 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
   const inbox = useGetLeadInbox({ side, status, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, importance: importance || undefined, sort: sort === "importance" ? "importance" : undefined, limit: 100 } as GetLeadInboxParams, { query: { placeholderData: keepPreviousData } });
   const links = useMarketingLinks();
   const access = useInboxAccess(inbox.data);
-  // The Marketing workspace only looks (the server refuses its writes), so nothing here offers one; the side shows as a tag.
-  const { admin, addsMarketingLeads, triage } = links.readOnly ? { admin: false, addsMarketingLeads: false, triage: false } : access;
+  // Working the inbox (side, accept, reject, import) is for whoever the server names an approver, in the Marketing workspace too: those writes run as Sales on the server (acts_in_sales), nothing refuses them there.
+  // Sender setup and adding to a marketing account stay out of the Marketing copy.
+  const { admin, addsMarketingLeads } = links.readOnly ? { admin: false, addsMarketingLeads: false } : access;
+  const triage = access.triage;
   // Adding one lead by hand is open to whoever the server lets work the inbox, in Marketing too (it runs as Sales); deciding on leads and importing stay Sales-only.
   const canAdd = !partner && access.triage;
   const refresh = useRefreshInbox();
