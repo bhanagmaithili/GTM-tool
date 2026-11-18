@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from gtm.modules.accounts.models import AccountRecord
 
@@ -29,8 +30,8 @@ def _row(account: AccountRecord, tier: str) -> dict[str, Any]:
 
 async def inputs(session: AsyncSession, subject: dict | None, event: dict | None) -> tuple[dict[str, Any], str | None]:
     live = AccountRecord.deleted_at.is_(None)
-    hunt = list(await session.scalars(select(AccountRecord).where(live, AccountRecord.abm_tier == "tier_1").order_by(AccountRecord.name).limit(CAP)))
+    hunt = list(await session.scalars(select(AccountRecord).options(undefer(AccountRecord.intent_signals)).where(live, AccountRecord.abm_tier == "tier_1").order_by(AccountRecord.name).limit(CAP)))
     if not hunt:
         return {}, "No data yet: the Tier 1 hunt list is empty."
-    pool = select(AccountRecord).where(live, AccountRecord.abm_tier.is_(None), AccountRecord.abm_excluded_reason.is_(None), AccountRecord.account_status.is_distinct_from("customer")).order_by(AccountRecord.icp_verdict_tier.nulls_last(), AccountRecord.name).limit(CAP)
+    pool = select(AccountRecord).options(undefer(AccountRecord.intent_signals)).where(live, AccountRecord.abm_tier.is_(None), AccountRecord.abm_excluded_reason.is_(None), AccountRecord.account_status.is_distinct_from("customer")).order_by(AccountRecord.icp_verdict_tier.nulls_last(), AccountRecord.name).limit(CAP)
     return {"hunt_list": [_row(a, "tier_1") for a in hunt], "candidates": [_row(a, "candidate") for a in await session.scalars(pool)], "callback": CALLBACK}, None

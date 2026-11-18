@@ -614,3 +614,34 @@ async def test_tier1_propose_is_sent_the_hunt_list_and_candidates_and_asks_for_p
     query = studio.calls[-1]["query"]
     assert [r["account"] for r in query["hunt_list"]] == ["Top Co"] and [r["account"] for r in query["candidates"]] == ["Pool Co"]
     assert "proposals" in query["callback"] and set(query["hunt_list"][0]) == {"account", "domain", "tier", "owner", "signals"}
+
+
+async def test_the_event_audits_are_sent_that_events_data_only_and_skip_with_no_event(api, db_session, studio):
+    from datetime import date
+
+    from tests.gtm.factories import make_account
+
+    from gtm.modules.events.models import EventParticipationRecord, EventRecord
+    from gtm.modules.marketing_plan import audit_hooks
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/event_fit_score", json={"agent_id": "fit1", "enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/event_review", json={"agent_id": "rev1", "enabled": True}, headers=ceo)
+    assert await audit_hooks.after_import(db_session) == ["event_fit_score"]  # no event given: saved with a plain reason, nothing sent
+    assert studio.calls == []
+    event = EventRecord(name="SaaStr", date_start=date(2026, 12, 1), date_end=date(2026, 12, 3), edition_year=2026)
+    db_session.add(event)
+    await db_session.flush()
+    company = await make_account(db_session, name="Acme")
+    db_session.add(EventParticipationRecord(event_id=event.id, company_id=company, edition_year=2026, role="sponsor", confirmed=True, rejected=False))
+    await db_session.commit()
+    ctx = {"id": str(event.id), "name": "SaaStr", "date_start": "2026-12-01"}
+    await audit_hooks.after_import(db_session, ctx)
+    data = studio.calls[-1]["query"]["event_data"]
+    assert data["event"]["name"] == "SaaStr" and [p["company_id"] for p in data["participants"]] == [str(company)] and data["participants_total"] == 1
+    await audit_hooks.after_event(db_session, ctx)
+    review = studio.calls[-1]["query"]["event_data"]
+    assert review["event"]["id"] == str(event.id) and set(review) == {"event", "previous_edition", "goals", "actuals"}
