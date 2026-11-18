@@ -151,7 +151,7 @@ async def test_the_hourly_check_queues_one_status_call_and_a_live_answer_marks_i
     await results.receive(db_session, _body(run, row, "staged", staging_url="https://staging.example.com/x", framer_item_id="item-1"), NOW)
     moments: list[str] = []
 
-    async def trigger(session, moment):
+    async def trigger(session, moment, subject=None):  # after_posted now also passes the posted piece's asset (audit inputs, piece A)
         moments.append(moment)
         return []
 

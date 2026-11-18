@@ -1,12 +1,11 @@
+# ruff: noqa: F811  (the sealed fixture is imported from test_gtm_tool_sync and named as a test argument)
 """Brevo lists and senders (read only): marketing admins only, the key is never returned, nothing is written, and the real client only issues GETs."""
 from __future__ import annotations
 
 import httpx
-import pytest
 from sqlalchemy import func, select
 
 from gtm.integrations.brevo import Brevo, ToolError
-from gtm.modules.tool_sync import registry
 from gtm.modules.tool_sync.models import ToolConnection
 from tests.gtm.test_gtm_marketing_control import _person
 from tests.gtm.test_gtm_tool_sync import BASE, FakeBrevo, _admin, _use, sealed  # noqa: F401

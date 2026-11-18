@@ -1,7 +1,7 @@
 """What's new: more than one newsletter, each with its own Brevo list and sender (row 18).
 
-Revision ID: 884
-Revises: 883
+Revision ID: 882
+Revises: 881
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "884"
-down_revision = "883"
+revision = "882"
+down_revision = "881"
 branch_labels = None
 depends_on = None
 
