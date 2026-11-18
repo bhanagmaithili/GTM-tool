@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({ draft: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useChangeContentRun: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDraftContentRunNow: () => ({ mutateAsync: api.draft, isPending: false }),
+  useRedraftContentRun: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 const RUN = { id: "r1", period_start: "2026-11-16", theme: "Encore", notes: null, references: null, piece_id: "p1", piece_status: "draft", open_steps: 1, agent_state: "failed", agent_message: "The agent couldn't draft this period (Studio timed out). A Draft task was made for a person instead.", agent_piece_ids: [], created_at: "2026-11-16" } as ContentRunItem;

@@ -7,15 +7,15 @@
   ],
   "feature": "marketing",
   "sandbox": "marketing_workspace_v1",
-  "summary": "The Checker panel in Review & send now lists each problem in plain words with where, quote and fix. Readable drafts (a preview and plain-field Edit) appear only after an admin switches them on in Settings, Sequences. Nothing is sent or posted.",
+  "summary": "The Checker panel in Review & send now lists each problem in plain words with where, quote and fix. Readable drafts (a preview and plain-field Edit) appear only after an admin switches them on on Marketing, Sequences (the settings at the top). Nothing is sent or posted.",
   "learned": [
     "That each Checker row says where the problem is, the quoted words and how to fix it, and passes are folded away",
     "That the Checker advises and never blocks",
-    "That the preview and plain-field Edit stay off until an admin switches on Readable drafts in Settings, Sequences"
+    "That the preview and plain-field Edit stay off until an admin switches on Readable drafts on Marketing, Sequences (the settings at the top)"
   ],
   "routes": [
     "/marketing/review-send",
-    "/settings/sequences"
+    "/marketing/sequences"
   ],
   "spec_sections": [
     "18 Nov"
@@ -32,7 +32,7 @@
     },
     {
       "id": "s2",
-      "text": "Page, comparison and article drafts show as before, with no preview or Edit tab, until an admin switches on Readable drafts in Settings, Sequences. It is off by default.",
+      "text": "Page, comparison and article drafts show as before, with no preview or Edit tab, until an admin switches on Readable drafts on Marketing, Sequences (the settings at the top). It is off by default.",
       "action": "next",
       "route": "/marketing/review-send"
     }

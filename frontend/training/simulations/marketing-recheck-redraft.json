@@ -1,0 +1,40 @@
+{
+  "id": "marketing-recheck-redraft",
+  "title": "Re-check and redraft",
+  "personas": [
+    "marketing",
+    "marketing_head"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-redraft",
+  "version": "v5.99-redraft",
+  "duration_min": 2,
+  "summary": "After you edit a draft, press Re-check in the Checker panel to run the Checker again. A drafted period can be redrafted while its piece is still a draft with its author. Both ask first because they are paid runs; nothing is sent or posted.",
+  "learned": [
+    "That Re-check in the Checker panel runs the Checker again on your edited words and asks first",
+    "That a drafted period can be redrafted only while the piece is still a draft; the old draft stays in History",
+    "That neither is available while the piece is in review or approved"
+  ],
+  "routes": [
+    "/marketing/review-send",
+    "/marketing/sequences"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Review & send, pick a draft and look at the Checker panel. After you change the words, press Re-check. It asks first, because it is a paid run, and the new verdict shows when it lands, with a line in History. Checks that passed are listed, folded away.",
+      "action": "next",
+      "route": "/marketing/review-send"
+    },
+    {
+      "id": "s2",
+      "text": "On Marketing, Sequences, open an approved sequence and find its period under Periods. When the agent has drafted it and the piece is still a draft with its author, the sequence's owner or an admin sees Redraft this period. It is not offered while the piece is in review or approved.",
+      "action": "next",
+      "route": "/marketing/sequences"
+    }
+  ]
+}
