@@ -7,15 +7,17 @@ UNVERIFIED against the real project (see gtm/integrations/beacontrack.py).
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations import beacontrack as bt
 from gtm.integrations.beacontrack import BeaconTrack
 from gtm.integrations.brevo import ToolError
 from gtm.modules.marketing_plan import aeo_metrics
+from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
 from gtm.platform.types import utc_now_naive
 
@@ -86,7 +88,10 @@ async def _pull(session: AsyncSession, client: BeaconTrack, monday: date) -> dic
     rows, columns = await client.week_answers(monday)
     block = engines_block(rows, columns, monday + timedelta(days=6))
     skipped = await aeo_metrics.take_in(session, {"engines": block}, utc_now_naive(), source=aeo_metrics.BEACONTRACK_SOURCE)
-    return {"aeo_answers_read": len(rows), "aeo_engines": len(block), "aeo_skipped": len(skipped)}
+    await session.flush()
+    sunday = datetime.combine(monday + timedelta(days=6), datetime.min.time())
+    written = await session.scalar(select(func.count()).select_from(MetricValueRecord).where(MetricValueRecord.source == aeo_metrics.BEACONTRACK_SOURCE, MetricValueRecord.as_of == sunday, MetricValueRecord.metric_key.startswith("aeo_", autoescape=True), MetricValueRecord.metric_key != "aeo_prompts_tracked"))  # the prompts count is already in "written"
+    return {"aeo_answers_read": len(rows), "aeo_engines": len(block), "aeo_skipped": len(skipped), "aeo_numbers_written": written or 0}
 
 
 SPEC = ToolSpec(

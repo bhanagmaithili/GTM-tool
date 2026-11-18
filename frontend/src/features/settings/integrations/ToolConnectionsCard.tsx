@@ -103,7 +103,8 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
         {tested ? <TestScopeLine result={tested} /> : null}
         {dry ? (
           <p role="status" className="text-sm">
-            Dry run for {formatDay(dry.period)}: nothing was kept. It would write {formatNumber(dry.written)} numbers ({formatNumber(dry.skipped_manual)} left alone because someone entered them).
+            Dry run for {formatDay(dry.period)}: nothing was kept. It would write {formatNumber(dry.written)} {dry.written === 1 ? "number" : "numbers"} ({formatNumber(dry.skipped_manual)} left alone because someone entered them).
+            {"aeo_engines" in dry.numbers ? ` AI answers: ${formatNumber(dry.numbers.aeo_answers_read)} answers read across ${formatNumber(dry.numbers.aeo_engines)} engines; ${formatNumber(dry.numbers.aeo_numbers_written)} engine numbers would be written, ${formatNumber(dry.numbers.aeo_skipped)} skipped.` : ""}
             {Object.entries(dry.numbers).some(([k]) => k.startsWith("leads_")) ? ` People: ${formatNumber(dry.numbers.leads_new)} new event leads, ${formatNumber(dry.numbers.leads_existing)} already in the CRM, ${formatNumber(dry.numbers.webinars_unmatched)} webinars with no matching event.` : ""}
           </p>
         ) : null}

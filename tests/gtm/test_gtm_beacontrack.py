@@ -123,6 +123,7 @@ async def test_the_dry_run_keeps_nothing_and_the_real_run_writes_the_aeo_numbers
     spec = registry.SPECS["beacontrack"]
     dry = await service.sync_period(db_session, spec, await service._client(db_session, spec), MONDAY, dry_run=True)
     assert dry.numbers["aeo_prompts_tracked"] == 40 and dry.numbers["aeo_engines"] == 2
+    assert dry.numbers["aeo_numbers_written"] == 8  # 2 engines x (mentions, citations, prompts_checked, share_of_voice); the card says so
     assert (await db_session.scalars(select(MetricValueRecord))).all() == []
     await service.sync_period(db_session, spec, await service._client(db_session, spec), MONDAY, dry_run=False)
     await db_session.flush()
