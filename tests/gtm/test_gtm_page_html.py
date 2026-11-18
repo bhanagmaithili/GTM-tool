@@ -66,3 +66,21 @@ def test_faq_pairs_read_headings_bold_questions_and_q_a_lines_and_skip_what_is_n
     assert ph.faq_pairs("**Why?** Because.\n\n**How?**\n\nLike this.\n\nnot a pair") == [("Why?", "Because."), ("How?", "Like this.")]
     assert ph.faq_pairs("Q: Why?\nA: Because.\n\nQ: How?\n\nA: Like this.") == [("Why?", "Because."), ("How?", "Like this.")]
     assert ph.faq_pairs("") == []
+
+
+TITLED = '[Rocketlane vs X guide](https://www.beacon.li/blog/some-post "asset_id: 1234abcd")'
+
+
+def test_a_link_with_a_title_is_a_real_link_with_the_visible_words_only_and_the_title_is_dropped():
+    for title in ('"asset_id: 1234abcd"', "'asset_id: 1234abcd'"):
+        out = ph.render(f"Read [the guide](https://www.beacon.li/blog/some-post {title}) first.")
+        assert out == '<p>Read <a href="https://www.beacon.li/blog/some-post">the guide</a> first.</p>', title
+    assert "asset_id" not in ph.render(TITLED) and "](" not in ph.render(TITLED) and ph.render(TITLED) == '<p><a href="https://www.beacon.li/blog/some-post">Rocketlane vs X guide</a></p>'
+    assert ph.render("See [a](<https://www.beacon.li/a> \"t\") and [b](/pricing 't').") == '<p>See <a href="https://www.beacon.li/a">a</a> and <a href="/pricing">b</a>.</p>'
+
+
+def test_a_titled_link_in_plain_text_fields_keeps_its_words_and_an_untitled_one_is_unchanged():
+    assert ph.plain(f"Use the {TITLED} now") == "Use the Rocketlane vs X guide now"
+    assert ph.plain("Use [a](https://x.io/a) now") == "Use a now"
+    assert ph.render("![alt](https://x.io/i.png \"asset_id: 9\")") == ph.render("![alt](https://x.io/i.png)")
+    assert ph.render("[a](javascript:alert(1) \"t\")").count("<a ") == 0  # an unsafe address is still not a link

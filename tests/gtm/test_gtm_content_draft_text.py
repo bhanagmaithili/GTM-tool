@@ -399,3 +399,49 @@ def test_the_route_name_link_is_rewritten_in_an_faq_answer_and_a_pillar_page_wit
 def test_the_route_name_reader_knows_only_route_names():
     assert draft_text.symbolic("/demo_request") == "demo_request" and draft_text.symbolic("/pricing") is None and draft_text.symbolic(None) is None and draft_text.symbolic("") is None
     assert draft_text.symbolic("https://www.beacon.li/demo_request") is None  # an address is an address
+
+
+TITLED_LINK = '[Rocketlane vs X guide](https://www.beacon.li/blog/some-post "asset_id: 1234abcd")'
+
+
+def _html_of(draft: dict, links: str | None = None) -> str:
+    from gtm.modules.content import page_html
+
+    return page_html.render(_words_of(draft, links))
+
+
+def test_a_markdown_link_with_a_title_reaches_the_website_as_a_real_link_in_every_place_the_words_stand():
+    draft = {
+        "answer_first": f"Start with {TITLED_LINK}.",
+        "sections": [{"h2": "Next", "body_md": f"Also read {TITLED_LINK}."}],
+        "faq": [{"q": "Where?", "a": f"In {TITLED_LINK}."}],
+        "cta_blocks": [{"position": "end", "text": f"Read {TITLED_LINK} today.", "route": ""}],
+    }
+    said = _words_of(draft)
+    assert said.count(TITLED_LINK) == 4  # the stored words are passed on as the agent wrote them
+    out = _html_of(draft)
+    assert out.count('<a href="https://www.beacon.li/blog/some-post">Rocketlane vs X guide</a>') == 4
+    assert "asset_id" not in out and "](" not in out and "[Rocketlane" not in out
+
+
+def test_a_titled_link_to_the_route_name_is_rewritten_like_an_untitled_one_and_a_real_titled_link_is_untouched():
+    for target in ("/demo_request", "demo_request", "#demo_request"):
+        text_ = f'Interested in seeing Beacon? [Request a demo]({target} "asset_id: 77"). Confirm the migration.'
+        assert draft_text.rewrite_symbolic_links(text_, DEMO) == f"Interested in seeing Beacon? [Request a demo]({CONTACT}). Confirm the migration.", target
+        assert draft_text.rewrite_symbolic_links(text_, {}) == "Interested in seeing Beacon? Request a demo. Confirm the migration.", target
+    keep = f"Read {TITLED_LINK} now."
+    assert draft_text.rewrite_symbolic_links(keep, DEMO) == keep
+
+
+def test_a_call_to_action_block_with_no_route_links_only_to_the_optional_default_address_never_a_guess():
+    plain = {**FIRST_REAL, "sections": REAL["sections"], "cta_blocks": [{"position": "End of page", "text": "See how Beacon executes implementation work alongside your existing tools.", "route": ""}]}
+    words = "See how Beacon executes implementation work alongside your existing tools."
+    assert f"[{words}]" not in _words_of(plain) and _words_of(plain).count(words) == 1  # no address given: words only
+    assert f"[{words}]" not in _words_of(plain, LINK_JSON)  # demo_request is for the route NAME; a route-less block is not guessed into it
+    with_default = json.dumps({"demo_request": CONTACT, "default": CONTACT})
+    assert f"[{words}]({CONTACT})" in _words_of(plain, with_default) and _words_of(plain, with_default).count(words) == 1
+    named = {**plain, "cta_blocks": [{"position": "end", "text": words, "route": "contact_us"}]}
+    assert f"[{words}]" not in _words_of(named, with_default)  # a route that is not in the map stays words (default is only for NO route)
+    assert f"[{words}]({CONTACT})" in _words_of(named, json.dumps({"Contact Us": CONTACT}))  # a name the admin mapped links
+    inside = {**plain, "sections": [*REAL["sections"], {"h2": "Close", "body_md": f"{words} It plugs in."}]}
+    assert f"[{words[:-1]}]({CONTACT})." in _words_of(inside, with_default) and _words_of(inside, with_default).count("See how Beacon executes") == 1  # already in the page: linked there once

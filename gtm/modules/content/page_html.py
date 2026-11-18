@@ -16,11 +16,11 @@ _HEADING = re.compile(r"^(#{1,3})\s+(.+?)\s*#*\s*$")
 _BULLET = re.compile(r"^\s*[-*+]\s+(.*)$")
 _NUMBER = re.compile(r"^\s*(\d{1,3})[.)]\s+(.*)$")
 _RULE = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,})\s*$")
-_IMAGE = re.compile(r"^\s*!\[([^\]]*)\]\(([^)\s]+)\)\s*$")
+_IMAGE = re.compile(r"^\s*!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+(?:\"[^\"\n]*\"|'[^'\n]*'))?\s*\)\s*$")
 _TABLE_SEPARATOR = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 _INLINE = re.compile(
     r"`(?P<code>[^`]+)`"
-    r"|\[(?P<label>[^\]]+)\]\((?P<href>[^)\s]+)\)"
+    r"|\[(?P<label>[^\]]+)\]\(\s*<?(?P<href>[^)\s>]+)>?(?:\s+(?:\"[^\"\n]*\"|'[^'\n]*'))?\s*\)"
     r"|\*\*(?P<bold>.+?)\*\*"
     r"|(?<![*\w])\*(?P<em>[^*\s][^*]*?)\*(?![*\w])"
     r"|(?P<url>https?://[^\s<>\"']+)"
@@ -44,7 +44,7 @@ def split_faq(text: str) -> tuple[str, str]:
     return body, faq
 
 
-_MARKS = [(re.compile(r"\[([^\]]+)\]\([^)\s]+\)"), r"\1"), (re.compile(r"\*\*(.+?)\*\*"), r"\1"), (re.compile(r"(?<![*\w])\*([^*\s][^*]*?)\*(?![*\w])"), r"\1"), (re.compile(r"`([^`]+)`"), r"\1")]
+_MARKS = [(re.compile(r"\[([^\]]+)\]\(\s*<?[^)\s>]+>?(?:\s+(?:\"[^\"\n]*\"|'[^'\n]*'))?\s*\)"), r"\1"), (re.compile(r"\*\*(.+?)\*\*"), r"\1"), (re.compile(r"(?<![*\w])\*([^*\s][^*]*?)\*(?![*\w])"), r"\1"), (re.compile(r"`([^`]+)`"), r"\1")]
 _Q_LINE = re.compile(r"^Q[:.]\s*(.+)$", re.IGNORECASE)
 _A_LINE = re.compile(r"^A[:.]\s*(.*)$", re.IGNORECASE)
 _BOLD_Q = re.compile(r"^\*\*(.+?)\*\*\s*(.*)$")

@@ -8,6 +8,7 @@ Markdown text plus the piece's own meta and address fields, so this turns one in
 - Source tags such as [S:fact:<id>] are for the Checker and the source list; they are taken out of every word that goes to the website (strip_source_tags).
 - A call to action (cta_blocks: {position, text, route}) is placed by its position (loosely read) and said once: not again when its sentence is already in the page. Its route is a link only when it is an address or a path, or when an admin has
   given the route name an https address in the Framer slot's non-secret "cta_links" setting, one JSON object (never guessed); the first place the sentence stands then becomes the link.
+- A call-to-action block that names NO route at all links to the optional "default" address of the same cta_links setting (DEFAULT_LINK); without that key it is words only. Never guessed.
 - An ARTICLE's closing "Request a demo" line (the article's own words have no call-to-action block) links to the "demo_request" address from the same cta_links setting: only the last
   paragraph before the FAQ, only the "Request/Book a demo" words, only when the admin has given demo_request an address, and never when those words already sit in a link (link_closing_demo).
 - A link the agent wrote to a route NAME (a Markdown link or HTML anchor to /demo_request, demo_request or #demo_request) is not an address of ours: it becomes a link to the admin's address for that route, or, with no address,
@@ -121,6 +122,8 @@ def _address(route: str) -> str | None:
     return route if re.match(r"^(?:https?://|/(?!/))\S+$", route) else None
 
 
+# Optional key of the admin's cta_links: the address for a call-to-action block that names NO route at all. Never filled in by us; without it such a block is words only.
+DEFAULT_LINK = "default"
 LINKS_EXAMPLE = '{"demo_request": "https://www.beacon.li/contact-us"}'
 _HTTPS = re.compile(r"^https://[^\s/$.?#][^\s]*$", re.IGNORECASE)
 
@@ -248,7 +251,7 @@ def to_text(draft: Draft, links: dict[str, str] | None = None) -> str:
     for position, words, route in draft.cta_blocks:
         name = symbolic(route)
         href = None if name else _address(route)
-        href = href or links.get(name or _key(route))
+        href = href or links.get(name or _key(route)) or (links.get(DEFAULT_LINK) if not route else None)
         if _norm(words) and _norm(words) in _norm(_flat(" ".join(page))):  # already in the page: said once, and linked there when there is an address
             if href:
                 _link_in(page, words, href)
