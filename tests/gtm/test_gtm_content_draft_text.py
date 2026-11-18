@@ -528,7 +528,7 @@ async def test_the_real_comparison_draft_reaches_framer_with_a_linked_cta_a_tabl
     assert (await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/retry", headers=mine)).status_code == 200
     fields = FAKE.upserts[0]["fields"]
     body = fields["Body"]
-    assert f'<a href="{CONTACT}">{CMP_WORDS[:-1]}</a>' in body and body.count("See how Beacon executes") == 1 and "demo_request" not in body
+    assert f'<a href="{CONTACT}">{CMP_WORDS}</a>' in body and body.count("See how Beacon executes") == 1 and "demo_request" not in body
     assert body.count('<a href="https://www.beacon.li/blog/how-to-manage-configuration-dependencies-in-complex-enterprise-software-implementations">how to manage configuration dependencies</a>') == 1
     assert "asset_id" not in body and "](" not in body and "[S:" not in body and "{" not in body and "&quot;" not in body
     assert "<th>PSA software</th>" in body or "PSA software" in body.split("When to choose")[0]
