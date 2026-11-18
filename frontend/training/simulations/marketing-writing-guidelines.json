@@ -1,0 +1,47 @@
+{
+  "id": "marketing-writing-guidelines",
+  "title": "Writing guidelines",
+  "personas": [
+    "admin",
+    "marketing_head",
+    "marketing"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "House style and per-channel Writing guidelines are sent with each draft so the agent writes in your voice. Facts, permissions and claims stay hard limits. Off until an admin switches it on.",
+  "learned": [
+    "Where House style lives (Sequences settings) and where the channel's Writing guidelines live (Channel settings)",
+    "That they only reach the agent once an admin switches it on",
+    "That approved facts, permissions and claims still override any style text"
+  ],
+  "routes": [
+    "/marketing/sequences",
+    "/marketing/backlog"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-seqmotion",
+  "version": "v5.99-seqmotion",
+  "duration_min": 2,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Admins: open Marketing, Sequences, settings. Find the House style box and the switch beside it. The switch is off until you turn it on.",
+      "action": "next",
+      "route": "/marketing/sequences"
+    },
+    {
+      "id": "s2",
+      "text": "Channel owners and marketing heads: open Plan, Backlog, pick one of your channels and open Channel settings. The Writing guidelines box shows who edited it last and when. Other people see it read-only.",
+      "action": "next",
+      "route": "/marketing/backlog"
+    },
+    {
+      "id": "s3",
+      "text": "Once an admin has switched it on, each draft is written with the house style and the channel's guidelines. Approved facts, permissions and claims stay hard limits whatever the style text says.",
+      "action": "next",
+      "route": "/marketing/backlog"
+    }
+  ]
+}
