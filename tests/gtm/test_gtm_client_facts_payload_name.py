@@ -3,6 +3,8 @@ notes or title, and not in the package call. Studio is never called: runs are on
 from __future__ import annotations
 
 import json
+
+import pytest
 import uuid
 from datetime import date, datetime
 
@@ -79,3 +81,23 @@ async def test_the_draft_call_and_the_package_call_never_name_an_anonymised_cust
         sent = await agent.build(db_session, studio, datetime(2026, 11, 19))
         assert "keka" not in json.dumps(sent).lower(), studio.request["stage"]
     assert sent["piece"]["body"] == "a customer cut setup to 4 weeks."
+
+
+@pytest.mark.parametrize("kind,has_spec", [("video", True), ("article", False)])
+async def test_only_a_videos_package_call_carries_the_youtube_payload_spec_and_it_is_private(api, db_session, kind, has_spec):
+    sid, _, owner, _, admin = await _setup(api, db_session)
+    await _slots(db_session)
+    await _on(api, admin)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    run = await _the_run(api, owner, sid)
+    await api.patch(f"{BASE}/runs/{run['id']}", headers=owner, json={"theme": "A walk"})
+    assert (await api.post(f"{BASE}/runs/{run['id']}/draft", headers=owner)).json()["agent_state"] == "queued"
+    piece_id = (await db_session.scalars(select(Piece.id).order_by(Piece.created_at.desc()))).first()
+    await db_session.execute(text("UPDATE content_pieces SET kind = :k, title = 'A walk', body = 'Script.' WHERE id = :p"), {"k": kind, "p": piece_id})
+    await db_session.commit()
+    slot = await db_session.get(StudioJobSlotRecord, agent.SLOTS["pipeline"])
+    package = agent._queue(db_session, await db_session.get(ContentRunRecord, uuid.UUID(run["id"])), agent="pipeline", stage="package", now=datetime(2026, 11, 19), extra={"piece_id": str(piece_id)}, slot=slot)  # type: ignore[arg-type]
+    sent = await agent.build(db_session, package, datetime(2026, 11, 19))
+    assert ("payload_spec" in sent) is has_spec
+    if has_spec:
+        assert sent["payload_spec"]["youtube"]["privacy"] == "private" and set(sent["payload_spec"]["youtube"]) == {"title", "description", "chapters", "tags", "privacy"}
