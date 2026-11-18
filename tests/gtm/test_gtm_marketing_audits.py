@@ -518,3 +518,16 @@ async def test_the_page_fetcher_reads_only_allowed_https_pages_and_never_raises(
     assert "500" in (await page_text.fetch("https://beacon.li/bad", client=client))["error"]
     assert (await page_text.fetch("http://beacon.li/ok", client=client))["text"] == "" and (await page_text.fetch("https://evil.example/ok", client=client))["error"]
     await client.aclose()
+
+
+async def test_an_event_hook_passes_only_the_events_four_facts_into_the_audit_query(api, db_session, studio):
+    from gtm.modules.marketing_plan import audit_hooks
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    assert audit_hooks.event_context({"id": "e1", "name": "SaaStr", "date_start": "2026-12-01", "date_end": None, "cost": 9000, "attendees": ["x"]}) == {"id": "e1", "name": "SaaStr", "date_start": "2026-12-01"}
+    assert audit_hooks.event_context(None) is None and audit_hooks.event_context({"cost": 1}) is None
+    assert await audit_hooks.before_event(db_session, {"id": "e1", "name": "SaaStr", "cost": 9000}) == ["capture"]
+    assert studio.calls[-1]["query"]["event"] == {"id": "e1", "name": "SaaStr"}

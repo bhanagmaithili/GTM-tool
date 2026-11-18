@@ -95,7 +95,7 @@ async def _running(session: AsyncSession, audit: AuditRecord) -> bool:
     return bool(await session.scalar(select(func.count()).select_from(AuditRunRecord).where(AuditRunRecord.audit_id == audit.id, AuditRunRecord.status == "running")))
 
 
-async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None) -> AuditRunRecord:
+async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None, event: dict | None = None) -> AuditRunRecord:
     """Start one run. Raises with the reason when it cannot. The run row is saved before Studio is called, so the answer always finds it."""
     await expire(session)
     reason = blocked(audit, await enabled(session))
@@ -157,6 +157,8 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
     query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": watch_rows or [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "answers": answers, **claims_input, "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
+    if event:  # the event an Events hook started this run for: {id, name, date_start, date_end}
+        query["event"] = event
     if audit.key == "answer_check":
         query["callback"] = "For each item in answers, open answer_url and check it is live and answers thread_url. Answer with {findings:[{card_id, answer_url, verified: true|false, reason}], summary}. Never say verified: true without opening the link."
     if audit.key == "listing_check":  # the weekly directory check is told which listings to open
