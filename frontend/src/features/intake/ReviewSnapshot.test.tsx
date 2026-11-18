@@ -48,5 +48,6 @@ describe("Review snapshot", () => {
     api.review.mockReturnValue({ isPending: false, isError: false, data: { ...data, state: { ...data.state, account_marketing: false } } });
     render(<MemoryRouter><ReviewSnapshot lead={{ id: "l1" } as InboundLead} /></MemoryRouter>);
     expect(screen.queryByRole("button", { name: /Assign/ })).toBeNull();
+    expect(screen.getByText(/ask an admin/)).toBeTruthy();
   });
 });

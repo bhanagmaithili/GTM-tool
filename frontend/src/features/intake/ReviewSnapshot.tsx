@@ -77,6 +77,7 @@ export function ReviewSnapshot({ lead }: { lead: InboundLead }) {
         <dd className="flex flex-wrap items-center gap-x-2">
           <span>AE: {state.owner ?? "not assigned"}</span>
           <span>SDR: {state.sdr ?? "not assigned"}</span>
+          {!may && state.account_id && missing.length ? <span className="text-fg-muted">Not assigned: ask an admin to assign people on this account.</span> : null}
           {may && state.account_id ? missing.map((role) => <AssignPeople key={role} accountId={state.account_id as string} role={role} marketing={Boolean(state.account_marketing)} name={state.account_name ?? "the account"} />) : null}
         </dd>
         {state.campaign ? (
