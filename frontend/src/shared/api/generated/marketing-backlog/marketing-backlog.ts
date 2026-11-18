@@ -36,7 +36,9 @@ import type {
   ListBacklogItemsParams,
   Reject,
   SuggestStarted,
-  SuggestStatus
+  SuggestStatus,
+  TodoSettings,
+  TodoSettingsChange
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -1345,3 +1347,177 @@ export function useGetSuggestStatus<TData = Awaited<ReturnType<typeof getSuggest
 
 
 
+/**
+ * Admins only: the two switches and the dry count of channels the auto-ask would ask.
+ * @summary Get Todo Settings
+ */
+export const getGetTodoSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing-backlog/todo-settings`
+}
+
+export const getTodoSettings = async ( options?: RequestInit): Promise<TodoSettings> => {
+  
+  return apiFetch<TodoSettings>(getGetTodoSettingsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetTodoSettingsQueryKey = () => {
+    return [
+    `/api/v2/marketing-backlog/todo-settings`
+    ] as const;
+    }
+
+    
+export const getGetTodoSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getTodoSettings>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodoSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTodoSettingsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTodoSettings>>> = ({ signal }) => getTodoSettings({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTodoSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTodoSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getTodoSettings>>>
+export type GetTodoSettingsQueryError = unknown
+
+
+export function useGetTodoSettings<TData = Awaited<ReturnType<typeof getTodoSettings>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodoSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTodoSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getTodoSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTodoSettings<TData = Awaited<ReturnType<typeof getTodoSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodoSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTodoSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getTodoSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTodoSettings<TData = Awaited<ReturnType<typeof getTodoSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodoSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Todo Settings
+ */
+
+export function useGetTodoSettings<TData = Awaited<ReturnType<typeof getTodoSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodoSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTodoSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins only. The to-do switch is one toggle; the auto-ask switch spends and stays off until Rakesh's word.
+ * @summary Put Todo Settings
+ */
+export const getPutTodoSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing-backlog/todo-settings`
+}
+
+export const putTodoSettings = async (todoSettingsChange: TodoSettingsChange, options?: RequestInit): Promise<TodoSettings> => {
+  
+  return apiFetch<TodoSettings>(getPutTodoSettingsUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      todoSettingsChange,)
+  }
+);}
+
+
+
+
+export const getPutTodoSettingsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putTodoSettings>>, TError,{data: TodoSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putTodoSettings>>, TError,{data: TodoSettingsChange}, TContext> => {
+
+const mutationKey = ['putTodoSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putTodoSettings>>, {data: TodoSettingsChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  putTodoSettings(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutTodoSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof putTodoSettings>>>
+    export type PutTodoSettingsMutationBody = TodoSettingsChange
+    export type PutTodoSettingsMutationError = HTTPValidationError
+
+    /**
+ * @summary Put Todo Settings
+ */
+export const usePutTodoSettings = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putTodoSettings>>, TError,{data: TodoSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putTodoSettings>>,
+        TError,
+        {data: TodoSettingsChange},
+        TContext
+      > => {
+
+      const mutationOptions = getPutTodoSettingsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

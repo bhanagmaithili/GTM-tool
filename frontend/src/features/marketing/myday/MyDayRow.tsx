@@ -5,6 +5,7 @@ import type { MyDayItem } from "./types";
 
 /** Where a row opens: the task sheet, the piece in Review & send, the event page or the audit finding. */
 export function openTarget(item: MyDayItem): string {
+  if (item.link?.startsWith("/")) return item.link; // a grouped to-do (a channel's backlog tab) or a draft opens where the work is done; only an in-app path is followed
   if (item.open_as === "piece") return `/marketing/review-send?piece=${item.open_id}`;
   if (item.open_as === "event") return `/events/${item.open_id}`;
   if (item.open_as === "finding") return item.task_id ? `/marketing/my-day?tab=my_day&task=${item.task_id}` : "/marketing/control/overview";
@@ -14,6 +15,7 @@ export function openTarget(item: MyDayItem): string {
 const COLORS: Record<string, "gray" | "amber" | "blue" | "green" | "purple"> = {
   london_event: "purple",
   review: "blue",
+  planning: "amber",
   lead: "green",
   audit_finding: "amber",
   measure: "gray",

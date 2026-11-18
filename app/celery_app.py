@@ -41,6 +41,7 @@ celery_app = Celery(
         "app.tasks.tool_publish",
         "app.tasks.content_publish_status",
         "app.tasks.marketing_backlog",
+        "app.tasks.backlog_todo",
         "app.tasks.review_asks",
         "app.tasks.expansion_sync",
         "app.tasks.permission_tasks",
@@ -354,6 +355,11 @@ celery_app.conf.update(
         "ask-backlog-ideas": {
             "task": "app.tasks.marketing_backlog.ask_for_ideas",
             "schedule": crontab(hour=4, minute=20, day_of_week=1),
+        },
+        # Marketing backlog to-do (My day): daily 03:50 UTC (09:20 IST), one grouped item per channel and kind, and the guarded auto-ask. Each part does nothing while its own switch is OFF (both default OFF).
+        "sweep-backlog-todo": {
+            "task": "app.tasks.backlog_todo.sweep_backlog_todo",
+            "schedule": crontab(hour=3, minute=50),
         },
         # Marketing review asks: on the 1st at 06:00 UTC, drafts one Review ask per eligible customer for its account owner (off until an admin turns the monthly check on). It never sends.
         "draft-review-asks": {

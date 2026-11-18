@@ -1,0 +1,47 @@
+{
+  "id": "marketing-ideas-in-my-day",
+  "title": "Ideas in My day",
+  "personas": [
+    "marketing",
+    "marketing_head",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "My day lists one item per channel for the Backlog: ideas to review, a theme to give, ideas to approve. Each opens that channel's Backlog on the right tab, and closes itself when the work is done. Nothing is sent or posted.",
+  "learned": [
+    "That one My day item stands for a whole channel's ideas, and its count updates by itself",
+    "That the item opens the channel's Backlog; you accept, edit or reject there, not in My day",
+    "That an item closes itself when To review is empty or an idea is accepted"
+  ],
+  "routes": [
+    "/marketing/my-day",
+    "/marketing/backlog"
+  ],
+  "spec_sections": [
+    "18 Nov"
+  ],
+  "release": "v5.99-mydaytodo",
+  "version": "v5.99-mydaytodo",
+  "duration_min": 2,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open My day. A Planning item such as Review 3 new ideas names the channel. The number is how many ideas wait for you in that channel.",
+      "action": "next",
+      "route": "/marketing/my-day"
+    },
+    {
+      "id": "s2",
+      "text": "Open the item. It takes you to that channel's Backlog on the To review tab, where you accept, edit or reject. My day itself never changes an idea.",
+      "action": "next",
+      "route": "/marketing/backlog"
+    },
+    {
+      "id": "s3",
+      "text": "When To review is empty the item is gone from My day. A channel needs a theme appears when nothing is up next and its next run is close; accepting an idea clears it. Review draft items open the piece in Review & send.",
+      "action": "next",
+      "route": "/marketing/my-day"
+    }
+  ]
+}

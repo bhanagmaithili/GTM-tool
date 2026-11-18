@@ -8,11 +8,11 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Group = Literal["overdue", "today", "this_week", "later", "no_date"]
-Tag = Literal["london_event", "review", "lead", "audit_finding", "measure", "task"]
+Tag = Literal["london_event", "review", "planning", "lead", "audit_finding", "measure", "task"]
 Tab = Literal["my_day", "upcoming", "done", "team"]
 OpenAs = Literal["task", "piece", "event", "finding"]
 
-TAG_LABELS: dict[str, str] = {"london_event": "London event", "review": "Review", "lead": "Lead", "audit_finding": "Audit finding", "measure": "Measure", "task": "Task"}
+TAG_LABELS: dict[str, str] = {"london_event": "London event", "review": "Review", "planning": "Planning", "lead": "Lead", "audit_finding": "Audit finding", "measure": "Measure", "task": "Task"}
 
 
 class MyDayItem(BaseModel):
@@ -31,6 +31,7 @@ class MyDayItem(BaseModel):
     open_as: OpenAs
     open_id: str
     task_id: uuid.UUID | None = None
+    link: str | None = Field(None, description="Where the item is worked on, when it is not the default place for its kind (a backlog channel and tab): the row opens this link.")
 
 
 class MyDayCounts(BaseModel):

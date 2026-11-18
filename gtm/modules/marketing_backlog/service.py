@@ -76,6 +76,13 @@ async def duplicate_reason(session: AsyncSession, channel: ChannelRecord, *, key
     return None
 
 
+async def refresh_todo(session: AsyncSession, channel_id: uuid.UUID, now: datetime) -> None:
+    """Keep the channel's My day items (the grouped to-do; off by default) in step with a change. Imported here: todo imports approval, which imports this module."""
+    from gtm.modules.marketing_backlog import todo
+
+    await todo.safe_refresh(session, channel_id, now)
+
+
 async def add_person(session: AsyncSession, actor: Actor, channel: ChannelRecord, kind: str, fields: dict[str, Any], now: datetime) -> Item:
     """A person adds an idea: the owner's own decision, so it starts Accepted."""
     await require_manage(session, actor, channel)
@@ -89,6 +96,7 @@ async def add_person(session: AsyncSession, actor: Actor, channel: ChannelRecord
     session.add(item)
     await session.flush()
     log(session, item, actor.user_id, "created", "Added by a person; accepted as the owner's own decision.", now)
+    await refresh_todo(session, channel.id, now)
     return item
 
 
@@ -141,6 +149,7 @@ async def accept(session: AsyncSession, actor: Actor, item: Item, now: datetime)
         raise Conflict("This idea is waiting for the approval step.")
     item.status, item.accepted_by_id, item.accepted_at, item.updated_at = "accepted", actor.user_id, now, now
     log(session, item, actor.user_id, "accepted", None, now)
+    await refresh_todo(session, item.channel_id, now)
     return item
 
 
@@ -155,6 +164,7 @@ async def reject(session: AsyncSession, actor: Actor, item: Item, reason: str, n
         from gtm.modules.marketing_backlog import approval  # the approver's open task for it is closed with it (imported here: approval imports this module)
 
         await approval._close_task(session, item, now)
+    await refresh_todo(session, item.channel_id, now)
     return item
 
 
@@ -168,6 +178,7 @@ async def reopen(session: AsyncSession, actor: Actor, item: Item, now: datetime)
         raise Conflict(f"That idea is {why}.")
     item.status, item.reject_reason, item.updated_at = "suggested", None, now
     log(session, item, actor.user_id, "reopened", None, now)
+    await refresh_todo(session, item.channel_id, now)
     return item
 
 

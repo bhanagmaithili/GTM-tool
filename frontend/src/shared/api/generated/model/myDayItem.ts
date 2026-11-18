@@ -7,6 +7,7 @@
 import type { MyDayItemDueOn } from './myDayItemDueOn';
 import type { MyDayItemEventName } from './myDayItemEventName';
 import type { MyDayItemGroup } from './myDayItemGroup';
+import type { MyDayItemLink } from './myDayItemLink';
 import type { MyDayItemOpenAs } from './myDayItemOpenAs';
 import type { MyDayItemOwnerId } from './myDayItemOwnerId';
 import type { MyDayItemOwnerName } from './myDayItemOwnerName';
@@ -19,6 +20,8 @@ export interface MyDayItem {
   group: MyDayItemGroup;
   /** "task:<uuid>", "piece:<uuid>" or "event_item:<uuid>". */
   key: string;
+  /** Where the item is worked on, when it is not the default place for its kind (a backlog channel and tab): the row opens this link. */
+  link?: MyDayItemLink;
   open_as: MyDayItemOpenAs;
   open_id: string;
   owner_id: MyDayItemOwnerId;

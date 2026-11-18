@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-PREFIXES = (("event_item:", "event_item"), ("event_logistics:", "event_logistics"), ("content_run:", "content_step"), ("content_measure:", "measure"))
+PREFIXES = (("event_item:", "event_item"), ("event_logistics:", "event_logistics"), ("content_run:", "content_step"), ("content_measure:", "measure"), ("backlog_todo:", "backlog_todo"))
 STEP_KINDS_ON_THE_PIECE = ("review", "approve", "publish")  # the piece is the row for these steps, not the task
 EVENT_KINDS = ("event_item", "event_logistics", "event_task")
 
@@ -32,4 +32,4 @@ def source_of(row: Any) -> tuple[str, str]:
 def tag_of(kind: str) -> str:
     if kind in EVENT_KINDS:
         return "london_event"
-    return {"audit_finding": "audit_finding", "measure": "measure", "lead": "lead", "review_piece": "review", "staged_page": "review"}.get(kind, "task")
+    return {"audit_finding": "audit_finding", "measure": "measure", "lead": "lead", "review_piece": "review", "staged_page": "review", "backlog_todo": "planning"}.get(kind, "task")

@@ -12,6 +12,7 @@ export type MyDayItemTag = typeof MyDayItemTag[keyof typeof MyDayItemTag];
 export const MyDayItemTag = {
   london_event: 'london_event',
   review: 'review',
+  planning: 'planning',
   lead: 'lead',
   audit_finding: 'audit_finding',
   measure: 'measure',

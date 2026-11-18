@@ -4,7 +4,7 @@
  */
 export type MyDayTab = "my_day" | "upcoming" | "done" | "team";
 export type MyDayGroup = "overdue" | "today" | "this_week" | "later" | "no_date";
-export type MyDayTag = "london_event" | "review" | "lead" | "audit_finding" | "measure" | "task";
+export type MyDayTag = "london_event" | "review" | "planning" | "lead" | "audit_finding" | "measure" | "task";
 export type MyDayOpenAs = "task" | "piece" | "event" | "finding";
 
 export interface MyDayItem {
@@ -23,6 +23,8 @@ export interface MyDayItem {
   open_as: MyDayOpenAs;
   open_id: string;
   task_id: string | null;
+  /** Where the item is worked on (a backlog channel and tab, or a piece in Review & send): the row opens this first. */
+  link?: string | null;
 }
 
 export interface MyDayCounts {

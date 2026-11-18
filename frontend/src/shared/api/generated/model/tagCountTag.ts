@@ -12,6 +12,7 @@ export type TagCountTag = typeof TagCountTag[keyof typeof TagCountTag];
 export const TagCountTag = {
   london_event: 'london_event',
   review: 'review',
+  planning: 'planning',
   lead: 'lead',
   audit_finding: 'audit_finding',
   measure: 'measure',
