@@ -20,12 +20,11 @@ describe("LinkedinProfilesCard", () => {
     api.change.mockReset().mockResolvedValue({});
   });
 
-  it("an admin adds a person and saves the whole list", async () => {
+  it("an admin has one box per teammate, and saves only the ones filled in", async () => {
     api.me.mockReturnValue({ is_admin: true });
     show();
-    fireEvent.click(screen.getByRole("button", { name: "Add a person" }));
-    fireEvent.change(screen.getByLabelText("Person 2"), { target: { value: "u2" } });
-    fireEvent.change(screen.getByLabelText("Profile address 2"), { target: { value: "https://www.linkedin.com/in/cofounder" } });
+    expect(screen.getByLabelText("Rakesh's profile")).toHaveValue("https://www.linkedin.com/in/rakesh");
+    fireEvent.change(screen.getByLabelText("Co-founder's profile"), { target: { value: "https://www.linkedin.com/in/cofounder" } });
     fireEvent.click(screen.getByRole("button", { name: "Save addresses" }));
     await waitFor(() => expect(api.change).toHaveBeenCalledWith({ data: { company: "https://www.linkedin.com/company/beacon-li", people: [{ user_id: "u1", url: "https://www.linkedin.com/in/rakesh" }, { user_id: "u2", url: "https://www.linkedin.com/in/cofounder" }] } }));
   });

@@ -36,10 +36,15 @@ describe("HandPost", () => {
     await waitFor(() => expect(window.open).toHaveBeenCalledWith("https://www.linkedin.com/company/beacon-li", "_blank", "noopener,noreferrer"));
   });
 
+  it("is honest when the person has no address but the company has one", () => {
+    render(<HandPost piece={changed({ byline: { id: "u2", name: "John" } })} />);
+    expect(screen.getByText(/No LinkedIn address is saved for John, so it opens the company page/)).toBeInTheDocument();
+  });
+
   it("says when no address is saved and still opens LinkedIn", async () => {
     api.profiles.mockReturnValue({ company: null, people: [] });
     render(<HandPost piece={piece} />);
-    expect(screen.getByText(/No LinkedIn address is saved/)).toBeInTheDocument();
+    expect(screen.getByText(/No LinkedIn address is saved for Rakesh or the company/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Copy post and open LinkedIn" }));
     await waitFor(() => expect(window.open).toHaveBeenCalledWith("https://www.linkedin.com/", "_blank", "noopener,noreferrer"));
   });

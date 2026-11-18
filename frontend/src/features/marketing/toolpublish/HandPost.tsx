@@ -18,7 +18,12 @@ export function HandPost({ piece }: { piece: ContentPieceDetail }) {
 function Ready({ piece }: { piece: ContentPieceDetail }) {
   const profiles = useGetContentLinkedinProfiles();
   const own = profiles.data?.people.find((p) => p.user_id === piece.byline?.id)?.url;
-  const address = own ?? profiles.data?.company ?? null;
+  const company = profiles.data?.company ?? null;
+  const address = own ?? company;
+  const who = piece.byline?.name ?? null;
+  // Honest about where it goes: a person's own profile only when one is saved for them.
+  const opens = own ? `${who ?? "their"}${who ? "'s" : ""} profile` : company ? "the company page" : "LinkedIn";
+  const note = own ? "" : who ? (company ? `No LinkedIn address is saved for ${who}, so it opens the company page. An admin can add theirs in Publish slots.` : `No LinkedIn address is saved for ${who} or the company. An admin can add them in Publish slots.`) : company ? "" : "No LinkedIn address is saved yet: an admin can add them in Publish slots.";
   const go = async () => {
     const copied = await copyText(piece.body);
     window.open(address ?? LINKEDIN, "_blank", "noopener,noreferrer");
@@ -28,8 +33,8 @@ function Ready({ piece }: { piece: ContentPieceDetail }) {
   return (
     <section aria-label="Post on LinkedIn" className="flex flex-col gap-2 rounded-lg border border-line p-3">
       <p className="text-sm text-fg-muted">
-        Ready to post{piece.byline ? ` as ${piece.byline.name}` : ""}. The button copies the text and opens {own ? "their profile" : address ? "the company page" : "LinkedIn"}. Upload the images there yourself, then press Mark as posted below.
-        {address ? "" : " No LinkedIn address is saved for this yet: an admin can add it in Publish slots."}
+        Ready to post{who ? ` as ${who}` : ""}. The button copies the text and opens {opens}. Upload the images there yourself, then press Mark as posted below.
+        {note ? ` ${note}` : ""}
       </p>
       <div>
         <Button variant="primary" onClick={() => void go()}>
