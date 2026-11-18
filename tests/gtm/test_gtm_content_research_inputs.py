@@ -154,3 +154,24 @@ async def test_research_notes_are_tidied_capped_and_kept_off_other_kinds(api, db
     post = await api.post(PIECES, headers=headers, json={"kind": "post", "title": "A post"})
     changed = await api.patch(f"{PIECES}/{post.json()['id']}", headers=headers, json={"research_notes": "ignored"})
     assert changed.status_code == 200 and changed.json()["research_notes"] is None  # a post has no research notes
+
+
+@pytest.mark.parametrize("kind", ["listing", "page", "article", "comparison_page"])
+async def test_a_periods_notes_and_references_go_first_in_research_for_every_kind_with_their_addresses(db_session, kind):
+    run = SimpleNamespace(id=None, notes="G2 rating 4.6 out of 5, 31 reviews.\n\nNo Capterra rating yet.", references="https://www.g2.com/products/beacon/reviews\n\nhttps://example.com/other")
+    got = await research_inputs.for_run(db_session, run, None, kind, [{"title": "Lib", "summary": "Library words", "url": "https://lib.example.com"}])
+    first = got["research"][:4]
+    assert [i["source"] for i in first] == ["idea notes", "idea notes", "period references", "period references"]
+    assert "4.6 out of 5" in first[0]["summary"] and [i["url"] for i in first[2:]] == ["https://www.g2.com/products/beacon/reviews", "https://example.com/other"]
+    assert any(i["title"] == "Lib" for i in got["research"][4:])
+
+
+async def test_a_run_with_no_notes_or_references_adds_nothing(db_session):
+    got = await research_inputs.for_run(db_session, SimpleNamespace(id=None, notes=None, references=None), None, "listing", None)
+    assert got == {"research": [], "competitor_research": []}
+
+
+def test_the_brief_reads_the_references_in_words_after_the_notes():
+    assert agent._notes_and_references(SimpleNamespace(notes="Verified: 4.6", references="https://g2.example/x")) == "Verified: 4.6\n\nReferences: https://g2.example/x"
+    assert agent._notes_and_references(SimpleNamespace(notes="Only notes", references=None)) == "Only notes"
+    assert agent._notes_and_references(SimpleNamespace(notes=None, references=" ")) is None

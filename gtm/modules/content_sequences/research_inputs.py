@@ -68,8 +68,8 @@ def library_items(library: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
 
 
 def _run_notes(run: Any) -> list[dict[str, Any]]:
-    said = (getattr(run, "notes", None) or "").strip()
-    return [_item("Notes for this theme", said, source="idea notes")] if said else []
+    """The period's Notes (one item per blank-line block, each with its first web address) and its References (the same), for every kind."""
+    return [*notes_items(getattr(run, "notes", None), source="idea notes"), *notes_items(getattr(run, "references", None), source="period references")]
 
 
 async def for_run(session: AsyncSession, run: Any, piece: Piece | None, kind: str, library: list[dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -80,10 +80,10 @@ async def for_run(session: AsyncSession, run: Any, piece: Piece | None, kind: st
     sources = library_items(library)
     said = _run_notes(run)
     if kind == "comparison_page":
-        return {"research": [*evidence, *said, *brief, *sources, *pasted][:MAX_TOTAL], "competitor_research": pasted}
+        return {"research": [*said, *evidence, *brief, *sources, *pasted][:MAX_TOTAL], "competitor_research": pasted}
     if kind == "article":
-        return {"research": [*evidence, *said, *brief, *pasted, *sources][:MAX_TOTAL], "competitor_research": []}
-    return {"research": [*evidence, *said, *brief, *sources][:MAX_TOTAL], "competitor_research": []}  # a page: no Research notes box, so what its sources, idea and the run's notes say
+        return {"research": [*said, *evidence, *brief, *pasted, *sources][:MAX_TOTAL], "competitor_research": []}
+    return {"research": [*said, *evidence, *brief, *sources][:MAX_TOTAL], "competitor_research": []}  # a page: no Research notes box, so what its sources, idea and the run's notes say
 
 
 async def gap_message(session: AsyncSession, run: Any, piece: Piece | None, kind: str) -> str | None:

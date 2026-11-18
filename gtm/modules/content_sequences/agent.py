@@ -36,6 +36,12 @@ MAX_DRAFTS = 5
 LABEL = {"pipeline": "the Marketing content pipeline", "sequence_run": "the content sequence agent"}
 
 
+def _notes_and_references(run: Any) -> str | None:
+    """The period's Notes, then its References in words, so the Brief reads both (it reads only request.notes)."""
+    refs = (run.references or "").strip()
+    return "\n\n".join(part for part in ((run.notes or "").strip(), f"References: {refs}" if refs else "") if part) or None
+
+
 async def switch_on(session: AsyncSession) -> bool:
     return bool(((await load_settings(session)).event_sweeps or {}).get(SWITCH_KEY))
 
@@ -174,7 +180,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     asked = {"motion_text": seq.motion, "sales_motion": derived["motion"], "persona": derived["persona"], "tier_given": derived["tier"], "tier_missing": None}
     if request.get("agent") == "pipeline":
         payload.update(await pipeline.payload(session, piece, asset_type=seq.piece_kind, channel=plain_names.plain(seq.channel), program=plain_names.plain(seq.program), theme=run.theme, request_id=str(studio.id), due_hint=due.isoformat(),
-                                              requested_by=(owner.name if owner else "") or "", notes=run.notes, **asked))
+                                              requested_by=(owner.name if owner else "") or "", notes=_notes_and_references(run), **asked))
         if request.get("stage") == "draft" and (gap := await research_inputs.gap_message(session, run, piece, seq.piece_kind)):  # the safety net behind start_draft
             raise StudioError(f"Not sent to Studio: {gap.removeprefix('Not started: ')}")
         payload.update(await research_inputs.for_run(session, run, piece, seq.piece_kind, payload.get("source_library")))  # research / competitor_research: the drafters refuse to write without them
