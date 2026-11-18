@@ -43,8 +43,9 @@ async def open_for(session: AsyncSession, rep_id: uuid.UUID, today: date) -> lis
 
 async def on_account(session: AsyncSession, company_id: uuid.UUID, today: date) -> list[AccountHoldView]:
     """The holds in force on one account, whoever placed them, for its own page (19 Nov 2026). Once Annie approved a hold it left the rep's review list, the only
-    place it showed, so nobody could see why the account took no one into a campaign. Anyone who can open the account reads this; resuming keeps its own rule."""
-    rows = (await session.execute(select(_h, AccountRecord.name, UserRecord.name).join(AccountRecord, AccountRecord.id == _h.company_id).outerjoin(UserRecord, UserRecord.id == _h.rep_user_id).where(_h.company_id == company_id, *in_force(today)).order_by(_h.created_at.desc()))).all()
+    place it showed, so nobody could see why the account took no one into a campaign. Anyone who can open the account reads this; resuming keeps its own rule. Like the rep's own list (open_for) it shows where the account is worked:
+    nothing in Sales for a partner-only account, nothing in Partnerships for one Partnerships doesn't work."""
+    rows = (await session.execute(select(_h, AccountRecord.name, UserRecord.name).join(AccountRecord, AccountRecord.id == _h.company_id).outerjoin(UserRecord, UserRecord.id == _h.rep_user_id).where(_h.company_id == company_id, in_this_workspace(_h.company_id), *in_force(today)).order_by(_h.created_at.desc()))).all()
     return [
         AccountHoldView(id=hold.id, company_id=hold.company_id, company_name=name, reason=hold.reason, reason_label=PAUSE_REASONS.get(hold.reason, hold.reason), comment=hold.comment, resume_on=hold.resume_on, created_at=hold.created_at, review_status=hold.review_status, placed_by=rep)
         for hold, name, rep in rows

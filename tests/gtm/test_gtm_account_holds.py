@@ -216,3 +216,28 @@ async def test_an_account_with_no_hold_or_a_lifted_one_reads_as_nothing(db_sessi
     assert await holds.on_account(db_session, other, date.today()) == []
     # Its resume date came: it is no longer in force, as the campaign check reads it.
     assert await holds.on_account(db_session, company, date.today() + timedelta(days=1)) == []
+
+
+async def test_the_account_pages_hold_shows_only_in_a_workspace_that_works_the_account(db_session):
+    """The same rule as the rep's own list (open_for): Partnerships reads nothing for a Sales account it doesn't work, and Sales nothing for a partner-only one."""
+    from sqlalchemy import text
+
+    from gtm.platform import workspace
+    from tests.gtm.factories import make_account
+
+    ae, _, sequence, company, one = await _setup(db_session)
+    await pause_review.pause(db_session, ae, _body(company), now())
+    partner_only = await make_account(db_session, name="Partner Co", domain="partnerco.example")
+    await db_session.execute(text("INSERT INTO company_workspace (id, company_id, workspace, ae_id, created_at, updated_at) VALUES (gen_random_uuid(), :c, 'partner', :ae, now(), now())"), {"c": partner_only, "ae": ae.user_id})
+    db_session.add(AccountHoldRecord(company_id=partner_only, rep_user_id=ae.user_id, reason="account_on_hold", comment=WHY, created_at=now(), review_status="approved"))
+    await db_session.flush()
+
+    async def names(where):
+        workspace.scope(db_session, where)
+        try:
+            return [[hold.company_name for hold in await holds.on_account(db_session, account, date.today())] for account in (company, partner_only)]
+        finally:
+            workspace.scope(db_session, workspace.SALES)
+
+    assert await names(workspace.SALES) == [["Hold Co"], []]
+    assert await names(workspace.PARTNER) == [[], ["Partner Co"]]
