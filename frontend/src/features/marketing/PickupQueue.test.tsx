@@ -11,10 +11,10 @@ vi.mock("./useRefreshMarketing", () => ({ useRefreshMarketing: () => vi.fn() }))
 
 const loose = { id: "a1", name: "Loose Co", channel: "", channel_label: "Event: CS Summit", added_at: "2026-11-15T05:00:00Z", sdr: null, owner: null, assigned_at: null, first_touch_at: null, pickup: "unassigned", nudged: false, shared: false, won: false, deal: null };
 const counts = { unassigned: 3, waiting: 1, overdue: 0 };
-const show = (path: string) =>
+const show = (path: string, team?: { id: string; name: string }[]) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={[path]}><PickupQueue days={30} pickup={counts} windowHours={24} /></MemoryRouter>
+      <MemoryRouter initialEntries={[path]}><PickupQueue days={30} pickup={counts} windowHours={24} team={team as never} /></MemoryRouter>
     </QueryClientProvider>,
   );
 
@@ -31,5 +31,13 @@ describe("Hand-off list", () => {
   it("opens on the first-touch queue otherwise", () => {
     show("/marketing-dashboard");
     expect(api.list).toHaveBeenCalledWith({ days: 30, missing: "touched" });
+  });
+
+  it("offers Assign SDR on an unassigned lead when it is given the team (admins and lead approvers), and not otherwise", () => {
+    const view = show("/marketing-dashboard?view=unassigned", [{ id: "u1", name: "Sam SDR" }]);
+    expect(screen.getByRole("button", { name: /Assign SDR/ })).toBeInTheDocument();
+    view.unmount();
+    show("/marketing-dashboard?view=unassigned");
+    expect(screen.queryByRole("button", { name: /Assign SDR/ })).toBeNull();
   });
 });

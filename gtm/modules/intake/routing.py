@@ -151,6 +151,19 @@ async def is_approver(session: AsyncSession, actor: Actor) -> bool:
     return actor.user_id in settings.approver_ids
 
 
+async def is_approver_user(session: AsyncSession, user_id: uuid.UUID, role: str | None, is_admin: bool = False) -> bool:
+    """is_approver for a caller known only by id and role (the classic endpoints): admins, the approvers named in lead routing, and anyone who holds
+    "Approve inbound leads" by role or personal grant."""
+    if is_admin or (role or "").lower() in ADMIN_ROLES:
+        return True
+    _, settings = await load(session)
+    if user_id in settings.approver_ids:
+        return True
+    cap = "approve_leads"
+    grant = await session.scalar(select(UserPermissionRecord.allowed).where(UserPermissionRecord.user_id == user_id, UserPermissionRecord.capability == cap))
+    return cap in resolve_person((role or "").lower(), await role_permissions(session), {cap: grant} if grant is not None else {})
+
+
 async def approvers_to_tell(session: AsyncSession) -> list[uuid.UUID]:
     """Who hears that a lead is waiting: the approvers named here. With nobody named, the teammates who have
     "Approve inbound leads" by role or personally; admins can always approve, but they're told only when named."""
