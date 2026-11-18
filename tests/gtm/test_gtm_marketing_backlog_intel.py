@@ -93,7 +93,7 @@ async def test_the_idea_request_carries_the_live_pages_of_ours(db_session):
     owner, _ = await marketer(db_session)
     channel = await make_channel(db_session, owner=owner)
     asset_id = uuid.uuid4()
-    db_session.add(AssetRecord(id=asset_id, kind="page", title="Encore case study", url="https://beacon.li/encore", created_at=NOW))
+    db_session.add(AssetRecord(id=asset_id, asset_key=f"k-{asset_id.hex[:10]}", kind="page", title="Encore case study", url="https://beacon.li/encore", created_at=NOW))
     await _slot(db_session)
     run = await intel.queue_for(db_session, channel, owner, NOW)
     await db_session.commit()

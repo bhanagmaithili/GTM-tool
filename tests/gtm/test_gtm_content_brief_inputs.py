@@ -81,7 +81,7 @@ async def test_sales_motion_of_reads_only_an_m_number(db_session):
 
 async def test_the_sequence_agent_gets_a_request_block_and_the_live_pages(api, db_session):
     asset_id = uuid.uuid4()
-    db_session.add(AssetRecord(id=asset_id, kind="page", title="Encore case study", url="https://beacon.li/encore", channel="LinkedIn company page", posted_at=datetime(2026, 11, 1), created_at=datetime(2026, 11, 1)))
+    db_session.add(AssetRecord(id=asset_id, asset_key=f"k-{asset_id.hex[:10]}", kind="page", title="Encore case study", url="https://beacon.li/encore", channel="LinkedIn company page", posted_at=datetime(2026, 11, 1), created_at=datetime(2026, 11, 1)))
     await db_session.flush()
     steps = [{"kind": "agent", "offset_days": 0, "agent": "sequence_run"}]
     sid, _, mine, _, admin = await _setup(api, db_session, steps, motion="M2 - mid-market")
