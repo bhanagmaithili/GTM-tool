@@ -26,7 +26,7 @@ class G2:
         headers = {
             "Authorization": f"Token token={self._token}",
             "Content-Type": "application/vnd.api+json",
-            "Accept": "application/json",
+            "Accept": "application/vnd.api+json",  # G2 answers 406 to any other Accept value
         }
         try:
             if self._http is not None:
