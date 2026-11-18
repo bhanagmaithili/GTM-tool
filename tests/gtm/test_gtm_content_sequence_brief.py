@@ -27,18 +27,24 @@ async def _built(api, db_session, mine, admin, sid):
 
 async def test_the_audience_and_motion_on_a_sequence_reach_the_brief_agent_and_an_edit_asks_for_approval_again(api, db_session):
     sid, _, mine, _, admin = await _setup(api, db_session)
-    changed = (await api.patch(f"{BASE}/{sid}", headers=mine, json={"persona": " Head of Implementation ", "motion": "A - mid-market"})).json()
-    assert (changed["persona"], changed["motion"], changed["status"]) == ("Head of Implementation", "A - mid-market", "awaiting_approval")  # trimmed, and approval asked again
+    changed = (await api.patch(f"{BASE}/{sid}", headers=mine, json={"persona": " Head of Implementation ", "motion": "M2 - mid-market"})).json()
+    assert (changed["persona"], changed["motion"], changed["status"]) == ("Head of Implementation", "M2 - mid-market", "awaiting_approval")  # trimmed, and approval asked again
     await api.post(f"{BASE}/{sid}/approve", headers=(await _head(api, db_session, sid)))
     got = await _built(api, db_session, mine, admin, sid)
-    assert (got["persona"], got["motion"]) == ("Head of Implementation", "A - mid-market") and got["request"]["persona"] == "Head of Implementation"
-    assert "Marketing motion: A - mid-market." in got["notes"]
+    assert (got["persona"], got["motion"]) == ("Head of Implementation", "M2") and got["request"]["persona"] == "Head of Implementation"  # the sales motion is the M-number written in the sequence's Motion
 
 
-async def test_with_nothing_written_the_brief_agent_gets_its_defaults(api, db_session):
-    sid, _, mine, _, admin = await _setup(api, db_session)
-    got = await _built(api, db_session, mine, admin, sid)
-    assert (got["persona"], got["motion"]) == (pipeline.PERSONA, "unknown") and "Marketing motion" not in got["notes"]
+async def test_with_nothing_written_the_run_waits_and_no_default_is_sent(api, db_session):
+    sid, _, mine, _, admin = await _setup(api, db_session, persona=None, motion=None)
+    await _slots(db_session)
+    await _on(api, admin)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    run = await _the_run(api, mine, sid)
+    await api.patch(f"{BASE}/runs/{run['id']}", headers=mine, json={"theme": "Pillar 1"})
+    await api.post(f"{BASE}/runs/{run['id']}/draft", headers=mine)
+    after = await _the_run(api, mine, sid)
+    assert after["agent_state"] == "waiting" and "Set a motion" in after["agent_message"] and "Set a persona" in after["agent_message"]
+    assert (await db_session.scalars(select(StudioRunRecord))).all() == []  # the Brief agent rejects "unknown": nothing is sent blind
     cleared = (await api.patch(f"{BASE}/{sid}", headers=mine, json={"persona": "", "motion": ""})).json()
     assert (cleared["persona"], cleared["motion"]) == (None, None)
 
