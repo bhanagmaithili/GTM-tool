@@ -4,6 +4,8 @@ import { Tag, type TagColor } from "@/shared/ui";
 export interface CheckRowView {
   id: string;
   name: string;
+  /** One line on what the check verifies (the CRM's catalog); empty when unknown. Optional until the generated type is regenerated. */
+  meaning?: string;
   result: "pass" | "warn" | "fail" | "";
   flags: { issue: string; fix: string; evidence: string; location: string }[];
 }
@@ -24,7 +26,7 @@ function Quote({ text }: { text: string }) {
 
 const heading = (row: CheckRowView) => (row.name ? `${row.id} · ${row.name}` : row.id || "Check");
 
-/** What the Checker found, one row per check that failed or warned, and the checks that passed folded away. Display only. */
+/** What the Checker found, one row per check that failed or warned, and every check that passed listed with what it verified behind "N checks passed". Display only. */
 export function CheckerRows({ rows }: { rows: CheckRowView[] }) {
   const problems = rows.filter((row) => row.result === "fail" || row.result === "warn").sort((a, b) => Number(b.result === "fail") - Number(a.result === "fail"));
   const passed = rows.filter((row) => row.result === "pass");
@@ -52,9 +54,15 @@ export function CheckerRows({ rows }: { rows: CheckRowView[] }) {
       {passed.length > 0 ? (
         <details className="text-sm text-fg-muted">
           <summary className="cursor-pointer">{passed.length === 1 ? "1 check passed" : `${passed.length} checks passed`}</summary>
-          <ul className="mt-1 list-disc pl-5">
+          <ul aria-label="Checks that passed" className="mt-1 flex flex-col gap-1">
             {passed.map((row) => (
-              <li key={row.id + row.name}>{heading(row)}</li>
+              <li key={row.id + row.name} className="flex items-start gap-2">
+                <span aria-hidden="true" className="text-green-600 dark:text-green-400">✓</span>
+                <span>
+                  <span className="font-medium text-fg">{heading(row)}</span>
+                  {row.meaning ? <span>{`: ${row.meaning}`}</span> : null}
+                </span>
+              </li>
             ))}
           </ul>
         </details>

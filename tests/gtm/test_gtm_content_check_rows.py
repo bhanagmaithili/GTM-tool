@@ -33,7 +33,7 @@ def test_the_real_pillar_shape_gives_one_row_per_check_with_passes_and_flags():
 
 def test_rows_are_read_tolerantly_and_junk_is_dropped():
     rows = check_rows.rows([{"id": "C2", "result": "FAIL", "flags": ["Too long", {}, 7]}, "junk", None, {"check_id": "C3", "title": "Tone", "status": "maybe"}])
-    assert [(r["id"], r["name"], r["result"]) for r in rows] == [("C2", "", "fail"), ("C3", "Tone", "")]
+    assert [(r["id"], r["name"], r["result"]) for r in rows] == [("C2", "Client naming", "fail"), ("C3", "Tone", "")]  # a known id with no name gets the catalog's
     assert rows[0]["flags"] == [{"issue": "Too long", "fix": "", "evidence": "", "location": ""}]
     assert check_rows.rows(None) == [] and check_rows.rows_of("text") == [] and check_rows.rows_of({}) == []
 
@@ -84,3 +84,26 @@ def test_a_c11_guidelines_warn_and_a_c4_hedging_flag_are_rows_like_any_other_wit
     parsed = checker.parse({"check": {"verdict": "flag", "summary_for_approver": "Two warnings.", "checks": checks}})
     assert [(r["id"], r["name"], r["result"], len(r["flags"])) for r in check_rows.rows_of(parsed["raw"])] == [("C4", "Voice", "warn", 1), ("C11", "Guidelines", "warn", 1), ("C99", "Brand new check", "fail", 1)]
     assert [(i["rule"], i["severity"], i["excerpt"], i.get("location")) for i in parsed["issues"]][1] == ("Breaks the channel guideline: no exclamation marks", "warn", "Ship faster!", "Intro")
+
+
+def test_every_check_c1_to_c11_has_a_stable_name_and_meaning_and_a_passed_one_lists_them_when_the_checker_sends_none():
+    from gtm.modules.content import check_catalog
+
+    assert [i for i in (f"C{n}" for n in range(1, 12)) if not check_catalog.name_of(i) or not check_catalog.meaning_of(i)] == []
+    sent = [{"id": f"C{n}", "result": ("fail" if n == 5 else "warn" if n == 4 else "pass")} for n in range(1, 12)]
+    got = check_rows.rows(sent)
+    assert [r["id"] for r in got] == [f"C{n}" for n in range(1, 12)]
+    assert all(r["name"] and r["meaning"] for r in got)
+    assert [r["result"] for r in got].count("pass") == 9
+
+
+def test_the_checkers_own_name_wins_and_a_renamed_check_never_gets_the_catalogs_meaning():
+    got = check_rows.rows([{"id": "C1", "name": "Answer first", "result": "pass"}, {"id": "C5", "name": "claims rules", "result": "pass"}, {"id": "c7", "result": "warn"}])
+    assert (got[0]["name"], got[0]["meaning"]) == ("Answer first", "")
+    assert got[1]["name"] == "claims rules" and got[1]["meaning"]
+    assert (got[2]["name"], bool(got[2]["meaning"])) == ("SEO and AEO", True)
+
+
+def test_an_id_the_catalog_does_not_know_still_renders_with_no_made_up_name_or_meaning():
+    got = check_rows.rows([{"id": "C99", "result": "pass"}, {"id": "", "result": "warn"}])
+    assert [(r["id"], r["name"], r["meaning"], r["result"]) for r in got] == [("C99", "", "", "pass"), ("", "", "", "warn")]

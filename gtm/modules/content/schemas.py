@@ -138,7 +138,8 @@ class CheckFlag(BaseModel):
 
 class CheckRow(BaseModel):
     id: str = Field("", description="The check's id as the Checker sent it, e.g. C7.")
-    name: str = Field("", description="The check's name when it sent one; empty otherwise.")
+    name: str = Field("", description="The check's name when it sent one, else the catalog's name for a known id; empty otherwise.")
+    meaning: str = Field("", description="One line on what this check verifies, from the CRM's catalog; empty when the Checker's own name for it is not the catalog's.")
     result: Literal["pass", "warn", "fail", ""] = Field("", description="What this check found: pass, warn or fail; empty when it said something else.")
     flags: list[CheckFlag] = Field(default_factory=list, description="What it flagged under this check.")
 

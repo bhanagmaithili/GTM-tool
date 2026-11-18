@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from gtm.modules.content import check_catalog
+
 MAX_ROWS = 40
 MAX_FLAGS = 20
 LIMIT = 600
@@ -13,7 +15,7 @@ def _t(value: Any, limit: int = LIMIT) -> str:
 
 
 def rows(checks: Any) -> list[dict[str, Any]]:
-    """[{id, name, result, flags[{issue, fix, evidence, location}]}], tolerant of missing names and a bare string flag; result is pass, warn or fail as sent (lower case), else empty."""
+    """[{id, name, meaning, result, flags[{issue, fix, evidence, location}]}], name from the catalog when the Checker sent none, meaning only when the name is the catalog's, tolerant of missing names and a bare string flag; result is pass, warn or fail as sent (lower case), else empty."""
     found: list[dict[str, Any]] = []
     for check in (checks if isinstance(checks, list) else [])[:MAX_ROWS]:
         if not isinstance(check, dict):
@@ -25,7 +27,9 @@ def rows(checks: Any) -> list[dict[str, Any]]:
             if row["issue"] or row["evidence"]:
                 flags.append(row)
         result = _t(check.get("result") or check.get("status"), 20).lower()
-        found.append({"id": _t(check.get("id") or check.get("check_id"), 40), "name": _t(check.get("name") or check.get("title") or check.get("label"), 120), "result": result if result in ("pass", "warn", "fail") else "", "flags": flags})
+        check_id = _t(check.get("id") or check.get("check_id"), 40)
+        sent = _t(check.get("name") or check.get("title") or check.get("label"), 120)
+        found.append({"id": check_id, "name": sent or check_catalog.name_of(check_id), "meaning": check_catalog.meaning_of(check_id, sent), "result": result if result in ("pass", "warn", "fail") else "", "flags": flags})
     return found
 
 
