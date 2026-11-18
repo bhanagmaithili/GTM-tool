@@ -548,6 +548,12 @@ async def _assign_shared_marketing_owner(session, company, body, actor, backgrou
 # ── Bulk assignment ──────────────────────────────────────────────────────────
 
 
+async def _is_lead_approver(session, actor) -> bool:
+    from gtm.modules.intake.routing import is_approver_user
+
+    return await is_approver_user(session, actor.id, getattr(actor, "role", None), bool(getattr(actor, "is_admin", False)))
+
+
 @router.patch("/bulk-companies")
 async def bulk_assign_companies(
     body: BulkAssignRequest,
@@ -557,7 +563,10 @@ async def bulk_assign_companies(
     origin: Optional[str] = Query(default=None, description="'marketing' = assign the MARKETING owners of shared accounts."),
 ):
     """Admins assign or unassign account owners; shared viewing grants no assignment rights."""
-    authorize_account_assignment(actor, marketing_scope=origin == "marketing")
+    # A lead approver (Settings > Lead routing, or "Approve inbound leads") may hand Marketing Inbound accounts to an SDR or AE from the Hand-off list; nobody else gains anything.
+    approver = origin == "marketing" and not may_assign_account(actor, None, True) and not getattr(actor, "impersonated_by", None) and await _is_lead_approver(session, actor)
+    if not approver:
+        authorize_account_assignment(actor, marketing_scope=origin == "marketing")
     is_sdr = (body.role or "ae") == "sdr"
     role_key = "sdr" if is_sdr else "ae"
     user = None
@@ -572,15 +581,18 @@ async def bulk_assign_companies(
     updated_names: list[str] = []
     prospects_kept_divergent = 0
     for cid in body.ids:
-        company = (
-            await session.execute(
-                CompanyRepository.visible_to(actor, include_disabled=True).where(
-                    Company.id == cid
-                )
-            )
-        ).scalar_one_or_none()
-        # The marketing role never sets a shared or regular account's sourcing pair, even one it can edit.
-        if not company or not can_edit_record(actor, company) or not may_assign_account(actor, company, origin == "marketing"):
+        base = (
+            CompanyRepository.unscoped_for_background_job("a lead approver hands a Marketing Inbound account to an SDR from the Hand-off list")
+            if approver
+            else CompanyRepository.visible_to(actor, include_disabled=True)
+        )
+        company = (await session.execute(base.where(Company.id == cid))).scalar_one_or_none()
+        # The marketing role never sets a shared or regular account's sourcing pair, even one it can edit. An approver reaches Marketing Inbound accounts only.
+        if approver:
+            allowed = company is not None and company.deleted_at is None and (company.lead_origin == "marketing" or company.marketing_shared_at is not None)
+        else:
+            allowed = bool(company) and can_edit_record(actor, company) and may_assign_account(actor, company, origin == "marketing")
+        if not allowed:
             skipped += 1
             continue
         current_assigned_id = company.sdr_id if is_sdr else company.assigned_to_id

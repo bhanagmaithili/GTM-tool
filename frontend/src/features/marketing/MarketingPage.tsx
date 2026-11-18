@@ -37,14 +37,16 @@ export function MarketingPage() {
   const { range, setRange } = useMarketingRange();
   const refresh = useRefreshMarketing();
   const summary = useGetMarketingSummary({ days: range.days }, { query: { placeholderData: keepPreviousData } });
-  const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES, enabled: manages } });
-  const [drill, setDrill] = useState<Drill | null>(null);
-  const [adding, setAdding] = useState(false);
-  const s = summary.data;
   const inbox = useGetLeadInbox({ status: "pending", limit: 1 }, { query: { staleTime: 60_000 } }).data;
   const waiting = inbox?.counts?.pending ?? 0;
   // One lead typed in by hand, for whoever the server lets work the lead inbox; it runs as Sales, so nothing is tagged Marketing.
   const addsLead = Boolean(inbox?.can_approve) && !me?.view_only;
+  // A lead approver hands unassigned leads to an SDR from the Hand-off list too; the server lets approvers do this for Marketing Inbound accounts only.
+  const assigns = manages || (addsLead && !links.readOnly);
+  const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES, enabled: assigns } });
+  const [drill, setDrill] = useState<Drill | null>(null);
+  const [adding, setAdding] = useState(false);
+  const s = summary.data;
   const navigate = useNavigate();
 
   return (
@@ -99,7 +101,7 @@ export function MarketingPage() {
               onOpen={(tile) => setDrill({ kind: "deals", title: tile.label, milestone: tile.key })}
             />
             <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <PickupQueue days={range.days} pickup={s.pickup} windowHours={s.pickup_window_hours} team={manages ? team : undefined} />
+              <PickupQueue days={range.days} pickup={s.pickup} windowHours={s.pickup_window_hours} team={assigns ? team : undefined} />
               <ChannelTable
                 channels={s.channels}
                 onOpen={(row, step) =>
