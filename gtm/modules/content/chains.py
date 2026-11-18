@@ -152,8 +152,25 @@ async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
         piece.chain, piece.chain_step = None, 0
         return
     if not actor.is_admin and any(c["approver_id"] == str(piece.author_id) and c["role"] != "author" for c in chain):
-        raise Conflict("You are one of the approvers for this kind of piece, so someone else has to send it for review.")
+        head = await _head_seat(session, every, piece.author_id)
+        if head is None:  # no Head seat to hand the step to (or the head wrote it): the old rule stands
+            raise Conflict("You are one of the approvers for this kind of piece, so someone else has to send it for review. Nobody else is named as head approval for this kind yet, so an admin has to set that in Approval settings.")
+        for c in chain:
+            if c["approver_id"] == str(piece.author_id) and c["role"] != "author":
+                session.add(Event(piece_id=piece.id, kind="comment", by_id=actor.user_id, body=f"{head.name} approves this step because you wrote it: {c['label']}.", created_at=utc_now_naive()))
+                c.update(approver_id=str(head.id), role=None, handed_from=str(piece.author_id))  # never the author: they cannot approve their own piece
     piece.chain, piece.chain_step, piece.approver_id = chain, 0, uuid.UUID(chain[0]["approver_id"])
+
+
+async def _head_seat(session: AsyncSession, own_steps: list[dict], author_id: uuid.UUID | None) -> UserRecord | None:
+    """The Head seat: whoever is behind a step called "Head approval", this kind's first, then any kind's. Never the author, never someone deactivated."""
+    seen = [s for s in own_steps] + [s for steps in (await stored(session)).values() for s in steps]
+    for s in seen:
+        if str(s.get("label") or "").strip().lower() == "head approval" and s.get("approver_id") and uuid.UUID(s["approver_id"]) != author_id:
+            who = await session.scalar(select(UserRecord).where(UserRecord.id == uuid.UUID(s["approver_id"]), UserRecord.is_active.is_(True)))
+            if who is not None:
+                return who
+    return None
 
 
 def _missing(role: str, piece: Piece) -> str:
