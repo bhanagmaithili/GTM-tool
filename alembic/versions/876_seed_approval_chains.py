@@ -1,7 +1,7 @@
 """Approval chains: the seven Marketing chains are seeded in Approval settings with Rakesh's final approvers, in order (asks A6-2, A7-3, A10-2, C25-5, C27-1, D40, D41-2, D43-2).
 
-Revision ID: 920
-Revises: 865
+Revision ID: 876
+Revises: 875
 Create Date: 2026-11-18
 
 Writes into the existing store (sourcing_settings.event_sweeps -> content_approval_chains); no new table. Approvers, by first name, in order: hunt list Avinash, John, Rakesh; ad copy Vaisakh, Raghav;
@@ -15,8 +15,8 @@ import json
 import sqlalchemy as sa
 from alembic import op
 
-revision = "920"
-down_revision = "865"
+revision = "876"
+down_revision = "875"
 branch_labels = None
 depends_on = None
 

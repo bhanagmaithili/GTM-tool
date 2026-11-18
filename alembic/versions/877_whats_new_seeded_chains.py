@@ -1,7 +1,7 @@
 """What's new: the seven approval chains are filled in with their approvers.
 
-Revision ID: 921
-Revises: 920
+Revision ID: 877
+Revises: 876
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. Placeholder number: Build renumbers it. Idempotent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "921"
-down_revision = "920"
+revision = "877"
+down_revision = "876"
 branch_labels = None
 depends_on = None
 
