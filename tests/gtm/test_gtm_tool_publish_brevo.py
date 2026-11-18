@@ -373,3 +373,31 @@ async def test_only_an_admin_changes_a_newsletter_and_only_a_newsletter_and_the_
         assert (await api.put(f"/api/v2/content-pieces/publish-slots/newsletters/{sequence}", headers=head, json=bad)).status_code == 422
     slots = (await api.get("/api/v2/content-pieces/publish-slots", headers=member)).json()
     assert [s["settings"]["list_id"] for s in slots if s["key"] == SLOT] == ["7"]
+
+
+async def test_an_admin_creates_a_newsletter_in_one_step_a_draft_with_its_own_list_and_nothing_sent(api, db_session):
+    _, head = await _marketer(db_session, "admin")
+    _, member = await _marketer(db_session)
+    owner, _ = await _marketer(db_session)
+    body = {"name": "The Beacon Bulletin", "cadence": "monthly", "start_date": "2026-12-01", "channel": "Newsletter", "owner_id": str(owner), "delivery": {"list_id": 159, "sender_name": "Beacon.li", "sender_email": "marketing@beacon.li"}}
+    assert (await api.post("/api/v2/content-pieces/publish-slots/newsletters", headers=member, json=body)).status_code == 403
+    made = await api.post("/api/v2/content-pieces/publish-slots/newsletters", headers=head, json=body)
+    assert made.status_code == 201, made.text
+    item = made.json()
+    assert (item["name"], item["rhythm"], item["status"], item["delivery"]["list_id"], item["delivery"]["sender_email"]) == ("The Beacon Bulletin", "monthly", "draft", 159, "marketing@beacon.li")
+    row = (await db_session.execute(text("SELECT s.piece_kind, s.owner_id, s.interval_days, (SELECT count(*) FROM content_sequence_runs r WHERE r.sequence_id = s.id) FROM content_sequences s WHERE s.id = :i"), {"i": uuid.UUID(item["sequence_id"])})).first()
+    assert (row[0], row[1], row[2], row[3]) == ("newsletter", owner, None, 0)  # no run, so no task and no piece yet
+    listed = (await api.get("/api/v2/content-pieces/publish-slots/newsletters", headers=member)).json()
+    assert [n["name"] for n in listed] == ["The Beacon Bulletin"]
+    assert FAKE.drafts == []
+
+
+async def test_a_fortnightly_newsletter_is_every_14_days_and_a_custom_one_needs_its_days(api, db_session):
+    _, head = await _marketer(db_session, "admin")
+    base = {"name": "Fortnightly", "start_date": "2026-12-01", "channel": "Newsletter"}
+    two = await api.post("/api/v2/content-pieces/publish-slots/newsletters", headers=head, json={**base, "cadence": "fortnightly"})
+    assert two.status_code == 201 and two.json()["interval_days"] == 14
+    bad = await api.post("/api/v2/content-pieces/publish-slots/newsletters", headers=head, json={**base, "name": "Odd", "cadence": "custom"})
+    assert bad.status_code == 422
+    bad = await api.post("/api/v2/content-pieces/publish-slots/newsletters", headers=head, json={**base, "name": "Mail", "cadence": "weekly", "delivery": {"sender_email": "nope"}})
+    assert bad.status_code == 422

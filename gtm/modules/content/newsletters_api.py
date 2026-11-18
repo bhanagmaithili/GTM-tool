@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import re
 import uuid
-from typing import Any
+from datetime import date
+from typing import Any, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -69,6 +70,23 @@ def _clean(value: str | None, what: str, *, email: bool = False) -> str | None:
     return text
 
 
+def _checked(body: NewsletterDelivery) -> dict[str, Any]:
+    """The delivery values trimmed and validated (single email addresses, empty = None)."""
+    tests = [a.strip() for a in body.test_addresses if a.strip()]
+    for address in tests:
+        _clean(address, "A test address", email=True)
+    return {
+        "list_id": body.list_id, "sender_name": _clean(body.sender_name, "The sender's name"), "sender_email": _clean(body.sender_email, "The sender's address", email=True),
+        "reply_to": _clean(body.reply_to, "The reply-to address", email=True), "test_addresses": list(dict.fromkeys(tests)), "reply_mailbox": _clean(body.reply_mailbox, "The reply mailbox", email=True),
+    }  # fmt: skip
+
+
+def _apply(row: Newsletter, values: dict[str, Any]) -> None:
+    for name, value in values.items():
+        setattr(row, name, value)
+    row.updated_at = utc_now_naive()
+
+
 @router.put("/publish-slots/newsletters/{sequence_id}", response_model=NewsletterItem)
 async def change_content_newsletter(sequence_id: uuid.UUID, body: NewsletterDelivery, session: DbSession, actor: CurrentActor) -> NewsletterItem:
     """Admins only: set a newsletter's own Brevo list and sender. An empty value clears it, so the Brevo slot's value is used."""
@@ -77,19 +95,52 @@ async def change_content_newsletter(sequence_id: uuid.UUID, body: NewsletterDeli
     seq = await sequences.get(session, sequence_id)
     if seq.piece_kind != "newsletter":
         raise Unprocessable("That sequence is not a newsletter.")
-    tests: list[Any] = [a.strip() for a in body.test_addresses if a.strip()]
-    for address in tests:
-        _clean(address, "A test address", email=True)
+    delivery = _checked(body)
     row = await session.scalar(select(Newsletter).where(Newsletter.sequence_id == sequence_id))
     if row is None:
         row = Newsletter(sequence_id=sequence_id, created_by_id=actor.user_id)
         session.add(row)
-    row.list_id = body.list_id
-    row.sender_name = _clean(body.sender_name, "The sender's name")
-    row.sender_email = _clean(body.sender_email, "The sender's address", email=True)
-    row.reply_to = _clean(body.reply_to, "The reply-to address", email=True)
-    row.test_addresses = list(dict.fromkeys(tests))
-    row.reply_mailbox = _clean(body.reply_mailbox, "The reply mailbox", email=True)
-    row.updated_at = utc_now_naive()
+    _apply(row, delivery)
+    await session.commit()
+    return _item(seq, row)
+
+
+class NewsletterCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200, description="The newsletter's name, e.g. The Beacon Bulletin.")
+    cadence: Literal["weekly", "fortnightly", "monthly", "custom"]
+    interval_days: int | None = Field(None, ge=1, le=365, description="Custom cadence only: days between issues.")
+    start_date: date = Field(description="The first issue's period starts here; later ones follow the cadence.")
+    channel: str = Field(min_length=1, max_length=120, description="The plan channel (the Newsletter template's plan_channels).")
+    program: str | None = Field(None, max_length=80)
+    owner_id: uuid.UUID | None = Field(None, description="The plan channel's owner when left out, else you.")
+    approver_id: uuid.UUID | None = Field(None, description="The head-of-marketing seat when left out.")
+    delivery: NewsletterDelivery = Field(default_factory=NewsletterDelivery)
+
+
+@router.post("/publish-slots/newsletters", response_model=NewsletterItem, status_code=201)
+async def create_content_newsletter(body: NewsletterCreate, session: DbSession, actor: CurrentActor) -> NewsletterItem:
+    """Admins only: make a newsletter in one step: a DRAFT sequence from the Newsletter template (name, cadence, owner, approver) and its own Brevo list and sender. Nothing is sent or scheduled and the Brevo slot is not touched."""
+    from gtm.modules.content_sequence_templates import api as templates_api  # lazy: that module imports the content package
+
+    service.require_marketing(actor)
+    service.need(actor.is_admin, "Only an admin adds a newsletter.")
+    cadence = {"weekly": ("weekly", None), "fortnightly": ("custom", 14), "monthly": ("monthly", None), "custom": ("custom", body.interval_days)}[body.cadence]
+    if body.cadence == "custom" and not body.interval_days:
+        raise Unprocessable("A custom cadence needs the number of days between issues.")
+    sequences.check_rhythm(*cadence)
+    delivery = _checked(body.delivery)
+    await sequences.check_people(session, body.owner_id, body.approver_id)
+    made = await templates_api.create_content_sequence_from_template(
+        "newsletter", templates_api.ContentTemplateCreate(channel=body.channel, program=body.program, start_date=body.start_date, name=body.name, owner_id=body.owner_id), session, actor
+    )
+    seq = await sequences.get(session, made.id)
+    seq.rhythm, seq.interval_days = cadence
+    if body.approver_id:
+        seq.approver_id = body.approver_id
+    row = await session.scalar(select(Newsletter).where(Newsletter.sequence_id == seq.id))
+    if row is None:
+        row = Newsletter(sequence_id=seq.id, created_by_id=actor.user_id)
+        session.add(row)
+    _apply(row, delivery)
     await session.commit()
     return _item(seq, row)
