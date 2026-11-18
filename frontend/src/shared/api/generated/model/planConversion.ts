@@ -16,6 +16,6 @@ export interface PlanConversion {
   /** For a field with a fixed list of values, those values. */
   rule_values?: PlanConversionRuleValues;
   sources: PlanSourceRow[];
-  /** Sources with no attribution key, so no count. */
+  /** Sources with no attribution key that could be mapped to a lead field, so no count. A source counted from CRM records is not in this number. */
   unmapped: number;
 }

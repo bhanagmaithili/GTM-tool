@@ -4907,6 +4907,7 @@ export * from './planSourceChoiceRule';
 export * from './planSourceRow';
 export * from './planSourceRowAttributionKey';
 export * from './planSourceRowCaptureMethod';
+export * from './planSourceRowCountedFrom';
 export * from './planSourceRowLeads';
 export * from './planSourceRowNote';
 export * from './planSourceRowReachesCrm';

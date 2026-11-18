@@ -6,6 +6,7 @@
  */
 import type { PlanSourceRowAttributionKey } from './planSourceRowAttributionKey';
 import type { PlanSourceRowCaptureMethod } from './planSourceRowCaptureMethod';
+import type { PlanSourceRowCountedFrom } from './planSourceRowCountedFrom';
 import type { PlanSourceRowLeads } from './planSourceRowLeads';
 import type { PlanSourceRowNote } from './planSourceRowNote';
 import type { PlanSourceRowReachesCrm } from './planSourceRowReachesCrm';
@@ -13,6 +14,8 @@ import type { PlanSourceRowReachesCrm } from './planSourceRowReachesCrm';
 export interface PlanSourceRow {
   attribution_key: PlanSourceRowAttributionKey;
   capture_method: PlanSourceRowCaptureMethod;
+  /** For a source that is counted from CRM records rather than one lead field (and has no Counted by rule): where its number comes from. Such a source is never 'unmapped'. */
+  counted_from?: PlanSourceRowCountedFrom;
   id: string;
   /** Leads from this source in the period; null while no attribution key is mapped. */
   leads: PlanSourceRowLeads;
