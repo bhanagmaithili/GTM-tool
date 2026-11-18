@@ -89,8 +89,8 @@ async def upload(session: AsyncSession, actor: Actor, content: bytes, form: str,
     return await ingest(session, actor.user_id, headers, rows, form, dry_run=dry_run)
 
 
-async def ingest(session: AsyncSession, user_id: uuid.UUID | None, headers: list[str], rows: list[dict[str, str]], form: str, *, campaign: str | None = None, dry_run: bool = False) -> LinkedinCsvResult:
-    """Rows already read (from a file or a pull) become leads. ``campaign`` is the campaign's name when it is not the form's."""
+async def ingest(session: AsyncSession, user_id: uuid.UUID | None, headers: list[str], rows: list[dict[str, str]], form: str, *, campaign: str | None = None, dry_run: bool = False, commit: bool = True) -> LinkedinCsvResult:
+    """Rows already read (from a file or a pull) become leads. ``campaign`` is the campaign's name when it is not the form's. ``commit=False`` for a caller inside its own savepoint (the tool sync)."""
     form = " ".join(form.split())
     if len(rows) > MAX_ROWS:
         raise ValueError(f"At most {MAX_ROWS} rows in one upload.")
@@ -139,7 +139,7 @@ async def ingest(session: AsyncSession, user_id: uuid.UUID | None, headers: list
         result.added = len(todo)
         return result
     if todo:
-        done = await service.receive(session, todo, channel=channel, form=form, imported_by=user_id)
+        done = await service.receive(session, todo, channel=channel, form=form, imported_by=user_id, commit=commit)
         result.added = done.pending + done.tests
         result.duplicates += done.duplicates
         for error in done.errors:

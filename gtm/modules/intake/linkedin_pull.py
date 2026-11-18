@@ -13,6 +13,7 @@ from typing import Protocol
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.integrations.brevo import ToolError
 from gtm.modules.intake import automation, linkedin_csv
 
 LEAD_ID = "Lead ID"
@@ -81,7 +82,14 @@ def _rows(responses: list[FormResponse]) -> tuple[list[str], list[dict[str, str]
     return headers, rows
 
 
-async def pull(session: AsyncSession, client: LeadFormClient, since: datetime | None = None) -> PullResult:
+async def _ingest(session: AsyncSession, headers: list[str], rows: list[dict[str, str]], form: FormInfo, isolate: bool) -> linkedin_csv.LinkedinCsvResult:
+    if not isolate:
+        return await linkedin_csv.ingest(session, None, headers, rows, form.name, campaign=form.campaign)
+    async with session.begin_nested():  # inside the tool sync's own savepoint: a failing form undoes only itself, and nothing is committed
+        return await linkedin_csv.ingest(session, None, headers, rows, form.name, campaign=form.campaign, commit=False)
+
+
+async def pull(session: AsyncSession, client: LeadFormClient, since: datetime | None = None, *, isolate: bool = False) -> PullResult:
     if not (await automation.load(session)).linkedin_pull_on:
         return PullResult(on=False)
     result = PullResult(on=True)
@@ -94,10 +102,11 @@ async def pull(session: AsyncSession, client: LeadFormClient, since: datetime | 
             if not responses:
                 continue
             headers, rows = _rows(responses)
-            done = await linkedin_csv.ingest(session, None, headers, rows, form.name, campaign=form.campaign)
+            done = await _ingest(session, headers, rows, form, isolate)
         except Exception as error:  # noqa: BLE001 - one form never stops the others
-            await session.rollback()
-            outcome.error = f"{type(error).__name__}: {str(error)[:200]}"
+            if not isolate:
+                await session.rollback()
+            outcome.error = str(error)[:200] if isinstance(error, ToolError) else f"{type(error).__name__}: {str(error)[:200]}"
             continue
         outcome.added, outcome.duplicates, outcome.bad = done.added, done.duplicates, done.bad
     return result
