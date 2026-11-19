@@ -16,6 +16,7 @@ from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.industry import clause as industry_clause
 from gtm.modules.accounts.outreach_filter import has_person_titled
 from gtm.modules.accounts.lifecycle import NOT_OPEN
+from gtm.modules.deals.partner_stages import FROM_FIRST_MEETING
 from gtm.modules.accounts.names import account_named, terms_of
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
@@ -158,11 +159,12 @@ async def record(session: AsyncSession, company_id: uuid.UUID) -> PartnerAccount
     partner_pipeline, sales_labels = await stages.load(session), await _sales_labels(session)
     partner_deals = [deal for deal in deals if deal.workspace == workspace.PARTNER]
     sales_deals = [deal for deal in deals if deal.workspace == workspace.SALES and deal.stage not in NOT_OPEN]
+    in_pipeline = any(deal.stage in FROM_FIRST_MEETING for deal in partner_deals)
     also = None
     if account.assigned_to_id or account.sdr_id or sales_deals:
         also = AlsoSales(ae=people.get(account.assigned_to_id) if account.assigned_to_id else None, deal_stage=sales_labels.get(sales_deals[0].stage, sales_deals[0].stage) if sales_deals else None)
     return PartnerAccountRecord(
-        **_row(account, row, deal_count, touched, people), status_reason=row.status_reason, practice=row.practice, also_sales=also,
+        **_row(account, row, deal_count, touched, people), status_reason=row.status_reason, in_pipeline=in_pipeline, practice=row.practice, also_sales=also,
         deals=[PartnerDealRef(id=d.id, name=d.name, stage=d.stage, stage_label=partner_pipeline.label(d.stage), value=d.value, ae=_ref(people, d.assigned_to_id)) for d in partner_deals],
         sourced_sales_deals=[SourcedSalesDeal(id=d.id, name=d.name, stage_label=sales_labels.get(d.stage, d.stage), role=d.partner_role or "sourced", ae=_ref(people, d.assigned_to_id)) for d in sourced],
     )  # fmt: skip

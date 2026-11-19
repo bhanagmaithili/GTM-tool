@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import excluded, repo as accounts_repo
 from gtm.modules.accounts import service as accounts_service
-from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts import not_a_fit
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
@@ -31,7 +30,7 @@ from gtm.modules.sourcing import move_sides, owner_suggestions, past_context
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord, SourcingSettingsRecord
 from gtm.modules.sourcing.queue_fields import latest_signals
-from gtm.modules.sourcing.review import Outcome, locked_rows
+from gtm.modules.sourcing.review import Outcome, carry_and_fill_motion, locked_rows
 from gtm.modules.sourcing.move_schemas import MovePreview
 from gtm.modules.sourcing.schemas import ActionItem, AssignmentWindow, BacklogOverview, BacklogRow, BacklogSort, BacklogView, ThinAccount
 from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
@@ -290,7 +289,7 @@ async def assign(
             await partner_sourcing.own(session, row.company_id, ae_id, row.research, row.motion, row.tier, actor.user_id, now, row.assigned_sdr_id)
             await outreach_campaign.on_assigned(session, row, now)
             row.assign_synced_at = now
-        await account_motion.carry_from_sourcing(session, row, actor.user_id, now)  # after a confirmed move the row carries the motion chosen in the confirmation
+        await carry_and_fill_motion(session, row, actor.user_id, now)  # after a confirmed move the row carries the motion chosen in the confirmation; an account still without one gets the respective one
         await prospect_queueing.on_assignment(session, row, now)
         from gtm.modules.intake import follow_up as lead_follow_up
         from gtm.modules.sourcing import returning

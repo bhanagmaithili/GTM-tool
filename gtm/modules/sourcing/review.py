@@ -16,6 +16,7 @@ from gtm.modules.accounts import motion as account_motion
 from gtm.modules.intent.models import IntentScoreRecord
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.known import add_months
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.sourcing.models import CommentAudioRecord, GateAnswerRecord, ReviewCommentRecord, SourcingAccountRecord
 from gtm.modules.sourcing.vocabulary import AGENCY_REVIEW, OPEN_STATUSES, RETURNS_TO
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
@@ -61,6 +62,24 @@ async def _checked_score(session: AsyncSession, domain: str) -> int | None:
     return await session.scalar(select(IntentScoreRecord.score).where(IntentScoreRecord.domain == domain, IntentScoreRecord.score.is_not(None)).order_by(IntentScoreRecord.created_at.desc()).limit(1))
 
 
+async def carry_and_fill_motion(session: AsyncSession, row: SourcingAccountRecord, actor_id: uuid.UUID, now: datetime) -> None:
+    """The row's motion becomes the account's unless a person set one; an account still without a motion then gets the respective one."""
+    await account_motion.carry_from_sourcing(session, row, actor_id, now)
+    await _fill_motion(session, row, actor_id, now)
+
+
+async def _fill_motion(session: AsyncSession, row: SourcingAccountRecord, actor_id: uuid.UUID, now: datetime) -> None:
+    """A Sales account still without a motion after approval gets the respective one, else a note says why not (never over an existing motion; Partnerships rows are not touched)."""
+    if row.section != "sales" or row.is_test or not row.company_id:
+        return
+    company = await session.get(AccountRecord, row.company_id)
+    if company is None:
+        return
+    _, note = await account_motion.fill_if_empty(session, company, offered=row.motion, by=actor_id, why="market research", now=now)
+    if note:
+        note_on(session, row, actor_id, note, "note", now)
+
+
 async def approve(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str], ids: list[uuid.UUID], now: datetime) -> Outcome:
     outcome = Outcome()
     for row in await locked_rows(session, allowed, ids):
@@ -80,7 +99,7 @@ async def approve(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str],
             from gtm.modules.events import accounts_new_companies as event_rows
 
             await event_rows.link_on_approval(session, row, now)
-        await account_motion.carry_from_sourcing(session, row, actor_id, now)  # the row's motion becomes the account's, unless a person set one
+        await carry_and_fill_motion(session, row, actor_id, now)  # the row's motion becomes the account's, unless a person set one; else the respective one
         if row.company_id:
             # A returning account the qualifier said Needs review: Annie's approval qualifies it (sourcing/returning.py).
             from gtm.modules.sourcing import returning

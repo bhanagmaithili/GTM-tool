@@ -26,6 +26,8 @@ export interface PartnerAccountRecord {
   domain: PartnerAccountRecordDomain;
   /** The company's id, the same in both workspaces. */
   id: string;
+  /** A partner deal is open at Meeting scheduled or later. Derived each time, never stored: it only changes what the Status card says while the account is Active. */
+  in_pipeline?: boolean;
   last_touch_at: PartnerAccountRecordLastTouchAt;
   motion: PartnerAccountRecordMotion;
   name: string;

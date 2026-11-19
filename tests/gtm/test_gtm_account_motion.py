@@ -183,3 +183,88 @@ async def test_the_backfill_apply_is_refused_without_rakeshs_word(tmp_path):
         backfill.parse(["--out", str(tmp_path / "x.xlsx"), "--apply"])
     assert backfill.parse(["--out", "x.xlsx"]).apply is False
     assert backfill.parse(["--out", "x.xlsx", "--apply", "--i-have-rakeshs-word"]).apply is True
+
+
+async def test_the_numbers_rule_gives_m1_or_m2_from_what_the_crm_knows_and_never_m4():
+    big = backfill.decide(facts(employees=800, revenue_usd=120_000_000))
+    assert (big.motion, big.rule) == ("M1", "numbers")
+    assert backfill.decide(facts(employees=800, funding_usd=60_000_000)).motion == "M1"  # the money bar is revenue or funding
+    assert backfill.decide(facts(employees=120, revenue_usd=900_000_000)).motion == "M2"  # under 500 employees
+    assert backfill.decide(facts(employees=800, revenue_usd=20_000_000)).motion == "M2"  # revenue known and under the bar
+    assert backfill.decide(facts(employees=120)).motion == "M2"
+    # A figure that is missing is a reason, not a guess.
+    no_staff = backfill.decide(facts(revenue_usd=120_000_000))
+    assert (no_staff.motion, no_staff.rule) == (None, "unset") and "employee count" in no_staff.reason
+    no_money = backfill.decide(facts(employees=800))
+    assert no_money.motion is None and "no revenue or funding" in no_money.reason
+    # A partner motion on the sales side is listed with that reason; the numbers rule only fills when nothing valid says a motion.
+    told = backfill.decide(facts(icp_motion="M3"))
+    assert told.motion is None and "icp_motion is M3, a partner motion" in told.reason
+    assert backfill.decide(facts(icp_motion="M4", employees=800, revenue_usd=120_000_000)).rule == "icp_motion"
+    assert backfill.decide(facts(workspace="partner", employees=800, revenue_usd=120_000_000)).motion is None  # Partnerships never takes it from numbers
+
+
+async def test_accepting_gives_an_account_with_no_motion_the_respective_one_and_never_overwrites(db_session):
+    ana = await make_user(db_session)
+    # In order: the offered one (the sourcing row's or the lead's), the verdict's, then the numbers; each as a machine's value with history.
+    offered = await company(db_session, name="Offered", icp_motion="M4", employee_count=900)
+    got, note = await account_motion.fill_if_empty(db_session, offered, offered="M2", by=ana, why="market research", now=NOW)
+    assert (got.outcome, offered.motion, offered.motion_set_by_id, note) == ("set", "M2", None, "")
+    assert (await history(db_session, offered))[-1].reason == "Accepted from market research: the sourcing result"
+    verdict = await company(db_session, name="Verdict", icp_motion="M4")
+    assert (await account_motion.fill_if_empty(db_session, verdict, offered=None, by=ana, why="a marketing lead", now=NOW))[0].after == "M4"
+    big = await company(db_session, name="Big", employee_count=900, arr_estimate=120_000_000)
+    assert (await account_motion.fill_if_empty(db_session, big, offered=None, by=ana, why="a marketing lead", now=NOW))[0].after == "M1"
+    small = await company(db_session, name="Small", employee_count=80)
+    assert (await account_motion.fill_if_empty(db_session, small, offered="M3", by=ana, why="a marketing lead", now=NOW))[0].after == "M2"  # M3 is no Sales motion: the numbers say
+    # Nothing settles it: stays empty, and the note says why (it also shows on the backfill's Unset list).
+    unknown = await company(db_session, name="Unknown")
+    change, note = await account_motion.fill_if_empty(db_session, unknown, offered=None, by=ana, why="a marketing lead", now=NOW)
+    assert change is None and unknown.motion is None and "No employee count" in note and await history(db_session, unknown) == []
+    # An existing motion is never overwritten: a person's, or an earlier machine's.
+    theirs = await company(db_session, name="Theirs", employee_count=900, arr_estimate=120_000_000)
+    await account_motion.set_motion(db_session, theirs, "sales", "M4", ana, "AE call", now=NOW)
+    assert (await account_motion.fill_if_empty(db_session, theirs, offered="M2", by=ana, why="market research", now=NOW))[0] is None
+    earlier = await company(db_session, name="Earlier")
+    await account_motion.set_motion(db_session, earlier, "sales", "M1", None, "Backfill", machine=True, now=NOW)
+    assert (await account_motion.fill_if_empty(db_session, earlier, offered="M2", by=ana, why="market research", now=NOW))[0] is None
+    assert (theirs.motion, theirs.motion_set_by_id, earlier.motion, len(await history(db_session, theirs)), len(await history(db_session, earlier))) == ("M4", ana, "M1", 1, 1)
+
+
+async def test_market_research_approve_fills_a_row_with_no_motion_from_the_verdict_or_numbers(db_session):
+    reviewer = await make_user(db_session, role="admin")
+    verdict = await company(db_session, name="ByVerdict", icp_motion="M1")
+    numbers = await company(db_session, name="ByNumbers", employee_count=60)
+    unsettled = await company(db_session, name="Unsettled")
+    partner = await company(db_session, name="PartnerSide", employee_count=60)
+    # A row always names a motion; one that is no Sales motion (M3) settles nothing, so the verdict and the numbers decide.
+    rows = [sourcing_row(verdict, motion="M3"), sourcing_row(numbers, motion="M3"), sourcing_row(unsettled, motion="M3"), sourcing_row(partner, motion="M3", section="partner")]
+    db_session.add_all(rows)
+    await db_session.flush()
+    outcome = await review.approve(db_session, reviewer, {"sales", "partner"}, [r.id for r in rows], NOW)
+    assert outcome.changed >= 3, outcome.skipped
+    for account in (verdict, numbers, unsettled, partner):
+        await db_session.refresh(account)
+    assert (verdict.motion, numbers.motion, unsettled.motion, partner.motion) == ("M1", "M2", None, None)  # Partnerships rows are not touched here
+    notes = (await db_session.scalars(select(ReviewCommentRecord.text).where(ReviewCommentRecord.sourcing_account_id == rows[2].id))).all()
+    assert any("Motion left empty" in text for text in notes)
+
+
+async def test_accepting_a_marketing_lead_fills_its_sales_account_and_keeps_an_existing_motion(db_session):
+    from gtm.modules.intake import service as intake_service
+    from gtm.modules.intake.schemas import Decision
+    from tests.gtm.test_gtm_lead_automation import _lead
+
+    admin = await make_user(db_session, role="admin")
+    actor = Actor(user_id=admin, email="a@beacon.li", name="Annie", role="admin")
+    empty = await company(db_session, name="Empty", employee_count=900, arr_estimate=120_000_000)
+    held = await company(db_session, name="Held", employee_count=900, arr_estimate=120_000_000)
+    await account_motion.set_motion(db_session, held, "sales", "M4", admin, "AE call", now=NOW)
+    first, second = await _lead(db_session, "a@empty.example", domain="empty.example"), await _lead(db_session, "b@held.example", domain="held.example")
+    first.side = second.side = "sales"
+    await db_session.commit()
+    await intake_service.decide(db_session, actor, first.id, Decision(status="accepted", account_id=empty.id))
+    await intake_service.decide(db_session, actor, second.id, Decision(status="accepted", account_id=held.id))
+    await db_session.refresh(empty)
+    await db_session.refresh(held)
+    assert (empty.motion, empty.motion_set_by_id, held.motion, held.motion_set_by_id) == ("M1", None, "M4", admin)

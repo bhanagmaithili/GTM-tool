@@ -5,7 +5,9 @@ The rule, per company and workspace, first hit wins:
   2. companies.motion (Sales only: the Sales motion already there)
   3. companies.icp_motion, only if valid for the workspace (Sales M1, M2, M4; Partnerships M3, M5)
   4. company_workspace.motion (Partnerships only: the partner row's own)
-  5. unset, and listed
+  5. Sales only, from numbers already in the CRM (never a web lookup, which is a spend): employees 500 or more and the money bar met (revenue or funding of
+     $50M or more) -> M1; under 500 employees, or revenue known and under the bar (with no funding at the bar) -> M2. Never M4: that is only from research.
+  6. unset, and listed WITH ITS REASON (a partner motion only, no employee count, no revenue found...)
 Valid for Sales: M1, M2, M4. Valid for Partnerships: M3, M5. Sales is worked out for every company that isn't partner-only, Partnerships for every company with a partner row.
 
 The sheet has: a summary (counts per motion and per rule), every account with the motion it would get and the rule, the conflicts (rules that
@@ -29,10 +31,12 @@ from openpyxl import Workbook
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.motion_rule import from_numbers as numbers_rule
+
 SALES, PARTNER = "sales", "partner"
 VALID: dict[str, tuple[str, ...]] = {SALES: ("M1", "M2", "M4"), PARTNER: ("M3", "M5")}
 APPROVED = ("approved", "backlog", "assigned", "snoozed")
-RULES = ("sourcing_row", "companies_motion", "icp_motion", "partner_row", "unset")
+RULES = ("sourcing_row", "companies_motion", "icp_motion", "partner_row", "numbers", "unset")
 
 
 @dataclass
@@ -49,6 +53,9 @@ class Facts:
     partner_row: str | None = None
     current: str | None = None  # what the workspace shows today
     set_by_person: bool = False
+    employees: int | None = None  # the numbers rule (Sales only): what the CRM already knows, never looked up
+    revenue_usd: float | None = None
+    funding_usd: float | None = None
 
 
 @dataclass
@@ -57,6 +64,12 @@ class Decision:
     motion: str | None
     rule: str
     conflicts: list[str] = field(default_factory=list)
+    reason: str = ""  # why it is unset
+
+
+def from_numbers(facts: Facts) -> tuple[str | None, str]:
+    """The numbers rule (accounts/motion_rule.py): (motion, why not)."""
+    return numbers_rule(facts.employees, facts.revenue_usd, facts.funding_usd)
 
 
 def decide(facts: Facts) -> Decision:
@@ -69,8 +82,14 @@ def decide(facts: Facts) -> Decision:
         ("partner_row", facts.partner_row if facts.workspace == PARTNER else None),
     ]
     given = [(rule, value) for rule, value in answers if value in valid]
+    why = ""
+    if not given and facts.workspace == SALES:
+        found, why = from_numbers(facts)
+        if found:
+            given = [("numbers", found)]
     if not given:
-        return Decision(facts, None, "unset")
+        told = [f"{name} is {value}, a partner motion, so not valid for Sales" for name, value in (("icp_motion", facts.icp_motion), ("the sourcing row", facts.sourcing_row), ("companies.motion", facts.companies_motion)) if value and value not in valid]
+        return Decision(facts, None, "unset", reason="; ".join([*told, *([why] if why else [])]) or "Nothing says a motion for this account.")
     rule, motion = given[0]
     conflicts = [f"{other} says {value}" for other, value in given[1:] if value != motion]
     if facts.current and facts.current != motion:
@@ -81,7 +100,12 @@ def decide(facts: Facts) -> Decision:
 _SALES = text(f"""
 SELECT c.id::text, c.name, c.domain, c.motion, c.icp_motion, c.motion_set_by_id IS NOT NULL AS person,
        (SELECT s.motion FROM sourcing_accounts s WHERE s.company_id = c.id AND s.section = 'sales' AND NOT s.is_test AND s.status IN {APPROVED}
-         ORDER BY s.updated_at DESC LIMIT 1) AS sourcing_motion
+         ORDER BY s.updated_at DESC LIMIT 1) AS sourcing_motion,
+       c.employee_count,
+       COALESCE((SELECT s.revenue_best_usd FROM sourcing_accounts s WHERE s.company_id = c.id AND s.section = 'sales' AND NOT s.is_test AND s.revenue_best_usd IS NOT NULL
+         ORDER BY s.updated_at DESC LIMIT 1), c.arr_estimate) AS revenue_usd,
+       (SELECT s.funding_total_usd FROM sourcing_accounts s WHERE s.company_id = c.id AND s.section = 'sales' AND NOT s.is_test AND s.funding_total_usd IS NOT NULL
+         ORDER BY s.updated_at DESC LIMIT 1) AS funding_usd
 FROM companies c
 WHERE c.deleted_at IS NULL AND c.merged_into_id IS NULL
 """)
@@ -101,10 +125,13 @@ async def gather(session: AsyncSession) -> list[Facts]:
 
     found: list[Facts] = []
     partner_only = {str(i) for i in await session.scalars(partner_only_ids())}  # Partnerships' alone: they get no Sales motion
-    for company_id, name, domain, motion, icp, person, sourcing in (await session.execute(_SALES)).all():
+    for company_id, name, domain, motion, icp, person, sourcing, employees, revenue, funding in (await session.execute(_SALES)).all():
         if company_id in partner_only:
             continue
-        found.append(Facts(company_id, name, domain, SALES, sourcing_row=sourcing, companies_motion=motion, icp_motion=icp, current=motion or None, set_by_person=bool(person)))
+        found.append(Facts(
+            company_id, name, domain, SALES, sourcing_row=sourcing, companies_motion=motion, icp_motion=icp, current=motion or None, set_by_person=bool(person),
+            employees=employees, revenue_usd=float(revenue) if revenue is not None else None, funding_usd=float(funding) if funding is not None else None,
+        ))  # fmt: skip
     for company_id, name, domain, icp, row_motion, sourcing, person in (await session.execute(_PARTNER)).all():
         found.append(Facts(company_id, name, domain, PARTNER, sourcing_row=sourcing, icp_motion=icp, partner_row=row_motion, current=row_motion or None, set_by_person=bool(person)))
     return found
@@ -135,14 +162,22 @@ def write_sheet(decisions: list[Decision], path: str) -> None:
     summary.append([])
     summary.append(["Would change a value the account has today", sum(1 for d in decisions if d.motion and d.facts.current and d.facts.current != d.motion)])
     summary.append(["Conflicts", sum(1 for d in decisions if d.conflicts)])
-    summary.append(["Unset (listed)", counts["rule"].get("unset", 0)])
-    head = ["Account", "Domain", "Workspace", "Today", "Motion it gets", "Rule", "Sourcing row", "companies.motion", "icp_motion", "Partner row", "Conflicts"]
+    summary.append(["Unset (listed, each with its reason)", counts["rule"].get("unset", 0)])
+    sales = [d for d in decisions if d.facts.workspace == SALES]
+    summary.append([])
+    summary.append(["Why the Accounts motion filter may show few (Sales accounts)"])
+    summary.append(["With a motion in companies.motion today", sum(1 for d in sales if d.facts.companies_motion)])
+    summary.append(["icp_motion set but companies.motion empty (the filter cannot see these)", sum(1 for d in sales if d.facts.icp_motion and not d.facts.companies_motion)])
+    summary.append(["icp_motion differs from companies.motion", sum(1 for d in sales if d.facts.icp_motion and d.facts.companies_motion and d.facts.icp_motion != d.facts.companies_motion)])
+    for reason, count in Counter(d.reason for d in sales if d.rule == "unset").most_common():
+        summary.append([f"Unset: {reason}", count])
+    head = ["Account", "Domain", "Workspace", "Today", "Motion it gets", "Rule", "Sourcing row", "companies.motion", "icp_motion", "Partner row", "Employees", "Revenue USD", "Funding USD", "Conflicts", "Why unset"]
     for title, picked in (("All accounts", decisions), ("Conflicts", [d for d in decisions if d.conflicts]), ("Unset", [d for d in decisions if d.rule == "unset"])):
         sheet = book.create_sheet(title)
         sheet.append(head)
         for d in picked:
             f = d.facts
-            sheet.append([f.name, f.domain, f.workspace, f.current, d.motion, d.rule, f.sourcing_row, f.companies_motion, f.icp_motion, f.partner_row, "; ".join(d.conflicts)])
+            sheet.append([f.name, f.domain, f.workspace, f.current, d.motion, d.rule, f.sourcing_row, f.companies_motion, f.icp_motion, f.partner_row, f.employees, f.revenue_usd, f.funding_usd, "; ".join(d.conflicts), d.reason])
     book.save(path)
 
 

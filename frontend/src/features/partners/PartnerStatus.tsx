@@ -39,7 +39,7 @@ export function PartnerStatus({ account }: { account: PartnerAccountRecord }) {
 
   return (
     <Card data-tour="partner-status">
-      <CardHeader title="Status" actions={<Badge tone={stopped ? "warning" : "success"}>{stopped ? WORDS[stopped] : "Active"}</Badge>} />
+      <CardHeader title="Status" actions={<Badge tone={stopped ? "warning" : "success"}>{stopped ? WORDS[stopped] : account.in_pipeline ? "In pipeline" : "Active"}</Badge>} />
       <div className="flex flex-col gap-3 p-4">
         {stopped ? (
           <>
@@ -51,7 +51,7 @@ export function PartnerStatus({ account }: { account: PartnerAccountRecord }) {
           </>
         ) : (
           <>
-            <p className="text-xs text-fg-muted">Active. Mark it Not a fit or Do not contact to stop Partnerships' outreach to its people and take it off the working lists.</p>
+            <p className="text-xs text-fg-muted">{account.in_pipeline ? "In pipeline: a partner deal is open from the first meeting on, so it reads In pipeline while it is Active. " : "Active. "}Mark it Not a fit or Do not contact to stop Partnerships' outreach to its people and take it off the working lists.</p>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" onClick={() => open("not_a_fit")}>
                 Not a fit

@@ -43,9 +43,16 @@ async def test_status_is_worked_out_in_order_and_a_persons_decision_comes_first(
     won = await account("Won Co", account_status="in_pipeline")
     await make_deal(db_session, won, name="Won", stage="closed_won")
     await meeting(db_session, won, at=soon)
+    # A deal at Demo scheduled or later is In Pipeline even with its own meeting coming up (19 Nov: the future meeting used to outrank it).
     booked = await account("Booked Co", account_status="in_progress")
     await make_deal(db_session, booked, name="Booked", stage="demo_scheduled")
     await meeting(db_session, booked, at=soon)
+    # A deal still at Discovery is a first conversation: the meeting coming up still reads Meeting Booked.
+    discovery = await account("Discovery Co")
+    await make_deal(db_session, discovery, name="Discovery", stage="discovery_scheduled")
+    await meeting(db_session, discovery, at=soon)
+    discovery_idle = await account("Discovery Idle Co")
+    await make_deal(db_session, discovery_idle, name="Discovery idle", stage="discovery_done")
     pipeline = await account("Pipeline Co")
     await make_deal(db_session, pipeline, name="Open", stage="demo_done")
     stale = await account("Stale Co", account_status="in_pipeline")
@@ -71,7 +78,9 @@ async def test_status_is_worked_out_in_order_and_a_persons_decision_comes_first(
 
     shown = await listed(api, token)
     assert shown["Won Co"] == "customer"
-    assert shown["Booked Co"] == "meeting_booked"
+    assert shown["Booked Co"] == "in_pipeline"
+    assert shown["Discovery Co"] == "meeting_booked"
+    assert shown["Discovery Idle Co"] == "in_pipeline"  # any open deal still counts when no meeting is coming up
     assert shown["Pipeline Co"] == "in_pipeline"
     assert shown["Stale Co"] is None
     assert shown["Held Co"] == "meeting_done"
@@ -83,7 +92,8 @@ async def test_status_is_worked_out_in_order_and_a_persons_decision_comes_first(
     assert shown["Meeting On Deal Co"] == "meeting_booked"
 
     # The filter finds what the column says, and the account's own page agrees.
-    assert set(await listed(api, token, status="meeting_booked")) == {"Booked Co", "Meeting On Deal Co"}
+    assert set(await listed(api, token, status="meeting_booked")) == {"Discovery Co", "Meeting On Deal Co"}
+    assert {"Booked Co", "Pipeline Co", "Discovery Idle Co"} <= set(await listed(api, token, status="in_pipeline"))
     assert set(await listed(api, token, status="customer")) == {"Won Co"}
     assert {"Stale Co", "Unlogged Co", "Idle Co", "Internal Co"} <= set(await listed(api, token, status="unset"))
     assert "Decided Co" not in await listed(api, token, status="in_pipeline")
