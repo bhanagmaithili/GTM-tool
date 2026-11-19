@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FaqPage, MeRead } from "@/shared/api/generated/model";
@@ -25,6 +26,17 @@ const page = (fields: Partial<FaqPage> = {}): FaqPage => ({
   ...fields,
 }); // prettier-ignore
 
+function Where() {
+  return <span data-testid="where">{useLocation().search}</span>;
+}
+const open = (url = "/settings/faqs") =>
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <FaqsSection canEdit me={{} as MeRead} />
+      <Where />
+    </MemoryRouter>,
+  );
+
 describe("Settings: FAQs", () => {
   beforeEach(() => {
     for (const mock of [api.add, api.accept, api.dismiss, api.merge]) mock.mockReset().mockResolvedValue(page());
@@ -32,13 +44,13 @@ describe("Settings: FAQs", () => {
   });
 
   it("lists the approved FAQs with their tags, who approved them and how often they were used", () => {
-    render(<FaqsSection canEdit me={{} as MeRead} />);
+    open();
     expect(screen.getByText("Does Beacon support single sign on?")).toBeTruthy();
     expect(screen.getByText(/security · Both · used 3 times · approved by Annie/)).toBeTruthy();
   });
 
   it("adds an FAQ with its tags", async () => {
-    render(<FaqsSection canEdit me={{} as MeRead} />);
+    open();
     fireEvent.click(screen.getByRole("button", { name: /Add FAQ/ }));
     fireEvent.change(screen.getByLabelText("Question"), { target: { value: "Is there an API?" } });
     fireEvent.change(screen.getByLabelText("Answer"), { target: { value: "Yes." } });
@@ -48,7 +60,7 @@ describe("Settings: FAQs", () => {
   });
 
   it("accepts, merges or rejects a suggestion", async () => {
-    render(<FaqsSection canEdit me={{} as MeRead} />);
+    open();
     fireEvent.click(screen.getByRole("tab", { name: /Suggestions/ }));
     expect(screen.getByText(/Came up 3 times/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
@@ -62,7 +74,7 @@ describe("Settings: FAQs", () => {
 
   it("a risky suggestion can't be accepted in one click and shows why", () => {
     api.data = page({ suggestions: [{ id: "s2", question: "Do you offer discounts?", proposed_answer: "Pricing is per seat.", rep_answers: [], review_for: ["price"], asked_count: 2, workspace: "sales", created_at: "2026-11-06T10:00:00Z" }] });
-    render(<FaqsSection canEdit me={{} as MeRead} />);
+    open();
     fireEvent.click(screen.getByRole("tab", { name: /Suggestions/ }));
     expect(screen.getByText(/mentions price/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
@@ -72,8 +84,67 @@ describe("Settings: FAQs", () => {
 
   it("someone who can't edit sees the approved list only", () => {
     api.data = page({ can_edit: false, suggestions: [] });
-    render(<FaqsSection canEdit me={{} as MeRead} />);
+    open();
     expect(screen.queryByRole("tab", { name: /Suggestions/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Add FAQ/ })).toBeNull();
+  });
+
+  it("opens on the Suggestions tab from ?tab=suggestions, and writes the tab to the address when it changes", () => {
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByText(/Came up 3 times/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Approved FAQs/ }));
+    expect(screen.getByTestId("where").textContent).toBe("");
+    fireEvent.click(screen.getByRole("tab", { name: /Suggestions/ }));
+    expect(screen.getByTestId("where").textContent).toBe("?tab=suggestions");
+  });
+
+  it("an unknown tab in the address falls back to Approved FAQs", () => {
+    open("/settings/faqs?tab=nonsense");
+    expect(screen.getByText("Does Beacon support single sign on?")).toBeTruthy();
+  });
+
+  it("the Suggestions tab says when the daily check last ran and what it found", () => {
+    api.data = page({ last_checked: { on: "2026-11-19", found: 0 } });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/Last checked 2026-11-19: found 0 new suggestions/);
+  });
+
+  it("the note says the check failed, and why, instead of found 0", () => {
+    api.data = page({ last_checked: { on: "2026-11-19", found: 0, error: "TimeoutError: query took too long" } });
+    open("/settings/faqs?tab=suggestions");
+    const note = screen.getByTestId("faqs-last-checked").textContent ?? "";
+    expect(note).toMatch(/Last checked 2026-11-19: failed \(TimeoutError: query took too long\)/);
+    expect(note).not.toMatch(/found 0/);
+  });
+
+  it("says plainly when the daily check has never run", () => {
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/has not run yet/);
+  });
+
+  it("the note says what each source found, and why one failed", () => {
+    api.data = page({ last_checked: { on: "2026-11-19", found: 2, sources: [{ source: "email", found: 2, error: null }, { source: "meetings", found: 0, error: "RuntimeError: unreadable" }] } });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/Last checked 2026-11-19: email 2, meetings failed \(RuntimeError: unreadable\)/);
+  });
+
+  it("the note says how many calls were cut at the cap", () => {
+    api.data = page({ last_checked: { on: "2026-11-19", found: 1, sources: [{ source: "email", found: 0, error: null }, { source: "meetings", found: 1, error: null, cut: 3, calls: 9, no_turns: 1 }] } });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/3 calls were cut at 40,000 characters/);
+  });
+
+  it("a suggestion asked in one call says so", () => {
+    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 1, workspace: "sales" as const, created_at: "2026-11-06T10:00:00Z" };
+    api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "single_call", ...base }] });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("suggestion-source").textContent).toBe("Source: meeting, asked in one call only.");
+  });
+
+  it("each suggestion says whether it came from a meeting or an email", () => {
+    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 2, workspace: "sales" as const, created_at: "2026-11-06T10:00:00Z" };
+    api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "meeting", ...base }, { id: "b", question: "From a reply?", ...base }] });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getAllByTestId("suggestion-source").map((node) => node.textContent)).toEqual(["Source: meeting.", "Source: email."]);
   });
 });

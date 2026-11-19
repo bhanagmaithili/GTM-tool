@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import type { MarketingSummary } from "@/shared/api/generated/model";
 import { formatNumber } from "@/shared/lib/format";
+import { UNASSIGNED_LEADS } from "../queue/kinds/targets";
 import { compactMoney } from "@/shared/lib/money";
 
 function Number_({ label, value, detail }: { label: string; value: string; detail?: string }) {
@@ -32,7 +33,7 @@ export function InboundBlock({ summary: m, canAssign }: { summary: MarketingSumm
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         {canAssign && m.pickup.unassigned ? (
-          <Link to="/marketing-inbound" className="text-accent hover:underline">
+          <Link to={UNASSIGNED_LEADS} className="text-accent hover:underline">
             Assign {m.pickup.unassigned} unassigned →
           </Link>
         ) : null}

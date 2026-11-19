@@ -11,14 +11,19 @@ from datetime import datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.faq import words
+from gtm.modules.faq import meeting_parse, meetings_source, notify, words
 from gtm.modules.faq.models import FaqRecord, FaqSuggestionRecord
 from gtm.modules.mailboxes import privacy
 from gtm.modules.outreach import settings as outreach_settings_module
 
 log = logging.getLogger(__name__)
 LAST_RUN = "faq_suggested_on"
+LAST_SOURCES = "faq_suggested_sources"  # per source: {"email": {"found": n, "error": None}, "meetings": {...}}; a source that threw says why, and the other still ran
+LAST_FOUND = "faq_suggested_found"  # how many the last daily step added, kept beside LAST_RUN so Settings can say when it last looked
+LAST_ERROR = "faq_suggested_error"  # why the last daily step failed (short text), cleared by the next clean run, so a failure never reads as "found 0"
+MAX_ERROR = 300
 LOOKBACK_DAYS, KEEP_DAYS, MIN_ASKED, LONG_ANSWER, MAX_NEW, MAX_ANSWERS = 14, 90, 2, 300, 20, 3
+SINGLE_VIA = "single_call"  # added_via of a suggestion asked once (the meeting rule's second path), so the reviewer sees it
 _s, _f = FaqSuggestionRecord, FaqRecord
 
 _REPLIES = text("""
@@ -36,10 +41,10 @@ ORDER BY b.created_at LIMIT 1
 """)
 
 
-async def _candidates(session: AsyncSession, now: datetime) -> list[tuple[uuid.UUID, str, str]]:
-    """(source activity, a question, the rep's cleaned answer), for question-like replies that were answered."""
+async def _candidates(session: AsyncSession, now: datetime) -> list[tuple[uuid.UUID, str, str, uuid.UUID | None]]:
+    """(source activity, a question, the rep's cleaned answer, the activity to link), for question-like replies that were answered."""
     skip = {str(user) for user in await privacy.unsynced_users(session)}
-    found: list[tuple[uuid.UUID, str, str]] = []
+    found: list[tuple[uuid.UUID, str, str, uuid.UUID | None]] = []
     for row in (await session.execute(_REPLIES, {"since": now - timedelta(days=LOOKBACK_DAYS)})).mappings().all():
         if not row["synced_by"] or row["synced_by"] in skip:
             continue
@@ -50,7 +55,7 @@ async def _candidates(session: AsyncSession, now: datetime) -> list[tuple[uuid.U
         answer = words.answer_of(answered["content"])
         if len(answer) < words.MIN_ANSWER or not words.is_clean(answer, identity, strict=False):
             continue
-        found.extend((row["id"], question, answer) for question in words.questions_in(row["content"]) if words.is_clean(question, identity, strict=True))
+        found.extend((row["id"], question, answer, row["id"]) for question in words.questions_in(row["content"]) if words.is_clean(question, identity, strict=True))
     return found
 
 
@@ -62,39 +67,98 @@ async def run(session: AsyncSession, now: datetime) -> int:
         return 0
     try:
         async with session.begin_nested():
-            made = await _suggest(session, now)
-    except Exception:  # noqa: BLE001 - the daily step must never stop the tick
+            report = await _suggest(session, now)
+    except Exception as error:  # noqa: BLE001 - the daily step must never stop the tick
         log.exception("faq: the daily suggestion step failed")
-        made = 0
-    await outreach_settings_module.save_state(session, {LAST_RUN: today})
+        report = {name: {"found": 0, "error": _why(error)} for name in SOURCES}
+    made = sum(int(part["found"]) for part in report.values())
+    await outreach_settings_module.save_state(session, {LAST_RUN: today, LAST_FOUND: made, LAST_SOURCES: report, LAST_ERROR: _summary(report)})
+    if made:
+        await notify.tell(session, now)
     await session.commit()
     return made
 
 
-async def _suggest(session: AsyncSession, now: datetime) -> int:
+async def last_checked(session: AsyncSession) -> tuple[str, int, str | None] | None:
+    """(the day the daily step last ran, how many it found, why it failed or None), or None when it has never run."""
+    state = await outreach_settings_module.state_of(session)
+    return (str(state[LAST_RUN]), int(state.get(LAST_FOUND) or 0), str(state[LAST_ERROR]) if state.get(LAST_ERROR) else None) if state.get(LAST_RUN) else None
+
+
+def _summary(report: dict[str, dict]) -> str | None:
+    """The overall error kept for older readers: None on a clean run, the one error when every source failed the same way (the whole step), else 'meetings failed: ..' joined."""
+    failed = {name: str(part["error"]) for name, part in report.items() if part.get("error")}
+    if not failed:
+        return None
+    if len(failed) == len(report) and len(set(failed.values())) == 1:
+        return next(iter(failed.values()))[:MAX_ERROR]
+    return "; ".join(f"{name} failed: {why}" for name, why in failed.items())[:MAX_ERROR]
+
+
+def _why(error: Exception) -> str:
+    return f"{type(error).__name__}: {str(error)[:120]}".strip(": ")
+
+
+async def last_extras(session: AsyncSession) -> dict[str, dict]:
+    """Plain per-source counts beyond found/error (meetings: calls read, calls with no turns, calls cut at the cap)."""
+    saved = (await outreach_settings_module.state_of(session)).get(LAST_SOURCES) or {}
+    return {name: {k: int(v) for k, v in part.items() if k in ("calls", "no_turns", "cut")} for name, part in saved.items() if isinstance(part, dict)}
+
+
+async def last_sources(session: AsyncSession) -> list[tuple[str, int, str | None]]:
+    """(source, found, why it failed or None) from the last run, in the order the sources run. Empty before the first run with sources."""
+    saved = (await outreach_settings_module.state_of(session)).get(LAST_SOURCES) or {}
+    return [(name, int(saved[name].get("found") or 0), saved[name].get("error")) for name in SOURCES if isinstance(saved.get(name), dict)]
+
+
+async def _email(session: AsyncSession, now: datetime) -> tuple[list[tuple[uuid.UUID, str, str, uuid.UUID | None]], dict]:
+    return await _candidates(session, now), {}
+
+
+async def _meetings(session: AsyncSession, now: datetime) -> tuple[list[tuple[uuid.UUID, str, str, uuid.UUID | None]], dict]:
+    reading = await meetings_source.read(session, now)
+    return [(c.call, c.question, c.answer, c.link) for c in reading.found], {"calls": reading.calls, "no_turns": reading.no_turns, "cut": reading.cut}
+
+
+# name -> (reader, what a suggestion records in added_via: empty for email, as before, and whether the meeting rules apply)
+SOURCES: dict[str, tuple] = {"email": (_email, None, False), "meetings": (_meetings, "meeting", True)}
+
+
+async def _suggest(session: AsyncSession, now: datetime) -> dict[str, dict]:
     await session.execute(text("DELETE FROM faq_suggestion WHERE status = 'pending' AND created_at < :old"), {"old": now - timedelta(days=KEEP_DAYS)})
     known = [q for (q,) in (await session.execute(text("SELECT question FROM faq WHERE status = 'approved' UNION SELECT question FROM faq_suggestion WHERE question <> ''"))).all()]
     dismissed = [k for (k,) in (await session.execute(text("SELECT question_key FROM faq_suggestion WHERE status = 'dismissed'"))).all()]
-    groups: list[dict] = []
-    for activity_id, question, answer in await _candidates(session, now):
-        for group in groups:
-            if words.same_question(group["question"], question):
-                group["sources"].add(activity_id)
-                if answer not in group["answers"] and len(group["answers"]) < MAX_ANSWERS:
-                    group["answers"].append(answer)
-                if len(answer) > len(group["answer"]):
-                    group["answer"] = answer
-                break
-        else:
-            groups.append({"question": question, "answer": answer, "answers": [answer], "sources": {activity_id}})
-    made = 0
+    report: dict[str, dict] = {}
+    total = 0
+    for name, (reader, via, strict) in SOURCES.items():
+        try:
+            async with session.begin_nested():
+                found, extra = await reader(session, now)
+                made = _propose(session, now, found, known, dismissed, via, MAX_NEW - total, strict)
+            report[name] = {"found": made, "error": None, **extra}
+            total += made
+        except Exception as error:  # noqa: BLE001 - one source failing must not stop the other
+            log.exception("faq: the %s source failed", name)
+            report[name] = {"found": 0, "error": _why(error)}
+    return report
+
+
+def _propose(session: AsyncSession, now: datetime, found: list[tuple[uuid.UUID, str, str, uuid.UUID | None]], known: list[str], dismissed: list[str], via: str | None, room: int, meeting_rules: bool = False) -> int:
+    """Groups near-identical questions and adds those asked in two or more threads or calls, or answered at length, that are new. ``sources`` counts distinct emails or calls. Email: asked twice, or an answer of 300+ characters. Meetings: asked in two calls; or asked once with a rep answer of 25+ words (labelled single_call, at most 5 a day); there is no character door."""
+    groups = words.group_questions(found, MAX_ANSWERS)
+    made = singles = 0
     for group in sorted(groups, key=lambda g: -len(g["sources"])):
         asked = len(group["sources"])
-        if made >= MAX_NEW or (asked < MIN_ASKED and len(group["answer"]) < LONG_ANSWER):
+        once = asked < MIN_ASKED
+        if made >= room or (once and not meeting_rules and len(group["answer"]) < LONG_ANSWER):
+            continue
+        if once and meeting_rules and meeting_parse.single_call_ok(group["answer"], singles) is False:
             continue
         if any(words.same_question(group["question"], other) for other in known) or words.key_of(group["question"]) in dismissed:
             continue
-        session.add(_s(id=uuid.uuid4(), question=group["question"][:300], rep_answer=group["answer"], answers=group["answers"], review_for=words.review_reasons(group["answer"]), workspace="sales", question_key=words.key_of(group["question"]), source_activity_id=sorted(group["sources"], key=str)[0], asked_count=asked, status="pending", created_at=now))
+        first = sorted(group["sources"], key=str)[0]
+        session.add(_s(id=uuid.uuid4(), question=group["question"][:300], rep_answer=group["answer"], answers=group["answers"], review_for=words.review_reasons(group["answer"]), workspace="sales", question_key=words.key_of(group["question"]), source_activity_id=group["links"][first], asked_count=asked, status="pending", created_at=now, added_via=SINGLE_VIA if once and meeting_rules else via))
         known.append(group["question"])
         made += 1
+        singles += bool(once and meeting_rules)
     return made

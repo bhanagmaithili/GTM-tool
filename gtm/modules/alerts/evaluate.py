@@ -85,7 +85,7 @@ def _to(run: Run, people: list[uuid.UUID | None]) -> list[uuid.UUID]:
 
 
 LEAD_LOOKBACK = timedelta(days=7)  # switching the rule on doesn't tell about an old backlog; the lead inbox lists it
-LEAD_INBOX = "/marketing-inbound/inbox"
+LEAD_INBOX = "/marketing-inbound"  # the lead inbox itself (opens on Pending); /marketing-inbound/inbox is only a redirect to it
 
 
 def _waited(since: datetime, now: datetime) -> str:
@@ -129,7 +129,7 @@ async def approval_waiting(run: Run, s: dict[str, Any]) -> list[Alert]:
         what = f"{row.kind} approval" + (f" for {row.description}" if row.description else "")
         who = _to(run, [*await approvals.current_approvers(run.session, row), *_ids(s["notify"])])
         out += [Alert(user, "approval_waiting", f"Approval waiting: {event_name}", f"A {what} is waiting for an answer.", f"alert:approval_waiting:{row.id}:{row.step}",
-                      {"url": f"/events/{row.event_id}"}) for user in who]  # fmt: skip
+                      {"url": f"/approvals/{row.id}", "event_id": str(row.event_id)}) for user in who]  # fmt: skip
     return out
 
 

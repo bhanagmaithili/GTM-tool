@@ -225,7 +225,7 @@ async def send_pre_event_alerts(session) -> int:
         for person in alert.recipients:
             await create_notification(
                 session, user_id=person, type="event_pre_alert", title=f"{alert.event.name} is in {alert.days} days", body=f"{count} watched {'company is' if count == 1 else 'companies are'} taking part: {listed}" if count else "No watched companies found yet.",
-                action_payload={"url": "/settings/events"}, dedup_key=f"events:pre:{alert.event.id}:{alert.days}", commit=False,
+                action_payload={"url": f"/events/{alert.event.id}"}, dedup_key=f"events:pre:{alert.event.id}:{alert.days}", commit=False,
             )  # fmt: skip
             sent += 1
         date_text = alert.event.date_start.isoformat() if alert.event.date_start else ""

@@ -3,7 +3,7 @@
 A marketing account (the Marketing dashboard cohort) with no SDR and no owner has nobody whose clock is running, so the pickup rule
 never fires for it. This counts the ones that have waited longer than the pickup window, measured in working hours on the default
 schedule (no SDR means no personal schedule), and tells the approvers once a day: "N marketing leads have no SDR yet", with names
-and a link to the Marketing dashboard.
+and a link to the marketing leads list filtered to them.
 
 OFF unless ``lead_automation.unassigned_notice_on`` is true (read with getattr, so it is off until that column exists). Nothing goes
 outside the CRM: one bell notification per approver, de-duplicated per (approver, day) by ``dedup_key`` like every other bell alert.
@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 DAYS = 30  # the dashboard's range
 NAMES_LISTED = 10
 KIND = "lead_pickup_overdue"  # the bell's "Lead not picked up" kind; a new kind would need the inbox and the classic type list
-PATH = "/marketing-dashboard?view=unassigned"  # opens the Hand-off list on the leads with no SDR or owner
+PATH = "/accounts?origin=marketing&mine=0&ae=__unassigned__&sdr=__unassigned__"  # the marketing leads list (Accounts, Marketing source), filtered to no AE and no SDR; assign from its bulk bar
 
 _notifications = table(
     "notifications", column("id", UUID), column("user_id", UUID), column("type", String), column("title", Text), column("body", Text),
@@ -69,7 +69,7 @@ def build(waiting: list[str], day: str, recipients: tuple[uuid.UUID, ...], base_
     names = tuple(sorted(waiting, key=str.lower))
     shown = ", ".join(names[:NAMES_LISTED]) + (f" and {len(names) - NAMES_LISTED} more" if len(names) > NAMES_LISTED else "")
     everyone = max(total or 0, len(names))
-    body = f"No SDR or owner after the pickup window: {shown}. {everyone} marketing lead{' has' if everyone == 1 else 's have'} no SDR in all; the Hand-off list on the Marketing dashboard shows them, and you assign them there."
+    body = f"No SDR or owner after the pickup window: {shown}. {everyone} marketing lead{' has' if everyone == 1 else 's have'} no SDR in all; the marketing leads list, filtered to no AE and no SDR, shows them, and you assign them there."
     return Notice(day=day, count=len(names), names=names, title=_title(len(names)), body=body, url=f"{base_url.rstrip('/')}{PATH}", total=everyone, recipients=recipients)
 
 

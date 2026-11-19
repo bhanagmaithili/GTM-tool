@@ -57,4 +57,17 @@ describe("A link to Review & send", () => {
     at("/review-send?draft=d1&rep=u2");
     expect(api.params[api.params.length - 1]).toMatchObject({ rep_id: "u2" });
   });
+
+  it("shows only the people a bell names, and says how to see everything", () => {
+    at("/review-send?people=c1");
+    expect(screen.getByText("Showing the 1 person this is about.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Show all my steps" })).toBeInTheDocument();
+    expect(screen.getByText("Test Person")).toBeInTheDocument();
+  });
+
+  it("leaves out everyone else", () => {
+    at("/review-send?people=someone-else");
+    expect(screen.getByText("None of the people this is about has a step waiting now.")).toBeInTheDocument();
+    expect(screen.queryByText("Test Person")).not.toBeInTheDocument();
+  });
 });

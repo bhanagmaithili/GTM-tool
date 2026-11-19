@@ -299,6 +299,7 @@ async def test_the_two_alert_rules_ship_off_and_follow_the_chain(db_session, api
     late = {(a.user_id, a.dedup_key.rsplit(":", 1)[1]) for a in alerts if a.kind == "checklist_overdue" and f":{item.id}:" in a.dedup_key}
     assert late == {(owner, "owner"), (head, "first")}  # four days late: the owner, then the first step; the last step is not yet
     assert [a.user_id for a in alerts if a.kind == "approval_waiting"] == [head]
+    assert all(a.payload["url"].startswith("/approvals/") for a in alerts if a.kind == "approval_waiting")  # the approval request page (App.tsx: approvals/:id), not the event
     # A sales-owned item follows the sales chain: its own first step, not the marketing head.
     await checklist.change(db_session, event, item.id, {"owner_kind": "sales"}, datetime.utcnow())
     rule["settings"].update({"sales_first_notify": [str(admin_id)], "sales_last_notify": []})

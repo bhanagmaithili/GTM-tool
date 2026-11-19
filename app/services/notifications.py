@@ -149,7 +149,7 @@ async def notify_records_added(
             type="records_added",
             title=title,
             body=body,
-            action_payload={"kind": kind, "count": count, "actor": who, "detail": detail},
+            action_payload={"kind": kind, "count": count, "actor": who, "detail": detail, **({"url": f"/{kind}"} if kind in ("prospects", "accounts") else {})},
             dedup_key=f"{dedup_key}:{rid}" if dedup_key else None,
             push=False,  # informational — don't push-spam; the bell is enough
         )

@@ -66,6 +66,7 @@ KINDS: dict[str, Kind] = {
     "feedback_received": Kind("Feedback", "action"),  # gtm/modules/feedback/tell.py
     "feedback_needs_you": Kind("Feedback to approve", "action", "urgent"),
     "pause_sent_back": Kind("Pause sent back", "action"),  # gtm/modules/outreach/pause_review.py
+    "faq_suggestion": Kind("FAQ suggestions", "action"),  # gtm/modules/faq/notify.py
     # News.
     "plan_milestone": Kind("Milestone", "updates", "fyi"),  # an alert rule
     "records_added": Kind("Records added", "updates", "fyi"),  # app/services/notifications.py, on an add or import
@@ -87,7 +88,21 @@ RETIRED: dict[str, Kind] = {
     "demo_done": Kind("Demo held", "updates"),
     "demo_rescheduled": Kind("Demo moved", "updates"),
 }
-LABELS: dict[str, Kind] = {**RETIRED, **KINDS}
+# --- R2.1 audit (E1): kinds sent today that were missing from KINDS (they showed as a generic "Update"). Boxes stay as they were
+# (Updates), so no count moves; whether any should become Needs action is a product call. Fold into KINDS once merged. ---
+AUDITED: dict[str, Kind] = {
+    "sourcing_assigned": Kind("New account", "updates", "fyi"),  # app/tasks/sourcing.py: assigned from the Account Backlog or Signals
+    "signal_nudge": Kind("Signal to look at", "updates"),  # gtm/modules/watchtower/triage.py: a teammate asks you to look at an account's signal
+    "outreach_from_refused": Kind("Alias refused", "updates"),  # gtm/modules/outreach/alias_send.py
+    "outreach_inbox_resumed": Kind("Inbox resumed", "updates", "fyi"),  # gtm/modules/outreach/inbox_health.py
+    "ownership_health": Kind("Ownership health", "updates"),  # gtm/modules/ownershiphealth/job.py
+    "review_action": Kind("Review action", "updates"),  # gtm/modules/salesreview/actions.py (and Marketing's channel review)
+    "linkedin_not_found": Kind("Not found on LinkedIn", "updates"),  # gtm/modules/linkedin_send/verify.py
+    "watchtower_download": Kind("Watchtower download", "updates"),  # gtm/modules/linkedin_send/card.py
+    "meeting_no_ae": Kind("No AE set", "updates"),  # app/tasks/ae_meeting_reminder.py
+}
+# --- end R2.1 block ---
+LABELS: dict[str, Kind] = {**RETIRED, **KINDS, **AUDITED}
 # Needs action kinds My day already lists from the records themselves (the follow-up, the deal's next step, the suggested
 # deal), so its inbox panel leaves them out rather than show the same work twice. Retired kinds go too: nothing here acts on them.
 SHOWN_ON_MY_DAY = frozenset({"prospect_followup_due", "next_step_due", "meeting_booked_suggest_deal", "meddpicc_behind", "meddpicc_pending", *RETIRED})

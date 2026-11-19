@@ -39360,6 +39360,44 @@
         "title": "FaqAsk",
         "type": "object"
       },
+      "FaqCheck": {
+        "description": "When the daily step that finds suggestions last ran, and how many it added.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "on": {
+            "title": "On",
+            "type": "string"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FaqSourceCheck"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "on",
+          "found"
+        ],
+        "title": "FaqCheck",
+        "type": "object"
+      },
       "FaqIn": {
         "properties": {
           "answer": {
@@ -39469,6 +39507,16 @@
             "title": "Faqs",
             "type": "array"
           },
+          "last_checked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaqCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "suggestions": {
             "items": {
               "$ref": "#/components/schemas/SuggestionRead"
@@ -39576,6 +39624,51 @@
           "updated_at"
         ],
         "title": "FaqRead",
+        "type": "object"
+      },
+      "FaqSourceCheck": {
+        "description": "One source of suggestions (email, meetings) at the last daily run: how many it added, or why it failed.",
+        "properties": {
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cut": {
+            "default": 0,
+            "title": "Cut",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "no_turns": {
+            "default": 0,
+            "title": "No Turns",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "found"
+        ],
+        "title": "FaqSourceCheck",
         "type": "object"
       },
       "FeatureOpened": {
@@ -48633,7 +48726,7 @@
                 "type": "null"
               }
             ],
-            "description": "Where opening it goes; none when its buttons decide (a suggested deal).",
+            "description": "Where opening it goes (its record, or the page its producer names); none only when there is nothing to open.",
             "title": "Link"
           },
           "priority": {

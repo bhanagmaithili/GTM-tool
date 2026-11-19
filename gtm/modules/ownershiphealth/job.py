@@ -50,6 +50,6 @@ async def tick(session: AsyncSession, now: datetime) -> int:
                 id=uuid.uuid4(), entity_type="user", entity_id=person, task_type="todo", title=text[:500], description=f"Open the list: {events.crm_url('/ownership-health')}", status="open", priority="medium",
                 source=SOURCE, system_key=f"{SOURCE}:{today}", due_at=now, assigned_to_id=person, created_at=now, updated_at=now, workspace="sales",
             ))  # fmt: skip
-        told += await tell.bell(session, person, "ownership_health", "Ownership health", f"{text}. Open /ownership-health to see who and where.", None, now, dedupe=f"{SOURCE}:{today}")
+        told += await tell.bell(session, person, "ownership_health", "Ownership health", f"{text}. Open /ownership-health to see who and where.", None, now, dedupe=f"{SOURCE}:{today}", url="/ownership-health")
     await session.commit()
     return told

@@ -12,6 +12,7 @@ import { compactMoney } from "@/shared/lib/money";
 import { Button, toast, type TagColor } from "@/shared/ui";
 import { QueueRow } from "../queue/QueueRow";
 import { SdrRollup } from "./SdrRollup";
+import { UNTOUCHED_LEADS } from "../queue/kinds/targets";
 import type { RowParts } from "../queue/kinds/shared";
 
 const pct = (value: number | null | undefined) => (value === null || value === undefined ? "—" : `${Math.round(value)}%`);
@@ -156,8 +157,8 @@ export function TeamBlock({ attainment: a, review, team, inboundWaiting, now, ca
       {inboundWaiting ? (
         <p className="text-xs text-fg-muted">
           Inbound: {inboundWaiting} {inboundWaiting === 1 ? "lead" : "leads"} waiting on sales.{" "}
-          <Link to="/marketing-inbound" className="text-accent hover:underline">
-            Open inbound →
+          <Link to={UNTOUCHED_LEADS} className="text-accent hover:underline">
+            Open the leads →
           </Link>
         </p>
       ) : null}

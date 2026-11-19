@@ -23,6 +23,7 @@ export function noCampaignParts(item: ItemOf<"no_campaign">): RowParts {
     kind: item.kind,
     mark: <ListPlus />,
     title,
+    href: listFor(workspace, startFirst ? "some" : "none"),
     subtitle: `${pieces.join(" · ")}. Not parked, held or on a live deal.`,
     primary: (ink) => (
       <PrimaryLink to={listFor(workspace, startFirst ? "some" : "none")} ink={ink}>

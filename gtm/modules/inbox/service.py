@@ -1,7 +1,7 @@
 """Reading and working someone's inbox. Alerts are the legacy app's notification rows; done is ``dismissed_at``.
 
 Needs action lists the kinds that ask something of the person, urgent first; Updates lists the rest. A snoozed item
-stays out of both until its time, then comes back unread. Every item links to the record it's about.
+stays out of both until its time, then comes back unread. Every item opens what it's about (gtm.modules.inbox.links): its record, or the page or list its producer names.
 
 A Needs action item expires two weeks after it came in (or after its snooze ended): a reminder nobody acted on in two
 weeks is stale, and the record it points at shows what's current. Expired items are only counted. My day lists the open
@@ -20,7 +20,7 @@ from sqlalchemy import DateTime, String, Text, and_, case, column, func, or_, se
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle.vocabulary import BELL_BRIEF
+from gtm.modules.inbox import links
 from gtm.modules.inbox.kinds import kind_of, kinds_in
 from gtm.modules.inbox.schemas import InboxBox, InboxCounts, InboxItem, InboxPage, InboxRecord
 from gtm.modules.mailboxes import privacy
@@ -36,7 +36,7 @@ _deals = workspace.table("deals", column("id", UUID), column("name", String))
 _contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String))
 _companies = table("companies", column("id", UUID), column("name", String))
 _meetings = table("meetings", column("id", UUID), column("title", String))
-SUGGEST_DEAL = "meeting_booked_suggest_deal"
+SUGGEST_DEAL = links.SUGGEST_DEAL
 RECORD_KEYS = (("deal_id", "deal", "/deals/"), ("contact_id", "prospect", "/prospects/"), ("company_id", "account", "/accounts/"),
                ("meeting_id", "meeting", "/meetings/"))  # fmt: skip
 LIMIT = 100
@@ -93,23 +93,6 @@ async def _names(session: AsyncSession, refs: list[tuple[str, uuid.UUID, str]]) 
     return names
 
 
-def _link(row: Any, ref: tuple[str, uuid.UUID, str] | None) -> str | None:
-    if row.type == SUGGEST_DEAL:
-        return None
-    payload = row.action_payload if isinstance(row.action_payload, dict) else {}
-    # A brief is filed under its deal, and opens on the meeting it's for.
-    if row.type == BELL_BRIEF and (meeting := _uuid(payload.get("meeting_id"))):
-        return f"/meetings/{meeting}"
-    if row.type == "meddpicc_pending" and ref is not None:
-        return f"{ref[2]}{ref[1]}?tab=meddpicc&pending=1"
-    if row.type in ("meddpicc_behind", "meddpicc_request", "meddpicc_request_answered") and ref is not None:
-        return f"{ref[2]}{ref[1]}?tab=meddpicc"
-    if ref is not None:
-        return f"{ref[2]}{ref[1]}"
-    url = payload.get("url")
-    return url if isinstance(url, str) and url.startswith("/") and not url.startswith("//") else None
-
-
 async def counts(session: AsyncSession, user_id: uuid.UUID) -> InboxCounts:
     n = NOTIFICATIONS
     action = n.c.type.in_(kinds_in("action"))
@@ -154,11 +137,12 @@ async def to_do(session: AsyncSession, user_id: uuid.UUID, leave_out: Iterable[s
 async def _items(session: AsyncSession, rows: list[Any]) -> list[InboxItem]:
     refs = {row.id: _record_of(row.action_payload) for row in rows}
     names = await _names(session, [r for r in refs.values() if r])
+    people = await links.sent_back_people(session, rows)
     items = []
     for row in rows:
         kind, ref = kind_of(row.type), refs[row.id]
         items.append(InboxItem(
-            id=row.id, kind=row.type, kind_label=kind.label, box=kind.box, priority=kind.priority, title=row.title, body=row.body, link=_link(row, ref),
+            id=row.id, kind=row.type, kind_label=kind.label, box=kind.box, priority=kind.priority, title=row.title, body=row.body, link=links.link_for(row, ref, people.get(row.id)),
             record=InboxRecord(type=ref[0], id=ref[1], name=names.get(ref[1])) if ref else None,  # type: ignore[arg-type]
             created_at=row.created_at, read=row.read_at is not None, done_at=row.dismissed_at or row.accepted_at, snoozed_until=row.snoozed_until,
             can_accept=row.type == SUGGEST_DEAL and row.accepted_at is None and row.dismissed_at is None,

@@ -10,7 +10,7 @@ import type { TaskItem } from "@/shared/api/generated/model";
 import { Button, MenuItem, Tooltip } from "@/shared/ui";
 import type { ItemOf } from "../types";
 import { otherParts } from "./others";
-import { dueFrom } from "./rowText";
+import { dealHref, dueFrom } from "./rowText";
 import { MenuLink, PrimaryLink, snoozeChoices, type Ink, type RowContext, type RowParts } from "./shared";
 
 const dueOf = (at: string | null | undefined, overdue: boolean, now: Date) => (at ? { label: dueFrom(dueLabel(at, now)), late: overdue } : undefined);
@@ -160,7 +160,7 @@ function commitmentParts(item: ItemOf<"commitment">, ctx: RowContext): RowParts 
     kind: "commitment",
     mark: <CircleCheck />,
     title: `You said: ${task.title}`,
-    href: task.record ? recordHref(task.record) : undefined,
+    href: task.record ? (task.record.type === "deal" ? dealHref(task.record.id) : recordHref(task.record)) : undefined,
     subtitle: task.record?.name,
     due: dueOf(task.due_at, item.overdue, ctx.now),
     primary: (ink) => (
@@ -169,7 +169,7 @@ function commitmentParts(item: ItemOf<"commitment">, ctx: RowContext): RowParts 
       </Button>
     ),
     snooze: taskSnooze(task, ctx),
-    menu: task.record ? <MenuLink to={recordHref(task.record)}>Open deal</MenuLink> : undefined,
+    menu: task.record ? <MenuLink to={task.record.type === "deal" ? dealHref(task.record.id) : recordHref(task.record)}>Open deal</MenuLink> : undefined,
     label: `You said ${task.title}`,
   };
 }

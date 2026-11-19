@@ -10,6 +10,9 @@ type Run = (task: () => Promise<FaqPage>, done: string) => Promise<void>;
 
 const asInput = (item: SuggestionRead): FaqIn => ({ question: item.question, answer: item.proposed_answer ?? "", product_area: "", motion: "", persona: "", workspace: item.workspace, reviewed: false });
 
+/** Where the CRM found it: a client meeting, an email reply, or Zippy (which says who asked). */
+const sourceOf = (item: SuggestionRead) => (item.added_via === "meeting" ? "Source: meeting." : item.added_via === "single_call" ? "Source: meeting, asked in one call only." : item.added_via ? "" : "Source: email.");
+
 function One({ item, view, busy, run }: { item: SuggestionRead; view: FaqPage; busy: boolean; run: Run }) {
   const [mode, setMode] = useState<"edit" | "merge" | null>(null);
   const [target, setTarget] = useState(view.faqs[0]?.id ?? "");
@@ -21,7 +24,7 @@ function One({ item, view, busy, run }: { item: SuggestionRead; view: FaqPage; b
   return (
     <div className="flex flex-col gap-2 px-4 py-3">
       <p className="text-sm font-medium text-fg">{item.question}</p>
-      <p className="text-xs text-fg-muted">Came up {item.asked_count} {item.asked_count === 1 ? "time" : "times"}.{item.added_via === "zippy" ? ` Added through Zippy${item.added_by ? ` by ${item.added_by}` : ""}.` : ""}</p>
+      <p className="text-xs text-fg-muted">Came up {item.asked_count} {item.asked_count === 1 ? "time" : "times"}.{item.added_via === "zippy" ? ` Added through Zippy${item.added_by ? ` by ${item.added_by}` : ""}.` : ""} <span data-testid="suggestion-source">{sourceOf(item)}</span></p>
       {item.needs_answer ? <p className="text-xs font-medium text-warning">NEEDS ANSWER: write one before it can be accepted.</p> : null}
       {risky ? <p className="text-xs font-medium text-warning">Needs a close look: it mentions {item.review_for.join(", ")}.</p> : null}
       <div>

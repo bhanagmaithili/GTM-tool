@@ -22,7 +22,7 @@ export interface InboxItem {
   id: string;
   kind: string;
   kind_label: string;
-  /** Where opening it goes; none when its buttons decide (a suggested deal). */
+  /** Where opening it goes (its record, or the page its producer names); none only when there is nothing to open. */
   link: InboxItemLink;
   priority: InboxItemPriority;
   read: boolean;

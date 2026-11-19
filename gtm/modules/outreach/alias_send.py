@@ -33,4 +33,4 @@ async def refused(session: AsyncSession, inbox: OutreachInboxRecord, draft: Outr
     # Nothing else waits on it: they're placed again on what can still send.
     await session.execute(update(_d).where(_d.outreach_inbox_id == inbox.id, _d.status == "scheduled", _d.claimed_at.is_(None), _d.id != draft.id).values(status="approved", outreach_inbox_id=None, scheduled_for=None, updated_at=now))
     await session.execute(update(_d).where(_d.chosen_inbox_id == inbox.id, _d.sent_at.is_(None)).values(chosen_inbox_id=None))
-    await tell.bell(session, inbox.user_id, "outreach_from_refused", f"{REFUSED}: {inbox.email}", why, None, now, dedupe=f"alias-refused:{inbox.id}:{now:%Y-%m-%d}")
+    await tell.bell(session, inbox.user_id, "outreach_from_refused", f"{REFUSED}: {inbox.email}", why, None, now, dedupe=f"alias-refused:{inbox.id}:{now:%Y-%m-%d}", url=f"/review-send?draft={draft.id}")

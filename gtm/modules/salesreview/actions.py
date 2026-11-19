@@ -284,7 +284,7 @@ async def _task(session: AsyncSession, actor: Actor, item: ReviewItem, made: Rev
         id=item.task_id, entity_type="user", entity_id=item.owner_user_id, task_type="todo", title=item.text[:500], description=f"From the weekly review, {made.taken_on:%d %b}: {made.title}." if made else None, status="open",
         priority="medium", source=SOURCE, system_key=f"{SOURCE}:{item.id}", due_at=due, assigned_to_id=item.owner_user_id, created_by_id=actor.user_id, created_at=now, updated_at=now, workspace="sales",
     ))  # fmt: skip
-    await tell.bell(session, item.owner_user_id, "review_action", "An action from the weekly review", item.text[:300], None, now, dedupe=f"{SOURCE}:{item.id}")
+    await tell.bell(session, item.owner_user_id, "review_action", "An action from the weekly review", item.text[:300], None, now, dedupe=f"{SOURCE}:{item.id}", url="/my-day")  # the task is on the owner's My Day
 
 
 def _view(item: ReviewItem) -> ItemView:

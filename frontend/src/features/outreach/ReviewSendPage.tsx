@@ -32,6 +32,7 @@ import { SendBackAll } from "./SendBackAll";
 import { leftIn, nextAfter, workOrder } from "./reviewOrder";
 import { useJustConfirmed } from "./useJustConfirmed";
 import { useScrollToHash } from "./useScrollToHash";
+import { narrowToPeople, peopleOf, peopleShown } from "./reviewPeople";
 import { LinkedInSuggestions, useSuggestionCount } from "./LinkedInSuggestions";
 import { WaitingHeldList, WaitingSummaryLine, WaitingUpcoming } from "./WaitingHeldList";
 
@@ -59,7 +60,9 @@ export default function ReviewSendPage() {
   const confirmCount = useSuggestionCount() * Number(!repId); // the rep's own "Is this them?" questions: not shown while looking at someone else's page
   // Every few seconds while a LinkedIn step waits for Watchtower to confirm it, otherwise as before.
   const query = useGetReviewPage({ tz: TZ, rep_id: repId }, { query: { refetchInterval: (state) => reviewPollInterval(state.state.data) } });
-  const data = query.data;
+  // A bell about a pause that was sent back opens this page for just those people.
+  const people = useMemo(() => peopleOf(params.get("people")), [params]);
+  const data = useMemo(() => narrowToPeople(query.data, people), [query.data, people]);
   useScrollToHash(Boolean(data));
   const { data: team } = useListTeamMembers({ query: { enabled: Boolean(data?.can_choose_rep), staleTime: 5 * 60_000 } });
   const work = useTaskWork();
@@ -206,6 +209,14 @@ export default function ReviewSendPage() {
         {tab === "cycle" ? null : nothing ? <EmptyState title="Nothing waiting" description="Campaign steps land here as they come due, and a task appears here when an account's assigned to you." /> : null}
         {data && tab !== "cycle" ? (
           <>
+            {people ? (
+              <p role="status" className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">
+                {peopleShown(data, people) ? `Showing the ${formatNumber(peopleShown(data, people))} ${peopleShown(data, people) === 1 ? "person" : "people"} this is about.` : "None of the people this is about has a step waiting now."}{" "}
+                <Link to="/review-send" className="text-accent hover:underline">
+                  Show all my steps
+                </Link>
+              </p>
+            ) : null}
             {data.inbox_note ? (
               <p className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">
                 {data.inbox_note}{" "}

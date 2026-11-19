@@ -5,6 +5,7 @@ import { Button, MenuItem, MenuLabel, MenuSeparator } from "@/shared/ui";
 import type { ItemOf } from "../types";
 import { NextStepButton } from "./DealInputs";
 import { dealHref } from "./rowText";
+import { accountHref, bellTarget } from "./targets";
 import { MenuLink, PrimaryLink, type RowContext, type RowParts } from "./shared";
 
 const hoursBetween = (from: Date, to: Date) => Math.max(1, Math.round(Math.abs(to.getTime() - from.getTime()) / 3_600_000));
@@ -20,7 +21,7 @@ function newLeadParts(item: ItemOf<"new_lead">, ctx: RowContext): RowParts {
     kind: "new_lead",
     mark: <UserPlus />,
     title: [lead.account.name, channel, `${count} ${count === 1 ? "person" : "people"}`].filter(Boolean).join(" · "),
-    href: `/accounts/${lead.account.id}`,
+    href: accountHref(lead.account.id),
     subtitle: item.overdue ? `${hoursBetween(due, ctx.now)}h past the 24-hour pickup` : `${hoursBetween(ctx.now, due)}h left of the 24-hour pickup`,
     primary: (ink) =>
       first ? (
@@ -32,13 +33,13 @@ function newLeadParts(item: ItemOf<"new_lead">, ctx: RowContext): RowParts {
           <Mail /> Email {mail.name.split(" ")[0]}
         </Button>
       ) : (
-        <PrimaryLink to={`/accounts/${lead.account.id}`} ink={ink}>
+        <PrimaryLink to={accountHref(lead.account.id)} ink={ink}>
           Open
         </PrimaryLink>
       ),
     menu: (
       <>
-        <MenuLink to={`/accounts/${lead.account.id}`}>Open account</MenuLink>
+        <MenuLink to={accountHref(lead.account.id)}>Open account</MenuLink>
         {lead.prospects.length ? <MenuSeparator /> : null}
         {lead.prospects.map((person) => (
           <MenuLink key={person.id} to={`/prospects/${person.id}`}>
@@ -74,18 +75,22 @@ function updateAskedParts(item: ItemOf<"update_asked">, ctx: RowContext): RowPar
 
 function inboxParts(item: ItemOf<"inbox">, ctx: RowContext): RowParts {
   const bell = item.source;
+  // The bell's link, brought to the exact tab or workspace this row means (targets.ts); the bell itself is unchanged.
+  const href = bellTarget(bell);
+  const opened = { ...bell, link: href ?? null };
   return {
     kind: "inbox",
     mark: <CircleCheck />,
     title: bell.title,
+    href,
     subtitle: bell.body ?? undefined,
     primary: (ink) =>
       bell.can_accept ? (
         <Button size="sm" variant={ink} loading={ctx.inbox.accept.isPending} onClick={() => ctx.inbox.accept.mutate(bell.id)}>
           Create deal
         </Button>
-      ) : bell.link ? (
-        <Button size="sm" variant={ink} onClick={() => ctx.inbox.open(bell)}>
+      ) : href ? (
+        <Button size="sm" variant={ink} onClick={() => ctx.inbox.open(opened)}>
           Open
         </Button>
       ) : (
@@ -103,7 +108,7 @@ function inboxParts(item: ItemOf<"inbox">, ctx: RowContext): RowParts {
         ))}
       </>
     ),
-    menu: bell.can_accept || bell.link ? <MenuItem onSelect={() => ctx.inbox.done.mutate(bell.id)}>Done</MenuItem> : undefined,
+    menu: bell.can_accept || href ? <MenuItem onSelect={() => ctx.inbox.done.mutate(bell.id)}>Done</MenuItem> : undefined,
     label: bell.title,
   };
 }

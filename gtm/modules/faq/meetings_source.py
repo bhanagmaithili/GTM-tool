@@ -1,0 +1,108 @@
+"""FAQ suggestions from meetings: a client's question in a call's transcript, and how the rep answered it in the next turns. Rules only, no AI.
+
+Text read (in this order, one text per call): the notes the deal cycle found (``deal_cycle_meetings.notes_text``, a notetaker's speaker-labelled transcript, cut at 40,000 characters, so a long call's tail is missed), else tl;dv's transcript segments on the call's recording.
+Short notes with no speakers (Gemini summaries) are not read: a question can't be told from a topic there.
+
+Reading the real Gemini shape (BOM, CRLF, summary first, standalone timestamp lines, plain "Full Name: text" turns), the question shape, the answer pairing and the side rules live in ``meeting_parse``.
+Whose side a speaker is: ours when the name is a CRM user or an invite attendee on an internal domain; theirs when the name matches an outside attendee, or (a call with at least one outside attendee) matches nobody on our side. A speaker we can't place on a call with nobody outside is dropped.
+Privacy: only calls clearly mapped to an account (``meeting_mapped``), none a rep ignored, none with nobody outside Beacon, none owned by or synced from a mailbox on the not-synced list.
+Only Sales-workspace calls: a Partnerships call is left alone until a decision says otherwise.
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from sqlalchemy import String, case, column, func, select, table, text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.faq import words
+from gtm.modules.faq.meeting_extract import ParsedCall, extractor
+from gtm.modules.faq.meeting_parse import Turn, clean_pair, name_key, pairs_of, questions_in, segment_turns, side_of, sides, turns_of
+from gtm.modules.mailboxes import privacy
+from gtm.modules.meetings import recordings, work
+from gtm.modules.meetings.repo import internal_domains, meetings
+from gtm.modules.dealcycle.vocabulary import MAX_NOTES_CHARS
+from gtm.platform.identity import UserRecord
+
+LOOKBACK_DAYS = 14
+_state = table("deal_cycle_meetings", column("meeting_id", UUID(as_uuid=True)), column("notes_state", String), column("notes_text", String))
+_companies = table("companies", column("id", UUID(as_uuid=True)), column("name", String), column("domain", String))
+
+
+@dataclass(frozen=True)
+class Candidate:
+    call: uuid.UUID
+    question: str
+    answer: str
+    link: uuid.UUID | None = None  # an activity holding the transcript, when there is one
+
+
+@dataclass
+class Reading:
+    """What one pass over the calls found, with the plain counts the Suggestions tab shows."""
+
+    found: list[Candidate]
+    calls: int = 0  # calls with a text we looked at
+    no_turns: int = 0  # of those, calls with no speaker turns (a summary only)
+    cut: int = 0  # of those, calls whose text was cut at the 40,000-character cap
+
+
+async def candidates(session: AsyncSession, now: datetime) -> list[Candidate]:
+    return (await read(session, now)).found
+
+
+async def read(session: AsyncSession, now: datetime) -> Reading:
+    """Questions from the last two weeks of calls that can be read, each with the answer that followed."""
+    m = meetings.c
+    since = now - timedelta(days=LOOKBACK_DAYS)
+    window = [m.scheduled_at >= since - recordings.WINDOW, m.scheduled_at <= now, func.coalesce(m.status, "") != "cancelled"]
+    everything = (await session.execute(select(m.id, m.scheduled_at, m.company_id, m.attendees, m.external_source, case((m.external_source == "tldv", m.research_data)).label("research_data")).where(*window))).all()
+    internal = await internal_domains(session)
+    twin = recordings.pair(list(everything), internal)
+    by_id = {row.id: row for row in everything}
+    skip = list(await privacy.unsynced_users(session))
+    allowed = (await session.execute(
+        select(m.id, m.title, m.company_id, m.scheduled_at, m.attendees, m.external_source)
+        .where(*window, m.scheduled_at >= since, func.coalesce(m.is_internal, False).is_(False), func.coalesce(m.workspace, "sales") == "sales", m.id.not_in(work.not_client_ids()), privacy.meeting_mapped(meetings),
+               *([func.coalesce(m.owner_user_id.in_(skip), False).is_(False), func.coalesce(m.synced_by_user_id.in_(skip), False).is_(False)] if skip else []))
+    )).all()  # fmt: skip
+    # A recording paired with a calendar call is read as that call, so one call is never two; one whose calendar twin was left out stays left out.
+    todo = [r for r in allowed if not (r.external_source == "tldv" and r.id in twin)]
+    ids = [r.id for r in todo]
+    notes = dict((await session.execute(select(_state.c.meeting_id, _state.c.notes_text).where(_state.c.meeting_id.in_(ids), _state.c.notes_state == "found"))).all()) if ids else {}
+    names = {i: (n, d) for i, n, d in (await session.execute(select(_companies.c.id, _companies.c.name, _companies.c.domain))).all()}
+    team = {name_key(n) for n in (await session.scalars(select(UserRecord.name).where(func.length(UserRecord.name) > 0))).all() if n}
+    found: list[Candidate] = []
+    reading = Reading(found)
+    for row in todo:
+        body = notes.get(row.id) or ""
+        turns = turns_of(body)
+        if not turns:
+            partner = by_id.get(twin.get(row.id)) if row.id in twin else row if row.external_source == "tldv" else None
+            recording = partner.research_data.get("tldv") if partner is not None and isinstance(partner.research_data, dict) else None
+            turns = segment_turns(recording)
+        if body or turns:
+            reading.calls += 1
+            reading.no_turns += not turns
+            reading.cut += len(body) >= MAX_NOTES_CHARS
+        ours, theirs = sides(row.attendees, team, internal)
+        outsider = bool(theirs)
+        company, domain = names.get(row.company_id, (None, None))
+        identity = words.identity_words(company, (domain or "").split(".")[0]) | {w for k in (ours | theirs) for w in k.split() if len(w) >= 3}
+        link = await _activity_of(session, row.id)
+        # THE SEAM: any extractor yields QAPairs; the cleaning below, and everything after it, is the same for all of them.
+        for pair in await extractor().extract(ParsedCall(row.id, turns, ours, theirs, outsider)):
+            if clean_pair(pair.question, pair.answer, identity | pair.names):
+                found.append(Candidate(row.id, pair.question, pair.answer, link))
+    return reading
+
+
+async def _activity_of(session: AsyncSession, meeting_id: uuid.UUID) -> uuid.UUID | None:
+    """The transcript activity the deal cycle logged for this meeting (it carries the meeting id), so a suggestion can lead back to the call."""
+    return await session.scalar(text("SELECT id FROM activities WHERE type = 'transcript' AND (external_source_id = :key OR metadata->>'meeting_id' = :mid) ORDER BY created_at LIMIT 1"), {"key": f"notes:{meeting_id}", "mid": str(meeting_id)})
+
+
+__all__ = ["Candidate", "Reading", "Turn", "candidates", "pairs_of", "questions_in", "read", "segment_turns", "side_of", "sides", "turns_of"]
