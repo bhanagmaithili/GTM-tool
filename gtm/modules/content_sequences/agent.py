@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, pipeline, plain_names, refresh_inputs, research_inputs, service
+from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -216,6 +216,9 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         payload["approved_at"] = piece.approved_at.isoformat() if piece.approved_at else None
         if piece.kind == "video":
             payload["payload_spec"] = YOUTUBE_PAYLOAD_SPEC  # Studio's Publisher shapes package.payload by this top-level spec (without it the model picks its own keys); the video is uploaded by a person, so it stays private
+        elif (spec := package_spec.payload_spec(piece.kind)) is not None:
+            payload["payload_spec"] = spec  # the same for a page, comparison, listing or article: the fields a Framer-ready package carries, with tracked links
+        payload["utm_rules"] = package_spec.utm_rules(piece, (piece.approved_at or now).strftime("%Y%m"))  # source and medium from the kind's tracked-link defaults; Studio's Publisher builds the tracked links by them
     names = await pipeline.hidden_names(session, piece, " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part))  # an anonymised customer is never named to Studio, in the draft call or the package call
     inner = payload.get("request")
     studio.request = {**(studio.request or {}), "payload_keys": sorted(payload), "request_keys": sorted(inner) if isinstance(inner, dict) else [], "client_labels": sorted(str(c.get("client")) for c in payload.get("client_permissions") or [] if isinstance(c, dict))}  # and which clients the permissions list names (the labels already sent to Studio: a stand-in for an anonymised customer, never its real name), so a refusal about a client can be read from the run  # what was sent, by KEY NAME only (never a value), so a field Studio drops can be seen in the run log
@@ -341,6 +344,9 @@ async def finish_package(session: AsyncSession, studio: StudioRunRecord, *, stat
         said = "The content pipeline packaged this piece after approval. Nothing was posted or sent."
     else:
         run.agent_state = "package_failed"
+        error = error or ""
+        if (more := pipeline.package_reasons(parsed)) and more not in error:
+            error = f"{error.rstrip('.')}: {more}" if error else more  # the Publisher's own words (a blocked reason, its open questions) when Studio sent them inside the package
         run.agent_message = f"The approved piece could not be packaged ({(error or 'Studio sent back nothing').rstrip('.')}). It is still approved and ready to post by hand."
         said = run.agent_message
     if piece is not None:

@@ -84,8 +84,8 @@ async def test_the_draft_call_and_the_package_call_never_name_an_anonymised_cust
     assert sent["piece"]["body"] == "a customer cut setup to 4 weeks."
 
 
-@pytest.mark.parametrize("kind,has_spec", [("video", True), ("article", False)])
-async def test_only_a_videos_package_call_carries_the_youtube_payload_spec_and_it_is_private(api, db_session, kind, has_spec):
+@pytest.mark.parametrize("kind,has_spec", [("video", True), ("article", True), ("listing", True), ("newsletter", False)])
+async def test_a_package_call_carries_the_kinds_payload_spec_and_utm_rules_and_a_videos_is_private(api, db_session, kind, has_spec):
     sid, _, owner, _, admin = await _setup(api, db_session)
     await _slots(db_session)
     await _on(api, admin)
@@ -100,5 +100,14 @@ async def test_only_a_videos_package_call_carries_the_youtube_payload_spec_and_i
     package = agent._queue(db_session, await db_session.get(ContentRunRecord, uuid.UUID(run["id"])), agent="pipeline", stage="package", now=datetime(2026, 11, 19), extra={"piece_id": str(piece_id)}, slot=slot)  # type: ignore[arg-type]
     sent = await agent.build(db_session, package, datetime(2026, 11, 19))
     assert ("payload_spec" in sent) is has_spec
-    if has_spec:
+    rules = sent["utm_rules"]
+    assert set(rules) == {"source_by_channel", "medium_by_channel", "campaign_pattern"} and rules["campaign_pattern"].endswith("-202611-{slug}")
+    (channel,) = rules["source_by_channel"]
+    assert rules["medium_by_channel"].keys() == {channel} and f"-{channel}-202611-" in rules["campaign_pattern"]
+    if kind == "video":
         assert sent["payload_spec"]["youtube"]["privacy"] == "private" and set(sent["payload_spec"]["youtube"]) == {"title", "description", "chapters", "tags", "privacy"}
+        assert list(rules["source_by_channel"].values()) == ["youtube"] and list(rules["medium_by_channel"].values()) == ["video"]
+    elif has_spec:
+        key = "article" if kind == "article" else "page"
+        assert set(sent["payload_spec"]) == {key} and {"meta_title", "meta_description", "json_ld", "faq", "tracked_links"} <= set(sent["payload_spec"][key])
+        assert list(rules["source_by_channel"].values()) == (["blog"] if kind == "article" else ["website"])

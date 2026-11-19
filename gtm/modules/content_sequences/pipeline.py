@@ -199,3 +199,18 @@ def draft_of(found: dict[str, Any]) -> tuple[list[dict[str, str]], str | None]:
 def package_of(found: dict[str, Any] | None) -> dict[str, Any] | None:
     part = (found or {}).get("package")
     return part if isinstance(part, dict) and part else {"text": part} if isinstance(part, str) and part.strip() else None
+
+
+def package_reasons(found: dict[str, Any] | None) -> str:
+    """The Publisher's own words inside a package that did not succeed: a string package (such as "blocked: <reason>"), or the package's reason, status and open_questions. Empty when there are none."""
+    part = (found or {}).get("package")
+    said: list[str] = []
+    if isinstance(part, str):
+        said.append(part)
+    elif isinstance(part, dict):
+        said += [_words(part[key]) for key in ("reason", "blocked_reason", "message") if isinstance(part.get(key), str)]
+        if str(part.get("status") or "").lower() in ("blocked", "error", "failed"):
+            said.append(f"package {str(part['status']).lower()}")
+        said += [_words(q if isinstance(q, str) else q.get("question") or q.get("text") or q) for q in part.get("open_questions") or [] if q][:5]
+    line = "; ".join(dict.fromkeys(w.strip() for w in said if w and w.strip()))
+    return line[:400]

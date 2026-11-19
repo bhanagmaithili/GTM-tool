@@ -60,3 +60,22 @@ async def test_package_again_is_for_the_owner_creator_or_an_admin_only(api, db_s
     assert (await api.post(f"{BASE}/runs/{run['id']}/package-again", headers=theirs)).status_code == 403
     assert len(await _studio_runs(db_session)) == 2
     assert (await api.post(f"{BASE}/runs/{run['id']}/package-again", headers=admin)).status_code == 200
+
+
+def test_a_failed_package_says_the_publishers_own_words_when_they_are_inside_the_package():
+    from gtm.modules.content_sequences import pipeline
+
+    assert pipeline.package_reasons({"package": "blocked: the asset is not approved"}) == "blocked: the asset is not approved"
+    said = pipeline.package_reasons({"package": {"status": "blocked", "reason": "no approver", "open_questions": ["payload_spec?", {"question": "utm_rules?"}]}})
+    assert said == "no approver; package blocked; payload_spec?; utm_rules?"
+    assert pipeline.package_reasons({"package": {"payload": {}}}) == "" and pipeline.package_reasons(None) == ""
+
+
+async def test_a_partial_package_shows_the_reason_that_was_inside_the_package_field(api, db_session):
+    run, _, mine, _, _, sid = await _failed_package(api, db_session)
+    assert (await api.post(f"{BASE}/runs/{run['id']}/package-again", headers=mine)).status_code == 200
+    again = (await _studio_runs(db_session))[-1]
+    out = json.dumps({"status": "partial", "package": "blocked: the asset is not approved", "errors": []})
+    await agent.finish(db_session, again, status="succeeded", output=out, error=None, now=NOW.replace(hour=12))
+    shown = await _the_run(api, mine, sid)
+    assert shown["agent_state"] == "package_failed" and "partly finished" in shown["agent_message"] and "blocked: the asset is not approved" in shown["agent_message"]
