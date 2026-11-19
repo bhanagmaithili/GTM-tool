@@ -15,13 +15,14 @@ import { SuggestionsTab } from "./SuggestionsTab";
 /** When the daily step that finds suggestions last ran and what it found, so "why nothing new?" is answered here. */
 function CheckedNote({ view }: { view: FaqPage }) {
   const checked = view.last_checked;
+  const sources = checked?.sources ?? [];
+  const counts = sources.map((source) => (source.error ? `${source.source} failed (${source.error})` : `${source.source} ${source.found}`)).join(", ");
+  const reads = "It reads replies in connected, synced mailboxes and the transcripts of client meetings, once a day.";
   return (
     <p className="text-xs text-fg-muted" data-testid="faqs-last-checked">
-      {checked?.error
-        ? `Last checked ${checked.on}: failed (${checked.error}). It reads mail from connected, synced mailboxes, once a day.`
-        : checked
-        ? `Last checked ${checked.on}: found ${checked.found} new ${checked.found === 1 ? "suggestion" : "suggestions"}. It reads mail from connected, synced mailboxes, once a day.`
-        : "The daily check has not run yet. It reads mail from connected, synced mailboxes, once a day."}
+      {checked
+        ? `Last checked ${checked.on}: ${counts || (checked.error ? `failed (${checked.error})` : `found ${checked.found} new ${checked.found === 1 ? "suggestion" : "suggestions"}`)}. ${reads}`
+        : `The daily check has not run yet. ${reads}`}
     </p>
   );
 }

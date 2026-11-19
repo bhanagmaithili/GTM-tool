@@ -11,13 +11,14 @@ from datetime import datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.faq import notify, words
+from gtm.modules.faq import meetings_source, notify, words
 from gtm.modules.faq.models import FaqRecord, FaqSuggestionRecord
 from gtm.modules.mailboxes import privacy
 from gtm.modules.outreach import settings as outreach_settings_module
 
 log = logging.getLogger(__name__)
 LAST_RUN = "faq_suggested_on"
+LAST_SOURCES = "faq_suggested_sources"  # per source: {"email": {"found": n, "error": None}, "meetings": {...}}; a source that threw says why, and the other still ran
 LAST_FOUND = "faq_suggested_found"  # how many the last daily step added, kept beside LAST_RUN so Settings can say when it last looked
 LAST_ERROR = "faq_suggested_error"  # why the last daily step failed (short text), cleared by the next clean run, so a failure never reads as "found 0"
 MAX_ERROR = 300
@@ -39,10 +40,10 @@ ORDER BY b.created_at LIMIT 1
 """)
 
 
-async def _candidates(session: AsyncSession, now: datetime) -> list[tuple[uuid.UUID, str, str]]:
-    """(source activity, a question, the rep's cleaned answer), for question-like replies that were answered."""
+async def _candidates(session: AsyncSession, now: datetime) -> list[tuple[uuid.UUID, str, str, uuid.UUID | None]]:
+    """(source activity, a question, the rep's cleaned answer, the activity to link), for question-like replies that were answered."""
     skip = {str(user) for user in await privacy.unsynced_users(session)}
-    found: list[tuple[uuid.UUID, str, str]] = []
+    found: list[tuple[uuid.UUID, str, str, uuid.UUID | None]] = []
     for row in (await session.execute(_REPLIES, {"since": now - timedelta(days=LOOKBACK_DAYS)})).mappings().all():
         if not row["synced_by"] or row["synced_by"] in skip:
             continue
@@ -53,7 +54,7 @@ async def _candidates(session: AsyncSession, now: datetime) -> list[tuple[uuid.U
         answer = words.answer_of(answered["content"])
         if len(answer) < words.MIN_ANSWER or not words.is_clean(answer, identity, strict=False):
             continue
-        found.extend((row["id"], question, answer) for question in words.questions_in(row["content"]) if words.is_clean(question, identity, strict=True))
+        found.extend((row["id"], question, answer, row["id"]) for question in words.questions_in(row["content"]) if words.is_clean(question, identity, strict=True))
     return found
 
 
@@ -63,14 +64,14 @@ async def run(session: AsyncSession, now: datetime) -> int:
     today = now.date().isoformat()
     if state.get(LAST_RUN) == today:
         return 0
-    error: str | None = None
     try:
         async with session.begin_nested():
-            made = await _suggest(session, now)
-    except Exception as failure:  # noqa: BLE001 - the daily step must never stop the tick
+            report = await _suggest(session, now)
+    except Exception as error:  # noqa: BLE001 - the daily step must never stop the tick
         log.exception("faq: the daily suggestion step failed")
-        made, error = 0, f"{type(failure).__name__}: {failure}".strip(" :")[:MAX_ERROR]
-    await outreach_settings_module.save_state(session, {LAST_RUN: today, LAST_FOUND: made, LAST_ERROR: error})
+        report = {name: {"found": 0, "error": _why(error)} for name in SOURCES}
+    made = sum(int(part["found"]) for part in report.values())
+    await outreach_settings_module.save_state(session, {LAST_RUN: today, LAST_FOUND: made, LAST_SOURCES: report, LAST_ERROR: _summary(report)})
     if made:
         await notify.tell(session, now)
     await session.commit()
@@ -83,30 +84,80 @@ async def last_checked(session: AsyncSession) -> tuple[str, int, str | None] | N
     return (str(state[LAST_RUN]), int(state.get(LAST_FOUND) or 0), str(state[LAST_ERROR]) if state.get(LAST_ERROR) else None) if state.get(LAST_RUN) else None
 
 
-async def _suggest(session: AsyncSession, now: datetime) -> int:
+def _summary(report: dict[str, dict]) -> str | None:
+    """The overall error kept for older readers: None on a clean run, the one error when every source failed the same way (the whole step), else 'meetings failed: ..' joined."""
+    failed = {name: str(part["error"]) for name, part in report.items() if part.get("error")}
+    if not failed:
+        return None
+    if len(failed) == len(report) and len(set(failed.values())) == 1:
+        return next(iter(failed.values()))[:MAX_ERROR]
+    return "; ".join(f"{name} failed: {why}" for name, why in failed.items())[:MAX_ERROR]
+
+
+def _why(error: Exception) -> str:
+    return f"{type(error).__name__}: {str(error)[:120]}".strip(": ")
+
+
+async def last_sources(session: AsyncSession) -> list[tuple[str, int, str | None]]:
+    """(source, found, why it failed or None) from the last run, in the order the sources run. Empty before the first run with sources."""
+    saved = (await outreach_settings_module.state_of(session)).get(LAST_SOURCES) or {}
+    return [(name, int(saved[name].get("found") or 0), saved[name].get("error")) for name in SOURCES if isinstance(saved.get(name), dict)]
+
+
+async def _email(session: AsyncSession, now: datetime) -> list[tuple[uuid.UUID, str, str, uuid.UUID | None]]:
+    return await _candidates(session, now)
+
+
+async def _meetings(session: AsyncSession, now: datetime) -> list[tuple[uuid.UUID, str, str, uuid.UUID | None]]:
+    return [(c.call, c.question, c.answer, c.link) for c in await meetings_source.candidates(session, now)]
+
+
+# name -> (reader, what a suggestion records in added_via: empty for email, as before)
+SOURCES: dict[str, tuple] = {"email": (_email, None), "meetings": (_meetings, "meeting")}
+
+
+async def _suggest(session: AsyncSession, now: datetime) -> dict[str, dict]:
     await session.execute(text("DELETE FROM faq_suggestion WHERE status = 'pending' AND created_at < :old"), {"old": now - timedelta(days=KEEP_DAYS)})
     known = [q for (q,) in (await session.execute(text("SELECT question FROM faq WHERE status = 'approved' UNION SELECT question FROM faq_suggestion WHERE question <> ''"))).all()]
     dismissed = [k for (k,) in (await session.execute(text("SELECT question_key FROM faq_suggestion WHERE status = 'dismissed'"))).all()]
+    report: dict[str, dict] = {}
+    total = 0
+    for name, (reader, via) in SOURCES.items():
+        try:
+            async with session.begin_nested():
+                made = _propose(session, now, await reader(session, now), known, dismissed, via, MAX_NEW - total)
+            report[name] = {"found": made, "error": None}
+            total += made
+        except Exception as error:  # noqa: BLE001 - one source failing must not stop the other
+            log.exception("faq: the %s source failed", name)
+            report[name] = {"found": 0, "error": _why(error)}
+    return report
+
+
+def _propose(session: AsyncSession, now: datetime, found: list[tuple[uuid.UUID, str, str, uuid.UUID | None]], known: list[str], dismissed: list[str], via: str | None, room: int) -> int:
+    """Groups near-identical questions and adds those asked in two or more threads or calls, or answered at length, that are new. ``sources`` counts distinct emails or calls."""
     groups: list[dict] = []
-    for activity_id, question, answer in await _candidates(session, now):
+    for source, question, answer, link in found:
         for group in groups:
             if words.same_question(group["question"], question):
-                group["sources"].add(activity_id)
+                group["sources"].add(source)
+                group["links"].setdefault(source, link)
                 if answer not in group["answers"] and len(group["answers"]) < MAX_ANSWERS:
                     group["answers"].append(answer)
                 if len(answer) > len(group["answer"]):
                     group["answer"] = answer
                 break
         else:
-            groups.append({"question": question, "answer": answer, "answers": [answer], "sources": {activity_id}})
+            groups.append({"question": question, "answer": answer, "answers": [answer], "sources": {source}, "links": {source: link}})
     made = 0
     for group in sorted(groups, key=lambda g: -len(g["sources"])):
         asked = len(group["sources"])
-        if made >= MAX_NEW or (asked < MIN_ASKED and len(group["answer"]) < LONG_ANSWER):
+        if made >= room or (asked < MIN_ASKED and len(group["answer"]) < LONG_ANSWER):
             continue
         if any(words.same_question(group["question"], other) for other in known) or words.key_of(group["question"]) in dismissed:
             continue
-        session.add(_s(id=uuid.uuid4(), question=group["question"][:300], rep_answer=group["answer"], answers=group["answers"], review_for=words.review_reasons(group["answer"]), workspace="sales", question_key=words.key_of(group["question"]), source_activity_id=sorted(group["sources"], key=str)[0], asked_count=asked, status="pending", created_at=now))
+        first = sorted(group["sources"], key=str)[0]
+        session.add(_s(id=uuid.uuid4(), question=group["question"][:300], rep_answer=group["answer"], answers=group["answers"], review_for=words.review_reasons(group["answer"]), workspace="sales", question_key=words.key_of(group["question"]), source_activity_id=group["links"][first], asked_count=asked, status="pending", created_at=now, added_via=via))
         known.append(group["question"])
         made += 1
     return made

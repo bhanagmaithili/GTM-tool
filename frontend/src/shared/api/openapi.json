@@ -39375,6 +39375,14 @@
           "on": {
             "title": "On",
             "type": "string"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FaqSourceCheck"
+            },
+            "title": "Sources",
+            "type": "array"
           }
         },
         "required": [
@@ -39610,6 +39618,36 @@
           "updated_at"
         ],
         "title": "FaqRead",
+        "type": "object"
+      },
+      "FaqSourceCheck": {
+        "description": "One source of suggestions (email, meetings) at the last daily run: how many it added, or why it failed.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "found"
+        ],
+        "title": "FaqSourceCheck",
         "type": "object"
       },
       "FeatureOpened": {

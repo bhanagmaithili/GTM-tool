@@ -121,4 +121,17 @@ describe("Settings: FAQs", () => {
     open("/settings/faqs?tab=suggestions");
     expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/has not run yet/);
   });
+
+  it("the note says what each source found, and why one failed", () => {
+    api.data = page({ last_checked: { on: "2026-11-19", found: 2, sources: [{ source: "email", found: 2, error: null }, { source: "meetings", found: 0, error: "RuntimeError: unreadable" }] } });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/Last checked 2026-11-19: email 2, meetings failed \(RuntimeError: unreadable\)/);
+  });
+
+  it("each suggestion says whether it came from a meeting or an email", () => {
+    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 2, workspace: "sales" as const, created_at: "2026-11-06T10:00:00Z" };
+    api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "meeting", ...base }, { id: "b", question: "From a reply?", ...base }] });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getAllByTestId("suggestion-source").map((node) => node.textContent)).toEqual(["Source: meeting.", "Source: email."]);
+  });
 });

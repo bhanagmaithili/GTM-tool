@@ -183,3 +183,15 @@ def test_the_link_follows_the_recipients_workspace(kind, payload, workspace, wan
 
 def test_a_moved_account_with_no_company_has_nothing_to_open():
     assert links.link_for(row("account_moved_side", {}), None) is None
+
+
+async def test_a_reply_row_for_a_recipient_with_no_role_still_gets_its_link(api, db_session):
+    """The reply_received row's link does not depend on the recipient's role: a user whose role is empty gets the prospect link, no crash."""
+    rep = await make_user(db_session, role="")
+    contact = uuid.uuid4()
+    payload = {"contact_id": str(contact), "url": f"/prospects/{contact}?tab=activity"}
+    assert links.link_for(row("reply_received", payload), _ref(payload)) == f"/prospects/{contact}"
+    note = await insert_row(db_session, "notifications", user_id=rep, type="reply_received", title="Dana replied", action_payload=json.dumps(payload))
+    response = await api.get("/api/v2/inbox?box=action", headers=bearer(token_for(rep, "")))
+    assert response.status_code == 200, response.text
+    assert next(i["link"] for i in response.json()["items"] if i["id"] == str(note)) == f"/prospects/{contact}"

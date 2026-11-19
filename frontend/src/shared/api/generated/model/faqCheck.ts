@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { FaqCheckError } from './faqCheckError';
+import type { FaqSourceCheck } from './faqSourceCheck';
 
 /**
  * When the daily step that finds suggestions last ran, and how many it added.
@@ -13,4 +14,5 @@ export interface FaqCheck {
   error?: FaqCheckError;
   found: number;
   on: string;
+  sources?: FaqSourceCheck[];
 }

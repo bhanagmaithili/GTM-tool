@@ -235,3 +235,8 @@ async def ignore(session: AsyncSession, meeting_id: uuid.UUID, by: uuid.UUID, sp
         meeting_id=meeting_id, series_key=series_of(row.external_source_id), title_key=(row.title or "").strip().lower() or None, company_id=row.company_id, owner_user_id=row.owner_user_id,
         until=start + timedelta(days=_DAYS[span]) if span in _DAYS else None, created_by_id=by, created_at=now,
     ))  # fmt: skip
+
+
+def not_client_ids():
+    """Meetings that can't hold a client's questions: ignored by a rep, or with nobody outside Beacon on them. Unlike ``hidden_ids`` a customer's calls stay in."""
+    return select(_m.c.id).where(or_(_ignored(), _internal(), ~_not_flagged()))
