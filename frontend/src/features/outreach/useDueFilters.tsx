@@ -21,7 +21,7 @@ function countBy(list: DraftCard[], key: (card: DraftCard) => string, label: (ca
 
 /**
  * Due today narrowed by the kinds of step (call, LinkedIn, email...) and by where the people are, one or several of each (Rakesh, 19 Nov 2026). Only what's in the list is offered.
- * ``shown`` is what's left, ``calls`` the calls in it with a number to dial (what Start calling runs through), ``controls`` the two dropdowns.
+ * ``shown`` is what's left, ``calls`` the calls in it with a number to dial that isn't known to be wrong (what Start calling runs through), ``controls`` the two dropdowns.
  */
 export function useDueFilters(due: DraftCard[] | undefined) {
   const [activity, setActivity] = useState<string[]>([]);
@@ -30,7 +30,8 @@ export function useDueFilters(due: DraftCard[] | undefined) {
   const activities = useMemo(() => countBy(all, (card) => card.channel, (card) => card.channel_label), [all]);
   const zones = useMemo(() => countBy(all, zoneOf, zoneOf), [all]);
   const shown = useMemo(() => all.filter((card) => (!activity.length || activity.includes(card.channel)) && (!zone.length || zone.includes(zoneOf(card)))), [all, activity, zone]);
-  const calls = useMemo(() => shown.filter((card) => card.channel === "call_task" && card.contact.phone), [shown]);
+  // A number a rep already marked wrong isn't dialled again (20 Nov 2026): its card stays in the list, with the number shown as wrong, and Start calling runs past it.
+  const calls = useMemo(() => shown.filter((card) => card.channel === "call_task" && card.contact.phone && card.contact.phone_status !== "invalid"), [shown]);
   const controls = all.length ? (
     <div className="flex flex-wrap items-center gap-1.5">
       <MultiSelect label="Activity" options={activities.map((entry) => ({ value: entry.value, label: `${entry.label} (${entry.count})` }))} value={activity} onChange={setActivity} />

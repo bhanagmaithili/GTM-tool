@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EnrollOverride } from './enrollOverride';
 
 export interface PeopleMoveIn {
   /**
@@ -12,6 +13,11 @@ export interface PeopleMoveIn {
    * @maxItems 500
    */
   enrollment_ids: string[];
+  /**
+   * People to move past a blocker the other sequence holds them on, each with a reason, as when adding someone (20 Nov 2026). Only whoever may override it can; the reason goes on their timeline and in the access log.
+   * @maxItems 5000
+   */
+  overrides?: EnrollOverride[];
   /** A live sequence of the same workspace that takes new people. */
   to_sequence_id: string;
 }

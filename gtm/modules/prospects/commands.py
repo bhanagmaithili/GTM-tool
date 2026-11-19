@@ -26,6 +26,7 @@ from gtm.modules.prospects.service import PROVENANCE_KEY, get_prospect, load, pr
 from gtm.modules.prospects import zone_trust
 from gtm.modules.prospects.timezones import infer_timezone_with_source, location_of
 from gtm.modules.prospects.vocabulary import new_number_key
+from gtm.modules.sequences import phone_steps
 from gtm.platform.audit import bind_actor
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
@@ -172,6 +173,8 @@ async def update_prospect(session: AsyncSession, actor: Actor, prospect_id: uuid
         p.updated_at = utc_now_naive()
     if "phone" in changed:
         await system_tasks.close(session, now=utc_now_naive(), status="completed", system_key=new_number_key(p.id))
+        await session.flush()
+        await phone_steps.number_found(session, p.id, utc_now_naive())  # a call step skipped for want of a number comes back (R3.3)
     await session.commit()
     await session.refresh(p)
     return await get_prospect(session, prospect_id)
@@ -230,6 +233,8 @@ async def apply_enrichment(session: AsyncSession, prospect_id: uuid.UUID, facts:
     mark_provenance(p, updated, source)
     if "phone" in updated:
         await system_tasks.close(session, now=utc_now_naive(), status="completed", system_key=new_number_key(p.id))
+        await session.flush()
+        await phone_steps.number_found(session, p.id, utc_now_naive())  # a call step skipped for want of a number comes back (R3.3)
     data = dict(p.enrichment_data or {})
     providers = dict(data.get("providers") or {})
     providers[source] = {**raw, "fetched_at": utc_now_naive().isoformat() + "Z"}

@@ -84,7 +84,7 @@ def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, linkedi
         linkedin_state=link_state, watchtower_tag=(tags or {}).get(draft.id), loop=(loops or {}).get(draft.id), linkedin_clicked_at=clicked, linkedin_confirmed_at=confirmed, linkedin_running=enrollment.sender_id in running,
         delivery_state=state, delivery_reason=fit_hold.current(draft.reason_text) or (draft.error if state == delivery.NEEDS_YOU else None), reason_code=draft.reason_code, next_attempt_at=draft.next_attempt_at, attempt=sending.attempts if draft.channel not in EMAIL_CHANNELS else draft.send_attempts, attempts_max=delivery.MAX_ATTEMPTS,
         contact=DraftContact(
-            id=contact.id, name=contact.name, title=contact.title, email=contact.email, email_sendable=rules.can_be_emailed(contact), phone=contact.phone, linkedin_url=contact.linkedin_url, timezone=enrollment.timezone or their_zone(contact, account), buying_role=contact.buying_role,
+            id=contact.id, name=contact.name, title=contact.title, email=contact.email, email_sendable=rules.can_be_emailed(contact), phone=contact.phone, phone_status=contact.phone_status or "unknown", linkedin_url=contact.linkedin_url, timezone=enrollment.timezone or their_zone(contact, account), buying_role=contact.buying_role,
             why_this_person=contact.why_this_person, email_check=(checks or {}).get(contact.id) if draft.channel in EMAIL_CHANNELS else None,
             thread_url=contact.linkedin_thread_url if draft.channel not in EMAIL_CHANNELS and contact.linkedin_thread_rep_id is not None and contact.linkedin_thread_rep_id == enrollment.sender_id else None,
         ),

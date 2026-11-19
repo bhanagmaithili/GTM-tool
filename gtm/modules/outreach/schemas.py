@@ -26,6 +26,7 @@ class DraftContact(BaseModel):
     email: str | None
     email_sendable: bool
     phone: str | None
+    phone_status: str = Field("unknown", description="valid, invalid or unknown. A number a rep marked wrong (invalid) isn't dialled: Start calling leaves it out.")
     linkedin_url: str | None
     timezone: str | None
     buying_role: str | None
