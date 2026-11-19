@@ -27,7 +27,7 @@ async def pause(session: AsyncSession, inbox: OutreachInboxRecord, reason: str, 
 
 async def resumed(session: AsyncSession, inbox: OutreachInboxRecord, by: str, now: datetime) -> None:
     """Its owner hears that it sends again, and who resumed it: a bell, and whatever the pause alert's own rule sends (Rakesh, 12 Nov)."""
-    await tell.bell(session, inbox.user_id, RESUMED_BELL, f"Your inbox {inbox.email} is resumed, by {by}", "It can send campaign email again. What happened before the pause doesn't count against it.", None, now, dedupe=f"inbox-resumed:{inbox.id}:{now.isoformat()}")
+    await tell.bell(session, inbox.user_id, RESUMED_BELL, f"Your inbox {inbox.email} is resumed, by {by}", "It can send campaign email again. What happened before the pause doesn't count against it.", None, now, dedupe=f"inbox-resumed:{inbox.id}:{now.isoformat()}", url="/settings/inboxes")
     rep = await session.get(UserRecord, inbox.user_id)
     await events.inbox_resumed(session, inbox.id, inbox.email, by, inbox.user_id, rep.name if rep else "", now)
 

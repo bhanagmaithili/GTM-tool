@@ -309,7 +309,7 @@ async def _tell_john_no_owner(session: AsyncSession, found: list[tuple]) -> None
         await tell.bell(
             session, john.id, "meeting_no_ae", f"No AE set for {name}",
             f"{name} has a meeting on {day:%d %B}, in tomorrow's account meetings post, and nobody is set as its AE. Set the account's owner.",
-            None, now, dedupe=f"no-ae-post:{company_id}:{day.isoformat()}",
+            None, now, dedupe=f"no-ae-post:{company_id}:{day.isoformat()}", url=f"/accounts/{company_id}",
         )
     await session.commit()
 

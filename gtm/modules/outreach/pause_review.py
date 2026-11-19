@@ -140,6 +140,16 @@ async def approve(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, note
     return out
 
 
+def _sent_back_payload(first, rows) -> dict:
+    """Where the bell opens: Review & send for the people (their ids ride along), or the account for a hold with no people."""
+    payload: dict = {"url": "/review-send", "batch_id": str(first.batch_id or first.id)}
+    if rows:
+        payload["contact_ids"] = list(dict.fromkeys(str(row.contact_id) for row in rows))[:50]
+    else:
+        payload["company_id"] = str(first.company_id)
+    return payload
+
+
 async def send_back(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, note: str | None, now: datetime) -> None:
     """Not a reason to pause: the campaign carries on from where it stopped, its step comes back to the rep, and they get a bell."""
     rows = await _batch(session, actor, batch_id)
@@ -164,6 +174,6 @@ async def send_back(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, no
         who = ", ".join(sorted({name for name in (await session.scalars(select(ProspectRecord.first_name).where(ProspectRecord.id.in_({row.contact_id for row in rows})))).all() if name})) or ("a campaign" if rows else "an account")
         await session.execute(NOTIFICATIONS.insert().values(
             id=uuid.uuid4(), user_id=first.rep_user_id, type=BELL_KIND, title=f"{actor.name.split(' ')[0]} pushed something back to you",
-            body=f"Your pause for {who} was sent back, so the campaign carries on. {words}".strip(), action_payload={"url": "/review-send", "batch_id": str(first.batch_id or first.id)}, created_at=now, updated_at=now,
+            body=f"Your pause for {who} was sent back, so the campaign carries on. {words}".strip(), action_payload=_sent_back_payload(first, rows), created_at=now, updated_at=now,
         ))  # fmt: skip
     await session.commit()

@@ -90,7 +90,7 @@ async def download_trouble(session: AsyncSession, user_id: uuid.UUID, now: datet
     for admin in admins:
         told += await tell.bell(
             session, admin, TROUBLE, "Watchtower download didn't start", f"{who or 'A rep'} couldn't download Watchtower. Share the file with Beacon.li (anyone at Beacon with the link), then check it in Settings → Agents & Workflows → LinkedIn sending.",
-            None, now, dedupe=f"{TROUBLE}:{file_id}",
+            None, now, dedupe=f"{TROUBLE}:{file_id}", url="/settings/agents",
         )  # fmt: skip
     await session.commit()
     return told

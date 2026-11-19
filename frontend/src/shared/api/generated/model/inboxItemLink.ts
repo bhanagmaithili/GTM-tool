@@ -6,6 +6,6 @@
  */
 
 /**
- * Where opening it goes; none when its buttons decide (a suggested deal).
+ * Where opening it goes (its record, or the page its producer names); none only when there is nothing to open.
  */
 export type InboxItemLink = string | null;

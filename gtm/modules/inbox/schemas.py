@@ -27,7 +27,7 @@ class InboxItem(BaseModel):
     priority: Literal["urgent", "normal", "fyi"]
     title: str
     body: str | None
-    link: str | None = Field(description="Where opening it goes; none when its buttons decide (a suggested deal).")
+    link: str | None = Field(description="Where opening it goes (its record, or the page its producer names); none only when there is nothing to open.")
     record: InboxRecord | None
     created_at: UtcDatetime
     read: bool

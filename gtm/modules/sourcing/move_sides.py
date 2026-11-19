@@ -183,4 +183,4 @@ async def _tell_leads(session: AsyncSession, row: SourcingAccountRecord, actor_n
 
     body = f"{row.company_name} moved to Sales by {actor_name} on {now:%d %b %Y}. It was {was or 'a partner account'}; it's now {motion} in Sales. Its Partnerships campaigns were stopped."
     for user_id in await _leads(session):
-        await tell.bell(session, user_id, BELL_KIND, f"{row.company_name} left Partnerships", body, None, now, dedupe=f"account-left-partnerships:{row.company_id}:{user_id}:{now:%Y-%m-%d}", side=workspace.PARTNER)
+        await tell.bell(session, user_id, BELL_KIND, f"{row.company_name} left Partnerships", body, None, now, dedupe=f"account-left-partnerships:{row.company_id}:{user_id}:{now:%Y-%m-%d}", side=workspace.PARTNER, url=f"/accounts/{row.company_id}")

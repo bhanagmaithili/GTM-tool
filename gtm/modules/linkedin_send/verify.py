@@ -247,7 +247,7 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, body: VerifyAck,
             await confirm(session, check, draft, rep_id, _naive(result.seen_at) or now, now, "verify")
         else:
             await _back(session, check, draft, "not_found", NOT_FOUND_NOTE, now)
-            await tell.bell(session, rep_id, NOT_FOUND_BELL, "Not found on LinkedIn", NOT_FOUND_NOTE, None, now, dedupe=f"{NOT_FOUND_BELL}:{check.id}", side=draft.workspace)
+            await tell.bell(session, rep_id, NOT_FOUND_BELL, "Not found on LinkedIn", NOT_FOUND_NOTE, None, now, dedupe=f"{NOT_FOUND_BELL}:{check.id}", side=draft.workspace, url=f"/prospects/{draft.contact_id}")
         taken += 1
     await session.commit()
     return taken
