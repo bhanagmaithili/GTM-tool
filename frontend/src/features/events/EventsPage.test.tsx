@@ -113,11 +113,12 @@ describe("event stepper and tab slots", () => {
     expect(screen.getByText("Proposed")).not.toHaveAttribute("aria-current");
   });
 
-  it("has a mounted panel for every tab: accounts, logistics, leads and results", () => {
-    expect(Object.keys(TAB_SLOTS)).toEqual(["accounts", "logistics", "leads", "results"]);
+  it("has a mounted panel for every tab slot: accounts, logistics, leads, results and (only shown on a fireside-format roundtable) fireside", () => {
+    expect(Object.keys(TAB_SLOTS)).toEqual(["accounts", "logistics", "leads", "results", "fireside"]);
     expect(TAB_SLOTS.accounts.label).toBe("Accounts");
     expect(TAB_SLOTS.logistics.label).toBe("Logistics");
     expect(TAB_SLOTS.leads.label).toBe("Leads");
     expect(TAB_SLOTS.results.label).toBe("Results");
+    expect(TAB_SLOTS.fireside.label).toBe("Fireside");
   });
 });
