@@ -38,10 +38,13 @@ def label(key: str) -> str:
     return key.replace("_", " ")
 
 
-# Event approvals (event_approvals: kind, status, event_id; no channel field) by rule: which plan channel waits on which kind of approval. Read only.
-APPROVAL_CHANNELS: dict[str, str] = {
-    "qualification": "upcoming events",  # the go or no-go on an event: the shortlist waits on it
-    "commercial": "upcoming events",
-    "finance": "tradeshows",  # money for an event: the tradeshow channel waits on it
-    "expense": "tradeshows",
-}
+# Event approvals (event_approvals: kind, status, event_id; no channel field), by the Events module's own rule: a qualification (the go or no-go on attending) is the shortlist's; every other
+# kind is money or terms for one event, so it belongs to that event's own channel, read from the event's type and format. Read only.
+def approval_channel(kind: str, event_type: str | None, event_format: str | None) -> str | None:
+    if kind == "qualification":
+        return "upcoming events"
+    if event_type == "webinar":
+        return "webinars"
+    if event_type == "roundtable":
+        return "fireside chats" if "fireside" in (event_format or "").lower() else "roundtables and dinners"
+    return "tradeshows"

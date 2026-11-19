@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord
-from gtm.modules.events.models import EventApprovalRecord
+from gtm.modules.events.models import EventApprovalRecord, EventRecord
 from gtm.modules.marketing_plan import evidence, gates, metric_map, page_numbers, program_match, shared, works_in_facts
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanLive, PlanLiveSource
@@ -233,8 +233,10 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         if target is not None:
             evidence_of.setdefault(target.id, []).append((m, rule))
     waiting_events: dict[uuid.UUID, list[str]] = {}
-    for kind, n in (await session.execute(select(EventApprovalRecord.kind, func.count()).where(EventApprovalRecord.status.in_(("waiting", "more_info")), EventApprovalRecord.workspace != "partnerships").group_by(EventApprovalRecord.kind))).all():
-        target = next((r for k, r in by_loose if k.startswith(metric_map.APPROVAL_CHANNELS.get(kind, "\0"))), None)
+    for kind, etype, eformat, n in (await session.execute(select(EventApprovalRecord.kind, EventRecord.type, EventRecord.format, func.count()).join(EventRecord, EventRecord.id == EventApprovalRecord.event_id).where(
+            EventApprovalRecord.status.in_(("waiting", "more_info")), EventApprovalRecord.workspace != "partnerships", EventRecord.workspace != "partnerships").group_by(EventApprovalRecord.kind, EventRecord.type, EventRecord.format))).all():
+        wanted = metric_map.approval_channel(kind, etype, eformat)
+        target = next((r for k, r in by_loose if wanted and k.startswith(wanted)), None)
         if target is not None:
             waiting_events.setdefault(target.id, []).append(f"{n} {kind} {'approval' if n == 1 else 'approvals'}")
     for r in rows:
@@ -290,5 +292,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
             live.state, live.state_label, live.state_reason = state, STATE_LABELS[state], why
             if r.state != state:
                 live.state_recorded_label = STATE_LABELS.get(r.state, r.state)
+                if r.state == "waiting_approval":
+                    live.state_reason = f"{live.state_reason} No record of its approval exists yet (the plan says Waiting approval)."
         r.group = group_of(live.state)
         r.live = live
