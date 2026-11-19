@@ -10,6 +10,7 @@ from gtm.modules.google_sync.schemas import (
     GoogleSyncBackfillResult,
     GoogleSyncDryRunBody,
     GoogleSyncKeyBody,
+    GoogleSyncRereadResult,
     GoogleSyncSettingsBody,
     GoogleSyncStatus,
     GoogleSyncSwitchBody,
@@ -67,6 +68,12 @@ async def google_sync_backfill(
     if body.dry_run:
         await session.rollback()
     return result
+
+
+@router.post("/reread", response_model=GoogleSyncRereadResult)
+async def google_sync_reread(session: DbSession, actor: ToolAdmin) -> GoogleSyncRereadResult:
+    """Read the last 2 finished weeks again now, exactly as the Tuesday sync does (idempotent; typed or uploaded numbers are never overwritten)."""
+    return await service.reread(session)
 
 
 @router.put("/settings", response_model=GoogleSyncStatus)

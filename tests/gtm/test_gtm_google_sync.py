@@ -471,6 +471,37 @@ async def test_the_tuesday_beat_is_registered_for_11_ist_and_the_backfill_goes_t
     assert kinds == {"backfill"}
 
 
+async def test_reread_reads_the_last_two_finished_weeks_now_writes_the_ga4_event_keys_and_never_overwrites_a_typed_number(api, db_session, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from tests.gtm.test_gtm_marketing_control import _person, _plan
+
+    ceo, h = await _person(db_session, "ceo")
+    await _plan(db_session, ceo)
+    await _asset(api, db_session)
+    sealed = SimpleNamespace(token_encryption_key=Fernet.generate_key().decode())
+    monkeypatch.setattr(service, "get_settings", lambda: sealed)
+    monkeypatch.setattr("gtm.platform.secrets.get_settings", lambda: sealed)
+    nothing = await api.post(f"{BASE}/reread", headers=h)
+    assert nothing.status_code == 422 and "service account key" in nothing.text  # no key: a plain refusal, nothing read
+    await api.put(f"{BASE}/key", json={"key": KEY_TEXT}, headers=h)
+    monkeypatch.setattr(service, "make_client", lambda key: Fake(any_week=True))
+    last = service.last_full_week(datetime.now(UTC).date())
+    older = last - timedelta(weeks=1)
+    db_session.add(MetricValueRecord(metric_key="ga4_event_book_a_demo", value=99, unit="count", as_of=service._as_of(older), source="manual"))
+    await db_session.flush()
+    first = (await api.post(f"{BASE}/reread", headers=h)).json()
+    assert first["weeks"] == [older.isoformat(), last.isoformat()] and first["failed"] is None
+    assert first["site_rows_written"] > 0 and first["site_rows_skipped_manual"] == 1  # the typed demo count for the older week stayed
+    rows = {(r.metric_key, r.as_of.date()): r for r in (await db_session.scalars(select(MetricValueRecord))).all()}
+    assert rows[("ga4_event_book_a_demo", service._as_of(older).date())].value == 99
+    assert rows[("ga4_event_book_a_demo", service._as_of(last).date())].value == 3 and rows[("ga4_event_generate_lead", service._as_of(last).date())].value == 5
+    assert rows[("ga4_referral_sessions_g2", service._as_of(last).date())].value == 25
+    again = (await api.post(f"{BASE}/reread", headers=h)).json()  # one press = one run; a repeat changes nothing more
+    assert again["weeks"] == first["weeks"] and again["site_rows_written"] == first["site_rows_written"]
+    assert {r.kind for r in (await db_session.scalars(select(GoogleSyncRun))).all()} == {"manual"}
+
+
 async def test_the_scheduled_run_fills_gaps_of_the_last_four_weeks_once(api, db_session, monkeypatch):
     await _asset(api, db_session)
     monkeypatch.setattr(service, "stored_key", _key)

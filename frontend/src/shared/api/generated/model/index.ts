@@ -2963,6 +2963,8 @@ export * from './googleSyncBackfillResultFailed';
 export * from './googleSyncDryRunBody';
 export * from './googleSyncDryRunBodyWeekStart';
 export * from './googleSyncKeyBody';
+export * from './googleSyncRereadResult';
+export * from './googleSyncRereadResultFailed';
 export * from './googleSyncRunView';
 export * from './googleSyncRunViewError';
 export * from './googleSyncSettingsBody';

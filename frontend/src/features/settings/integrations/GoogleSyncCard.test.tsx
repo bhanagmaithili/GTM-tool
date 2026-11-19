@@ -22,6 +22,13 @@ vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel"
       o.onSuccess(v.data.dry_run ? { dry_run: true, missing: 5, remaining: 5, previews: [{ page_rows_written: 10, site_rows_written: 7 }, { page_rows_written: 10, site_rows_written: 7 }, { page_rows_written: 10, site_rows_written: 7 }], done: [], failed: null } : { dry_run: false, missing: 5, remaining: 2, previews: [], done: ["2026-10-19", "2026-10-26", "2026-11-02"], failed: null });
     },
   }),
+  useGoogleSyncReread: () => ({
+    isPending: false,
+    mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => {
+      state.calls.push("reread");
+      o.onSuccess({ weeks: ["2026-11-02", "2026-11-09"], site_rows_written: 40, site_rows_skipped_manual: 2, page_rows_written: 10, page_rows_skipped_manual: 0, failed: null });
+    },
+  }),
   useGoogleSyncDryRun: () => ({
     isPending: false,
     mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) =>
@@ -42,6 +49,19 @@ describe("GoogleSyncCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
     expect(state.calls).toEqual(['key:{"type":"service_account"}']);
     expect((screen.getByLabelText(/Key file/) as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("asks first, then re-reads the last 2 finished weeks and says what was written and left alone", () => {
+    state.calls = [];
+    state.status = { ...state.status, has_key: true };
+    show();
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "Re-read the last 2 finished weeks now" }));
+    expect(state.calls).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Re-read the last 2 finished weeks now" }));
+    expect(state.calls).toEqual(["reread"]);
+    expect(screen.getByText(/Read 2 weeks .*Wrote 50 numbers; 2 left alone because someone entered them\./)).toBeInTheDocument();
+    ask.mockRestore();
   });
 
   it("tests the connection, shows a dry run that keeps nothing, and turns on once a key is saved", () => {

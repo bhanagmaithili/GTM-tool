@@ -5,13 +5,14 @@ import {
   getGoogleSyncStatusQueryKey,
   useGoogleSyncBackfill,
   useGoogleSyncDryRun,
+  useGoogleSyncReread,
   useGoogleSyncSaveKey,
   useGoogleSyncSettings,
   useGoogleSyncStatus,
   useGoogleSyncSwitch,
   useGoogleSyncTest,
 } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
-import type { GoogleSyncBackfillResult, GoogleSyncTestResult, GoogleSyncWeek } from "@/shared/api/generated/model";
+import type { GoogleSyncBackfillResult, GoogleSyncRereadResult, GoogleSyncTestResult, GoogleSyncWeek } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/lib/format";
 import { Button, Card, CardBody, CardHeader, ErrorState, Field, Input, Skeleton, Textarea, toast } from "@/shared/ui";
@@ -65,6 +66,8 @@ export function GoogleSyncCard() {
   const [event, setEvent] = useState<string | null>(null);
   const backfill = useGoogleSyncBackfill();
   const [filled, setFilled] = useState<GoogleSyncBackfillResult | null>(null);
+  const reread = useGoogleSyncReread();
+  const [again, setAgain] = useState<GoogleSyncRereadResult | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: getGoogleSyncStatusQueryKey() });
 
   if (status.isPending) return <Skeleton className="h-48 w-full" />;
@@ -184,6 +187,23 @@ export function GoogleSyncCard() {
               Fill the next 3 weeks
             </Button>
           </span>
+          <p className="text-sm text-fg-muted">Or read the last 2 finished weeks again now, exactly as the Tuesday sync does: it picks up numbers added since (such as the GA4 event counts). Numbers someone typed or uploaded are never overwritten. Safe to repeat.</p>
+          <span className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!s.has_key || reread.isPending}
+              onClick={() => window.confirm("Read the last 2 finished weeks from Google again now? It only reads Google and rewrites the CRM's own synced numbers.") && reread.mutate(undefined, { onSuccess: (r) => { setAgain(r); void refresh(); }, onError: (e) => toast.error(problem(e, "Couldn't read the weeks again.")) })}
+            >
+              Re-read the last 2 finished weeks now
+            </Button>
+          </span>
+          {again ? (
+            <div role="status" className="flex flex-col gap-1 text-sm">
+              <p className="font-medium text-fg">Read {again.weeks.length} {again.weeks.length === 1 ? "week" : "weeks"}{again.weeks.length ? ` (${again.weeks.map((w) => formatDay(w)).join(", ")})` : ""}. Wrote {formatNumber(again.site_rows_written + again.page_rows_written)} numbers; {formatNumber(again.site_rows_skipped_manual + again.page_rows_skipped_manual)} left alone because someone entered them.</p>
+              {again.failed ? <p className="text-warning">Stopped: {again.failed} A task was left for a person.</p> : null}
+            </div>
+          ) : null}
           {filled ? (
             <div role="status" className="flex flex-col gap-1 text-sm">
               {filled.missing === 0 ? <p>All 12 weeks are already in.</p> : filled.dry_run ? <p className="font-medium text-fg">Checked, nothing kept. {filled.missing} weeks are not in yet. The next {filled.previews.length} would write {formatNumber(filled.previews.reduce((n, w) => n + w.page_rows_written + w.site_rows_written, 0))} numbers.</p> : <p className="font-medium text-fg">Filled {filled.done.length} weeks. {filled.remaining} left.</p>}

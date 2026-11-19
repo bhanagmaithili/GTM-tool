@@ -53,6 +53,7 @@ import type {
   GoogleSyncBackfillResult,
   GoogleSyncDryRunBody,
   GoogleSyncKeyBody,
+  GoogleSyncRereadResult,
   GoogleSyncSettingsBody,
   GoogleSyncStatus,
   GoogleSyncSwitchBody,
@@ -1863,6 +1864,77 @@ export const useGoogleSyncSaveKey = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getGoogleSyncSaveKeyMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Read the last 2 finished weeks again now, exactly as the Tuesday sync does (idempotent; typed or uploaded numbers are never overwritten).
+ * @summary Google Sync Reread
+ */
+export const getGoogleSyncRereadUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/control/google-sync/reread`
+}
+
+export const googleSyncReread = async ( options?: RequestInit): Promise<GoogleSyncRereadResult> => {
+  
+  return apiFetch<GoogleSyncRereadResult>(getGoogleSyncRereadUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getGoogleSyncRereadMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof googleSyncReread>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof googleSyncReread>>, TError,void, TContext> => {
+
+const mutationKey = ['googleSyncReread'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof googleSyncReread>>, void> = () => {
+          
+
+          return  googleSyncReread(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GoogleSyncRereadMutationResult = NonNullable<Awaited<ReturnType<typeof googleSyncReread>>>
+    
+    export type GoogleSyncRereadMutationError = unknown
+
+    /**
+ * @summary Google Sync Reread
+ */
+export const useGoogleSyncReread = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof googleSyncReread>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof googleSyncReread>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getGoogleSyncRereadMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
