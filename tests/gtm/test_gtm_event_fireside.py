@@ -72,3 +72,21 @@ async def test_a_form_chosen_for_the_event_registers_each_person_once_and_still_
     assert (await api.put(f"{url}/signup-form", json={"form_key": None}, headers=bearer(admin))).json()["form_key"] is None
     await _send(api, "ebook", {"email": "cy@acme.example"}, submission="s-4")
     assert len((await api.get(f"{url}/signups", headers=mkt)).json()["signups"]) == 1
+
+
+async def test_the_fireside_tab_shows_only_on_a_fireside_chat_and_only_to_marketing_and_events_people(api, db_session):
+    fireside = await _event(db_session)
+    plain = await insert_row(db_session, "events", name="Plain roundtable", type="roundtable", format="Dinner", status="Proposed", workspace="marketing")
+    booth = await insert_row(db_session, "events", name="Booth show", type="tradeshow", format="Fireside chat", status="Proposed", workspace="marketing")
+    await db_session.commit()
+    _, mkt = await _marketer(db_session)
+    ae = bearer(token_for(await make_user(db_session, role="ae"), "ae"))
+
+    def keys(response):
+        return [t["key"] for t in response.json()["tabs"]]
+
+    assert "fireside" in keys(await api.get(f"{EVENTS}/{fireside}/detail", headers=mkt))
+    assert "fireside" not in keys(await api.get(f"{EVENTS}/{plain}/detail", headers=mkt))  # another format of roundtable
+    assert "fireside" not in keys(await api.get(f"{EVENTS}/{booth}/detail", headers=mkt))  # the label never changes the type
+    seen = await api.get(f"{EVENTS}/{fireside}/detail", headers=ae)
+    assert seen.status_code != 200 or "fireside" not in keys(seen)  # a Sales role never gets the tab

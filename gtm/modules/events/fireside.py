@@ -22,6 +22,17 @@ from gtm.platform.errors import NotFound, Unprocessable
 _accounts = table("companies", column("id", UUID), column("name", String), column("abm_tier", String), column("deleted_at"))
 _people = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name", String), column("last_name", String), column("title", String), column("email", String), column("buying_role", String))
 
+TAB = "fireside"
+FORMAT = "fireside chat"
+
+
+def has_tab(event: Any, actor: Any) -> bool:
+    """The Fireside tab shows on a roundtable whose format label is Fireside chat, to the Marketing and Events teams only (the same gate as the reads behind it)."""
+    if getattr(event, "type", None) != "roundtable" or (getattr(event, "format", None) or "").strip().lower() != FORMAT:
+        return False
+    return bool(actor.can("marketing_workspace") or actor.can("manage_events"))
+
+
 NOTE = "Customers who gave a granted, unexpired permission, and Tier 1 accounts. Champions are the people marked as champion on the account. Nothing is sent from here."
 
 
