@@ -11,9 +11,10 @@ from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing_assets import links
 
 BODY_HTML_HINT = "The APPROVED page body as HTML, from asset.draft exactly as approved by a person (headings, paragraphs, lists, tables, links kept; nothing added, shortened or rewritten). Returned as package.payload.body."
+UTM_CONTENT_HINT = "utm_rules.content_pattern filled with the piece slug (the CRM's own tracked link uses the piece slug as utm_content)"
 _PAGE_FIELDS = {
     "title": "", "slug": "", "body_html": BODY_HTML_HINT, "meta_title": "", "meta_description": "", "h1": "", "answer_first": "", "faq": [{"question": "", "answer": ""}], "json_ld": {"@type": ""},
-    "internal_links": [{"title": "", "url": ""}], "tracked_links": [{"url": "", "utm_source": "", "utm_medium": "", "utm_campaign": "", "utm_content": ""}],
+    "internal_links": [{"title": "", "url": ""}], "tracked_links": [{"url": "", "utm_source": "", "utm_medium": "", "utm_campaign": "", "utm_content": UTM_CONTENT_HINT}],
 }  # fmt: skip
 PAGE_PAYLOAD_SPEC = {"page": _PAGE_FIELDS}
 ARTICLE_PAYLOAD_SPEC = {"article": _PAGE_FIELDS}
@@ -32,4 +33,4 @@ def utm_rules(piece: Piece, month: str) -> dict[str, Any]:
     kind = {**ASSET_KIND, "listing": "page"}.get(piece.kind, "other")  # a listing (review-site page) is tracked like a website page
     source, medium = links.DEFAULTS.get(kind, ("other", "other"))
     channel = links.slug(piece.channel) or "web"
-    return {"source_by_channel": {channel: source}, "medium_by_channel": {channel: medium}, "campaign_pattern": f"{links.slug(piece.program) or 'marketing'}-{channel}-{month}-{{slug}}"}
+    return {"source_by_channel": {channel: source}, "medium_by_channel": {channel: medium}, "campaign_pattern": f"{links.slug(piece.program) or 'marketing'}-{channel}-{month}-{{slug}}", "content_pattern": "{slug}"}

@@ -101,7 +101,7 @@ async def test_a_package_call_carries_the_kinds_payload_spec_and_utm_rules_and_a
     sent = await agent.build(db_session, package, datetime(2026, 11, 19))
     assert ("payload_spec" in sent) is has_spec
     rules = sent["utm_rules"]
-    assert set(rules) == {"source_by_channel", "medium_by_channel", "campaign_pattern"} and rules["campaign_pattern"].endswith("-202611-{slug}")
+    assert set(rules) == {"source_by_channel", "medium_by_channel", "campaign_pattern", "content_pattern"} and rules["content_pattern"] == "{slug}" and rules["campaign_pattern"].endswith("-202611-{slug}")
     (channel,) = rules["source_by_channel"]
     assert rules["medium_by_channel"].keys() == {channel} and f"-{channel}-202611-" in rules["campaign_pattern"]
     if kind == "video":
@@ -111,4 +111,5 @@ async def test_a_package_call_carries_the_kinds_payload_spec_and_utm_rules_and_a
         key = "article" if kind == "article" else "page"
         assert set(sent["payload_spec"]) == {key} and {"meta_title", "meta_description", "json_ld", "faq", "tracked_links", "body_html"} <= set(sent["payload_spec"][key])
         assert "APPROVED" in sent["payload_spec"][key]["body_html"] and "payload.body" in sent["payload_spec"][key]["body_html"]  # says it is the approved body and where it is returned
+        assert "content_pattern" in sent["payload_spec"][key]["tracked_links"][0]["utm_content"]  # utm_content is told how to be filled
         assert list(rules["source_by_channel"].values()) == (["blog"] if kind == "article" else ["website"])
