@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type RegisteredRowCompany = string | null;
+export type RegisteredRowDomain = string | null;

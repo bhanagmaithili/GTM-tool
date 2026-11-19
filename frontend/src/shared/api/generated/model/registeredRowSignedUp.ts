@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type RegisteredRowName = string | null;
+export type RegisteredRowSignedUp = string | null;

@@ -6,20 +6,18 @@
  */
 import type { RegisteredRowAccountId } from './registeredRowAccountId';
 import type { RegisteredRowAccountName } from './registeredRowAccountName';
-import type { RegisteredRowCompany } from './registeredRowCompany';
-import type { RegisteredRowEmail } from './registeredRowEmail';
-import type { RegisteredRowName } from './registeredRowName';
+import type { RegisteredRowDomain } from './registeredRowDomain';
+import type { RegisteredRowSignedUp } from './registeredRowSignedUp';
 
 /**
- * One person who signed up through the event's form, and the account their work address belongs to (never guessed: a personal address is 'personal_email').
+ * One sign-up through the event's form: no person's name and no full address, only the work-email DOMAIN, the date, and the account that domain belongs to (never guessed: a personal address is 'personal_email' and shows no domain).
  */
 export interface RegisteredRow {
   account_id?: RegisteredRowAccountId;
   account_name?: RegisteredRowAccountName;
-  company?: RegisteredRowCompany;
-  email?: RegisteredRowEmail;
+  domain?: RegisteredRowDomain;
   /** account (an account has this domain), not_matched (a work domain no account has) or personal_email (a personal mailbox, not matched). */
   match: string;
-  name?: RegisteredRowName;
+  signed_up?: RegisteredRowSignedUp;
   tier_1?: boolean;
 }

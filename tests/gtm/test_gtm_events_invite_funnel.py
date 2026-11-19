@@ -82,11 +82,15 @@ async def test_registered_counts_sign_ups_and_matches_work_domains_never_persona
     await db_session.commit()
     body = (await api.get(f"/api/v2/events/{event}/invites", headers=token)).json()
     assert stages(body)["registered"]["count"] == 4 and "2 matched" in stages(body)["registered"]["note"]
-    by_name = {r["name"]: r for r in body["registered"]}
-    assert (by_name["Ann"]["match"], by_name["Ann"]["account_name"], by_name["Ann"]["tier_1"]) == ("account", "Acme Inc", True)
-    assert (by_name["Bo"]["match"], by_name["Bo"]["tier_1"]) == ("account", False)
-    assert (by_name["Gus"]["match"], by_name["Gus"]["account_id"]) == ("personal_email", None)
-    assert (by_name["Nia"]["match"], by_name["Nia"]["account_id"]) == ("not_matched", None)
+    by_domain = {r["domain"]: r for r in body["registered"]}
+    assert all(set(r) == {"domain", "signed_up", "match", "account_id", "account_name", "tier_1"} for r in body["registered"])  # no name, no email, no company
+    assert "ann@" not in str(body).lower() and "gus@" not in str(body).lower()
+    assert (by_domain["acmetest.io"]["match"], by_domain["acmetest.io"]["account_name"], by_domain["acmetest.io"]["tier_1"]) == ("account", "Acme Inc", True)
+    assert (by_domain["plaintest.io"]["match"], by_domain["plaintest.io"]["tier_1"]) == ("account", False)
+    assert (by_domain["unknowntest.io"]["match"], by_domain["unknowntest.io"]["account_id"]) == ("not_matched", None)
+    personal = [r for r in body["registered"] if r["match"] == "personal_email"]
+    assert len(personal) == 1 and personal[0]["domain"] is None and personal[0]["account_id"] is None and personal[0]["signed_up"]
+    assert "1 not matched" in stages(body)["registered"]["note"] and "1 personal address" in stages(body)["registered"]["note"]
 
 
 async def test_a_personal_address_is_not_matched_even_when_an_account_has_that_domain(api, db_session):
@@ -99,6 +103,24 @@ async def test_a_personal_address_is_not_matched_even_when_an_account_has_that_d
     await db_session.commit()
     row = (await api.get(f"/api/v2/events/{event}/invites", headers=token)).json()["registered"][0]
     assert row["match"] == "personal_email" and row["account_id"] is None
+
+
+async def test_an_account_in_another_workspace_with_the_same_domain_is_not_shown_or_counted_as_matched(api, db_session):
+    from tests.gtm.factories import make_account
+
+    _, token = await who(db_session, "marketing", "Mia")
+    event = await make_event(db_session)
+    other = await make_account(db_session, name="Partner Only Co", domain="partneronly.io")
+    await insert_row(db_session, "company_workspace", company_id=other, workspace="partner", status="open")
+    await make_account(db_session, name="Ours Co", domain="ours.io")
+    await _signup(db_session, event, "pat@partneronly.io", "Pat")
+    await _signup(db_session, event, "olly@ours.io", "Olly")
+    await db_session.commit()
+    body = (await api.get(f"/api/v2/events/{event}/invites", headers=token)).json()
+    rows = {r["domain"]: r for r in body["registered"]}
+    assert (rows["partneronly.io"]["match"], rows["partneronly.io"]["account_name"], rows["partneronly.io"]["account_id"]) == ("not_matched", None, None)
+    assert rows["ours.io"]["match"] == "account" and "1 matched" in stages(body)["registered"]["note"]
+    assert "Partner Only Co" not in str(body)
 
 
 async def test_registered_reads_zero_not_unknown_once_the_event_has_a_sign_up_form(api, db_session):

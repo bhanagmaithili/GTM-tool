@@ -14,9 +14,9 @@ function Stage({ stage }: { stage: FunnelStage }) {
   );
 }
 
-const MATCH_LABEL: Record<string, string> = { account: "Matched", not_matched: "Not matched", personal_email: "Personal email, not matched" };
+const MATCH_LABEL: Record<string, string> = { account: "Matched", not_matched: "Not matched", personal_email: "Personal address" };
 
-/** Who signed up through the event's form: matched to an account by the work email domain, never guessed (a personal address is listed as not matched). */
+/** Who signed up through the event's form, with no person's name and no full address: the work-email domain, the date and the account it matches (never guessed). A personal address shows only "Personal address" and the date. */
 function RegisteredList({ rows }: { rows: RegisteredRow[] }) {
   if (rows.length === 0) return null;
   return (
@@ -24,10 +24,10 @@ function RegisteredList({ rows }: { rows: RegisteredRow[] }) {
       <summary className="cursor-pointer text-sm font-medium">Who registered ({rows.length})</summary>
       <ul className="mt-1 flex flex-col gap-1 text-sm">
         {rows.map((r, at) => (
-          <li key={`${r.email ?? "x"}-${at}`} className="flex flex-wrap items-center gap-2">
-            <span>{r.name ?? r.email ?? "Someone"}</span>
-            {r.company ? <span className="text-muted-foreground">{r.company}</span> : null}
+          <li key={`${r.domain ?? "personal"}-${at}`} className="flex flex-wrap items-center gap-2">
+            {r.domain ? <span>{r.domain}</span> : null}
             <Badge>{MATCH_LABEL[r.match] ?? r.match}</Badge>
+            {r.signed_up ? <span className="text-muted-foreground">{r.signed_up}</span> : null}
             {r.account_name ? <span>{r.account_name}</span> : null}
             {r.tier_1 ? <Badge>Tier 1</Badge> : null}
           </li>

@@ -86287,7 +86287,7 @@
         "type": "object"
       },
       "RegisteredRow": {
-        "description": "One person who signed up through the event's form, and the account their work address belongs to (never guessed: a personal address is 'personal_email').",
+        "description": "One sign-up through the event's form: no person's name and no full address, only the work-email DOMAIN, the date, and the account that domain belongs to (never guessed: a personal address is 'personal_email' and shows no domain).",
         "properties": {
           "account_id": {
             "anyOf": [
@@ -86312,7 +86312,7 @@
             ],
             "title": "Account Name"
           },
-          "company": {
+          "domain": {
             "anyOf": [
               {
                 "type": "string"
@@ -86321,34 +86321,24 @@
                 "type": "null"
               }
             ],
-            "title": "Company"
-          },
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
+            "title": "Domain"
           },
           "match": {
             "description": "account (an account has this domain), not_matched (a work domain no account has) or personal_email (a personal mailbox, not matched).",
             "title": "Match",
             "type": "string"
           },
-          "name": {
+          "signed_up": {
             "anyOf": [
               {
+                "format": "date",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Name"
+            "title": "Signed Up"
           },
           "tier_1": {
             "default": false,

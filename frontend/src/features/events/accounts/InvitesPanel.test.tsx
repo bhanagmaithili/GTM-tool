@@ -41,9 +41,9 @@ describe("Invites panel", () => {
     api.data = funnel({
       stages: [{ key: "registered", label: "Registered", count: 3, note: "People who signed up through the event's form: 1 matched." }],
       registered: [
-        { name: "Ann", email: "ann@acme.example", company: "Acme", match: "account", account_id: "a1", account_name: "Acme Inc", tier_1: true },
-        { name: "Gus", email: "gus@gmail.com", company: null, match: "personal_email", account_id: null, account_name: null, tier_1: false },
-        { name: "Nia", email: "nia@new.example", company: "New", match: "not_matched", account_id: null, account_name: null, tier_1: false },
+        { domain: "acme.example", signed_up: "2026-11-01", match: "account", account_id: "a1", account_name: "Acme Inc", tier_1: true },
+        { domain: null, signed_up: "2026-11-02", match: "personal_email", account_id: null, account_name: null, tier_1: false },
+        { domain: "new.example", signed_up: "2026-11-03", match: "not_matched", account_id: null, account_name: null, tier_1: false },
       ],
     });
     render(<InvitesPanel eventId="e1" />);
@@ -52,8 +52,11 @@ describe("Invites panel", () => {
     expect(within(list).getByText("Who registered (3)")).toBeInTheDocument();
     expect(within(list).getByText("Acme Inc")).toBeInTheDocument();
     expect(within(list).getByText("Tier 1")).toBeInTheDocument();
-    expect(within(list).getByText("Personal email, not matched")).toBeInTheDocument();
+    expect(within(list).getByText("acme.example")).toBeInTheDocument();
+    expect(within(list).getByText("Personal address")).toBeInTheDocument();
+    expect(within(list).getByText("2026-11-02")).toBeInTheDocument();
     expect(within(list).getByText("Not matched")).toBeInTheDocument();
+    expect(list.textContent).not.toMatch(/@/);
   });
 
   it("has no registered list when nobody signed up", () => {

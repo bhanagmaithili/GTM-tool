@@ -7,6 +7,7 @@ the truth is "not read here yet".
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -15,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import repo as accounts_repo
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.accounts.partner_only import in_this_workspace
 from gtm.modules.events import accounts_invites as invites_of
 from gtm.modules.events import fireside
 from gtm.modules.events.accounts_match import user_names
@@ -44,11 +46,10 @@ class InviteTaskRow(BaseModel):
 
 
 class RegisteredRow(BaseModel):
-    """One person who signed up through the event's form, and the account their work address belongs to (never guessed: a personal address is 'personal_email')."""
+    """One sign-up through the event's form: no person's name and no full address, only the work-email DOMAIN, the date, and the account that domain belongs to (never guessed: a personal address is 'personal_email' and shows no domain)."""
 
-    name: str | None = None
-    email: str | None = None
-    company: str | None = None
+    domain: str | None = None
+    signed_up: date | None = None
     match: str = Field(
         description="account (an account has this domain), not_matched (a work domain no account has) or personal_email (a personal mailbox, not matched)."
     )
@@ -71,6 +72,9 @@ async def _registered(session: AsyncSession, event_id: uuid.UUID) -> tuple[bool,
     has_form = bool(await fireside.form_of(session, event_id))
     domains = {s.id: ("" if is_personal_mail(s.email) else root_domain(domain_of(s.email))) for s in signups}
     found = await accounts_repo.find_by_domains(session, [d for d in domains.values() if d])
+    if found:  # only accounts this workspace works: a partner-only company never shows to Sales/Marketing, nor a Sales one in Partnerships
+        mine = set((await session.scalars(select(AccountRecord.id).where(AccountRecord.id.in_(set(found.values())), in_this_workspace(AccountRecord.id)))).all())
+        found = {domain: account_id for domain, account_id in found.items() if account_id in mine}
     info = (
         {
             a.id: (a.name, a.abm_tier == "tier_1")
@@ -89,9 +93,8 @@ async def _registered(session: AsyncSession, event_id: uuid.UUID) -> tuple[bool,
         match = "account" if account else "personal_email" if is_personal_mail(s.email) else "not_matched"
         rows.append(
             RegisteredRow(
-                name=s.name,
-                email=s.email,
-                company=s.company,
+                domain=domain or None,
+                signed_up=s.created_at.date() if s.created_at else None,
                 match=match,
                 account_id=account,
                 account_name=name,
@@ -150,11 +153,13 @@ def _registered_stage(registered: tuple[bool, list[RegisteredRow]]) -> FunnelSta
             note=NOT_READ + " This event has no sign-up form, and nobody has signed up.",
         )
     matched = sum(1 for r in rows if r.match == "account")
+    personal = sum(1 for r in rows if r.match == "personal_email")
+    not_matched = len(rows) - matched - personal
     return FunnelStage(
         key="registered",
         label="Registered",
         count=len(rows),
-        note=f"People who signed up through the event's form: {matched} matched to an account by their work email domain, the rest not matched (personal addresses are never matched).",
+        note=f"People who signed up through the event's form: {matched} matched to an account by their work email domain, {not_matched} not matched, {personal} personal address (never matched).",
     )
 
 
