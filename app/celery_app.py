@@ -356,6 +356,11 @@ celery_app.conf.update(
             "task": "app.tasks.marketing_backlog.ask_for_ideas",
             "schedule": crontab(hour=4, minute=20, day_of_week=1),
         },
+        # Marketing backlog from technical SEO (a CRM rule, no agent, no spend): refresh / fix / AI-answer-gap ideas as Suggested items, weekly (Monday 04:40 UTC).
+        "suggest-seo-ideas": {
+            "task": "app.tasks.marketing_backlog.suggest_seo_ideas",
+            "schedule": crontab(hour=4, minute=40, day_of_week=1),
+        },
         # Marketing backlog to-do (My day): daily 03:50 UTC (09:20 IST), one grouped item per channel and kind, and the guarded auto-ask. Each part does nothing while its own switch is OFF (both default OFF).
         "sweep-backlog-todo": {
             "task": "app.tasks.backlog_todo.sweep_backlog_todo",

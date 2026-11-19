@@ -27,3 +27,20 @@ async def _tick() -> dict:
         queued = await intel.weekly(session, utc_now_naive())
         await session.commit()
         return {"queued": queued}
+
+
+@celery_app.task(name="app.tasks.marketing_backlog.suggest_seo_ideas", bind=True, soft_time_limit=100, time_limit=120)
+def suggest_seo_ideas(self) -> dict:
+    """Weekly: refresh / fix / AI-answer-gap ideas from Search Console and the audits (a CRM rule: no agent, no spend). Only adds Suggested items; a person accepts or rejects."""
+    return _run_async_task(_seo())
+
+
+async def _seo() -> dict:
+    from app.database import task_session
+    from gtm.modules.marketing_backlog import seo_ideas
+    from gtm.platform.types import utc_now_naive
+
+    async with task_session() as session:
+        made = await seo_ideas.run(session, utc_now_naive())
+        await session.commit()
+        return made
