@@ -95,6 +95,15 @@ class GoogleSyncBackfillResult(BaseModel):
     failed: str | None = Field(None, description="Real run only: why it stopped. A task was left for a person.")
 
 
+class GoogleSyncRereadResult(BaseModel):
+    weeks: list[date] = Field(description="The finished weeks that were read again and written (oldest first).")
+    site_rows_written: int = Field(description="Site numbers written or replaced across those weeks.")
+    site_rows_skipped_manual: int = Field(description="Site numbers left alone because someone typed or uploaded them.")
+    page_rows_written: int
+    page_rows_skipped_manual: int
+    failed: str | None = Field(None, description="Why it stopped. A task was left for a person.")
+
+
 class GoogleSyncSettingsBody(BaseModel):
     calculator_event: str | None = Field(
         None, max_length=100, description="The GA4 event name for a finished ROI calculator. Empty clears it."

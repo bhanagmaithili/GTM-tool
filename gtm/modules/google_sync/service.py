@@ -18,6 +18,7 @@ from gtm.integrations.google_reporting import GoogleReportError, ReportingClient
 from gtm.modules.google_sync.models import GoogleSyncRun, GoogleSyncSettings
 from gtm.modules.google_sync.schemas import (
     GoogleSyncBackfillResult,
+    GoogleSyncRereadResult,
     GoogleSyncRunView,
     GoogleSyncStatus,
     GoogleSyncTestResult,
@@ -242,6 +243,24 @@ async def scheduled(session: AsyncSession, make_client: Any, today: date) -> dic
         if outcome != "ok":
             return {"status": "failed", "weeks": ran}
     return {"status": "ok", "weeks": ran}
+
+
+async def reread(session: AsyncSession) -> GoogleSyncRereadResult:
+    """One press = the Tuesday job's own read of the last 2 finished weeks (the same ``run_week``: its own rows are replaced in place, typed or uploaded numbers are never touched). Needs a saved key, not the switch."""
+    client, last = await _need_client(session), last_full_week(datetime.now(UTC).date())
+    out = GoogleSyncRereadResult(weeks=[], site_rows_written=0, site_rows_skipped_manual=0, page_rows_written=0, page_rows_skipped_manual=0)
+    for week in sorted(last - timedelta(weeks=i) for i in range(RE_READ_WEEKS)):
+        if await run_week(session, client, week, kind="manual") != "ok":
+            out.failed = (await settings_row(session)).last_error or "Google did not answer."
+            break
+        run = await session.scalar(select(GoogleSyncRun).where(GoogleSyncRun.week_start == week, GoogleSyncRun.kind == "manual").order_by(GoogleSyncRun.finished_at.desc()).limit(1))
+        counts = run.counts if run else {}
+        out.weeks.append(week)
+        out.site_rows_written += int(counts.get("site_rows_written", 0))
+        out.site_rows_skipped_manual += int(counts.get("site_rows_skipped_manual", 0))
+        out.page_rows_written += int(counts.get("page_rows_written", 0))
+        out.page_rows_skipped_manual += int(counts.get("page_rows_skipped_manual", 0))
+    return out
 
 
 # ---- what the Control panel screen uses -----------------------------------------------------------------------------------------------------------------

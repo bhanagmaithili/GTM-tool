@@ -41,7 +41,7 @@ class GoogleSyncRun(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     week_start: Mapped[date] = mapped_column(Date)
-    kind: Mapped[str] = mapped_column(String(20))  # weekly | backfill
+    kind: Mapped[str] = mapped_column(String(20))  # weekly | backfill | manual
     status: Mapped[str] = mapped_column(String(20))  # ok | failed | skipped
     counts: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     error: Mapped[str | None] = mapped_column(Text)

@@ -44847,6 +44847,58 @@
         "title": "GoogleSyncKeyBody",
         "type": "object"
       },
+      "GoogleSyncRereadResult": {
+        "properties": {
+          "failed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it stopped. A task was left for a person.",
+            "title": "Failed"
+          },
+          "page_rows_skipped_manual": {
+            "title": "Page Rows Skipped Manual",
+            "type": "integer"
+          },
+          "page_rows_written": {
+            "title": "Page Rows Written",
+            "type": "integer"
+          },
+          "site_rows_skipped_manual": {
+            "description": "Site numbers left alone because someone typed or uploaded them.",
+            "title": "Site Rows Skipped Manual",
+            "type": "integer"
+          },
+          "site_rows_written": {
+            "description": "Site numbers written or replaced across those weeks.",
+            "title": "Site Rows Written",
+            "type": "integer"
+          },
+          "weeks": {
+            "description": "The finished weeks that were read again and written (oldest first).",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weeks",
+          "site_rows_written",
+          "site_rows_skipped_manual",
+          "page_rows_written",
+          "page_rows_skipped_manual"
+        ],
+        "title": "GoogleSyncRereadResult",
+        "type": "object"
+      },
       "GoogleSyncRunView": {
         "properties": {
           "error": {
@@ -147062,6 +147114,28 @@
           }
         },
         "summary": "Google Sync Save Key",
+        "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/google-sync/reread": {
+      "post": {
+        "description": "Read the last 2 finished weeks again now, exactly as the Tuesday sync does (idempotent; typed or uploaded numbers are never overwritten).",
+        "operationId": "google_sync_reread",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleSyncRereadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Google Sync Reread",
         "tags": [
           "marketing control panel"
         ]
