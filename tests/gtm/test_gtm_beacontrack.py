@@ -123,7 +123,7 @@ async def test_the_dry_run_keeps_nothing_and_the_real_run_writes_the_aeo_numbers
     spec = registry.SPECS["beacontrack"]
     dry = await service.sync_period(db_session, spec, await service._client(db_session, spec), MONDAY, dry_run=True)
     assert dry.numbers["aeo_prompts_tracked"] == 40 and dry.numbers["aeo_engines"] == 2
-    assert dry.numbers["aeo_numbers_written"] == 8  # 2 engines x (mentions, citations, prompts_checked, share_of_voice); the card says so
+    assert dry.numbers["aeo_numbers_written"] == 12  # 2 engines x (mentions, citations, prompts_checked, share_of_voice) + the tile numbers (mentioned, rate chatgpt, rate perplexity, rate all)
     assert (await db_session.scalars(select(MetricValueRecord))).all() == []
     await service.sync_period(db_session, spec, await service._client(db_session, spec), MONDAY, dry_run=False)
     await db_session.flush()
@@ -131,6 +131,9 @@ async def test_the_dry_run_keeps_nothing_and_the_real_run_writes_the_aeo_numbers
     assert rows[("aeo_chatgpt_prompts_checked", "2026-11-15")].value == 4 and rows[("aeo_chatgpt_mentions", "2026-11-15")].value == 2
     assert rows[("aeo_chatgpt_citations", "2026-11-15")].value == 1 and rows[("aeo_chatgpt_share_of_voice", "2026-11-15")].value == 50
     assert rows[("aeo_perplexity_share_of_voice", "2026-11-15")].value == 100 and rows[("aeo_prompts_tracked", "2026-11-15")].value == 40
+    assert rows[("beacontrack_prompts_tracked", "2026-11-15")].value == 40  # the keys the A. Be found tiles read
+    assert rows[("beacontrack_prompts_mentioned", "2026-11-15")].value == 3 and rows[("beacontrack_mention_rate_chatgpt", "2026-11-15")].value == 50
+    assert rows[("beacontrack_mention_rate_perplexity", "2026-11-15")].value == 100 and rows[("beacontrack_mention_rate_all", "2026-11-15")].value == 60
     assert all(r.source in ("BeaconTrack sync", "BeaconTrack sync sync") or r.source.startswith("BeaconTrack") for r in rows.values())
     assert {m for m, *_ in seen} == {"GET"} and "internal_notes" not in " ".join(p for _, p, *_ in seen)  # only the two chosen tables are read
     answers_call = next(q for _, p, _, q in seen if p == "/rest/v1/answers" and ("limit", "1") not in q)

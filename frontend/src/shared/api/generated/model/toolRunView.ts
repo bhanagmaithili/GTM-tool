@@ -4,9 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ToolRunViewCounts } from './toolRunViewCounts';
 import type { ToolRunViewError } from './toolRunViewError';
 
 export interface ToolRunView {
+  /** What the run read and wrote (written, skipped_manual, and the per-tool counts such as the AI answers ones). */
+  counts?: ToolRunViewCounts;
   error?: ToolRunViewError;
   finished_at: string;
   kind: string;

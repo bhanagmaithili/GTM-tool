@@ -111,6 +111,8 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
         {tool.last_synced_at ? (
           <p className="text-xs text-fg-muted">
             Last synced: {formatDateTime(tool.last_synced_at)}, for {formatDay(tool.last_period)}. {tool.last_status === "ok" ? "It worked." : `It failed: ${tool.last_error ?? "see the recent runs"}`}
+            {tool.last_status === "ok" && tool.recent[0]?.counts ? ` ${formatNumber(tool.recent[0].counts.written ?? 0)} ${tool.recent[0].counts.written === 1 ? "number" : "numbers"} written (${formatNumber(tool.recent[0].counts.skipped_manual ?? 0)} left alone because someone entered them).` : ""}
+            {tool.last_status === "ok" && tool.recent[0]?.counts?.aeo_engines != null ? ` AI answers: ${formatNumber(tool.recent[0].counts.aeo_answers_read ?? 0)} answers read across ${formatNumber(tool.recent[0].counts.aeo_engines)} engines; ${formatNumber(tool.recent[0].counts.aeo_numbers_written ?? 0)} engine numbers written, ${formatNumber(tool.recent[0].counts.aeo_skipped ?? 0)} skipped.` : ""}
           </p>
         ) : tool.enabled ? (
           <p className="text-xs text-fg-muted">On, and has not run yet.</p>

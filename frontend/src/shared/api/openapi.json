@@ -105540,6 +105540,14 @@
       },
       "ToolRunView": {
         "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "What the run read and wrote (written, skipped_manual, and the per-tool counts such as the AI answers ones).",
+            "title": "Counts",
+            "type": "object"
+          },
           "error": {
             "anyOf": [
               {
