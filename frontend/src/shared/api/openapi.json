@@ -50336,6 +50336,14 @@
             "title": "Personal Invites",
             "type": "array"
           },
+          "registered": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RegisteredRow"
+            },
+            "title": "Registered",
+            "type": "array"
+          },
           "stages": {
             "items": {
               "$ref": "#/components/schemas/FunnelStage"
@@ -86276,6 +86284,72 @@
           }
         },
         "title": "RegenerateDraft",
+        "type": "object"
+      },
+      "RegisteredRow": {
+        "description": "One sign-up through the event's form: no person's name and no full address, only the work-email DOMAIN, the date, and the account that domain belongs to (never guessed: a personal address is 'personal_email' and shows no domain).",
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "match": {
+            "description": "account (an account has this domain), not_matched (a work domain no account has) or personal_email (a personal mailbox, not matched).",
+            "title": "Match",
+            "type": "string"
+          },
+          "signed_up": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed Up"
+          },
+          "tier_1": {
+            "default": false,
+            "title": "Tier 1",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "match"
+        ],
+        "title": "RegisteredRow",
         "type": "object"
       },
       "Reject": {

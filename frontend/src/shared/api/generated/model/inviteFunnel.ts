@@ -5,11 +5,13 @@
  * OpenAPI spec version: 2
  */
 import type { InviteTaskRow } from './inviteTaskRow';
+import type { RegisteredRow } from './registeredRow';
 import type { FunnelStage } from './funnelStage';
 
 export interface InviteFunnel {
   event_id: string;
   note?: string;
   personal_invites: InviteTaskRow[];
+  registered?: RegisteredRow[];
   stages: FunnelStage[];
 }
