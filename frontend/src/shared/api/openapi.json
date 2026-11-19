@@ -39354,6 +39354,25 @@
         "title": "FaqAsk",
         "type": "object"
       },
+      "FaqCheck": {
+        "description": "When the daily step that finds suggestions last ran, and how many it added.",
+        "properties": {
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "on": {
+            "title": "On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "found"
+        ],
+        "title": "FaqCheck",
+        "type": "object"
+      },
       "FaqIn": {
         "properties": {
           "answer": {
@@ -39462,6 +39481,16 @@
             },
             "title": "Faqs",
             "type": "array"
+          },
+          "last_checked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaqCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "suggestions": {
             "items": {

@@ -11,13 +11,14 @@ from datetime import datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.faq import words
+from gtm.modules.faq import notify, words
 from gtm.modules.faq.models import FaqRecord, FaqSuggestionRecord
 from gtm.modules.mailboxes import privacy
 from gtm.modules.outreach import settings as outreach_settings_module
 
 log = logging.getLogger(__name__)
 LAST_RUN = "faq_suggested_on"
+LAST_FOUND = "faq_suggested_found"  # how many the last daily step added, kept beside LAST_RUN so Settings can say when it last looked
 LOOKBACK_DAYS, KEEP_DAYS, MIN_ASKED, LONG_ANSWER, MAX_NEW, MAX_ANSWERS = 14, 90, 2, 300, 20, 3
 _s, _f = FaqSuggestionRecord, FaqRecord
 
@@ -66,9 +67,17 @@ async def run(session: AsyncSession, now: datetime) -> int:
     except Exception:  # noqa: BLE001 - the daily step must never stop the tick
         log.exception("faq: the daily suggestion step failed")
         made = 0
-    await outreach_settings_module.save_state(session, {LAST_RUN: today})
+    await outreach_settings_module.save_state(session, {LAST_RUN: today, LAST_FOUND: made})
+    if made:
+        await notify.tell(session, now)
     await session.commit()
     return made
+
+
+async def last_checked(session: AsyncSession) -> tuple[str, int] | None:
+    """(the day the daily step last ran, how many it found), or None when it has never run."""
+    state = await outreach_settings_module.state_of(session)
+    return (str(state[LAST_RUN]), int(state.get(LAST_FOUND) or 0)) if state.get(LAST_RUN) else None
 
 
 async def _suggest(session: AsyncSession, now: datetime) -> int:

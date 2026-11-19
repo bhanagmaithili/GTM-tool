@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleHelp, Plus } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import type { FaqIn, FaqPage, FaqRead } from "@/shared/api/generated/model";
 import { addFaq, archiveFaq, editFaq, getGetFaqsQueryKey, useGetFaqs } from "@/shared/api/generated/faqs/faqs";
@@ -11,6 +12,18 @@ import { SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { FaqForm, WHERE_LABELS } from "./FaqForm";
 import { SuggestionsTab } from "./SuggestionsTab";
 
+/** When the daily step that finds suggestions last ran and what it found, so "why nothing new?" is answered here. */
+function CheckedNote({ view }: { view: FaqPage }) {
+  const checked = view.last_checked;
+  return (
+    <p className="text-xs text-fg-muted" data-testid="faqs-last-checked">
+      {checked
+        ? `Last checked ${checked.on}: found ${checked.found} new ${checked.found === 1 ? "suggestion" : "suggestions"}. It reads mail from connected, synced mailboxes, once a day.`
+        : "The daily check has not run yet. It reads mail from connected, synced mailboxes, once a day."}
+    </p>
+  );
+}
+
 const EMPTY: FaqIn = { question: "", answer: "", product_area: "", motion: "", persona: "", workspace: "sales", reviewed: false };
 const asInput = (faq: FaqRead): FaqIn => ({ question: faq.question, answer: faq.answer, product_area: faq.product_area ?? "", motion: faq.motion ?? "", persona: faq.persona ?? "", workspace: faq.workspace, reviewed: false });
 
@@ -18,7 +31,10 @@ const asInput = (faq: FaqRead): FaqIn => ({ question: faq.question, answer: faq.
 export function FaqsSection({ canEdit }: SectionProps) {
   const queryClient = useQueryClient();
   const query = useGetFaqs();
-  const [tab, setTab] = useState<"approved" | "suggestions">("approved");
+  // The tab is in the address (?tab=suggestions), so a bell or My day item can open it and a reload keeps it.
+  const [params, setParams] = useSearchParams();
+  const tab: "approved" | "suggestions" = params.get("tab") === "suggestions" ? "suggestions" : "approved";
+  const setTab = (next: "approved" | "suggestions") => setParams(next === "suggestions" ? { tab: next } : {}, { replace: true });
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   if (query.isLoading) return <Skeleton className="h-64" />;
@@ -51,7 +67,10 @@ export function FaqsSection({ canEdit }: SectionProps) {
         ) : null}
       </div>
       {tab === "suggestions" && editable ? (
-        <SuggestionsTab view={view} busy={busy} run={run} />
+        <>
+          <CheckedNote view={view} />
+          <SuggestionsTab view={view} busy={busy} run={run} />
+        </>
       ) : (
         <SettingsCard
           tour="faqs-approved"

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FaqPage, MeRead } from "@/shared/api/generated/model";
@@ -25,6 +26,17 @@ const page = (fields: Partial<FaqPage> = {}): FaqPage => ({
   ...fields,
 }); // prettier-ignore
 
+function Where() {
+  return <span data-testid="where">{useLocation().search}</span>;
+}
+const open = (url = "/settings/faqs") =>
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <FaqsSection canEdit me={{} as MeRead} />
+      <Where />
+    </MemoryRouter>,
+  );
+
 describe("Settings: FAQs", () => {
   beforeEach(() => {
     for (const mock of [api.add, api.accept, api.dismiss, api.merge]) mock.mockReset().mockResolvedValue(page());
@@ -32,13 +44,13 @@ describe("Settings: FAQs", () => {
   });
 
   it("lists the approved FAQs with their tags, who approved them and how often they were used", () => {
-    render(<FaqsSection canEdit me={{} as MeRead} />);
+    open();
     expect(screen.getByText("Does Beacon support single sign on?")).toBeTruthy();
     expect(screen.getByText(/security · Both · used 3 times · approved by Annie/)).toBeTruthy();
   });
 
   it("adds an FAQ with its tags", async () => {
-    render(<FaqsSection canEdit me={{} as MeRead} />);
+    open();
     fireEvent.click(screen.getByRole("button", { name: /Add FAQ/ }));
     fireEvent.change(screen.getByLabelText("Question"), { target: { value: "Is there an API?" } });
     fireEvent.change(screen.getByLabelText("Answer"), { target: { value: "Yes." } });
@@ -48,7 +60,7 @@ describe("Settings: FAQs", () => {
   });
 
   it("accepts, merges or rejects a suggestion", async () => {
-    render(<FaqsSection canEdit me={{} as MeRead} />);
+    open();
     fireEvent.click(screen.getByRole("tab", { name: /Suggestions/ }));
     expect(screen.getByText(/Came up 3 times/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
@@ -62,7 +74,7 @@ describe("Settings: FAQs", () => {
 
   it("a risky suggestion can't be accepted in one click and shows why", () => {
     api.data = page({ suggestions: [{ id: "s2", question: "Do you offer discounts?", proposed_answer: "Pricing is per seat.", rep_answers: [], review_for: ["price"], asked_count: 2, workspace: "sales", created_at: "2026-11-06T10:00:00Z" }] });
-    render(<FaqsSection canEdit me={{} as MeRead} />);
+    open();
     fireEvent.click(screen.getByRole("tab", { name: /Suggestions/ }));
     expect(screen.getByText(/mentions price/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
@@ -72,8 +84,33 @@ describe("Settings: FAQs", () => {
 
   it("someone who can't edit sees the approved list only", () => {
     api.data = page({ can_edit: false, suggestions: [] });
-    render(<FaqsSection canEdit me={{} as MeRead} />);
+    open();
     expect(screen.queryByRole("tab", { name: /Suggestions/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Add FAQ/ })).toBeNull();
+  });
+
+  it("opens on the Suggestions tab from ?tab=suggestions, and writes the tab to the address when it changes", () => {
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByText(/Came up 3 times/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Approved FAQs/ }));
+    expect(screen.getByTestId("where").textContent).toBe("");
+    fireEvent.click(screen.getByRole("tab", { name: /Suggestions/ }));
+    expect(screen.getByTestId("where").textContent).toBe("?tab=suggestions");
+  });
+
+  it("an unknown tab in the address falls back to Approved FAQs", () => {
+    open("/settings/faqs?tab=nonsense");
+    expect(screen.getByText("Does Beacon support single sign on?")).toBeTruthy();
+  });
+
+  it("the Suggestions tab says when the daily check last ran and what it found", () => {
+    api.data = page({ last_checked: { on: "2026-11-19", found: 0 } });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/Last checked 2026-11-19: found 0 new suggestions/);
+  });
+
+  it("says plainly when the daily check has never run", () => {
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/has not run yet/);
   });
 });

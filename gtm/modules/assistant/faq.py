@@ -6,7 +6,8 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from gtm.modules.assistant.toolkit import Tool, ToolContext, Verbatim
-from gtm.modules.faq import zippy
+from gtm.modules.faq import notify, zippy
+from gtm.platform import workspace
 from gtm.platform.errors import BadRequest
 from gtm.platform.types import utc_now_naive
 
@@ -26,7 +27,10 @@ class FaqParams(BaseModel):
 async def add_faq_suggestions(ctx: ToolContext, p: FaqParams) -> Any:
     if ctx.actor is None:
         raise BadRequest("Nobody is signed in.")
-    result = await zippy.add(ctx.session, ctx.actor.user_id, [item.model_dump() for item in p.items], utc_now_naive(), confirmed=p.confirmed)
+    now = utc_now_naive()
+    result = await zippy.add(ctx.session, ctx.actor.user_id, [item.model_dump() for item in p.items], now, confirmed=p.confirmed)
+    if result["added"]:
+        await notify.tell(ctx.session, now, workspace=workspace.current(ctx.session), skip=ctx.actor.user_id)  # the person who asked already knows
     return Verbatim(zippy.report(result))
 
 
