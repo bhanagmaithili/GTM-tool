@@ -109,5 +109,6 @@ async def test_a_package_call_carries_the_kinds_payload_spec_and_utm_rules_and_a
         assert list(rules["source_by_channel"].values()) == ["youtube"] and list(rules["medium_by_channel"].values()) == ["video"]
     elif has_spec:
         key = "article" if kind == "article" else "page"
-        assert set(sent["payload_spec"]) == {key} and {"meta_title", "meta_description", "json_ld", "faq", "tracked_links"} <= set(sent["payload_spec"][key])
+        assert set(sent["payload_spec"]) == {key} and {"meta_title", "meta_description", "json_ld", "faq", "tracked_links", "body_html"} <= set(sent["payload_spec"][key])
+        assert "APPROVED" in sent["payload_spec"][key]["body_html"] and "payload.body" in sent["payload_spec"][key]["body_html"]  # says it is the approved body and where it is returned
         assert list(rules["source_by_channel"].values()) == (["blog"] if kind == "article" else ["website"])

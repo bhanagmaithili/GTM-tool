@@ -10,8 +10,9 @@ from typing import Any
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing_assets import links
 
+BODY_HTML_HINT = "The APPROVED page body as HTML, from asset.draft exactly as approved by a person (headings, paragraphs, lists, tables, links kept; nothing added, shortened or rewritten). Returned as package.payload.body."
 _PAGE_FIELDS = {
-    "title": "", "slug": "", "meta_title": "", "meta_description": "", "h1": "", "answer_first": "", "faq": [{"question": "", "answer": ""}], "json_ld": {"@type": ""},
+    "title": "", "slug": "", "body_html": BODY_HTML_HINT, "meta_title": "", "meta_description": "", "h1": "", "answer_first": "", "faq": [{"question": "", "answer": ""}], "json_ld": {"@type": ""},
     "internal_links": [{"title": "", "url": ""}], "tracked_links": [{"url": "", "utm_source": "", "utm_medium": "", "utm_campaign": "", "utm_content": ""}],
 }  # fmt: skip
 PAGE_PAYLOAD_SPEC = {"page": _PAGE_FIELDS}
