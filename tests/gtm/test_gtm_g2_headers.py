@@ -13,7 +13,7 @@ async def test_every_g2_read_asks_for_the_json_api_type_and_a_406_is_what_any_ot
         seen.append(dict(request.headers))
         if request.headers.get("accept") != "application/vnd.api+json":
             return httpx.Response(406)
-        if request.url.path.endswith("/reviews"):
+        if request.url.path.endswith("/survey-responses"):
             return httpx.Response(200, json={"data": []})
         return httpx.Response(200, json={"data": {"attributes": {"name": "Beacon"}}})
 

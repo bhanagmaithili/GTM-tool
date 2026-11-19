@@ -31,7 +31,7 @@ async def _fetch(client: G2, week: date) -> list[Site]:
     product = await client.product()
     days = await client.review_days()
     end = week + timedelta(days=6)
-    rating = product.get("star_rating") or product.get("rating") or 0
+    rating = product.get("avg_rating") or product.get("star_rating") or product.get("rating") or 0
     count = product.get("review_count") or len(days)
     return [
         Site("g2_review_count", float(count), "count"),
