@@ -11,6 +11,7 @@ import type { PlanChannelRowApproverRole } from './planChannelRowApproverRole';
 import type { PlanChannelRowApproverRoleLabel } from './planChannelRowApproverRoleLabel';
 import type { PlanCounts } from './planCounts';
 import type { PlanChannelRowGates } from './planChannelRowGates';
+import type { PlanLive } from './planLive';
 import type { PlanChannelRowMeasuredBy } from './planChannelRowMeasuredBy';
 import type { PlanChannelRowOwner } from './planChannelRowOwner';
 import type { PlanChannelRowOwnerNote } from './planChannelRowOwnerNote';
@@ -48,6 +49,8 @@ export interface PlanChannelRow {
   /** Of those, the high-severity ones. */
   high_findings?: number;
   id: string;
+  /** Owner, output, works-in, tool, measured by, result and state read from the live records. */
+  live?: PlanLive;
   measured_by: PlanChannelRowMeasuredBy;
   motion_key: string;
   motion_name: string;

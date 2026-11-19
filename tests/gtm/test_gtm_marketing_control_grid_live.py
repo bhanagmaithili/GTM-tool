@@ -1,0 +1,268 @@
+"""The channel grid reads every column from the live records: owner, actual output, works-in with rows, tool, measured by, result and state. Stored values stay the fallback and are never changed."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from sqlalchemy import text
+
+from gtm.modules.content.models import ContentPieceRecord
+from gtm.modules.content_sequences.models import ContentSequenceRecord
+from gtm.modules.marketing_plan.metric_models import MetricValueRecord
+from gtm.platform.types import utc_now_naive
+from tests.gtm.test_gtm_marketing_control import _person
+from tests.gtm.test_gtm_marketing_control_edit import BASE, _plan
+
+
+async def _live(api, headers, name="Blog articles"):
+    page = (await api.get(f"{BASE}/motions/be-found?period=month", headers=headers)).json()
+    return next(c for c in page["channels"] if c["name"] == name)
+
+
+async def _set(db_session, **cols):
+    sets = ", ".join(f"{k} = :{k}" for k in cols)
+    await db_session.execute(text(f"UPDATE mp_channel SET {sets}"), cols)
+    await db_session.commit()
+
+
+async def test_a_bare_channel_shows_nothing_bound_and_says_what_is_missing(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing", name="Harika")
+    await _plan(db_session, lead)
+    row = await _live(api, ceo)
+    live = row["live"]
+    assert live["owner"] is None and live["output_text"] is None and live["output_count"] == 0
+    assert live["tool"]["text"] is None and "No tool is named" in live["tool"]["missing"]
+    assert live["measured_by"]["text"] is None and "Nothing is bound" in live["measured_by"]["missing"]
+    assert live["result"]["text"] is None and live["result"]["missing"]
+    assert row["owner"]["name"] == "Harika"  # the stored owner is untouched and stays the fallback
+
+
+async def test_the_owner_comes_from_the_approved_content_sequence_and_the_stored_owner_is_shown_when_it_differs(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing", name="Harika")
+    runner, _ = await _person(db_session, "marketing", name="Vinay")
+    await _plan(db_session, lead)
+    db_session.add(ContentSequenceRecord(name="Blog run", channel="Blog articles", program="be-found", piece_kind="article", status="approved", owner_id=runner, interval_days=14, start_date=date(2026, 11, 20)))
+    await db_session.commit()
+    live = (await _live(api, ceo))["live"]
+    assert live["owner"]["name"] == "Vinay" and "Blog run" in live["owner_source"] and live["owner_plan"]["name"] == "Harika"
+
+
+async def test_actual_output_is_counted_from_pieces_posted_and_approved_this_period(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    now = utc_now_naive()
+    db_session.add_all([ContentPieceRecord(kind="article", title="Posted", channel="Blog articles", program="be-found", status="posted", posted_at=now, approved_at=now),
+                        ContentPieceRecord(kind="article", title="Approved", channel="Blog articles", program="be-found", status="approved", approved_at=now),
+                        ContentPieceRecord(kind="article", title="Old", channel="Blog articles", program="be-found", status="posted", posted_at=now - timedelta(days=90), approved_at=now - timedelta(days=90))])
+    await db_session.commit()
+    live = (await _live(api, ceo))["live"]
+    assert live["output_count"] == 2 and "1 piece posted" in live["output_text"] and "1 piece approved" in live["output_text"]
+
+
+async def test_works_it_in_needs_the_code_path_and_rows_of_this_channel(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _set(db_session, works_in="content_sequence")
+    live = (await _live(api, ceo))["live"]
+    assert live["works_in_status"] == "partly" and "nothing of this channel" in live["works_in_why"]  # built, no sequence of this channel yet
+    db_session.add(ContentSequenceRecord(name="Blog run", channel="Blog articles", program="be-found", piece_kind="article", status="draft", interval_days=14, start_date=date(2026, 11, 20)))
+    await db_session.commit()
+    live = (await _live(api, ceo))["live"]
+    assert live["works_in_status"] == "exists" and "1 content sequence" in live["works_in_why"]
+    await _set(db_session, works_in=None)
+    assert (await _live(api, ceo))["live"]["works_in_status"] is None
+
+
+async def test_the_tool_says_whether_it_is_connected_and_a_tool_with_no_connection_says_so(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _set(db_session, tool="G2")
+    assert "no connection is set up yet" in (await _live(api, ceo))["live"]["tool"]["text"]
+    await _set(db_session, tool="Sheet")
+    assert "no connection exists for it in the CRM" in (await _live(api, ceo))["live"]["tool"]["text"]
+    await _set(db_session, tool="Framer, Search Console")  # every tool the text names gets its own state
+    text_ = (await _live(api, ceo))["live"]["tool"]["text"]
+    assert "Framer: no connection is set up yet" in text_ and "Search Console: no connection is set up yet" in text_
+
+
+def test_the_tool_words_name_every_connection_and_the_longer_phrase_wins():
+    from gtm.modules.marketing_plan import gates
+
+    assert gates.tool_matches("Framer, Search Console") == [("framer", "framer"), ("search console", "google_sync")]
+    assert gates.tool_key("LinkedIn Ads") == "linkedin_ads" and gates.tool_key("LinkedIn") == "linkedin_page" and gates.tool_key("Reddit") == "reddit_api" and gates.tool_key("Reddit Ads") == "reddit_ads"
+    assert gates.tool_key("Mega4") is None and gates.tool_key("BeaconTrack") == "beacontrack"
+
+
+async def test_measured_by_and_result_read_the_numbers_bound_to_the_channel(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    cid = await _plan(db_session, lead)
+    db_session.add(MetricValueRecord(metric_key="search_console_clicks", channel_id=cid, value=42, as_of=utc_now_naive(), source="Search Console", unit="clicks"))
+    await db_session.commit()
+    live = (await _live(api, ceo))["live"]
+    assert "search console clicks" in live["measured_by"]["text"] and live["measured_by"]["as_of"]
+    assert live["result"]["text"] == "search console clicks 42 clicks" and live["result"]["source"] == "entered against this channel, Search Console" and live["result"]["as_of"]
+
+
+async def test_the_state_is_what_the_facts_give_and_the_recorded_word_is_shown_when_it_differs(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)  # recorded as On track
+    row = await _live(api, ceo)
+    assert row["live"]["state"] == "not_started" and row["live"]["state_recorded_label"] == "On track" and row["live"]["state_final"] is False
+    assert row["state"] == "on_track" and row["group"] == "planned"  # the stored word is kept; the filter group follows the facts
+    db_session.add(ContentPieceRecord(kind="article", title="Waiting", channel="Blog articles", program="be-found", status="in_review"))
+    await db_session.commit()
+    assert (await _live(api, ceo))["live"]["state"] == "waiting_approval"
+
+
+async def test_a_persons_decision_state_stays_and_the_facts_are_shown_beside_it(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _set(db_session, state="blocked", state_reason="Waiting for client numbers")
+    now = utc_now_naive()
+    db_session.add(ContentPieceRecord(kind="article", title="Posted", channel="Blog articles", program="be-found", status="posted", posted_at=now, approved_at=now))
+    await db_session.commit()
+    live = (await _live(api, ceo))["live"]
+    assert live["state"] == "blocked" and live["state_final"] is True and live["state_reason"] == "Waiting for client numbers"
+    assert live["facts_state_label"].startswith("On track")
+    stored = await db_session.scalar(text("SELECT state FROM mp_channel"))
+    assert stored == "blocked"  # a read never changes what a person recorded
+
+
+async def test_stalled_or_at_risk_facts_never_flip_a_channel_a_person_parked_or_blocked(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    db_session.add(ContentSequenceRecord(name="Blog run", channel="Blog articles", program="be-found", piece_kind="article", status="approved", interval_days=14, start_date=date(2026, 11, 20)))  # approved, nothing made: stalled
+    await db_session.commit()
+    assert (await _live(api, ceo))["live"]["state"] == "stalled"  # unrecorded decision: the facts rule
+    for state in ("parked", "blocked", "built_off", "experiment", "needs_build", "see_events"):
+        await _set(db_session, state=state, state_reason="Rakesh's call")
+        live = (await _live(api, ceo))["live"]
+        assert live["state"] == state and live["state_final"] is True and live["state_recorded_label"] is None, state
+
+
+async def test_a_crm_tool_is_inside_the_crm_not_a_missing_connection(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _set(db_session, tool="CRM Sequences")
+    assert "inside the CRM" in (await _live(api, ceo))["live"]["tool"]["text"]
+
+
+async def test_a_channel_that_runs_outside_the_crm_is_on_track_from_fresh_numbers_and_stalled_from_old_ones(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    cid = await _plan(db_session, lead)
+    assert (await _live(api, ceo))["live"]["state"] == "not_started"  # no record of any kind
+    db_session.add(MetricValueRecord(metric_key="review_g2_count", channel_id=cid, value=120, as_of=utc_now_naive() - timedelta(days=3), source="typed"))
+    await db_session.commit()
+    live = (await _live(api, ceo))["live"]
+    assert live["state"] == "on_track" and live["state_reason"].startswith("Numbers pulled in, last")
+    await db_session.execute(text("UPDATE mp_metric_value SET as_of = :t"), {"t": utc_now_naive() - timedelta(days=60)})
+    await db_session.commit()
+    live = (await _live(api, ceo))["live"]
+    assert live["state"] == "stalled" and live["state_reason"].startswith("No new numbers since")
+
+
+async def test_a_connected_tool_sync_counts_as_activity_and_an_approved_sequence_is_not_stalled_while_numbers_arrive(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _set(db_session, tool="G2")
+    now = utc_now_naive()
+    await db_session.execute(text("CREATE TABLE IF NOT EXISTS marketing_tool_connections (tool text primary key, enabled boolean, last_synced_at timestamptz, last_status text)"))
+    await db_session.execute(text("INSERT INTO marketing_tool_connections (tool, enabled, last_synced_at, last_status) VALUES ('g2', true, :t, 'ok') ON CONFLICT (tool) DO UPDATE SET enabled = true, last_synced_at = :t, last_status = 'ok'"), {"t": now.replace(tzinfo=None)})
+    await db_session.commit()
+    live = (await _live(api, ceo))["live"]
+    assert live["state"] == "on_track" and "Numbers pulled in" in live["state_reason"] and "connected, last sync" in live["tool"]["text"]
+    db_session.add(ContentSequenceRecord(name="G2 run", channel="Blog articles", program="be-found", piece_kind="post", status="approved", interval_days=14, start_date=date(2026, 11, 20)))
+    await db_session.commit()
+    assert (await _live(api, ceo))["live"]["state"] == "on_track"  # numbers keep arriving: not stalled
+
+
+async def _channel_named(db_session, name, motion_key="be-found"):
+    from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
+    from sqlalchemy import select
+
+    motion = await db_session.scalar(select(MotionRecord).where(MotionRecord.key == motion_key))
+    db_session.add(ChannelRecord(motion_id=motion.id, name=name, state="planned"))
+    await db_session.commit()
+
+
+async def test_records_are_found_by_channel_name_loosely_and_a_blank_program_does_not_hide_them(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing", name="Harika")
+    await _plan(db_session, lead)
+    await _channel_named(db_session, "Pillar pages (5)")
+    await _channel_named(db_session, "Review sites (G2, Capterra, Gartner Peer Insights)")
+    now = utc_now_naive()
+    db_session.add_all([
+        ContentSequenceRecord(name="Pillar 1", channel="Pillar Pages", program="A Be found", piece_kind="page", status="draft", owner_id=lead, interval_days=14, start_date=date(2026, 11, 20)),  # other case, letter+label program
+        ContentPieceRecord(kind="page", title="Pillar 1 piece", channel="Pillar pages", program="be-found", status="approved", approved_at=now),
+        ContentPieceRecord(kind="article", title="[TEST] Review sites walk", channel="Review sites (G2, Capterra, Gartner)", program=None, status="in_review"),  # the short name, a blank program
+        ContentSequenceRecord(name="Review sites run", channel="Review sites (G2, Capterra, Gartner Peer Insights)", program=None, piece_kind="article", status="draft", interval_days=14, start_date=date(2026, 11, 20)),
+    ])
+    await db_session.commit()
+    pillar = await _live(api, ceo, "Pillar pages (5)")
+    assert pillar["live"]["owner"]["name"] == "Harika" and "Pillar 1" in pillar["live"]["owner_source"] and "1 piece approved" in pillar["live"]["output_text"]
+    reviews = await _live(api, ceo, "Review sites (G2, Capterra, Gartner Peer Insights)")
+    assert reviews["live"]["state"] == "waiting_approval"  # the piece filed under the short name counts; the sequence under the exact name too
+    assert "Review sites walk" not in (reviews["live"]["output_text"] or "")  # in review, not output
+
+
+async def test_site_level_numbers_are_mapped_to_a_channel_by_rule_and_the_rule_is_shown(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _channel_named(db_session, "AI answers (AEO)")
+    await _channel_named(db_session, "Newsletter", "be-found")
+    now = utc_now_naive()
+    db_session.add_all([MetricValueRecord(metric_key="beacontrack_prompts_mentioned", value=7, as_of=now - timedelta(days=4), source="BeaconTrack sync"),
+                        MetricValueRecord(metric_key="brevo_opens", value=310, as_of=now - timedelta(days=1), source="Brevo sync"),
+                        MetricValueRecord(metric_key="ga4_campaign_x", value=5, as_of=now, source="Google sync")])  # a campaign-level key: no channel
+    await db_session.commit()
+    aeo = (await _live(api, ceo, "AI answers (AEO)"))["live"]
+    assert aeo["state"] == "not_started" and "BeaconTrack: 1 number" in aeo["measured_by"]["text"]  # a site-level number mapped by rule is shown but is not the channel's own activity and "mapped to this channel by rule" in aeo["measured_by"]["text"]
+    assert "beacontrack prompts mentioned 7" in aeo["result"]["text"] and "mapped by rule" in aeo["result"]["source"]
+    news = (await _live(api, ceo, "Newsletter"))["live"]
+    assert "brevo opens 310" in news["result"]["text"] and "Brevo is the newsletter tool" in news["measured_by"]["text"]
+    blog = (await _live(api, ceo))["live"]
+    assert blog["result"]["text"] is None  # the campaign key maps to nothing, and Blog has no rule
+
+
+async def test_a_piece_staged_in_the_tool_counts_as_output_and_tasks_under_no_channel_are_counted_apart(api, db_session):
+    from tests.gtm.test_gtm_marketing_control import _task
+
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    now = utc_now_naive()
+    db_session.add(ContentPieceRecord(kind="article", title="Staged", channel="Blog articles", program="be-found", status="approved", publish_state="staged", publish_checked_at=now))
+    await db_session.commit()
+    assert "1 piece staged in the tool" in (await _live(api, ceo))["live"]["output_text"]  # posted_at is never set by the tool path
+    for title, channel in (("Blank", ""), ("Weekly rhythm item", "Weekly rhythm"), ("Filed", "Blog articles"), ("Short name of the channel", "Blog articles (3)")):
+        await _task(db_session, lead, title, now + timedelta(days=3), channel=channel)
+    await db_session.commit()
+    page = (await api.get(f"{BASE}/motions/be-found?period=month", headers=ceo)).json()
+    assert page["tasks_no_channel"] == 2  # the blank one and the topic label; the two filed under the channel (one by its short name) are in its row
+
+
+async def test_a_connected_tool_never_synced_says_so_and_a_switched_off_one_says_switched_off(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await db_session.execute(text("CREATE TABLE IF NOT EXISTS marketing_tool_connections (tool text primary key, enabled boolean, last_synced_at timestamptz, last_status text)"))
+    await db_session.execute(text("DELETE FROM marketing_tool_connections"))
+    await db_session.execute(text("INSERT INTO marketing_tool_connections (tool, enabled, last_synced_at, last_status) VALUES ('g2', true, NULL, NULL), ('reddit_ads', false, NULL, NULL)"))
+    await db_session.commit()
+    await _set(db_session, tool="G2")
+    assert "connected, never synced" in (await _live(api, ceo))["live"]["tool"]["text"]
+    await _set(db_session, tool="Reddit Ads")
+    assert "switched off" in (await _live(api, ceo))["live"]["tool"]["text"]

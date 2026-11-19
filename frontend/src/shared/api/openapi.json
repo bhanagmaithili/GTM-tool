@@ -74154,6 +74154,10 @@
             "title": "Id",
             "type": "string"
           },
+          "live": {
+            "$ref": "#/components/schemas/PlanLive",
+            "description": "Owner, output, works-in, tool, measured by, result and state read from the live records."
+          },
           "measured_by": {
             "anyOf": [
               {
@@ -75174,6 +75178,223 @@
         "title": "PlanItemRow",
         "type": "object"
       },
+      "PlanLive": {
+        "description": "The grid's columns read from the records themselves. The stored plan values stay on the row as the fallback; nothing stored is changed.",
+        "properties": {
+          "facts_state_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the facts show, when a recorded decision disagrees with them.",
+            "title": "Facts State Label"
+          },
+          "measured_by": {
+            "$ref": "#/components/schemas/PlanLiveSource"
+          },
+          "output_count": {
+            "default": 0,
+            "title": "Output Count",
+            "type": "integer"
+          },
+          "output_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actual output this period, counted from pieces and tasks: '2 posted, 1 approved'.",
+            "title": "Output Text"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the records say owns it: its approved content sequence, else who holds its open tasks or pieces."
+          },
+          "owner_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stored owner, only when it differs from the live one."
+          },
+          "owner_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Source"
+          },
+          "result": {
+            "$ref": "#/components/schemas/PlanLiveSource"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The state the facts give; a person's decision states (parked, blocked, experiment, built but off, see Events, needs build) stay as recorded.",
+            "title": "State"
+          },
+          "state_final": {
+            "default": false,
+            "description": "True when the state shown is a person's recorded decision.",
+            "title": "State Final",
+            "type": "boolean"
+          },
+          "state_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Label"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Reason"
+          },
+          "state_recorded_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The recorded state, only when the facts disagree with it.",
+            "title": "State Recorded Label"
+          },
+          "tool": {
+            "$ref": "#/components/schemas/PlanLiveSource"
+          },
+          "works_in_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "exists = the place is built and holds rows for this channel; partly = built, no rows for this channel yet; needs_build = not built.",
+            "title": "Works In Status"
+          },
+          "works_in_status_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Works In Status Label"
+          },
+          "works_in_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Works In Why"
+          }
+        },
+        "title": "PlanLive",
+        "type": "object"
+      },
+      "PlanLiveSource": {
+        "description": "One column worked out from live records: the words, where they come from, when, and what is missing when nothing is bound.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when nothing is bound: what is missing, in plain words.",
+            "title": "Missing"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "PlanLiveSource",
+        "type": "object"
+      },
       "PlanLogEntry": {
         "properties": {
           "at": {
@@ -75632,6 +75853,12 @@
             "title": "States",
             "type": "array"
           },
+          "tasks_no_channel": {
+            "default": 0,
+            "description": "Open Marketing tasks that sit under no channel (blank, or a topic label that is not a channel of the plan): not counted in any channel row.",
+            "title": "Tasks No Channel",
+            "type": "integer"
+          },
           "tiles": {
             "items": {
               "$ref": "#/components/schemas/PlanTileRow"
@@ -75704,6 +75931,12 @@
             "description": "False until an admin has loaded the plan; the page then says so.",
             "title": "Plan Loaded",
             "type": "boolean"
+          },
+          "tasks_no_channel": {
+            "default": 0,
+            "description": "Open Marketing tasks that sit under no channel (blank, or a topic label that is not a channel of the plan): not counted in any channel row.",
+            "title": "Tasks No Channel",
+            "type": "integer"
           }
         },
         "required": [

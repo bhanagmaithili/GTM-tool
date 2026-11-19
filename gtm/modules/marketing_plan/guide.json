@@ -25,13 +25,13 @@
   [
    "Recurring content (LinkedIn posts, newsletter)",
    "Sequences tab: a content sequence, each run puts steps in Review and send",
-   "Needs build",
+   "Exists: the Sequences tab runs content sequences",
    "Runs on time or late, published links, reach and leads"
   ],
   [
    "One-off content (pillar page, comparison page, case study)",
    "Review and send, in the content owner's queue",
-   "Needs build",
+   "Exists",
    "Published link, date, then reach and leads by piece"
   ],
   [
@@ -49,7 +49,7 @@
   [
    "Event work",
    "Events checklist; each item becomes a task for its owner",
-   "Partly built: items do not become tasks yet",
+   "Exists: items with an owner and a due date become tasks when the event's task setting is on (it is off by default)",
    "Checklist progress, meetings, leads, spend"
   ],
   [
@@ -61,7 +61,7 @@
   [
    "Paid and outside tools",
    "Run in the tool; numbers pulled into the motion page",
-   "Needs build",
+   "Partly built: the Google sync and the tool connections pull numbers in; each tool works once it is connected in Settings",
    "Spend, leads, mentions, clicks"
   ],
   [

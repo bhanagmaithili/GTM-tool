@@ -7,7 +7,7 @@ import { Tag, type TagColor } from "@/shared/ui";
 
 const VERDICT_COLOR: Record<string, TagColor> = { working: "green", too_early: "amber", not_working: "red" };
 export const VERDICT_DOT: Record<string, string> = { working: "bg-green-500", too_early: "bg-amber-500", not_working: "bg-red-500" };
-const STATE_COLOR: Record<string, TagColor> = {
+export const STATE_COLOR: Record<string, TagColor> = {
   on_track: "green", at_risk: "amber", stalled: "red", waiting_approval: "amber", experiment: "blue", planned: "gray", not_started: "gray", blocked: "red", parked: "gray", built_off: "gray", needs_build: "red", see_events: "blue",
 };
 const WORKS_COLOR: Record<string, TagColor> = { exists: "green", partly: "amber", needs_build: "red" };

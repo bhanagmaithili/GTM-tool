@@ -1,6 +1,8 @@
 """Words the Control panel uses, in one place. The lists are the requirement's (CP1 2.1 to 2.3); the plan's own rows are data, never here."""
 from __future__ import annotations
 
+from gtm.modules.marketing_plan import works_in_facts
+
 VERDICTS = ("working", "too_early", "not_working")
 VERDICT_LABELS = {"working": "Working", "too_early": "Too early to call", "not_working": "Not working yet"}
 
@@ -28,11 +30,8 @@ WORKS_IN = {
     "outside": "Outside the CRM, numbers pulled in",
     "signals": "Marketing signals",
 }
-# Whether the place the owner works in exists in the CRM today: the one piece of honest static data (keep it current as other sessions ship).
-WORKS_IN_STATUS = {
-    "content_sequence": "needs_build", "review_send": "needs_build", "my_day": "exists", "email_sequences": "exists", "events_checklist": "partly",
-    "inbound": "exists", "outside": "needs_build", "signals": "exists",
-}
+# Whether the place the owner works in exists in the CRM today: worked out from works_in_facts (modules checked at run time, routes and pages checked by a test), never typed by hand.
+WORKS_IN_STATUS = works_in_facts.statuses()
 WORKS_IN_STATUS_LABELS = {"exists": "Exists", "partly": "Partly built", "needs_build": "Needs build"}
 
 PERIODS = ("week", "month", "quarter")

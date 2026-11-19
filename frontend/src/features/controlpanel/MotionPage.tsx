@@ -7,6 +7,7 @@ import { cn } from "@/shared/lib/cn";
 import { Button, Card, CardBody, ErrorState, Skeleton } from "@/shared/ui";
 import { AuditsSection } from "./AuditsSection";
 import { ChannelFilter, ChannelsTable, useGroup } from "./ChannelsSection";
+import { NoChannelNote } from "./GridCells";
 import { ConversionBody } from "./ConversionSection";
 import { ChannelDialog, StateDialog } from "./ChannelDialogs";
 import { ExperimentsSection } from "./ExperimentsSection";
@@ -126,6 +127,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
         <ChannelFilter rows={page.channels} value={group} onChange={setGroup} />
         {editing ? <Button size="sm" className="self-start" onClick={() => { setPicked(null); setDialog("channel"); }}>Add channel</Button> : null}
         <ChannelsTable rows={page.channels} group={group} period={periodText} actions={editing ? channelActions : undefined} />
+        <NoChannelNote count={page.tasks_no_channel} />
       </Section>
       <Section id="items" title="3. Execution, action items" count={`${page.items.length} items`} subtitle="Overdue items and anything needing approval will also appear in Raghav's My day." open={isOpen("items")} onToggle={() => toggle("items")}>
         {editing ? <Button size="sm" className="self-start" onClick={() => { setPicked(null); setDialog("item"); }}>Add action item</Button> : null}
