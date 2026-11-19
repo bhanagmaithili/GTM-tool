@@ -95,8 +95,8 @@ def _tool(r: PlanChannelRow, kinds: set[str], slot_on: bool, synced: dict, now: 
     return PlanLiveSource(missing="No tool is named, no connection matches it and no publish slot is on for this channel.")
 
 
-def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime, now: datetime) -> tuple[str, str, int, str | None]:
-    """(state, reason, output count, output words) from the records."""
+def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime, now: datetime, numbers_at: datetime | None = None) -> tuple[str, str, int, str | None]:
+    """(state, reason, output count, output words) from the records. numbers_at is the latest bound evidence that is not a piece or a task: a tool sync, an entered or imported number, Google per-page numbers."""
     recent = now - timedelta(days=RECENT_DAYS)
     posted = [p for p in pieces if p.posted_at and start <= p.posted_at < end]
     approved = [p for p in pieces if p.approved_at and start <= p.approved_at < end and not (p.posted_at and start <= p.posted_at < end)]
@@ -106,17 +106,22 @@ def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime
     waiting_pieces, waiting_tasks = [p for p in pieces if p.status == "in_review"], [i for i in items if i.awaiting_approval and not i.completed]
     overdue = [i for i in items if i.overdue]
     active = [p for p in pieces if (p.posted_at or p.approved_at or p.created_at or recent) >= recent] or [i for i in items if i.completed and i.done_at and i.done_at >= recent]
+    fresh_numbers = numbers_at is not None and numbers_at >= recent
     if not seqs and not pieces and not items:
-        return "not_started", "No content sequence, piece or task is filed under this channel.", 0, None
+        if numbers_at is None:
+            return "not_started", "No content sequence, piece, task, tool sync or number is on record for this channel.", 0, None
+        if fresh_numbers:
+            return "on_track", f"Numbers pulled in, last {numbers_at:%-d %b}.", 0, None
+        return "stalled", f"No new numbers since {numbers_at:%-d %b}.", 0, None
     if waiting_pieces or waiting_tasks or any(s.status == "awaiting_approval" for s in seqs):
         n = len(waiting_pieces) + len(waiting_tasks)
         return "waiting_approval", f"{_n(n, 'piece or task') if n else 'A content sequence'} wait for an approver.", count, ", ".join(words) or None
     if overdue:
         return "at_risk", f"{_n(len(overdue), 'task')} overdue.", count, ", ".join(words) or None
-    if any(s.status == "approved" for s in seqs) and not count and not active:
+    if any(s.status == "approved" for s in seqs) and not count and not active and not fresh_numbers:
         return "stalled", f"An approved content sequence, but nothing made or done in {RECENT_DAYS} days.", 0, None
-    if count or active:
-        return "on_track", ", ".join(words) + " this period." if words else f"Work in the last {RECENT_DAYS} days, nothing overdue.", count, ", ".join(words) or None
+    if count or active or fresh_numbers:
+        return "on_track", ", ".join(words) + " this period." if words else (f"Numbers pulled in, last {numbers_at:%-d %b}." if fresh_numbers and not active else f"Work in the last {RECENT_DAYS} days, nothing overdue."), count, ", ".join(words) or None
     return "planned", "Set up, nothing has run yet.", 0, None
 
 
@@ -143,6 +148,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
     entered: dict[uuid.UUID, MetricValueRecord] = {}
     for m in (await session.scalars(select(MetricValueRecord).where(MetricValueRecord.channel_id.is_not(None)).order_by(MetricValueRecord.as_of.desc(), MetricValueRecord.created_at.desc()))).all():
         entered.setdefault(m.channel_id, m)
+    page_totals = {r.name: await page_numbers.for_channel(session, r.name) for r in rows if evidence.plain(r.name) in google}  # only the channels that have synced pages (a few Search Console channels), each 2 to 3 small queries; done once here, not inside the loop
     for r in rows:
         key = key_of(program.get(r.motion_key, r.motion_key), r.name)
         s_, i_, p_ = seqs.get(key, []), items.get(key, []), pieces.get(key, [])
@@ -154,7 +160,10 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         if live.owner and r.owner and r.owner.id != live.owner.id:
             live.owner_plan = r.owner
         # Actual output and state
-        state, why, live.output_count, live.output_text = _facts(s_, i_, p_, start, end, now)
+        seen = [t for t in (entered[r.id].as_of if r.id in entered else None,
+                            (lambda w: datetime(w[1].year, w[1].month, w[1].day))(google[evidence.plain(r.name)]) if evidence.plain(r.name) in google else None,
+                            sync[1].replace(tzinfo=None) if sync and sync[0] and sync[1] else None) if t]
+        state, why, live.output_count, live.output_text = _facts(s_, i_, p_, start, end, now, max(seen) if seen else None)
         # Owner works it in
         live.works_in_status, live.works_in_why = _works_in(r, s_, i_, p_, bool(sync and sync[0] and sync[1]) or evidence.plain(r.name) in google or r.id in entered)
         live.works_in_status_label = WORKS_IN_STATUS_LABELS.get(live.works_in_status or "")
@@ -179,7 +188,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         if got:
             live.result = PlanLiveSource(text=f"{got.value.normalize():f}{(' ' + got.unit) if got.unit else ''} ({got.metric_key.replace('_', ' ')})", source=got.source, as_of=got.as_of)
         elif found:
-            numbers = await page_numbers.for_channel(session, r.name)
+            numbers = page_totals[r.name]
             if numbers.pages and numbers.week_start:
                 live.result = PlanLiveSource(text=f"{numbers.total_nonbrand_clicks:g} non-brand clicks across {_n(len(numbers.pages), 'page')}, week of {numbers.week_start:%-d %b}", source="Search Console via the Google sync", as_of=datetime(numbers.as_of.year, numbers.as_of.month, numbers.as_of.day) if numbers.as_of else None)
         if not live.result.text:

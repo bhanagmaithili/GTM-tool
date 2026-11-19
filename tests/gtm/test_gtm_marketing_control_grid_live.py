@@ -143,3 +143,34 @@ async def test_a_crm_tool_is_inside_the_crm_not_a_missing_connection(api, db_ses
     await _plan(db_session, lead)
     await _set(db_session, tool="CRM Sequences")
     assert "inside the CRM" in (await _live(api, ceo))["live"]["tool"]["text"]
+
+
+async def test_a_channel_that_runs_outside_the_crm_is_on_track_from_fresh_numbers_and_stalled_from_old_ones(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    cid = await _plan(db_session, lead)
+    assert (await _live(api, ceo))["live"]["state"] == "not_started"  # no record of any kind
+    db_session.add(MetricValueRecord(metric_key="review_g2_count", channel_id=cid, value=120, as_of=utc_now_naive() - timedelta(days=3), source="typed"))
+    await db_session.commit()
+    live = (await _live(api, ceo))["live"]
+    assert live["state"] == "on_track" and live["state_reason"].startswith("Numbers pulled in, last")
+    await db_session.execute(text("UPDATE mp_metric_value SET as_of = :t"), {"t": utc_now_naive() - timedelta(days=60)})
+    await db_session.commit()
+    live = (await _live(api, ceo))["live"]
+    assert live["state"] == "stalled" and live["state_reason"].startswith("No new numbers since")
+
+
+async def test_a_connected_tool_sync_counts_as_activity_and_an_approved_sequence_is_not_stalled_while_numbers_arrive(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _set(db_session, tool="G2")
+    now = utc_now_naive()
+    await db_session.execute(text("CREATE TABLE IF NOT EXISTS marketing_tool_connections (tool text primary key, enabled boolean, last_synced_at timestamptz, last_status text)"))
+    await db_session.execute(text("INSERT INTO marketing_tool_connections (tool, enabled, last_synced_at, last_status) VALUES ('g2', true, :t, 'ok') ON CONFLICT (tool) DO UPDATE SET enabled = true, last_synced_at = :t, last_status = 'ok'"), {"t": now.replace(tzinfo=None)})
+    await db_session.commit()
+    live = (await _live(api, ceo))["live"]
+    assert live["state"] == "on_track" and "Numbers pulled in" in live["state_reason"] and "connected, last sync" in live["tool"]["text"]
+    db_session.add(ContentSequenceRecord(name="G2 run", channel="Blog articles", program="be-found", piece_kind="post", status="approved", interval_days=14, start_date=date(2026, 11, 20)))
+    await db_session.commit()
+    assert (await _live(api, ceo))["live"]["state"] == "on_track"  # numbers keep arriving: not stalled
