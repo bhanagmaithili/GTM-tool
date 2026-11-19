@@ -266,3 +266,39 @@ async def test_a_connected_tool_never_synced_says_so_and_a_switched_off_one_says
     assert "connected, never synced" in (await _live(api, ceo))["live"]["tool"]["text"]
     await _set(db_session, tool="Reddit Ads")
     assert "switched off" in (await _live(api, ceo))["live"]["tool"]["text"]
+
+
+async def test_event_approvals_waiting_in_the_events_module_follow_the_events_own_rule(api, db_session):
+    from gtm.modules.events.models import EventApprovalRecord, EventRecord
+
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    for name in ("Upcoming events shortlist", "Tradeshows: London CCO and CS Summits", "Webinars", "Pre-event outreach (6 sequences)"):
+        await _channel_named(db_session, name)
+    assert (await _live(api, ceo, "Upcoming events shortlist"))["live"]["state"] == "not_started"
+    show = EventRecord(name="CCO Summit London", workspace="marketing", type="tradeshow")
+    webinar = EventRecord(name="Go-live webinar", workspace="marketing", type="webinar")
+    partner = EventRecord(name="Partner dinner", workspace="partnerships", type="tradeshow")
+    db_session.add_all([show, webinar, partner])
+    await db_session.flush()
+    db_session.add_all([EventApprovalRecord(event_id=show.id, kind="qualification", status="waiting", workspace="marketing"),
+                        EventApprovalRecord(event_id=show.id, kind="commercial", status="more_info", workspace="marketing"),  # terms for a trade show: Tradeshows, not the shortlist
+                        EventApprovalRecord(event_id=show.id, kind="finance", status="approved", workspace="marketing"),  # answered: does not wait
+                        EventApprovalRecord(event_id=webinar.id, kind="expense", status="waiting", workspace="marketing"),  # money for a webinar: Webinars
+                        EventApprovalRecord(event_id=partner.id, kind="qualification", status="waiting", workspace="partnerships")])  # Partnerships: never counted
+    await db_session.commit()
+    shortlist = (await _live(api, ceo, "Upcoming events shortlist"))["live"]
+    assert shortlist["state"] == "waiting_approval" and "1 qualification approval" in shortlist["state_reason"] and "commercial" not in shortlist["state_reason"]
+    assert "1 commercial approval" in (await _live(api, ceo, "Tradeshows: London CCO and CS Summits"))["live"]["state_reason"]
+    assert "1 expense approval" in (await _live(api, ceo, "Webinars"))["live"]["state_reason"]
+
+
+async def test_a_recorded_waiting_approval_with_nothing_behind_it_says_so(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _channel_named(db_session, "Pre-event outreach (6 sequences)")
+    await _set(db_session, state="waiting_approval")
+    live = (await _live(api, ceo, "Pre-event outreach (6 sequences)"))["live"]
+    assert live["state"] == "not_started" and "No record of its approval exists yet" in live["state_reason"] and live["state_recorded_label"] == "Waiting approval"
