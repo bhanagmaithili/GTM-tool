@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { EmptyState } from "@/shared/ui";
 import { AccountsTab } from "./accounts/AccountsTab";
+import { FiresideTab } from "./fireside/FiresideTab";
 import { LeadsTab } from "./leads/LeadsTab";
 import { LogisticsTab } from "./logistics/LogisticsTab";
 import { ResultsTab } from "./results/ResultsTab";
@@ -28,3 +29,4 @@ registerTab({ key: "logistics", label: "Logistics", render: (eventId) => <Logist
 registerTab({ key: "leads", label: "Leads", render: (eventId) => <LeadsTab eventId={eventId} /> });
 registerTab({ key: "accounts", label: "Accounts", render: (eventId) => <AccountsTab eventId={eventId} /> });
 registerTab({ key: "results", label: "Results", render: (eventId) => <ResultsTab eventId={eventId} /> });
+registerTab({ key: "fireside", label: "Fireside", render: (eventId) => <FiresideTab eventId={eventId} /> });
