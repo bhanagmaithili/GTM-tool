@@ -42,6 +42,7 @@ function Findings({ auditKey }: { auditKey: string }) {
               <p className="break-words text-fg-muted">Page: <a className="underline" href={`https://${f.asset_ref}`} target="_blank" rel="noreferrer">{f.asset_ref}</a></p>
             ) : null}
             {f.screenshot_url ? <p className="break-words text-fg-muted"><a className="underline" href={f.screenshot_url} target="_blank" rel="noreferrer">Screenshot</a></p> : null}
+            {f.seen_label ? <p className={`break-words ${f.seen === "verified_visible" ? "text-fg-muted" : "text-warning"}`} data-testid="finding-seen">{f.seen_label}</p> : null}
             {f.excerpt ? <p className="break-words text-fg-muted">The page said: “{f.excerpt}”</p> : null}
             {f.issue ? <p className="break-words text-fg-muted">What is wrong: {ISSUES[f.issue] ?? f.issue}{f.customer ? ` (${f.customer})` : ""}</p> : null}
             {f.approved_alternative ? <p className="break-words text-fg-muted">Use instead: {f.approved_alternative}</p> : null}

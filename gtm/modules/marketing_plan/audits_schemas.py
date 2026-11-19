@@ -64,6 +64,8 @@ class FindingRow(BaseModel):
     excerpt: str | None = None
     customer: str | None = None
     approved_alternative: str | None = None
+    seen: str | None = None  # verified_visible | in_html_only | not_found | not_checked: what the live page says about the quoted text
+    seen_label: str | None = None  # the same in plain words
     first_seen_at: UtcDatetime
     last_seen_at: UtcDatetime
 

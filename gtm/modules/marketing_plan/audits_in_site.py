@@ -25,7 +25,8 @@ KNOWN_URLS = 500
 TYPES = {"pillar": "pillar", "comparison": "comparison", "blog": "blog", "article": "blog", "roi_calculator": "roi_calculator", "case_study": "case_study", "account_page": "account_page"}
 
 
-CALLBACK = ("Answer with {findings:[{title, detail, channel, severity, fingerprint, asset_ref, url}], summary, complete: true only if you checked every page you were sent, checked: [the pages you did check]}. "
+CALLBACK = ("Answer with {findings:[{title, detail, excerpt, channel, severity, fingerprint, asset_ref, url}], summary, complete: true only if you checked every page you were sent, checked: [the pages you did check]}. "
+            "When a finding is about text or figures on a page, put the EXACT sentence from the page in excerpt, copied word for word (never paraphrase, round or recompute a number): the CRM checks it against the live page. "
             "Keep it short: findings concise; checked is a count or at most 20 URLs, never the whole site (a long answer is cut off).")
 
 

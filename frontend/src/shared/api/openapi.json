@@ -41823,6 +41823,28 @@
             ],
             "title": "Screenshot Url"
           },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen"
+          },
+          "seen_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen Label"
+          },
           "severity": {
             "title": "Severity",
             "type": "string"
@@ -124165,50 +124187,6 @@
         ]
       }
     },
-    "/api/v2/content-sequences/runs/{run_id}/redraft": {
-      "post": {
-        "description": "A second paid pipeline draft for a run the agent already drafted: its owner, creator or an admin. It replaces the draft in the same piece while that is still a draft; the old one stays in History.",
-        "operationId": "redraft_content_run",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Run Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContentRunItem"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Redraft Content Run",
-        "tags": [
-          "content"
-        ]
-      }
-    },
     "/api/v2/content-sequences/runs/{run_id}/package-again": {
       "post": {
         "description": "One paid Studio package run again for a run whose packaging failed (its owner, creator or an admin). Only the package step re-runs on the approved piece; the piece is not changed.",
@@ -124248,6 +124226,50 @@
           }
         },
         "summary": "Package Again Content Run",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/runs/{run_id}/redraft": {
+      "post": {
+        "description": "A second paid pipeline draft for a run the agent already drafted: its owner, creator or an admin. It replaces the draft in the same piece while that is still a draft; the old one stays in History.",
+        "operationId": "redraft_content_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentRunItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redraft Content Run",
         "tags": [
           "content"
         ]
