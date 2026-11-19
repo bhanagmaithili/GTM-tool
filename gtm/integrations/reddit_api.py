@@ -21,12 +21,14 @@ SUB = re.compile(r"^[A-Za-z0-9_]{2,21}$")
 
 
 class RedditApi:
-    def __init__(self, client_id: str, client_secret: str, http: httpx.AsyncClient | None = None) -> None:
+    def __init__(self, client_id: str, client_secret: str, http: httpx.AsyncClient | None = None, user_agent: str | None = None, test_sub: str | None = None) -> None:
         self._id, self._secret, self._http = client_id, client_secret, http
+        self._agent = (user_agent or "").strip()[:200] or USER_AGENT
+        self._test_sub = test_sub if test_sub and SUB.match(test_sub.strip()) else None
         self._token: str | None = None
 
     async def _call(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
-        kwargs.setdefault("headers", {})["User-Agent"] = USER_AGENT
+        kwargs.setdefault("headers", {})["User-Agent"] = self._agent
         try:
             if self._http is not None:
                 return await self._http.request(method, url, **kwargs)
@@ -62,8 +64,20 @@ class RedditApi:
         return data if isinstance(data, dict) else {}
 
     async def check(self) -> None:
-        """Signed in and able to read: one post of a public community."""
-        await self._get("/r/popular/new", {"limit": "1"})
+        """Signed in and able to read: one post of the configured community (else a public one)."""
+        await self._get(f"/r/{self._test_sub or 'popular'}/new", {"limit": "1"})
+
+    async def comment(self, comment_id: str) -> dict[str, Any] | None:
+        """One comment by its id (no t1_ prefix): {post_id, author, body, removed} or None when Reddit has no such comment. GET /api/info, read only."""
+        if not re.fullmatch(r"[a-z0-9]{3,12}", comment_id or ""):
+            return None
+        children = ((await self._get("/api/info", {"id": f"t1_{comment_id}"})).get("data") or {}).get("children") or []
+        data = (children[0].get("data") or {}) if children and isinstance(children[0], dict) else {}
+        if not data:
+            return None
+        body, author = str(data.get("body") or ""), str(data.get("author") or "")
+        removed = body.strip() in ("[removed]", "[deleted]") or author == "[deleted]" or bool(data.get("removed_by_category") or data.get("banned_by"))
+        return {"post_id": str(data.get("link_id") or "").removeprefix("t3_"), "author": author, "body": body, "removed": removed}
 
     async def new_posts(self, sub: str, limit: int = 25) -> list[dict[str, Any]]:
         """The newest posts: {title, body, link, author, comments, created}. ``link`` is the thread address on www.reddit.com."""

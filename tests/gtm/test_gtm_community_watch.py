@@ -145,8 +145,8 @@ async def _card(api, headers, owner, url="https://reddit.com/r/sales/comments/1"
 
 async def test_while_the_check_is_off_an_answered_card_says_not_checked_and_is_never_verified(api, db_session):
     me, mine = await _person(db_session, "marketing")
-    card = await _card(api, mine, me)
-    done = (await api.post(f"{CARDS}/{card['id']}/answered", headers=mine, json={"answer_url": "https://reddit.com/r/sales/comments/1/x"})).json()
+    card = await _card(api, mine, me, "https://forum.example.com/t/1")
+    done = (await api.post(f"{CARDS}/{card['id']}/answered", headers=mine, json={"answer_url": "https://forum.example.com/t/1/x"})).json()
     assert done["status"] == "answered" and done["check_status"] == "not_checked" and done["check_label"] == "Not checked (check is off)"
     week = (await api.get(f"{URL}/answer-counts", headers=mine)).json()["weeks"][0]
     assert (week["answered"], week["verified"], week["not_checked"]) == (1, 0, 1)
@@ -157,16 +157,16 @@ async def test_with_the_check_on_the_card_waits_then_the_result_marks_it_verifie
     me, mine = await _person(db_session, "marketing")
     await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
     await api.patch(f"{BASE}/audits/answer_check", json={"agent_id": "check1", "enabled": True}, headers=ceo)
-    good, bad, lost = [await _card(api, mine, me, f"https://reddit.com/r/sales/comments/{n}") for n in (1, 2, 3)]
-    done = (await api.post(f"{CARDS}/{good['id']}/answered", headers=mine, json={"answer_url": "https://reddit.com/r/sales/comments/1/a"})).json()
+    good, bad, lost = [await _card(api, mine, me, f"https://forum.example.com/t/{n}") for n in (1, 2, 3)]
+    done = (await api.post(f"{CARDS}/{good['id']}/answered", headers=mine, json={"answer_url": "https://forum.example.com/t/1/a"})).json()
     assert done["check_status"] == "waiting" and done["check_label"] == "Waiting for check"
     assert studio.calls[0]["agent_id"] == "check1" and studio.calls[0]["query"]["answers"][0]["card_id"] == good["id"]
     run_id = studio.calls[0]["metadata"]["crm_run_id"]
     for other, n in ((bad, 2), (lost, 3)):  # marked while the first check is still out: they wait for the next run
-        marked = (await api.post(f"{CARDS}/{other['id']}/answered", headers=mine, json={"answer_url": f"https://reddit.com/r/sales/comments/{n}/a"})).json()
+        marked = (await api.post(f"{CARDS}/{other['id']}/answered", headers=mine, json={"answer_url": f"https://forum.example.com/t/{n}/a"})).json()
         assert marked["check_label"] == "Waiting for check"
 
-    results = [{"card_id": good["id"], "answer_url": "https://reddit.com/r/sales/comments/1/a", "verified": True, "title": "ok"}]
+    results = [{"card_id": good["id"], "answer_url": "https://forum.example.com/t/1/a", "verified": True, "title": "ok"}]
     assert (await api.post(f"{BASE}/audits/callback", json=_answer(run_id, results), headers=TOKEN)).status_code == 200
     await db_session.commit()
     listed = {c["id"]: c for c in (await api.get(f"{CARDS}?status=answered", headers=mine)).json()}
@@ -175,7 +175,7 @@ async def test_with_the_check_on_the_card_waits_then_the_result_marks_it_verifie
     run2 = studio.calls[1]["metadata"]["crm_run_id"]
     assert {a["card_id"] for a in studio.calls[1]["query"]["answers"]} == {bad["id"], lost["id"]}
 
-    results2 = [{"card_id": bad["id"], "answer_url": "https://reddit.com/r/sales/comments/2/a", "verified": False, "reason": "The link is a 404"}]  # nothing said about the third
+    results2 = [{"card_id": bad["id"], "answer_url": "https://forum.example.com/t/2/a", "verified": False, "reason": "The link is a 404"}]  # nothing said about the third
     await api.post(f"{BASE}/audits/callback", json=_answer(run2, results2), headers=TOKEN)
     await db_session.commit()
     listed = {c["id"]: c for c in (await api.get(f"{CARDS}?status=answered", headers=mine)).json()}
@@ -194,9 +194,9 @@ async def test_a_check_that_fails_or_a_result_for_another_link_never_verifies_th
     await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
     await api.patch(f"{BASE}/audits/answer_check", json={"agent_id": "check1", "enabled": True}, headers=ceo)
     card = await _card(api, mine, me)
-    await api.post(f"{CARDS}/{card['id']}/answered", headers=mine, json={"answer_url": "https://reddit.com/r/sales/comments/1/a"})
+    await api.post(f"{CARDS}/{card['id']}/answered", headers=mine, json={"answer_url": "https://forum.example.com/t/1/a"})
     run_id = studio.calls[0]["metadata"]["crm_run_id"]
-    wrong = [{"card_id": card["id"], "answer_url": "https://reddit.com/r/sales/comments/9/zzz", "verified": True}]  # it checked some other link
+    wrong = [{"card_id": card["id"], "answer_url": "https://forum.example.com/t/9/zzz", "verified": True}]  # it checked some other link
     await api.post(f"{BASE}/audits/callback", json=_answer(run_id, wrong), headers=TOKEN)
     await db_session.commit()
     got = (await api.get(f"{CARDS}?status=answered", headers=mine)).json()[0]

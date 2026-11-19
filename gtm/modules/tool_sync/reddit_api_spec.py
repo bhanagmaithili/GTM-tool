@@ -16,12 +16,12 @@ TOOL = "reddit_api"
 
 
 def _client(values: dict[str, str]) -> RedditApi:
-    return RedditApi(values["client_id"], values["client_secret"])
+    return RedditApi(values["client_id"], values["client_secret"], user_agent=values.get("user_agent"), test_sub=values.get("test_subreddit"))
 
 
 async def _test(client: RedditApi) -> str:
     await client.check()
-    return "working: signed in to Reddit and read a public community."
+    return "working: signed in to Reddit and read one post."
 
 
 async def _fetch(client: RedditApi, day: date) -> list[Site]:
@@ -43,7 +43,12 @@ SPEC = ToolSpec(
     tool=TOOL,
     label="Reddit (community reading)",
     about="Lets the community scout read the newest posts of the subreddits on the watch list through Reddit's official API (read only; nothing is posted). Register a Reddit app (type: script) and paste its client id and secret.",
-    fields=(Field("client_id", "Reddit app client id"), Field("client_secret", "Reddit app client secret", secret=True)),
+    fields=(
+        Field("client_id", "Reddit app client id"),
+        Field("client_secret", "Reddit app client secret", secret=True),
+        Field("user_agent", "User-agent string (Reddit asks for one that names the app, e.g. web:beacon-crm:1.0 (by /u/yourname))", optional=True),
+        Field("test_subreddit", "Community for Test connection (optional, e.g. ERP)", optional=True),
+    ),
     cadence="daily",
     make_client=_client,
     test=_test,

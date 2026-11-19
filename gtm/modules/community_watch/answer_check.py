@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from urllib.parse import urlsplit
 from datetime import timedelta
 from typing import Any
 
@@ -25,6 +26,65 @@ logger = logging.getLogger(__name__)
 KEY = "answer_check"
 SLOT = "marketing.answer_check"
 VERIFIED, UNVERIFIED, WAITING, NOT_CHECKED = "verified", "unverified", "waiting", "not_checked"
+
+
+def is_reddit(url: str | None) -> bool:
+    host = (urlsplit((url or "").strip()).hostname or "").lower()
+    return host == "reddit.com" or host.endswith(".reddit.com")
+
+
+def reddit_ids(url: str | None) -> tuple[str | None, str | None]:
+    """(post id, comment id) of a Reddit link /r/<sub>/comments/<post>/<slug>/<comment>; the comment id is None for a link to the thread itself."""
+    parts = [p for p in urlsplit((url or "").strip()).path.split("/") if p]
+    if "comments" not in parts:
+        return None, None
+    rest = parts[parts.index("comments") + 1 :]
+    return (rest[0] if rest else None), (rest[2] if len(rest) > 2 else None)
+
+
+async def verify_reddit(card: Card, client: Any) -> tuple[str, str | None]:
+    """The CRM's own check of a Reddit answer through Reddit's API (no Studio agent, no paid call): (status, plain reason). Verified only when the comment exists, is not removed or deleted and sits on the card's thread."""
+    from gtm.integrations.brevo import ToolError
+
+    post, comment = reddit_ids(card.answer_url)
+    thread, _ = reddit_ids(card.thread_url)
+    if not post:
+        return NOT_CHECKED, "the answer link is not a Reddit comment link"
+    if not comment:
+        return UNVERIFIED, "the answer link goes to the thread, not to a comment of ours"
+    if not thread:
+        return NOT_CHECKED, "the thread link is not a Reddit thread link, so the answer cannot be matched to it"
+    try:
+        found = await client.comment(comment)
+    except ToolError as why:
+        return NOT_CHECKED, str(why)[:300]
+    if found is None:
+        return UNVERIFIED, "Reddit has no comment at that link"
+    if found["removed"]:
+        return UNVERIFIED, "the comment was removed or deleted"
+    if found["post_id"] and found["post_id"] != thread:
+        return UNVERIFIED, "the comment is on a different thread than this card's"
+    return VERIFIED, None
+
+
+async def check_reddit_cards(session: AsyncSession, only: list[Card] | None = None) -> tuple[int, int, int]:
+    """Check answered Reddit cards that are Waiting or Not checked, through the Reddit connection. Returns (verified, not verified, not checked). Without the connection the cards say so and stay Not checked."""
+    from gtm.modules.tool_sync import reddit_api_spec
+
+    cards = only if only is not None else [c for c in await session.scalars(select(Card).where(Card.status == "answered", Card.answer_url.is_not(None), Card.verify_status.in_((WAITING, NOT_CHECKED))).order_by(Card.answered_at).limit(200)) if is_reddit(c.answer_url)]
+    client = await reddit_api_spec.client_for(session) if cards else None
+    ok = bad = other = 0
+    now = utc_now_naive()
+    for card in cards:
+        if client is None:
+            status, note = NOT_CHECKED, "Reddit is not connected (Settings > Integrations > Reddit (community reading))"
+        else:
+            status, note = await verify_reddit(card, client)
+        card.verify_status, card.verify_run_id, card.verify_note = status, None, note
+        card.verify_checked_at = now if status in (VERIFIED, UNVERIFIED) else None
+        ok, bad, other = ok + (status == VERIFIED), bad + (status == UNVERIFIED), other + (status == NOT_CHECKED)
+    await session.commit()
+    return ok, bad, other
 
 
 async def audit_row(session: AsyncSession):
@@ -52,6 +112,8 @@ def label(card: Card, off: bool) -> str | None:
         return f"Not verified: {card.verify_note}" if card.verify_note else "Not verified"
     if status == WAITING:
         return "Waiting for check"
+    if is_reddit(card.answer_url) and card.verify_note:  # a Reddit answer is checked by the CRM itself, whatever the Studio audit switch says
+        return f"Not checked ({card.verify_note})"
     if off:
         return "Not checked (check is off)"
     return f"Not checked ({card.verify_note})" if card.verify_note else "Not checked"
@@ -69,6 +131,9 @@ async def request(session: AsyncSession, card: Card, by: uuid.UUID | None) -> No
 
     card.verify_status, card.verify_run_id, card.verify_note, card.verify_checked_at = WAITING, None, None, None
     await session.commit()
+    if is_reddit(card.answer_url):  # checked here through Reddit's API: needs the Reddit connection, not the Studio audit
+        await check_reddit_cards(session, [card])
+        return
     card_id = card.id
     audit = await audit_row(session)
     if audit is None:
@@ -94,6 +159,8 @@ async def attach(session: AsyncSession, run: Any) -> list[dict[str, str]]:
                                                     (Card.verify_run_id.is_(None)) | (Card.verify_status == NOT_CHECKED)).order_by(Card.answered_at).limit(200))  # fmt: skip
     out = []
     for card in rows:
+        if is_reddit(card.answer_url):
+            continue  # Reddit answers are checked by the CRM itself
         card.verify_status, card.verify_run_id, card.verify_note = WAITING, run.id, None
         out.append({"card_id": str(card.id), "answer_url": card.answer_url or "", "thread_url": card.thread_url})
     return out

@@ -46,7 +46,7 @@ def blocked(audit: AuditRecord, on: bool) -> str | None:
         return "This audit is switched off."
     if audit.blocked_reason:
         return audit.blocked_reason
-    if audit.kind == "studio" and not audit.agent_id:
+    if audit.kind == "studio" and not audit.agent_id and audit.key != "answer_check":  # the answer check reads Reddit answers itself; only other platforms would need an agent
         return "No Studio agent id yet."
     return None
 
@@ -124,6 +124,19 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
         run.status, run.ended_at, run.summary, run.output = "succeeded", utc_now_naive(), out.get("summary"), out
         await session.commit()
         return run
+    if audit.key == "answer_check":  # Reddit answers: checked by the CRM through Reddit's API (no Studio call, no paid call)
+        from gtm.modules.community_cards.models import CommunityCardRecord as CardRecord
+        from gtm.modules.community_watch import answer_check
+
+        ok, bad, other = await answer_check.check_reddit_cards(session)
+        if not audit.agent_id:  # no Studio check exists for other platforms: they say so and stay Not checked
+            for card in await session.scalars(select(CardRecord).where(CardRecord.status == "answered", CardRecord.verify_status == answer_check.WAITING)):
+                if not answer_check.is_reddit(card.answer_url):
+                    card.verify_status, card.verify_run_id, card.verify_note = answer_check.NOT_CHECKED, None, "no reader for this platform"
+            summary = f"Reddit answers: {ok} verified, {bad} not verified, {other} not checked."
+            run.status, run.ended_at, run.summary, run.output, run.found, run.new_found, run.fixed = "succeeded", utc_now_naive(), summary, {"findings": [], "summary": summary}, ok + bad + other, ok, bad
+            await session.commit()
+            return run
     try:
         access = dataclasses.replace(await connection.agent_access(session), callback_url=_callback_url())
     except StudioError as problem:
