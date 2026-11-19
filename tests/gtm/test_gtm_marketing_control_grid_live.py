@@ -302,3 +302,37 @@ async def test_a_recorded_waiting_approval_with_nothing_behind_it_says_so(api, d
     await _set(db_session, state="waiting_approval")
     live = (await _live(api, ceo, "Pre-event outreach (6 sequences)"))["live"]
     assert live["state"] == "not_started" and "No record of its approval exists yet" in live["state_reason"] and live["state_recorded_label"] == "Waiting approval"
+
+
+async def test_the_grid_reads_stay_bounded_the_latest_metric_per_key_in_the_query_and_old_closed_pieces_left_out(api, db_session):
+    from sqlalchemy import event
+
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    cid = await _plan(db_session, lead)
+    now = utc_now_naive()
+    for days, value in ((20, 1), (10, 2), (2, 3)):  # three rows of one key: only the latest is read
+        db_session.add(MetricValueRecord(metric_key="review_g2_count", channel_id=cid, value=value, as_of=now - timedelta(days=days), source="typed"))
+    db_session.add(ContentPieceRecord(kind="article", title="Ancient", channel="Blog articles", program="be-found", status="approved", approved_at=now - timedelta(days=900)))
+    db_session.add(ContentPieceRecord(kind="article", title="Old draft", channel="Blog articles", program="be-found", status="draft"))
+    await db_session.commit()
+    await db_session.execute(text("UPDATE content_pieces SET updated_at = :t"), {"t": now - timedelta(days=900)})
+    await db_session.commit()
+    seen: list[str] = []
+    engine = db_session.bind.sync_engine if hasattr(db_session.bind, "sync_engine") else db_session.get_bind()
+
+    def spy(conn, cursor, statement, *args):
+        seen.append(statement)
+
+    event.listen(engine, "before_cursor_execute", spy)
+    try:
+        live = (await _live(api, ceo))["live"]
+    finally:
+        event.remove(engine, "before_cursor_execute", spy)
+    assert live["result"]["text"] == "review g2 count 3"  # the latest of the three
+    metric_sql = [q for q in seen if "FROM mp_metric_value" in q and "mp_metric_value.metric_key" in q and "ORDER BY" in q]
+    assert metric_sql and all("DISTINCT ON" in q for q in metric_sql), "the latest row per key must be chosen in the query"
+    piece_sql = [q for q in seen if "FROM content_pieces" in q and "content_pieces.approved_at" in q and "content_pieces.created_at" in q]
+    assert piece_sql and all("WHERE" in q and "content_pieces.updated_at >=" in q for q in piece_sql), "the piece read must carry a date bound"
+    await _set(db_session, works_in="review_send")
+    assert "1 piece of this channel in Review and send" in (await _live(api, ceo))["live"]["works_in_why"]  # the 900-day-old approved piece is not read; the open draft still is

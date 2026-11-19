@@ -10,7 +10,7 @@ import uuid
 from collections import Counter
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord
@@ -24,52 +24,8 @@ from gtm.platform.types import utc_now_naive
 
 DECISIONS = frozenset({"parked", "blocked", "experiment", "built_off", "needs_build", "see_events"})  # a person's call: the facts never overwrite it
 RECENT_DAYS = 30
-PAGE_KINDS = frozenset({"page", "article", "comparison_page"})
-
-
-def _n(n: int, word: str) -> str:
-    return f"{n} {word}{'' if n == 1 else 's'}"
-
-
-def _top(ids: list[uuid.UUID | None]) -> uuid.UUID | None:
-    found = Counter(i for i in ids if i)
-    return found.most_common(1)[0][0] if found else None
-
-
-def _owner(seqs: list, items: list, pieces: list, people: dict[uuid.UUID, PersonRef]) -> tuple[PersonRef | None, str | None]:
-    approved = [s for s in seqs if s.status == "approved" and s.owner_id in people]
-    if approved:
-        return people[approved[0].owner_id], f"owner of the content sequence '{approved[0].name}'"
-    any_seq = [s for s in seqs if s.owner_id in people]
-    if any_seq:
-        return people[any_seq[0].owner_id], f"owner of the content sequence '{any_seq[0].name}' (not approved yet)"
-    held = _top([i.owner_id for i in items if not i.completed and i.owner_id in people])
-    if held:
-        return people[held], "holds most of its open tasks"
-    author = _top([p.owner_id or p.author_id for p in pieces if (p.owner_id or p.author_id) in people])
-    return (people[author], "holds or wrote most of its pieces") if author else (None, None)
-
-
-def _works_in(r: PlanChannelRow, seqs: list, items: list, pieces: list, synced_tool: bool) -> tuple[str | None, str]:
-    """Code path (works_in_facts) AND rows for this channel: exists = both, partly = built but nothing of this channel there yet, needs_build = not built."""
-    code = works_in_facts.status_of(r.works_in or "")
-    if code is None:
-        return None, "No place is named for the owner."
-    if code != "exists":
-        return code, "The place is not fully built in the CRM."
-    rows: dict[str, tuple[int, str] | None] = {
-        "content_sequence": (len(seqs), f"{_n(len(seqs), 'content sequence')} of this channel"),
-        "review_send": (len(pieces), f"{_n(len(pieces), 'piece')} of this channel in Review and send"),
-        "my_day": (len(items), f"{_n(len(items), 'task')} filed under this channel"),
-        "events_checklist": ((r.pointer.checklist_total if r.pointer else 0), f"{r.pointer.checklist_total if r.pointer else 0} checklist items"),
-        "outside": (1 if synced_tool else 0, "a connected tool or numbers pulled in for this channel"),
-    }
-    held = rows.get(r.works_in or "")
-    if held is None:
-        return "exists", "Built; rows are not counted per channel for this place."
-    return ("exists", f"Built, and holds {held[1]}.") if held[0] else ("partly", "Built, but nothing of this channel is in it yet.")
-
-
+PIECE_LOOKBACK_DAYS = 400  # a piece untouched for longer, and not open work, no longer says anything about a channel's state this period; the read stays bounded as pieces pile up
+OPEN_PIECE_STATUSES = ("draft", "in_review", "sent_back")
 PAGE_KINDS = frozenset({"page", "article", "comparison_page"})
 
 
@@ -212,7 +168,8 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
     seq_b = _bucket(await shared.sequences(session), lambda x: x.channel, None)
     item_b = _bucket([i for i in await shared.items(session) if i.channel], lambda x: x.channel, None)
     piece_rows = (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind, ContentPieceRecord.status, ContentPieceRecord.owner_id, ContentPieceRecord.author_id,
-                                                ContentPieceRecord.posted_at, ContentPieceRecord.approved_at, ContentPieceRecord.created_at, ContentPieceRecord.publish_state, ContentPieceRecord.publish_checked_at))).all()
+                                                ContentPieceRecord.posted_at, ContentPieceRecord.approved_at, ContentPieceRecord.created_at, ContentPieceRecord.publish_state, ContentPieceRecord.publish_checked_at).where(
+        or_(ContentPieceRecord.status.in_(OPEN_PIECE_STATUSES), ContentPieceRecord.updated_at >= now - timedelta(days=PIECE_LOOKBACK_DAYS))))).all()
     piece_b = _bucket(list(piece_rows), lambda x: x.channel, None)
     synced = await shared.memo(session, "syncs", gates.syncs)
     slot_on = (await evidence.pages(session, await shared.keyer(session))).slot_on
@@ -220,8 +177,9 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
     page_totals = {r.name: await page_numbers.for_channel(session, r.name) for r in rows if evidence.plain(r.name) in google}  # only the channels that have synced pages (a few Search Console channels), each 2 to 3 small queries; done once here, not inside the loop
     # Numbers: entered against a channel, or site-level rows mapped to a channel by the rules in metric_map (the rows carry no channel)
     latest: dict[str, MetricValueRecord] = {}
-    for m in (await session.scalars(select(MetricValueRecord).order_by(MetricValueRecord.as_of.desc(), MetricValueRecord.created_at.desc()))).all():
-        latest.setdefault(f"{m.channel_id}:{m.metric_key}", m)
+    for m in (await session.scalars(select(MetricValueRecord).distinct(MetricValueRecord.channel_id, MetricValueRecord.metric_key).order_by(
+            MetricValueRecord.channel_id, MetricValueRecord.metric_key, MetricValueRecord.as_of.desc(), MetricValueRecord.created_at.desc()))).all():  # the latest row per channel and key, chosen in the query
+        latest[f"{m.channel_id}:{m.metric_key}"] = m
     evidence_of: dict[uuid.UUID, list[tuple[MetricValueRecord, metric_map.Rule | None]]] = {}
     by_loose = [(program_match.channel_key(r.name, loose=True), r) for r in rows]
     for m in latest.values():
