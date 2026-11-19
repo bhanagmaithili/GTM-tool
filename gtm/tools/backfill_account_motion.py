@@ -31,12 +31,12 @@ from openpyxl import Workbook
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.motion_rule import from_numbers as numbers_rule
+
 SALES, PARTNER = "sales", "partner"
 VALID: dict[str, tuple[str, ...]] = {SALES: ("M1", "M2", "M4"), PARTNER: ("M3", "M5")}
 APPROVED = ("approved", "backlog", "assigned", "snoozed")
 RULES = ("sourcing_row", "companies_motion", "icp_motion", "partner_row", "numbers", "unset")
-MONEY_BAR_USD = 50_000_000  # sourcing/derive.py MONEY_BAR_USD; M1 is 500 or more employees and this much revenue or funding
-M1_EMPLOYEES = 500
 
 
 @dataclass
@@ -68,18 +68,8 @@ class Decision:
 
 
 def from_numbers(facts: Facts) -> tuple[str | None, str]:
-    """The numbers rule: (motion, why not). M1 needs 500+ employees and the money bar (revenue or funding); under 500 employees, or revenue known and below the bar, is M2. Never M4."""
-    employees, revenue, funding = facts.employees, facts.revenue_usd, facts.funding_usd
-    bar_met = (revenue is not None and revenue >= MONEY_BAR_USD) or (funding is not None and funding >= MONEY_BAR_USD)
-    if employees is None:
-        return None, "No employee count, so M1 or M2 can't be told (the rule needs it)."
-    if employees < M1_EMPLOYEES:
-        return "M2", ""
-    if bar_met:
-        return "M1", ""
-    if revenue is not None:
-        return "M2", ""
-    return None, "500 or more employees but no revenue or funding figure found: a revenue lookup would settle it (a spend, needs Rakesh's word)."
+    """The numbers rule (accounts/motion_rule.py): (motion, why not)."""
+    return numbers_rule(facts.employees, facts.revenue_usd, facts.funding_usd)
 
 
 def decide(facts: Facts) -> Decision:

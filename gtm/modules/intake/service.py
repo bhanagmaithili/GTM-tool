@@ -12,6 +12,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from sqlalchemy import JSON, Integer, case, column, func, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intake import activity, routing, side as lead_side, test_identity
 from gtm.modules.intake import calculator, lead_source
@@ -309,6 +310,8 @@ async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: 
         lead.assigned_to_id = lead.routing_reason = None
     if body.status == "accepted" and lead.side == "partnership":
         await _accept_partner(session, lead, actor, datetime.now(UTC).replace(tzinfo=None))
+    elif body.status == "accepted" and lead.account_id:
+        await _fill_motion(session, lead, actor)
     said = {"accepted": "Accepted by hand", "rejected": "Rejected", "duplicate": "Marked a duplicate", "pending": "Put back in the inbox"}[body.status]
     await activity.record(session, lead.id, {"accepted": "accepted_by_hand", "rejected": "rejected", "duplicate": "duplicate", "pending": "reopened"}[body.status],
                  f"{said}{': ' + lead.reason if lead.reason else ''}", actor_id=actor.user_id, detail={"from": before, "to": body.status})  # fmt: skip
@@ -322,6 +325,17 @@ async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: 
         except Exception as error:  # noqa: BLE001  a failed nudge never undoes the decision
             await activity.record(session, lead.id, "duplicate", f"The team could not be nudged: {str(error)[:200]}", actor_id=actor.user_id, detail={"nudged": 0})
     await session.commit()
+
+
+async def _fill_motion(session: AsyncSession, lead: Lead, actor: Actor) -> None:
+    """Annie accepts a marketing lead on the Sales side: its account, when it has no motion, gets the respective one (the lead's, the verdict's, else its numbers). Never over an existing motion; never blocks the decision."""
+    company = await session.get(AccountRecord, lead.account_id)
+    if company is None:
+        return
+    change, note = await account_motion.fill_if_empty(session, company, offered=lead.motion, by=actor.user_id, why="a marketing lead")
+    text = f"Motion set to {account_motion.label(change.after)} on the account." if change is not None else note
+    if text:
+        activity.add(session, lead.id, "accepted_by_hand", text, actor_id=actor.user_id)
 
 
 async def _accept_partner(session: AsyncSession, lead: Lead, actor: Actor, now: datetime) -> None:
