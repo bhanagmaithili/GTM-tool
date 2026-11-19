@@ -7,15 +7,19 @@
 import type { PlanLiveSourceAsOf } from './planLiveSourceAsOf';
 import type { PlanLiveSourceMissing } from './planLiveSourceMissing';
 import type { PlanLiveSourceSource } from './planLiveSourceSource';
+import type { PlanLiveSourceSyncedAt } from './planLiveSourceSyncedAt';
 import type { PlanLiveSourceText } from './planLiveSourceText';
 
 /**
  * One column worked out from live records: the words, where they come from, when, and what is missing when nothing is bound.
  */
 export interface PlanLiveSource {
+  /** The period the number is for (the week or day it ends). */
   as_of?: PlanLiveSourceAsOf;
   /** Set when nothing is bound: what is missing, in plain words. */
   missing?: PlanLiveSourceMissing;
   source?: PlanLiveSourceSource;
+  /** When the CRM wrote it (the sync time), shown beside the period. */
+  synced_at?: PlanLiveSourceSyncedAt;
   text?: PlanLiveSourceText;
 }

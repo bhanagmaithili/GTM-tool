@@ -32,7 +32,14 @@ export const MeasuredCell = ({ r }: { r: PlanChannelRow }) => <Sourced live={lv(
 
 export function ResultCell({ r }: { r: PlanChannelRow }) {
   const live: PlanLiveSource = lv(r).result ?? {};
-  if (live.text) return <span title={live.source ?? undefined}>{live.text}{live.as_of ? <Muted>{live.source}, as of {formatDay(live.as_of)}</Muted> : null}</span>;
+  if (live.text) {
+    return (
+      <span title={live.source ?? undefined}>
+        {live.text}
+        {live.as_of ? <Muted>{live.source}, period ending {formatDay(live.as_of)}{live.synced_at ? `, synced ${formatDay(live.synced_at)}` : ""}</Muted> : live.source ? <Muted>{live.source}</Muted> : null}
+      </span>
+    );
+  }
   if (r.result_so_far) return <span title={[r.result_source, r.result_as_of].filter(Boolean).join(", as of ")}>{r.result_so_far}</span>;
   return <span>{live.missing ? <Muted>{live.missing}</Muted> : <span className="text-fg-subtle">—</span>}</span>;
 }

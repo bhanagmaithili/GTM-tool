@@ -59,15 +59,15 @@ async def pages(session: AsyncSession, key_of) -> Evidence:
     return out
 
 
-async def measured(session: AsyncSession) -> dict[str, tuple[int, date]]:
+async def measured(session: AsyncSession) -> dict[str, tuple[int, date, datetime | None]]:
     """Per plain channel name: how many assets have a number the Google sync wrote in the last 30 days, and the latest week. Only sync rows (note, no upload, no typist) count as synced."""
     since = utc_now_naive().date() - timedelta(days=MEASURE_DAYS)
-    rows = (await session.execute(select(AssetRecord.channel, func.count(func.distinct(AssetMetric.asset_id)), func.max(AssetMetric.week_start)).join(
+    rows = (await session.execute(select(AssetRecord.channel, func.count(func.distinct(AssetMetric.asset_id)), func.max(AssetMetric.week_start), func.max(AssetMetric.created_at)).join(
         AssetRecord, AssetRecord.id == AssetMetric.asset_id).where(
         AssetMetric.source.in_(GOOGLE_SOURCES), AssetMetric.week_start >= since, AssetMetric.upload_id.is_(None), AssetMetric.created_by_id.is_(None),
         AssetMetric.note == SYNC_NOTE, AssetRecord.channel.is_not(None)).group_by(AssetRecord.channel))).all()
-    out: dict[str, tuple[int, date]] = {}
-    for channel, n, last in rows:
+    out: dict[str, tuple[int, date, datetime | None]] = {}
+    for channel, n, last, written in rows:  # (assets, latest week start, when the sync wrote the newest of them)
         have = out.get(plain(channel))
-        out[plain(channel)] = (n + (have[0] if have else 0), max(last, have[1]) if have else last)
+        out[plain(channel)] = (n + (have[0] if have else 0), max(last, have[1]) if have else last, max([w for w in (written, have[2] if have else None) if w], default=None))
     return out

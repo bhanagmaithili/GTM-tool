@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * The period the number is for (the week or day it ends).
+ */
 export type PlanLiveSourceAsOf = string | null;

@@ -75356,6 +75356,7 @@
                 "type": "null"
               }
             ],
+            "description": "The period the number is for (the week or day it ends).",
             "title": "As Of"
           },
           "missing": {
@@ -75380,6 +75381,19 @@
               }
             ],
             "title": "Source"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the CRM wrote it (the sync time), shown beside the period.",
+            "title": "Synced At"
           },
           "text": {
             "anyOf": [

@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.events.models import EventApprovalRecord, EventRecord
-from gtm.modules.marketing_plan import evidence, gates, metric_map, page_numbers, program_match, shared, works_in_facts
+from gtm.modules.marketing_plan import evidence, gates, metric_map, own_records, page_numbers, program_match, shared, works_in_facts
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanLive, PlanLiveSource
 from gtm.modules.marketing_plan.vocabulary import STATE_LABELS, WORKS_IN_STATUS_LABELS, group_of
@@ -69,10 +69,13 @@ def _works_in(r: PlanChannelRow, seqs: list, items: list, pieces: list, synced_t
         "events_checklist": ((r.pointer.checklist_total if r.pointer else 0), f"{r.pointer.checklist_total if r.pointer else 0} checklist items"),
         "outside": (1 if synced_tool else 0, "a connected tool or numbers pulled in for this channel"),
     }
+    linked = len(seqs) + len(pieces) + len(items)
+    for untracked in ("email_sequences", "inbound", "signals"):  # no table ties these places to a channel: what is linked to the channel (sequences, pieces, tasks) is the evidence
+        rows[untracked] = (linked, f"{_n(linked, 'record')} linked to this channel (sequences, pieces, tasks)")
     held = rows.get(r.works_in or "")
     if held is None:
-        return "exists", "Built; rows are not counted per channel for this place."
-    return ("exists", f"Built, and holds {held[1]}.") if held[0] else ("partly", "Built, but nothing of this channel is in it yet.")
+        return "exists", "Built."
+    return ("exists", f"Built, and holds {held[1]}.") if held[0] else ("partly", "Built, but nothing of this channel is linked to a record.")
 
 
 def _tool(r: PlanChannelRow, kinds: set[str], slot_on: bool, synced: dict) -> PlanLiveSource:
@@ -107,7 +110,7 @@ def _tool(r: PlanChannelRow, kinds: set[str], slot_on: bool, synced: dict) -> Pl
     return PlanLiveSource(missing="No tool is named, no connection matches it and no publish slot is on for this channel.")
 
 
-def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime, now: datetime, numbers_at: datetime | None = None, event_waits: str | None = None, blocked_by: str | None = None) -> tuple[str, str, int, str | None]:
+def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime, now: datetime, numbers_at: datetime | None = None, event_waits: str | None = None, blocked_by: str | None = None, mapped_note: str | None = None, own_note: str | None = None) -> tuple[str, str, int, str | None]:
     """(state, reason, output count, output words) from the records. numbers_at is the latest bound evidence that is not a piece or a task: a tool sync, an entered or imported number, Google per-page numbers.
 
     posted_at is not set by the tool path, so output counts a piece posted, approved or staged in the tool in the period."""
@@ -135,6 +138,10 @@ def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime
         return "blocked", f"{blocked_by} not connected, and nothing has been made or done yet.", 0, None
     if not seqs and not pieces and not items:
         if numbers_at is None:
+            if mapped_note:
+                return "not_started", f"Only a site-level number is mapped to it ({mapped_note}); no sequence, piece, task or tool sync of its own is on record.", 0, None
+            if own_note:
+                return "not_started", f"Only counts the CRM keeps for it are linked ({own_note}); no sequence, piece, task or tool sync of its own is on record.", 0, None
             return "not_started", "No content sequence, piece, task, tool sync or number is on record for this channel.", 0, None
         if fresh_numbers:
             return "on_track", f"Numbers pulled in, last {numbers_at:%-d %b}.", 0, None
@@ -204,6 +211,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         target = next((r for k, r in by_loose if wanted and k.startswith(wanted)), None)
         if target is not None:
             waiting_events.setdefault(target.id, []).append(f"{n} {kind} {'approval' if n == 1 else 'approvals'}")
+    own_cache: dict = {}
     for r in rows:
         motion_program = program.get(r.motion_key, r.motion_key)
         s_, i_, p_ = (_mine(b, r, same_name, lambda x: x.program, canon, motion_program) for b in (seq_b, item_b, piece_b))
@@ -222,11 +230,15 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         seen = [t for t in (own[0][0].as_of if own else None,
                             datetime(found[1].year, found[1].month, found[1].day) if found else None,
                             *(sy[1].replace(tzinfo=None) for _, sy in syncs)) if t]
+        mapped_now = sorted([(m, rule) for m, rule in ev if rule is not None], key=lambda t: -t[0].as_of.timestamp())
+        mapped_note = ", ".join(f"{metric_map.label(m.metric_key)} {m.value.normalize():f}" for m, _ in mapped_now[:2]) or None
+        own = await own_records.lines_for(session, program_match.channel_key(r.name, loose=True), own_cache)  # the CRM's own counts for a channel whose tool is the CRM
+        own_note = ", ".join(f"{label} {value.normalize():f}" for label, value, _ in own) or None
         connectable = gates.tool_matches(r.tool)
         off = [DISPLAY.get(n, n.title()) for n, k in connectable if k not in synced or not synced[k][0]]
         blocked_by = ", ".join(off) if connectable and len(off) == len(connectable) else None  # every tool it names that can connect is off or has no connection
         state, why, live.output_count, live.output_text = _facts(s_, i_, p_, start, end, now, max(seen) if seen else None,
-                                                                   ("Events module: " + ", ".join(waiting_events[r.id]) + " wait for an approver.") if r.id in waiting_events else None, blocked_by)
+                                                                   ("Events module: " + ", ".join(waiting_events[r.id]) + " wait for an approver.") if r.id in waiting_events else None, blocked_by, mapped_note, own_note)
         live.works_in_status, live.works_in_why = _works_in(r, s_, i_, p_, bool(syncs) or bool(found) or bool(ev))
         live.works_in_status_label = WORKS_IN_STATUS_LABELS.get(live.works_in_status or "")
         live.tool = _tool(r, {p.kind for p in p_} | {x.piece_kind for x in s_}, slot_on, synced)
@@ -238,13 +250,15 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
             sources.append(f"{_n(len(entered), 'number')} entered or imported against this channel, latest {entered[0][0].as_of:%-d %b} ({metric_map.label(entered[0][0].metric_key)}, {entered[0][0].source})")
         for family in dict.fromkeys(rule.family for _, rule in mapped):
             fam = [(m, rule) for m, rule in mapped if rule.family == family]
-            sources.append(f"{family}: {_n(len(fam), 'number')}, latest {fam[0][0].as_of:%-d %b}; mapped to this channel by rule: {fam[0][1].why}")
+            sources.append(f"{family}: {_n(len(fam), 'number')}, for the period ending {fam[0][0].as_of:%-d %b}, synced {fam[0][0].created_at:%-d %b}; mapped to this channel by rule: {fam[0][1].why}")
         if found:
-            sources.append(f"Google sync: per-page Search Console and GA4 numbers for {_n(found[0], 'page')}, latest week from {found[1]:%-d %b}")
+            sources.append(f"Google sync: per-page Search Console and GA4 numbers for {_n(found[0], 'page')}, week ending {found[1] + timedelta(days=6):%-d %b}" + (f", synced {found[2]:%-d %b}" if found[2] else ""))
+        if own:
+            sources.append("CRM records, by rule: " + "; ".join(dict.fromkeys(what for _, _, what in own)))
         for needle, sy in syncs:
             sources.append(f"{DISPLAY.get(needle, needle.title())} sync, last {sy[1]:%-d %b} ({sy[2] or 'no status'})")
         latest_at = max([m.as_of for m, _ in ev] + seen) if (ev or seen) else None
-        missing = "Nothing is bound: no number entered for this channel, no site-level number that a rule maps to it, no synced pages of it, and its tool has no sync here."
+        missing = "No number exists in the CRM for this: none entered for this channel, no site-level number that a rule maps to it, no synced pages of it, its tool has no sync here, and the CRM keeps no count of its own for it. Only a person can measure it (type it in Edit tiles and numbers)."
         live.measured_by = PlanLiveSource(text="; ".join(sources), source="live records", as_of=latest_at) if sources else PlanLiveSource(missing=missing)
         if ev:
             lead = next((rule.lead for _, rule in ev if rule is not None and rule.lead), ())
@@ -254,11 +268,13 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
             sent = next((m.value for m, _ in ev if m.metric_key == "brevo_30d_sent"), None)
             if sent is not None and sent == 0:  # a real zero, said as one: Brevo read fine but no campaign went out in the 30 days it reports on
                 text += " (Brevo reports no campaign sent in the last 30 days, so these zeros are real, not a mapping gap)"
-            live.result = PlanLiveSource(text=text, source=f"{how}, {shown[0][0].source}", as_of=shown[0][0].as_of)
+            live.result = PlanLiveSource(text=text, source=f"{how}, {shown[0][0].source}", as_of=shown[0][0].as_of, synced_at=shown[0][0].created_at)
         elif found:
             numbers = page_totals[r.name]
             if numbers.pages and numbers.week_start:
-                live.result = PlanLiveSource(text=f"{numbers.total_nonbrand_clicks:g} non-brand clicks across {_n(len(numbers.pages), 'page')}, week of {numbers.week_start:%-d %b}", source="Search Console via the Google sync", as_of=datetime(numbers.as_of.year, numbers.as_of.month, numbers.as_of.day) if numbers.as_of else None)
+                live.result = PlanLiveSource(text=f"{numbers.total_nonbrand_clicks:g} non-brand clicks across {_n(len(numbers.pages), 'page')}, week of {numbers.week_start:%-d %b}", source="Search Console via the Google sync", as_of=datetime(numbers.as_of.year, numbers.as_of.month, numbers.as_of.day) if numbers.as_of else None, synced_at=found[2])
+        if not live.result.text and own:  # no feed: the CRM's own counts are the honest result, labelled with what they count
+            live.result = PlanLiveSource(text="; ".join(f"{label} {value.normalize():f}" for label, value, _ in own), source="counted live from the CRM's own records (rule): " + "; ".join(dict.fromkeys(what for _, _, what in own)))
         if not live.result.text:
             live.result = PlanLiveSource(missing=missing if not sources else "A source is bound, but it has written no number for this channel yet.")
         if r.state in DECISIONS:

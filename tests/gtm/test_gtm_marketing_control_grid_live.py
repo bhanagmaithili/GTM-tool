@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from decimal import Decimal
 
 from sqlalchemy import text
 
@@ -32,7 +33,7 @@ async def test_a_bare_channel_shows_nothing_bound_and_says_what_is_missing(api, 
     live = row["live"]
     assert live["owner"]["name"] == "Harika" and live["owner_source"] == "the plan's owner" and live["output_text"] is None and live["output_count"] == 0  # no records: the plan's owner stands
     assert live["tool"]["text"] is None and "No tool is named" in live["tool"]["missing"]
-    assert live["measured_by"]["text"] is None and "Nothing is bound" in live["measured_by"]["missing"]
+    assert live["measured_by"]["text"] is None and "No number exists in the CRM for this" in live["measured_by"]["missing"]
     assert live["result"]["text"] is None and live["result"]["missing"]
     assert row["owner"]["name"] == "Harika"  # the stored owner is untouched
 
@@ -417,3 +418,91 @@ async def test_a_piece_with_any_recent_timestamp_is_read_even_when_its_updated_a
     await db_session.execute(text("UPDATE content_pieces SET updated_at = :t"), {"t": now - timedelta(days=900)})  # raw updates do not always bump it
     await db_session.commit()
     assert "1 piece approved" in (await _live(api, ceo))["live"]["output_text"]
+
+
+async def test_a_not_started_channel_with_a_site_level_number_says_exactly_that(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _channel_named(db_session, "Reddit and communities")
+    db_session.add(MetricValueRecord(metric_key="reddit_referral_sessions", value=22, as_of=utc_now_naive() - timedelta(days=4), source="Google sync"))
+    await db_session.commit()
+    live = (await _live(api, ceo, "Reddit and communities"))["live"]
+    assert live["state"] == "not_started" and "Only a site-level number is mapped to it (reddit referral sessions 22)" in live["state_reason"]
+    assert "no number" not in live["state_reason"].lower().replace("no sequence, piece, task or tool sync", "")  # never 'no number on record' beside a number
+    assert live["result"]["text"] == "reddit referral sessions 22"
+
+
+async def test_a_place_built_but_not_linked_to_the_channel_says_so_and_agrees_with_the_state(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _channel_named(db_session, "Pre-event outreach (6 sequences)")
+    await _set(db_session, works_in="email_sequences")
+    live = (await _live(api, ceo, "Pre-event outreach (6 sequences)"))["live"]
+    assert live["works_in_status"] == "partly" and live["works_in_why"] == "Built, but nothing of this channel is linked to a record." and live["state"] == "not_started"
+    db_session.add(ContentPieceRecord(kind="post", title="Linked", channel="Pre-event outreach (6 sequences)", program="be-found", status="draft"))
+    await db_session.commit()
+    live = (await _live(api, ceo, "Pre-event outreach (6 sequences)"))["live"]
+    assert live["works_in_status"] == "exists" and "1 record linked to this channel" in live["works_in_why"]
+
+
+async def test_a_number_shows_the_period_it_is_for_and_when_it_was_synced(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _channel_named(db_session, "AI answers (AEO)")
+    now = utc_now_naive()
+    old, new = MetricValueRecord(metric_key="aeo_prompts_tracked", value=Decimal("40"), as_of=now - timedelta(days=20), source="BeaconTrack sync"), MetricValueRecord(metric_key="aeo_prompts_tracked", value=Decimal("44"), as_of=now - timedelta(days=5), source="BeaconTrack sync")
+    db_session.add_all([old, new])
+    await db_session.commit()
+    result = (await _live(api, ceo, "AI answers (AEO)"))["live"]["result"]
+    assert result["text"] == "aeo prompts tracked 44"  # the newest row of the key, not an older one
+    assert result["as_of"][:10] == (now - timedelta(days=5)).date().isoformat() and result["synced_at"]
+
+
+async def test_a_channel_whose_tool_is_the_crm_shows_the_crms_own_count_with_its_label(api, db_session):
+    from tests.gtm.factories import make_account
+
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _channel_named(db_session, "Hunt list: the Tier 1 forty", "be-found")
+    await make_account(db_session, name="Tier one co", abm_tier="tier_1")
+    await db_session.commit()
+    row = await _live(api, ceo, "Hunt list: the Tier 1 forty")
+    live = row["live"]
+    assert "Tier 1 accounts approved (Tier 1 field set) 1" in live["result"]["text"] and "counted live from the CRM's own records" in live["result"]["source"]
+    assert "CRM records, by rule" in live["measured_by"]["text"]
+    assert live["state"] == "not_started" and "Only counts the CRM keeps for it are linked" in live["state_reason"]  # the counts are shown, but no work of its own is on record
+
+
+async def test_events_channels_count_events_of_their_type_and_the_share_kit_counts_posts_and_shares(api, db_session):
+    from gtm.modules.events.models import EventRecord
+    from gtm.modules.share_kit.models import ShareClickRecord, ShareKitItemRecord
+
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _channel_named(db_session, "Tradeshows: London CCO and CS Summits")
+    await _channel_named(db_session, "Employee share kit")
+    db_session.add_all([EventRecord(name="Show", workspace="marketing", type="tradeshow"), EventRecord(name="Webinar", workspace="marketing", type="webinar"), EventRecord(name="Partner show", workspace="partnerships", type="tradeshow")])
+    item = ShareKitItemRecord(title="Post", status="live")
+    db_session.add(item)
+    await db_session.flush()
+    db_session.add_all([ShareClickRecord(item_id=item.id, team="sales", kind="shared"), ShareClickRecord(item_id=item.id, team="sales", kind="copy")])
+    await db_session.commit()
+    shows = (await _live(api, ceo, "Tradeshows: London CCO and CS Summits"))["live"]["result"]["text"]
+    expected = await db_session.scalar(text("SELECT count(*) FROM events WHERE type = 'tradeshow' AND workspace IN ('sales', 'marketing')"))
+    assert shows.startswith(f"events {expected};") and expected >= 1  # trade shows only: the webinar and the Partnerships show are not this channel's
+    kit = (await _live(api, ceo, "Employee share kit"))["live"]["result"]["text"]
+    assert "posts live in the share kit 1" in kit and "shares by staff, last 30 days 1" in kit  # the copy is not a share
+
+
+async def test_a_channel_only_a_person_can_measure_says_no_number_exists_in_the_crm(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _channel_named(db_session, "Creators")
+    live = (await _live(api, ceo, "Creators"))["live"]
+    assert "No number exists in the CRM for this" in live["result"]["missing"] and "Only a person can measure it" in live["result"]["missing"]

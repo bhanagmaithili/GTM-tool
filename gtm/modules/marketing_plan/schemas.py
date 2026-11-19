@@ -114,7 +114,8 @@ class PlanLiveSource(BaseModel):
     """One column worked out from live records: the words, where they come from, when, and what is missing when nothing is bound."""
     text: str | None = None
     source: str | None = None
-    as_of: UtcDatetime | None = None
+    as_of: UtcDatetime | None = Field(None, description="The period the number is for (the week or day it ends).")
+    synced_at: UtcDatetime | None = Field(None, description="When the CRM wrote it (the sync time), shown beside the period.")
     missing: str | None = Field(None, description="Set when nothing is bound: what is missing, in plain words.")
 
 
