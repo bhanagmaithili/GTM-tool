@@ -1389,6 +1389,7 @@ export * from './contentPieceChangeLink';
 export * from './contentPieceChangeProgram';
 export * from './contentPieceChangeResearchNotes';
 export * from './contentPieceChangeTitle';
+export * from './contentPieceChangeUseSearchEvidence';
 export * from './contentPieceChannel';
 export * from './contentPieceCheckAt';
 export * from './contentPieceCheckSummary';

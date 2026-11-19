@@ -11,13 +11,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content.tool_publish_framer_channels import ARTICLES, COMPARISON
+from gtm.modules.content.tool_publish_framer_channels import ARTICLES, COMPARISON, PILLAR
 from gtm.modules.content.tool_publish_models import ToolPublishRecord as Row
 
 DETAIL = "research_notes"
 SLOTS = {"article": ARTICLES.slot, "comparison_page": COMPARISON.slot}  # the Framer slot each kind's tool-publish row belongs to (the same row the competitor lives in)
 KINDS = tuple(SLOTS)
 MAX = 8000
+SEO_OFF = "seo_evidence_off"  # the piece's details key when its author turned the search evidence off (default: on)
+SEO_SLOTS = {**SLOTS, "page": PILLAR.slot}  # a pillar page has the switch too, though no research notes box
 
 
 def tidy(value: str | None) -> str | None:
@@ -52,5 +54,33 @@ async def set_value(session: AsyncSession, piece: Piece, value: str | None, now:
         kept.pop(DETAIL, None)
     else:
         kept[DETAIL] = value
+    row.details, row.updated_at = kept, now
+    await session.flush()
+
+
+async def evidence_off(session: AsyncSession, pieces: list[Piece]) -> set[uuid.UUID]:
+    """The pieces whose author turned the search evidence off (every other piece gets it)."""
+    ids = [p.id for p in pieces if p.kind in SEO_SLOTS]
+    if not ids:
+        return set()
+    rows = (await session.execute(select(Row.piece_id, Row.details).where(Row.piece_id.in_(ids)))).all()
+    return {pid for pid, details in rows if (details or {}).get(SEO_OFF)}
+
+
+async def set_evidence(session: AsyncSession, piece: Piece, on: bool, now: datetime) -> None:
+    """Turn the search evidence (what Search Console, the website checks and the AI answers audit say about the page) on or off for this piece's research. Kept in the same details row; nothing is sent."""
+    if piece.kind not in SEO_SLOTS:
+        return
+    row = await session.scalar(select(Row).where(Row.piece_id == piece.id))
+    if row is None:
+        if on:
+            return
+        row = Row(id=uuid.uuid4(), piece_id=piece.id, slot=SEO_SLOTS[piece.kind], state="none", details={}, created_at=now, updated_at=now)
+        session.add(row)
+    kept = dict(row.details or {})
+    if on:
+        kept.pop(SEO_OFF, None)
+    else:
+        kept[SEO_OFF] = True
     row.details, row.updated_at = kept, now
     await session.flush()

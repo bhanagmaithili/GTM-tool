@@ -95,4 +95,6 @@ export interface ContentPiece {
   status: ContentPieceStatus;
   title: string;
   updated_at: string;
+  /** Whether the search evidence is added to this piece's research (on unless its author turned it off). */
+  use_search_evidence?: boolean;
 }

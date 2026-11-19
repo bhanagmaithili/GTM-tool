@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content import competitor, research_notes
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import refresh_inputs
+from gtm.modules.content_sequences import refresh_inputs, seo_evidence
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Idea
 
 MAX_ITEMS = 12  # per source of research
@@ -74,16 +74,18 @@ def _run_notes(run: Any) -> list[dict[str, Any]]:
 
 async def for_run(session: AsyncSession, run: Any, piece: Piece | None, kind: str, library: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """{research, competitor_research} for the pipeline call, both lists (empty when there is nothing). ``library`` is the call's own source_library."""
-    evidence, brief = idea_items(await idea_of(session, run))
+    idea = await idea_of(session, run)
+    evidence, brief = idea_items(idea)
+    seo = [] if piece is not None and piece.id in await research_notes.evidence_off(session, [piece]) else await seo_evidence.items(session, piece, idea)  # what Search Console, the website checks and the AI answers audit say; the author can turn it off per piece
     notes = (await research_notes.values(session, [piece])).get(piece.id) if piece is not None else None
     pasted = notes_items(notes, source="author's research notes")
     sources = library_items(library)
     said = _run_notes(run)
     if kind == "comparison_page":
-        return {"research": [*said, *evidence, *brief, *sources, *pasted][:MAX_TOTAL], "competitor_research": pasted}
+        return {"research": [*said, *evidence, *brief, *seo, *sources, *pasted][:MAX_TOTAL], "competitor_research": pasted}
     if kind == "article":
-        return {"research": [*said, *evidence, *brief, *pasted, *sources][:MAX_TOTAL], "competitor_research": []}
-    return {"research": [*said, *evidence, *brief, *sources][:MAX_TOTAL], "competitor_research": []}  # a page: no Research notes box, so what its sources, idea and the run's notes say
+        return {"research": [*said, *evidence, *brief, *seo, *pasted, *sources][:MAX_TOTAL], "competitor_research": []}
+    return {"research": [*said, *evidence, *brief, *seo, *sources][:MAX_TOTAL], "competitor_research": []}  # a page: no Research notes box, so what its sources, idea and the run's notes say
 
 
 async def gap_message(session: AsyncSession, run: Any, piece: Piece | None, kind: str) -> str | None:

@@ -17,6 +17,7 @@ import type { ContentPieceChangeLink } from './contentPieceChangeLink';
 import type { ContentPieceChangeProgram } from './contentPieceChangeProgram';
 import type { ContentPieceChangeResearchNotes } from './contentPieceChangeResearchNotes';
 import type { ContentPieceChangeTitle } from './contentPieceChangeTitle';
+import type { ContentPieceChangeUseSearchEvidence } from './contentPieceChangeUseSearchEvidence';
 
 /**
  * Only the fields sent change. Sending null (or an empty text) clears channel, program, link and approver.
@@ -36,4 +37,6 @@ export interface ContentPieceChange {
   /** Public, recent sources about the topic (an article) or the rival (a comparison page): links and key facts, one block per source. The drafter reads them; it will not write without research. */
   research_notes?: ContentPieceChangeResearchNotes;
   title?: ContentPieceChangeTitle;
+  /** False turns off the search evidence (Search Console, website checks, AI answers gaps) that is added to this piece's research; True turns it back on. */
+  use_search_evidence?: ContentPieceChangeUseSearchEvidence;
 }

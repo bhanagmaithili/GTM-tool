@@ -100,6 +100,8 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
         await competitor.set_value(session, piece, sent["competitor"], utc_now_naive())
     if "research_notes" in sent:
         await research_notes.set_value(session, piece, sent["research_notes"], utc_now_naive())
+    if sent.get("use_search_evidence") is not None:
+        await research_notes.set_evidence(session, piece, bool(sent["use_search_evidence"]), utc_now_naive())
     service.log(session, piece, actor, "edited")
     await session.commit()
     return await service.detail(session, actor, piece)
