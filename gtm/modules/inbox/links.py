@@ -20,10 +20,12 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle.vocabulary import BELL_BRIEF
+from gtm.platform import workspace
 from gtm.platform.config import get_settings
 
 SUGGEST_DEAL = "meeting_booked_suggest_deal"
 PAUSE_SENT_BACK = "pause_sent_back"
+MOVED_SIDE = "account_moved_side"
 REVIEW_SEND = "/review-send"
 MAX_PEOPLE = 50  # a sent-back batch is a handful; the link stays short
 # Ids a payload can carry that name a page of their own (the record keys are in service.RECORD_KEYS).
@@ -36,6 +38,7 @@ KIND_PAGES: dict[str, str] = {
     "outreach_from_refused": "/settings/inboxes",  # gtm/modules/outreach/alias_send.py: the alias that was refused
     "watchtower_download": "/settings/agents",  # gtm/modules/linkedin_send/card.py: Settings → Agents & Workflows → LinkedIn sending
     "linkedin_not_found": REVIEW_SEND,  # gtm/modules/linkedin_send/verify.py: the step is back with the rep
+    "sourcing_assigned": "/accounts",  # app/tasks/sourcing.py writes company_id + url; a row without either opens the Accounts list
     "review_action": "/my-day",  # the weekly review's action item is a task on its owner's My Day
 }
 # The same kind written in another workspace (a Marketing channel review's action items are on Marketing's My Day).
@@ -44,6 +47,13 @@ WORKSPACE_PAGES: dict[tuple[str, str], str] = {("review_action", "marketing"): "
 ADDED_LISTS = {"prospects": "/prospects", "accounts": "/accounts"}
 # Old rows with no company in the payload still carry it in their dedupe key: prefix, then the company id.
 DEDUPE_ACCOUNTS = {"account_moved_side": "account-left-partnerships:", "meeting_no_ae": "no-ae-post:"}
+# The partner workspace's own versions of the Sales pages it mirrors (the frontend's MIRRORED list): a Partnerships row opens these, never the Sales route.
+PARTNER_MIRRORED = ("/deals", "/meetings", "/prospects", "/review-send")
+# Addresses old stored rows still carry, mapped to where the same thing lives now (the My Day frontend's bellTarget does the same).
+UNASSIGNED_LEADS = "/accounts?origin=marketing&mine=0&ae=__unassigned__&sdr=__unassigned__"
+OLD_URLS: dict[str, str] = {"/marketing-dashboard?view=unassigned": UNASSIGNED_LEADS, "/marketing-inbound/inbox": "/marketing-inbound"}
+OLD_URLS_BY_KIND: dict[tuple[str, str], str] = {("lead_pickup_overdue", "/marketing-dashboard"): UNASSIGNED_LEADS}
+_ADDED_TITLE = re.compile(r"^\d+ (prospects|accounts) added", re.I)
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 
 _pauses = table("campaign_pause", column("id", UUID), column("batch_id", UUID), column("contact_id", UUID), column("review_status", String))
@@ -96,9 +106,46 @@ async def sent_back_people(session: AsyncSession, rows: Iterable[Any]) -> dict[u
     return {row_id: list(dict.fromkeys(by_batch.get(batch, [])))[:MAX_PEOPLE] for row_id, batch in wanted.items()}
 
 
+def _partnerships(side: Any) -> bool:
+    return side in {workspace.PARTNER}
+
+
+def moved_side_link(row: Any, payload: dict[str, Any]) -> str | None:
+    """An account moved between Sales and Partnerships (sourcing/move_sides.py). Which door the recipient can use:
+
+    - Moved to Sales (the only move that rings the bell today, the payload's ``to_side`` when a producer writes it, else read from the
+      dedupe key): the partner row is closed ("Moved to Sales"), so /partners/accounts/<id> does not load for anyone. The recipient, in
+      Partnerships or Sales, opens the Sales account page, which the record API and the /accounts/<id> route leave open to every signed-in user.
+    - Moved to Partnerships: a recipient in Partnerships opens the partner account; a recipient in Sales opens the account page.
+    """
+    text = payload_path(payload) or ""
+    key = getattr(row, "dedup_key", None) or ""
+    found = _uuid(payload.get("company_id")) or (_UUID.search(text) if "/accounts/" in text else None) or (_UUID.match(key[len(DEDUPE_ACCOUNTS[MOVED_SIDE]):]) if key.startswith(DEDUPE_ACCOUNTS[MOVED_SIDE]) else None)
+    if found is None:
+        return None
+    account = found if isinstance(found, uuid.UUID) else found.group(0)
+    to_side = payload.get("to_side") or ("sales" if key.startswith(DEDUPE_ACCOUNTS[MOVED_SIDE]) or not payload.get("to_side") else None)
+    if _partnerships(to_side) and _partnerships(getattr(row, "workspace", None)):
+        return f"/partners/accounts/{account}"
+    return f"/accounts/{account}"
+
+
 def link_for(row: Any, ref: tuple[str, uuid.UUID, str] | None, people: list[str] | None = None) -> str | None:
     """The path the row opens, or None when there is nothing to open (the row then says so)."""
+    path = _resolve(row, ref, people)
+    if path is None:
+        return None
+    path = OLD_URLS_BY_KIND.get((row.type, path)) or OLD_URLS.get(path, path)
+    # A Partnerships row (a partner deal's bell) opens the partner version of a mirrored page.
+    if _partnerships(getattr(row, "workspace", None)) and any(path.split("?")[0] == root or path.startswith(f"{root}/") or path.startswith(f"{root}?") for root in PARTNER_MIRRORED):
+        return f"/partners{path}"
+    return path
+
+
+def _resolve(row: Any, ref: tuple[str, uuid.UUID, str] | None, people: list[str] | None) -> str | None:
     payload = row.action_payload if isinstance(row.action_payload, dict) else {}
+    if row.type == MOVED_SIDE and (moved := moved_side_link(row, payload)):
+        return moved
     # A suggested deal opens the person who replied; its Create deal button is the action.
     if row.type == SUGGEST_DEAL:
         return f"/prospects/{contact}" if (contact := _uuid(payload.get("contact_id"))) else None
@@ -123,8 +170,10 @@ def link_for(row: Any, ref: tuple[str, uuid.UUID, str] | None, people: list[str]
     for key, prefix in PATH_KEYS:
         if record_id := _uuid(payload.get(key)):
             return f"{prefix}{record_id}"
-    if row.type == "records_added" and payload.get("kind") in ADDED_LISTS:
-        return ADDED_LISTS[payload["kind"]]
+    if row.type == "records_added":
+        added = payload.get("kind") or (m.group(1).lower() if (m := _ADDED_TITLE.match(getattr(row, "title", None) or "")) else None)
+        if added in ADDED_LISTS:
+            return ADDED_LISTS[added]
     return _from_kind(row)
 
 

@@ -2497,6 +2497,7 @@ export * from './failedAccount';
 export * from './failedAccountError';
 export * from './faqAsk';
 export * from './faqCheck';
+export * from './faqCheckError';
 export * from './faqIn';
 export * from './faqInMotion';
 export * from './faqInPersona';

@@ -17,7 +17,9 @@ function CheckedNote({ view }: { view: FaqPage }) {
   const checked = view.last_checked;
   return (
     <p className="text-xs text-fg-muted" data-testid="faqs-last-checked">
-      {checked
+      {checked?.error
+        ? `Last checked ${checked.on}: failed (${checked.error}). It reads mail from connected, synced mailboxes, once a day.`
+        : checked
         ? `Last checked ${checked.on}: found ${checked.found} new ${checked.found === 1 ? "suggestion" : "suggestions"}. It reads mail from connected, synced mailboxes, once a day.`
         : "The daily check has not run yet. It reads mail from connected, synced mailboxes, once a day."}
     </p>

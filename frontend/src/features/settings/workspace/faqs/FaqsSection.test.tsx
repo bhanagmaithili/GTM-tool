@@ -109,6 +109,14 @@ describe("Settings: FAQs", () => {
     expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/Last checked 2026-11-19: found 0 new suggestions/);
   });
 
+  it("the note says the check failed, and why, instead of found 0", () => {
+    api.data = page({ last_checked: { on: "2026-11-19", found: 0, error: "TimeoutError: query took too long" } });
+    open("/settings/faqs?tab=suggestions");
+    const note = screen.getByTestId("faqs-last-checked").textContent ?? "";
+    expect(note).toMatch(/Last checked 2026-11-19: failed \(TimeoutError: query took too long\)/);
+    expect(note).not.toMatch(/found 0/);
+  });
+
   it("says plainly when the daily check has never run", () => {
     open("/settings/faqs?tab=suggestions");
     expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/has not run yet/);

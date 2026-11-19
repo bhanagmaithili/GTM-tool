@@ -19,6 +19,8 @@ from gtm.modules.outreach import settings as outreach_settings_module
 log = logging.getLogger(__name__)
 LAST_RUN = "faq_suggested_on"
 LAST_FOUND = "faq_suggested_found"  # how many the last daily step added, kept beside LAST_RUN so Settings can say when it last looked
+LAST_ERROR = "faq_suggested_error"  # why the last daily step failed (short text), cleared by the next clean run, so a failure never reads as "found 0"
+MAX_ERROR = 300
 LOOKBACK_DAYS, KEEP_DAYS, MIN_ASKED, LONG_ANSWER, MAX_NEW, MAX_ANSWERS = 14, 90, 2, 300, 20, 3
 _s, _f = FaqSuggestionRecord, FaqRecord
 
@@ -61,23 +63,24 @@ async def run(session: AsyncSession, now: datetime) -> int:
     today = now.date().isoformat()
     if state.get(LAST_RUN) == today:
         return 0
+    error: str | None = None
     try:
         async with session.begin_nested():
             made = await _suggest(session, now)
-    except Exception:  # noqa: BLE001 - the daily step must never stop the tick
+    except Exception as failure:  # noqa: BLE001 - the daily step must never stop the tick
         log.exception("faq: the daily suggestion step failed")
-        made = 0
-    await outreach_settings_module.save_state(session, {LAST_RUN: today, LAST_FOUND: made})
+        made, error = 0, f"{type(failure).__name__}: {failure}".strip(" :")[:MAX_ERROR]
+    await outreach_settings_module.save_state(session, {LAST_RUN: today, LAST_FOUND: made, LAST_ERROR: error})
     if made:
         await notify.tell(session, now)
     await session.commit()
     return made
 
 
-async def last_checked(session: AsyncSession) -> tuple[str, int] | None:
-    """(the day the daily step last ran, how many it found), or None when it has never run."""
+async def last_checked(session: AsyncSession) -> tuple[str, int, str | None] | None:
+    """(the day the daily step last ran, how many it found, why it failed or None), or None when it has never run."""
     state = await outreach_settings_module.state_of(session)
-    return (str(state[LAST_RUN]), int(state.get(LAST_FOUND) or 0)) if state.get(LAST_RUN) else None
+    return (str(state[LAST_RUN]), int(state.get(LAST_FOUND) or 0), str(state[LAST_ERROR]) if state.get(LAST_ERROR) else None) if state.get(LAST_RUN) else None
 
 
 async def _suggest(session: AsyncSession, now: datetime) -> int:

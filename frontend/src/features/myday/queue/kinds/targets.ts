@@ -32,6 +32,8 @@ export function bellTarget(bell: Pick<InboxItem, "kind" | "link" | "record">): s
   for (const [from, to] of LEGACY) if (from.test(link)) link = to;
   const plainDeal = new RegExp(`^/deals/(${UUID})$`, "i").exec(link);
   if (plainDeal && CYCLE_BELLS.has(bell.kind)) return dealHref(plainDeal[1]);
+  // A moved account's partner row is closed ("Moved to Sales"), so its partner page does not load: it keeps the Sales page it was sent with.
+  if (bell.kind === "account_moved_side") return link;
   const account = new RegExp(`^/accounts/(${UUID})$`, "i").exec(link);
   return account ? accountHref(account[1]) : link;
 }

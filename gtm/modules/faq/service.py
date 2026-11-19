@@ -70,6 +70,7 @@ class FaqCheck(BaseModel):
 
     on: str
     found: int
+    error: str | None = None
 
 
 class FaqPage(BaseModel):
@@ -123,7 +124,7 @@ async def page(session: AsyncSession, actor: Actor) -> FaqPage:
         faqs=[FaqRead(id=r.id, question=r.question, answer=r.answer, product_area=r.product_area, motion=r.motion, persona=r.persona, workspace=r.workspace, approved_by=names.get(r.approved_by) if r.approved_by else None, use_count=r.use_count or 0, updated_at=r.updated_at) for r in faqs],  # type: ignore[arg-type]
         suggestions=[SuggestionRead(id=r.id, question=r.question, proposed_answer=r.rep_answer, rep_answers=list(r.answers or []), review_for=list(r.review_for or []), asked_count=r.asked_count, workspace=r.workspace, created_at=r.created_at, added_by=names.get(r.added_by) if r.added_by else None, added_via=r.added_via, needs_answer=r.rep_answer is None) for r in pending],  # type: ignore[arg-type]
         can_edit=editor,
-        last_checked=FaqCheck(on=checked[0], found=checked[1]) if (checked := await suggest.last_checked(session) if editor else None) else None,
+        last_checked=FaqCheck(on=checked[0], found=checked[1], error=checked[2]) if (checked := await suggest.last_checked(session) if editor else None) else None,
     )  # fmt: skip
 
 

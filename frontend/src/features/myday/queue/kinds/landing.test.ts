@@ -153,6 +153,7 @@ describe("bells open on the exact place", () => {
       expect(accountHref(ID)).toBe(`/partners/accounts/${ID}`);
       expect(bellTarget(bell("account_nudge", { link: `/accounts/${ID}`, record: null }) as never)).toBe(`/partners/accounts/${ID}`);
       expect(registered(accountHref(ID))).toBe(true);
+      expect(bellTarget(bell("account_moved_side", { link: `/accounts/${ID}`, record: null }) as never)).toBe(`/accounts/${ID}`);
     } finally {
       setWorkingIn("sales");
     }

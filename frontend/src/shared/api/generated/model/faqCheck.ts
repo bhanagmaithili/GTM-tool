@@ -4,11 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { FaqCheckError } from './faqCheckError';
 
 /**
  * When the daily step that finds suggestions last ran, and how many it added.
  */
 export interface FaqCheck {
+  error?: FaqCheckError;
   found: number;
   on: string;
 }

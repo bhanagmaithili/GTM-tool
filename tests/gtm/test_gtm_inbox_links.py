@@ -25,20 +25,20 @@ def _ref(payload):
 
 
 def row(kind, payload=None, **more):
-    return SimpleNamespace(id=uuid.uuid4(), type=kind, action_payload=payload, workspace=more.pop("workspace", "sales"), dedup_key=more.pop("dedup_key", None))
+    return SimpleNamespace(id=uuid.uuid4(), type=kind, action_payload=payload, workspace=more.pop("workspace", "sales"), dedup_key=more.pop("dedup_key", None), title=more.pop("title", None))
 
 
 # kind: (the payload its producer writes today, the path it must open). One row per kind in KINDS and AUDITED (checked below).
 PRODUCERS = {
     "marketing_assignment_untouched": ({"company_id": A, "url": f"/accounts/{A}"}, f"/accounts/{A}"),  # app/services/marketing_assignment_reminders.py
-    "lead_pickup_overdue": ({"url": "/marketing-dashboard?view=unassigned", "count": 2, "total": 3}, "/marketing-dashboard?view=unassigned"),  # gtm/modules/intake/unassigned_notice.py
+    "lead_pickup_overdue": ({"url": "/marketing-dashboard?view=unassigned", "count": 2, "total": 3}, links.UNASSIGNED_LEADS),  # gtm/modules/intake/unassigned_notice.py
     "prospect_followup_due": ({"contact_id": C, "url": f"/prospects/{C}"}, f"/prospects/{C}"),
     "salesnav_calibration": ({"url": "/settings/agents"}, "/settings/agents"),
     "event_pre_alert": ({"url": f"/events/{E}"}, f"/events/{E}"),  # app/tasks/sourcing.py
     "next_step_due": ({"deal_id": D, "url": f"/deals/{D}"}, f"/deals/{D}"),
     "account_nudge": ({"company_id": A}, f"/accounts/{A}"),  # gtm/modules/accounts/nudge.py
     "meeting_booked_suggest_deal": ({"contact_id": C, "company_id": None, "deal_id": None, "mode": "create"}, f"/prospects/{C}"),
-    "lead_waiting": ({"url": "/marketing-inbound/inbox"}, "/marketing-inbound/inbox"),  # gtm/modules/alerts/evaluate.py
+    "lead_waiting": ({"url": "/marketing-inbound/inbox"}, "/marketing-inbound"),  # gtm/modules/alerts/evaluate.py
     "approval_waiting": ({"url": f"/events/{E}"}, f"/events/{E}"),
     "checklist_overdue": ({"url": f"/events/{E}"}, f"/events/{E}"),
     "goodies_shortfall": ({"url": f"/events/{E}"}, f"/events/{E}"),
@@ -106,12 +106,20 @@ OLD_ROWS = [
     (row("account_moved_side", dedup_key=f"account-left-partnerships:{A}:{U}:2026-11-01"), f"/accounts/{A}"),
     (row("meeting_no_ae", dedup_key=f"no-ae-post:{A}:2026-11-20"), f"/accounts/{A}"),
     (row("pause_sent_back", {"url": "/review-send", "batch_id": A}), "/review-send"),
+    # Real kinds in production (Data, 19 Nov): old rows with no link at all, or the old dashboard address.
+    (row("sourcing_assigned", {"company_id": A}), f"/accounts/{A}"),
+    (row("sourcing_assigned", {}), "/accounts"),
+    (row("records_added", {"count": 2}), None),
+    (row("records_added", {"count": 2}, title="5 prospects added"), "/prospects"),
+    (row("lead_pickup_overdue", {"url": "/marketing-dashboard"}), links.UNASSIGNED_LEADS),
+    (row("lead_pickup_overdue", {"url": "/marketing-dashboard?view=unassigned"}), links.UNASSIGNED_LEADS),
+    (row("meeting_no_ae", {"url": "/marketing-dashboard"}), "/marketing-dashboard"),
 ]
 
 
 @pytest.mark.parametrize("item,want", OLD_ROWS)
 def test_an_old_row_without_a_link_still_opens_its_page(item, want):
-    assert links.link_for(item, None) == want
+    assert links.link_for(item, _ref(item.action_payload or {})) == want
 
 
 @pytest.mark.parametrize(
@@ -150,3 +158,28 @@ async def test_a_pause_sent_back_before_people_rode_along_finds_them_by_batch(ap
     items = (await api.get("/api/v2/inbox?box=action", headers=bearer(token_for(rep, "sdr")))).json()["items"]
     link = next(i["link"] for i in items if i["id"] == str(note))
     assert link.startswith("/review-send?people=") and set(link.split("=")[1].split(",")) == {str(p) for p in people}
+
+
+# Partnerships rows open the partner version of a mirrored page; a moved account opens what the recipient can open (the partner row of an
+# account that moved to Sales is closed, so /partners/accounts/<id> does not load for it).
+@pytest.mark.parametrize(
+    "kind,payload,workspace,want",
+    [
+        ("deal_cycle_reminder", {"deal_id": D}, "partner", f"/partners/deals/{D}?tab=cycle"),
+        ("deal_notes_missing", {"deal_id": D}, "partner", f"/partners/deals/{D}?tab=cycle"),
+        ("deal_brief_ready", {"deal_id": D, "meeting_id": M}, "partner", f"/partners/meetings/{M}"),
+        ("deal_cycle_reminder", {"deal_id": D}, "sales", f"/deals/{D}?tab=cycle"),
+        ("account_nudge", {"company_id": A}, "partner", f"/accounts/{A}"),
+        ("account_moved_side", {"url": f"/accounts/{A}"}, "partner", f"/accounts/{A}"),
+        ("account_moved_side", {"url": f"/accounts/{A}"}, "sales", f"/accounts/{A}"),
+        ("account_moved_side", {"company_id": A, "to_side": "sales"}, "partner", f"/accounts/{A}"),
+        ("account_moved_side", {"company_id": A, "to_side": "partner"}, "partner", f"/partners/accounts/{A}"),
+        ("account_moved_side", {"company_id": A, "to_side": "partner"}, "sales", f"/accounts/{A}"),
+    ],
+)
+def test_the_link_follows_the_recipients_workspace(kind, payload, workspace, want):
+    assert links.link_for(row(kind, payload, workspace=workspace), _ref(payload)) == want
+
+
+def test_a_moved_account_with_no_company_has_nothing_to_open():
+    assert links.link_for(row("account_moved_side", {}), None) is None

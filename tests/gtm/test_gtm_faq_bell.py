@@ -74,3 +74,24 @@ async def test_the_tab_says_when_the_daily_step_last_ran_and_how_many_it_found(d
     checked = (await service.page(db_session, admin)).last_checked
     assert checked is not None and checked.on == now().date().isoformat() and checked.found == 1
     assert (await service.page(db_session, rep)).last_checked is None, "only the reviewers see it"
+
+
+async def test_a_failing_step_stores_its_error_and_the_next_clean_run_clears_it(db_session, monkeypatch):
+    admin, rep = await admin_actor(db_session), await rep_actor(db_session)
+
+    async def boom(session, when):
+        raise RuntimeError("the query broke")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(suggest, "_suggest", boom)
+        assert await suggest.run(db_session, now()) == 0
+    checked = (await service.page(db_session, admin)).last_checked
+    assert checked is not None and checked.found == 0 and checked.error == "RuntimeError: the query broke"
+    assert len(checked.error) <= suggest.MAX_ERROR
+    await two_threads(db_session, rep)
+    from gtm.modules.outreach import settings as outreach_settings
+
+    await outreach_settings.save_state(db_session, {suggest.LAST_RUN: "2000-01-01"})
+    await suggest.run(db_session, now())
+    checked = (await service.page(db_session, admin)).last_checked
+    assert checked is not None and checked.error is None and checked.found == 1

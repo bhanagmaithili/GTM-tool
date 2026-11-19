@@ -39357,6 +39357,17 @@
       "FaqCheck": {
         "description": "When the daily step that finds suggestions last ran, and how many it added.",
         "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
           "found": {
             "title": "Found",
             "type": "integer"
