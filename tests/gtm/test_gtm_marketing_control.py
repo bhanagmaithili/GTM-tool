@@ -78,7 +78,7 @@ async def test_overview_counts_the_period_and_names_whats_overdue_or_waiting(api
     assert {c["name"]: c["group"] for c in month["channels"]} == {"Blog articles": "running", "Reddit": "parked", "Webinars": "planned"}
     week = (await api.get(URLS[0] + "?period=week", headers=headers)).json()
     blog = next(c for c in week["channels"] if c["name"] == "Blog articles")
-    assert blog["works_in_status"] == "needs_build" and blog["counts"]["done"] == 1 and blog["counts"]["due"] + blog["counts"]["overdue"] <= 2
+    assert blog["works_in_status"] == "exists" and blog["counts"]["done"] == 1 and blog["counts"]["due"] + blog["counts"]["overdue"] <= 2
     assert (await api.get(URLS[0] + "?period=year", headers=headers)).status_code == 422
 
 
