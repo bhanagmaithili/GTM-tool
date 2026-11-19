@@ -9,6 +9,7 @@ from typing import Any
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing_assets import links
+from gtm.modules.marketing_plan import program_match
 
 BODY_HTML_HINT = "The APPROVED page body as HTML, from asset.draft exactly as approved by a person (headings, paragraphs, lists, tables, links kept; nothing added, shortened or rewritten). Returned as package.payload.body."
 UTM_CONTENT_HINT = "utm_rules.content_pattern filled with the piece slug (the CRM's own tracked link uses the piece slug as utm_content)"
@@ -32,5 +33,5 @@ def utm_rules(piece: Piece, month: str) -> dict[str, Any]:
 
     kind = {**ASSET_KIND, "listing": "page"}.get(piece.kind, "other")  # a listing (review-site page) is tracked like a website page
     source, medium = links.DEFAULTS.get(kind, ("other", "other"))
-    channel = links.slug(piece.channel) or "web"
+    channel = links.slug(program_match.channel_key(piece.channel, loose=True)) or "web"  # 'Pillar pages (5)' is the channel 'Pillar pages': the count in a plan channel's name is not part of its key
     return {"source_by_channel": {channel: source}, "medium_by_channel": {channel: medium}, "campaign_pattern": f"{links.slug(piece.program) or 'marketing'}-{channel}-{month}-{{slug}}", "content_pattern": "{slug}"}
