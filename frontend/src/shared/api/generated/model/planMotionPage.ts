@@ -7,14 +7,16 @@
 import type { PlanChannelRow } from './planChannelRow';
 import type { PlanMotionHeader } from './planMotionHeader';
 import type { PlanItemRow } from './planItemRow';
-import type { PersonRef } from './personRef';
 import type { PlanChoice } from './planChoice';
+import type { PersonRef } from './personRef';
 import type { PlanTileRow } from './planTileRow';
 
 export interface PlanMotionPage {
   channels: PlanChannelRow[];
   header: PlanMotionHeader;
   items: PlanItemRow[];
+  /** What a channel can be measured by: this motion's tiles, the synced number families and the ones already in use. */
+  measured_options?: PlanChoice[];
   owners: PersonRef[];
   period_label: string;
   /** The channel states an admin can choose. */
@@ -22,6 +24,8 @@ export interface PlanMotionPage {
   /** Open Marketing tasks that sit under no channel (blank, or a topic label that is not a channel of the plan): not counted in any channel row. */
   tasks_no_channel?: number;
   tiles: PlanTileRow[];
+  /** The tools a channel can name: the connected tools and the ones already in use. */
+  tool_options?: PlanChoice[];
   /** The places an owner can work a channel in. */
   works_in?: PlanChoice[];
 }

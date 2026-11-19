@@ -9,7 +9,6 @@ import { PagesToggle } from "./PagesTable";
 import { OwnerCell as Owner, MeasuredCell, ResultCell as Result, StateCell, ToolCell, WorksInCell } from "./GridCells";
 import { Chips, CountsText, Rows, type Col } from "./parts";
 import { StandardStrip } from "./StandardStrip";
-import { TargetEditor } from "./TargetEditor";
 
 type Group = "all" | "running" | "planned" | "parked";
 
@@ -32,7 +31,7 @@ function Pointer({ r }: { r: PlanChannelRow }) {
   );
 }
 const TargetCell = ({ r }: { r: PlanChannelRow }) => (
-  <span className="flex flex-col"><TargetEditor channelId={r.id} label={r.target_label} count={r.target_count} per={r.target_per} canEdit /><span className="text-xs text-fg-muted">{r.live?.output_text ? `Made: ${r.live?.output_text}` : "Nothing counted yet"}</span>{r.rhythm ? <span className="text-xs text-fg-subtle">{r.rhythm}</span> : null}</span>
+  <span className="flex flex-col">{r.target_label ? <span className="text-fg">{r.target_label}</span> : <span className="text-fg-subtle">Not set</span>}<span className="text-xs text-fg-muted">{r.live?.output_text ? `Made: ${r.live?.output_text}` : "Nothing counted yet"}</span></span>
 );
 const Approver = ({ r }: { r: PlanChannelRow }) => (r.approval_chains?.length ? <ChainText chains={r.approval_chains} /> : <span>{r.approver?.name ?? r.approver_note ?? <span className="text-fg-subtle">None</span>}</span>);
 
@@ -69,7 +68,7 @@ export function ChannelsTable({ rows, group, period, showMotion, actions }: { ro
     { head: "Audit findings", cell: (r) => (r.open_findings ? <span className={r.high_findings ? "font-medium text-red-600" : undefined}>{r.open_findings} open{r.high_findings ? `, ${r.high_findings} high` : ""}</span> : <span className="text-fg-subtle">None</span>) },
     ...(withStandard ? [{ head: "Standard", cell: (r: PlanChannelRow) => (r.standard ? <StandardStrip standard={r.standard} gates={r.gates} /> : <span className="text-fg-subtle">—</span>) }] : []),
     { head: "State", cell: (r) => <StateCell r={r} /> },
-    ...(actions ? [{ head: "Edit plan", cell: actions }] : []),
+    ...(actions ? [{ head: "Change", cell: actions }] : []),
   ];
   const grid = showMotion ? (withStandard ? GRIDS.motionWith : GRIDS.motion) : actions ? (withStandard ? GRIDS.editWith : GRIDS.edit) : (withStandard ? GRIDS.plainWith : GRIDS.plain);
   return <Rows cols={cols} rows={shown} keyOf={(r) => r.id} empty="No channels here." grid={grid} />;

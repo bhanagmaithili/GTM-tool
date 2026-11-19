@@ -75386,6 +75386,14 @@
           "result": {
             "$ref": "#/components/schemas/PlanLiveSource"
           },
+          "sequences": {
+            "description": "The channel's content sequences with their own rhythm, for the edit form.",
+            "items": {
+              "$ref": "#/components/schemas/PlanSequenceRhythm"
+            },
+            "title": "Sequences",
+            "type": "array"
+          },
           "state": {
             "anyOf": [
               {
@@ -75985,6 +75993,14 @@
             "title": "Items",
             "type": "array"
           },
+          "measured_options": {
+            "description": "What a channel can be measured by: this motion's tiles, the synced number families and the ones already in use.",
+            "items": {
+              "$ref": "#/components/schemas/PlanChoice"
+            },
+            "title": "Measured Options",
+            "type": "array"
+          },
           "owners": {
             "items": {
               "$ref": "#/components/schemas/PersonRef"
@@ -76015,6 +76031,14 @@
               "$ref": "#/components/schemas/PlanTileRow"
             },
             "title": "Tiles",
+            "type": "array"
+          },
+          "tool_options": {
+            "description": "The tools a channel can name: the connected tools and the ones already in use.",
+            "items": {
+              "$ref": "#/components/schemas/PlanChoice"
+            },
+            "title": "Tool Options",
             "type": "array"
           },
           "works_in": {
@@ -76749,6 +76773,32 @@
           }
         },
         "title": "PlanSdrRules",
+        "type": "object"
+      },
+      "PlanSequenceRhythm": {
+        "description": "A content sequence of the channel and how often it runs by itself, read-only beside the channel's Target output.",
+        "properties": {
+          "follows_target": {
+            "description": "True while the channel has a Target output: the schedule then follows it and the sequence's own Repeats is not used.",
+            "title": "Follows Target",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own_rhythm": {
+            "description": "The sequence's own Repeats in words: every week, every 14 days, every month.",
+            "title": "Own Rhythm",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "own_rhythm",
+          "follows_target"
+        ],
+        "title": "PlanSequenceRhythm",
         "type": "object"
       },
       "PlanSettings": {

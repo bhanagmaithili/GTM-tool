@@ -74,12 +74,12 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
   const [open, setOpen] = usePersisted<Record<string, boolean>>(`collapse:${motionKey}`, {});
   const [group, setGroup] = useGroup();
   const [owner, setOwner] = useState("all");
-  const [editing, setEditing] = useState(false);
+  const editing = true;  // one place to change everything: each row and section has its own button, there is no page-wide edit mode
   const [dialog, setDialog] = useState<"motion" | "channel" | "item" | "posted" | null>(null);
   const [picked, setPicked] = useState<PlanChannelRow | PlanItemRow | null>(null);
   const [stateOf, setStateOf] = useState<PlanChannelRow | null>(null);
   const [tilesOpen, setTilesOpen] = useState(false);
-  useEffect(() => { setGroup("all"); setOwner("all"); setEditing(false); }, [motionKey, setGroup]);
+  useEffect(() => { setGroup("all"); setOwner("all"); }, [motionKey, setGroup]);
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
   if (query.isError || !query.data) return <ErrorState title="This motion could not load" action={<Button size="sm" onClick={() => void query.refetch()}>Try again</Button>} />;
   const page = query.data;
@@ -97,11 +97,11 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
     { head: "Due", cell: (i) => <DueDate value={i.due_at} late={i.overdue} /> },
     { head: "Status", cell: (i) => <ItemStatus item={i} /> },
     { head: "Approver", cell: (i) => i.approver?.name ?? (i.approver_role_label ? `Unassigned (${i.approver_role_label})` : <span className="text-fg-subtle">None</span>) },
-    ...(editing ? [{ head: "Edit plan", cell: (i: PlanItemRow) => <span className="flex flex-wrap gap-1"><Button variant="ghost" size="sm" onClick={() => { setPicked(i); setDialog("item"); }}>Edit or re-date</Button>{i.status === "done" ? null : <Button variant="ghost" size="sm" onClick={() => { setPicked(i); setDialog("posted"); }}>Mark as posted</Button>}<HistoryButton recordId={i.id} label={i.title} /></span> }] : []),
+    ...(editing ? [{ head: "Change", cell: (i: PlanItemRow) => <span className="flex flex-wrap gap-1"><Button variant="ghost" size="sm" onClick={() => { setPicked(i); setDialog("item"); }}>Edit or re-date</Button>{i.status === "done" ? null : <Button variant="ghost" size="sm" onClick={() => { setPicked(i); setDialog("posted"); }}>Mark as posted</Button>}<HistoryButton recordId={i.id} label={i.title} /></span> }] : []),
   ];
   const channelActions = (r: PlanChannelRow) => (
     <span className="flex flex-wrap gap-1">
-      <Button variant="ghost" size="sm" onClick={() => { setPicked(r); setDialog("channel"); }}>Edit or reassign</Button>
+      <Button variant="ghost" size="sm" onClick={() => { setPicked(r); setDialog("channel"); }}>Edit channel</Button>
       <Button variant="ghost" size="sm" onClick={() => setStateOf(r)}>Park or restart</Button>
       <HistoryButton recordId={r.id} label={r.name} />
     </span>
@@ -113,7 +113,6 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
       <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-b border-line bg-surface/95 px-1 py-2 backdrop-blur" role="navigation" aria-label="Jump to a section">
         {SECTIONS.map((s) => <Button key={s.id} variant="ghost" size="sm" onClick={() => jump(s.id)}>{s.title}</Button>)}
         <span className="ml-auto flex flex-wrap gap-1.5">
-          <Button variant={editing ? "primary" : "ghost"} size="sm" onClick={() => setEditing(!editing)}>{editing ? "Done editing" : "Edit plan"}</Button>
           <Button variant="ghost" size="sm" onClick={() => all(false)}>Collapse all</Button>
           <Button variant="ghost" size="sm" onClick={() => all(true)}>Expand all</Button>
         </span>
@@ -126,7 +125,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
       <Section id="channels" title="2. The plan, every channel in this motion" count={`${page.channels.length} channels`} subtitle="One row per channel from the Marketing Engine plan, including the ones not started or parked." open={isOpen("channels")} onToggle={() => toggle("channels")}>
         <ChannelFilter rows={page.channels} value={group} onChange={setGroup} />
         {editing ? <Button size="sm" className="self-start" onClick={() => { setPicked(null); setDialog("channel"); }}>Add channel</Button> : null}
-        <ChannelsTable rows={page.channels} group={group} period={periodText} actions={editing ? channelActions : undefined} />
+        <ChannelsTable rows={page.channels} group={group} period={periodText} actions={channelActions} />
         <NoChannelNote count={page.tasks_no_channel} />
       </Section>
       <Section id="items" title="3. Execution, action items" count={`${page.items.length} items`} subtitle="Overdue items and anything needing approval will also appear in Raghav's My day." open={isOpen("items")} onToggle={() => toggle("items")}>
@@ -150,7 +149,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
         <ReportBody motionKey={motionKey} period={period} editing={editing} />
       </Section>
       {dialog === "motion" ? <MotionDialog header={page.header} onClose={close} /> : null}
-      {dialog === "channel" ? <ChannelDialog motionKey={motionKey} states={page.states ?? []} worksIn={page.works_in ?? []} channel={(picked as PlanChannelRow | null) ?? undefined} onClose={close} /> : null}
+      {dialog === "channel" ? <ChannelDialog motionKey={motionKey} states={page.states ?? []} worksIn={page.works_in ?? []} tools={page.tool_options ?? []} measured={page.measured_options ?? []} channel={(picked as PlanChannelRow | null) ?? undefined} onClose={close} /> : null}
       {dialog === "posted" ? <PostedDialog motionKey={motionKey} item={picked as PlanItemRow} onClose={close} /> : null}
       {dialog === "item" ? <ItemDialog motionKey={motionKey} channels={page.channels} item={(picked as PlanItemRow | null) ?? undefined} onClose={close} /> : null}
       {tilesOpen ? <TilesEditor motionKey={motionKey} onClose={() => setTilesOpen(false)} /> : null}

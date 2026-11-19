@@ -78,6 +78,24 @@ async def _with_findings(session: AsyncSession, rows: list[PlanChannelRow]) -> N
             r.open_findings, r.high_findings = got
 
 
+def tool_options(channels, tiles) -> list[PlanChoice]:
+    """The tools a channel can name: every tool the CRM can connect to (by its proper name), the CRM's own places, and whatever channels already use, so a stored value is always on the list."""
+    from gtm.modules.marketing_plan import gates
+
+    names = [*dict.fromkeys(gates.DISPLAY.values()), "CRM", "CRM Sequences", "CRM Events", "Email", "Sheet"]
+    names += [t for t in sorted({c.tool for c in channels if c.tool}) if t not in names]
+    return [PlanChoice(value=n, label=n) for n in names]
+
+
+def measured_options(channels, tiles) -> list[PlanChoice]:
+    """What a channel can be measured by: the motion's tile labels, the families of synced numbers, and whatever channels already say."""
+    from gtm.modules.marketing_plan import metric_map
+
+    names = [t.label for t in tiles] + list(dict.fromkeys(r.family for r in metric_map.RULES))
+    names += [c.measured_by for c in channels if c.measured_by]
+    return [PlanChoice(value=n, label=n) for n in dict.fromkeys(names)]
+
+
 def _no_channel(items: list[items_mod.Item], names: set[str]) -> int:
     """Open tasks whose channel is blank or is not one of these channel names (matched loosely): they belong to no channel row."""
     from gtm.modules.marketing_plan import program_match
@@ -187,4 +205,5 @@ async def motion_page(session: AsyncSession, key: str, period: str) -> PlanMotio
     owners = list({r.owner.id: r.owner for r in item_rows if r.owner}.values())
     return PlanMotionPage(header=_header(motion, people, my_tiles, _counts(mine, start, end)), period_label=period_mod.label(period, start, end), tiles=[_tile(t) for t in my_tiles],
                       channels=rows, items=item_rows, owners=owners, tasks_no_channel=_no_channel(mine, {c.name for c in channels if c.motion_id == motion.id}),
-                      states=[PlanChoice(value=k, label=STATE_LABELS[k]) for k in STATES], works_in=[PlanChoice(value=k, label=v) for k, v in WORKS_IN.items()])
+                      states=[PlanChoice(value=k, label=STATE_LABELS[k]) for k in STATES], works_in=[PlanChoice(value=k, label=v) for k, v in WORKS_IN.items()],
+                      tool_options=tool_options(channels, my_tiles), measured_options=measured_options(channels, my_tiles))

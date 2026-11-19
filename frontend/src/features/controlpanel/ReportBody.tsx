@@ -37,7 +37,7 @@ export function SummaryBody({ s, show }: { s: MotionSummary; show: string[] }) {
   );
 }
 
-/** Section 8 of a motion page: what its report holds, who it is for (nothing is sent), and the report as it reads now. Admins edit it under Edit plan. */
+/** Section 8 of a motion page: what its report holds, who it is for (nothing is sent), and the report as it reads now. Admins edit it here. */
 export function ReportBody({ motionKey, period, editing }: { motionKey: string; period: Period; editing: boolean }) {
   const config = useControlReportConfig(motionKey);
   const preview = useControlReportPreview(motionKey, { period });

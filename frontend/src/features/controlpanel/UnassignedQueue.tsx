@@ -8,7 +8,7 @@ import { chooseTitle } from "./chooseTitle";
 import { PersonChoice, problem, useRefreshPlan } from "./forms";
 import { Rows, type Col } from "./parts";
 
-/** Pick the person a role stands for. It goes through the same writes as Edit plan, so the trail and Review log record it. */
+/** Pick the person a role stands for. It goes through the same writes as Edit channel, so the trail and Review log record it. */
 function AssignDialog({ row, onClose }: { row: PlanUnassigned; onClose: () => void }) {
   const [person, setPerson] = useState("");
   const [error, setError] = useState<string | null>(null);
