@@ -210,6 +210,10 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         if (kept := checker.checked_brief(piece.check_raw)):
             payload["brief"] = kept  # the Checker's C6 only warns "cannot verify" without it
     if request.get("stage") == "package" and piece is not None:
+        from gtm.modules.content_sequences import package_page  # lazy: package_page reads the content package's publish settings
+
+        payload.update(await package_page.extras(session, piece))  # cta (the demo_request destination) and, when the Framer base and slug are known, expected_page_url
+    if request.get("stage") == "package" and piece is not None:
         who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
         payload["piece"] = {"title": plain_names.plain(piece.title), "body": piece.body, "kind": piece.kind, "channel": plain_names.plain(piece.channel)}
         payload["approver"] = {"id": str(piece.approved_by_id) if piece.approved_by_id else None, "name": who.name if who else None}
