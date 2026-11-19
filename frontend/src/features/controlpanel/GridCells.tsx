@@ -44,7 +44,7 @@ export function OwnerCell({ r }: { r: PlanChannelRow }) {
       <span>
         {live.name}
         {lv(r).owner_source ? <Muted>{lv(r).owner_source}</Muted> : null}
-        {lv(r).owner_plan?.name ? <Muted>Plan says: {lv(r).owner_plan?.name}</Muted> : null}
+        {lv(r).owner_records ? <Muted>Records: {lv(r).owner_records}</Muted> : null}
       </span>
     );
   }

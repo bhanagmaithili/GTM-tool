@@ -22,6 +22,9 @@ from gtm.modules.marketing_plan.vocabulary import STATE_LABELS, WORKS_IN_STATUS_
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
+DISPLAY = {"linkedin": "LinkedIn", "linkedin ads": "LinkedIn Ads", "youtube": "YouTube", "ga4": "GA4", "g2": "G2", "beacontrack": "BeaconTrack", "brevo": "Brevo", "framer": "Framer", "reddit": "Reddit", "reddit ads": "Reddit Ads",
+           "google ads": "Google Ads", "campaign manager": "Campaign Manager", "search console": "Search Console", "zoom": "Zoom"}
+ALIASES = {"campaign manager": "LinkedIn Ads"}  # a tool named by its product name that is served by a connection of another name: the connection is named, so 'switched off' is not read as a connection of its own name
 DECISIONS = frozenset({"parked", "blocked", "experiment", "built_off", "needs_build", "see_events"})  # a person's call: the facts never overwrite it
 RECENT_DAYS = 30
 PIECE_LOOKBACK_DAYS = 400  # a piece untouched for longer, and not open work, no longer says anything about a channel's state this period; the read stays bounded as pieces pile up
@@ -83,7 +86,9 @@ def _tool(r: PlanChannelRow, kinds: set[str], slot_on: bool, synced: dict) -> Pl
         if not found:
             parts.append(f"{r.tool}: no connection exists for it in the CRM, numbers come by hand or import")
         for needle, key in found:
-            name, sync = needle.title().replace("Ga4", "GA4").replace("G2", "G2"), synced.get(key)
+            name, sync = DISPLAY.get(needle, needle.title()), synced.get(key)
+            if needle in ALIASES:
+                name = f"{name} (the {ALIASES[needle]} connection)"
             if sync is None:
                 parts.append(f"{name}: no connection is set up yet")
             elif not sync[0]:
@@ -102,7 +107,7 @@ def _tool(r: PlanChannelRow, kinds: set[str], slot_on: bool, synced: dict) -> Pl
     return PlanLiveSource(missing="No tool is named, no connection matches it and no publish slot is on for this channel.")
 
 
-def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime, now: datetime, numbers_at: datetime | None = None, event_waits: str | None = None) -> tuple[str, str, int, str | None]:
+def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime, now: datetime, numbers_at: datetime | None = None, event_waits: str | None = None, blocked_by: str | None = None) -> tuple[str, str, int, str | None]:
     """(state, reason, output count, output words) from the records. numbers_at is the latest bound evidence that is not a piece or a task: a tool sync, an entered or imported number, Google per-page numbers.
 
     posted_at is not set by the tool path, so output counts a piece posted, approved or staged in the tool in the period."""
@@ -121,17 +126,19 @@ def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime
     if event_waits:  # approvals in the Events module wait on someone: that is Waiting approval whatever else is on record
         return "waiting_approval", event_waits, count, ", ".join(words) or None
     active = [p for p in pieces if (p.posted_at or p.approved_at or p.created_at or recent) >= recent] or [i for i in items if i.completed and i.done_at and i.done_at >= recent]
+    if waiting_pieces or waiting_tasks or any(s.status == "awaiting_approval" for s in seqs):
+        n = len(waiting_pieces) + len(waiting_tasks)
+        return "waiting_approval", f"{_n(n, 'piece or task') if n else 'A content sequence'} wait for an approver.", count, ", ".join(words) or None
+    if overdue:
+        return "at_risk", f"{_n(len(overdue), 'task')} overdue.", count, ", ".join(words) or None
+    if blocked_by and not pieces and not any(i.completed for i in items) and numbers_at is None:  # nothing made or done, and the tool it needs is not connected: computed, so it turns into a normal state once it is connected
+        return "blocked", f"{blocked_by} not connected, and nothing has been made or done yet.", 0, None
     if not seqs and not pieces and not items:
         if numbers_at is None:
             return "not_started", "No content sequence, piece, task, tool sync or number is on record for this channel.", 0, None
         if fresh_numbers:
             return "on_track", f"Numbers pulled in, last {numbers_at:%-d %b}.", 0, None
         return "stalled", f"No new numbers since {numbers_at:%-d %b}.", 0, None
-    if waiting_pieces or waiting_tasks or any(s.status == "awaiting_approval" for s in seqs):
-        n = len(waiting_pieces) + len(waiting_tasks)
-        return "waiting_approval", f"{_n(n, 'piece or task') if n else 'A content sequence'} wait for an approver.", count, ", ".join(words) or None
-    if overdue:
-        return "at_risk", f"{_n(len(overdue), 'task')} overdue.", count, ", ".join(words) or None
     if any(s.status == "approved" for s in seqs) and not count and not active and not fresh_numbers:
         return "stalled", f"An approved content sequence, but nothing made or done in {RECENT_DAYS} days.", 0, None
     if count or active or fresh_numbers:
@@ -169,7 +176,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
     item_b = _bucket([i for i in await shared.items(session) if i.channel], lambda x: x.channel, None)
     piece_rows = (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind, ContentPieceRecord.status, ContentPieceRecord.owner_id, ContentPieceRecord.author_id,
                                                 ContentPieceRecord.posted_at, ContentPieceRecord.approved_at, ContentPieceRecord.created_at, ContentPieceRecord.publish_state, ContentPieceRecord.publish_checked_at).where(
-        or_(ContentPieceRecord.status.in_(OPEN_PIECE_STATUSES), ContentPieceRecord.updated_at >= now - timedelta(days=PIECE_LOOKBACK_DAYS))))).all()
+        or_(ContentPieceRecord.status.in_(OPEN_PIECE_STATUSES), *(col >= now - timedelta(days=PIECE_LOOKBACK_DAYS) for col in (ContentPieceRecord.updated_at, ContentPieceRecord.created_at, ContentPieceRecord.approved_at, ContentPieceRecord.posted_at, ContentPieceRecord.publish_checked_at)))))).all()
     piece_b = _bucket(list(piece_rows), lambda x: x.channel, None)
     synced = await shared.memo(session, "syncs", gates.syncs)
     slot_on = (await evidence.pages(session, await shared.keyer(session))).slot_on
@@ -202,17 +209,24 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         s_, i_, p_ = (_mine(b, r, same_name, lambda x: x.program, canon, motion_program) for b in (seq_b, item_b, piece_b))
         syncs = [(needle, synced[key]) for needle, key in gates.tool_matches(r.tool) if key in synced and synced[key][0] and synced[key][1]]  # connected tools that have synced
         live = PlanLive()
-        live.owner, live.owner_source = _owner(s_, i_, p_, people)
-        if live.owner and r.owner and r.owner.id != live.owner.id:
-            live.owner_plan = r.owner
+        held, held_source = _owner(s_, i_, p_, people)
+        if r.owner:  # the plan's named owner wins: a sequence or task is often just created by whoever set it up (an admin), which says nothing about who owns the channel
+            live.owner, live.owner_source = r.owner, "the plan's owner"
+            if held and held.id != r.owner.id:
+                live.owner_records = f"{held.name} ({held_source})"
+        else:
+            live.owner, live.owner_source = held, held_source
         ev = sorted(evidence_of.get(r.id, []), key=lambda t: t[0].as_of, reverse=True)
         found = google.get(evidence.plain(r.name))
         own = [(m, rule) for m, rule in ev if rule is None]  # a site-level number mapped by rule is shown, but it is not this channel's own activity: it never makes the channel On track
         seen = [t for t in (own[0][0].as_of if own else None,
                             datetime(found[1].year, found[1].month, found[1].day) if found else None,
                             *(sy[1].replace(tzinfo=None) for _, sy in syncs)) if t]
+        connectable = gates.tool_matches(r.tool)
+        off = [DISPLAY.get(n, n.title()) for n, k in connectable if k not in synced or not synced[k][0]]
+        blocked_by = ", ".join(off) if connectable and len(off) == len(connectable) else None  # every tool it names that can connect is off or has no connection
         state, why, live.output_count, live.output_text = _facts(s_, i_, p_, start, end, now, max(seen) if seen else None,
-                                                                   ("Events module: " + ", ".join(waiting_events[r.id]) + " wait for an approver.") if r.id in waiting_events else None)
+                                                                   ("Events module: " + ", ".join(waiting_events[r.id]) + " wait for an approver.") if r.id in waiting_events else None, blocked_by)
         live.works_in_status, live.works_in_why = _works_in(r, s_, i_, p_, bool(syncs) or bool(found) or bool(ev))
         live.works_in_status_label = WORKS_IN_STATUS_LABELS.get(live.works_in_status or "")
         live.tool = _tool(r, {p.kind for p in p_} | {x.piece_kind for x in s_}, slot_on, synced)
@@ -228,14 +242,19 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         if found:
             sources.append(f"Google sync: per-page Search Console and GA4 numbers for {_n(found[0], 'page')}, latest week from {found[1]:%-d %b}")
         for needle, sy in syncs:
-            sources.append(f"{needle.title()} sync, last {sy[1]:%-d %b} ({sy[2] or 'no status'})")
+            sources.append(f"{DISPLAY.get(needle, needle.title())} sync, last {sy[1]:%-d %b} ({sy[2] or 'no status'})")
         latest_at = max([m.as_of for m, _ in ev] + seen) if (ev or seen) else None
         missing = "Nothing is bound: no number entered for this channel, no site-level number that a rule maps to it, no synced pages of it, and its tool has no sync here."
         live.measured_by = PlanLiveSource(text="; ".join(sources), source="live records", as_of=latest_at) if sources else PlanLiveSource(missing=missing)
         if ev:
-            shown = ev[:3]
+            lead = next((rule.lead for _, rule in ev if rule is not None and rule.lead), ())
+            shown = sorted(ev, key=lambda t: (lead.index(t[0].metric_key) if t[0].metric_key in lead else len(lead), -t[0].as_of.timestamp()))[:3]
             how = "entered against this channel" if shown[0][1] is None else f"{shown[0][1].family}, mapped by rule (site-level)"
-            live.result = PlanLiveSource(text="; ".join(f"{metric_map.label(m.metric_key)} {m.value.normalize():f}{(' ' + m.unit) if m.unit else ''}" for m, _ in shown), source=f"{how}, {shown[0][0].source}", as_of=shown[0][0].as_of)
+            text = "; ".join(f"{metric_map.label(m.metric_key)} {m.value.normalize():f}{(' ' + m.unit) if m.unit else ''}" for m, _ in shown)
+            sent = next((m.value for m, _ in ev if m.metric_key == "brevo_30d_sent"), None)
+            if sent is not None and sent == 0:  # a real zero, said as one: Brevo read fine but no campaign went out in the 30 days it reports on
+                text += " (Brevo reports no campaign sent in the last 30 days, so these zeros are real, not a mapping gap)"
+            live.result = PlanLiveSource(text=text, source=f"{how}, {shown[0][0].source}", as_of=shown[0][0].as_of)
         elif found:
             numbers = page_totals[r.name]
             if numbers.pages and numbers.week_start:

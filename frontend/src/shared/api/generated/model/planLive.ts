@@ -8,7 +8,7 @@ import type { PlanLiveFactsStateLabel } from './planLiveFactsStateLabel';
 import type { PlanLiveSource } from './planLiveSource';
 import type { PlanLiveOutputText } from './planLiveOutputText';
 import type { PlanLiveOwner } from './planLiveOwner';
-import type { PlanLiveOwnerPlan } from './planLiveOwnerPlan';
+import type { PlanLiveOwnerRecords } from './planLiveOwnerRecords';
 import type { PlanLiveOwnerSource } from './planLiveOwnerSource';
 import type { PlanLiveState } from './planLiveState';
 import type { PlanLiveStateLabel } from './planLiveStateLabel';
@@ -30,8 +30,8 @@ export interface PlanLive {
   output_text?: PlanLiveOutputText;
   /** Who the records say owns it: its approved content sequence, else who holds its open tasks or pieces. */
   owner?: PlanLiveOwner;
-  /** The stored owner, only when it differs from the live one. */
-  owner_plan?: PlanLiveOwnerPlan;
+  /** Who the records point to (a content sequence or open tasks), as words, only when that differs from the plan's owner: a record is often just created by an admin. */
+  owner_records?: PlanLiveOwnerRecords;
   owner_source?: PlanLiveOwnerSource;
   result?: PlanLiveSource;
   /** The state the facts give; a person's decision states (parked, blocked, experiment, built but off, see Events, needs build) stay as recorded. */

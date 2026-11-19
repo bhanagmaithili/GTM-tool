@@ -122,7 +122,7 @@ class PlanLive(BaseModel):
     """The grid's columns read from the records themselves. The stored plan values stay on the row as the fallback; nothing stored is changed."""
     owner: PersonRef | None = Field(None, description="Who the records say owns it: its approved content sequence, else who holds its open tasks or pieces.")
     owner_source: str | None = None
-    owner_plan: PersonRef | None = Field(None, description="The stored owner, only when it differs from the live one.")
+    owner_records: str | None = Field(None, description="Who the records point to (a content sequence or open tasks), as words, only when that differs from the plan's owner: a record is often just created by an admin.")
     output_text: str | None = Field(None, description="Actual output this period, counted from pieces and tasks: '2 posted, 1 approved'.")
     output_count: int = 0
     works_in_status: str | None = Field(None, description="exists = the place is built and holds rows for this channel; partly = built, no rows for this channel yet; needs_build = not built.")

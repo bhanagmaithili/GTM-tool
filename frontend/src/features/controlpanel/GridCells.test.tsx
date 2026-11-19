@@ -12,7 +12,7 @@ const show = (live: Record<string, unknown> | undefined) => render(<MemoryRouter
 describe("the grid reads from the live records", () => {
   it("shows the live owner, output, works-in rows, tool, measured by, result and state, with the plan's words beside them when they differ", () => {
     show({
-      owner: { id: "u2", name: "Vinay" }, owner_source: "owner of the content sequence 'Blog run'", owner_plan: { id: "u1", name: "Harika" }, output_text: "1 piece posted",
+      owner: { id: "u2", name: "Vinay" }, owner_source: "owner of the content sequence 'Blog run'", owner_records: "Harika (owner of the content sequence 'Blog run')", output_text: "1 piece posted",
       works_in_status: "partly", works_in_status_label: "Partly built", works_in_why: "Built, but nothing of this channel is in it yet.",
       tool: { text: "Framer: no connection in the CRM, numbers come by hand or import" }, measured_by: { text: "Google sync: per-page numbers for 3 pages", as_of: "2026-11-15T00:00:00Z" },
       result: { text: "420 non-brand clicks across 3 pages", source: "Search Console via the Google sync", as_of: "2026-11-15T00:00:00Z" },
@@ -20,7 +20,7 @@ describe("the grid reads from the live records", () => {
     });
     const text = document.body.textContent ?? "";
     expect(text).toContain("Vinay");
-    expect(text).toContain("Plan says: Harika");
+    expect(text).toContain("Records: Harika");
     expect(text).toContain("Made: 1 piece posted");
     expect(text).toContain("Partly built");
     expect(text).toContain("nothing of this channel is in it yet");

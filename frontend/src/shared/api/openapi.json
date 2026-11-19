@@ -75224,16 +75224,17 @@
             ],
             "description": "Who the records say owns it: its approved content sequence, else who holds its open tasks or pieces."
           },
-          "owner_plan": {
+          "owner_records": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PersonRef"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The stored owner, only when it differs from the live one."
+            "description": "Who the records point to (a content sequence or open tasks), as words, only when that differs from the plan's owner: a record is often just created by an admin.",
+            "title": "Owner Records"
           },
           "owner_source": {
             "anyOf": [

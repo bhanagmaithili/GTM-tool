@@ -4906,7 +4906,7 @@ export * from './planLive';
 export * from './planLiveFactsStateLabel';
 export * from './planLiveOutputText';
 export * from './planLiveOwner';
-export * from './planLiveOwnerPlan';
+export * from './planLiveOwnerRecords';
 export * from './planLiveOwnerSource';
 export * from './planLiveSource';
 export * from './planLiveSourceAsOf';
