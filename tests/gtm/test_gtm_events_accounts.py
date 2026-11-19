@@ -177,7 +177,7 @@ async def test_the_unowned_alert_fires_within_the_weeks_setting_and_stops_when_o
     # Four weeks is the default, set in event settings: 20 days is inside, 60 is not.
     first = mine(await due_alerts(db_session, now=NOW))
     assert {a.user_id for a in first} == {going} and len(first) == 1 and first[0].title.startswith("Soon") and "Later" not in first[0].title
-    assert first[0].payload["url"] == f"/events/{soon}"  # the real event page route (App.tsx: events/:id)
+    assert first[0].payload["url"] == f"/events/{soon}?tab=accounts"  # the real event page route (App.tsx: events/:id), on its Accounts tab
     assert (await api.put("/api/v2/events/settings/accounts", json={"unowned_alert_weeks": 12, "unconfirmed_meetings_days": 2}, headers=token)).status_code == 200
     assert len(mine(await due_alerts(db_session, now=NOW))) == 2
     # Give the company an owner: nothing left to say.

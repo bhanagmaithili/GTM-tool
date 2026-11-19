@@ -37,5 +37,5 @@ async def goodies_shortfall(run: Any, settings: dict[str, Any]) -> list[Alert]:
         who = _to(run, [*_ids(settings["notify"]), event.created_by_id, *(event.beacon_people or [])])
         title = f"Short of {item.item} for {event.name}"
         body = f"The events that haven't happened yet take {needed} of {item.item}, and the {item.location.replace('_', ' ')} stock holds {on_hand}. Top up the inventory or lower an allocation on the event's page."
-        out += [Alert(user, "goodies_shortfall", title, body, f"alert:goodies_shortfall:{event.id}:{item.id}", {"url": f"/events/{event.id}"}) for user in who]
+        out += [Alert(user, "goodies_shortfall", title, body, f"alert:goodies_shortfall:{event.id}:{item.id}", {"url": f"/events/{event.id}?tab=logistics"}) for user in who]
     return out

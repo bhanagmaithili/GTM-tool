@@ -194,7 +194,7 @@ async def test_approvers_hear_once_about_each_lead_nobody_has_decided(api, db_se
     assert {a.user_id for a in alerts} == {annie, raghav}  # the named approver and who's also told; John only approves
     assert {a.dedup_key for a in alerts} == {f"alert:lead_waiting:{waiting}"}  # each lead is told once
     assert alerts[0].title == "Lead waiting: Ada Lovelace (Analytical)" and "3 hours ago from Demo request" in alerts[0].body
-    assert alerts[0].payload == {"url": "/marketing-inbound/inbox"}
+    assert alerts[0].payload == {"url": "/marketing-inbound"}
 
     routing["approver_ids"] = []
     assert (await api.put("/api/v2/intake/routing", json=routing, headers=bearer(admin))).status_code == 200
@@ -202,7 +202,7 @@ async def test_approvers_hear_once_about_each_lead_nobody_has_decided(api, db_se
 
     note = await _note(db_session, annie, "lead_waiting", alerts[0].title, alerts[0].payload)
     item = next(i for i in (await api.get("/api/v2/inbox?box=action", headers=bearer(token_for(annie, "marketing")))).json()["items"] if i["id"] == note)
-    assert (item["kind_label"], item["priority"], item["link"]) == ("Lead waiting", "urgent", "/marketing-inbound/inbox")
+    assert (item["kind_label"], item["priority"], item["link"]) == ("Lead waiting", "urgent", "/marketing-inbound")
 
 
 async def test_the_deal_review_waits_as_long_as_the_sales_plan_says(api, db_session):

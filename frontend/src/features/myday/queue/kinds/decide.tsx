@@ -95,6 +95,7 @@ function suggestionParts(item: ItemOf<"suggestion">, ctx: RowContext): RowParts 
     kind: "suggestion",
     mark: <BriefcaseBusiness />,
     title: s.title,
+    href: s.prospect_id ? `/prospects/${s.prospect_id}` : undefined,
     subtitle: s.body ?? undefined,
     due: { label: formatRelative(s.at, ctx.now) },
     primary: (ink) => (

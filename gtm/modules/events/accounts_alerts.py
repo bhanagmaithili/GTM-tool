@@ -61,5 +61,5 @@ async def event_accounts_unowned(run: Any, s: dict[str, Any]) -> list[Alert]:
             continue
         who = [u for u in dict.fromkeys([*(event.beacon_people or []), *_ids(s.get("notify"))]) if u in run.active]
         body = f"{n} compan{'y' if n == 1 else 'ies'} on its account list ha{'s' if n == 1 else 've'} no AE or SDR. {event.name} starts {event.date_start:%d %b}; give each an owner so no account goes uncovered."
-        out += [Alert(user, KIND, f"{event.name}: {n} unowned account{'' if n == 1 else 's'}", body, f"alert:event_unowned:{event.id}:{_week(today)}", {"url": f"/events/{event.id}"}) for user in who]
+        out += [Alert(user, KIND, f"{event.name}: {n} unowned account{'' if n == 1 else 's'}", body, f"alert:event_unowned:{event.id}:{_week(today)}", {"url": f"/events/{event.id}?tab=accounts"}) for user in who]
     return out

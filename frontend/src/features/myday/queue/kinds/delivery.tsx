@@ -4,6 +4,7 @@ import { fitAccountWords, PauseAccountButton } from "@/features/outreach/FitAcco
 import { Button } from "@/shared/ui";
 import type { RowParts } from "./shared";
 import type { ItemOf } from "../types";
+import { accountHref } from "./targets";
 
 /** A send that can't go without them. "Sort it out" goes to that item's own row on the card, where its buttons are. */
 export function deliveryParts(item: ItemOf<"needs_you">): RowParts {
@@ -32,7 +33,7 @@ export function fitAccountParts(item: ItemOf<"fit_account">): RowParts {
     kind: item.kind,
     mark: <AlertTriangle />,
     title: words.title,
-    href: `/accounts/${source.company_id}`,
+    href: accountHref(source.company_id),
     subtitle: words.subtitle,
     tag: { label: "Needs you", color: "red" },
     primary: (ink) => <PauseAccountButton view={source} ink={ink} />,

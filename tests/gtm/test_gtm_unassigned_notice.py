@@ -43,7 +43,8 @@ def test_the_title_counts_in_plain_words():
 def test_the_body_names_the_leads_and_caps_the_list():
     n = notice.build([f"Lead {i:02d}" for i in range(12)], "2026-11-16", (), "https://crm.example/")
     assert n.count == 12 and "Lead 00" in n.body and "Lead 09" in n.body and "Lead 10" not in n.body and "and 2 more" in n.body
-    assert n.url == "https://crm.example/marketing-dashboard?view=unassigned"  # opens the Hand-off list on the leads with no SDR
+    # Opens the marketing leads list (Accounts, Marketing source) on the leads with no AE and no SDR, not the analytics dashboard.
+    assert n.url == "https://crm.example/accounts?origin=marketing&mine=0&ae=__unassigned__&sdr=__unassigned__"
 
 
 async def test_it_does_nothing_while_the_switch_is_off(db_session):
@@ -84,7 +85,7 @@ async def test_the_notice_says_how_many_have_no_sdr_in_all_so_it_matches_the_lis
     notice_ = (await notice.plan(db_session, now, ON)).notice
 
     assert notice_ is not None and notice_.count == 1 and notice_.total == 2
-    assert "2 marketing leads have no SDR in all" in notice_.body and "Hand-off list" in notice_.body
+    assert "2 marketing leads have no SDR in all" in notice_.body and "marketing leads list" in notice_.body
 
 
 async def test_the_window_runs_on_working_hours_only(db_session):
