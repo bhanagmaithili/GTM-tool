@@ -92,8 +92,8 @@ _READERS = {"metric": _metric, "asset_metric": _asset_metric, "ads_spend": _ads_
 
 
 _WHY_PREFIX = (
-    ("search_console_", "the Google sync has not written it yet (it needs the Google switch on, then the Sunday sync)"),
-    ("ga4_", "the Google sync has not written it yet (it needs the Google switch on, then the Sunday sync)"),
+    ("search_console_", "the Google sync has not written it yet (it needs the Google switch on, then the Tuesday sync, which reads the last finished week)"),
+    ("ga4_", "the Google sync has not written it yet (it needs the Google switch on, then the Tuesday sync, which reads the last finished week)"),
     ("beacontrack_", "BeaconTrack has no feed here yet; the number comes in by CSV import on the Control panel, so none has been imported"),
     ("linkedin_", "the LinkedIn numbers have not been imported yet (CSV import) and no feed is connected"),
     ("review_", "nobody has typed it on the review-site numbers page yet"),
