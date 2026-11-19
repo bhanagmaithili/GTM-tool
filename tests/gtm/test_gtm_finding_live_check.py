@@ -44,12 +44,14 @@ def test_quotes_come_from_the_excerpt_else_the_quoted_words_and_an_ellipsis_spli
 async def test_seen_visible_in_source_only_not_found_and_not_checked(monkeypatch):
     seen = _fake(monkeypatch)
     rows = [_row(excerpt="Customers report 60% faster go-lives"), _row("hidden", excerpt="Publishing preview placeholder block"), _row("styled", excerpt="Hidden by style: secret offer text"), _row("script", excerpt="Preview placeholder text here"),
-            _row("misquote", excerpt="Customers report 80% faster go-lives"), _row("nothing quoted"), _row("elsewhere", excerpt="a long quote on another page", ref="beacon.li/other"), _row("not a page", excerpt="a long quote here", ref="some asset id")]
+            _row("misquote", excerpt="Customers report 80% faster go-lives"), _row("nothing quoted"), _row("elsewhere", excerpt="a long quote on another page", ref="beacon.li/other"), _row("not a page", excerpt="a long quote here", ref="some asset id"),
+            _row("sub", excerpt="Customers report 60% faster go-lives", ref="docs.beacon.li/x"), _row("foreign", excerpt="Customers report 60% faster go-lives", ref="evil.example.com/x"), _row("lookalike", excerpt="Customers report 60% faster go-lives", ref="notbeacon.li/x"), _row("internal", excerpt="Customers report 60% faster go-lives", ref="beacon.li.evil.io/x")]
     await live.check("website_sanity", rows)
     got = [(r["title"], (r["meta"] or {}).get("seen")) for r in rows]
-    assert got == [("Unsupported figure", "verified_visible"), ("hidden", "in_html_only"), ("styled", "in_html_only"), ("script", "in_html_only"), ("misquote", "not_found"), ("nothing quoted", None), ("elsewhere", "not_found"), ("not a page", None)]
+    assert got == [("Unsupported figure", "verified_visible"), ("hidden", "in_html_only"), ("styled", "in_html_only"), ("script", "in_html_only"), ("misquote", "not_found"), ("nothing quoted", None), ("elsewhere", "not_found"), ("not a page", None), ("sub", "verified_visible"), ("foreign", "not_checked"), ("lookalike", "not_checked"), ("internal", "not_checked")]
     assert "80%" in rows[4]["meta"]["seen_note"] and "not found on it: 80%" in rows[4]["meta"]["seen_note"]
-    assert sorted({u for u, _, _ in seen}) == ["https://beacon.li/other", "https://beacon.li/pillar/erp"] and all(p and r for _, p, r in seen)  # one read per page, public mode, raw html
+    assert [r["meta"]["seen_note"] for r in rows[9:]] == ["not our own site"] * 3 and live.label(rows[9]["meta"]) == "Not checked (not our own site)"
+    assert sorted({u for u, _, _ in seen}) == ["https://beacon.li/other", "https://beacon.li/pillar/erp", "https://docs.beacon.li/x"]  # no other host is ever fetched and all(p and r for _, p, r in seen)  # one read per page, public mode, raw html
     assert live.label(rows[0]["meta"]) == "Seen on the page" and live.label(rows[1]["meta"]) == "In the page source only, not visible" and live.label(rows[4]["meta"]).startswith("Quoted text not found")
     _fake(monkeypatch, error="page answered 403")
     unread = [_row(excerpt="Customers report 60% faster go-lives")]
