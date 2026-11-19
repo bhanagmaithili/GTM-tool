@@ -36,13 +36,13 @@ describe("LinkedIn address on a card", () => {
     expect(searchLine({ ...card({ title: null }), account: null } as unknown as DraftCard)).toBe("Dana Smith");
   });
 
-  it("copies who to look for and opens Google, and Open link waits", () => {
+  it("opens the Google results for who to look for and copies the same line, and Open link waits", () => {
     const opener = vi.spyOn(window, "open").mockReturnValue(null);
     show(card());
 
     fireEvent.click(screen.getByRole("button", { name: /Search web/ }));
 
-    expect(opener).toHaveBeenCalledWith("https://www.google.com/", "_blank", "noopener,noreferrer");
+    expect(opener).toHaveBeenCalledWith("https://www.google.com/search?q=Dana%20Smith%20Acme%20Corp%20VP%20Operations", "_blank", "noopener,noreferrer");
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Dana Smith Acme Corp VP Operations");
     expect(screen.getByRole("button", { name: /Open link/ })).toBeDisabled();
   });

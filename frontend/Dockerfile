@@ -14,6 +14,9 @@ COPY . .
 ARG VITE_API_URL=""
 ENV VITE_API_URL=$VITE_API_URL
 
+# The build outgrew Node's default heap (exit 134, "JavaScript heap out of memory").
+ENV NODE_OPTIONS=--max-old-space-size=6144
+
 RUN npm run build
 
 # Unprivileged nginx variant: runs as non-root uid 101 and ships a main

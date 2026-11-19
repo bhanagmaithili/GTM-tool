@@ -12,7 +12,7 @@ import { keptFinding } from "./cardFacts";
 export const searchLine = (card: DraftCard): string => [card.contact.name, card.account?.name, card.contact.title].filter(Boolean).join(" ");
 
 /**
- * A LinkedIn step whose prospect has no LinkedIn address (Rakesh, 6 Nov 2026): Open link waits, Search web copies who to look for and opens Google, and the rep
+ * A LinkedIn step whose prospect has no LinkedIn address (Rakesh, 6 Nov 2026): Open link waits, Search web opens the Google results for who to look for (and copies the same line), and the rep
  * pastes the profile address they find here. Find their LinkedIn (14 Nov 2026) searches for it when pressed, and the rep says Yes or No to the page it finds. It's saved on the prospect, so Open link works from then on, here and in Watchtower.
  */
 export function LinkedInAddress({ card, onSaved }: { card: DraftCard; onSaved?: () => void }) {
@@ -49,11 +49,11 @@ export function LinkedInAddress({ card, onSaved }: { card: DraftCard; onSaved?: 
   };
   const search = () => {
     // Both in the click itself, or the browser blocks the tab and the clipboard.
-    window.open("https://www.google.com/", "_blank", "noopener,noreferrer");
     const line = searchLine(card);
+    window.open(`https://www.google.com/search?q=${encodeURIComponent(line)}`, "_blank", "noopener,noreferrer");
     if (navigator.clipboard) {
       void navigator.clipboard.writeText(line).then(
-        () => toast.success("Copied. Paste it into Google", { description: line }),
+        () => toast.success("Searching Google. Also copied", { description: line }),
         () => toast.error("Couldn't copy. Search for them by hand", { description: line }),
       );
     }

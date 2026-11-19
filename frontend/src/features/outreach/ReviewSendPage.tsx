@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { LeadNudges } from "./LeadNudges";
 import { DealCycleTab } from "@/features/dealcycle/DealCycleTab";
@@ -15,9 +15,11 @@ import { bulkApproveOutreachDrafts, getGetReviewCountQueryKey, getGetReviewPageQ
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber } from "@/shared/lib/format";
-import { Button, EmptyState, ErrorState, IconMark, NAV_TARGET, Page, PageHeader, SectionNav, Segmented, Select, Skeleton, Tag, toast } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, SectionNav, Segmented, Select, Skeleton, toast } from "@/shared/ui";
 import { CampaignStarts, FinishedCampaigns } from "./CampaignStarts";
 import { DraftRow } from "./DraftRow";
+import { Section } from "./ReviewSection";
+import { useDueFilters } from "./useDueFilters";
 import { FitAccounts } from "./FitAccounts";
 import { PausedCampaigns } from "./PausedCampaigns";
 import { FitmentReview, personalPauses, waitingForReview } from "./FitmentReview";
@@ -35,19 +37,6 @@ import { WaitingHeldList, WaitingSummaryLine, WaitingUpcoming } from "./WaitingH
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-function Section({ id, title, count, hint, tour, action, children }: { id: string; title: string; count: number; hint?: string; tour?: string; action?: ReactNode; children: ReactNode }) {
-  if (!count) return null;
-  return (
-    <section id={id} aria-label={title} className={`flex flex-col gap-2 ${NAV_TARGET}`} data-tour={tour}>
-      <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
-        {title} <Tag className="tabular-nums">{formatNumber(count)}</Tag>
-        {hint ? <span className="text-xs font-normal text-fg-muted">{hint}</span> : null}
-        {action}
-      </h2>
-      <ul className="divide-y divide-line-subtle rounded-lg border border-line">{children}</ul>
-    </section>
-  );
-}
 /** Every step of a rep's campaigns that needs them: read it, change it, approve it. Nothing goes without this. */
 // What you can act on, and apart from it your SDR's drafts you're copied on (spec 52).
 const cycleLabel = (count: number, toAcknowledge: number) => {
@@ -84,7 +73,8 @@ export default function ReviewSendPage() {
   }, [queryClient, repId]);
 
   const justConfirmed = useJustConfirmed(useMemo(() => onLinkedIn(data), [data]));
-  const workable = useMemo(() => workOrder(data), [data]);
+  const due = useDueFilters(data?.due_today); // narrows Due today; Start calling and Save & next follow what's showing
+  const workable = useMemo(() => workOrder(data ? { needs_you: data.needs_you, replies: data.replies, due_today: due.shown, overdue: data.overdue } : undefined), [data, due.shown]);
   const cards = useMemo(() => new Map(workable.map((card) => [card.id, card])), [workable]);
   // A card that's been dealt with leaves the page, and its tick goes with it.
   useEffect(() => {
@@ -257,8 +247,8 @@ export default function ReviewSendPage() {
             <Section id="review-replies-section" title="Replies to answer" count={data.replies.length} tour="review-replies">
               {data.replies.map((card, index) => row(card, false, `reply-row-${index}`))}
             </Section>
-            <Section id="review-due-today-section" title="Due today" count={data.due_today.length} tour="review-due-today">
-              {data.due_today.map((card, index) => row(card, false, `draft-row-${index}`))}
+            <Section id="review-due-today-section" title="Due today" count={data.due_today.length} shown={due.shown.length} tour="review-due-today" controls={due.controls} end={due.calls.length ? <Button size="sm" variant="primary" onClick={() => call(due.calls[0], true)}>{`Start calling (${due.calls.length})`}</Button> : null}>
+              {due.shown.length ? due.shown.map((card, index) => row(card, false, `draft-row-${index}`)) : <li className="px-4 py-3 text-sm text-fg-muted">Nothing due today matches these filters.</li>}
             </Section>
             <Section id="review-overdue-section" title="Overdue" count={data.overdue.length}>
               {data.overdue.map((card) => row(card))}
