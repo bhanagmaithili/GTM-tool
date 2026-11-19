@@ -20,9 +20,21 @@ _TIMEOUT = 20
 SUB = re.compile(r"^[A-Za-z0-9_]{2,21}$")
 
 
+def _said(response: httpx.Response) -> str:
+    """Reddit's own error word from an answer (e.g. invalid_client, Unauthorized), cut to plain characters and 60 long; never anything else from the answer."""
+    try:
+        body = response.json()
+    except ValueError:
+        return ""
+    if not isinstance(body, dict):
+        return ""
+    word = body["error"] if isinstance(body.get("error"), str) and body["error"] else body.get("message") or ""  # Reddit sometimes sends the number as "error" and the word as "message"
+    return re.sub(r"[^A-Za-z0-9_ .:-]", "", str(word))[:60].strip()
+
+
 class RedditApi:
     def __init__(self, client_id: str, client_secret: str, http: httpx.AsyncClient | None = None, user_agent: str | None = None, test_sub: str | None = None) -> None:
-        self._id, self._secret, self._http = client_id, client_secret, http
+        self._id, self._secret, self._http = (client_id or "").strip(), (client_secret or "").strip(), http
         self._agent = (user_agent or "").strip()[:200] or USER_AGENT
         self._test_sub = test_sub if test_sub and SUB.match(test_sub.strip()) else None
         self._token: str | None = None
@@ -40,11 +52,14 @@ class RedditApi:
     async def _bearer(self) -> str:
         if self._token is None:
             response = await self._call("POST", TOKEN_URL, data={"grant_type": "client_credentials"}, auth=(self._id, self._secret), headers={"Accept": "application/json"})
-            if response.status_code in (400, 401, 403):
-                raise ToolError("Reddit did not accept the saved client id and secret. Check them in the Reddit app page and save them again.", access=True)
             if response.status_code != 200:
-                raise ToolError(f"Reddit answered {response.status_code} when signing in.")
-            token = (response.json() or {}).get("access_token")
+                said = _said(response)
+                hint = {400: " Check the app type (script or web) and that both values are pasted whole.", 401: " The client id is the short text under the app name, the secret is the 'secret' line.", 403: " (Reddit blocked app-only access from this address or app)."}.get(response.status_code, "")
+                raise ToolError(f"Reddit answered {response.status_code}{' ' + said if said else ''} when signing in.{hint}", access=response.status_code in (400, 401, 403))
+            try:
+                token = (response.json() or {}).get("access_token")
+            except ValueError:
+                token = None
             if not token:
                 raise ToolError("Reddit sent no access token when signing in.")
             self._token = str(token)
@@ -53,7 +68,8 @@ class RedditApi:
     async def _get(self, path: str, params: dict[str, str]) -> dict[str, Any]:
         response = await self._call("GET", BASE + path, params={**params, "raw_json": "1"}, headers={"Authorization": f"Bearer {await self._bearer()}", "Accept": "application/json"})
         if response.status_code in (401, 403):
-            raise ToolError("Reddit refused the read (the community may be private or banned, or the app has no read access).", access=True)
+            said = _said(response)
+            raise ToolError(f"Reddit answered {response.status_code}{' ' + said if said else ''} on the read (the community may be private or banned, or the app has no read access).", access=True)
         if response.status_code == 404:
             raise ToolError("Reddit has no community with that name.")
         if response.status_code == 429:

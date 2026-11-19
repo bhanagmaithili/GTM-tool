@@ -23,7 +23,7 @@ def _http(seen, *, token=200, listing=200):
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append((request.method, str(request.url), request.headers.get("authorization", "")[:6]))
         if request.url.host == "www.reddit.com":
-            return httpx.Response(token, json={"access_token": "tok", "token_type": "bearer"})
+            return httpx.Response(token, json={"access_token": "tok", "token_type": "bearer"} if token == 200 else {"error": "invalid_client", "message": "Unauthorized"} if token == 401 else {"error": 403, "message": "Blocked <script>"})
         return httpx.Response(listing, json=POSTS)
 
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
@@ -38,7 +38,7 @@ async def test_the_reader_signs_in_as_the_app_and_only_reads_posts():
         await RedditApi("id", "secret", http=_http([])).new_posts("../etc")
 
 
-@pytest.mark.parametrize(("token", "listing", "words"), [(401, 200, "did not accept the saved client id"), (200, 403, "refused the read"), (200, 429, "rate limiting"), (200, 404, "no community"), (200, 500, "answered 500")])
+@pytest.mark.parametrize(("token", "listing", "words"), [(401, 200, "Reddit answered 401 invalid_client when signing in"), (403, 200, r"Reddit answered 403 Blocked script when signing in.*blocked app-only access"), (200, 403, "Reddit answered 403 on the read"), (200, 429, "rate limiting"), (200, 404, "no community"), (200, 500, "answered 500")])
 async def test_the_reader_says_plainly_why_it_could_not_read(token, listing, words):
     with pytest.raises(ToolError, match=words):
         await RedditApi("id", "secret", http=_http([], token=token, listing=listing)).new_posts("ERP")
@@ -181,3 +181,15 @@ async def test_mark_answered_on_a_reddit_card_is_checked_at_once_through_the_red
     assert run["status"] == "succeeded" and run["summary"] == "Reddit answers: 1 verified, 0 not verified, 0 not checked."
     again = [c for c in (await api.get(CARDS, headers=mine)).json() if c["id"] == card["id"]][0]
     assert again["check_status"] == "verified"
+
+
+async def test_the_client_id_and_secret_are_trimmed_and_never_in_an_error():
+    seen: list = []
+    client = RedditApi("  id123 \n", "\tsecret456  ", http=_http(seen, token=401))
+    with pytest.raises(ToolError) as problem:
+        await client.new_posts("ERP")
+    assert "secret456" not in str(problem.value) and "id123" not in str(problem.value) and "Blocked" not in str(problem.value)
+    ok: list = []
+    ok_client = RedditApi("  id123 \n", "\tsecret456  ", http=_http(ok))
+    await ok_client.new_posts("ERP")
+    assert ok_client._id == "id123" and ok_client._secret == "secret456"
