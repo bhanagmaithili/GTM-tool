@@ -28,7 +28,7 @@ async def test_a_bare_channel_meets_none_and_publish_and_status_say_not_built(ap
     standard = _channel((await api.get(f"{BASE}/motions/be-found", headers=ceo)).json())["standard"]
     assert [p["key"] for p in standard["points"]] == ["start", "inputs", "draft", "chain", "publish", "status", "measure"] and standard["ticks"] == 0
     states = {p["key"]: p["state"] for p in standard["points"]}
-    assert states == {"start": "no", "inputs": "no", "draft": "no", "chain": "no", "publish": "not_built", "status": "not_built", "measure": "no"}
+    assert states == {"start": "no", "inputs": "no", "draft": "no", "chain": "no", "publish": "no", "status": "no", "measure": "no"}  # Blog articles has a Framer slot (built, off): not yet, not unbuilt
     assert all(p["why"] for p in standard["points"])
     assert (await api.get(f"{BASE}/motions/be-found", headers=plain)).status_code == 403
 
@@ -53,7 +53,7 @@ async def test_a_set_up_channel_shows_what_the_crm_can_prove(api, db_session):
         await db_session.commit()
     standard = _channel((await api.get(f"{BASE}/motions/be-found", headers=ceo)).json())["standard"]
     states = {p["key"]: p["state"] for p in standard["points"]}
-    assert states == {"start": "yes", "inputs": "yes", "draft": "yes", "chain": "yes", "publish": "not_built", "status": "not_built", "measure": "yes"} and standard["ticks"] == 5
+    assert states == {"start": "yes", "inputs": "yes", "draft": "yes", "chain": "yes", "publish": "no", "status": "no", "measure": "yes"} and standard["ticks"] == 5
     # The Overview carries the same strip on every channel.
     overview = (await api.get(f"{BASE}/overview", headers=ceo)).json()
     assert next(c for c in overview["channels"] if c["name"] == "Blog articles")["standard"]["ticks"] == 5
@@ -84,7 +84,7 @@ async def test_the_build_gates_g0_to_g10_are_read_per_channel_and_unbuilt_ones_s
     states = {g["key"]: g["state"] for g in gates["gates"]}
     assert states["G0"] == "no"  # the test channel has an owner but no approver and no rhythm: the reason names what is missing
     assert "an approver" in next(g for g in gates["gates"] if g["key"] == "G0")["why"]
-    assert {states[k] for k in ("G2", "G3", "G6", "G7", "G9")} == {"not_built"} and states["G8"] == "no"  # no bound tile with a target on the motion
+    assert {states[k] for k in ("G2", "G3", "G9")} == {"not_built"} and {states[k] for k in ("G6", "G7")} == {"no"} and states["G8"] == "no"  # no bound tile with a target on the motion
     assert gates["met"] == sum(1 for s in states.values() if s == "yes") and all(g["why"] for g in gates["gates"])
     overview = (await api.get(f"{BASE}/overview", headers=ceo)).json()
     assert all(c["gates"] and len(c["gates"]["gates"]) == 11 for c in overview["channels"])

@@ -506,3 +506,25 @@ async def test_a_channel_only_a_person_can_measure_says_no_number_exists_in_the_
     await _channel_named(db_session, "Creators")
     live = (await _live(api, ceo, "Creators"))["live"]
     assert "No number exists in the CRM for this" in live["result"]["missing"] and "Only a person can measure it" in live["result"]["missing"]
+
+
+async def test_a_failing_own_records_count_leaves_the_others_and_the_rest_of_the_page_intact(api, db_session, monkeypatch):
+    from gtm.modules.events.models import EventRecord
+    from gtm.modules.marketing_plan import own_records
+
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _channel_named(db_session, "Tradeshows: London CCO and CS Summits")
+    db_session.add(EventRecord(name="Show", workspace="marketing", type="tradeshow"))
+    await db_session.commit()
+
+    async def broken(session, types):
+        await session.execute(text("SELECT * FROM a_table_that_does_not_exist"))  # a database error: it aborts the transaction unless a savepoint holds it
+
+    monkeypatch.setitem(own_records._EVENT_COUNTS, "events", broken)  # noqa: SLF001
+    page = (await api.get(f"{BASE}/motions/be-found?period=month", headers=ceo)).json()
+    live = next(c for c in page["channels"] if c["name"].startswith("Tradeshows"))["live"]
+    assert live["result"]["text"].startswith("accounts on event lists")  # the failing count is left out, never a zero; the other count and the page survive
+    assert "events " not in live["result"]["text"]
+    assert any(c["live"]["state"] for c in page["channels"])

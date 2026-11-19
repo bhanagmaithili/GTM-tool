@@ -31,12 +31,16 @@ class Page:
     checked_at: datetime | None
     url: str | None
     by_person: bool = False  # a person clicked (the tool slot's Post) or marked it live
+    slot: str | None = None  # the publish slot that holds it (None: the Studio Publisher's own piece columns)
+    kind: str | None = None
 
 
 @dataclass
 class Evidence:
     pages: dict[tuple, list[Page]] = field(default_factory=dict)
-    slot_on: bool = False
+    slot_on: bool = False  # the Studio Publisher or a Framer slot is on (what the grid's tool line says for pages)
+    slots_on: dict[str, bool] = field(default_factory=dict)  # every publish slot the CRM keeps a row for: on or off
+    studio_on: bool = False
 
 
 def plain(name: str | None) -> str:
@@ -45,17 +49,20 @@ def plain(name: str | None) -> str:
 
 
 async def pages(session: AsyncSession, key_of) -> Evidence:
-    out = Evidence(slot_on=await publish.slot_on(session))
-    for prog, name, state, checked, live_url, staging in (await session.execute(select(
-            ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.publish_state, ContentPieceRecord.publish_checked_at,
+    """Every piece that went through a publish path: the Studio Publisher's columns on the piece, and the tool-publish rows of EVERY slot the CRM has (Framer, Brevo, LinkedIn, Gmail draft, YouTube)."""
+    out = Evidence(studio_on=await publish.slot_on(session))
+    out.slot_on = out.studio_on
+    for prog, name, kind, state, checked, live_url, staging in (await session.execute(select(
+            ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind, ContentPieceRecord.publish_state, ContentPieceRecord.publish_checked_at,
             ContentPieceRecord.live_url, ContentPieceRecord.staging_url).where(ContentPieceRecord.kind.in_(publish.KINDS), ContentPieceRecord.publish_state != "none"))).all():
-        out.pages.setdefault(key_of(prog, name), []).append(Page(state, checked, live_url or staging, by_person=state == "live"))
-    if await gates._has(session, "content_tool_publishes") and await gates._has(session, "content_publish_slots"):
-        out.slot_on = out.slot_on or bool(await session.scalar(text("SELECT bool_or(enabled) FROM content_publish_slots WHERE key = ANY(:ks)"), {"ks": list(FRAMER_SLOTS)}))
-        for prog, name, state, checked, url, acted in (await session.execute(text(
-                "SELECT p.program, p.channel, t.state, t.checked_at, t.url, t.acted_by_id FROM content_tool_publishes t JOIN content_pieces p ON p.id = t.piece_id "
-                "WHERE t.slot = ANY(:ks) AND p.kind = ANY(:kinds) AND t.state <> 'none'"), {"ks": list(FRAMER_SLOTS), "kinds": list(publish.KINDS)})).all():
-            out.pages.setdefault(key_of(prog, name), []).append(Page(state, checked, url, by_person=acted is not None or state == "live"))
+        out.pages.setdefault(key_of(prog, name), []).append(Page(state, checked, live_url or staging, by_person=state == "live", kind=kind))
+    if await gates._has(session, "content_publish_slots"):
+        out.slots_on = {k: bool(on) for k, on in (await session.execute(text("SELECT key, enabled FROM content_publish_slots"))).all()}
+        out.slot_on = out.slot_on or any(out.slots_on.get(k) for k in FRAMER_SLOTS)
+    if await gates._has(session, "content_tool_publishes"):
+        for prog, name, kind, slot, state, checked, url, acted in (await session.execute(text(
+                "SELECT p.program, p.channel, p.kind, t.slot, t.state, t.checked_at, t.url, t.acted_by_id FROM content_tool_publishes t JOIN content_pieces p ON p.id = t.piece_id WHERE t.state <> 'none'"))).all():
+            out.pages.setdefault(key_of(prog, name), []).append(Page(state, checked, url, by_person=acted is not None or state == "live", slot=slot, kind=kind))
     return out
 
 
