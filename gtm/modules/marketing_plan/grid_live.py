@@ -15,15 +15,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.events.models import EventApprovalRecord, EventRecord
-from gtm.modules.marketing_plan import evidence, gates, metric_map, own_records, page_numbers, program_match, shared, works_in_facts
-from gtm.modules.marketing_plan.metric_models import MetricValueRecord
+from gtm.modules.marketing_plan import bindings, evidence, gates, metric_map, page_numbers, program_match, shared, works_in_facts
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanLive, PlanLiveSource
 from gtm.modules.marketing_plan.vocabulary import STATE_LABELS, WORKS_IN_STATUS_LABELS, group_of
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
-DISPLAY = {"linkedin": "LinkedIn", "linkedin ads": "LinkedIn Ads", "youtube": "YouTube", "ga4": "GA4", "g2": "G2", "beacontrack": "BeaconTrack", "brevo": "Brevo", "framer": "Framer", "reddit": "Reddit", "reddit ads": "Reddit Ads",
-           "google ads": "Google Ads", "campaign manager": "Campaign Manager", "search console": "Search Console", "zoom": "Zoom"}
+DISPLAY = gates.DISPLAY
 ALIASES = {"campaign manager": "LinkedIn Ads"}  # a tool named by its product name that is served by a connection of another name: the connection is named, so 'switched off' is not read as a connection of its own name
 DECISIONS = frozenset({"parked", "blocked", "experiment", "built_off", "needs_build", "see_events"})  # a person's call: the facts never overwrite it
 RECENT_DAYS = 30
@@ -187,23 +185,9 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
     piece_b = _bucket(list(piece_rows), lambda x: x.channel, None)
     synced = await shared.memo(session, "syncs", gates.syncs)
     slot_on = (await evidence.pages(session, await shared.keyer(session))).slot_on
-    google = await evidence.measured(session)
-    page_totals = {r.name: await page_numbers.for_channel(session, r.name) for r in rows if evidence.plain(r.name) in google}  # only the channels that have synced pages (a few Search Console channels), each 2 to 3 small queries; done once here, not inside the loop
-    # Numbers: entered against a channel, or site-level rows mapped to a channel by the rules in metric_map (the rows carry no channel)
-    latest: dict[str, MetricValueRecord] = {}
-    for m in (await session.scalars(select(MetricValueRecord).distinct(MetricValueRecord.channel_id, MetricValueRecord.metric_key).order_by(
-            MetricValueRecord.channel_id, MetricValueRecord.metric_key, MetricValueRecord.as_of.desc(), MetricValueRecord.created_at.desc()))).all():  # the latest row per channel and key, chosen in the query
-        latest[f"{m.channel_id}:{m.metric_key}"] = m
-    evidence_of: dict[uuid.UUID, list[tuple[MetricValueRecord, metric_map.Rule | None]]] = {}
+    nums = await shared.memo(session, "bindings", lambda s: bindings.load(s, rows))  # the numbers bound to each channel: one function, shared with the Standard
     by_loose = [(program_match.channel_key(r.name, loose=True), r) for r in rows]
-    for m in latest.values():
-        if m.channel_id is not None:
-            evidence_of.setdefault(m.channel_id, []).append((m, None))
-            continue
-        rule = metric_map.rule_for(m.metric_key)
-        target = next((r for k, r in by_loose if rule and k.startswith(rule.channel)), None) if rule else None
-        if target is not None:
-            evidence_of.setdefault(target.id, []).append((m, rule))
+    page_totals = {r.name: await page_numbers.for_channel(session, r.name) for r in rows if nums[r.id].google}  # only the channels that have synced pages (a few Search Console channels), each 2 to 3 small queries; done once here, not inside the loop
     waiting_events: dict[uuid.UUID, list[str]] = {}
     for kind, etype, eformat, n in (await session.execute(select(EventApprovalRecord.kind, EventRecord.type, EventRecord.format, func.count()).join(EventRecord, EventRecord.id == EventApprovalRecord.event_id).where(
             EventApprovalRecord.status.in_(("waiting", "more_info")), EventApprovalRecord.workspace != "partnerships", EventRecord.workspace != "partnerships").group_by(EventApprovalRecord.kind, EventRecord.type, EventRecord.format))).all():
@@ -211,11 +195,11 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         target = next((r for k, r in by_loose if wanted and k.startswith(wanted)), None)
         if target is not None:
             waiting_events.setdefault(target.id, []).append(f"{n} {kind} {'approval' if n == 1 else 'approvals'}")
-    own_cache: dict = {}
     for r in rows:
         motion_program = program.get(r.motion_key, r.motion_key)
         s_, i_, p_ = (_mine(b, r, same_name, lambda x: x.program, canon, motion_program) for b in (seq_b, item_b, piece_b))
-        syncs = [(needle, synced[key]) for needle, key in gates.tool_matches(r.tool) if key in synced and synced[key][0] and synced[key][1]]  # connected tools that have synced
+        n = nums[r.id]
+        syncs, found, own = n.syncs, n.google, n.own
         live = PlanLive()
         held, held_source = _owner(s_, i_, p_, people)
         if r.owner:  # the plan's named owner wins: a sequence or task is often just created by whoever set it up (an admin), which says nothing about who owns the channel
@@ -224,15 +208,12 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
                 live.owner_records = f"{held.name} ({held_source})"
         else:
             live.owner, live.owner_source = held, held_source
-        ev = sorted(evidence_of.get(r.id, []), key=lambda t: t[0].as_of, reverse=True)
-        found = google.get(evidence.plain(r.name))
-        own = [(m, rule) for m, rule in ev if rule is None]  # a site-level number mapped by rule is shown, but it is not this channel's own activity: it never makes the channel On track
-        seen = [t for t in (own[0][0].as_of if own else None,
+        ev = n.ev
+        seen = [t for t in (n.entered[0].as_of if n.entered else None,
                             datetime(found[1].year, found[1].month, found[1].day) if found else None,
-                            *(sy[1].replace(tzinfo=None) for _, sy in syncs)) if t]
-        mapped_now = sorted([(m, rule) for m, rule in ev if rule is not None], key=lambda t: -t[0].as_of.timestamp())
+                            *(sy[1].replace(tzinfo=None) for _, sy in syncs)) if t]  # a site-level number mapped by rule is shown, but it is not this channel's own activity: it never makes the channel On track
+        mapped_now = sorted(n.mapped, key=lambda t: -t[0].as_of.timestamp())
         mapped_note = ", ".join(f"{metric_map.label(m.metric_key)} {m.value.normalize():f}" for m, _ in mapped_now[:2]) or None
-        own = await own_records.lines_for(session, program_match.channel_key(r.name, loose=True), own_cache)  # the CRM's own counts for a channel whose tool is the CRM
         own_note = ", ".join(f"{label} {value.normalize():f}" for label, value, _ in own) or None
         connectable = gates.tool_matches(r.tool)
         off = [DISPLAY.get(n, n.title()) for n, k in connectable if k not in synced or not synced[k][0]]
@@ -256,7 +237,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         if own:
             sources.append("CRM records, by rule: " + "; ".join(dict.fromkeys(what for _, _, what in own)))
         for needle, sy in syncs:
-            sources.append(f"{DISPLAY.get(needle, needle.title())} sync, last {sy[1]:%-d %b} ({sy[2] or 'no status'})")
+            sources.append(f"{needle} sync, last {sy[1]:%-d %b} ({sy[2] or 'no status'})")
         latest_at = max([m.as_of for m, _ in ev] + seen) if (ev or seen) else None
         missing = "No number exists in the CRM for this: none entered for this channel, no site-level number that a rule maps to it, no synced pages of it, its tool has no sync here, and the CRM keeps no count of its own for it. Only a person can measure it (type it in Edit tiles and numbers)."
         live.measured_by = PlanLiveSource(text="; ".join(sources), source="live records", as_of=latest_at) if sources else PlanLiveSource(missing=missing)

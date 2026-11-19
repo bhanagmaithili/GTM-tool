@@ -113,7 +113,8 @@ async def lines_for(session: AsyncSession, channel_key: str, cache: dict) -> lis
             for rid in readers:
                 if rid not in cache:
                     try:
-                        found = await crm_readers.read(session, TileRecord(source_kind="crm_record", source_ref=rid, window_days=30))
+                        async with session.begin_nested():  # a failed statement aborts a Postgres transaction: the savepoint keeps the rest of the page read alive
+                            found = await crm_readers.read(session, TileRecord(source_kind="crm_record", source_ref=rid, window_days=30))
                     except Exception:  # a reader that fails is left out, logged, never a zero
                         log.exception("own-records reader failed: %s", rid)
                         found = None
@@ -124,7 +125,8 @@ async def lines_for(session: AsyncSession, channel_key: str, cache: dict) -> lis
     if any(channel_key.startswith(p) for p in SHARE_CHANNELS):
         if "share" not in cache:
             try:
-                cache["share"] = await _share_kit(session)
+                async with session.begin_nested():
+                    cache["share"] = await _share_kit(session)
             except Exception:
                 log.exception("own-records share kit read failed")
                 cache["share"] = []
@@ -135,7 +137,8 @@ async def lines_for(session: AsyncSession, channel_key: str, cache: dict) -> lis
                 key = (which, types)
                 if key not in cache:
                     try:
-                        cache[key] = await _EVENT_COUNTS[which](session, types)
+                        async with session.begin_nested():
+                            cache[key] = await _EVENT_COUNTS[which](session, types)
                     except Exception:
                         log.exception("own-records event count failed: %s", which)
                         cache[key] = None

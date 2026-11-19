@@ -14,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content import chains
 from gtm.modules.content_sequences.models import ContentSequenceRecord
 from gtm.modules.marketing_plan import items as items_mod
-from gtm.modules.marketing_plan.models import MotionRecord
+from gtm.modules.marketing_plan import program_match
+from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.platform.identity import UserRecord
 
 _SCHEMA: dict[str, bool] = {}  # information_schema answers: a table or column does not appear or vanish while the process runs
@@ -47,10 +48,10 @@ def _norm(text_: str | None) -> str:
 
 
 async def keyer(session: AsyncSession) -> Callable[[str | None, str | None], tuple[str, str]]:
-    """One key for a (program, channel) however each table wrote it: content sequences, pieces and action items say "A Be found" where the motion's program value is "be-found".
+    """One key for a (program, channel) however each table wrote it, the same way the grid finds records (program_match.channel_key, loose).
 
-    A program text that is a motion's program value, key, name, or "<letter> <name>" maps to that motion's program value (case and punctuation ignored); any other text stays as it is.
-    The channel is compared with case and spacing ignored.
+    The channel is compared loosely: case, spacing and a trailing note such as '(5)' or '(G2, Capterra, Gartner)' are ignored. The program is used ONLY to tell apart two channels of different motions that
+    share a name; for every other channel it is ignored, so a record with a blank program, or one filed as "A Be found", still finds its channel.
     """
     alias: dict[str, str] = {}
     for m in await motions(session):
@@ -58,7 +59,16 @@ async def keyer(session: AsyncSession) -> Callable[[str | None, str | None], tup
         for text_ in (m.program_value, m.key, m.name, f"{m.letter} {m.name}"):
             if _norm(text_):
                 alias.setdefault(_norm(text_), canon)
-    return lambda program, channel: (alias.get(_norm(program), program or ""), _norm(channel))
+    seen: dict[str, set[str]] = {}
+    for motion_id, name in (await session.execute(select(ChannelRecord.motion_id, ChannelRecord.name))).all():
+        seen.setdefault(program_match.channel_key(name, loose=True), set()).add(str(motion_id))
+    shared_names = {k for k, ids in seen.items() if len(ids) > 1}
+    def key(program: str | None, channel: str | None) -> tuple[str, str]:
+        name = program_match.channel_key(channel, loose=True)
+        if not name:  # no channel given: the caller wants the motion's program value
+            return (alias.get(_norm(program), program or ""), "")
+        return (alias.get(_norm(program), program or ""), name) if name in shared_names else ("", name)
+    return key
 
 
 async def sequences(session: AsyncSession) -> list[ContentSequenceRecord]:

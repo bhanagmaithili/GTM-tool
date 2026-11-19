@@ -49,11 +49,11 @@ async def test_publish_and_status_are_not_built_until_a_slot_is_on_then_no_then_
     lead, _ = await _person(db_session, "marketing")
     await _pillar(db_session, lead)
     points, gates = await _row(api, ceo)
-    assert (points["publish"]["state"], points["status"]["state"]) == ("not_built", "not_built") and (gates["G6"]["state"], gates["G7"]["state"]) == ("not_built", "not_built")
+    assert (points["publish"]["state"], points["status"]["state"]) == ("no", "no") and (gates["G6"]["state"], gates["G7"]["state"]) == ("no", "no") and "switched off" in points["publish"]["why"] and "marketing.framer_publish" in points["publish"]["why"]  # the slot is built; none is on
     await _studio_slot(db_session)
     await db_session.commit()
     points, _ = await _row(api, ceo)  # slot on, no page staged
-    assert (points["publish"]["state"], points["status"]["state"]) == ("no", "no") and "reached staging" in points["publish"]["why"]
+    assert (points["publish"]["state"], points["status"]["state"]) == ("no", "no") and "has reached it yet" in points["publish"]["why"]
     now = utc_now_naive()
     page = _page(publish_state="staged", publish_checked_at=now - timedelta(hours=2), staging_url="https://beacon.li/staging/guide")
     db_session.add(page)

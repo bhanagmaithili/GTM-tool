@@ -29,6 +29,10 @@ TOOL_KEYS = (("search console", "google_sync"), ("ga4", "google_sync"), ("google
              ("linkedin", "linkedin_page"), ("brevo", "brevo"), ("g2", "g2"), ("youtube", "youtube"), ("framer", "framer"), ("beacontrack", "beacontrack"), ("zoom", "zoom"))
 
 
+DISPLAY = {"linkedin": "LinkedIn", "linkedin ads": "LinkedIn Ads", "youtube": "YouTube", "ga4": "GA4", "g2": "G2", "beacontrack": "BeaconTrack", "brevo": "Brevo", "framer": "Framer", "reddit": "Reddit", "reddit ads": "Reddit Ads",
+           "google ads": "Google Ads", "campaign manager": "Campaign Manager", "search console": "Search Console", "zoom": "Zoom"}  # a tool as its people write it
+
+
 def tool_matches(tool: str | None) -> list[tuple[str, str]]:
     """Every connection a channel's tool text names, in the order the text names them, matching whole words (so 'Mega4' is not GA4): [(the words as listed, the connection key)]."""
     text_ = (tool or "").lower()
