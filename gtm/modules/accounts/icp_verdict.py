@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
+from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts import not_a_fit
 from gtm.modules.accounts.customers import customer_accounts
 from gtm.modules.accounts.lifecycle import _meeting_accounts, open_deal_accounts
@@ -78,6 +79,7 @@ async def set_verdict(
     reason = " ".join((reason or "").split())[:2000] or None
     account.icp_verdict, account.icp_motion, account.icp_verdict_tier, account.icp_reason = verdict, motion, tier, reason
     account.icp_check, account.icp_checked_at, account.icp_checked_by_id, account.updated_at = DONE, now, by, now
+    await account_motion.copy_from_verdict(session, account, motion, by, now)  # a Sales account with no motion takes the verdict's (never over an existing one)
     if verdict != NON_TARGET or not park:
         return 0
     return await not_a_fit.mark(session, account, f"{verdict}{f': {reason}' if reason else ''}", by, now)

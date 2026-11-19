@@ -146,7 +146,27 @@ async def carry_from_sourcing(session: AsyncSession, row, by: uuid.UUID | None, 
         return None
 
 
-async def fill_if_empty(session: AsyncSession, company: AccountRecord, *, offered: str | None, by: uuid.UUID | None, why: str, now: datetime | None = None) -> tuple[MotionChange | None, str]:
+async def copy_from_verdict(session: AsyncSession, company: AccountRecord, motion: str | None, by: uuid.UUID | None, now: datetime | None = None) -> MotionChange | None:
+    """A research verdict just wrote ``icp_motion``: a Sales account with NO motion gets it as its motion too (Rakesh, 19 Nov 2026), as a machine's value with a history line.
+
+    Never overwrites: any motion already there, a person's or a machine's, stays. Only a motion valid for Sales (M1, M2, M4) counts, and a partner-only company (Partnerships'
+    alone, never listed in Sales) is left out, so Partnerships' accounts never get a Sales motion. A verdict with no motion does nothing here: the numbers rule belongs to the accept
+    paths and the backfill, not to every verdict. Writes nothing on its own beyond the account row and the history line (flushes, never commits); never blocks the verdict.
+    """
+    if motion not in motions_for(workspaces.SALES) or (company.motion or "").strip():
+        return None
+    from gtm.modules.accounts.partner_only import partner_only_ids
+
+    try:
+        if await session.scalar(select(AccountRecord.id).where(AccountRecord.id == company.id, AccountRecord.id.in_(partner_only_ids()))) is not None:
+            return None
+    except Exception:  # noqa: BLE001 - the verdict must never fail on this
+        return None
+    change, _ = await fill_if_empty(session, company, offered=motion, by=by, why="the ICP verdict", now=now, how="Copied from", offered_as="its motion")
+    return change
+
+
+async def fill_if_empty(session: AsyncSession, company: AccountRecord, *, offered: str | None, by: uuid.UUID | None, why: str, now: datetime | None = None, how: str = "Accepted from", offered_as: str | None = None) -> tuple[MotionChange | None, str]:
     """Annie accepted this account (market research or a marketing lead): give a Sales account that has NO motion the respective one (Rakesh, 19 Nov 2026).
 
     Never overwrites: any motion already there, a person's or a machine's, stays and nothing is written. The motion comes from, in order: ``offered`` (the sourcing row's or the lead's),
@@ -164,7 +184,7 @@ async def fill_if_empty(session: AsyncSession, company: AccountRecord, *, offere
                 return None, ""
             valid = motions_for(workspaces.SALES)
             if offered in valid:
-                rule, motion = "the sourcing result" if why == "market research" else "the lead", offered
+                rule, motion = offered_as or ("the sourcing result" if why == "market research" else "the lead"), offered
             elif company.icp_motion in valid:
                 rule, motion = "the ICP verdict", company.icp_motion
             else:
@@ -174,7 +194,7 @@ async def fill_if_empty(session: AsyncSession, company: AccountRecord, *, offere
                 if found is None:
                     return None, f"Motion left empty after accepting from {why}: {reason}"
                 rule, motion = "its numbers", found
-            change = await set_motion(session, company, workspaces.SALES, motion, by, f"Accepted from {why}: {rule}", machine=True, now=now)
+            change = await set_motion(session, company, workspaces.SALES, motion, by, f"{how} {why}: {rule}", machine=True, now=now)
             return (change if change.outcome == "set" else None), ""
     except Exception:  # noqa: BLE001 - a motion write must never block an accept
         return None, ""

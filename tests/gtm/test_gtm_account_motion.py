@@ -268,3 +268,40 @@ async def test_accepting_a_marketing_lead_fills_its_sales_account_and_keeps_an_e
     await db_session.refresh(empty)
     await db_session.refresh(held)
     assert (empty.motion, empty.motion_set_by_id, held.motion, held.motion_set_by_id) == ("M1", None, "M4", admin)
+
+
+async def test_a_verdict_with_a_motion_also_sets_the_accounts_motion_when_it_has_none(db_session):
+    from gtm.modules.accounts import icp_verdict
+
+    ana = await make_user(db_session)
+
+    async def verdict(account, motion):
+        await icp_verdict.set_verdict(db_session, account, "Target", motion=motion, tier="A", reason=None, by=ana, now=NOW)
+
+    empty = await company(db_session, name="Empty")
+    await verdict(empty, "M1")
+    assert (empty.icp_motion, empty.motion, empty.motion_set_by_id) == ("M1", "M1", None)  # the verdict's opinion and, now, the filter's value
+    line = (await history(db_session, empty))[-1]
+    assert (line.to_motion, line.changed_by_id, line.reason) == ("M1", None, "Copied from the ICP verdict: its motion")
+    # Never over an existing motion: a person's or an earlier machine's. The verdict's own opinion is still stored.
+    theirs = await company(db_session, name="Theirs")
+    await account_motion.set_motion(db_session, theirs, "sales", "M4", ana, "AE call", now=NOW)
+    await verdict(theirs, "M2")
+    machine = await company(db_session, name="Machine")
+    await account_motion.set_motion(db_session, machine, "sales", "M1", None, "Backfill", machine=True, now=NOW)
+    await verdict(machine, "M2")
+    assert (theirs.motion, theirs.motion_set_by_id, theirs.icp_motion, machine.motion, machine.icp_motion) == ("M4", ana, "M2", "M1", "M2")
+    assert len(await history(db_session, theirs)) == 1 and len(await history(db_session, machine)) == 1
+    # A partner motion or no motion in the verdict writes nothing to the account's motion (the numbers rule is for accepts and the backfill).
+    odd, none = await company(db_session, name="Odd", employee_count=900, arr_estimate=120_000_000), await company(db_session, name="None", employee_count=900, arr_estimate=120_000_000)
+    await verdict(odd, "M3")
+    await verdict(none, None)
+    assert (odd.motion, none.motion) == (None, None)
+    # Partnerships parity: a company only Partnerships works (a partner row, no sales AE or SDR, no sales deal) gets no Sales motion; one Sales works too does.
+    partner_only = await company(db_session, name="PartnerOnly")
+    await partner_row(db_session, partner_only)
+    both = await company(db_session, name="Both", assigned_to_id=ana)
+    await partner_row(db_session, both)
+    await verdict(partner_only, "M2")
+    await verdict(both, "M2")
+    assert (partner_only.motion, both.motion) == (None, "M2")
