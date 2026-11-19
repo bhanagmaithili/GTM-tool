@@ -188,8 +188,8 @@ async def test_an_answers_table_without_the_columns_names_what_is_missing_and_wr
 
 
 def test_tools_without_optional_fields_behave_exactly_as_before():
-    assert [s.tool for s in registry.SPECS.values() if any(f.optional for f in s.fields)] == ["beacontrack", "reddit_api"]
-    assert [s.tool for s in registry.SPECS.values() if s.check is not None] == ["beacontrack"]
+    assert [s.tool for s in registry.SPECS.values() if any(f.optional for f in s.fields)] == ["linkedin_page", "linkedin_ads", "linkedin_leads", "beacontrack", "reddit_api"]
+    assert [s.tool for s in registry.SPECS.values() if s.check is not None] == ["linkedin_page", "linkedin_ads", "linkedin_leads", "beacontrack"]
     brevo = registry.SPECS["brevo"]
     row = ToolConnection(tool="brevo", enabled=False, settings={})
     assert service._ready(brevo, row) is False  # the one required field is missing: still not ready
