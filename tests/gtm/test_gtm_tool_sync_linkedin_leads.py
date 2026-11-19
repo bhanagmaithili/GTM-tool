@@ -76,7 +76,7 @@ async def _count(db_session):
 async def test_the_secrets_are_sealed_and_the_switch_needs_all_four_fields(api, db_session, sealed):
     h = await _admin(db_session)
     item = next(i for i in (await api.get(BASE, headers=h)).json()["items"] if i["tool"] == "linkedin_leads")
-    assert item["enabled"] is False and item["ready"] is False and [f["secret"] for f in item["fields"]] == [False, True, True, False]
+    assert item["enabled"] is False and item["ready"] is False and [f["secret"] for f in item["fields"]] == [False, True, True, False, False]  # the fifth is the optional API version
     assert "csv" in item["csv_fallback"].lower()
     await api.put(f"{BASE}/linkedin_leads/values", json={"values": {"client_id": "cid-1"}}, headers=h)
     assert (await api.put(f"{BASE}/linkedin_leads/switch", json={"enabled": True}, headers=h)).status_code == 422
