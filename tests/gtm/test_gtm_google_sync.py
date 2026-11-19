@@ -485,7 +485,8 @@ async def test_reread_reads_the_last_two_finished_weeks_now_writes_the_ga4_event
     nothing = await api.post(f"{BASE}/reread", headers=h)
     assert nothing.status_code == 422 and "service account key" in nothing.text  # no key: a plain refusal, nothing read
     await api.put(f"{BASE}/key", json={"key": KEY_TEXT}, headers=h)
-    monkeypatch.setattr(service, "make_client", lambda key: Fake(any_week=True))
+    fake = Fake(any_week=True)
+    monkeypatch.setattr(service, "make_client", lambda key: fake)
     last = service.last_full_week(datetime.now(UTC).date())
     older = last - timedelta(weeks=1)
     db_session.add(MetricValueRecord(metric_key="ga4_event_book_a_demo", value=99, unit="count", as_of=service._as_of(older), source="manual"))
@@ -497,9 +498,22 @@ async def test_reread_reads_the_last_two_finished_weeks_now_writes_the_ga4_event
     assert rows[("ga4_event_book_a_demo", service._as_of(older).date())].value == 99
     assert rows[("ga4_event_book_a_demo", service._as_of(last).date())].value == 3 and rows[("ga4_event_generate_lead", service._as_of(last).date())].value == 5
     assert rows[("ga4_referral_sessions_g2", service._as_of(last).date())].value == 25
+    assert first["page_rows_written"] == 0 and fake.calls < 40  # site numbers only: no per-page pass, no URL inspection (that took minutes)
     again = (await api.post(f"{BASE}/reread", headers=h)).json()  # one press = one run; a repeat changes nothing more
     assert again["weeks"] == first["weeks"] and again["site_rows_written"] == first["site_rows_written"]
-    assert {r.kind for r in (await db_session.scalars(select(GoogleSyncRun))).all()} == {"manual"}
+    runs = (await db_session.scalars(select(GoogleSyncRun))).all()
+    assert {r.kind for r in runs} == {"manual"} and not any(r.status == "running" for r in runs)  # the running marker is gone once it finishes
+    # a fresh running row refuses a second press with a plain message; an old one (a pod restarted mid-run) is ignored
+    marker = GoogleSyncRun(week_start=last, kind="manual", status="running", counts={}, started_at=datetime.now(UTC))
+    db_session.add(marker)
+    await db_session.flush()
+    refused = await api.post(f"{BASE}/reread", headers=h)
+    assert refused.status_code == 422 and "already running" in refused.text
+    marker.started_at = datetime.now(UTC) - timedelta(minutes=30)
+    await db_session.flush()
+    assert (await api.post(f"{BASE}/reread", headers=h)).json()["weeks"] == first["weeks"]
+    # a light manual run does not count as a week fully synced for the backfill
+    assert last not in await service._done_weeks(db_session, last - timedelta(weeks=3))
 
 
 async def test_the_scheduled_run_fills_gaps_of_the_last_four_weeks_once(api, db_session, monkeypatch):

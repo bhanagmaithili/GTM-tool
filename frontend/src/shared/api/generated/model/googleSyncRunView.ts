@@ -4,9 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { GoogleSyncRunViewCounts } from './googleSyncRunViewCounts';
 import type { GoogleSyncRunViewError } from './googleSyncRunViewError';
 
 export interface GoogleSyncRunView {
+  /** What the run wrote (the numeric counts only). */
+  counts?: GoogleSyncRunViewCounts;
   error?: GoogleSyncRunViewError;
   finished_at: string;
   kind: string;

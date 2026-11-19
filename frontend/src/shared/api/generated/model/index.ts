@@ -2966,6 +2966,7 @@ export * from './googleSyncKeyBody';
 export * from './googleSyncRereadResult';
 export * from './googleSyncRereadResultFailed';
 export * from './googleSyncRunView';
+export * from './googleSyncRunViewCounts';
 export * from './googleSyncRunViewError';
 export * from './googleSyncSettingsBody';
 export * from './googleSyncSettingsBodyCalculatorEvent';

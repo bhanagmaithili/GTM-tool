@@ -1868,7 +1868,7 @@ export const useGoogleSyncSaveKey = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Read the last 2 finished weeks again now, exactly as the Tuesday sync does (idempotent; typed or uploaded numbers are never overwritten).
+ * Read the SITE numbers of the last 2 finished weeks again now (GA4 and Search Console totals, event counts, listing referrals; not the per-page pass, so it takes seconds). Idempotent; typed or uploaded numbers are never overwritten. Refused while another re-read is running.
  * @summary Google Sync Reread
  */
 export const getGoogleSyncRereadUrl = () => {

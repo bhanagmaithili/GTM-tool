@@ -60,8 +60,22 @@ describe("GoogleSyncCard", () => {
     expect(state.calls).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Re-read the last 2 finished weeks now" }));
     expect(state.calls).toEqual(["reread"]);
-    expect(screen.getByText(/Read 2 weeks .*Wrote 50 numbers; 2 left alone because someone entered them\./)).toBeInTheDocument();
+    expect(screen.getByText(/Read 2 weeks .*Wrote 40 numbers; 2 left alone because someone entered them\./)).toBeInTheDocument();
     ask.mockRestore();
+  });
+
+  it("while a re-read runs it says so and locks the button; afterwards it shows the last run's result from the run row", () => {
+    const before = state.status;
+    state.status = { ...state.status, has_key: true, recent: [{ week_start: "2026-11-09", kind: "manual", status: "running", error: null, finished_at: "2026-11-19T02:00:00Z", counts: {} }] };
+    const view = show();
+    expect(screen.getByText(/A re-read is running\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Re-read the last 2 finished weeks now" })).toBeDisabled();
+    view.unmount();
+    state.status = { ...state.status, recent: [{ week_start: "2026-11-09", kind: "manual", status: "ok", error: null, finished_at: "2026-11-19T02:01:00Z", counts: { site_rows_written: 38, site_rows_skipped_manual: 1 } }, { week_start: "2026-11-02", kind: "manual", status: "failed", error: "Google refused the report.", finished_at: "2026-11-19T02:00:00Z", counts: {} }] };
+    show();
+    expect(screen.getByText(/Last re-read, week of .*: 38 numbers written, 1 left alone because someone entered them/)).toBeInTheDocument();
+    expect(screen.getByText(/failed: Google refused the report\./)).toBeInTheDocument();
+    state.status = before;
   });
 
   it("tests the connection, shows a dry run that keeps nothing, and turns on once a key is saved", () => {

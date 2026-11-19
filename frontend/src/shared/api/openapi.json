@@ -44880,7 +44880,7 @@
             "type": "integer"
           },
           "weeks": {
-            "description": "The finished weeks that were read again and written (oldest first).",
+            "description": "The finished weeks that were read again and written (oldest first). Only the site numbers are read (GA4 and Search Console totals, the event counts and the listing referrals), not the per-page pass.",
             "items": {
               "format": "date",
               "type": "string"
@@ -44901,6 +44901,14 @@
       },
       "GoogleSyncRunView": {
         "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "What the run wrote (the numeric counts only).",
+            "title": "Counts",
+            "type": "object"
+          },
           "error": {
             "anyOf": [
               {
@@ -147121,7 +147129,7 @@
     },
     "/api/v2/marketing/control/google-sync/reread": {
       "post": {
-        "description": "Read the last 2 finished weeks again now, exactly as the Tuesday sync does (idempotent; typed or uploaded numbers are never overwritten).",
+        "description": "Read the SITE numbers of the last 2 finished weeks again now (GA4 and Search Console totals, event counts, listing referrals; not the per-page pass, so it takes seconds). Idempotent; typed or uploaded numbers are never overwritten. Refused while another re-read is running.",
         "operationId": "google_sync_reread",
         "responses": {
           "200": {

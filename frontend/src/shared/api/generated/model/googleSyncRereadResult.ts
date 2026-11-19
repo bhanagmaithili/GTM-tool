@@ -15,6 +15,6 @@ export interface GoogleSyncRereadResult {
   site_rows_skipped_manual: number;
   /** Site numbers written or replaced across those weeks. */
   site_rows_written: number;
-  /** The finished weeks that were read again and written (oldest first). */
+  /** The finished weeks that were read again and written (oldest first). Only the site numbers are read (GA4 and Search Console totals, the event counts and the listing referrals), not the per-page pass. */
   weeks: string[];
 }

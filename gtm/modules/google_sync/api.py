@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from gtm.modules.google_sync import service
+from gtm.modules.google_sync import reread, service
 from gtm.modules.google_sync.schemas import (
     GoogleSyncBackfillBody,
     GoogleSyncBackfillResult,
@@ -72,8 +72,8 @@ async def google_sync_backfill(
 
 @router.post("/reread", response_model=GoogleSyncRereadResult)
 async def google_sync_reread(session: DbSession, actor: ToolAdmin) -> GoogleSyncRereadResult:
-    """Read the last 2 finished weeks again now, exactly as the Tuesday sync does (idempotent; typed or uploaded numbers are never overwritten)."""
-    return await service.reread(session)
+    """Read the SITE numbers of the last 2 finished weeks again now (GA4 and Search Console totals, event counts, listing referrals; not the per-page pass, so it takes seconds). Idempotent; typed or uploaded numbers are never overwritten. Refused while another re-read is running."""
+    return await reread.run(session)
 
 
 @router.put("/settings", response_model=GoogleSyncStatus)

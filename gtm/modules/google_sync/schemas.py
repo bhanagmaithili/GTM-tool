@@ -37,6 +37,7 @@ class GoogleSyncRunView(BaseModel):
     status: str
     error: str | None = None
     finished_at: datetime
+    counts: dict[str, float] = Field(default_factory=dict, description="What the run wrote (the numeric counts only).")
 
 
 class GoogleSyncStatus(BaseModel):
@@ -96,7 +97,7 @@ class GoogleSyncBackfillResult(BaseModel):
 
 
 class GoogleSyncRereadResult(BaseModel):
-    weeks: list[date] = Field(description="The finished weeks that were read again and written (oldest first).")
+    weeks: list[date] = Field(description="The finished weeks that were read again and written (oldest first). Only the site numbers are read (GA4 and Search Console totals, the event counts and the listing referrals), not the per-page pass.")
     site_rows_written: int = Field(description="Site numbers written or replaced across those weeks.")
     site_rows_skipped_manual: int = Field(description="Site numbers left alone because someone typed or uploaded them.")
     page_rows_written: int

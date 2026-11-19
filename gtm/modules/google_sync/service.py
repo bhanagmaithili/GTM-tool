@@ -18,7 +18,6 @@ from gtm.integrations.google_reporting import GoogleReportError, ReportingClient
 from gtm.modules.google_sync.models import GoogleSyncRun, GoogleSyncSettings
 from gtm.modules.google_sync.schemas import (
     GoogleSyncBackfillResult,
-    GoogleSyncRereadResult,
     GoogleSyncRunView,
     GoogleSyncStatus,
     GoogleSyncTestResult,
@@ -206,7 +205,7 @@ async def _done_weeks(session: AsyncSession, since: date) -> set[date]:
     return set(
         (
             await session.scalars(
-                select(GoogleSyncRun.week_start).where(GoogleSyncRun.status == "ok", GoogleSyncRun.week_start >= since)
+                select(GoogleSyncRun.week_start).where(GoogleSyncRun.status == "ok", GoogleSyncRun.kind != "manual", GoogleSyncRun.week_start >= since)
             )
         ).all()
     )
@@ -245,24 +244,6 @@ async def scheduled(session: AsyncSession, make_client: Any, today: date) -> dic
     return {"status": "ok", "weeks": ran}
 
 
-async def reread(session: AsyncSession) -> GoogleSyncRereadResult:
-    """One press = the Tuesday job's own read of the last 2 finished weeks (the same ``run_week``: its own rows are replaced in place, typed or uploaded numbers are never touched). Needs a saved key, not the switch."""
-    client, last = await _need_client(session), last_full_week(datetime.now(UTC).date())
-    out = GoogleSyncRereadResult(weeks=[], site_rows_written=0, site_rows_skipped_manual=0, page_rows_written=0, page_rows_skipped_manual=0)
-    for week in sorted(last - timedelta(weeks=i) for i in range(RE_READ_WEEKS)):
-        if await run_week(session, client, week, kind="manual") != "ok":
-            out.failed = (await settings_row(session)).last_error or "Google did not answer."
-            break
-        run = await session.scalar(select(GoogleSyncRun).where(GoogleSyncRun.week_start == week, GoogleSyncRun.kind == "manual").order_by(GoogleSyncRun.finished_at.desc()).limit(1))
-        counts = run.counts if run else {}
-        out.weeks.append(week)
-        out.site_rows_written += int(counts.get("site_rows_written", 0))
-        out.site_rows_skipped_manual += int(counts.get("site_rows_skipped_manual", 0))
-        out.page_rows_written += int(counts.get("page_rows_written", 0))
-        out.page_rows_skipped_manual += int(counts.get("page_rows_skipped_manual", 0))
-    return out
-
-
 # ---- what the Control panel screen uses -----------------------------------------------------------------------------------------------------------------
 
 
@@ -279,7 +260,7 @@ async def status(session: AsyncSession) -> GoogleSyncStatus:
         enabled=row.enabled, gsc_site=row.gsc_site, ga4_property=row.ga4_property, has_key=bool(row.service_account_key), service_account_email=row.service_account_email,
         calculator_event=row.calculator_event,
         can_save_key=bool((get_settings().token_encryption_key or "").strip()), last_synced_at=row.last_synced_at, last_week_start=row.last_week_start, last_status=row.last_status,
-        last_error=row.last_error, recent=[GoogleSyncRunView(week_start=r.week_start, kind=r.kind, status=r.status, error=r.error, finished_at=r.finished_at) for r in runs],
+        last_error=row.last_error, recent=[GoogleSyncRunView(week_start=r.week_start, kind=r.kind, status=r.status, error=r.error, finished_at=r.finished_at, counts={k: v for k, v in (r.counts or {}).items() if isinstance(v, (int, float)) and not isinstance(v, bool)}) for r in runs],
     )  # fmt: skip
 
 

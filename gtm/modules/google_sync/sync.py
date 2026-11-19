@@ -253,6 +253,12 @@ async def _write_site(
     return written, skipped
 
 
+def to_site_rows(site_totals: dict[str, float]) -> list[tuple[str, float, str | None, str]]:
+    """Site numbers as (key, value, unit, source text) rows for ``_write_site``."""
+    units = {"search_console_ctr": "percent", "search_console_avg_position": "position", "ga4_return_visit_share": "percent"}
+    return [(k, v, units.get(k, "count"), GA4_TEXT if k.startswith("ga4_") else SC_TEXT) for k, v in site_totals.items()]
+
+
 async def sync_week(
     session: AsyncSession,
     client: ReportingClient,
@@ -344,19 +350,7 @@ async def sync_week(
         "search_console_ctr": _total(sc_all, "ctr") * 100, "search_console_avg_position": _total(sc_all, "position"), "ga4_sessions": _total(ga_all, "sessions"), "ga4_key_events": _total(ga_all, "keyEvents"),
     }  # fmt: skip
     site_totals |= extra
-    site_rows = [
-        (
-            k,
-            v,
-            {
-                "search_console_ctr": "percent",
-                "search_console_avg_position": "position",
-                "ga4_return_visit_share": "percent",
-            }.get(k, "count"),
-            GA4_TEXT if k.startswith("ga4_") else SC_TEXT,
-        )
-        for k, v in site_totals.items()
-    ]
+    site_rows = to_site_rows(site_totals)
 
     nested = await session.begin_nested()
     written_pages, skipped_pages = await _write_pages(session, entries)

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   getGoogleSyncStatusQueryKey,
@@ -69,6 +69,12 @@ export function GoogleSyncCard() {
   const reread = useGoogleSyncReread();
   const [again, setAgain] = useState<GoogleSyncRereadResult | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: getGoogleSyncStatusQueryKey() });
+  const running = (status.data?.recent ?? []).some((r) => r.kind === "manual" && r.status === "running");
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => void queryClient.invalidateQueries({ queryKey: getGoogleSyncStatusQueryKey() }), 5000);
+    return () => clearInterval(timer);
+  }, [running, queryClient]);
 
   if (status.isPending) return <Skeleton className="h-48 w-full" />;
   if (status.isError || !status.data) return <ErrorState title="The Google sync could not load" action={<Button size="sm" onClick={() => void status.refetch()}>Try again</Button>} />;
@@ -187,22 +193,29 @@ export function GoogleSyncCard() {
               Fill the next 3 weeks
             </Button>
           </span>
-          <p className="text-sm text-fg-muted">Or read the last 2 finished weeks again now, exactly as the Tuesday sync does: it picks up numbers added since (such as the GA4 event counts). Numbers someone typed or uploaded are never overwritten. Safe to repeat.</p>
+          <p className="text-sm text-fg-muted">Or read the site numbers of the last 2 finished weeks again now (GA4 and Search Console totals, the event counts, the listing referrals; not the per-page pass, so it takes seconds). It picks up numbers added since. Numbers someone typed or uploaded are never overwritten. One at a time. Safe to repeat.</p>
           <span className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="secondary"
-              disabled={!s.has_key || reread.isPending}
+              disabled={!s.has_key || reread.isPending || running}
               onClick={() => window.confirm("Read the last 2 finished weeks from Google again now? It only reads Google and rewrites the CRM's own synced numbers.") && reread.mutate(undefined, { onSuccess: (r) => { setAgain(r); void refresh(); }, onError: (e) => toast.error(problem(e, "Couldn't read the weeks again.")) })}
             >
               Re-read the last 2 finished weeks now
             </Button>
           </span>
+          {running ? <p role="status" className="text-sm text-fg">A re-read is running. This card updates itself when it finishes.</p> : null}
           {again ? (
             <div role="status" className="flex flex-col gap-1 text-sm">
-              <p className="font-medium text-fg">Read {again.weeks.length} {again.weeks.length === 1 ? "week" : "weeks"}{again.weeks.length ? ` (${again.weeks.map((w) => formatDay(w)).join(", ")})` : ""}. Wrote {formatNumber(again.site_rows_written + again.page_rows_written)} numbers; {formatNumber(again.site_rows_skipped_manual + again.page_rows_skipped_manual)} left alone because someone entered them.</p>
+              <p className="font-medium text-fg">Read {again.weeks.length} {again.weeks.length === 1 ? "week" : "weeks"}{again.weeks.length ? ` (${again.weeks.map((w) => formatDay(w)).join(", ")})` : ""}. Wrote {formatNumber(again.site_rows_written)} numbers; {formatNumber(again.site_rows_skipped_manual)} left alone because someone entered them.</p>
               {again.failed ? <p className="text-warning">Stopped: {again.failed} A task was left for a person.</p> : null}
             </div>
+          ) : !running ? (
+            <ul role="status" className="flex flex-col gap-1 text-sm">
+              {s.recent.filter((r) => r.kind === "manual" && r.status !== "running").slice(0, 2).map((r, i) => (
+                <li key={i}>Last re-read, week of {formatDay(r.week_start)}: {r.status === "ok" ? `${formatNumber(r.counts?.site_rows_written ?? 0)} numbers written, ${formatNumber(r.counts?.site_rows_skipped_manual ?? 0)} left alone because someone entered them (${formatDateTime(r.finished_at)}).` : `failed: ${r.error ?? "see the server log"}`}</li>
+              ))}
+            </ul>
           ) : null}
           {filled ? (
             <div role="status" className="flex flex-col gap-1 text-sm">
