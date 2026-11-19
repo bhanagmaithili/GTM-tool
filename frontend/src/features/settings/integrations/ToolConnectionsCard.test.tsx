@@ -45,6 +45,14 @@ describe("ToolConnectionsCard", () => {
     expect((screen.getByLabelText("Brevo API key (v3)") as HTMLInputElement).value).toBe("");
   });
 
+  it("shows what the last real run read and wrote, the AI answers counts too", () => {
+    const before = state.tool;
+    state.tool = { ...state.tool, enabled: true, last_synced_at: "2026-11-19T00:09:00Z", last_period: "2026-11-09", last_status: "ok", recent: [{ period: "2026-11-09", kind: "manual", status: "ok", finished_at: "2026-11-19T00:09:00Z", counts: { written: 1, skipped_manual: 0, aeo_answers_read: 300, aeo_engines: 3, aeo_numbers_written: 16, aeo_skipped: 0 } }] };
+    show();
+    expect(screen.getByText(/It worked\. 1 number written \(0 left alone because someone entered them\)\. AI answers: 300 answers read across 3 engines; 16 engine numbers written, 0 skipped\./)).toBeInTheDocument();
+    state.tool = before;
+  });
+
   it("tests, shows a dry run that keeps nothing, and turns on once saved", () => {
     state.calls = [];
     state.tool = { ...state.tool, ready: true, fields: [{ name: "api_key", label: "Brevo API key (v3)", secret: true, saved: true, value: null }] };

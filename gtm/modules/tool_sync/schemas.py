@@ -21,6 +21,7 @@ class ToolRunView(BaseModel):
     status: str
     error: str | None = None
     finished_at: datetime
+    counts: dict[str, float] = Field(default_factory=dict, description="What the run read and wrote (written, skipped_manual, and the per-tool counts such as the AI answers ones).")
 
 
 class ToolConnectionView(BaseModel):

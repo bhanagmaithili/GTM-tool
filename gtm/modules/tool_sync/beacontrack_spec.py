@@ -18,6 +18,7 @@ from gtm.integrations.beacontrack import BeaconTrack
 from gtm.integrations.brevo import ToolError
 from gtm.modules.marketing_plan import aeo_metrics
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
+from gtm.modules.tool_sync import beacontrack_tiles
 from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
 from gtm.platform.types import utc_now_naive
 
@@ -81,7 +82,7 @@ async def _fetch(client: BeaconTrack, monday: date) -> list[Site]:
     if not client.answers_table:
         raise ToolError("Choose the prompts and answers tables first (run Test connection to see them).")
     count = await client.prompt_count()
-    return [Site("aeo_prompts_tracked", float(count), "count")] if count is not None else []
+    return [Site("aeo_prompts_tracked", float(count), "count"), Site("beacontrack_prompts_tracked", float(count), "count")] if count is not None else []  # the second is the one the A. Be found tile reads
 
 
 async def _pull(session: AsyncSession, client: BeaconTrack, monday: date) -> dict[str, int]:
@@ -91,7 +92,8 @@ async def _pull(session: AsyncSession, client: BeaconTrack, monday: date) -> dic
     await session.flush()
     sunday = datetime.combine(monday + timedelta(days=6), datetime.min.time())
     written = await session.scalar(select(func.count()).select_from(MetricValueRecord).where(MetricValueRecord.source == aeo_metrics.BEACONTRACK_SOURCE, MetricValueRecord.as_of == sunday, MetricValueRecord.metric_key.startswith("aeo_", autoescape=True), MetricValueRecord.metric_key != "aeo_prompts_tracked"))  # the prompts count is already in "written"
-    return {"aeo_answers_read": len(rows), "aeo_engines": len(block), "aeo_skipped": len(skipped), "aeo_numbers_written": written or 0}
+    tiles = await beacontrack_tiles.write(session, block, sunday)
+    return {"aeo_answers_read": len(rows), "aeo_engines": len(block), "aeo_skipped": len(skipped), "aeo_numbers_written": (written or 0) + tiles}
 
 
 SPEC = ToolSpec(
@@ -111,5 +113,5 @@ SPEC = ToolSpec(
     pull=_pull,
     check=_check,
     csv_fallback="Type the numbers in Control panel > Edit tiles and numbers, or have the AI answers audit send them.",
-    keys=("aeo_prompts_tracked",),
+    keys=("aeo_prompts_tracked", "beacontrack_prompts_tracked"),
 )

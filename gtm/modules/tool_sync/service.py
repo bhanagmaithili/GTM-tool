@@ -116,7 +116,7 @@ async def view(session: AsyncSession, spec: ToolSpec) -> ToolConnectionView:
         tool=spec.tool, label=spec.label, about=spec.about, cadence=spec.cadence, enabled=row.enabled, ready=_ready(spec, row), csv_fallback=spec.csv_fallback,
         fields=[ToolFieldView(name=f.name, label=f.label, secret=f.secret, saved=bool(values.get(f.name)), value=None if f.secret else values.get(f.name)) for f in spec.fields],
         last_synced_at=row.last_synced_at, last_period=row.last_period, last_status=row.last_status, last_error=row.last_error,
-        recent=[ToolRunView(period=r.period, kind=r.kind, status=r.status, error=r.error, finished_at=r.finished_at) for r in runs],
+        recent=[ToolRunView(period=r.period, kind=r.kind, status=r.status, error=r.error, finished_at=r.finished_at, counts=r.counts or {}) for r in runs],
     )  # fmt: skip
 
 
@@ -356,7 +356,7 @@ async def run_period(session: AsyncSession, spec: ToolSpec, period: date, kind: 
             kind,
             "ok",
             started,
-            {"written": result.written, "skipped_manual": result.skipped_manual, **{k: v for k, v in result.numbers.items() if k.startswith("leads_")}},
+            {"written": result.written, "skipped_manual": result.skipped_manual, **{k: v for k, v in result.numbers.items() if k.startswith(("leads_", "aeo_"))}},
         )
         await _close_failure_task(session, spec.tool)
         return "ok"

@@ -6700,6 +6700,7 @@ export * from './toolPublishViewTool';
 export * from './toolPublishViewUrl';
 export * from './toolPublishViewWords';
 export * from './toolRunView';
+export * from './toolRunViewCounts';
 export * from './toolRunViewError';
 export * from './toolSwitchBody';
 export * from './toolTestResult';
