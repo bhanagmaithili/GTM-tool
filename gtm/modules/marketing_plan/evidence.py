@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content import publish
@@ -23,6 +23,7 @@ from gtm.platform.types import utc_now_naive
 
 STAGED_CHECK_DAYS, LIVE_CHECK_DAYS, MEASURE_DAYS = 3, 30, 30  # the hourly job keeps a staged page's check fresh; a live page's last check is the one that found it live
 GOOGLE_SOURCES = ("search_console", "ga4")
+PUBLISH_LOOKBACK_DAYS = 400  # a live page nobody has touched or checked for longer no longer says anything about this period; every row that is not live is always read
 
 
 @dataclass
@@ -50,18 +51,21 @@ def plain(name: str | None) -> str:
 
 async def pages(session: AsyncSession, key_of) -> Evidence:
     """Every piece that went through a publish path: the Studio Publisher's columns on the piece, and the tool-publish rows of EVERY slot the CRM has (Framer, Brevo, LinkedIn, Gmail draft, YouTube)."""
+    cutoff = utc_now_naive() - timedelta(days=PUBLISH_LOOKBACK_DAYS)
     out = Evidence(studio_on=await publish.slot_on(session))
     out.slot_on = out.studio_on
     for prog, name, kind, state, checked, live_url, staging in (await session.execute(select(
             ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind, ContentPieceRecord.publish_state, ContentPieceRecord.publish_checked_at,
-            ContentPieceRecord.live_url, ContentPieceRecord.staging_url).where(ContentPieceRecord.kind.in_(publish.KINDS), ContentPieceRecord.publish_state != "none"))).all():
+            ContentPieceRecord.live_url, ContentPieceRecord.staging_url).where(ContentPieceRecord.kind.in_(publish.KINDS), ContentPieceRecord.publish_state != "none",
+            or_(ContentPieceRecord.publish_state != "live", ContentPieceRecord.updated_at >= cutoff, ContentPieceRecord.publish_checked_at >= cutoff)))).all():
         out.pages.setdefault(key_of(prog, name), []).append(Page(state, checked, live_url or staging, by_person=state == "live", kind=kind))
     if await gates._has(session, "content_publish_slots"):
         out.slots_on = {k: bool(on) for k, on in (await session.execute(text("SELECT key, enabled FROM content_publish_slots"))).all()}
         out.slot_on = out.slot_on or any(out.slots_on.get(k) for k in FRAMER_SLOTS)
     if await gates._has(session, "content_tool_publishes"):
         for prog, name, kind, slot, state, checked, url, acted in (await session.execute(text(
-                "SELECT p.program, p.channel, p.kind, t.slot, t.state, t.checked_at, t.url, t.acted_by_id FROM content_tool_publishes t JOIN content_pieces p ON p.id = t.piece_id WHERE t.state <> 'none'"))).all():
+                "SELECT p.program, p.channel, p.kind, t.slot, t.state, t.checked_at, t.url, t.acted_by_id FROM content_tool_publishes t JOIN content_pieces p ON p.id = t.piece_id WHERE t.state <> 'none' "
+                "AND (t.state <> 'live' OR t.updated_at >= :cutoff OR t.checked_at >= :cutoff OR t.live_at >= :cutoff)"), {"cutoff": cutoff})).all():
             out.pages.setdefault(key_of(prog, name), []).append(Page(state, checked, url, by_person=acted is not None or state == "live", slot=slot, kind=kind))
     return out
 

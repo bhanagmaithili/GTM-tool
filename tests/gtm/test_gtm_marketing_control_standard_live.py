@@ -107,3 +107,36 @@ async def test_a_channel_run_by_a_connected_tool_with_a_sync_starts_and_the_draf
     pts = await _points(api, ceo, "Newsletter")
     assert pts["start"]["state"] == "yes" and "Brevo is on and last synced" in pts["start"]["why"]
     assert pts["draft"]["state"] == "no" and "not stored" not in pts["draft"]["why"]  # the draft point never claims Checker verdicts are unstored on a build that stores them
+
+
+async def test_the_publish_read_is_bounded_old_live_rows_are_left_out_and_every_not_live_row_is_read(api, db_session):
+    from sqlalchemy import event
+
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _channel(db_session, lead, "Newsletter", "Brevo")
+    now = utc_now_naive()
+    old = ContentPieceRecord(kind="newsletter", title="Old issue", channel="Newsletter", program="be-found", status="posted", approved_at=now - timedelta(days=900))
+    new = ContentPieceRecord(kind="newsletter", title="New issue", channel="Newsletter", program="be-found", status="approved", approved_at=now)
+    db_session.add_all([old, new])
+    await db_session.flush()
+    long_ago = now - timedelta(days=900)
+    db_session.add_all([ToolPublishRecord(piece_id=old.id, slot="marketing.email_publish", state="live", live_at=long_ago, checked_at=long_ago, acted_by_id=lead),
+                        ToolPublishRecord(piece_id=new.id, slot="marketing.email_publish", state="staged", checked_at=long_ago)])  # not live: always read, however old
+    await db_session.commit()
+    await db_session.execute(text("UPDATE content_tool_publishes SET updated_at = :t, created_at = :t"), {"t": long_ago})
+    await db_session.commit()
+    seen: list[str] = []
+    engine = db_session.bind.sync_engine if hasattr(db_session.bind, "sync_engine") else db_session.get_bind()
+
+    def spy(conn, cursor, statement, *args):
+        seen.append(statement)
+
+    event.listen(engine, "before_cursor_execute", spy)
+    try:
+        pts = await _points(api, ceo, "Newsletter")
+    finally:
+        event.remove(engine, "before_cursor_execute", spy)
+    assert pts["publish"]["state"] == "no" and "staged in" in pts["publish"]["why"]  # the 900-day-old live row is not read; the old staged one is
+    tool_sql = [q for q in seen if "FROM content_tool_publishes t JOIN content_pieces p" in q and "t.slot, t.state" in q]
+    assert tool_sql and all("t.state <> 'live' OR t.updated_at >=" in q for q in tool_sql), "the tool-publish read must carry a date bound on live rows"
