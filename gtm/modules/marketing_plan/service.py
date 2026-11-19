@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import campaigns, chain_view, crm_readers, gates, shared, standard, pointer, target, items as items_mod, roles, period as period_mod, tile_values, waiting as waiting_mod
+from gtm.modules.marketing_plan import campaigns, chain_view, crm_readers, gates, grid_live, shared, standard, pointer, target, items as items_mod, roles, period as period_mod, tile_values, waiting as waiting_mod
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
 from gtm.modules.tasks.recurrence import LABELS as RECURRENCE_LABELS
@@ -137,6 +137,7 @@ async def overview(session: AsyncSession, period: str) -> PlanOverview:
     await standard.attach(session, rows)
     await gates.attach(session, rows)
     await chain_view.attach(session, rows)
+    await grid_live.attach(session, rows, people, start, end)
     shared.reset(session)  # the memo must not outlive the page read: it would keep the loaded rows alive and stale
     everything = [(i, by_id[mid]) for mid, group in grouped.items() for i in group]
     by_value = {m.program_value or m.key: m for m in motions}
@@ -168,6 +169,7 @@ async def motion_page(session: AsyncSession, key: str, period: str) -> PlanMotio
     await standard.attach(session, rows)
     await gates.attach(session, rows)
     await chain_view.attach(session, rows)
+    await grid_live.attach(session, rows, people, start, end)
     shared.reset(session)  # the memo must not outlive the page read: it would keep the loaded rows alive and stale
     parked = frozenset(c.name for c in channels if c.motion_id == motion.id and group_of(c.state) == "parked")
     item_rows = sorted((_item(i, motion, people, parked) for i in mine), key=lambda r: (r.due_at is None, r.due_at))

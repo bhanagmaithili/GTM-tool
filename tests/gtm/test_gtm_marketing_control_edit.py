@@ -54,7 +54,7 @@ async def test_channel_edit_reassign_park_and_restart_leave_a_trail(api, db_sess
     parked = (await api.put(f"{BASE}/channels/{cid}/state", json={"state": "parked", "reason": "budget"}, headers=ceo)).json()
     assert parked["channel"]["group"] == "parked" and parked["channel"]["state_reason"] == "budget" and parked["open_items"] == 0
     back = (await api.put(f"{BASE}/channels/{cid}/state", json={"state": "on_track"}, headers=ceo)).json()
-    assert back["channel"]["group"] == "running" and back["channel"]["state_reason"] is None
+    assert back["channel"]["group"] == "planned" and back["channel"]["live"]["state"] == "not_started" and back["channel"]["state_reason"] is None  # restarted, but no record shows work yet: the filter group follows the facts
     trail = (await api.get(f"{BASE}/trail", params={"record_id": cid}, headers=ceo)).json()
     actions = {t["action"] for t in trail}
     assert {"reassign", "park", "restart"} <= actions

@@ -6,7 +6,8 @@ import { Link } from "react-router-dom";
 import { formatDay } from "@/shared/lib/format";
 import { ChainText } from "./ChainText";
 import { PagesToggle } from "./PagesTable";
-import { Chips, CountsText, Rows, StatePill, WorksIn, type Col } from "./parts";
+import { OwnerCell as Owner, MeasuredCell, ResultCell as Result, StateCell, ToolCell, WorksInCell } from "./GridCells";
+import { Chips, CountsText, Rows, type Col } from "./parts";
 import { StandardStrip } from "./StandardStrip";
 import { TargetEditor } from "./TargetEditor";
 
@@ -19,7 +20,6 @@ export const filterOptions = (rows: PlanChannelRow[]) => [
   { value: "parked" as Group, label: `Parked or blocked (${rows.filter((r) => r.group === "parked").length})` },
 ];
 
-const Owner = ({ r }: { r: PlanChannelRow }) => <span>{r.owner?.name ?? (r.owner_role_label ? <span>Unassigned <span className="text-fg-muted">({r.owner_role_label})</span></span> : null) ?? r.owner_note ?? <span className="text-fg-subtle">Unassigned</span>}{r.owner && r.owner_note ? <span className="block text-xs text-fg-muted">{r.owner_note}</span> : null}</span>;
 /** A channel that points at another motion shows that motion's own numbers: upcoming events, the next one and the checklist so far. */
 function Pointer({ r }: { r: PlanChannelRow }) {
   const p = r.pointer;
@@ -32,10 +32,9 @@ function Pointer({ r }: { r: PlanChannelRow }) {
   );
 }
 const TargetCell = ({ r }: { r: PlanChannelRow }) => (
-  <span className="flex flex-col"><TargetEditor channelId={r.id} label={r.target_label} count={r.target_count} per={r.target_per} canEdit />{r.rhythm ? <span className="text-xs text-fg-subtle">{r.rhythm}</span> : null}</span>
+  <span className="flex flex-col"><TargetEditor channelId={r.id} label={r.target_label} count={r.target_count} per={r.target_per} canEdit /><span className="text-xs text-fg-muted">{r.live?.output_text ? `Made: ${r.live?.output_text}` : "Nothing counted yet"}</span>{r.rhythm ? <span className="text-xs text-fg-subtle">{r.rhythm}</span> : null}</span>
 );
 const Approver = ({ r }: { r: PlanChannelRow }) => (r.approval_chains?.length ? <ChainText chains={r.approval_chains} /> : <span>{r.approver?.name ?? r.approver_note ?? <span className="text-fg-subtle">None</span>}</span>);
-const Result = ({ r }: { r: PlanChannelRow }) => (r.result_so_far ? <span title={[r.result_source, r.result_as_of].filter(Boolean).join(", as of ")}>{r.result_so_far}</span> : <span className="text-fg-subtle">—</span>);
 
 export function ChannelFilter({ rows, value, onChange }: { rows: PlanChannelRow[]; value: Group; onChange: (v: Group) => void }) {
   return <Chips label="Filter channels by state" options={filterOptions(rows)} value={value} onChange={onChange} />;
@@ -61,15 +60,15 @@ export function ChannelsTable({ rows, group, period, showMotion, actions }: { ro
     { head: "Channel", cell: (r) => <span className="font-medium text-fg">{r.name}<Pointer r={r} />{/framer/i.test(r.tool ?? "") ? <PagesToggle channelId={r.id} /> : null}</span> },
     { head: "Owner", cell: (r) => <Owner r={r} /> },
     { head: "Target output", cell: (r) => <TargetCell r={r} /> },
-    { head: "Owner works it in", cell: (r) => <WorksIn channel={r} /> },
+    { head: "Owner works it in", cell: (r) => <WorksInCell r={r} /> },
     { head: "Approver", hint: "Shows the approval chain where the channel has a content sequence; otherwise the channel's approver.", cell: (r) => <Approver r={r} /> },
-    { head: "Tool", cell: (r) => r.tool ?? "—" },
-    { head: "Measured by", cell: (r) => r.measured_by ?? "—" },
+    { head: "Tool", cell: (r) => <ToolCell r={r} /> },
+    { head: "Measured by", cell: (r) => <MeasuredCell r={r} /> },
     { head: "Result so far", cell: (r) => <Result r={r} /> },
     { head: period, cell: (r) => <CountsText counts={r.counts} /> },
     { head: "Audit findings", cell: (r) => (r.open_findings ? <span className={r.high_findings ? "font-medium text-red-600" : undefined}>{r.open_findings} open{r.high_findings ? `, ${r.high_findings} high` : ""}</span> : <span className="text-fg-subtle">None</span>) },
     ...(withStandard ? [{ head: "Standard", cell: (r: PlanChannelRow) => (r.standard ? <StandardStrip standard={r.standard} gates={r.gates} /> : <span className="text-fg-subtle">—</span>) }] : []),
-    { head: "State", cell: (r) => <StatePill channel={r} /> },
+    { head: "State", cell: (r) => <StateCell r={r} /> },
     ...(actions ? [{ head: "Edit plan", cell: actions }] : []),
   ];
   const grid = showMotion ? (withStandard ? GRIDS.motionWith : GRIDS.motion) : actions ? (withStandard ? GRIDS.editWith : GRIDS.edit) : (withStandard ? GRIDS.plainWith : GRIDS.plain);

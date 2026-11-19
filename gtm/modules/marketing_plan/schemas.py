@@ -110,6 +110,35 @@ class PlanPointer(BaseModel):
     checklist_total: int
 
 
+class PlanLiveSource(BaseModel):
+    """One column worked out from live records: the words, where they come from, when, and what is missing when nothing is bound."""
+    text: str | None = None
+    source: str | None = None
+    as_of: UtcDatetime | None = None
+    missing: str | None = Field(None, description="Set when nothing is bound: what is missing, in plain words.")
+
+
+class PlanLive(BaseModel):
+    """The grid's columns read from the records themselves. The stored plan values stay on the row as the fallback; nothing stored is changed."""
+    owner: PersonRef | None = Field(None, description="Who the records say owns it: its approved content sequence, else who holds its open tasks or pieces.")
+    owner_source: str | None = None
+    owner_plan: PersonRef | None = Field(None, description="The stored owner, only when it differs from the live one.")
+    output_text: str | None = Field(None, description="Actual output this period, counted from pieces and tasks: '2 posted, 1 approved'.")
+    output_count: int = 0
+    works_in_status: str | None = Field(None, description="exists = the place is built and holds rows for this channel; partly = built, no rows for this channel yet; needs_build = not built.")
+    works_in_status_label: str | None = None
+    works_in_why: str | None = None
+    tool: PlanLiveSource = Field(default_factory=PlanLiveSource)
+    measured_by: PlanLiveSource = Field(default_factory=PlanLiveSource)
+    result: PlanLiveSource = Field(default_factory=PlanLiveSource)
+    state: str | None = Field(None, description="The state the facts give; a person's decision states (parked, blocked, experiment, built but off, see Events, needs build) stay as recorded.")
+    state_label: str | None = None
+    state_reason: str | None = None
+    state_final: bool = Field(False, description="True when the state shown is a person's recorded decision.")
+    state_recorded_label: str | None = Field(None, description="The recorded state, only when the facts disagree with it.")
+    facts_state_label: str | None = Field(None, description="What the facts show, when a recorded decision disagrees with them.")
+
+
 class PlanChannelRow(BaseModel):
     id: uuid.UUID
     motion_key: str
@@ -122,6 +151,7 @@ class PlanChannelRow(BaseModel):
     approval_chains: list[PlanChain] = Field(default_factory=list, description="The approval chain of each content kind the channel uses, as stored (Approval settings).")
     gates: PlanGates | None = Field(None, description="The build gates G0 to G10 for the channel.")
     standard: PlanStandard | None = Field(None, description="The 7-point Standard read from the CRM, per channel.")
+    live: PlanLive = Field(default_factory=PlanLive, description="Owner, output, works-in, tool, measured by, result and state read from the live records.")
     owner_role: str | None = None
     owner_role_label: str | None = None
     approver_role: str | None = None
