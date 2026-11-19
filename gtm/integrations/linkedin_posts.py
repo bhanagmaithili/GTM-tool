@@ -11,11 +11,12 @@ from urllib.parse import quote
 
 import httpx
 
+from gtm.integrations import linkedin_version
 from gtm.modules.content.tool_publish import ToolSaysNo
 
 TOKEN_URL = "https://www.linkedin.com/oauth/v2/accessToken"
 API = "https://api.linkedin.com"
-API_VERSION = "202606"  # LinkedIn-Version, YYYYMM. LinkedIn retires a version about a year after it comes out; an admin can set a newer one on the slot.
+API_VERSION = linkedin_version.DEFAULT  # shared with ads, lead forms and the page; an admin can set a newer one on the slot.
 MAX_TEXT = 3000  # LinkedIn's limit for a post's text
 _TIMEOUT = 30
 
@@ -71,6 +72,8 @@ class LinkedInPosts:
     def _refusal(self, response: httpx.Response, doing: str) -> ToolSaysNo:
         if response.status_code in (401, 403):
             return ToolSaysNo(RECONNECT)
+        if response.status_code == 426:
+            return ToolSaysNo(linkedin_version.retired(self.version))
         if response.status_code == 429:
             return ToolSaysNo(BUSY)
         said = self._said(response)

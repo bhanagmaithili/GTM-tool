@@ -11,12 +11,13 @@ from typing import Any
 
 import httpx
 
+from gtm.integrations import linkedin_version
 from gtm.integrations.brevo import ToolError
 from gtm.integrations.oauth_refresh import access_token
 
 TOKEN_URL = "https://www.linkedin.com/oauth/v2/accessToken"
 BASE = "https://api.linkedin.com/rest"
-API_VERSION = "202410"
+API_VERSION = linkedin_version.DEFAULT
 _TIMEOUT = 30
 
 
@@ -33,7 +34,10 @@ class LinkedInPage:
         refresh_token: str,
         page_id: str,
         http: httpx.AsyncClient | None = None,
+        *,
+        version: str | None = None,
     ) -> None:
+        self.version = linkedin_version.pick(version)
         self._creds = (client_id, client_secret, refresh_token)
         self._org = f"urn:li:organization:{page_id.strip()}"
         self._http, self._token = http, None
@@ -56,7 +60,7 @@ class LinkedInPage:
     async def _get(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
         headers = {
             "Authorization": f"Bearer {await self._bearer()}",
-            "LinkedIn-Version": API_VERSION,
+            "LinkedIn-Version": self.version,
             "X-Restli-Protocol-Version": "2.0.0",
             "Accept": "application/json",
         }
@@ -68,6 +72,8 @@ class LinkedInPage:
                     response = await http.get(BASE + path, params=params, headers=headers)
         except httpx.HTTPError as error:
             raise ToolError("LinkedIn could not be reached.") from error
+        if response.status_code == 426:
+            raise ToolError(linkedin_version.retired(self.version))
         if response.status_code in (401, 403):
             raise ToolError(
                 "LinkedIn refused the request. Check the app has Community Management API access, the refresh token is current, and the signer is an admin of the page.",

@@ -14,13 +14,14 @@ from typing import Any
 from gtm.integrations.brevo import ToolError
 from gtm.integrations.linkedin_ads import LinkedInAds
 from gtm.modules.tool_sync.scopes import can_do
+from gtm.modules.tool_sync.linkedin_check import check_version as _check_version
 from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
 
 KEYS = ("linkedin_ads_spend", "linkedin_ads_impressions", "linkedin_ads_clicks", "linkedin_ads_ctr", "linkedin_ads_cpc")
 
 
 def _client(values: dict[str, str]) -> LinkedInAds:
-    return LinkedInAds(values["client_id"], values["client_secret"], values["refresh_token"], values["ad_account_id"])
+    return LinkedInAds(values["client_id"], values["client_secret"], values["refresh_token"], values["ad_account_id"], version=values.get("api_version"))
 
 
 async def _test(client: Any) -> str:
@@ -63,8 +64,10 @@ SPEC = ToolSpec(
         Field("client_secret", "LinkedIn app client secret", secret=True),
         Field("refresh_token", "LinkedIn refresh token", secret=True),
         Field("ad_account_id", "Ad account id (for example 515605957)"),
+        Field("api_version", "LinkedIn API version (optional; YYYYMM, leave empty for the CRM default; type a newer one if LinkedIn retires it)", optional=True),
     ),
     cadence="daily",
+    check=_check_version,
     make_client=_client,
     test=_test,
     fetch=_fetch,
