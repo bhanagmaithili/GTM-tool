@@ -4284,77 +4284,6 @@ export const useDraftContentRunNow = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * A second paid pipeline draft for a run the agent already drafted: its owner, creator or an admin. It replaces the draft in the same piece while that is still a draft; the old one stays in History.
- * @summary Redraft Content Run
- */
-export const getRedraftContentRunUrl = (runId: string,) => {
-
-
-  
-
-  return `/api/v2/content-sequences/runs/${runId}/redraft`
-}
-
-export const redraftContentRun = async (runId: string, options?: RequestInit): Promise<ContentRunItem> => {
-  
-  return apiFetch<ContentRunItem>(getRedraftContentRunUrl(runId),
-  {      
-    ...options,
-    method: 'POST'
-    
-    
-  }
-);}
-
-
-
-
-export const getRedraftContentRunMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redraftContentRun>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof redraftContentRun>>, TError,{runId: string}, TContext> => {
-
-const mutationKey = ['redraftContentRun'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof redraftContentRun>>, {runId: string}> = (props) => {
-          const {runId} = props ?? {};
-
-          return  redraftContentRun(runId,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RedraftContentRunMutationResult = NonNullable<Awaited<ReturnType<typeof redraftContentRun>>>
-    
-    export type RedraftContentRunMutationError = HTTPValidationError
-
-    /**
- * @summary Redraft Content Run
- */
-export const useRedraftContentRun = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redraftContentRun>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof redraftContentRun>>,
-        TError,
-        {runId: string},
-        TContext
-      > => {
-
-      const mutationOptions = getRedraftContentRunMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
  * One paid Studio package run again for a run whose packaging failed (its owner, creator or an admin). Only the package step re-runs on the approved piece; the piece is not changed.
  * @summary Package Again Content Run
  */
@@ -4422,6 +4351,77 @@ export const usePackageAgainContentRun = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPackageAgainContentRunMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A second paid pipeline draft for a run the agent already drafted: its owner, creator or an admin. It replaces the draft in the same piece while that is still a draft; the old one stays in History.
+ * @summary Redraft Content Run
+ */
+export const getRedraftContentRunUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/runs/${runId}/redraft`
+}
+
+export const redraftContentRun = async (runId: string, options?: RequestInit): Promise<ContentRunItem> => {
+  
+  return apiFetch<ContentRunItem>(getRedraftContentRunUrl(runId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRedraftContentRunMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redraftContentRun>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof redraftContentRun>>, TError,{runId: string}, TContext> => {
+
+const mutationKey = ['redraftContentRun'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof redraftContentRun>>, {runId: string}> = (props) => {
+          const {runId} = props ?? {};
+
+          return  redraftContentRun(runId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RedraftContentRunMutationResult = NonNullable<Awaited<ReturnType<typeof redraftContentRun>>>
+    
+    export type RedraftContentRunMutationError = HTTPValidationError
+
+    /**
+ * @summary Redraft Content Run
+ */
+export const useRedraftContentRun = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redraftContentRun>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof redraftContentRun>>,
+        TError,
+        {runId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRedraftContentRunMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

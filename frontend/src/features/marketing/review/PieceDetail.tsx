@@ -24,6 +24,7 @@ import { PieceByline } from "./PieceByline";
 import { PieceClaims } from "./PieceClaims";
 import { PieceCompetitor } from "./PieceCompetitor";
 import { ResearchNotes } from "./ResearchNotes";
+import { SearchEvidence } from "./SearchEvidence";
 import { PieceLinks } from "./PieceLinks";
 import { MeasureCard } from "./MeasureCard";
 import { CheckerPanel } from "./CheckerPanel";
@@ -112,6 +113,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
       <PieceCompetitor piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceByline piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <ResearchNotes piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
+      <SearchEvidence piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceClaims piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <Field label="Draft">
         {piece.readable ? (

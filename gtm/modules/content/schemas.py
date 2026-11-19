@@ -82,6 +82,7 @@ class ContentPieceChange(BaseModel):
     claim_ids: list[uuid.UUID] | None = Field(None, max_length=30)
     competitor: str | None = Field(None, max_length=120)
     research_notes: str | None = Field(None, max_length=8000, description="Public, recent sources about the topic (an article) or the rival (a comparison page): links and key facts, one block per source. The drafter reads them; it will not write without research.")
+    use_search_evidence: bool | None = Field(None, description="False turns off the search evidence (Search Console, website checks, AI answers gaps) that is added to this piece's research; True turns it back on.")
 
 
 class Say(BaseModel):
@@ -168,6 +169,7 @@ class ContentPiece(BaseModel):
     claims: list[LinkedClaim] = Field(default_factory=list, description="The competitor claims it uses, with what each is today.")
     competitor: str | None = Field(None, description="The competitor a comparison page compares us with; empty for every other kind until set.")
     research_notes: str | None = Field(None, description="The research notes an author pasted for an article or a comparison page (what the content pipeline's drafter reads as research); empty for every other kind or until set.")
+    use_search_evidence: bool = Field(True, description="Whether the search evidence is added to this piece's research (on unless its author turned it off).")
     chain: list[ChainState] = Field(description="Its approval steps, when this kind of piece has a chain: who, and which are done. Empty for a single approval.")
     created_at: datetime
     updated_at: datetime
