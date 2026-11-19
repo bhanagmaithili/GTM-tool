@@ -49,6 +49,24 @@ def same_question(first: str, second: str) -> bool:
     return min(len(one), len(two)) >= MIN_CONTENT_WORDS and similarity(one, two) >= SAME_QUESTION
 
 
+def group_questions(found: Iterable[tuple[object, str, str, object]], max_answers: int = 3) -> list[dict]:
+    """Groups near-identical questions from (source, question, answer, link) rows. ``sources`` holds the distinct emails or calls that asked it."""
+    groups: list[dict] = []
+    for source, question, answer, link in found:
+        for group in groups:
+            if same_question(group["question"], question):
+                group["sources"].add(source)
+                group["links"].setdefault(source, link)
+                if answer not in group["answers"] and len(group["answers"]) < max_answers:
+                    group["answers"].append(answer)
+                if len(answer) > len(group["answer"]):
+                    group["answer"] = answer
+                break
+        else:
+            groups.append({"question": question, "answer": answer, "answers": [answer], "sources": {source}, "links": {source: link}})
+    return groups
+
+
 def key_of(question: str) -> str:
     return " ".join(sorted(content_words(question)))[:120]
 

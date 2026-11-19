@@ -128,6 +128,19 @@ describe("Settings: FAQs", () => {
     expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/Last checked 2026-11-19: email 2, meetings failed \(RuntimeError: unreadable\)/);
   });
 
+  it("the note says how many calls were cut at the cap", () => {
+    api.data = page({ last_checked: { on: "2026-11-19", found: 1, sources: [{ source: "email", found: 0, error: null }, { source: "meetings", found: 1, error: null, cut: 3, calls: 9, no_turns: 1 }] } });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/3 calls were cut at 40,000 characters/);
+  });
+
+  it("a suggestion asked in one call says so", () => {
+    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 1, workspace: "sales" as const, created_at: "2026-11-06T10:00:00Z" };
+    api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "single_call", ...base }] });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("suggestion-source").textContent).toBe("Source: meeting, asked in one call only.");
+  });
+
   it("each suggestion says whether it came from a meeting or an email", () => {
     const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 2, workspace: "sales" as const, created_at: "2026-11-06T10:00:00Z" };
     api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "meeting", ...base }, { id: "b", question: "From a reply?", ...base }] });

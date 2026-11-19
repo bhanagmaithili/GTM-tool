@@ -39623,6 +39623,16 @@
       "FaqSourceCheck": {
         "description": "One source of suggestions (email, meetings) at the last daily run: how many it added, or why it failed.",
         "properties": {
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cut": {
+            "default": 0,
+            "title": "Cut",
+            "type": "integer"
+          },
           "error": {
             "anyOf": [
               {
@@ -39636,6 +39646,11 @@
           },
           "found": {
             "title": "Found",
+            "type": "integer"
+          },
+          "no_turns": {
+            "default": 0,
+            "title": "No Turns",
             "type": "integer"
           },
           "source": {

@@ -24,10 +24,11 @@ A = [
 
 
 def transcript(order=(0, 1, 2), tail=""):
-    lines = ["00:00:03 Rep Alpha: Thanks for joining everyone, shall we begin with a quick walk through?"]
+    """The real Gemini shape with synthetic text: BOM, CRLF, a summary first, standalone timestamp lines, plain 'Full Name: text' turns, a stray character before a name, an unlabelled continuation line and a short client interjection."""
+    lines = ["\ufeffMeeting notes", "Attendees: Rep Alpha, Guest Beta", "* Onboarding: they talked about rollout.", "Action items:", "* Rep Alpha: send the follow up.", "", "00:00:03", "", "", "Rep Alpha: Thanks for joining everyone, shall we begin with a quick walk through?"]
     for n, i in enumerate(order):
-        lines += [f"00:0{n + 1}:10 Guest Beta: Right, that is helpful. {Q[i]}", f"00:0{n + 1}:40 Rep Alpha: {A[i]}", "continuing on the same turn with a little more detail."]
-    return "\n".join(lines) + tail
+        lines += [f"0{n}:10:00", "", "", f"Guest Beta: Right, that is helpful. {Q[i]}", "Guest Beta: Right." if n == 1 else "", f"\u00d2Rep Alpha: {A[i]}" if n == 2 else f"Rep Alpha: {A[i]}", "continuing on the same turn with a little more detail."]
+    return "\r\n".join(lines) + tail
 
 
 async def call(session, *, owner=None, text_=None, internal=False, workspace=None, attendees=None, days=2, rep_name="Rep Alpha"):
@@ -71,10 +72,32 @@ async def test_three_questions_asked_in_two_calls_become_suggestions_from_meetin
     assert [r.title for r in await bells(db_session, admin.user_id)] == ["3 new FAQ suggestions to review"], "one bell for the combined count"
 
 
-async def test_a_question_asked_once_is_not_suggested_unless_answered_at_length(db_session):
+async def test_a_question_asked_once_is_a_single_call_suggestion_when_the_rep_answers_at_length(db_session):
     rep = await rep_actor(db_session)
     await call(db_session, owner=rep.user_id, text_=transcript())
-    assert await suggest.run(db_session, now()) == 0
+    assert await suggest.run(db_session, now()) == 3
+    rows = await pending(db_session)
+    assert {r.added_via for r in rows} == {"single_call"} and {r.asked_count for r in rows} == {1}
+
+
+async def test_a_short_answer_asked_once_gives_nothing_and_there_is_no_character_door(db_session):
+    rep = await rep_actor(db_session)
+    long_but_few_words = "Yes, " + "Antidisestablishmentarianism " * 3 + "works."
+    text_ = transcript().replace(A[0], long_but_few_words * 3)
+    text_ = text_.replace(A[1], "Quite soon after we start.").replace(A[2], "Yes there are connectors for the common stores.")
+    await call(db_session, owner=rep.user_id, text_=text_)
+    assert await suggest.run(db_session, now()) == 0, "under 25 words (the first is over 300 characters but 12 words)"
+
+
+async def test_single_call_suggestions_are_capped_at_five_a_run(db_session):
+    rep = await rep_actor(db_session)
+    topics = ["billing exports", "sandbox environments", "audit trails", "mobile access", "email templates", "role permissions", "report scheduling", "data retention"]
+    for topic in topics:
+        body = transcript().replace(Q[0], f"Does Beacon support {topic} for our whole team?").replace(Q[1], "Is there anything else to think about?").replace(Q[2], "Is there anything more to think about?")
+        body = body.replace(A[0], f"Yes, Beacon supports {topic} and your admin sets it up during onboarding together with the team in short sessions over a few weeks.")
+        await call(db_session, owner=rep.user_id, text_=body)
+    await suggest.run(db_session, now())
+    assert len([r for r in await pending(db_session) if r.added_via == "single_call"]) <= 5
 
 
 async def test_an_internal_an_ignored_a_not_synced_and_a_partner_call_give_nothing(db_session):
@@ -86,7 +109,8 @@ async def test_an_internal_an_ignored_a_not_synced_and_a_partner_call_give_nothi
     await db_session.execute(text("INSERT INTO meeting_ignores (id, meeting_id, created_by_id, created_at) VALUES (:i, :m, :u, :n)"), {"i": uuid.uuid4(), "m": ignored, "u": owner, "n": now()})
     await call(db_session, owner=owner, text_=transcript(), days=3)  # the other, with the ignored one that makes two
     await db_session.flush()
-    assert await suggest.run(db_session, now()) == 0, "the internal, the partner and the ignored one leave a single call: nothing asked twice"
+    assert await suggest.run(db_session, now()) == 3
+    assert {r.asked_count for r in await pending(db_session)} == {1}, "the internal, the partner and the ignored one leave a single call: nothing asked twice"
 
 
 async def test_a_not_synced_reps_calls_are_never_read(db_session):
@@ -111,10 +135,11 @@ async def test_a_text_with_a_single_label_or_none_gives_nothing(db_session):
 
 async def test_a_cut_transcript_ends_on_a_question_without_failing(db_session):
     rep = await rep_actor(db_session)
-    cut = "\n00:09:00 Guest Beta: And one more thing, can Beacon connect to our existing document"
+    cut = "\r\n00:09:00\r\n\r\nGuest Beta: And one more thing, can Beacon connect to our existing document"
     await call(db_session, owner=rep.user_id, text_=transcript() + cut + "?")
     await call(db_session, owner=rep.user_id, text_=transcript((0, 1)) + cut)
-    assert await suggest.run(db_session, now()) == 2
+    assert await suggest.run(db_session, now()) == 3
+    assert sorted(r.asked_count for r in await pending(db_session)) == [1, 2, 2], "the cut last question has no answer and is left out"
 
 
 async def test_one_source_failing_does_not_stop_the_other_and_says_why(db_session, monkeypatch):
@@ -124,7 +149,7 @@ async def test_one_source_failing_does_not_stop_the_other_and_says_why(db_sessio
     async def broken(session, when):
         raise RuntimeError("transcripts table unreadable")
 
-    monkeypatch.setattr(source, "candidates", broken)
+    monkeypatch.setattr(source, "read", broken)
     assert await suggest.run(db_session, now()) == 1
     assert await suggest.last_sources(db_session) == [("email", 1, None), ("meetings", 0, "RuntimeError: transcripts table unreadable")]
 
@@ -152,6 +177,55 @@ def test_which_side_a_speaker_is_on():
 def test_questions_are_real_questions_with_enough_words():
     assert source.questions_in("Right. Okay? Does Beacon support single sign on for our team? Make sense?") == ["Does Beacon support single sign on for our team?"]
     assert [t.speaker for t in source.turns_of(transcript())] == ["Rep Alpha", "Guest Beta", "Rep Alpha", "Guest Beta", "Rep Alpha", "Guest Beta", "Rep Alpha"]
+
+
+FRAGMENTS = ["anyone else we waiting for?", "so that's why we can review the whole thing?", "in terms of what it's doing at the moment?", "and how does it work?", "you know what I mean, right?", "yeah so that makes sense to you?", "Does it cost around 20 dollars for each user per month?", "Can you hear me and see my screen okay now?", "it is what it is and they are the ones?"]
+
+
+def test_fragments_and_backchannel_are_not_questions():
+    for fragment in FRAGMENTS:
+        assert source.questions_in(fragment) == [], fragment
+    assert source.questions_in("And how does the rollout work for a team like ours?") == ["And how does the rollout work for a team like ours?"]
+
+
+def test_the_real_gemini_shape_reads_and_a_cut_or_summary_only_text_is_fine():
+    turns = source.turns_of(transcript())
+    assert turns[0].speaker == "Rep Alpha" and all(t.speaker in {"Rep Alpha", "Guest Beta"} for t in turns), "summary ignored, stray char before a name tolerated"
+    assert "continuing on the same turn" in turns[2].text
+    assert source.turns_of("\ufeffNotes\r\n* Topic: a summary only\r\nAction items:\r\n* Do a thing") == []
+    assert [t.speaker for t in source.turns_of("[00:01:02] Rep Alpha: hello there\n**Guest Beta**: a longer reply")] == ["Rep Alpha", "Guest Beta"], "the older shape"
+
+
+def test_names_match_by_first_and_last_token_in_any_case():
+    ours, theirs = source.sides([{"name": "REP  alpha", "email": "r@beacon.li"}, {"name": "Guest Q Beta", "email": "g@globex.com"}], set(), {"beacon.li"})
+    assert source.side_of("Rep Alpha", ours, theirs, True) == "ours" and source.side_of("guest beta", ours, theirs, True) == "theirs"
+
+
+def test_a_client_interjection_is_skipped_and_a_client_question_ends_the_search():
+    ours, theirs = {"rep alpha"}, {"guest beta"}
+    q = Q[0]
+    turns = [source.Turn("Guest Beta", q), source.Turn("Guest Beta", "Okay got it."), source.Turn("Rep Alpha", A[0])]
+    assert len(source.pairs_of([source.Turn("Guest Beta", q), source.Turn("Rep Alpha", A[0])], ours, theirs, True)) == 1
+    assert len(source.pairs_of(turns, ours, theirs, True)) == 1
+    blocked = [source.Turn("Guest Beta", q), source.Turn("Guest Beta", Q[1]), source.Turn("Rep Alpha", A[1])]
+    assert [p[0] for p in source.pairs_of(blocked, ours, theirs, True)] == [Q[1]]
+
+
+async def test_a_call_with_no_turns_is_counted_not_an_error(db_session):
+    rep = await rep_actor(db_session)
+    await call(db_session, owner=rep.user_id, text_="\ufeffNotes\r\n* Topic: a summary only with no transcript below")
+    await call(db_session, owner=rep.user_id, text_=transcript(), days=3)
+    await suggest.run(db_session, now())
+    assert await suggest.last_extras(db_session) == {"email": {}, "meetings": {"calls": 2, "no_turns": 1, "cut": 0}}
+    assert [e for _, _, e in await suggest.last_sources(db_session)] == [None, None]
+
+
+async def test_calls_cut_at_the_cap_are_counted(db_session):
+    rep = await rep_actor(db_session)
+    await call(db_session, owner=rep.user_id, text_=(transcript() + "\r\n" + "Guest Beta: filler words go here and here. " * 1200)[:40000])
+    await suggest.run(db_session, now())
+    assert (await suggest.last_extras(db_session))["meetings"]["cut"] == 1
+    assert (await service.page(db_session, await admin_actor(db_session))).last_checked.sources[1].cut == 1
 
 
 def test_a_heading_in_notes_is_not_a_speaker():

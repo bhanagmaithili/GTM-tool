@@ -10,7 +10,10 @@ import type { FaqSourceCheckError } from './faqSourceCheckError';
  * One source of suggestions (email, meetings) at the last daily run: how many it added, or why it failed.
  */
 export interface FaqSourceCheck {
+  calls?: number;
+  cut?: number;
   error?: FaqSourceCheckError;
   found: number;
+  no_turns?: number;
   source: string;
 }

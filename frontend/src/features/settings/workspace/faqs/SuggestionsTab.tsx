@@ -11,7 +11,7 @@ type Run = (task: () => Promise<FaqPage>, done: string) => Promise<void>;
 const asInput = (item: SuggestionRead): FaqIn => ({ question: item.question, answer: item.proposed_answer ?? "", product_area: "", motion: "", persona: "", workspace: item.workspace, reviewed: false });
 
 /** Where the CRM found it: a client meeting, an email reply, or Zippy (which says who asked). */
-const sourceOf = (item: SuggestionRead) => (item.added_via === "meeting" ? "Source: meeting." : item.added_via ? "" : "Source: email.");
+const sourceOf = (item: SuggestionRead) => (item.added_via === "meeting" ? "Source: meeting." : item.added_via === "single_call" ? "Source: meeting, asked in one call only." : item.added_via ? "" : "Source: email.");
 
 function One({ item, view, busy, run }: { item: SuggestionRead; view: FaqPage; busy: boolean; run: Run }) {
   const [mode, setMode] = useState<"edit" | "merge" | null>(null);
