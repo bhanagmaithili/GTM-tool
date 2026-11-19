@@ -282,7 +282,7 @@ async def test_the_real_g2_client_only_reads_and_names_a_wrong_token_or_id(db_se
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append((request.method, request.headers.get("authorization", "")))
-        if request.url.path.endswith("/reviews"):
+        if request.url.path.endswith("/survey-responses"):
             return httpx.Response(200, json={"data": [{"attributes": {"submitted_at": "2026-11-10T08:00:00Z"}}]})
         return httpx.Response(200, json={"data": {"attributes": {"name": "Beacon", "star_rating": 4.5}}})
 

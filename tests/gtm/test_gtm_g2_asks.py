@@ -86,6 +86,33 @@ async def test_the_specs_pull_reads_the_clients_reviews_and_the_dry_run_keeps_no
     assert (await db_session.scalars(select(Ask.status))).one() == "done"
 
 
+async def test_the_real_client_reads_survey_responses_public_and_moderated_only_across_pages_and_never_matches_on_a_person():
+    """The live v1 shape (probe 19 Nov): survey-responses with star_rating/is_public/submitted_at/moderated_at/user_name and no company."""
+    pages = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        pages.append((request.url.path, request.url.params.get("page[number]")))
+        assert request.url.path == "/api/v1/products/99/survey-responses"
+        number = int(request.url.params["page[number]"])
+        row = lambda i, day, **kw: {"id": str(i), "attributes": {"star_rating": 5, "title": "t", "is_public": True, "submitted_at": f"{day}T08:00:00Z", "moderated_at": f"{day}T09:00:00Z", "user_name": "Pat Reviewer", **kw}}  # noqa: E731
+        if number == 1:
+            return httpx.Response(200, json={"data": [row(i, "2026-11-0%d" % (1 + i % 9)) for i in range(100)]})
+        return httpx.Response(200, json={"data": [row(500, "2026-11-12"), row(501, "2026-11-13", is_public=False), row(502, "2026-11-14", moderated_at=None), row(503, "bad-date")]})
+
+    client = G2("TOK", "99", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    reviews = await client.reviews()
+    assert [p for _, p in pages] == ["1", "2"] and len(reviews) == 101  # 100 + the one public, moderated, dated row of page 2
+    assert reviews[0] == {"id": "500", "day": date(2026, 11, 12), "company": None}  # newest first; the reviewer's name is not a company
+    assert "501" not in {r["id"] for r in reviews} and "502" not in {r["id"] for r in reviews}
+
+
+async def test_a_review_with_no_company_closes_no_ask(db_session):
+    """No company in the response: the sync closes nothing; a person marks the ask received."""
+    db_session.add(_ask(await make_account(db_session, name="Acme Inc")))
+    await db_session.flush()
+    assert await g2_asks.close_for(db_session, [{"id": "500", "day": date(2026, 11, 12), "company": None}], WEEK, NOW) == {"g2_reviews_matched": 0, "g2_asks_closed": 0}
+
+
 async def test_the_real_client_reads_each_reviews_company_and_asks_g2_once_for_both_uses():
     seen = []
 
