@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 
-import type { PeopleBulkResult } from "@/shared/api/generated/model";
+import type { EnrollCheck, PeopleBulkResult } from "@/shared/api/generated/model";
 import { checkPeopleMove, movePeople, useListSequences } from "@/shared/api/generated/sequences/sequences";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber } from "@/shared/lib/format";
 import { Button, Dialog, Field, Select, toast } from "@/shared/ui";
+import { EnrollBlockers } from "./EnrollBlockers";
 import { inTurns } from "./usePeopleSelection";
 
 const people = (count: number) => `${formatNumber(count)} ${count === 1 ? "person" : "people"}`;
@@ -33,9 +34,12 @@ export function MoveDialog({ sequenceId, ids, onClose, onDone }: { sequenceId: s
   const [to, setTo] = useState("");
   const [check, setCheck] = useState<PeopleBulkResult | null>(null);
   const [busy, setBusy] = useState<"check" | "move" | null>(null);
+  // Who the mover takes past a judgement call the other sequence holds them on, by person, with why (20 Nov 2026): the same override as when adding someone.
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setCheck(null);
+    setOverrides({});
     if (!to) return;
     let stale = false;
     setBusy("check");
@@ -51,7 +55,8 @@ export function MoveDialog({ sequenceId, ids, onClose, onDone }: { sequenceId: s
   const move = async () => {
     setBusy("move");
     try {
-      onDone(await inTurns(ids, (part) => movePeople(sequenceId, { enrollment_ids: part, to_sequence_id: to })));
+      const past = Object.entries(overrides).map(([prospect_id, reason]) => ({ prospect_id, reason }));
+      onDone(await inTurns(ids, (part) => movePeople(sequenceId, { enrollment_ids: part, to_sequence_id: to, overrides: past })));
       onClose();
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "The move didn't work");
@@ -59,6 +64,13 @@ export function MoveDialog({ sequenceId, ids, onClose, onDone }: { sequenceId: s
       setBusy(null);
     }
   };
+
+  // Held by a judgement call (a reply, a cool-down the switch keeps, a teammate's deal): shown by what holds them, with Override for whoever may. The rest can't move at all.
+  const judged = (check?.left ?? []).filter((person) => person.blockers?.length);
+  const fixed = (check?.left ?? []).filter((person) => !person.blockers?.length);
+  const blocked: EnrollCheck[] = judged.map((person) => ({ prospect_id: person.prospect_id, name: person.name, ok: false, reason: person.reason, blockers: person.blockers, also: person.also, can_override: person.can_override }));
+  const letPast = judged.filter((person) => person.can_override && overrides[person.prospect_id]).length;
+  const moving = (check?.done ?? 0) + letPast;
 
   return (
     <Dialog
@@ -72,8 +84,8 @@ export function MoveDialog({ sequenceId, ids, onClose, onDone }: { sequenceId: s
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" loading={busy === "move"} disabled={!check || check.done === 0 || busy !== null} onClick={() => void move()}>
-            {check ? `Move ${people(check.done)}` : "Move"}
+          <Button variant="primary" loading={busy === "move"} disabled={!check || moving === 0 || busy !== null} onClick={() => void move()}>
+            {check ? `Move ${people(moving)}` : "Move"}
           </Button>
         </>
       }
@@ -92,8 +104,19 @@ export function MoveDialog({ sequenceId, ids, onClose, onDone }: { sequenceId: s
         {busy === "check" ? <p className="text-sm text-fg-muted">Checking who can move…</p> : null}
         {check ? (
           <>
-            <p className="text-sm text-fg">{check.done ? `${people(check.done)} will move.` : "Nobody can move to that sequence."}</p>
-            <LeftList left={check.left} />
+            <p className="text-sm text-fg">
+              {check.done ? `${people(check.done)} will move.` : letPast ? "" : "Nobody can move to that sequence."}
+              {letPast ? ` ${people(letPast)} ${check.done ? "more " : ""}by override.` : ""}
+            </p>
+            {blocked.length ? (
+              <EnrollBlockers
+                rows={blocked}
+                overrides={overrides}
+                onOverride={(chosen, reason) => setOverrides((current) => ({ ...current, ...Object.fromEntries(chosen.map((id) => [id, reason])) }))}
+                onUndo={(chosen) => setOverrides((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !chosen.includes(id))))}
+              />
+            ) : null}
+            <LeftList left={fixed} />
           </>
         ) : null}
       </div>

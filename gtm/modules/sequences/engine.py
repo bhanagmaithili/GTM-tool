@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send.settings import sending_on
 from gtm.modules.outreach import linkedin_rules
-from gtm.modules.sequences import event_merge
+from gtm.modules.sequences import event_merge, phone_steps
 from gtm.modules.sequences.conditions import condition_holds, own_condition_false  # noqa: F401  (condition_holds is read as engine.condition_holds elsewhere)
 from gtm.modules.outreach import making as outreach_making
 from gtm.modules.outreach import system_tasks
@@ -29,7 +29,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import rules, stops, timing
 from gtm.modules.sequences.merge import render, values_for
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
-from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, MANUAL_KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, PHONE_TOUCH_KINDS, outreach_settings
+from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, MANUAL_KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, outreach_settings
 from gtm.platform.identity import UserRecord
 
 tasks = table(
@@ -143,7 +143,8 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
         settled = linkedin in (linkedin_rules.DRAFT, linkedin_rules.MANUAL)
         skip_linkedin = linkedin is not None and not settled
         # A WhatsApp or iMessage has nowhere to go without a number, so in a campaign it's skipped for them, whatever the step's own condition says.
-        no_phone = reviewed and contact is not None and step.kind in PHONE_TOUCH_KINDS and not (contact.phone or "").strip()
+        # A call too (R3.3, 20 Nov 2026): with no number, or one a rep marked wrong, there is nothing to dial, so the rep isn't asked again. It comes back when a number does (phone_steps).
+        no_phone = reviewed and contact is not None and step.kind in phone_steps.NEEDS_NUMBER and not phone_steps.dialable(contact)
         # A reviewed Marketing sequence honours a step's own "only if" on its LinkedIn steps too (E47-4): a false one skips the step and the sequence goes on.
         own_false = own_condition_false(step, sequence, contact)
         if contact is None or not (settled or condition_holds(step, contact)) or own_false or no_email or skip_linkedin or no_phone:

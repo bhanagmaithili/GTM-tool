@@ -6,6 +6,12 @@
  */
 
 export interface PeopleLeft {
+  /** The reasons after the first, which an override lets them past too. */
+  also?: string[];
+  /** On a move: every judgement call holding them back, the first being the one in reason. Empty when it is something nobody can override. */
+  blockers?: string[];
+  /** You may move them past it, with a reason. */
+  can_override?: boolean;
   name: string;
   prospect_id: string;
   /** Why they stay where they are, in plain words. */

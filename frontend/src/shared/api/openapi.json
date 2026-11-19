@@ -31497,6 +31497,12 @@
             ],
             "title": "Phone"
           },
+          "phone_status": {
+            "default": "unknown",
+            "description": "valid, invalid or unknown. A number a rep marked wrong (invalid) isn't dialled: Start calling leaves it out.",
+            "title": "Phone Status",
+            "type": "string"
+          },
           "thread_url": {
             "anyOf": [
               {
@@ -72125,6 +72131,28 @@
       },
       "PeopleLeft": {
         "properties": {
+          "also": {
+            "description": "The reasons after the first, which an override lets them past too.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Also",
+            "type": "array"
+          },
+          "blockers": {
+            "description": "On a move: every judgement call holding them back, the first being the one in reason. Empty when it is something nobody can override.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "can_override": {
+            "default": false,
+            "description": "You may move them past it, with a reason.",
+            "title": "Can Override",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -72159,6 +72187,15 @@
             "maxItems": 500,
             "minItems": 1,
             "title": "Enrollment Ids",
+            "type": "array"
+          },
+          "overrides": {
+            "description": "People to move past a blocker the other sequence holds them on, each with a reason, as when adding someone (20 Nov 2026). Only whoever may override it can; the reason goes on their timeline and in the access log.",
+            "items": {
+              "$ref": "#/components/schemas/EnrollOverride"
+            },
+            "maxItems": 5000,
+            "title": "Overrides",
             "type": "array"
           },
           "to_sequence_id": {

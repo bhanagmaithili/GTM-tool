@@ -108,6 +108,11 @@ async def finish(session: AsyncSession, job_id: str, now: datetime) -> int:
         missing = _missing_now(person, list(row.asked or [])) if person is not None else list(row.asked or [])
         row.status, row.finished_at, row.still_missing = DONE, now, missing
         row.found = [name for name in (row.asked or []) if name not in missing]
+        # R3.3 (20 Nov 2026): a number found brings their latest skipped call step back; none found is said once, and the rep is no longer asked for one.
+        if person is not None and "phone" in (row.asked or []):
+            from gtm.modules.sequences import phone_steps
+
+            await (phone_steps.still_no_number if "phone" in missing else phone_steps.number_found)(session, row.contact_id, now)
     await session.commit()
     return len(rows)
 

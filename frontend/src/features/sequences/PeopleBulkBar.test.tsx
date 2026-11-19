@@ -86,7 +86,7 @@ describe("several people at once on a sequence's People tab", () => {
     expect(screen.getByText(/Marked do not contact/)).toBeInTheDocument();
     expect(api.check).toHaveBeenCalledWith("s1", { enrollment_ids: ["a", "b"], to_sequence_id: "s2" });
     fireEvent.click(screen.getByRole("button", { name: "Move 1 person" }));
-    await waitFor(() => expect(api.move).toHaveBeenCalledWith("s1", { enrollment_ids: ["a", "b"], to_sequence_id: "s2" }));
+    await waitFor(() => expect(api.move).toHaveBeenCalledWith("s1", { enrollment_ids: ["a", "b"], to_sequence_id: "s2", overrides: [] }));
     // Afterwards, who stayed is still on screen.
     expect(await screen.findByText("Some people stayed where they are")).toBeInTheDocument();
   });

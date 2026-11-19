@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from gtm.modules.outreach import capacity
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sequences import bulk, rules, views
+from gtm.modules.sequences import bulk, removal, rules, views
 from gtm.modules.sequences.bulk_schemas import PeopleBulkIn, PeopleMoveIn
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 from gtm.platform.access_log import AccessEventRecord
@@ -134,7 +134,7 @@ async def test_someone_else_s_people_are_left_and_nobody_moves_while_viewing_as_
     stranger = Actor(user_id=await make_user(db_session, role="ae", name="Olu Ae", email="olu.bulk@beacon.li"), email="olu.bulk@beacon.li", name="Olu Ae", role="ae")
 
     result = await bulk.take_out(db_session, stranger, old, PeopleBulkIn(enrollment_ids=[was.id]))
-    assert result.done == 0 and result.left[0].reason == bulk.NOT_THEIRS
+    assert result.done == 0 and result.left[0].reason == removal.words("Ada Rep", None)
     assert (await _fresh(db_session, was.id)).status == was.status
 
     viewing = Actor(user_id=rep.user_id, email=rep.email, name=rep.name, role=rep.role, impersonated_by=stranger.user_id)
@@ -192,3 +192,97 @@ async def test_a_bounced_address_moves_only_where_a_new_enrolment_could_go(db_se
     fresh = (await enroll.check(db_session, rep, new, [mo]))[0]
     moved = await bulk.move_check(db_session, rep, old, PeopleMoveIn(enrollment_ids=[was.id], to_sequence_id=new))
     assert (moved.done == 1) == fresh.ok
+
+
+# ---- Override on a move (R3.1, Rakesh 20 Nov 2026): the same judgement calls, by the same people, with a reason on record, as when adding someone.
+WHY_MOVE = "Spoke to them, they asked for the other track."
+
+
+async def test_a_move_check_says_who_can_be_moved_past_a_blocker_and_the_move_with_a_reason_does_it_and_logs_it(db_session):
+    from gtm.modules.sequences.schemas import EnrollOverride
+    from gtm.modules.sequences import stops
+
+    rep, company, old, new = await _two_campaigns(db_session)
+    dana, mo = await person(db_session, rep, company, "Dana"), await person(db_session, rep, company, "Mo")
+    rows = [await enrolled(db_session, rep, old, who) for who in (dana, mo)]
+    for who in (dana, mo):
+        (await db_session.get(ProspectRecord, who)).sequence_status = "replied"
+    await db_session.flush()
+    ids = [row.id for row in rows]
+
+    check = await bulk.move_check(db_session, rep, old, PeopleMoveIn(enrollment_ids=ids, to_sequence_id=new))
+    assert check.done == 0 and [(left.name, left.blockers, left.can_override) for left in check.left] == [("Dana Lee", ["replied"], True), ("Mo Lee", ["replied"], True)]
+    # The check with the override shows what the move will do; without a reason for Mo, Mo stays.
+    body = PeopleMoveIn(enrollment_ids=ids, to_sequence_id=new, overrides=[EnrollOverride(prospect_id=dana, reason=WHY_MOVE)])
+    assert (await bulk.move_check(db_session, rep, old, body)).done == 1
+
+    result = await bulk.move(db_session, rep, old, body)
+
+    assert result.done == 1 and [(left.name, left.can_override) for left in result.left] == [("Mo Lee", True)]
+    moved = await _in(db_session, dana, new)
+    assert moved is not None and moved.moved_from_enrollment_id == rows[0].id and (await _fresh(db_session, rows[0].id)).status == "removed"
+    assert (await _fresh(db_session, rows[1].id)).status == rows[1].status and await _in(db_session, mo, new) is None
+    logged = await db_session.scalar(select(AccessEventRecord).where(AccessEventRecord.action == rules.OVERRIDE))
+    assert logged.target_id == str(moved.id) and logged.detail["reason"] == WHY_MOVE and logged.detail["blockers"] == ["replied"] and logged.actor_id == rep.user_id
+    # The override lasts: the new campaign isn't ended by the same "replied" the moment its first step is due.
+    assert (await stops.let_past(db_session, [moved.id])) == {moved.id: {"replied"}}
+    assert await rules.stop_now(db_session, moved, {}) is None
+
+
+async def test_someone_who_may_not_override_cannot_move_a_person_past_it_and_nothing_goes_past_a_hard_block(db_session):
+    from gtm.modules.sequences.schemas import EnrollOverride
+
+    rep, company, old, new = await _two_campaigns(db_session)
+    dana, mo = await person(db_session, rep, company, "Dana"), await person(db_session, rep, company, "Mo")
+    rows = [await enrolled(db_session, rep, old, who) for who in (dana, mo)]
+    (await db_session.get(ProspectRecord, dana)).sequence_status = "replied"
+    (await db_session.get(ProspectRecord, mo)).title = "Finance Director"  # became one after they were added
+    await db_session.flush()
+    # A teammate who sends neither campaign, isn't on the account and didn't add them: _picked leaves them out before any override is read.
+    other = await rep_actor(db_session, "sdr")
+    overrides = [EnrollOverride(prospect_id=who, reason=WHY_MOVE) for who in (dana, mo)]
+    outsider = await bulk.move(db_session, other, old, PeopleMoveIn(enrollment_ids=[row.id for row in rows], to_sequence_id=new, overrides=overrides))
+    assert outsider.done == 0 and {left.reason for left in outsider.left} == {removal.words("Ada Rep", None)}
+
+    # The rep who may override: the reply is gone past, the finance title never is.
+    result = await bulk.move(db_session, rep, old, PeopleMoveIn(enrollment_ids=[row.id for row in rows], to_sequence_id=new, overrides=overrides))
+    assert result.done == 1 and [(left.name, left.reason, left.blockers, left.can_override) for left in result.left] == [("Mo Lee", rules.FINANCE, [], False)]
+    assert (await _fresh(db_session, rows[1].id)).status == rows[1].status
+    assert len((await db_session.scalars(select(AccessEventRecord).where(AccessEventRecord.action == rules.OVERRIDE))).all()) == 1
+
+
+# ---- Who takes someone out (R3.2, Rakesh 20 Nov 2026): whoever added them, the rep it sends as, or an admin. A teammate on the account adds them to their own.
+async def test_only_whoever_added_them_the_rep_it_sends_as_or_an_admin_takes_someone_out(db_session):
+    from gtm.modules.sequences import actions, enroll
+    from gtm.modules.sequences.schemas import EnrollIn
+    from gtm.platform.errors import Forbidden
+    from tests.gtm.factories import make_account
+    from tests.gtm.test_gtm_outreach import admin_actor
+
+    ae, sdr = await rep_actor(db_session, "ae"), await rep_actor(db_session, "sdr")
+    account = await make_account(db_session, name="Shared Co", domain="sharedco.example", assigned_to_id=ae.user_id, sdr_id=sdr.user_id)
+    old = await sequence_with(db_session, sdr, [email_step(), email_step(2)], name="SDR track")
+    new = await sequence_with(db_session, ae, [email_step()], name="AE track")
+    dana, mo, kim = [await person(db_session, ae, account, name, sdr_id=sdr.user_id) for name in ("Dana", "Mo", "Kim")]
+    rows = [await enrolled(db_session, sdr, old, who) for who in (dana, mo, kim)]
+    said = removal.words("Ada Rep", None)
+
+    # The account's AE works these people too, but didn't add them: one by one, several at once, or by a move, they stay.
+    with pytest.raises(Forbidden) as refused:
+        await actions.remove(db_session, ae, rows[0].id)
+    assert refused.value.args[0] == said and said.endswith(removal.OWN)
+    assert [left.reason for left in (await bulk.take_out(db_session, ae, old, PeopleBulkIn(enrollment_ids=[rows[0].id]))).left] == [said]
+    assert (await bulk.move(db_session, ae, old, PeopleMoveIn(enrollment_ids=[rows[0].id], to_sequence_id=new))).done == 0
+    assert (await _fresh(db_session, rows[0].id)).status == rows[0].status
+    # What they do instead: their own campaign with the same person, beside the SDR's (one each, migration 339).
+    assert (await enroll.enroll(db_session, ae, new, EnrollIn(prospect_ids=[dana]))).enrolled == 1
+    assert (await _fresh(db_session, rows[0].id)).status == rows[0].status
+
+    # Whoever added them does, and so does an admin.
+    assert (await actions.remove(db_session, sdr, rows[0].id)).status == "removed"
+    assert (await bulk.take_out(db_session, await admin_actor(db_session), old, PeopleBulkIn(enrollment_ids=[rows[1].id]))).done == 1
+    # A campaign an admin started for the rep is the rep's to stop: they send it.
+    kims = await _fresh(db_session, rows[2].id)
+    kims.enrolled_by = (await admin_actor(db_session)).user_id
+    await db_session.flush()
+    assert (await bulk.take_out(db_session, sdr, old, PeopleBulkIn(enrollment_ids=[rows[2].id]))).done == 1
