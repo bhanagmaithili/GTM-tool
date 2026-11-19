@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.faq import words
+from gtm.modules.faq.meeting_extract import ParsedCall, extractor
 from gtm.modules.faq.meeting_parse import Turn, clean_pair, name_key, pairs_of, questions_in, segment_turns, side_of, sides, turns_of
 from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import recordings, work
@@ -92,10 +93,10 @@ async def read(session: AsyncSession, now: datetime) -> Reading:
         company, domain = names.get(row.company_id, (None, None))
         identity = words.identity_words(company, (domain or "").split(".")[0]) | {w for k in (ours | theirs) for w in k.split() if len(w) >= 3}
         link = await _activity_of(session, row.id)
-        for question, answer, spoken in pairs_of(turns, ours, theirs, outsider):
-            everyone = identity | spoken
-            if clean_pair(question, answer, everyone):
-                found.append(Candidate(row.id, question, answer, link))
+        # THE SEAM: any extractor yields QAPairs; the cleaning below, and everything after it, is the same for all of them.
+        for pair in await extractor().extract(ParsedCall(row.id, turns, ours, theirs, outsider)):
+            if clean_pair(pair.question, pair.answer, identity | pair.names):
+                found.append(Candidate(row.id, pair.question, pair.answer, link))
     return reading
 
 

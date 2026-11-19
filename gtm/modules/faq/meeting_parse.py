@@ -9,25 +9,33 @@ import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
+from collections.abc import Callable
 from typing import Any
 
 from gtm.modules.faq import words
 from gtm.platform.domains import is_internal_address
 
-MAX_ANSWER_TURNS = 3  # the rep's answer is looked for in the next three turns
+# Every tunable of the meetings source lives here, in one place (the funnel diagnostics print them next to the counts).
+MIN_Q_WORDS, MAX_Q_WORDS = 6, 40  # a question is 6 to 40 words
+MIN_ANSWER_WORDS = 25  # a question asked in ONE call needs a rep answer of at least this many words
+ANSWER_TURN_WINDOW = 3  # the rep's answer is looked for in the next three turns
 ANSWER_SPAN_WORDS = 225  # about 90 seconds of speech: stop looking after this much text
 INTERJECTION_WORDS = 8  # a client turn shorter than this ("right", "okay", "got it") is skipped
-MIN_Q_WORDS, MAX_Q_WORDS = 6, 40
-SINGLE_CALL_WORDS, SINGLE_CALL_CAP = 25, 5  # a question asked in one call needs a rep answer of 25+ words, and at most 5 such a day
+DIGIT_RULE = True  # no digit anywhere in a question or an answer (spelled-out numbers are fine)
+SINGLE_CALL_CAP = 5  # at most 5 single-call suggestions a day
+SINGLE_CALL_WORDS, MAX_ANSWER_TURNS = MIN_ANSWER_WORDS, ANSWER_TURN_WINDOW  # older names
+LABEL_MIN, LABEL_MAX = 2, 20  # a one-word speaker label is 2 to 20 characters
 _UP = "A-ZÀ-ÖØ-Þ"
 _STAMP_LINE = re.compile(r"^\s*\[?\(?\d{1,2}:\d{2}:\d{2}\)?\]?\s*$")
 _STAMPED = re.compile(rf"^\s*\[?\(?\d{{1,2}}:\d{{2}}(?::\d{{2}})?\)?\]?\s*\**([{_UP}][^:\n*]{{1,40}}?)\**\s*:\**\s*(\S.*)$")
 _PLAIN = re.compile(rf"^[^A-Za-z*]{{0,2}}\**([{_UP}][^:\n*]{{1,40}}?)\**\s*:\**\s+(\S.*)$")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 _NOT_SPEAKERS = frozenset("notes note summary action items next steps transcript attendees agenda details decisions topics highlights overview recap questions answers update key points".split())
+# One-word labels (first name only) are accepted, but never these: headings and words that precede a colon in running speech.
+_NOT_ONE_WORD = _NOT_SPEAKERS | frozenset("question answer item todo todos follow followup ups outcome outcomes takeaways takeaway context background issue issues risk risks decision example examples important reminder warning however also okay ok yes no yeah yep so well right sure thanks thank sorry hello hi hey and but or because then now today tomorrow monday tuesday wednesday thursday friday saturday sunday http https ftp mailto www pm am".split())
 _PARTICLES = frozenset("van von de der den di da la le bin al el".split())
 _NAME_TOKEN = re.compile(rf"^[{_UP}][\w'.-]*$")
-_FILLERS = frozenset("and so but yeah yep okay ok right well um uh like yes no".split())
+_FILLERS = frozenset("and so but yeah yep okay ok right well um uh like yes no now also then actually".split())  # leading discourse markers: skipped before the question-word test
 _STARTERS = frozenset("what how why when where which who whose can could do does did is are was were will would should shall may might have has am".split())
 _PRONOUN_AUX = frozenset("i you we they he she it me us them my your our their this that these those is are was were be been am do does did have has had can could would should will shall may might the a an and or of to in on at".split())
 _LOGISTICS = re.compile(r"\b(hear me|see my screen|see the screen|share (?:your|my) screen|waiting for|recording|on mute|unmute|next call|next meeting|send (?:me )?the (?:invite|deck)|calendar)\b", re.I)
@@ -47,17 +55,23 @@ def _label(line: str, *, real: bool) -> tuple[str, str] | None:
     found = _STAMPED.match(line) or _PLAIN.match(line)
     if not found:
         return None
-    name = found.group(1).strip()
+    name, spoken = found.group(1).strip(), found.group(2).strip()
     tokens = name.split()
-    if not 1 <= len(tokens) <= 4 or (real and len(tokens) < 2) or set(name_key(name).split()) <= _NOT_SPEAKERS:
+    if not 1 <= len(tokens) <= 4 or set(name_key(name).split()) <= _NOT_SPEAKERS:
         return None
+    if real and len(tokens) == 1 and not _one_word_ok(name, spoken):
+        return None  # a first name alone is a speaker only when it cannot be a heading, a scheme or a time
     if not all(_NAME_TOKEN.match(t) or t in _PARTICLES for t in tokens) or any(c.isdigit() for c in name):
         return None
-    return name, found.group(2).strip()
+    return name, spoken
+
+
+def _one_word_ok(name: str, spoken: str) -> bool:
+    return LABEL_MIN <= len(name) <= LABEL_MAX and name.lower() not in _NOT_ONE_WORD and not spoken.startswith("//") and not spoken.replace(":", "").replace(".", "").replace(" ", "").isdigit()
 
 
 def turns_of(transcript: str) -> list[Turn]:
-    """Speaker turns. With standalone hh:mm:ss lines (Gemini), everything above the first is the summary and is ignored, the lines are chunk markers, and a label needs a first and last name. Without them, bullet lines are skipped and any capitalised label counts. A text with no labels gives none."""
+    """Speaker turns. With standalone hh:mm:ss lines (Gemini), everything above the first is the summary and is ignored, the lines are chunk markers, and a label is a name (a first name alone counts unless it is a heading word, a link scheme or a time). Without them, bullet lines are skipped and any capitalised label counts. A text with no labels gives none."""
     lines = _normalise(transcript)
     first = next((i for i, line in enumerate(lines) if _STAMP_LINE.match(line)), None)
     real = first is not None
@@ -130,30 +144,48 @@ def side_of(speaker: str, ours: set[str], theirs: set[str], has_outsider: bool) 
     return "theirs" if has_outsider else None
 
 
-def is_real_question(sentence: str) -> bool:
-    """A complete interrogative: ends '?', 6 to 40 words, starts (after any filler) with a question word or modal, no digits, not a fragment or backchannel, not call logistics."""
+Q_REASONS = ("too short", "too long", "no leading question word/modal", "contains digit", "filler/fragment rule", "call logistics")
+
+
+def question_faults(sentence: str) -> list[str]:
+    """Every rule a sentence ending '?' fails, in the order of ``Q_REASONS`` (empty: a real question). A complete interrogative is 6 to 40 words, starts (after any leading discourse marker) with a question word or modal, has no digit, is not a fragment or backchannel and not call logistics."""
     sentence = sentence.strip()
     tokens = re.findall(r"[a-z']+", sentence.lower())
     count = len(sentence.split())
-    if not sentence.endswith("?") or not MIN_Q_WORDS <= count <= MAX_Q_WORDS or len(sentence) > words.MAX_QUESTION or any(c.isdigit() for c in sentence):
-        return False
     lead = 0
     while lead < len(tokens) and tokens[lead] in _FILLERS:
         lead += 1
-    if lead and count - lead < MIN_Q_WORDS:
-        return False  # "and ... ?" with too little after the filler
-    if "you know" in sentence.lower() and count < 8:
-        return False
-    if sum(t in _PRONOUN_AUX for t in tokens) / max(len(tokens), 1) > 0.6 or len(words.content_words(sentence)) < words.MIN_CONTENT_WORDS or _LOGISTICS.search(sentence):
-        return False
-    return lead < len(tokens) and tokens[lead] in _STARTERS
+    faults = []
+    if count < MIN_Q_WORDS:
+        faults.append("too short")
+    if count > MAX_Q_WORDS or len(sentence) > words.MAX_QUESTION:
+        faults.append("too long")
+    if not (lead < len(tokens) and tokens[lead] in _STARTERS):
+        faults.append("no leading question word/modal")
+    if DIGIT_RULE and any(c.isdigit() for c in sentence):
+        faults.append("contains digit")
+    lowered = sentence.lower()
+    if (
+        (lead and count - lead < MIN_Q_WORDS)  # "and ... ?" with too little after the marker
+        or ("you know" in lowered and count < 8)
+        or sum(t in _PRONOUN_AUX for t in tokens) / max(len(tokens), 1) > 0.6
+        or len(words.content_words(sentence)) < words.MIN_CONTENT_WORDS
+    ):
+        faults.append("filler/fragment rule")
+    if _LOGISTICS.search(sentence):
+        faults.append("call logistics")
+    return faults if sentence.endswith("?") else ["not a question mark", *faults]
+
+
+def is_real_question(sentence: str) -> bool:
+    return not question_faults(sentence)
 
 
 def questions_in(spoken: str) -> list[str]:
     return [s for s in (p.strip() for p in _SENTENCE.split(spoken)) if is_real_question(s)]
 
 
-def pairs_of(turns: list[Turn], ours: set[str], theirs: set[str], has_outsider: bool) -> list[tuple[str, str, frozenset[str]]]:
+def pairs_of(turns: list[Turn], ours: set[str], theirs: set[str], has_outsider: bool, trace: Callable[[str, str], None] | None = None) -> list[tuple[str, str, frozenset[str]]]:
     """(question, the rep's answer, everyone's names) for each prospect question the rep answered within the next three turns. A short client interjection ("right", "got it") is skipped; a client turn with a real question or more to say ends the search. A cut transcript's last line has no answer and is left out."""
     spoke = Counter(t.speaker for t in turns)
     kinds = [side_of(t.speaker, ours, theirs, has_outsider and spoke[t.speaker] >= 2) for t in turns]  # a name that matches nobody counts as theirs only if it speaks at least twice
@@ -165,7 +197,7 @@ def pairs_of(turns: list[Turn], ours: set[str], theirs: set[str], has_outsider: 
             continue
         reply: list[str] = []
         span = 0
-        for later, kind in zip(turns[index + 1 : index + 1 + MAX_ANSWER_TURNS], kinds[index + 1 :], strict=False):
+        for later, kind in zip(turns[index + 1 : index + 1 + ANSWER_TURN_WINDOW], kinds[index + 1 :], strict=False):
             count = len(later.text.split())
             span += count
             if kind == "ours":
@@ -179,14 +211,17 @@ def pairs_of(turns: list[Turn], ours: set[str], theirs: set[str], has_outsider: 
         answer = " ".join(reply)[: words.MAX_ANSWER].strip()
         if reply and len(answer) >= words.MIN_ANSWER:
             found.extend((question, answer, names) for question in asked)
+        elif trace:  # the funnel diagnostics: why a strict question got no answer
+            for question in asked:
+                trace("rep answer too short (<20 characters)" if reply else "no rep answer found in the next turns", question)
     return found
 
 
 def single_call_ok(answer: str, already: int) -> bool:
     """May a question asked in ONE call become a suggestion: a substantive rep answer, and the day's cap of such suggestions not yet reached."""
-    return already < SINGLE_CALL_CAP and len(answer.split()) >= SINGLE_CALL_WORDS
+    return already < SINGLE_CALL_CAP and len(answer.split()) >= MIN_ANSWER_WORDS
 
 
 def clean_pair(question: str, answer: str, identity: frozenset[str] | set[str]) -> bool:
     """The email cleaning (no names, company, domain, address, link, phone, money, percentage or big number; a strict question) plus, for spoken text, no digit at all in the question or the answer."""
-    return not any(c.isdigit() for c in question + answer) and words.is_clean(question, identity, strict=True) and words.is_clean(answer, identity, strict=False)
+    return not (DIGIT_RULE and any(c.isdigit() for c in question + answer)) and words.is_clean(question, identity, strict=True) and words.is_clean(answer, identity, strict=False)
