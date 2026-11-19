@@ -6,6 +6,7 @@ audit's input; raw HTML as well as the visible text) and every quote is looked f
 - ``in_html_only``: found only in the page source (a hidden block, a script, an attribute), not in what is shown;
 - ``not_found``: in neither (the audit may have misread; figures in the quote that are not on the page are named);
 - ``not_checked``: the page could not be read (the reason is given); never shown as seen.
+Only beacon.li and its subdomains are ever fetched; any other host is ``not_checked`` (not our own site).
 The result is kept in the finding's meta (``seen``, ``seen_note``). Nothing is changed on the page and no Studio call is made. A finding with no quote is left as it was.
 """
 from __future__ import annotations
@@ -75,7 +76,7 @@ async def check(audit_key: str, rows: list[dict[str, Any]]) -> None:
             wanted.setdefault(page[0], []).append((row, said))
     if not wanted:
         return
-    urls = list(wanted)[:MAX_PAGES]
+    urls = [u for u in wanted if own_site(u)][:MAX_PAGES]
 
     async def read(url: str) -> dict[str, Any]:
         try:
@@ -87,11 +88,19 @@ async def check(audit_key: str, rows: list[dict[str, Any]]) -> None:
     for url, entries in wanted.items():
         page = pages.get(url)
         for row, said in entries:
-            if page is None or page.get("error") or not (page.get("text") or page.get("html")):
+            if not own_site(url):
+                state, note = "not_checked", "not our own site"
+            elif page is None or page.get("error") or not (page.get("text") or page.get("html")):
                 state, note = "not_checked", f"the page could not be read ({(page or {}).get('error') or 'not checked: too many pages in one answer'})"
             else:
                 state, note = _verdict(said, page)
             row["meta"] = {**(row.get("meta") or {}), "seen": state, **({"seen_note": note[:500]} if note else {})}
+
+
+def own_site(url: str) -> bool:
+    """Only beacon.li and its subdomains are read: an audit answer can name any address, and the CRM must not fetch whatever it names."""
+    host = (urlsplit(url).hostname or "").lower()
+    return host == "beacon.li" or host.endswith(".beacon.li")
 
 
 def label(meta: dict[str, Any] | None) -> str | None:
