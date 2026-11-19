@@ -24,6 +24,8 @@ export interface DraftContact {
   linkedin_url: DraftContactLinkedinUrl;
   name: string;
   phone: DraftContactPhone;
+  /** valid, invalid or unknown. A number a rep marked wrong (invalid) isn't dialled: Start calling leaves it out. */
+  phone_status?: string;
   /** The LinkedIn conversation with them, from the sender's Watchtower monitor: a message step's Open link lands in it. */
   thread_url?: DraftContactThreadUrl;
   timezone: DraftContactTimezone;

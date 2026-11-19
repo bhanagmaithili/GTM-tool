@@ -114,6 +114,10 @@ async def apply_contact_update(
         from gtm.platform.types import utc_now_naive
 
         await system_tasks.close(session, now=utc_now_naive(), status="completed", system_key=new_number_key(contact.id))
+        from gtm.modules.sequences import phone_steps
+
+        await session.flush()
+        await phone_steps.number_found(session, contact.id, utc_now_naive())  # a call step skipped for want of a number comes back (R3.3)
 
     company = await _contact_company(session, user, contact)
     # If the rep updated the phone (or the contact still has no timezone),

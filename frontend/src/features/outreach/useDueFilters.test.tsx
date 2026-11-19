@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { DraftCard } from "@/shared/api/generated/model";
 import { useDueFilters } from "./useDueFilters";
 
-const card = (id: string, channel: string, label: string, zone: string | null, phone: string | null = "+15550100"): DraftCard =>
-  ({ id, channel, channel_label: label, contact: { id: `c-${id}`, name: id, timezone: zone, phone } }) as unknown as DraftCard;
+const card = (id: string, channel: string, label: string, zone: string | null, phone: string | null = "+15550100", phone_status = "unknown"): DraftCard =>
+  ({ id, channel, channel_label: label, contact: { id: `c-${id}`, name: id, timezone: zone, phone, phone_status } }) as unknown as DraftCard;
 
 const due = [
   card("dana", "call_task", "Call", "America/New_York"),
@@ -27,6 +27,12 @@ describe("Due today filters", () => {
   it("shows everything, and the calls with a number to dial, until a filter is chosen", () => {
     const { result } = renderHook(() => useDueFilters(due));
     expect(result.current.shown.map((c) => c.id)).toEqual(["dana", "raj", "nonum", "eve", "zed"]);
+    expect(result.current.calls.map((c) => c.id)).toEqual(["dana", "raj"]);
+  });
+
+  it("leaves a number a rep already marked wrong out of Start calling, and keeps its card in the list", () => {
+    const { result } = renderHook(() => useDueFilters([...due, card("wrong", "call_task", "Call", "Asia/Kolkata", "+15550199", "invalid")]));
+    expect(result.current.shown.map((c) => c.id)).toContain("wrong");
     expect(result.current.calls.map((c) => c.id)).toEqual(["dana", "raj"]);
   });
 

@@ -573,6 +573,13 @@ async def apply_call_disposition_effects(
         changes["phone_status"] = "invalid"
         if await _ask_for_new_number(session, contact):
             changes["task"] = "find a new number"
+        # The steps that still wait on that number, in any rep's campaign, are skipped so nobody is asked to dial it again (R3.3, 20 Nov 2026).
+        from gtm.modules.sequences import phone_steps
+        from gtm.platform.types import utc_now_naive
+
+        skipped = await phone_steps.number_gone(session, contact.id, utc_now_naive())
+        if skipped:
+            changes["call_steps_skipped"] = str(skipped)
 
     new_status = derive_status_from_call_disposition(
         disposition, contact.sequence_status

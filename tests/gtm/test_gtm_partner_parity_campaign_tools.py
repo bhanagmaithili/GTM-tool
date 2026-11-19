@@ -12,6 +12,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.outreach import actions, page, waiting_actions
 from gtm.modules.outreach.waiting_actions import WaitingItem, WaitingItems
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences import removal
 from gtm.modules.sequences import bulk, enroll, views
 from gtm.modules.sequences.bulk_schemas import PeopleBulkIn, PeopleMoveIn
 from gtm.modules.sequences.manage import _store
@@ -178,4 +179,4 @@ async def test_a_partner_move_still_holds_do_not_contact_and_someone_elses_peopl
     result = await bulk.move(db_session, rep, old, PeopleMoveIn(enrollment_ids=[was.id], to_sequence_id=new))
     assert result.done == 0 and result.left[0].reason and (await _fresh(db_session, was.id)).status == was.status
     stranger = await partner_rep(db_session)
-    assert (await bulk.take_out(db_session, stranger, old, PeopleBulkIn(enrollment_ids=[was.id]))).left[0].reason == bulk.NOT_THEIRS
+    assert (await bulk.take_out(db_session, stranger, old, PeopleBulkIn(enrollment_ids=[was.id]))).left[0].reason.endswith(removal.OWN)  # the same rule in Partnerships: whoever added them, the rep it sends as, or an admin (R3.2)

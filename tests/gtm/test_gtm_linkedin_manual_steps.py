@@ -15,7 +15,7 @@ async def test_a_manual_linkedin_step_stays_waiting_until_its_task_is_done_and_l
     rep = await rep_actor(db_session)
     await db_session.execute(text("UPDATE linkedin_send_rep SET enabled = false WHERE user_id = :id"), {"id": rep.user_id})
     company = await company_for(db_session, rep)
-    contact = await person(db_session, rep, company, "Dana")
+    contact = await person(db_session, rep, company, "Dana", phone="+1 415 555 0100")  # a call step needs a number to dial (R3.3, 20 Nov 2026)
     # The shape of Beacon 19-day: connect, email, call, then a message only if they've accepted.
     sequence = await sequence_with(db_session, rep, [connect_step(), email_step(), call_step(1), message_step(1, condition="linkedin_connected"), email_step(2)])
     enrollment = await enrolled(db_session, rep, sequence, contact)

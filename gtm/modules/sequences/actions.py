@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.outreach import message_check
-from gtm.modules.sequences import engine, rules
+from gtm.modules.sequences import engine, removal, rules
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
 from gtm.modules.sequences.schemas import EnrollmentView, RunEdit
 from gtm.modules.sequences.views import enrollment_view
@@ -74,7 +74,10 @@ async def resume(session: AsyncSession, actor: Actor, enrollment_id: uuid.UUID) 
 
 
 async def remove(session: AsyncSession, actor: Actor, enrollment_id: uuid.UUID) -> EnrollmentView:
+    """Only whoever added them, the rep it sends as, or an admin (removal.py, 20 Nov 2026): a teammate on the account adds them to their own sequence instead."""
     enrollment = await enrollment_for(session, actor, enrollment_id)
+    if not removal.may_remove(actor, enrollment):
+        raise Forbidden((await removal.refusals(session, [enrollment]))[enrollment.id])
     await engine.end(session, enrollment, "removed")
     return await _done(session, enrollment)
 
