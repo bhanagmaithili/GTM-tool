@@ -12,12 +12,12 @@ from urllib.parse import quote
 
 import httpx
 
-from gtm.integrations import oauth_refresh
+from gtm.integrations import linkedin_version, oauth_refresh
 from gtm.integrations.brevo import ToolError
 
 TOKEN_URL = "https://www.linkedin.com/oauth/v2/accessToken"
 BASE = "https://api.linkedin.com/rest"
-VERSION = "202411"  # LinkedIn-Version header (YYYYMM); LinkedIn retires old versions, so this may need a bump
+VERSION = linkedin_version.DEFAULT  # LinkedIn-Version header; one shared default, and an admin can set another on the card
 FIELDS = "costInLocalCurrency,impressions,clicks"
 _TIMEOUT = 30
 
@@ -30,7 +30,10 @@ class LinkedInAds:
         refresh_token: str,
         ad_account_id: str,
         http: httpx.AsyncClient | None = None,
+        *,
+        version: str | None = None,
     ) -> None:
+        self.version = linkedin_version.pick(version)
         self._id, self._secret, self._refresh, self._account, self._http = (
             client_id,
             client_secret,
@@ -57,7 +60,7 @@ class LinkedInAds:
     async def _get(self, url: str) -> dict[str, Any]:
         headers = {
             "Authorization": f"Bearer {await self._bearer()}",
-            "LinkedIn-Version": VERSION,
+            "LinkedIn-Version": self.version,
             "X-Restli-Protocol-Version": "2.0.0",
             "Accept": "application/json",
         }
@@ -69,6 +72,8 @@ class LinkedInAds:
                     response = await http.get(url, headers=headers)
         except httpx.HTTPError as error:
             raise ToolError("LinkedIn could not be reached.") from error
+        if response.status_code == 426:
+            raise ToolError(linkedin_version.retired(self.version))
         if response.status_code in (401, 403):
             raise ToolError(
                 "LinkedIn refused the request. Check that the app has Advertising API access, that the refresh token has the r_ads_reporting scope, and that its user can see this ad account.",

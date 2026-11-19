@@ -8,7 +8,6 @@ This module holds no key: the page's keys come from its saved connection in Sett
 """
 from __future__ import annotations
 
-import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -16,6 +15,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.integrations import linkedin_version
 from gtm.integrations.linkedin_posts import MAX_TEXT, LinkedInPosts, post_url
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.tool_publish import Action, Adapter, Call, NotConnected, Outcome, ToolSaysNo, words_of
@@ -64,7 +64,7 @@ def _page_id(settings: dict[str, Any]) -> str:
 
 def _version(settings: dict[str, Any]) -> str | None:
     given = str(settings.get("api_version") or "").strip()
-    return given if re.fullmatch(r"\d{6}", given) else None
+    return given if linkedin_version.valid(given) else None
 
 
 async def connect(session: AsyncSession, piece: Piece, settings: dict[str, Any], now: datetime) -> Connection:
@@ -76,7 +76,7 @@ async def connect(session: AsyncSession, piece: Piece, settings: dict[str, Any],
     values = await values_for(session, PAGE_TOOL, PAGE_FIELDS)
     if not (page := _page_id(settings)):
         raise NotConnected(NO_PAGE_ID)
-    return Connection(client_for(values, _version(settings)), f"urn:li:organization:{page}")
+    return Connection(client_for(values, _version(settings) or _version({"api_version": values.get("api_version")})), f"urn:li:organization:{page}")
 
 
 async def start(call: Call, piece: Piece, row: Row) -> Outcome:

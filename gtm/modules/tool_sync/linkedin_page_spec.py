@@ -11,6 +11,7 @@ from datetime import date
 from gtm.integrations.brevo import ToolError
 from gtm.integrations.linkedin_page import LinkedInPage
 from gtm.modules.tool_sync.scopes import can_do
+from gtm.modules.tool_sync.linkedin_check import check_version as _check_version
 from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
 
 KEYS = (
@@ -24,7 +25,7 @@ KEYS = (
 
 
 def _client(values: dict[str, str]) -> LinkedInPage:
-    return LinkedInPage(values["client_id"], values["client_secret"], values["refresh_token"], values["page_id"])
+    return LinkedInPage(values["client_id"], values["client_secret"], values["refresh_token"], values["page_id"], version=values.get("api_version"))
 
 
 async def _test(client: LinkedInPage) -> str:
@@ -60,8 +61,10 @@ SPEC = ToolSpec(
         Field("client_secret", "LinkedIn app client secret", secret=True),
         Field("refresh_token", "LinkedIn refresh token", secret=True),
         Field("page_id", "LinkedIn page id (91181359)"),
+        Field("api_version", "LinkedIn API version (optional; YYYYMM, leave empty for the CRM default; type a newer one if LinkedIn retires it)", optional=True),
     ),
     cadence="daily",
+    check=_check_version,
     make_client=_client,
     test=_test,
     fetch=_fetch,
