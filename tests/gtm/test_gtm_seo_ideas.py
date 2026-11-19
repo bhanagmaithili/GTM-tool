@@ -43,7 +43,7 @@ async def test_a_page_close_to_page_one_with_enough_impressions_gets_one_refresh
     await db_session.commit()
     assert made == {"refresh": 1, "fix": 0, "aeo": 0}  # position 3 is already top, 50 impressions is too few, a careers page has no content channel, an unknown page is not ours
     (item,) = await _items(db_session)
-    assert item.title == "Refresh: ERP implementation guide" and item.channel_id == pillar.id and item.status == "suggested" and item.source == "agent" and item.accepted_at is None
+    assert item.title == "ERP implementation guide (refresh)" and item.channel_id == pillar.id and item.status == "suggested" and item.source == "agent" and item.accepted_at is None
     assert "500 impressions" in item.why_now and "position of 8.0" in item.why_now and item.evidence[0]["ref"] == "https://beacon.li/guide" and item.suggested_format == "refresh"
     again = await seo_ideas.run(db_session, NOW)
     assert again == {"refresh": 0, "fix": 0, "aeo": 0} and len(await _items(db_session)) == 1  # not repeated

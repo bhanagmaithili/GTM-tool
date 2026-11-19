@@ -75,7 +75,7 @@ async def run(session: AsyncSession, now: datetime) -> dict[str, int]:
             continue
         change = row.get("change_pct")
         why = f"{int(impressions)} impressions in the last 4 weeks at an average position of {position}" + (f"; clicks {change:+.0f}% against the 4 weeks before" if isinstance(change, (int, float)) else "")
-        if await _make(session, channel, title=f"Refresh: {asset.title}", why=why, evidence=[{"source": "Search Console", "ref": asset.url, "excerpt": why}], fingerprint=f"seo:refresh:{_ref(asset.url)}", fmt="refresh", now=now, key=key, what="Search Console"):
+        if await _make(session, channel, title=f"{asset.title} (refresh)", why=why, evidence=[{"source": "Search Console", "ref": asset.url, "excerpt": why}], fingerprint=f"seo:refresh:{_ref(asset.url)}", fmt="refresh", now=now, key=key, what="Search Console"):
             made["refresh"] += 1
             touched.add(channel.id)
 
