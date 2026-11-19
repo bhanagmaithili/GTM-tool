@@ -183,3 +183,22 @@ async def test_the_backfill_apply_is_refused_without_rakeshs_word(tmp_path):
         backfill.parse(["--out", str(tmp_path / "x.xlsx"), "--apply"])
     assert backfill.parse(["--out", "x.xlsx"]).apply is False
     assert backfill.parse(["--out", "x.xlsx", "--apply", "--i-have-rakeshs-word"]).apply is True
+
+
+async def test_the_numbers_rule_gives_m1_or_m2_from_what_the_crm_knows_and_never_m4():
+    big = backfill.decide(facts(employees=800, revenue_usd=120_000_000))
+    assert (big.motion, big.rule) == ("M1", "numbers")
+    assert backfill.decide(facts(employees=800, funding_usd=60_000_000)).motion == "M1"  # the money bar is revenue or funding
+    assert backfill.decide(facts(employees=120, revenue_usd=900_000_000)).motion == "M2"  # under 500 employees
+    assert backfill.decide(facts(employees=800, revenue_usd=20_000_000)).motion == "M2"  # revenue known and under the bar
+    assert backfill.decide(facts(employees=120)).motion == "M2"
+    # A figure that is missing is a reason, not a guess.
+    no_staff = backfill.decide(facts(revenue_usd=120_000_000))
+    assert (no_staff.motion, no_staff.rule) == (None, "unset") and "employee count" in no_staff.reason
+    no_money = backfill.decide(facts(employees=800))
+    assert no_money.motion is None and "no revenue or funding" in no_money.reason
+    # A partner motion on the sales side is listed with that reason; the numbers rule only fills when nothing valid says a motion.
+    told = backfill.decide(facts(icp_motion="M3"))
+    assert told.motion is None and "icp_motion is M3, a partner motion" in told.reason
+    assert backfill.decide(facts(icp_motion="M4", employees=800, revenue_usd=120_000_000)).rule == "icp_motion"
+    assert backfill.decide(facts(workspace="partner", employees=800, revenue_usd=120_000_000)).motion is None  # Partnerships never takes it from numbers

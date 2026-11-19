@@ -1,7 +1,8 @@
 """An account's status, worked out. Nobody tags what the CRM already knows, and what a person decided stays theirs.
 
 A person's decision (accounts/vocabulary.py, DECISION_STATUSES) is stored, and it comes first. Everything else is read from
-deals, meetings, touches and campaigns each time, so it can't go stale: a customer, then a meeting coming up, an open deal,
+deals, meetings, touches and campaigns each time, so it can't go stale: a customer, then a deal at Demo scheduled or later (In Pipeline,
+even with a meeting coming up: the demo is that deal's own meeting), then a meeting coming up, any other open deal (still In Pipeline),
 a held meeting, then being worked. Anything else stored in the column is older and isn't read.
 """
 from __future__ import annotations
@@ -31,6 +32,9 @@ _enrollments = table("enrollments", column("contact_id", UUID), column("status",
 _sourcing = table("sourcing_accounts", column("company_id", UUID), column("status", String), column("review_after"), column("is_test", Boolean))
 # Reprospect is parked for later, so only a deal someone is working now counts as open here.
 NOT_OPEN = (*CLOSED, "reprospect")
+# A deal still at these stages is a first conversation: it counts as In Pipeline, but a meeting coming up outranks it (Meeting Booked).
+# From Demo scheduled on, the deal is the story and In Pipeline comes first (Rakesh's feedback, 19 Nov 2026).
+EARLY_STAGES = ("discovery_scheduled", "discovery_done")
 _RUNNING = ("active", "paused", "queued")
 WORKED_WITHIN = timedelta(days=90)
 BOOKED_MEETING, HELD_MEETING = "scheduled", "completed"
@@ -39,6 +43,11 @@ BOOKED_MEETING, HELD_MEETING = "scheduled", "completed"
 def open_deal_accounts(*also) -> Select:
     """The accounts with a live deal someone is working, as one uncorrelated IN list."""
     return select(deals.c.company_id).where(deals.c.deleted_at.is_(None), deals.c.stage.not_in(NOT_OPEN), deals.c.company_id.is_not(None), *also)
+
+
+def late_deal_accounts() -> Select:
+    """The accounts with a live deal at Demo scheduled or later."""
+    return open_deal_accounts(deals.c.stage.not_in(EARLY_STAGES))
 
 
 def has_open_deal(account_id: object) -> ColumnElement[bool]:
@@ -73,6 +82,7 @@ def worked_out_status() -> ColumnElement:
     return case(
         (stored.in_(DECISION_STATUSES), stored),
         (a.id.in_(customer_accounts()), CUSTOMER_STATUS),
+        (a.id.in_(late_deal_accounts()), "in_pipeline"),
         (a.id.in_(_meeting_accounts(m.c.status == BOOKED_MEETING, m.c.scheduled_at > now)), "meeting_booked"),
         (a.id.in_(open_deal_accounts()), "in_pipeline"),
         # A meeting only counts as held once it's marked so. "Scheduled" in the past just means nothing's been logged (meetings/autoheld.py).

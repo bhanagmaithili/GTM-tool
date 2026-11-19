@@ -64,6 +64,7 @@ class AlsoSales(BaseModel):
 
 class PartnerAccountRecord(PartnerAccountRow):
     status_reason: str | None
+    in_pipeline: bool = Field(False, description="A partner deal is open at Meeting scheduled or later. Derived each time, never stored: it only changes what the Status card says while the account is Active.")
     practice: dict[str, Any] | None
     also_sales: AlsoSales | None = Field(description="Set when Sales works this company too.")
     deals: list[PartnerDealRef]

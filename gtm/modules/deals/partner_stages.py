@@ -29,6 +29,8 @@ DEFAULT_STAGES: list[dict[str, str]] = [
 ]
 _OPEN = ["p_identified", "p_first_meeting_scheduled", "p_first_meeting_done", "p_fit_confirmed", "p_pilot_scoping", "p_pilot_live", "p_agreement",
          "p_signed", "p_enabled", "p_active"]  # fmt: skip
+# Open and past Identified: a partner deal that counts as In Pipeline (Sales draws the same line at Demo scheduled).
+FROM_FIRST_MEETING = tuple(stage for stage in _OPEN if stage != "p_identified")
 # The funnel cards, in the sales shape: early talks, the pilot and agreement, then signed partners.
 DEFAULT_FUNNEL: dict[str, list[str]] = {
     "active": _OPEN,
