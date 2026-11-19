@@ -165,9 +165,14 @@ async def _task(session: AsyncSession, audit: AuditRecord, finding: FindingRecor
     channel = finding.channel or audit.channel
     task_id, now = uuid.uuid4(), utc_now_naive()
     title, description = f"{audit.name}: {finding.title}", finding.detail
+    seen = (finding.meta or {}).get("seen")
+    if seen == "not_found":  # the quoted text is not on the page: a person looks before acting on it
+        title, description = f"Verify first: {title}", f"Verify first: {(finding.meta or {}).get('seen_note') or 'the quoted text was not found on the page'}. The audit may have misread.\n\n{description or ''}".strip()
+    elif seen == "in_html_only":
+        description = f"Only in the page source, not visible: check it is meant to be hidden.\n\n{description or ''}".strip()
     page = page_of(finding.asset_ref)
     if page:  # the task must say which page: the same words on five pages are five different tasks
-        description = f"Page: {page[0]}" + (f"\n\n{finding.detail}" if finding.detail else "")
+        description = f"Page: {page[0]}" + (f"\n\n{description}" if description else "")
         if page[1] not in finding.title and page[0] not in finding.title:
             title = f"{title} ({page[1]})"
     await session.execute(tasks.insert().values(
@@ -204,6 +209,9 @@ async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, 
         return
     now = utc_now_naive()
     rows = read(raw)
+    from gtm.modules.marketing_plan import audits_live_check
+
+    await audits_live_check.check(audit.key, rows)  # 'Seen on the page': what a finding quotes is looked for on the live page (no Studio call, nothing changed)
     existing = {f.fingerprint: f for f in await session.scalars(select(FindingRecord).where(FindingRecord.audit_id == audit.id))}
     seen: set[str] = set()
     new = 0

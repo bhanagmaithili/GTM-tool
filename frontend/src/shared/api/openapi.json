@@ -41847,6 +41847,28 @@
             ],
             "title": "Screenshot Url"
           },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen"
+          },
+          "seen_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen Label"
+          },
           "severity": {
             "title": "Severity",
             "type": "string"

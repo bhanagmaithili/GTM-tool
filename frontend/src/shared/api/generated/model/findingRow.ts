@@ -12,6 +12,8 @@ import type { FindingRowDetail } from './findingRowDetail';
 import type { FindingRowExcerpt } from './findingRowExcerpt';
 import type { FindingRowIssue } from './findingRowIssue';
 import type { FindingRowScreenshotUrl } from './findingRowScreenshotUrl';
+import type { FindingRowSeen } from './findingRowSeen';
+import type { FindingRowSeenLabel } from './findingRowSeenLabel';
 import type { FindingRowStatus } from './findingRowStatus';
 import type { FindingRowTaskId } from './findingRowTaskId';
 
@@ -28,6 +30,8 @@ export interface FindingRow {
   issue?: FindingRowIssue;
   last_seen_at: string;
   screenshot_url?: FindingRowScreenshotUrl;
+  seen?: FindingRowSeen;
+  seen_label?: FindingRowSeenLabel;
   severity: string;
   status: FindingRowStatus;
   task_id: FindingRowTaskId;

@@ -41,8 +41,32 @@ class _Text(HTMLParser):
             self.parts.append(data.strip())
 
 
-def visible_text(html: str) -> str:
-    parser = _Text()
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+_HIDDEN = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.I)
+
+
+class _Shown(_Text):
+    """The text a reader can see: also skips an element marked hidden (the hidden attribute, aria-hidden, an inline display:none or visibility:hidden) with everything inside it. A class that a style sheet hides cannot be seen from here."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stack: list[bool] = []  # per open element: is it hidden (or inside a hidden one)
+
+    def handle_starttag(self, tag: str, attrs: Any) -> None:
+        if tag in VOID:
+            return
+        a = dict(attrs)
+        hidden = tag in SKIP or "hidden" in a or str(a.get("aria-hidden") or "").lower() == "true" or bool(_HIDDEN.search(str(a.get("style") or "")))
+        self.stack.append(hidden)
+        self.depth += hidden
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag not in VOID and self.stack:
+            self.depth -= self.stack.pop()
+
+
+def visible_text(html: str, strict: bool = False) -> str:
+    parser = _Shown() if strict else _Text()
     parser.feed(html)
     return re.sub(r"\s+", " ", " ".join(parser.parts)).strip()
 
@@ -76,7 +100,7 @@ async def public_ok(url: str) -> bool:
     return await pinned(url) is not None
 
 
-async def fetch(url: str, hosts: Iterable[str] = (), client: httpx.AsyncClient | None = None, public: bool = False) -> dict[str, Any]:
+async def fetch(url: str, hosts: Iterable[str] = (), client: httpx.AsyncClient | None = None, public: bool = False, raw: bool = False) -> dict[str, Any]:
     """{item_id, url, text} and, when the page could not be read, ``error`` (text is then empty). ``public`` allows any public https host on ``hosts`` (the community scout's watch list) instead of beacon.li:
     each hop is resolved once, checked, and connected to by that address (Host header and TLS name stay the original), so the check and the connection cannot disagree.
     A caller that supplies its own ``client`` must have built it with follow_redirects=False (redirects are followed here, hop by hop, each one checked); one that follows redirects is refused."""
@@ -126,7 +150,10 @@ async def fetch(url: str, hosts: Iterable[str] = (), client: httpx.AsyncClient |
                     if len(body) >= MAX_BYTES:
                         body = body[:MAX_BYTES]
                         break
-                item["text"] = visible_text(body.decode(response.encoding or "utf-8", errors="replace"))
+                html = body.decode(response.encoding or "utf-8", errors="replace")
+                item["text"] = visible_text(html)
+                if raw:  # the finding check also reads the source: text a reader cannot see, and what is shown, from the same single read
+                    item["html"], item["shown"] = html, visible_text(html, strict=True)
                 if not item["text"]:
                     item["error"] = "no visible text"
                 return item

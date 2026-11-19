@@ -2648,6 +2648,8 @@ export * from './findingRowDetail';
 export * from './findingRowExcerpt';
 export * from './findingRowIssue';
 export * from './findingRowScreenshotUrl';
+export * from './findingRowSeen';
+export * from './findingRowSeenLabel';
 export * from './findingRowStatus';
 export * from './findingRowTaskId';
 export * from './finishedCampaign';

@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter
 from sqlalchemy import func, select
 
-from gtm.modules.marketing_plan import audits_assurance, audits_run, findings
+from gtm.modules.marketing_plan import audits_live_check, audits_assurance, audits_run, findings
 from gtm.modules.marketing_plan.access import MarketingAdmin
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord, FindingRecord
 from gtm.modules.marketing_plan.audits_callback import router as callback_router
@@ -148,7 +148,7 @@ async def run_audit(key: str, session: DbSession, actor: MarketingAdmin) -> Audi
 async def audit_findings(key: str, session: DbSession, actor: MarketingAdmin) -> list[FindingRow]:
     audit = await _audit(session, key)
     rows = (await session.scalars(select(FindingRecord).where(FindingRecord.audit_id == audit.id).order_by(FindingRecord.status.asc(), FindingRecord.last_seen_at.desc()))).all()
-    return [FindingRow(id=f.id, title=f.title, detail=f.detail, channel=f.channel, severity=f.severity, status=f.status, flagged=f.flagged, task_id=f.task_id, asset_ref=f.asset_ref, screenshot_url=f.screenshot_url, **{k: (f.meta or {}).get(k) for k in findings.META_KEYS},  # type: ignore[arg-type]
+    return [FindingRow(id=f.id, title=f.title, detail=f.detail, channel=f.channel, severity=f.severity, status=f.status, flagged=f.flagged, task_id=f.task_id, asset_ref=f.asset_ref, screenshot_url=f.screenshot_url, **{k: (f.meta or {}).get(k) for k in findings.META_KEYS}, seen=(f.meta or {}).get("seen"), seen_label=audits_live_check.label(f.meta),  # type: ignore[arg-type]
                        first_seen_at=f.first_seen_at, last_seen_at=f.last_seen_at) for f in rows]  # fmt: skip
 
 
