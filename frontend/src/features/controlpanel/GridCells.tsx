@@ -81,3 +81,9 @@ export function WorksInCell({ r }: { r: PlanChannelRow }) {
     </span>
   );
 }
+
+/** Tasks that sit under no channel (blank, or a topic label): they are in no row above, so say how many. */
+export function NoChannelNote({ count }: { count?: number }) {
+  if (!count) return null;
+  return <p className="text-xs text-fg-muted">{count} open {count === 1 ? "task sits" : "tasks sit"} under no channel (blank or a topic label such as Weekly rhythm), so {count === 1 ? "it is" : "they are"} not counted in any row above.</p>;
+}

@@ -19,6 +19,8 @@ export interface PlanMotionPage {
   period_label: string;
   /** The channel states an admin can choose. */
   states?: PlanChoice[];
+  /** Open Marketing tasks that sit under no channel (blank, or a topic label that is not a channel of the plan): not counted in any channel row. */
+  tasks_no_channel?: number;
   tiles: PlanTileRow[];
   /** The places an owner can work a channel in. */
   works_in?: PlanChoice[];

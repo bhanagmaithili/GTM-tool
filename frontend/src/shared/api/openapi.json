@@ -75853,6 +75853,12 @@
             "title": "States",
             "type": "array"
           },
+          "tasks_no_channel": {
+            "default": 0,
+            "description": "Open Marketing tasks that sit under no channel (blank, or a topic label that is not a channel of the plan): not counted in any channel row.",
+            "title": "Tasks No Channel",
+            "type": "integer"
+          },
           "tiles": {
             "items": {
               "$ref": "#/components/schemas/PlanTileRow"
@@ -75925,6 +75931,12 @@
             "description": "False until an admin has loaded the plan; the page then says so.",
             "title": "Plan Loaded",
             "type": "boolean"
+          },
+          "tasks_no_channel": {
+            "default": 0,
+            "description": "Open Marketing tasks that sit under no channel (blank, or a topic label that is not a channel of the plan): not counted in any channel row.",
+            "title": "Tasks No Channel",
+            "type": "integer"
           }
         },
         "required": [

@@ -25,15 +25,28 @@ LABELS = (
 )
 SYNC_DAYS, AUDIT_DAYS = 8, 8
 # What a channel's tool is called, to the key of its connection (marketing_tool_connections.tool). First match wins.
-TOOL_KEYS = (("search console", "google_sync"), ("ga4", "google_sync"), ("google ads", "google_ads"), ("reddit", "reddit_ads"), ("campaign manager", "linkedin_ads"), ("linkedin ads", "linkedin_ads"),
-             ("linkedin", "linkedin_page"), ("brevo", "brevo"), ("g2", "g2"), ("youtube", "youtube"))
+TOOL_KEYS = (("search console", "google_sync"), ("ga4", "google_sync"), ("google ads", "google_ads"), ("reddit ads", "reddit_ads"), ("reddit", "reddit_api"), ("campaign manager", "linkedin_ads"), ("linkedin ads", "linkedin_ads"),
+             ("linkedin", "linkedin_page"), ("brevo", "brevo"), ("g2", "g2"), ("youtube", "youtube"), ("framer", "framer"), ("beacontrack", "beacontrack"), ("zoom", "zoom"))
+
+
+def tool_matches(tool: str | None) -> list[tuple[str, str]]:
+    """Every connection a channel's tool text names, in the order the text names them, matching whole words (so 'Mega4' is not GA4): [(the words as listed, the connection key)]."""
+    text_ = (tool or "").lower()
+    found = sorted(((m.start(), needle, key) for needle, key in TOOL_KEYS if (m := re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", text_))), key=lambda t: (t[0], -len(t[1])))
+    out: list[tuple[str, str]] = []
+    covered: list[tuple[int, int]] = []
+    for start, needle, key in found:  # 'linkedin ads' already covers the word 'linkedin' at the same place: the longer phrase wins
+        if any(a <= start < b for a, b in covered):
+            continue
+        covered.append((start, start + len(needle)))
+        out.append((needle, key))
+    return out
 
 
 def tool_key(tool: str | None) -> str | None:
-    """The connection a channel's tool text means, matching whole words (so 'Mega4' is not GA4); the first mention in the text wins, not the first entry of the list."""
-    text_ = (tool or "").lower()
-    found = [(m.start(), key) for needle, key in TOOL_KEYS if (m := re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", text_))]
-    return min(found)[1] if found else None
+    """The connection a channel's tool text means: the first one the text names."""
+    found = tool_matches(tool)
+    return found[0][1] if found else None
 _connections = table("marketing_tool_connections", column("tool"), column("enabled"), column("last_synced_at"), column("last_status"))
 _google = table("marketing_google_sync", column("enabled"), column("last_synced_at"), column("last_status"))
 

@@ -18,4 +18,6 @@ export interface PlanOverview {
   period_label: string;
   /** False until an admin has loaded the plan; the page then says so. */
   plan_loaded: boolean;
+  /** Open Marketing tasks that sit under no channel (blank, or a topic label that is not a channel of the plan): not counted in any channel row. */
+  tasks_no_channel?: number;
 }

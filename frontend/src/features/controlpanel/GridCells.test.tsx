@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PlanChannelRow } from "@/shared/api/generated/model";
 import { ChannelsTable } from "./ChannelsSection";
+import { NoChannelNote } from "./GridCells";
 
 const base = { id: "c1", name: "Pillar pages", motion_key: "be-found", motion_name: "Be found", group: "running", counts: {}, approver: null, approver_note: null, owner: { id: "u1", name: "Harika" }, owner_note: null, state: "on_track", state_label: "On track", state_reason: null, works_in: "content_sequence", works_in_label: "Content sequence", works_in_status: "exists", works_in_status_label: "Exists", tool: "Framer", measured_by: "Clicks per page", result_so_far: null, result_source: null, result_as_of: null, target_label: null, rhythm: null };
 const show = (live: Record<string, unknown> | undefined) => render(<MemoryRouter><ChannelsTable rows={[{ ...base, live } as unknown as PlanChannelRow]} group="all" period="30 days" /></MemoryRouter>);
@@ -44,5 +45,14 @@ describe("the grid reads from the live records", () => {
     show(undefined);
     expect(screen.getByText("On track")).toBeTruthy();
     expect(document.body.textContent).toContain("Framer");
+  });
+});
+
+describe("tasks under no channel", () => {
+  it("says how many open tasks are in no row, and says nothing when there are none", () => {
+    const { container, rerender } = render(<NoChannelNote count={69} />);
+    expect(container.textContent).toContain("69 open tasks sit under no channel");
+    rerender(<NoChannelNote count={0} />);
+    expect(container.textContent).toBe("");
   });
 });

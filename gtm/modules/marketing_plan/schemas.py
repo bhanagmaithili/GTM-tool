@@ -220,6 +220,7 @@ class PlanMotionPage(BaseModel):
     owners: list[PersonRef]
     states: list[PlanChoice] = Field(default_factory=list, description="The channel states an admin can choose.")
     works_in: list[PlanChoice] = Field(default_factory=list, description="The places an owner can work a channel in.")
+    tasks_no_channel: int = Field(0, description="Open Marketing tasks that sit under no channel (blank, or a topic label that is not a channel of the plan): not counted in any channel row.")
 
 
 class PlanOwnerLoad(BaseModel):
@@ -249,3 +250,4 @@ class PlanOverview(BaseModel):
     channels: list[PlanChannelRow]
     load: list[PlanOwnerLoad]
     plan_loaded: bool = Field(description="False until an admin has loaded the plan; the page then says so.")
+    tasks_no_channel: int = Field(0, description="Open Marketing tasks that sit under no channel (blank, or a topic label that is not a channel of the plan): not counted in any channel row.")

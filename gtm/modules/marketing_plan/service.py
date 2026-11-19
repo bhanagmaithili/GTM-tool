@@ -78,6 +78,14 @@ async def _with_findings(session: AsyncSession, rows: list[PlanChannelRow]) -> N
             r.open_findings, r.high_findings = got
 
 
+def _no_channel(items: list[items_mod.Item], names: set[str]) -> int:
+    """Open tasks whose channel is blank or is not one of these channel names (matched loosely): they belong to no channel row."""
+    from gtm.modules.marketing_plan import program_match
+
+    keys = {program_match.channel_key(n, loose=True) for n in names}
+    return sum(1 for i in items if not i.completed and (not i.channel or program_match.channel_key(i.channel, loose=True) not in keys))
+
+
 def _channel(c: ChannelRecord, m: MotionRecord, people, counts: PlanCounts) -> PlanChannelRow:
     status = WORKS_IN_STATUS.get(c.works_in or "")
     return PlanChannelRow(
@@ -150,7 +158,7 @@ async def overview(session: AsyncSession, period: str) -> PlanOverview:
         if not i.completed and i.owner_id in people:
             open_by_owner[i.owner_id].append(i)
     load = sorted((PlanOwnerLoad(owner=people[o], open=len(v), overdue=sum(1 for i in v if i.overdue)) for o, v in open_by_owner.items()), key=lambda x: (-x.overdue, -x.open, x.owner.name))
-    return PlanOverview(period_label=period_mod.label(period, start, end), motions=headers, needs_approval=waiting, overdue=late, channels=rows, load=load, plan_loaded=bool(motions))
+    return PlanOverview(period_label=period_mod.label(period, start, end), motions=headers, needs_approval=waiting, overdue=late, channels=rows, load=load, plan_loaded=bool(motions), tasks_no_channel=_no_channel(every, {c.name for c in channels}))
 
 
 async def motion_page(session: AsyncSession, key: str, period: str) -> PlanMotionPage | None:
@@ -178,5 +186,5 @@ async def motion_page(session: AsyncSession, key: str, period: str) -> PlanMotio
         r.campaign_name = linked.get(r.campaign_ref or "")
     owners = list({r.owner.id: r.owner for r in item_rows if r.owner}.values())
     return PlanMotionPage(header=_header(motion, people, my_tiles, _counts(mine, start, end)), period_label=period_mod.label(period, start, end), tiles=[_tile(t) for t in my_tiles],
-                      channels=rows, items=item_rows, owners=owners,
+                      channels=rows, items=item_rows, owners=owners, tasks_no_channel=_no_channel(mine, {c.name for c in channels if c.motion_id == motion.id}),
                       states=[PlanChoice(value=k, label=STATE_LABELS[k]) for k in STATES], works_in=[PlanChoice(value=k, label=v) for k, v in WORKS_IN.items()])
