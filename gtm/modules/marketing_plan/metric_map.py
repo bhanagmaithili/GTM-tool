@@ -36,3 +36,12 @@ def rule_for(key: str) -> Rule | None:
 
 def label(key: str) -> str:
     return key.replace("_", " ")
+
+
+# Event approvals (event_approvals: kind, status, event_id; no channel field) by rule: which plan channel waits on which kind of approval. Read only.
+APPROVAL_CHANNELS: dict[str, str] = {
+    "qualification": "upcoming events",  # the go or no-go on an event: the shortlist waits on it
+    "commercial": "upcoming events",
+    "finance": "tradeshows",  # money for an event: the tradeshow channel waits on it
+    "expense": "tradeshows",
+}

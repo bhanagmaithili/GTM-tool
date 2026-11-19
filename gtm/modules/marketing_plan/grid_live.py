@@ -10,10 +10,11 @@ import uuid
 from collections import Counter
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord
+from gtm.modules.events.models import EventApprovalRecord
 from gtm.modules.marketing_plan import evidence, gates, metric_map, page_numbers, program_match, shared, works_in_facts
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanLive, PlanLiveSource
@@ -145,7 +146,7 @@ def _tool(r: PlanChannelRow, kinds: set[str], slot_on: bool, synced: dict) -> Pl
     return PlanLiveSource(missing="No tool is named, no connection matches it and no publish slot is on for this channel.")
 
 
-def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime, now: datetime, numbers_at: datetime | None = None) -> tuple[str, str, int, str | None]:
+def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime, now: datetime, numbers_at: datetime | None = None, event_waits: str | None = None) -> tuple[str, str, int, str | None]:
     """(state, reason, output count, output words) from the records. numbers_at is the latest bound evidence that is not a piece or a task: a tool sync, an entered or imported number, Google per-page numbers.
 
     posted_at is not set by the tool path, so output counts a piece posted, approved or staged in the tool in the period."""
@@ -161,6 +162,8 @@ def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime
     waiting_pieces, waiting_tasks = [p for p in pieces if p.status == "in_review"], [i for i in items if i.awaiting_approval and not i.completed]
     overdue = [i for i in items if i.overdue]
     fresh_numbers = numbers_at is not None and numbers_at >= recent
+    if event_waits:  # approvals in the Events module wait on someone: that is Waiting approval whatever else is on record
+        return "waiting_approval", event_waits, count, ", ".join(words) or None
     active = [p for p in pieces if (p.posted_at or p.approved_at or p.created_at or recent) >= recent] or [i for i in items if i.completed and i.done_at and i.done_at >= recent]
     if not seqs and not pieces and not items:
         if numbers_at is None:
@@ -229,6 +232,11 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         target = next((r for k, r in by_loose if rule and k.startswith(rule.channel)), None) if rule else None
         if target is not None:
             evidence_of.setdefault(target.id, []).append((m, rule))
+    waiting_events: dict[uuid.UUID, list[str]] = {}
+    for kind, n in (await session.execute(select(EventApprovalRecord.kind, func.count()).where(EventApprovalRecord.status.in_(("waiting", "more_info")), EventApprovalRecord.workspace != "partnerships").group_by(EventApprovalRecord.kind))).all():
+        target = next((r for k, r in by_loose if k.startswith(metric_map.APPROVAL_CHANNELS.get(kind, "\0"))), None)
+        if target is not None:
+            waiting_events.setdefault(target.id, []).append(f"{n} {kind} {'approval' if n == 1 else 'approvals'}")
     for r in rows:
         motion_program = program.get(r.motion_key, r.motion_key)
         s_, i_, p_ = (_mine(b, r, same_name, lambda x: x.program, canon, motion_program) for b in (seq_b, item_b, piece_b))
@@ -243,7 +251,8 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         seen = [t for t in (own[0][0].as_of if own else None,
                             datetime(found[1].year, found[1].month, found[1].day) if found else None,
                             *(sy[1].replace(tzinfo=None) for _, sy in syncs)) if t]
-        state, why, live.output_count, live.output_text = _facts(s_, i_, p_, start, end, now, max(seen) if seen else None)
+        state, why, live.output_count, live.output_text = _facts(s_, i_, p_, start, end, now, max(seen) if seen else None,
+                                                                   ("Events module: " + ", ".join(waiting_events[r.id]) + " wait for an approver.") if r.id in waiting_events else None)
         live.works_in_status, live.works_in_why = _works_in(r, s_, i_, p_, bool(syncs) or bool(found) or bool(ev))
         live.works_in_status_label = WORKS_IN_STATUS_LABELS.get(live.works_in_status or "")
         live.tool = _tool(r, {p.kind for p in p_} | {x.piece_kind for x in s_}, slot_on, synced)

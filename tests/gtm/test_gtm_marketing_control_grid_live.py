@@ -266,3 +266,29 @@ async def test_a_connected_tool_never_synced_says_so_and_a_switched_off_one_says
     assert "connected, never synced" in (await _live(api, ceo))["live"]["tool"]["text"]
     await _set(db_session, tool="Reddit Ads")
     assert "switched off" in (await _live(api, ceo))["live"]["tool"]["text"]
+
+
+async def test_event_approvals_waiting_in_the_events_module_make_the_shortlist_and_tradeshow_channels_wait_for_approval(api, db_session):
+    from gtm.modules.events.models import EventApprovalRecord, EventRecord
+
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _channel_named(db_session, "Upcoming events shortlist")
+    await _channel_named(db_session, "Tradeshows: London CCO and CS Summits")
+    await _channel_named(db_session, "Pre-event outreach (6 sequences)")
+    assert (await _live(api, ceo, "Upcoming events shortlist"))["live"]["state"] == "not_started"
+    event = EventRecord(name="CCO Summit London", workspace="marketing")
+    db_session.add(event)
+    await db_session.flush()
+    db_session.add_all([EventApprovalRecord(event_id=event.id, kind="qualification", status="waiting", workspace="marketing"),
+                        EventApprovalRecord(event_id=event.id, kind="finance", status="approved", workspace="marketing"),  # answered: does not wait
+                        EventApprovalRecord(event_id=event.id, kind="expense", status="more_info", workspace="marketing")])
+    await db_session.commit()
+    shortlist = (await _live(api, ceo, "Upcoming events shortlist"))["live"]
+    assert shortlist["state"] == "waiting_approval" and "1 qualification approval" in shortlist["state_reason"]
+    assert "1 expense approval" in (await _live(api, ceo, "Tradeshows: London CCO and CS Summits"))["live"]["state_reason"]
+    assert (await _live(api, ceo, "Pre-event outreach (6 sequences)"))["live"]["state"] == "not_started"  # no approval row names this channel
+    db_session.add(EventApprovalRecord(event_id=event.id, kind="qualification", status="waiting", workspace="partnerships"))
+    await db_session.commit()
+    assert "1 qualification approval" in (await _live(api, ceo, "Upcoming events shortlist"))["live"]["state_reason"]  # a Partnerships event is never counted
