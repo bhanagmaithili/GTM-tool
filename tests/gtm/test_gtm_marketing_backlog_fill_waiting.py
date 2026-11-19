@@ -126,3 +126,51 @@ async def test_filling_stays_marketing_only(api, db_session):
             assert [c.status_code for c in calls] == [403, 403], (role, headers.get(workspace.HEADER))
     assert (await _runs(db_session))[0].theme is None
     assert (await db_session.scalar(select(BacklogItemRecord.status).where(BacklogItemRecord.id == idea.id))) == "suggested"
+
+
+async def _waiting_agent_run(api, db_session):
+    """An approved sequence whose pipeline agent drafts (with a "Give the theme" step), its run made while nothing was Accepted: the agent waits for a theme. The switch stays OFF."""
+    from tests.gtm.test_gtm_content_sequence_agent import STEPS as AGENT_STEPS
+    from tests.gtm.test_gtm_content_sequence_agent import _slots
+
+    sid, owner, mine, _, admin = await _setup(api, db_session, AGENT_STEPS)
+    await _slots(db_session)
+    await _on(api, admin)
+    await db_session.execute(text("UPDATE content_sequences SET program = :p WHERE id = :id"), {"p": PROGRAM, "id": sid})
+    channel = await _plan_channel(db_session, owner)
+    await _switch(db_session, False)
+    assert await runner.sweep(db_session, date(2026, 11, 18)) == 1
+    run = (await _runs(db_session))[0]
+    assert run.agent_state == "waiting" and run.theme is None
+    return mine, channel
+
+
+async def test_an_idea_accepted_after_the_period_started_gives_a_waiting_agent_run_its_theme_at_once_switch_off(api, db_session):
+    mine, channel = await _waiting_agent_run(api, db_session)
+    idea = await agent_item(db_session, channel, title="Founder: why we built it")
+    await db_session.commit()
+    assert (await api.post(f"{URL}/items/{idea.id}/accept", headers=mine)).status_code == 200
+    run = (await _runs(db_session))[0]
+    assert run.theme == "Founder: why we built it" and run.agent_state == "waiting" and "came from the backlog" in run.agent_message
+    assert (await db_session.execute(text(THEME_TASKS))).scalars().all() == ["completed"]
+    await db_session.refresh(idea)
+    assert idea.status == "scheduled"
+
+
+async def test_the_daily_sweep_gives_a_waiting_agent_run_the_oldest_accepted_idea_and_never_overwrites_a_typed_theme(api, db_session):
+    mine, channel = await _waiting_agent_run(api, db_session)
+    older = await agent_item(db_session, channel, title="Older idea")
+    newer = await agent_item(db_session, channel, title="Newer idea")
+    from gtm.platform.types import utc_now_naive  # noqa: PLC0415
+
+    older.status, older.accepted_at = "accepted", utc_now_naive().replace(year=2026, month=11, day=1)
+    newer.status, newer.accepted_at = "accepted", utc_now_naive()
+    await db_session.commit()
+    await runner.sweep(db_session, date(2026, 11, 18))
+    run = (await _runs(db_session))[0]
+    assert run.theme == "Older idea"
+    other = (await _runs(db_session))[0]
+    other.theme = "Typed by a person"
+    await db_session.commit()
+    await runner.sweep(db_session, date(2026, 11, 18))
+    assert (await _runs(db_session))[0].theme == "Typed by a person"

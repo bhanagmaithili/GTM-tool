@@ -77,6 +77,7 @@ async def add_backlog_item(body: BacklogItemCreate, session: DbSession, actor: C
     channel = await service.channel_of(session, body.channel_id)
     now = utc_now_naive()
     item = await service.add_person(session, actor, channel, body.kind, body.model_dump(exclude={"channel_id", "kind"}), now)
+    await fill_waiting.fill_agent_runs(session, now, item.channel_id)  # a waiting agent run (no theme step) takes the idea at once
     await fill_waiting.fill(session, now, item.channel_id)  # Pillar pages P1 (OFF)
     await session.commit()
     return await _shown(session, actor, item)
@@ -103,6 +104,7 @@ async def accept_backlog_item(item_id: uuid.UUID, session: DbSession, actor: Cur
     item = await service.get(session, item_id, for_update=True)
     now = utc_now_naive()
     await (approval.request if await approval.needs_approval(session, item) else service.accept)(session, actor, item, now)  # the approval step (off by default) only applies to the agent's suggestions
+    await fill_waiting.fill_agent_runs(session, now, item.channel_id)  # a waiting agent run (no theme step) takes the idea at once
     await fill_waiting.fill(session, now, item.channel_id)  # Pillar pages P1 (OFF): a run waiting for its theme takes the idea
     await session.commit()
     return await _shown(session, actor, item)
@@ -175,6 +177,7 @@ async def approve_backlog_item(item_id: uuid.UUID, session: DbSession, actor: Cu
     item = await service.get(session, item_id, for_update=True)
     now = utc_now_naive()
     await approval.approve(session, actor, item, now)
+    await fill_waiting.fill_agent_runs(session, now, item.channel_id)  # a waiting agent run (no theme step) takes the idea at once
     await fill_waiting.fill(session, now, item.channel_id)  # Pillar pages P1 (OFF)
     await session.commit()
     return await _shown(session, actor, item)

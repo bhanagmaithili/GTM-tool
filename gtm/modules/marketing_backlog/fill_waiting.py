@@ -51,17 +51,25 @@ async def fill(session: AsyncSession, now: datetime, channel_id: uuid.UUID | Non
     return filled
 
 
-async def fill_agent_runs(session: AsyncSession, now: datetime) -> int:
-    """A run that waits for its theme only because it has an agent Draft step and no theme_request step (Pillar pages) takes the channel's top Accepted idea, the same way run creation does (so not behind the switch above).
-    A typed theme is never touched; a run whose agent failed or already drafted is left alone. Returns how many were filled; the caller commits."""
+async def fill_agent_runs(session: AsyncSession, now: datetime, channel_id: uuid.UUID | None = None) -> int:
+    """A run whose pipeline agent is waiting for its theme takes the channel's top Accepted idea, the same way run creation does (so not behind the switch above), with or without a "Give the theme" step:
+    when it has one, that task is closed, as when the person types a theme.
+    A typed theme is never touched; a run whose agent failed or already drafted is left alone. With ``channel_id`` only that channel's runs are looked at (an Accept calls it so the theme is in at once; the paid
+    draft still starts only in the daily sweep). Returns how many were filled; the caller commits."""
     from gtm.modules.content_sequences import agent  # lazy: agent imports this package's seams
 
     filled = 0
     rows = (await session.execute(select(Run, Sequence).join(Sequence, Sequence.id == Run.sequence_id).where(Sequence.status == "approved", Run.agent_state == "waiting", (Run.theme.is_(None)) | (Run.theme == "")).order_by(Run.period_start, Run.id))).all()
     for run, seq in rows:
         steps = await seq_service.steps_of(session, seq.id)
-        if not agent.needs_theme(steps) or any(st.kind == "theme_request" for st in steps):
-            continue
-        if await theme.take_next(session, seq, run, now) is not None:
+        if not agent.needs_theme(steps):
+            continue  # a person drafts this one, or the sequence's agent researches its own topics
+        if channel_id is not None:
+            channel = await theme.channel_for(session, seq.channel, seq.program)
+            if channel is None or channel.id != channel_id:
+                continue
+        if (taken := await theme.take_next(session, seq, run, now)) is not None:
+            run.agent_message = f'The theme came from the backlog: "{taken.title}". The agent drafts in the next daily run, once its day has come.'  # replaces "Waiting for a theme"; start_draft overwrites it when it queues
+            await _close_theme_task(session, seq, run, now)
             filled += 1
     return filled
