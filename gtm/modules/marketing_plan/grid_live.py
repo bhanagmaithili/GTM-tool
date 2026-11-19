@@ -75,7 +75,10 @@ def _tool(r: PlanChannelRow, kinds: set[str], slot_on: bool, synced: dict, now: 
     parts: list[str] = []
     source, as_of = None, None
     if r.tool:
-        if key is None:
+        if r.tool.lower().startswith("crm"):
+            parts.append(f"{r.tool}: inside the CRM, no connection needed")
+            source = "the CRM itself"
+        elif key is None:
             parts.append(f"{r.tool}: no connection in the CRM, numbers come by hand or import")
         elif sync is None or not sync[0]:
             parts.append(f"{r.tool}: not connected, or its sync is off")

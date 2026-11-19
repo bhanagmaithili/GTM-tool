@@ -122,3 +122,24 @@ async def test_a_persons_decision_state_stays_and_the_facts_are_shown_beside_it(
     assert live["facts_state_label"].startswith("On track")
     stored = await db_session.scalar(text("SELECT state FROM mp_channel"))
     assert stored == "blocked"  # a read never changes what a person recorded
+
+
+async def test_stalled_or_at_risk_facts_never_flip_a_channel_a_person_parked_or_blocked(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    db_session.add(ContentSequenceRecord(name="Blog run", channel="Blog articles", program="be-found", piece_kind="article", status="approved", interval_days=14, start_date=date(2026, 11, 20)))  # approved, nothing made: stalled
+    await db_session.commit()
+    assert (await _live(api, ceo))["live"]["state"] == "stalled"  # unrecorded decision: the facts rule
+    for state in ("parked", "blocked", "built_off", "experiment", "needs_build", "see_events"):
+        await _set(db_session, state=state, state_reason="Rakesh's call")
+        live = (await _live(api, ceo))["live"]
+        assert live["state"] == state and live["state_final"] is True and live["state_recorded_label"] is None, state
+
+
+async def test_a_crm_tool_is_inside_the_crm_not_a_missing_connection(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _set(db_session, tool="CRM Sequences")
+    assert "inside the CRM" in (await _live(api, ceo))["live"]["tool"]["text"]
