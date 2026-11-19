@@ -1,5 +1,5 @@
 import { useEventInvites } from "@/shared/api/generated/events/events";
-import type { FunnelStage } from "@/shared/api/generated/model";
+import type { FunnelStage, RegisteredRow } from "@/shared/api/generated/model";
 import { Badge, ErrorState, Skeleton } from "@/shared/ui";
 
 const NOT_READ = "Not read here yet";
@@ -14,6 +14,29 @@ function Stage({ stage }: { stage: FunnelStage }) {
   );
 }
 
+const MATCH_LABEL: Record<string, string> = { account: "Matched", not_matched: "Not matched", personal_email: "Personal email, not matched" };
+
+/** Who signed up through the event's form: matched to an account by the work email domain, never guessed (a personal address is listed as not matched). */
+function RegisteredList({ rows }: { rows: RegisteredRow[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <details data-testid="invite-registered-list">
+      <summary className="cursor-pointer text-sm font-medium">Who registered ({rows.length})</summary>
+      <ul className="mt-1 flex flex-col gap-1 text-sm">
+        {rows.map((r, at) => (
+          <li key={`${r.email ?? "x"}-${at}`} className="flex flex-wrap items-center gap-2">
+            <span>{r.name ?? r.email ?? "Someone"}</span>
+            {r.company ? <span className="text-muted-foreground">{r.company}</span> : null}
+            <Badge>{MATCH_LABEL[r.match] ?? r.match}</Badge>
+            {r.account_name ? <span>{r.account_name}</span> : null}
+            {r.tier_1 ? <Badge>Tier 1</Badge> : null}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 /** The event's invite funnel (invited, replied, registered, attended) and the personal-invite tasks given to deal owners. Read only: nothing here sends. A stage with no source says so. */
 export function InvitesPanel({ eventId }: { eventId: string }) {
   const { data, isLoading, isError } = useEventInvites(eventId);
@@ -22,6 +45,7 @@ export function InvitesPanel({ eventId }: { eventId: string }) {
   return (
     <div className="flex flex-col gap-3">
       <ul className="flex flex-wrap gap-2">{data.stages.map((s) => <Stage key={s.key} stage={s} />)}</ul>
+      <RegisteredList rows={data.registered ?? []} />
       <div>
         <h4 className="mb-1 text-sm font-medium">Personal invites for deal owners</h4>
         {data.personal_invites.length === 0 ? (

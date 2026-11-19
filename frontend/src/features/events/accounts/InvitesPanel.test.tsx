@@ -36,6 +36,32 @@ describe("Invites panel", () => {
     expect(screen.getByText("open")).toBeInTheDocument();
   });
 
+  it("shows a registered count and lists who registered, saying plainly when an address is not matched", () => {
+    api.isError = false;
+    api.data = funnel({
+      stages: [{ key: "registered", label: "Registered", count: 3, note: "People who signed up through the event's form: 1 matched." }],
+      registered: [
+        { name: "Ann", email: "ann@acme.example", company: "Acme", match: "account", account_id: "a1", account_name: "Acme Inc", tier_1: true },
+        { name: "Gus", email: "gus@gmail.com", company: null, match: "personal_email", account_id: null, account_name: null, tier_1: false },
+        { name: "Nia", email: "nia@new.example", company: "New", match: "not_matched", account_id: null, account_name: null, tier_1: false },
+      ],
+    });
+    render(<InvitesPanel eventId="e1" />);
+    expect(within(screen.getByTestId("invite-stage-registered")).getByText("3")).toBeInTheDocument();
+    const list = screen.getByTestId("invite-registered-list");
+    expect(within(list).getByText("Who registered (3)")).toBeInTheDocument();
+    expect(within(list).getByText("Acme Inc")).toBeInTheDocument();
+    expect(within(list).getByText("Tier 1")).toBeInTheDocument();
+    expect(within(list).getByText("Personal email, not matched")).toBeInTheDocument();
+    expect(within(list).getByText("Not matched")).toBeInTheDocument();
+  });
+
+  it("has no registered list when nobody signed up", () => {
+    api.isError = false; api.data = funnel();
+    render(<InvitesPanel eventId="e1" />);
+    expect(screen.queryByTestId("invite-registered-list")).toBeNull();
+  });
+
   it("says so when it cannot load", () => {
     api.isError = true;
     render(<InvitesPanel eventId="e1" />);

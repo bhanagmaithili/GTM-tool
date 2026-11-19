@@ -62,3 +62,59 @@ async def test_an_unknown_event_is_a_404_and_no_token_is_a_401(api, db_session):
     _, token = await who(db_session, "marketing", "Mia")
     assert (await api.get(f"/api/v2/events/{uuid.uuid4()}/invites", headers=token)).status_code == 404
     assert (await api.get(f"/api/v2/events/{uuid.uuid4()}/invites")).status_code in (401, 403)
+
+
+async def _signup(db_session, event, email, name, company=None):
+    await insert_row(db_session, "event_signups", event_id=event, form_key="fireside", name=name, email=email, company=company, created_at=NOW)
+
+
+async def test_registered_counts_sign_ups_and_matches_work_domains_never_personal_ones(api, db_session):
+    from tests.gtm.factories import make_account
+
+    _, token = await who(db_session, "marketing", "Mia")
+    event = await make_event(db_session)
+    await make_account(db_session, name="Acme Inc", domain="acmetest.io", abm_tier="tier_1")
+    await make_account(db_session, name="Plain Co", domain="plaintest.io")
+    await _signup(db_session, event, "ann@acmetest.io", "Ann", "Acme")
+    await _signup(db_session, event, "Bo@PlainTest.io", "Bo")
+    await _signup(db_session, event, "gus@gmail.com", "Gus")
+    await _signup(db_session, event, "nia@unknowntest.io", "Nia", "New")
+    await db_session.commit()
+    body = (await api.get(f"/api/v2/events/{event}/invites", headers=token)).json()
+    assert stages(body)["registered"]["count"] == 4 and "2 matched" in stages(body)["registered"]["note"]
+    by_name = {r["name"]: r for r in body["registered"]}
+    assert (by_name["Ann"]["match"], by_name["Ann"]["account_name"], by_name["Ann"]["tier_1"]) == ("account", "Acme Inc", True)
+    assert (by_name["Bo"]["match"], by_name["Bo"]["tier_1"]) == ("account", False)
+    assert (by_name["Gus"]["match"], by_name["Gus"]["account_id"]) == ("personal_email", None)
+    assert (by_name["Nia"]["match"], by_name["Nia"]["account_id"]) == ("not_matched", None)
+
+
+async def test_a_personal_address_is_not_matched_even_when_an_account_has_that_domain(api, db_session):
+    from tests.gtm.factories import make_account
+
+    _, token = await who(db_session, "marketing", "Mia")
+    event = await make_event(db_session)
+    await make_account(db_session, name="Mail Co", domain="gmail.com")
+    await _signup(db_session, event, "someone@gmail.com", "Sam")
+    await db_session.commit()
+    row = (await api.get(f"/api/v2/events/{event}/invites", headers=token)).json()["registered"][0]
+    assert row["match"] == "personal_email" and row["account_id"] is None
+
+
+async def test_registered_reads_zero_not_unknown_once_the_event_has_a_sign_up_form(api, db_session):
+    _, token = await who(db_session, "marketing", "Mia")
+    event = await make_event(db_session)
+    await insert_row(db_session, "website_forms", form_key="fs-test", event_id=event, label="Fireside form", lead_type="event", created_at=NOW)
+    await db_session.commit()
+    body = (await api.get(f"/api/v2/events/{event}/invites", headers=token)).json()
+    assert stages(body)["registered"]["count"] == 0 and body["registered"] == []
+
+
+async def test_registered_belongs_to_its_own_event_and_reading_it_changes_nothing(api, db_session):
+    _, token = await who(db_session, "marketing", "Mia")
+    mine, other = await make_event(db_session), await make_event(db_session, name="Other Summit")
+    await _signup(db_session, other, "x@elsewheretest.io", "Elsa")
+    await db_session.commit()
+    first = (await api.get(f"/api/v2/events/{mine}/invites", headers=token)).json()
+    assert first["registered"] == [] and stages(first)["registered"]["count"] is None
+    assert first == (await api.get(f"/api/v2/events/{mine}/invites", headers=token)).json()
