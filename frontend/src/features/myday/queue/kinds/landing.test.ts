@@ -93,7 +93,7 @@ describe("the exact tab or filter each landing asks for is one its page reads", 
     ["/accounts?", "features/accounts/useAccountListState.ts"],
     ["/partners/accounts?", "features/partners/PartnerAccountsPage.tsx"],
     ["/events/", "features/events/EventDetailPage.tsx"],
-    ["/settings/faqs", "features/settings/FaqsSection.tsx"],
+    ["/settings/faqs", "features/settings/workspace/faqs/FaqsSection.tsx"],
   ];
   const hrefs = [
     "/review-send?tab=cycle",
