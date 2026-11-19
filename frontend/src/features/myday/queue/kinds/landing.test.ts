@@ -93,6 +93,7 @@ describe("the exact tab or filter each landing asks for is one its page reads", 
     ["/accounts?", "features/accounts/useAccountListState.ts"],
     ["/partners/accounts?", "features/partners/PartnerAccountsPage.tsx"],
     ["/events/", "features/events/EventDetailPage.tsx"],
+    ["/settings/faqs", "features/settings/FaqsSection.tsx"],
   ];
   const hrefs = [
     "/review-send?tab=cycle",
@@ -110,6 +111,7 @@ describe("the exact tab or filter each landing asks for is one its page reads", 
     `/events/${ID}?tab=logistics`,
     `/events/${ID}?tab=accounts`,
     `/events/${ID}?tab=leads`,
+    "/settings/faqs?tab=suggestions",
   ];
   it.each(hrefs)("%s", (href) => {
     const page = PAGES.find(([prefix]) => href.startsWith(prefix));
@@ -132,6 +134,8 @@ describe("bells open on the exact place", () => {
     ["a pricing bell on a deal stays as it is", bell("deal_review_due"), `/deals/${ID}`],
     ["an account bell", bell("account_nudge", { link: `/accounts/${ID}`, record: null }), `/accounts/${ID}`],
     ["a meeting brief", bell("deal_brief_ready", { link: `/meetings/${ID}` }), `/meetings/${ID}`],
+    ["an FAQ suggestion opens the Suggestions tab", bell("faq_suggestion", { link: "/settings/faqs?tab=suggestions", record: null }), "/settings/faqs?tab=suggestions"],
+    ["a sent-back pause opens its people", bell("pause_sent_back", { link: `/review-send?people=${ID}`, record: null }), `/review-send?people=${ID}`],
     ["an event tab", bell("event_hot_lead", { link: `/events/${ID}?tab=leads`, record: null }), `/events/${ID}?tab=leads`],
   ])("%s", (_name, item, want) => {
     expect(bellTarget(item as never)).toBe(want);

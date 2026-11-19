@@ -43,7 +43,7 @@ PRODUCERS = {
     "checklist_overdue": ({"url": f"/events/{E}"}, f"/events/{E}"),
     "goodies_shortfall": ({"url": f"/events/{E}"}, f"/events/{E}"),
     "first_meeting_unmarked": ({"meeting_id": M}, f"/meetings/{M}"),
-    "meeting_follow_up_missing": ({"deal_id": D}, f"/deals/{D}"),
+    "meeting_follow_up_missing": ({"deal_id": D}, f"/deals/{D}?tab=cycle"),
     "deal_review_due": ({"deal_id": D}, f"/deals/{D}"),
     "pipeline_coverage_low": ({"url": f"/plan/people/{U}"}, f"/plan/people/{U}"),
     "sdr_behind_pace": ({"url": f"/plan/people/{U}"}, f"/plan/people/{U}"),
@@ -54,9 +54,9 @@ PRODUCERS = {
     "event_hot_lead": ({"url": f"/events/{E}?tab=leads", "event_id": E, "lead_id": A}, f"/events/{E}?tab=leads"),
     "reply_received": ({"contact_id": C, "url": f"/prospects/{C}?tab=activity"}, f"/prospects/{C}"),
     "deal_brief_ready": ({"deal_id": D, "meeting_id": M}, f"/meetings/{M}"),
-    "deal_cycle_reminder": ({"deal_id": D}, f"/deals/{D}"),
+    "deal_cycle_reminder": ({"deal_id": D}, f"/deals/{D}?tab=cycle"),
     "account_moved_side": ({"url": f"/accounts/{A}"}, f"/accounts/{A}"),  # gtm/modules/sourcing/move_sides.py
-    "deal_notes_missing": ({"deal_id": D}, f"/deals/{D}"),
+    "deal_notes_missing": ({"deal_id": D}, f"/deals/{D}?tab=cycle"),
     "deal_pricing_approval": ({"deal_id": D}, f"/deals/{D}"),
     "deal_update_asked": ({"deal_id": D}, f"/deals/{D}"),
     "deal_update_answered": ({"deal_id": D}, f"/deals/{D}"),
@@ -69,6 +69,7 @@ PRODUCERS = {
     "feedback_needs_you": ({"url": "/feedback?tab=ready", "feedback_id": A}, "/feedback?tab=ready"),
     "pause_sent_back": ({"url": "/review-send", "batch_id": A, "contact_ids": [C]}, f"/review-send?people={C}"),
     "plan_milestone": ({"url": f"/plan/people/{U}"}, f"/plan/people/{U}"),
+    "faq_suggestion": ({"url": "/settings/faqs?tab=suggestions"}, "/settings/faqs?tab=suggestions"),  # gtm/modules/faq/notify.py
     "records_added": ({"kind": "prospects", "count": 3, "actor": "A", "detail": None, "url": "/prospects"}, "/prospects"),
     "sourcing_assigned": ({"company_id": A, "url": f"/accounts/{A}"}, f"/accounts/{A}"),
     "signal_nudge": ({"company_id": A, "url": f"/accounts/{A}"}, f"/accounts/{A}"),

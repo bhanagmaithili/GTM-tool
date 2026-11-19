@@ -27,6 +27,7 @@ PAUSE_SENT_BACK = "pause_sent_back"
 REVIEW_SEND = "/review-send"
 MAX_PEOPLE = 50  # a sent-back batch is a handful; the link stays short
 # Ids a payload can carry that name a page of their own (the record keys are in service.RECORD_KEYS).
+CYCLE_TAB = frozenset({"deal_cycle_reminder", "deal_notes_missing", "meeting_follow_up_missing"})
 PATH_KEYS = (("event_id", "/events/"),)
 # Rows written before the producer carried a link: the kind's own page.
 KIND_PAGES: dict[str, str] = {
@@ -112,6 +113,9 @@ def link_for(row: Any, ref: tuple[str, uuid.UUID, str] | None, people: list[str]
     if row.type == PAUSE_SENT_BACK and ref is None:
         ids = people_in(payload) or people or []
         return f"{REVIEW_SEND}?people={','.join(ids)}" if ids else (payload_path(payload) or REVIEW_SEND)
+    # The deal's cycle reminders open its Deal cycle tab, as My day's own deal rows do (R5.1).
+    if row.type in CYCLE_TAB and ref is not None and ref[0] == "deal":
+        return f"{ref[2]}{ref[1]}?tab=cycle"
     if ref is not None:
         return f"{ref[2]}{ref[1]}"
     if path := payload_path(payload):

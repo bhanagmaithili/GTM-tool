@@ -38,3 +38,19 @@ def test_the_event_alerts_open_the_tab_they_mean():
     assert '"url": f"/approvals/{row.id}"' in (Path(evaluate.__file__)).read_text()
     for url in ("/events/1?tab=logistics", "/events/1?tab=accounts", "/approvals/1"):
         assert _registered(url)
+
+
+def test_every_bell_kind_opens_a_registered_route_and_has_a_label():
+    """E1's and E3's kinds (the audited ones, the FAQ suggestion) land on a page the router has, and the bell can name each."""
+    from tests.gtm.test_gtm_inbox_links import PRODUCERS, _ref, row
+
+    from gtm.modules.inbox import links
+    from gtm.modules.inbox.kinds import AUDITED, KINDS, LABELS
+
+    assert KINDS["faq_suggestion"].label and LABELS["faq_suggestion"].label == "FAQ suggestions"
+    for kind, (payload, _want) in PRODUCERS.items():
+        assert kind in LABELS, f"{kind} has no bell label"
+        href = links.link_for(row(kind, payload), _ref(payload))
+        assert href and _registered(href), f"{kind} opens {href}, not a registered route"
+    assert links.link_for(row("faq_suggestion", {"url": "/settings/faqs?tab=suggestions"}), None) == "/settings/faqs?tab=suggestions"
+    assert set(AUDITED) <= set(PRODUCERS)
