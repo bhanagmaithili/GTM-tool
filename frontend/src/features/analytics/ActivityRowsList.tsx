@@ -34,7 +34,8 @@ const LONG = 280;
 function TextLine({ item }: { item: QuotaActivityLine }) {
   const [whole, setWhole] = useState(false);
   const { shown, cut } = cutQuoted(item.text ?? "");
-  const words = shown || (item.text ?? "");
+  // No blank lines between the words and what follows (a short "no thanks" and the next line of the reply read as one block).
+  const words = (shown || (item.text ?? "")).replace(/\n\s*\n+/g, "\n");
   const more = cut || words.length > LONG;
   return (
     <div className="text-xs text-fg-muted">
@@ -86,7 +87,7 @@ export function ActivityRowsList({ data, isLoading, isError, controls, channels 
       {data && data.all_total > 0 && data.total === 0 ? <EmptyState title="Nothing matches" description="Try another name or channel." /> : null}
       {data && data.total > 0 ? (
         <>
-          {sameOwner ? <p className="text-xs text-fg-subtle">{[owner ? `Account owner: ${owner}` : "", why ? `Counts: ${why}` : ""].filter(Boolean).join(" · ")}</p> : null}
+          {sameOwner ? <p className="text-xs text-fg-subtle">All rows: {[owner ? `Account owner: ${owner}` : "", why ? `Counts: ${why}` : ""].filter(Boolean).join(" · ")}</p> : null}
           <ul className="divide-y divide-line">
             {data.items.map((item, i) => (
               <li key={`${item.at}-${controls.offset}-${i}`} className="grid grid-cols-[7.5rem_5.5rem_1fr] items-start gap-x-3 gap-y-0.5 py-2 text-sm">
@@ -96,7 +97,7 @@ export function ActivityRowsList({ data, isLoading, isError, controls, channels 
                   <div className="truncate text-fg">{[item.person, item.account].filter(Boolean).join(" · ") || "No person or account on file"}</div>
                   {item.text ? <TextLine item={item} /> : item.subject ? <div className="truncate text-xs text-fg-muted">{item.subject}</div> : null}
                   {item.outcome ? <div className="text-xs text-fg-subtle">{item.outcome.replace(/_/g, " ")}</div> : null}
-                  {!sameOwner && ownerLine(item) && (i === 0 || ownerLine(data?.items[i - 1] ?? {}) !== ownerLine(item)) ? <div className="text-xs text-fg-subtle">{ownerLine(item)}</div> : null}
+                  {!sameOwner && ownerLine(item) ? <div className="text-xs text-fg-subtle">{i > 0 && ownerLine(data?.items[i - 1] ?? {}) === ownerLine(item) ? "Same owner as above" : ownerLine(item)}</div> : null}
                 </div>
               </li>
             ))}
