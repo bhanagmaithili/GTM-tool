@@ -1,6 +1,6 @@
 import { CalendarClock } from "lucide-react";
 
-import { acceptedLine, nextRunLine } from "./backlog";
+import { acceptedLine, nextRunLine, toReview } from "./backlog";
 import type { BacklogChannel } from "./backlogApi";
 
 /** The channel's name, owner and cadence, the Next run banner, and (for a reader who is not the owner) a plain line saying it is read-only. */
@@ -13,7 +13,7 @@ export function ChannelHeader({ channel, actions }: { channel: BacklogChannel; a
           <h2 className="text-lg font-semibold break-words">{channel.name}</h2>
           <p className="text-sm text-fg-muted">
             {channel.motion_name} · Owner: {owner}
-            {channel.cadence ? ` · ${channel.cadence}` : ""} · {acceptedLine(channel.counters)}
+            {channel.cadence ? ` · ${channel.cadence}` : ""} · {acceptedLine(channel.counters, toReview(channel))}
           </p>
         </div>
         {actions}

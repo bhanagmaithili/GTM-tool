@@ -1,6 +1,6 @@
 """The backlog feeds the content sequences: when a run needs its theme, it takes the channel's NEXT Accepted idea (the oldest accepted first) and pre-fills the theme with it.
 
-The idea becomes Scheduled with the sequence, run and piece it went into, and Done when its piece is posted (checked in the daily runner, with the S3 Measure tasks). A person can
+The idea becomes Scheduled with the sequence, run and piece it went into, and Done (Used) when its piece is approved or posted (checked in the daily runner, with the S3 Measure tasks). A person can
 still overwrite the theme. With no Accepted idea, or when the sequence's channel is not one the Marketing plan names (or names twice), nothing changes: the theme step asks the person, as before.
 Nothing here sends, posts or starts a Studio run.
 """
@@ -19,6 +19,9 @@ from gtm.modules.marketing_backlog import service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
 from gtm.modules.marketing_plan import program_match
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
+
+
+USED_STATUSES = ("approved", "posted")  # a piece in either state means its idea was used
 
 
 async def channel_for(session: AsyncSession, channel: str | None, program: str | None) -> ChannelRecord | None:
@@ -69,6 +72,39 @@ async def scheduled_for(session: AsyncSession, run: Run) -> Item | None:
     return await session.scalar(select(Item).where(Item.run_id == run.id, Item.status == "scheduled").limit(1))
 
 
+async def adopt(session: AsyncSession, seq: Sequence, run: Run, now: datetime) -> Item | None:
+    """A theme a person typed (or pasted from an idea) that is the SAME words as an Accepted idea of the run's channel: that idea is the one used, so it is taken out of Up next for this run, the same as
+    take_next. Without this the idea stayed Accepted ('Feeds the next run') while its page was already approved, and the next run would have used the same theme again. Nothing changes when the run
+    already has an idea, the theme is empty, the channel is not one the plan names, or no Accepted idea has these words."""
+    key = service.normalise(run.theme or "")
+    if not key or await session.scalar(select(Item.id).where(Item.run_id == run.id, Item.status.in_(("scheduled", "done"))).limit(1)) is not None:
+        return None
+    channel = await channel_for(session, seq.channel, seq.program)
+    if channel is None:
+        return None
+    item = await session.scalar(select(Item).where(Item.channel_id == channel.id, Item.status == "accepted", Item.awaiting_approval.is_(False), Item.dedupe_key == key).limit(1).with_for_update(skip_locked=True))
+    if item is None:
+        return None
+    item.status, item.sequence_id, item.run_id, item.piece_id, item.updated_at = "scheduled", seq.id, run.id, run.piece_id, now
+    service.log(session, item, None, "scheduled", f"Its words became the theme of {seq.name} ({run.period_start.isoformat()}).", now)
+    await service.refresh_todo(session, channel.id, now)
+    return item
+
+
+async def link_piece(session: AsyncSession, run: Run, now: datetime) -> int:
+    """The moment a run has a piece, the idea it took (Scheduled, run_id = this run) records that piece, instead of waiting for the daily sweep. Returns how many ideas were linked. (B3: take_next
+    runs before the piece exists, so it stored None; only the daily sweep filled it in, and an idea read as not used.)"""
+    ids = [i for i in [run.piece_id, *_ids(run.agent_piece_ids)] if i]
+    if not ids:
+        return 0
+    linked = 0
+    for item in (await session.scalars(select(Item).where(Item.run_id == run.id, Item.status == "scheduled", Item.piece_id.is_(None)))).all():
+        item.piece_id, item.updated_at = ids[0], now
+        service.log(session, item, None, "linked", "Its piece was made.", now)
+        linked += 1
+    return linked
+
+
 async def release(session: AsyncSession, run_id: uuid.UUID, now: datetime) -> int:
     """A run that goes before anything was drafted gives its idea back: Scheduled becomes Accepted again. (No run can be cancelled yet; this is the seam for when one can.)"""
     freed = 0
@@ -91,7 +127,7 @@ def _ids(raw: object) -> list[uuid.UUID]:
 
 
 async def sync(session: AsyncSession, now: datetime) -> int:
-    """For the daily runner: note the piece each Scheduled idea became, and mark it Done once that piece is posted. Returns how many became Done; the caller commits.
+    """For the daily runner: note the piece each Scheduled idea became, and mark it Done once that piece is approved or posted. Returns how many became Done; the caller commits.
 
     An idea is Done only if the run's theme is still the idea (the page lets a person change the theme): when it was changed, the idea goes back to Accepted instead, so it is not lost from the queue.
     Every Scheduled idea is looked at (they are few: one per run), the oldest first.
@@ -108,9 +144,9 @@ async def sync(session: AsyncSession, now: datetime) -> int:
         ids = [i for i in [run.piece_id, *_ids(run.agent_piece_ids)] if i]
         if ids and item.piece_id is None:
             item.piece_id = ids[0]
-        posted = await session.scalar(select(Piece.id).where(Piece.id.in_(ids), Piece.status == "posted").limit(1)) if ids else None
-        if posted is not None:
-            item.status, item.piece_id, item.updated_at = "done", posted, now
-            service.log(session, item, None, "done", "Its piece was posted.", now)
+        used = await session.scalar(select(Piece.id).where(Piece.id.in_(ids), Piece.status.in_(USED_STATUSES)).limit(1)) if ids else None
+        if used is not None:  # approved counts: the idea became a real piece the owner accepted (the Used & rejected tab), whether or not it is posted yet
+            item.status, item.piece_id, item.updated_at = "done", used, now
+            service.log(session, item, None, "done", "Its piece was approved or posted.", now)
             done += 1
     return done

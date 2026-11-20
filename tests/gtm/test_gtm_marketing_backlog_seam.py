@@ -75,7 +75,8 @@ async def test_a_run_started_through_the_seam_schedules_the_idea_with_its_run_an
     assert run["theme"] == "Seam idea" and "Why now: Searches are rising" in run["notes"]
     await db_session.refresh(idea)
     assert (idea.status, str(idea.sequence_id), str(idea.run_id)) == ("scheduled", sid, run["id"])
-    assert [e.kind for e in (await db_session.scalars(select(BacklogEventRecord).where(BacklogEventRecord.item_id == idea.id))).all()] == ["scheduled"]
+    assert [e.kind for e in (await db_session.scalars(select(BacklogEventRecord).where(BacklogEventRecord.item_id == idea.id))).all()] == ["scheduled", "linked"]  # and it records its piece as soon as the run has one (B3), not at the next daily sweep
+    assert idea.piece_id is not None
     described = (await db_session.scalars(select(tasks.c.description).where(tasks.c.title.like("Give the theme for%")))).all()
     assert len(described) == 1 and "pre-filled from the backlog" in described[0]
     await db_session.refresh(idea)

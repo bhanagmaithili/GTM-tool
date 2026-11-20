@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
@@ -23,6 +23,7 @@ from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
+from gtm.platform.types import utc_now_naive
 
 SLOT = "marketing.intel_suggest"
 RUN_TYPE = "backlog_suggest"
@@ -139,18 +140,26 @@ def _evidence(raw: Any, secondary: Any = None) -> list[dict[str, str]]:
 
 
 def _text(value: Any, limit: int) -> str | None:
-    return str(value).strip()[:limit] or None if value is not None else None
+    """The text, trimmed. Over the limit it is cut at a word end and marked with an ellipsis (never mid-word: "88% reduction in configura"), and the result is never longer than the limit."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if len(text) > limit:
+        cut = text[: limit - 1]
+        text = (cut.rsplit(None, 1)[0] if " " in cut and not text[limit - 1 : limit].isspace() else cut).rstrip(" ,;:-") + "…"
+    return text or None
 
 
 async def _known_facts(session: AsyncSession, raw: Any) -> tuple[list[str], int]:
-    """The fact ids that exist in the approved facts store; the rest are dropped (and counted)."""
+    """The fact ids that are approved and unexpired in the approved facts store; the rest are dropped (and counted)."""
     wanted: list[uuid.UUID] = []
     for value in raw if isinstance(raw, list) else []:
         try:
             wanted.append(uuid.UUID(str(value)))
         except ValueError:
             continue
-    found = {f for f in (await session.scalars(select(Fact.id).where(Fact.id.in_(wanted)))).all()} if wanted else set()
+    today = utc_now_naive().date()
+    found = {f for f in (await session.scalars(select(Fact.id).where(Fact.id.in_(wanted), Fact.status == "approved", or_(Fact.expires_on.is_(None), Fact.expires_on >= today)))).all()} if wanted else set()  # only an approved, unexpired fact may back an idea
     kept = [str(i) for i in dict.fromkeys(wanted) if i in found]
     return kept, len(raw if isinstance(raw, list) else []) - len(kept)
 
