@@ -49,9 +49,15 @@ async def approvals_of(session: DbSession, seq: Sequence, kind_chain: list, held
     return ApprovalLine(people=own, source="sequence" if own else "none")
 
 
+async def page_today(session: DbSession) -> date:
+    """Today in the team's zone (the workspace zone, else India's), the same for every viewer. It used to be the viewer's own zone, so a step due on the edge of the three-day window read "on track" for one
+    person and "waiting" for another, and the chips disagreed."""
+    return utc_now_naive().replace(tzinfo=UTC).astimezone(await zone_for(session, None)).date()
+
+
 async def build(session: DbSession, actor: Actor, today: date | None = None) -> SequencePageRows:
     seqs = list((await session.scalars(select(Sequence).order_by(Sequence.name))).all())
-    now_day = today or utc_now_naive().replace(tzinfo=UTC).astimezone(await zone_for(session, actor.user_id)).date()  # today for the person looking, in their own zone
+    now_day = today or await page_today(session)  # one day for everyone: late, due soon and the chips are a property of the sequence, never of who is looking
     ids = [s.id for s in seqs]
     items = {i.id: i for i in await service.items(session, actor, seqs, now_day)}
     steps: dict[uuid.UUID, list[Step]] = defaultdict(list)

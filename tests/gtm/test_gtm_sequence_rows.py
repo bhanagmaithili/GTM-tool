@@ -156,3 +156,37 @@ async def test_the_page_and_runs_in_progress_agree_that_a_pipeline_completed_ste
     assert all(not item["overdue"] for item in progress)
     row = next(r for r in (await api.get(f"{base}/rows", headers=mine)).json()["rows"] if r["name"] == "Pillar pages")
     assert row["state"] != "late" and row["days_late"] == 0
+
+
+async def test_the_chips_are_the_same_for_every_viewer_whatever_their_own_time_zone(api, db_session):
+    """Two people in zones a day apart look at the same sequence: the counts and the row state must match (the chips are a property of the sequences, not of who is looking)."""
+    from datetime import UTC, timedelta
+    from zoneinfo import ZoneInfo
+
+    from gtm.modules.content_sequences import rows_api, service
+    from gtm.platform.types import utc_now_naive
+
+    first, a = await _marketer(db_session)
+    second, b = await _marketer(db_session)
+    await db_session.execute(text("UPDATE users SET work_timezone = :z WHERE id = :id"), {"z": "Pacific/Auckland", "id": first})
+    await db_session.execute(text("UPDATE users SET work_timezone = :z WHERE id = :id"), {"z": "Pacific/Honolulu", "id": second})
+    now = utc_now_naive()
+    auckland_today = now.replace(tzinfo=UTC).astimezone(ZoneInfo("Pacific/Auckland")).date()
+    seq = Sequence(id=uuid.uuid4(), name="Case studies", channel="Case studies", piece_kind="blog_article", owner_id=first, approver_id=first, status="approved", rhythm="weekly", start_date=date(2026, 11, 16))
+    db_session.add(seq)
+    await db_session.flush()
+    theme = Step(id=uuid.uuid4(), sequence_id=seq.id, position=1, kind="theme_request", user_id=first)
+    db_session.add(theme)
+    await db_session.flush()
+    run = Run(id=uuid.uuid4(), sequence_id=seq.id, period_start=auckland_today, theme=None, agent_state=None, created_at=now)
+    db_session.add(run)
+    await db_session.flush()
+    await service.make_step_task(db_session, seq, run, theme, auckland_today + timedelta(days=3), now)  # on the edge of the three-day window for a viewer in Auckland, outside it a day earlier in Honolulu
+    base = "/api/v2/content-sequences/rows"
+    one, two = (await api.get(base, headers=a)).json(), (await api.get(base, headers=b)).json()
+    keys = ("late", "waiting", "on_track", "hidden")
+    assert {k: one[k] for k in keys} == {k: two[k] for k in keys}
+    mine = next(r for r in one["rows"] if r["name"] == "Case studies")
+    theirs = next(r for r in two["rows"] if r["name"] == "Case studies")
+    assert (mine["state"], mine["group"], mine["headline"], mine["days_late"]) == (theirs["state"], theirs["group"], theirs["headline"], theirs["days_late"])
+    assert await rows_api.page_today(db_session) == await rows_api.page_today(db_session)
