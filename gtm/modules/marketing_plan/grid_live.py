@@ -131,7 +131,7 @@ def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime
         n = len(waiting_pieces) + len(waiting_tasks)
         return "waiting_approval", f"{_n(n, 'piece or task') if n else 'A content sequence'} wait for an approver.", count, ", ".join(words) or None
     if overdue:
-        return "at_risk", f"{_n(len(overdue), 'task')} overdue.", count, ", ".join(words) or None
+        return "at_risk", f"Tasks: {len(overdue)} overdue.", count, ", ".join(words) or None  # worded to sit beside the Sequences page's 'This period: on track' without clashing: the two measure different things
     if blocked_by and not pieces and not any(i.completed for i in items) and numbers_at is None:  # nothing made or done, and the tool it needs is not connected: computed, so it turns into a normal state once it is connected
         return "blocked", f"{blocked_by} not connected, and nothing has been made or done yet.", 0, None
     if not seqs and not pieces and not items:
