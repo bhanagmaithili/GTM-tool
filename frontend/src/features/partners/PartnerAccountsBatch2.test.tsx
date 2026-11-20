@@ -10,6 +10,8 @@ import { PartnerStatus } from "./PartnerStatus";
 const api = vi.hoisted(() => ({ change: vi.fn(), bulk: vi.fn(), ok: vi.fn(), warn: vi.fn(), fail: vi.fn() }));
 const account = { id: "c1", name: "Devsinc", domain: "devsinc.example", ae: null, sdr: null, partner_types: [], tier: null, motion: null, platforms: [], source: null, status: null, partner_deals: 0, last_touch_at: null, status_reason: null, practice: null, also_sales: null, deals: [], sourced_sales_deals: [] };
 
+// The People card also reads which campaign each person is in (20 Nov 2026); nobody here is in one.
+vi.mock("@/shared/api/generated/timeline/timeline", () => ({ useGetCampaignTimeline: () => ({ data: { rows: [] } }) }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: vi.fn(), invalidateQueries: vi.fn(async () => undefined) }) }));
 vi.mock("@/shared/api/generated/partner-accounts/partner-accounts", () => ({
   useChangePartnerAccount: () => ({ mutate: api.change, isPending: false }),

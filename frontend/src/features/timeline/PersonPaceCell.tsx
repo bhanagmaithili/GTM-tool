@@ -4,6 +4,7 @@ import type { PaceStep, PersonPace, PersonTouches } from "@/shared/api/generated
 import { cn } from "@/shared/lib/cn";
 import { formatDate } from "@/shared/lib/format";
 import { Tooltip } from "@/shared/ui";
+import { CampaignLine } from "./CampaignLine";
 import { paceActions, paceWord, type PaceViewer } from "./personPace";
 
 const WORD_STYLE: Record<PersonPace["state"], string> = {
@@ -37,6 +38,9 @@ export function PersonPaceCell({ row, back, viewer }: { row: PersonTouches | und
   return (
     <span className="flex flex-col gap-0.5 whitespace-nowrap">
       <span className={cn("text-sm", WORD_STYLE[pace.state])}>{paceWord(pace)}</span>
+      {(row.campaigns ?? []).map((campaign) => (
+        <CampaignLine key={campaign.enrollment_id} campaign={campaign} back={back} />
+      ))}
       {actions.map((action, index) => (
         <Tooltip key={action.to} content={pace.act === "step" ? whereIs(steps[index]) : "In this person's activity"}>
           <Link to={action.to} state={back} onClick={(event) => event.stopPropagation()} className="text-xs text-accent hover:underline">

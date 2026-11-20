@@ -15157,6 +15157,98 @@
         "title": "CampaignPeopleIn",
         "type": "object"
       },
+      "CampaignRef": {
+        "description": "One campaign someone is in now (R3.4b, 20 Nov 2026). An AE and an SDR can each run one, and Partnerships or Marketing can have theirs.",
+        "properties": {
+          "done": {
+            "description": "Steps sent or done so far.",
+            "title": "Done",
+            "type": "integer"
+          },
+          "enrollment_id": {
+            "format": "uuid",
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "here": {
+            "description": "False when it runs in another workspace.",
+            "title": "Here",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The sequence's name, or for another workspace's campaign which workspace it is in (\"A Partnerships campaign\").",
+            "title": "Name",
+            "type": "string"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many steps it has.",
+            "title": "Of"
+          },
+          "rep": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who it sends as.",
+            "title": "Rep"
+          },
+          "sequence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None for a campaign in another workspace: it isn't this workspace's to open.",
+            "title": "Sequence Id"
+          },
+          "status": {
+            "description": "In progress, Paused or Waiting for room.",
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step they are on.",
+            "title": "Step"
+          }
+        },
+        "required": [
+          "enrollment_id",
+          "sequence_id",
+          "name",
+          "rep",
+          "status",
+          "step",
+          "of",
+          "done",
+          "here"
+        ],
+        "title": "CampaignRef",
+        "type": "object"
+      },
       "CampaignStart": {
         "properties": {
           "company_id": {
@@ -73292,6 +73384,14 @@
       },
       "PersonTouches": {
         "properties": {
+          "campaigns": {
+            "description": "Every campaign they are in now, in any workspace, this workspace's first. The touches and pace above are for one campaign of this workspace: the viewer's own when they send one.",
+            "items": {
+              "$ref": "#/components/schemas/CampaignRef"
+            },
+            "title": "Campaigns",
+            "type": "array"
+          },
           "current": {
             "anyOf": [
               {
@@ -102017,6 +102117,131 @@
         "title": "StepIn",
         "type": "object"
       },
+      "StepPeople": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "people": {
+            "description": "By name. Up to 2000.",
+            "items": {
+              "$ref": "#/components/schemas/StepPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "reached",
+              "done",
+              "waiting",
+              "skipped",
+              "replies",
+              "meetings",
+              "bounced",
+              "to_come"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "description": "The same number the Results tab shows for this step.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "state",
+          "total",
+          "people"
+        ],
+        "title": "StepPeople",
+        "type": "object"
+      },
+      "StepPerson": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the step was done or skipped, or when it is due. None for someone still to come.",
+            "title": "At"
+          },
+          "campaign": {
+            "description": "Where they stand in the campaign now: \"In progress\", \"Paused\", \"Stopped \u00b7 Replied\".",
+            "title": "Campaign",
+            "type": "string"
+          },
+          "enrollment_id": {
+            "format": "uuid",
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "rep": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose campaign it is with them: the rep it sends as.",
+            "title": "Rep"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "enrollment_id",
+          "prospect_id",
+          "name",
+          "title",
+          "account",
+          "rep",
+          "at",
+          "campaign"
+        ],
+        "title": "StepPerson",
+        "type": "object"
+      },
       "StepResult": {
         "properties": {
           "bounced": {
@@ -102054,6 +102279,12 @@
           "summary": {
             "title": "Summary",
             "type": "string"
+          },
+          "to_come": {
+            "default": 0,
+            "description": "Still in the campaign and not at this step yet: what is left of it. The names are at /results/steps/{number}/people?state=to_come.",
+            "title": "To Come",
+            "type": "integer"
           },
           "variants": {
             "additionalProperties": {
@@ -167967,6 +168198,123 @@
           }
         },
         "summary": "Get Sequence Results",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/results/steps/{number}/people": {
+      "get": {
+        "description": "The people behind one number of one step on the Results tab, by name. Its total is that number. Read only.",
+        "operationId": "list_sequence_step_people",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Which of the step's numbers to name: reached, done, waiting, skipped, replies, meetings, bounced, or to_come (still in the campaign, not at this step yet).",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "reached",
+              "description": "Which of the step's numbers to name: reached, done, waiting, skipped, replies, meetings, bounced, or to_come (still in the campaign, not at this step yet).",
+              "enum": [
+                "reached",
+                "done",
+                "waiting",
+                "skipped",
+                "replies",
+                "meetings",
+                "bounced",
+                "to_come"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As on the results.",
+            "in": "query",
+            "name": "abm_tier",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "As on the results.",
+              "items": {
+                "enum": [
+                  "tier_1",
+                  "tier_2",
+                  "tier_3",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Abm Tier",
+              "type": "array"
+            }
+          },
+          {
+            "description": "As on the results.",
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "As on the results.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M4",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Segment",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepPeople"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Sequence Step People",
         "tags": [
           "sequences"
         ]

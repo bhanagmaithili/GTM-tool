@@ -12,7 +12,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from gtm.modules.accounts import segment
-from gtm.modules.sequences import actions, bulk, drafts, enroll, manage, service, template_writer, views
+from gtm.modules.sequences import actions, bulk, drafts, enroll, manage, service, template_writer, views, step_people
 from gtm.modules.sequences.template_schemas import TemplateAsk, TemplateDraft, TemplateWriterState
 from gtm.modules.sequences.bulk_schemas import PeopleBulkIn, PeopleBulkResult, PeopleMoveIn
 from gtm.modules.outreach.inboxes_api import GoogleMail
@@ -234,6 +234,17 @@ async def get_sequence_results(
 ) -> Results:
     """What the sequence did, optionally for the Tier 1 (or another tier) and segment accounts only. Read only."""
     return await views.results(session, actor, sequence_id, tuple(abm_tier), tuple(segment_motion))
+
+
+@router.get("/{sequence_id}/results/steps/{number}/people", response_model=step_people.StepPeople)
+async def list_sequence_step_people(
+    sequence_id: uuid.UUID, number: int, session: DbSession, actor: CurrentActor,
+    state: step_people.StepState = Query("reached", description="Which of the step's numbers to name: reached, done, waiting, skipped, replies, meetings, bounced, or to_come (still in the campaign, not at this step yet)."),
+    abm_tier: list[segment.TierValue] = Query([], description="As on the results."),
+    segment_motion: list[segment.SegmentValue] = Query([], alias="segment", description="As on the results."),
+) -> step_people.StepPeople:
+    """The people behind one number of one step on the Results tab, by name. Its total is that number. Read only."""
+    return await step_people.people_at(session, actor, sequence_id, number, state, tuple(abm_tier), tuple(segment_motion))
 
 
 @router.post("/{sequence_id}/preview", response_model=Preview)

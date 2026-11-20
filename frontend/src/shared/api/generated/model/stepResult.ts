@@ -16,6 +16,8 @@ export interface StepResult {
   replies: number;
   skipped: number;
   summary: string;
+  /** Still in the campaign and not at this step yet: what is left of it. The names are at /results/steps/{number}/people?state=to_come. */
+  to_come?: number;
   /** {"A": {"sent": …, "replies": …}, "B": …} when the step tests two versions. */
   variants: StepResultVariants;
   /** Still to do: scheduled, waiting for a person, or a manual LinkedIn task that's open. */

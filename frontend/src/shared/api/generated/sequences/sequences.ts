@@ -37,6 +37,7 @@ import type {
   LeftOut,
   LeftOutIn,
   ListSequencePeopleParams,
+  ListSequenceStepPeopleParams,
   ListSequencesParams,
   PeopleBulkIn,
   PeopleBulkResult,
@@ -57,6 +58,7 @@ import type {
   SequencePatch,
   SequenceSummary,
   StatusChange,
+  StepPeople,
   Template,
   TemplateAsk,
   TemplateDraft,
@@ -3016,6 +3018,138 @@ export function useGetSequenceResults<TData = Awaited<ReturnType<typeof getSeque
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetSequenceResultsQueryOptions(sequenceId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The people behind one number of one step on the Results tab, by name. Its total is that number. Read only.
+ * @summary List Sequence Step People
+ */
+export const getListSequenceStepPeopleUrl = (sequenceId: string,
+    number: number,
+    params?: ListSequenceStepPeopleParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["abm_tier","segment"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/sequences/${sequenceId}/results/steps/${number}/people?${stringifiedParams}` : `/api/v2/sequences/${sequenceId}/results/steps/${number}/people`
+}
+
+export const listSequenceStepPeople = async (sequenceId: string,
+    number: number,
+    params?: ListSequenceStepPeopleParams, options?: RequestInit): Promise<StepPeople> => {
+  
+  return apiFetch<StepPeople>(getListSequenceStepPeopleUrl(sequenceId,number,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListSequenceStepPeopleQueryKey = (sequenceId?: string,
+    number?: number,
+    params?: ListSequenceStepPeopleParams,) => {
+    return [
+    `/api/v2/sequences/${sequenceId}/results/steps/${number}/people`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListSequenceStepPeopleQueryOptions = <TData = Awaited<ReturnType<typeof listSequenceStepPeople>>, TError = HTTPValidationError>(sequenceId: string,
+    number: number,
+    params?: ListSequenceStepPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequenceStepPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSequenceStepPeopleQueryKey(sequenceId,number,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSequenceStepPeople>>> = ({ signal }) => listSequenceStepPeople(sequenceId,number,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(sequenceId && number), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSequenceStepPeople>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSequenceStepPeopleQueryResult = NonNullable<Awaited<ReturnType<typeof listSequenceStepPeople>>>
+export type ListSequenceStepPeopleQueryError = HTTPValidationError
+
+
+export function useListSequenceStepPeople<TData = Awaited<ReturnType<typeof listSequenceStepPeople>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    number: number,
+    params: undefined |  ListSequenceStepPeopleParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequenceStepPeople>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSequenceStepPeople>>,
+          TError,
+          Awaited<ReturnType<typeof listSequenceStepPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSequenceStepPeople<TData = Awaited<ReturnType<typeof listSequenceStepPeople>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    number: number,
+    params?: ListSequenceStepPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequenceStepPeople>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSequenceStepPeople>>,
+          TError,
+          Awaited<ReturnType<typeof listSequenceStepPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSequenceStepPeople<TData = Awaited<ReturnType<typeof listSequenceStepPeople>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    number: number,
+    params?: ListSequenceStepPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequenceStepPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Sequence Step People
+ */
+
+export function useListSequenceStepPeople<TData = Awaited<ReturnType<typeof listSequenceStepPeople>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    number: number,
+    params?: ListSequenceStepPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequenceStepPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSequenceStepPeopleQueryOptions(sequenceId,number,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

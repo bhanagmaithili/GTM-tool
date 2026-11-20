@@ -4,7 +4,9 @@ import { usePartnerAccountActivity, usePartnerAccountPeople } from "@/shared/api
 import { canLogCall } from "@/features/prospects/access";
 import { ReachCell, type ReachPerson } from "@/features/prospects/ReachCell";
 import { useReach } from "@/features/reach/reach";
+import { CampaignLine } from "@/features/timeline/CampaignLine";
 import type { PartnerContact } from "@/shared/api/generated/model";
+import { useGetCampaignTimeline } from "@/shared/api/generated/timeline/timeline";
 import { formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
 import { useMe } from "@/shared/session/me";
@@ -31,6 +33,9 @@ const reachOf = (c: PartnerContact): ReachPerson => ({
 export function PartnerPeople({ companyId }: { companyId: string }) {
   const people = usePartnerAccountPeople(companyId);
   const activity = usePartnerAccountActivity(companyId);
+  // Which campaign each person is in and how far along, as Sales' People tab says it (20 Nov 2026). Read beside the list, so the list never waits on it.
+  const timeline = useGetCampaignTimeline({ account_id: companyId });
+  const campaigns = new Map((timeline.data?.rows ?? []).map((row) => [row.prospect_id, row.campaigns ?? []]));
   const { data: me } = useMe();
   const reach = useReach();
   const now = useNow();
@@ -45,10 +50,15 @@ export function PartnerPeople({ companyId }: { companyId: string }) {
           ) : people.data?.length ? (
             people.data.map((person) => (
               <div key={person.id} className="flex items-center justify-between gap-2 text-sm">
-                <Link to={`/partners/prospects/${person.id}`} className="min-w-0 truncate hover:text-accent">
-                  {person.name}
-                  {person.title ? <span className="text-fg-muted"> · {person.title}</span> : null}
-                </Link>
+                <span className="flex min-w-0 flex-col">
+                  <Link to={`/partners/prospects/${person.id}`} className="min-w-0 truncate hover:text-accent">
+                    {person.name}
+                    {person.title ? <span className="text-fg-muted"> · {person.title}</span> : null}
+                  </Link>
+                  {(campaigns.get(person.id) ?? []).map((campaign) => (
+                    <CampaignLine key={campaign.enrollment_id} campaign={campaign} />
+                  ))}
+                </span>
                 <span className="flex shrink-0 items-center gap-2">
                   <ReachCell p={reachOf(person)} now={now} onCall={canCall ? (p) => reach.call({ prospectId: p.id, phone: p.phone, dialOnOpen: true }) : undefined} />
                   <span className="text-xs text-fg-muted">{person.last_contact_at ? formatRelative(person.last_contact_at) : (person.status ?? "").replace(/_/g, " ")}</span>

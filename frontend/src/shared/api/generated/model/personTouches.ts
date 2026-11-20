@@ -4,12 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { CampaignRef } from './campaignRef';
 import type { PersonTouchesCurrent } from './personTouchesCurrent';
 import type { PersonPace } from './personPace';
 import type { PersonTouchesTitle } from './personTouchesTitle';
 import type { TouchOut } from './touchOut';
 
 export interface PersonTouches {
+  /** Every campaign they are in now, in any workspace, this workspace's first. The touches and pace above are for one campaign of this workspace: the viewer's own when they send one. */
+  campaigns?: CampaignRef[];
   /** Their latest campaign. None if they've never been in one. */
   current: PersonTouchesCurrent;
   /** Older touches left off the row. */

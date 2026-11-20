@@ -309,6 +309,7 @@ class StepResult(BaseModel):
     meetings: int
     bounced: int
     variants: dict[str, dict[str, int]] = Field(description='{"A": {"sent": …, "replies": …}, "B": …} when the step tests two versions.')
+    to_come: int = Field(0, description="Still in the campaign and not at this step yet: what is left of it. The names are at /results/steps/{number}/people?state=to_come.")
 
 
 class Results(BaseModel):

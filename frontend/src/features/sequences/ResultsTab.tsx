@@ -8,6 +8,8 @@ import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
 import { Button, ErrorState, Skeleton } from "@/shared/ui";
 import { KIND_ICON, KIND_TINT } from "./stepCopy";
+import { StepPeopleSheet, type StepPick } from "./StepPeopleSheet";
+import { STATE_WORDS } from "./stepStates";
 
 const rate = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : "—");
 
@@ -43,11 +45,14 @@ const NUMBERS = [
   { key: "replies", label: "Replies" },
   { key: "meetings", label: "Meetings" },
   { key: "bounced", label: "Bounced" },
+  { key: "to_come", label: "To come" },
 ] as const;
 
 /** How the sequence is doing: replies, meetings and bounces overall, then step by step (and version A against B). */
 export function ResultsTab({ detail }: { detail: SequenceDetail }) {
   const [narrow, setNarrow] = useState<TierSegment>({ abm_tier: [], segment: [] });
+  // The names behind a number of a step (20 Nov 2026): pressed from the table, read with the same narrowing, so the list's total is that number.
+  const [pick, setPick] = useState<StepPick | null>(null);
   const results = useGetSequenceResults(detail.id, { ...(narrow.abm_tier.length ? { abm_tier: narrow.abm_tier as never } : {}), ...(narrow.segment.length ? { segment: narrow.segment as never } : {}) }, { query: { placeholderData: (previous) => previous } });
   if (results.isLoading) return <Skeleton className="m-4 h-64 md:m-6" />;
   if (results.error || !results.data) {
@@ -75,7 +80,7 @@ export function ResultsTab({ detail }: { detail: SequenceDetail }) {
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-fg">Step by step</h2>
         <div className="overflow-x-auto rounded-lg border border-line">
-          <table className="w-full min-w-[40rem] text-sm">
+          <table className="w-full min-w-[48rem] text-sm">
             <thead>
               <tr className="border-b border-line bg-surface-raised text-left text-xs text-fg-muted">
                 <th className="px-3 py-2 font-medium">Step</th>
@@ -84,6 +89,7 @@ export function ResultsTab({ detail }: { detail: SequenceDetail }) {
                     {number.label}
                   </th>
                 ))}
+                <th className="px-3 py-2 text-right font-medium">Reply rate</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line-subtle">
@@ -105,17 +111,32 @@ export function ResultsTab({ detail }: { detail: SequenceDetail }) {
                           </span>
                         </span>
                       </td>
-                      {NUMBERS.map((number) => (
-                        <td key={number.key} className="px-3 py-2.5 text-right text-fg tabular-nums">
-                          {formatNumber(step[number.key])}
-                        </td>
-                      ))}
+                      {NUMBERS.map((number) => {
+                        const count = step[number.key] ?? 0;
+                        return (
+                          <td key={number.key} className="px-3 py-2.5 text-right text-fg tabular-nums">
+                            {count ? (
+                              <button
+                                type="button"
+                                className="font-medium text-accent tabular-nums hover:underline"
+                                aria-label={`Step ${step.number}: ${formatNumber(count)} ${STATE_WORDS[number.key]}. See who.`}
+                                onClick={() => setPick({ number: step.number, summary: step.summary, state: number.key, count })}
+                              >
+                                {formatNumber(count)}
+                              </button>
+                            ) : (
+                              <span className="text-fg-subtle">0</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="px-3 py-2.5 text-right text-fg-muted tabular-nums">{rate(step.replies, step.done)}</td>
                     </tr>
                   );
                 })
               ) : (
                 <tr>
-                  <td colSpan={NUMBERS.length + 1} className="px-3 py-6 text-center text-fg-muted">
+                  <td colSpan={NUMBERS.length + 2} className="px-3 py-6 text-center text-fg-muted">
                     Nothing yet: results show once people are in it.
                   </td>
                 </tr>
@@ -123,8 +144,19 @@ export function ResultsTab({ detail }: { detail: SequenceDetail }) {
             </tbody>
           </table>
         </div>
+        <p className="text-xs text-fg-subtle">
+          Press a number to see who. To come: still in the campaign and not at that step yet. Reply rate: replies after the step, out of those done at it.
+        </p>
         <p className="text-xs text-fg-subtle">Opens aren&apos;t counted: Apple Mail opens every email for its users, so open rates mislead.</p>
       </section>
+      {pick ? (
+        <StepPeopleSheet
+          sequenceId={detail.id}
+          pick={pick}
+          narrow={{ ...(narrow.abm_tier.length ? { abm_tier: narrow.abm_tier as never } : {}), ...(narrow.segment.length ? { segment: narrow.segment as never } : {}) }}
+          onClose={() => setPick(null)}
+        />
+      ) : null}
     </div>
   );
 }
