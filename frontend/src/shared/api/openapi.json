@@ -97850,6 +97850,21 @@
         "title": "SkipBody",
         "type": "object"
       },
+      "SkipPeriod": {
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "SkipPeriod",
+        "type": "object"
+      },
       "Skipped": {
         "properties": {
           "company": {
@@ -105863,6 +105878,211 @@
           "timezone"
         ],
         "title": "TheirTime",
+        "type": "object"
+      },
+      "ThemeAndStart": {
+        "properties": {
+          "backlog_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An idea from the channel's Up next.",
+            "title": "Backlog Item Id"
+          },
+          "confirm_paid": {
+            "default": false,
+            "description": "The person confirmed this is a paid Studio run. Without it the action is refused.",
+            "title": "Confirm Paid",
+            "type": "boolean"
+          },
+          "own_theme": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Or the person's own words.",
+            "title": "Own Theme"
+          }
+        },
+        "title": "ThemeAndStart",
+        "type": "object"
+      },
+      "ThemeIdea": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "rank": {
+            "description": "1 is the next idea the channel would use.",
+            "title": "Rank",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why now, from the backlog idea.",
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "rank"
+        ],
+        "title": "ThemeIdea",
+        "type": "object"
+      },
+      "ThemeTaskView": {
+        "properties": {
+          "applies": {
+            "description": "False when the task is not a sequence run's theme task: the drawer then shows nothing extra.",
+            "title": "Applies",
+            "type": "boolean"
+          },
+          "backlog_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backlog Path"
+          },
+          "can_act": {
+            "default": false,
+            "title": "Can Act",
+            "type": "boolean"
+          },
+          "channel_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Name"
+          },
+          "current_theme": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The theme already on the run (for example pre-filled from the backlog).",
+            "title": "Current Theme"
+          },
+          "has_agent": {
+            "default": false,
+            "description": "The sequence has an agent Draft step, so 'start the draft' applies.",
+            "title": "Has Agent",
+            "type": "boolean"
+          },
+          "ideas": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ThemeIdea"
+            },
+            "title": "Ideas",
+            "type": "array"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "sequence_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Name"
+          },
+          "start_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the agent cannot start now (switched off, slot not ready), in plain words.",
+            "title": "Start Blocked"
+          },
+          "task_open": {
+            "default": false,
+            "title": "Task Open",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "applies"
+        ],
+        "title": "ThemeTaskView",
         "type": "object"
       },
       "ThinAccount": {
@@ -125931,6 +126151,116 @@
         ]
       }
     },
+    "/api/v2/content-sequences/runs/{run_id}/skip-period": {
+      "post": {
+        "description": "'Skip this period': a reason is required; the theme task is dismissed and the reason is kept on the run's notes and as a note on the task. Nothing is started.",
+        "operationId": "skip_period",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipPeriod"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeTaskView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Period",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/runs/{run_id}/theme-and-start": {
+      "post": {
+        "description": "Save the theme and start the paid Studio draft, in one step, only with ``confirm_paid``. The draft starts through agent.start_draft, the same guard as POST /runs/{run_id}/draft (approved sequence,\nagent switched on, its slot ready, no second paid run); the theme task is closed once it is queued.",
+        "operationId": "theme_and_start",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemeAndStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeTaskView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Theme And Start",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
     "/api/v2/content-sequences/settings": {
       "get": {
         "operationId": "get_content_sequence_settings",
@@ -125988,6 +126318,51 @@
         },
         "summary": "Put Content Sequence Settings",
         "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/theme-tasks/{task_id}": {
+      "get": {
+        "description": "What the Choose-the-theme block shows for this task. ``applies`` is false for every other task, so the drawer shows nothing extra. Read-only: opening the task never starts anything.",
+        "operationId": "get_theme_task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeTaskView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Theme Task",
+        "tags": [
+          "content",
           "content"
         ]
       }

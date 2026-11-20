@@ -9,6 +9,8 @@ import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { isAdminRole } from "@/shared/session/roles";
 import { Button, IconMark, Page, PageHeader } from "@/shared/ui";
+import { plainDetails } from "./plainDetails";
+import { ThemeBlock } from "./ThemeBlock";
 import { MarketingMyDayList } from "./MarketingMyDayList";
 import { DoneList } from "./DoneList";
 import { canSeeTeam, parseTab } from "./tabs";
@@ -56,7 +58,7 @@ export function MyDayTabs() {
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
         {tab === "done" ? <DoneList /> : tab === "team" ? <TeamTable /> : <MarketingMyDayList tab={tab} />}
       </div>
-      {taskId ? <TaskDetailSheet taskId={taskId} team={team} actions={actions} onClose={() => setParam("task", null)} onCall={work.callTask} onTouch={work.touchTask} morningHour={morningHour} /> : null}
+      {taskId ? <TaskDetailSheet taskId={taskId} team={team} actions={actions} onClose={() => setParam("task", null)} onCall={work.callTask} onTouch={work.touchTask} morningHour={morningHour} extraBlocks={<ThemeBlock taskId={taskId} />} plainDetails={plainDetails} /> : null}
     </Page>
   );
 }

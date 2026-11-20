@@ -1,5 +1,5 @@
 import { Check, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { fromLocalInput, toLocalInput } from "@/features/calls/callRules";
@@ -22,10 +22,14 @@ interface Props {
   onCall: (task: TaskItem) => void;
   onTouch: (channel: TouchChannel, task: TaskItem, initial?: string) => void;
   morningHour?: number;
+  /** Marketing My day only: a block shown under the status row (for example the Choose-the-theme block). Nothing is drawn when it is left out. */
+  extraBlocks?: ReactNode;
+  /** Marketing My day only: how a task's details are shown. Left out, the details are shown as stored. */
+  plainDetails?: (text: string | null) => string | null;
 }
 
 /** Everything about one task, editable in place, with its conversation. */
-export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouch, morningHour = 9 }: Props) {
+export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouch, morningHour = 9, extraBlocks, plainDetails }: Props) {
   const now = useNow();
   const refresh = useRefreshTasks();
   const detail = useGetTask(taskId);
@@ -89,6 +93,8 @@ export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouc
               {t.created_by ? ` by ${t.created_by.name}` : ""}
             </span>
           </div>
+
+          {extraBlocks}
 
           {t.record ? (
             <Link to={recordHref(t.record)} className="flex items-center gap-2.5 rounded-lg border border-line p-2.5 hover:border-fg-subtle">
@@ -154,7 +160,7 @@ export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouc
             <Textarea
               rows={3}
               readOnly={!t.can_manage}
-              value={description ?? t.description ?? ""}
+              value={description ?? (plainDetails ? plainDetails(t.description) : t.description) ?? ""}
               placeholder={t.can_manage ? "Add context for whoever picks this up" : "No details"}
               onChange={(event) => setDescription(event.target.value)}
               onBlur={() => description !== null && description !== (t.description ?? "") && void actions.update(t.id, { description: description.trim() || null })}

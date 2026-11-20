@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import delete, select
 
 from gtm.modules.content import competitor, readable
-from gtm.modules.content_sequences import agent, author_first, brief_inputs, measure_settings_api, overview, package_again, redraft, review_load, rows_api, runner, service
+from gtm.modules.content_sequences import agent, author_first, brief_inputs, measure_settings_api, overview, package_again, redraft, review_load, rows_api, runner, service, theme_block
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as ContentSeq
 from gtm.modules.content_sequences.models import ContentStepRecord as ContentStep
@@ -23,6 +23,7 @@ router = APIRouter(prefix="/content-sequences", tags=["content"])
 router.include_router(measure_settings_api.router)  # S3: /measure-days
 router.include_router(review_load.router)
 router.include_router(rows_api.router)  # /rows: the Sequences page
+router.include_router(theme_block.router)  # /theme-tasks/{id}, /runs/{id}/theme-and-start, /runs/{id}/skip-period: the My day Choose-the-theme block
 router.include_router(overview.router)  # fixed paths (/runs/in-progress, /by-channel) first, so /{sequence_id} never swallows them
 
 

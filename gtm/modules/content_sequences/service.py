@@ -64,7 +64,8 @@ async def make_step_task(session: AsyncSession, seq: Sequence, run: Run, st: Ste
     await session.execute(tasks.insert().values(
         id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=step_title(seq, st.kind, st.label, period), description=step_description(seq, st.kind, note), status="open", priority="medium", source=TASK_SOURCE,
         system_key=key, due_at=due_at, assigned_to_id=who, created_by_id=seq.owner_id, program=seq.program, channel=st.channel or seq.channel,
-        approver_id=(st.approver_id or seq.approver_id) if st.kind == "approve" else None, created_at=now, updated_at=now, workspace=workspace.MARKETING))  # fmt: skip
+        approver_id=(st.approver_id or seq.approver_id) if st.kind == "approve" else None, created_at=now, updated_at=now, workspace=workspace.MARKETING,
+        action_payload={"theme": {"run_id": str(run.id), "sequence": seq.name, "program": seq.program, "channel_name": st.channel or seq.channel, "period": period.isoformat()}} if st.kind == "theme_request" else None))  # fmt: skip
 
 
 def task_key(run_id: uuid.UUID, step_id: uuid.UUID) -> str:

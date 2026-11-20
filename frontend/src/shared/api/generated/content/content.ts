@@ -76,8 +76,11 @@ import type {
   Say,
   SendBackByLink,
   SequencePageRows,
+  SkipPeriod,
   SuggestedChains,
   SuggestedChainsIn,
+  ThemeAndStart,
+  ThemeTaskView,
   ToolPublishDetailsIn,
   ToolPublishRefreshed,
   ToolPublishView
@@ -4528,6 +4531,153 @@ export const useRedraftContentRun = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * 'Skip this period': a reason is required; the theme task is dismissed and the reason is kept on the run's notes and as a note on the task. Nothing is started.
+ * @summary Skip Period
+ */
+export const getSkipPeriodUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/runs/${runId}/skip-period`
+}
+
+export const skipPeriod = async (runId: string,
+    skipPeriod: SkipPeriod, options?: RequestInit): Promise<ThemeTaskView> => {
+  
+  return apiFetch<ThemeTaskView>(getSkipPeriodUrl(runId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      skipPeriod,)
+  }
+);}
+
+
+
+
+export const getSkipPeriodMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipPeriod>>, TError,{runId: string;data: SkipPeriod}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof skipPeriod>>, TError,{runId: string;data: SkipPeriod}, TContext> => {
+
+const mutationKey = ['skipPeriod'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof skipPeriod>>, {runId: string;data: SkipPeriod}> = (props) => {
+          const {runId,data} = props ?? {};
+
+          return  skipPeriod(runId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SkipPeriodMutationResult = NonNullable<Awaited<ReturnType<typeof skipPeriod>>>
+    export type SkipPeriodMutationBody = SkipPeriod
+    export type SkipPeriodMutationError = HTTPValidationError
+
+    /**
+ * @summary Skip Period
+ */
+export const useSkipPeriod = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipPeriod>>, TError,{runId: string;data: SkipPeriod}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof skipPeriod>>,
+        TError,
+        {runId: string;data: SkipPeriod},
+        TContext
+      > => {
+
+      const mutationOptions = getSkipPeriodMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Save the theme and start the paid Studio draft, in one step, only with ``confirm_paid``. The draft starts through agent.start_draft, the same guard as POST /runs/{run_id}/draft (approved sequence,
+agent switched on, its slot ready, no second paid run); the theme task is closed once it is queued.
+ * @summary Theme And Start
+ */
+export const getThemeAndStartUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/runs/${runId}/theme-and-start`
+}
+
+export const themeAndStart = async (runId: string,
+    themeAndStart: ThemeAndStart, options?: RequestInit): Promise<ThemeTaskView> => {
+  
+  return apiFetch<ThemeTaskView>(getThemeAndStartUrl(runId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      themeAndStart,)
+  }
+);}
+
+
+
+
+export const getThemeAndStartMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof themeAndStart>>, TError,{runId: string;data: ThemeAndStart}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof themeAndStart>>, TError,{runId: string;data: ThemeAndStart}, TContext> => {
+
+const mutationKey = ['themeAndStart'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof themeAndStart>>, {runId: string;data: ThemeAndStart}> = (props) => {
+          const {runId,data} = props ?? {};
+
+          return  themeAndStart(runId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ThemeAndStartMutationResult = NonNullable<Awaited<ReturnType<typeof themeAndStart>>>
+    export type ThemeAndStartMutationBody = ThemeAndStart
+    export type ThemeAndStartMutationError = HTTPValidationError
+
+    /**
+ * @summary Theme And Start
+ */
+export const useThemeAndStart = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof themeAndStart>>, TError,{runId: string;data: ThemeAndStart}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof themeAndStart>>,
+        TError,
+        {runId: string;data: ThemeAndStart},
+        TContext
+      > => {
+
+      const mutationOptions = getThemeAndStartMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Content Sequence Settings
  */
 export const getGetContentSequenceSettingsUrl = () => {
@@ -4700,6 +4850,107 @@ export const usePutContentSequenceSettings = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * What the Choose-the-theme block shows for this task. ``applies`` is false for every other task, so the drawer shows nothing extra. Read-only: opening the task never starts anything.
+ * @summary Get Theme Task
+ */
+export const getGetThemeTaskUrl = (taskId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/theme-tasks/${taskId}`
+}
+
+export const getThemeTask = async (taskId: string, options?: RequestInit): Promise<ThemeTaskView> => {
+  
+  return apiFetch<ThemeTaskView>(getGetThemeTaskUrl(taskId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetThemeTaskQueryKey = (taskId?: string,) => {
+    return [
+    `/api/v2/content-sequences/theme-tasks/${taskId}`
+    ] as const;
+    }
+
+    
+export const getGetThemeTaskQueryOptions = <TData = Awaited<ReturnType<typeof getThemeTask>>, TError = HTTPValidationError>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThemeTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetThemeTaskQueryKey(taskId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getThemeTask>>> = ({ signal }) => getThemeTask(taskId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(taskId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getThemeTask>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetThemeTaskQueryResult = NonNullable<Awaited<ReturnType<typeof getThemeTask>>>
+export type GetThemeTaskQueryError = HTTPValidationError
+
+
+export function useGetThemeTask<TData = Awaited<ReturnType<typeof getThemeTask>>, TError = HTTPValidationError>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThemeTask>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getThemeTask>>,
+          TError,
+          Awaited<ReturnType<typeof getThemeTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetThemeTask<TData = Awaited<ReturnType<typeof getThemeTask>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThemeTask>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getThemeTask>>,
+          TError,
+          Awaited<ReturnType<typeof getThemeTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetThemeTask<TData = Awaited<ReturnType<typeof getThemeTask>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThemeTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Theme Task
+ */
+
+export function useGetThemeTask<TData = Awaited<ReturnType<typeof getThemeTask>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThemeTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetThemeTaskQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Get Content Sequence
  */
 export const getGetContentSequenceUrl = (sequenceId: string,) => {
