@@ -240,7 +240,7 @@ async def load_rows(session: AsyncSession, start: datetime, end: datetime, outre
                and_(a.c.created_at >= start, a.c.created_at < end),
                # Mail with people at an account whose deal is being worked right now, or that is already a customer, is correspondence, not outreach (Rakesh, 20 Nov): it counts as neither sent nor a reply, anywhere that reads these rows.
                *([lifecycle.not_outreach_off(a.c.contact_id), func.coalesce(a.c.email_subject.op("!~*")(CALENDAR_ANSWER), True)] if outreach_only else []),
-               func.coalesce(a.c.deal_id.not_in(select(lifecycle.deals.c.id).where(lifecycle.deals.c.deleted_at.is_(None), lifecycle.deals.c.stage.not_in(lifecycle.NOT_OPEN), lifecycle.deals.c.stage != lifecycle.MQL_STAGE)), True))
+               *([lifecycle.not_outreach_deal(a.c.deal_id)] if outreach_only else []))
         .order_by(a.c.created_at)
     )).all())  # fmt: skip
 
