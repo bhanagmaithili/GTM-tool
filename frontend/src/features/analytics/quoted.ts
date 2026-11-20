@@ -1,62 +1,103 @@
 // What a reply says, without what was added around it: the older mail quoted under it, the sender's sign-off and signature, and the legal footer.
+//
+// The cut is at the FIRST of: a quoted line ">", "On <date> ... wrote:", a From:/Sent:/To: header block, a forwarded-message line, "--", "Sent from", a footer;
+// a sign-off word line (Best, Regards, Thanks...) with only a signature block under it; or a line that is just a name with a signature block under it. Display only: the stored text is unchanged.
 
 // Older mail quoted under a reply, and a footer: none of it is what they said.
 const QUOTED = [
-  /^\s*>/m, /^\s*On .{5,200}wrote:\s*$/m, /^\s*-{2,}\s*(Original Message|Forwarded message)/im, /^\s*From:\s.+\n\s*(Sent|Date):/im, /^\s*_{5,}\s*$/m,
+  /^\s*>/m,
+  /^\s*On\b[^\n]{5,}\bwrote:?\s*$/im, // "On <date> at <time> <person> <email> wrote:", however long the line
+  /^\s*On\b[^\n]{5,300}\n[^\n]{0,200}\bwrote:?\s*$/im, // the same, broken over two lines
+  /^\s*-{2,}\s*(Original Message|Forwarded message)/im,
+  /^\s*From:\s.+(?:\n[^\n]*){0,5}?\n\s*(?:Sent|Date|To|Cc|Subject):/im, // a From:/Sent:/To: header block
+  /^\s*_{5,}\s*$/m,
   /^--\s*$/m, /^\s*Sent from my /im, /^\s*Sent from (Mail|Outlook|Yahoo)/im, /^\s*Get Outlook for /im,
   /^\s*(CONFIDENTIALITY|CONFIDENTIAL|DISCLAIMER)\b/m, /^\s*This (e-?mail|message)\b.{0,200}\b(confidential|intended)\b/im,
 ];
 
-const SIGN_OFF = /^(Best regards|Kind regards|Warm regards|Regards|Best wishes|Best|Cheers|Sincerely|Thanks|Thank you)[,.!]?$/i;
-// A line that is just a person's name: one to four short capitalised words, nothing else (no sentence punctuation).
+const SIGN_OFF_WORD = "(?:Best regards|Kind regards|Warm regards|Regards|Best wishes|Best|Cheers|Sincerely|Thanks|Thank you)";
+const SIGN_OFF = new RegExp(`^${SIGN_OFF_WORD}[,.!]?$`, "i");
+// A sign-off with the name on the same line ("Best, Alex Example (he/him)").
+const SIGN_OFF_NAME = new RegExp(`^${SIGN_OFF_WORD}[,!]?\\s+[A-Z][^\\n]{0,200}$`);
+
+// A line that is just a person's name: one to four short capitalised words (a pronoun note or a credential after it is fine), nothing else.
 const NAME = /^[A-Z][A-Za-z'’-]{0,19}\.?(?: [A-Z][A-Za-z'’-]{0,19}\.?){0,3}$/;
 const TITLE = /\b(Vice President|President|Director|Manager|Officer|CEO|CFO|COO|CTO|CMO|CRO|Head of|Founder|Partner|Principal|Engineer|Consultant|Analyst|Executive|VP|SVP|EVP|Lead|Associate|Operations|Sales|Marketing|Finance)\b/;
 const ORG = /\b(Inc|Ltd|LLC|Corp|Corporation|Limited|Holdings|Group|Company|GmbH|PLC|Co)\b\.?/;
 const ADDRESS = /\b\d{1,6}\s+[A-Za-z0-9 .'-]*\b(Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Suite|Ste|Floor|Fl|Plaza|Square)\b/i;
-const PHONE = /(\+?\d[\d\s().-]{7,}\d)/;
+const PHONE = /\+?\d[\d\s().-]{7,}\d/;
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
+const URL = /https?:\/\/\S+|www\.\S+/i;
+// What a mail client adds around a link or an image: <https://...>, <mailto:...>, <tel:...>, [cid:...], [https://...png].
+const LINK_NOISE = /<(?:https?:|mailto:|tel:)[^>\n]*>|\[(?:cid:|https?:|image)[^\]\n]*\]/gi;
+const PROSE = new Set("the a an and or but to of in on at for with from by is are was were be been it its this that these those we you i he she they our your their my his her not no can could will would should have has had do does did as if so than then there here which who what when where how about into over under after before".split(" "));
+
+const withoutLinks = (line: string) => line.replace(LINK_NOISE, " ").replace(/\s+/g, " ").trim();
+const hasContact = (line: string) => EMAIL.test(line) || URL.test(line) || PHONE.test(line) || ADDRESS.test(line);
+
+/**
+ * A sentence written to the reader: more than six words, with at least three of the small words prose is made of. Punctuation alone proves nothing (a signature line can end in ">" or ")" or "x116",
+ * a title or an address in a "." or a "|"), and a line of contact details or a title is never one.
+ */
+function isSentence(raw: string): boolean {
+  const line = withoutLinks(raw);
+  if (!line || hasContact(line)) return false;
+  const words = line.split(/\s+/);
+  if (words.length <= 6) return false;
+  if (TITLE.test(line) && !/[.!?]$/.test(line)) return false;
+  return words.filter((word) => PROSE.has(word.toLowerCase().replace(/[^a-z]/g, ""))).length >= 3;
+}
+
+const isNameLine = (raw: string) => NAME.test(withoutLinks(raw).replace(/\s*\([^)]*\)\s*$/, "").replace(/,\s*[A-Z][A-Za-z.]{1,6}$/, ""));
+/** A line a signature is made of: contact details, a title, a company, an image or a link line, or a few capitalised words (a department, a company name). Never a sentence the sender wrote. */
+function isSignatureLine(raw: string): boolean {
+  const line = withoutLinks(raw);
+  if (!line) return true; // a line that was only a link or an image
+  if (isSentence(raw)) return false;
+  return hasContact(line) || /\|/.test(line) || TITLE.test(line) || ORG.test(line) || /\d/.test(line) || isNameLine(raw) || (line.split(/\s+/).length <= 5 && /^[A-Z]/.test(line) && !/[.!?]$/.test(line));
+}
 
 /** Whether a line is the sender's name: every word of one is a word of the other (case aside, an initial matching a word that starts with it: "P. Lee" is "Pat Lee"). */
 function isSender(line: string, sender: string): boolean {
   const words = (value: string) => value.toLowerCase().replace(/[^a-z' -]/g, " ").split(/\s+/).filter(Boolean);
   const a = words(line);
   const b = words(sender);
-  const within = (words: string[], of: string[]) => words.every((word) => of.some((other) => other === word || (word.length === 1 && other.startsWith(word))));
+  const within = (list: string[], of: string[]) => list.every((word) => of.some((other) => other === word || (word.length === 1 && other.startsWith(word))));
   return a.length > 0 && b.length > 0 && (within(a, b) || within(b, a));
 }
 
 const trimmed = (text: string) => text.split("\n").map((line) => line.trim());
-const isSentence = (line: string) => /[.!?]$/.test(line) && line.split(/\s+/).length > 4;
-/** A line a signature is made of: a title, a company, an address, a phone number, an email or a web address. Never a sentence the sender wrote to someone. */
-const isSignatureLine = (line: string) => /@|https?:\/\/|www\./i.test(line) || PHONE.test(line) || ADDRESS.test(line) || /\|/.test(line) || (TITLE.test(line) && !isSentence(line)) || (ORG.test(line) && !isSentence(line)) || /\d/.test(line);
 
 /** The block from a candidate to the next quoted block or the end, as lines without blanks. */
 function blockAfter(lines: string[], from: number): string[] {
-  const rest = lines.slice(from).filter(Boolean);
-  const marker = rest.findIndex((line) => QUOTED.some((pattern) => pattern.test(line)));
-  return marker < 0 ? rest : rest.slice(0, marker);
+  const rest = lines.slice(from).join("\n");
+  const marker = Math.min(...QUOTED.map((pattern) => rest.search(pattern)).filter((i) => i >= 0), rest.length);
+  return rest.slice(0, marker).split("\n").filter(Boolean);
 }
 
 /**
- * Where the signature starts, or -1. It starts at the first sign-off line (Thanks, Regards, Best, Cheers...) or the first line that is just a person's name after the message text, and
- * runs to the end (or to a quoted block) however long it is, as long as it holds no sentence written to the reader: the sign-off has to be the LAST block, so a "Thanks" in the middle
- * with real sentences under it is part of the message. A name needs more evidence than a sign-off word: nothing but signature lines under it (title, company, address, phone, email), or nothing
- * at all after a blank line.
+ * Where the signature starts, or -1: the first sign-off word line (Thanks, Regards, Best, Cheers...), alone or with the name after it, or the first line that is just a name, after the message
+ * text; everything after it is the signature however long, as long as it holds no sentence written to the reader. The sign-off has to be the LAST block, so a "Thanks" in the middle with real
+ * sentences under it is part of the message. A name needs more evidence than a sign-off word: only signature lines under it, or nothing at all when it is the sender's own name or follows a sign-off.
  */
 function signatureAt(text: string, sender: string): number {
   const raw = text.split("\n");
   const lines = trimmed(text);
-  let offset = 0;
   const starts: number[] = [];
-  raw.forEach((line, i) => (starts[i] = (offset += i === 0 ? 0 : (raw[i - 1]?.length ?? 0) + 1)));
+  let offset = 0;
+  raw.forEach((line, i) => {
+    starts[i] = offset;
+    offset += line.length + 1;
+    void line;
+  });
   const firstText = lines.findIndex(Boolean);
-  for (let i = 0; i < lines.length; i += 1) {
+  for (let i = firstText + 1; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
-    if (!line || i <= firstText) continue;
+    if (!line) continue;
     const block = blockAfter(lines, i + 1);
-    if (SIGN_OFF.test(line)) {
+    if (SIGN_OFF.test(line) || (SIGN_OFF_NAME.test(line) && !isSentence(line) && line.split(/\s+/).length <= 14)) {
       if (!block.some(isSentence)) return starts[i] ?? -1;
-    } else if (NAME.test(line) && !(lines[i - 1] ?? "").endsWith(",")) {
-      // A name with nothing under it is the sender's own name or it follows a sign-off word; any other short capitalised last line ("Call Me Tomorrow") is part of the message.
+    } else if (isNameLine(line) && !(lines[i - 1] ?? "").endsWith(",")) {
       const before = lines.slice(0, i).filter(Boolean).pop() ?? "";
       const alone = block.length === 0 && (lines[i - 1] ?? "") === "" && (SIGN_OFF.test(before) || isSender(line, sender));
       if (alone || (block.length > 0 && block.every(isSignatureLine))) return starts[i] ?? -1;
@@ -67,19 +108,34 @@ function signatureAt(text: string, sender: string): number {
 
 // A line at the end of what is shown that only carries contact details (a street address or a phone number): never shown in a list preview.
 const contactOnly = (line: string) => ADDRESS.test(line) || (PHONE.test(line) && line.replace(PHONE, "").trim().length < 15);
+// A line that is nothing but a phone number, an email, a web address, an image or a link, with at most a letter or two ("P", "t:", "Tel") before it.
+function isContactLine(raw: string): boolean {
+  const left = withoutLinks(raw).replace(EMAIL, " ").replace(URL, " ").replace(PHONE, " ").replace(/x\d+/gi, " ").replace(/[|:;,()\-–]/g, " ").trim();
+  const had = EMAIL.test(raw) || URL.test(raw) || PHONE.test(raw) || LINK_NOISE.test(raw);
+  LINK_NOISE.lastIndex = 0;
+  return had && left.split(/\s+/).filter(Boolean).length <= 1 && left.length <= 6;
+}
 
-/** What was written, without the older mail quoted under it or the sign-off, signature and footer after it (display only; the stored text is unchanged). ``sender`` is the person's name on the row, which tells a closing name from a last line of the message. */
+/** What was written, without the older mail quoted under it or the sign-off, signature and footer after it (display only; the stored text is unchanged). ``sender`` is the person's name on the row, which tells a closing name from a last line of the message. Phone, email, web address and image lines, and the link noise around a name, are never shown. */
 export function cutQuoted(text: string, sender = ""): { shown: string; cut: boolean } {
-  const at = Math.min(...[...QUOTED.map((pattern) => text.search(pattern)), signatureAt(text, sender)].filter((i) => i > 0), text.length);
-  let shown = at < text.length ? text.slice(0, at).trimEnd() : text;
-  let cut = at < text.length;
-  // Whatever the cut missed, an address or phone number at the end of the preview goes.
-  const lines = shown.split("\n");
+  // FIRST the first quote marker ("On ... wrote:", a From:/Sent:/To: block, a ">" line, "Sent from", "--", a footer): nothing from there on is visible text, so a quote header can never be
+  // mistaken for a sentence in a signature block above it. THEN the sign-off or name cut on what is above it.
+  const marker = Math.min(...QUOTED.map((pattern) => text.search(pattern)).filter((i) => i > 0), text.length);
+  const above = marker < text.length ? text.slice(0, marker).trimEnd() : text;
+  const signature = signatureAt(above, sender);
+  const at = signature > 0 ? Math.min(signature, above.length) : above.length;
+  let cut = marker < text.length || at < above.length;
+  let lines = above.slice(0, at).trimEnd().split("\n");
+  // Whatever the cut missed: an address or a phone number at the end, and any line that is only contact details or an image, go; the noise around a link goes from the rest.
   while (lines.length > 1 && contactOnly((lines[lines.length - 1] ?? "").trim())) {
     lines.pop();
     cut = true;
   }
-  shown = lines.join("\n").trimEnd();
+  const kept = lines.filter((line) => !isContactLine(line));
+  if (kept.length !== lines.length && kept.length > 0) cut = true;
+  lines = kept.length > 0 ? kept : lines;
+  const shown = lines.map((line) => line.replace(LINK_NOISE, "").replace(/[ \t]+$/g, "")).join("\n").trimEnd();
+  if (shown !== text.trimEnd() && !cut) cut = true;
   return { shown, cut };
 }
 

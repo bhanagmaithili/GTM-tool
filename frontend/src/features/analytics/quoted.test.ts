@@ -88,4 +88,64 @@ describe("cutQuoted", () => {
     // With a signature block under it, a name is still a name (the evidence is the block).
     expect(cutQuoted("no thanks\n\nJordan Example\nVice President of Operations at Sample Holdings Limited").shown).toBe("no thanks");
   });
+
+  // Synthetic copies of the two shapes seen on live replies: invented names, phones, emails and addresses.
+  const SHAPE_ONE = [
+    "no thanks", "Jordan Example", "Vice President of Operations at Sample Holdings Limited",
+    "A 100 Example Street, Suite 200, Sampletown, ST 00000", "P +1 555 0100 x116 <tel:+15550100>", "M +1 555 0101 <tel:+15550101>",
+    "E jordan.example@sample.example <mailto:jordan.example@sample.example>", "W www.sample.example <http://www.sample.example>",
+    "On Mon, Nov 9, 2026 at 10:15 AM Sam Other <sam.other@beacon.example> wrote:", "> Hi Jordan, a quick question about the pilot",
+  ].join("\n");
+  const SHAPE_TWO = [
+    "Thanks for the update, we will look at it this week.", "", "Best,", "Alex Example (he/him/his<https://sample.example/pronouns>)| Director of Sales, Sample Group",
+    "t: +91 555 0100", "e: alex@sample.example<mailto:alex@sample.example>", "[https://cdn.sample.example/logo.png]",
+    "From: Sam Other <sam.other@beacon.example>", "Sent: 12 November 2026 12:51", "To: Alex Example <alex@sample.example>", "Subject: Intro",
+  ].join("\n");
+
+  it("shape one: name, title, address, phone, email and web lines, then an 'On ... wrote:' header (no sign-off word)", () => {
+    expect(cutQuoted(SHAPE_ONE)).toEqual({ shown: "no thanks", cut: true });
+    // the same with no quote header after the block, and with the block under a sign-off word
+    expect(cutQuoted(SHAPE_ONE.split("\nOn Mon")[0] ?? "").shown).toBe("no thanks");
+    expect(cutQuoted(SHAPE_ONE.replace("no thanks\n", "no thanks\n\nRegards,\n")).shown).toBe("no thanks");
+    // the wrote: header broken over two lines
+    expect(cutQuoted(SHAPE_ONE.replace("AM Sam Other <sam.other@beacon.example> wrote:", "AM Sam Other\n<sam.other@beacon.example> wrote:")).shown).toBe("no thanks");
+  });
+
+  it("shape two: a sign-off with a pronoun note and link and image lines, then a From:/Sent:/To: header block", () => {
+    expect(cutQuoted(SHAPE_TWO)).toEqual({ shown: "Thanks for the update, we will look at it this week.", cut: true });
+    expect(cutQuoted(SHAPE_TWO.replace("Best,\nAlex Example", "Best, Alex Example")).shown).toBe("Thanks for the update, we will look at it this week.");
+    // a signature line may end in ">" or ")" or "x116": punctuation alone is not a sentence
+    expect(cutQuoted("no thanks\n\nBest,\nAlex Example\nDirector (Sales)\nP +1 555 0100 x116\nSample Group <https://sample.example>").shown).toBe("no thanks");
+  });
+
+  it("never shows a phone, email, web address or image line, or the link noise around a name, even when the cut did not trigger", () => {
+    expect(cutQuoted("Please call me.\n+1 555 0100\n[https://cdn.sample.example/logo.png]\nalex@sample.example <mailto:alex@sample.example>").shown).toBe("Please call me.");
+    expect(cutQuoted("Ask Alex Example<https://sample.example/pronouns> about it").shown).toBe("Ask Alex Example about it");
+    // a phone number inside a sentence is part of what they wrote and stays
+    expect(cutQuoted("You can reach me on +1 555 0100 after lunch").shown).toBe("You can reach me on +1 555 0100 after lunch");
+  });
+
+  it("keeps a short 'Yes', 'Call Me Tomorrow' and a mid-message Thanks with sentences", () => {
+    expect(cutQuoted("Yes\n\nCall Me Tomorrow")).toEqual({ shown: "Yes\n\nCall Me Tomorrow", cut: false });
+    const middle = "Hi Sam,\n\nThanks\nWe reviewed the draft and the pricing works for us. Can we move the call to Thursday?\nI will bring our counsel.";
+    expect(cutQuoted(middle)).toEqual({ shown: middle, cut: false });
+    expect(cutQuoted("Hi Sam,\n\nThanks\nWe reviewed the draft and the pricing works for us. Can we move the call to Thursday?\n\nBest,\nAlex Example\nSample Group").shown).toBe("Hi Sam,\n\nThanks\nWe reviewed the draft and the pricing works for us. Can we move the call to Thursday?");
+  });
+
+  it("does not take a sentence that starts with a sign-off word for a sign-off", () => {
+    const text = "Hi,\n\nThanks Sam, we reviewed the draft and the pricing works for us.\nSee you Thursday";
+    expect(cutQuoted(text)).toEqual({ shown: text, cut: false });
+  });
+
+  it("cuts at the quote marker first, so an 'On ... wrote:' line, a From:/Sent:/To: block or a quote can never disqualify the signature above it (Sanity 70)", () => {
+    const longHeader = `On Mon, Nov 9, 2026 at 10:15 AM Sam Other <sam.other@beacon.example> and a long list of other people ${"Someone Else <someone.else@sample.example>, ".repeat(8)}wrote:`;
+    const signature = "Jordan Example\nVice President of Operations at Sample Holdings Limited\nA 100 Example Street, Suite 200, Sampletown, ST 00000\nP +1 555 0100 x116";
+    // a very long wrote: header (over 400 characters) right under the signature, then quoted text
+    expect(longHeader.length).toBeGreaterThan(400);
+    expect(cutQuoted(`no thanks\n${signature}\n${longHeader}\n> Hi Jordan, we would like to discuss the pilot and the pricing this week.`)).toEqual({ shown: "no thanks", cut: true });
+    // the quoted text and the header are sentence-like on purpose: still cut at the first marker
+    expect(cutQuoted(`no thanks\nBest,\nAlex Example\nDirector of Sales, Sample Group\nFrom: Sam Other <sam.other@beacon.example>\nSent: 12 November 2026 12:51\nTo: Alex Example <alex@sample.example>\nSubject: We would like to discuss the pilot and the pricing this week`)).toEqual({ shown: "no thanks", cut: true });
+    // a quoted block directly under a short reply (no signature at all)
+    expect(cutQuoted("Yes\n> Can we talk about the pilot and the pricing this week and next?")).toEqual({ shown: "Yes", cut: true });
+  });
 });
