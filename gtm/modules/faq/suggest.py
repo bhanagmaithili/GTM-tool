@@ -26,6 +26,7 @@ MAX_ERROR = 300
 LOOKBACK_DAYS, KEEP_DAYS, MIN_ASKED, LONG_ANSWER, MAX_NEW, MAX_ANSWERS = 14, 90, 2, 300, 20, 3
 SINGLE_VIA = "single_call"  # added_via of a suggestion asked once (the meeting rule's second path), so the reviewer sees it
 SHARED = "both"  # one FAQ list for everyone: a found suggestion shows in Sales and in Partnerships, and what is approved from it is used by both
+MIXED = "_mixed"  # added_via suffix when the sources were Partnerships' and Sales' together: it goes to both sets of reviewers (audience.py)
 PARTNER_ONLY = "_partner"  # added_via suffix when every source was a Partnerships reply or call (a free-text field: no migration)
 _s, _f = FaqSuggestionRecord, FaqRecord
 
@@ -179,5 +180,7 @@ def _propose(session: AsyncSession, now: datetime, found: list[tuple[uuid.UUID, 
 
 
 def _origin(via: str | None, sources: set[uuid.UUID], partner: set[uuid.UUID] | None) -> str | None:
-    """``email_partner``, ``meeting_partner`` or ``single_call_partner`` when every email or call behind a suggestion was Partnerships'; otherwise unchanged."""
-    return f"{via or 'email'}{PARTNER_ONLY}" if partner and sources and set(sources) <= partner else via
+    """``email_partner``, ``meeting_partner`` or ``single_call_partner`` when every email or call behind a suggestion was Partnerships'; ``_mixed`` when some were and some were not (both reviewer sets see it); otherwise unchanged."""
+    if not (partner and sources and set(sources) & partner):
+        return via
+    return f"{via or 'email'}{PARTNER_ONLY if set(sources) <= partner else MIXED}"

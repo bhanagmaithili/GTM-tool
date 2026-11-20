@@ -5,9 +5,12 @@
  * OpenAPI spec version: 2
  */
 import type { FaqModelSettingsChangeDailyCapUsd } from './faqModelSettingsChangeDailyCapUsd';
+import type { FaqModelSettingsChangeModelName } from './faqModelSettingsChangeModelName';
 import type { FaqModelSettingsChangeOn } from './faqModelSettingsChangeOn';
 
 export interface FaqModelSettingsChange {
   daily_cap_usd?: FaqModelSettingsChangeDailyCapUsd;
+  /** Haiku 5.5 or Sonnet 5.5 (the id, claude-haiku-5-5 or claude-sonnet-5-5, or the name). Anything else is refused. Takes effect at the next run, no deploy. */
+  model_name?: FaqModelSettingsChangeModelName;
   on?: FaqModelSettingsChangeOn;
 }

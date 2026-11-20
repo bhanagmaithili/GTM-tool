@@ -70,6 +70,8 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("manage_reports", "Manage pod reports", "Preview, send and schedule the US and India pod call reports.", "Team"),
     Permission("review_sales_sourcing", "Review sales sourcing", "See Sales Account Sourcing, run its research and review its queues.", "Sourcing"),
     Permission("review_partner_sourcing", "Review partner sourcing", "See Partnership Account Sourcing, run its research and review its queue.", "Sourcing"),
+    Permission("review_partner_faq", "Review Partnerships FAQ suggestions", "See and accept, merge or dismiss the FAQ suggestions found in Partnerships calls and replies, on Settings → FAQs. "
+               "Admins have it. Sales suggestions stay with Review sales sourcing.", "Partnerships"),
     Permission("manage_sourcing", "Set up sourcing", "Change Studio webhooks and agent IDs, research schedules and targets, and how long accounts stay excluded.", "Sourcing"),
     Permission("manage_events", "Create and edit events", "Add events, move them through their stages, ask for approvals, attach documents and work the checklist. Setting up the approval order and switches stays with Set up sourcing.",
                "Marketing", ("marketing", "marketing_head")),

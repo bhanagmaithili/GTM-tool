@@ -11,11 +11,11 @@ type Run = (task: () => Promise<FaqPage>, done: string) => Promise<void>;
 const asInput = (item: SuggestionRead): FaqIn => ({ question: item.question, answer: item.proposed_answer ?? "", product_area: "", motion: "", persona: "", workspace: item.workspace, reviewed: false });
 
 /** Where the CRM found it: a client meeting, an email reply, or Zippy (which says who asked). */
-const SOURCES: Record<string, string> = { meeting: "meeting", single_call: "meeting, asked in one call only", email_partner: "email", meeting_partner: "meeting", single_call_partner: "meeting, asked in one call only" };
+const SOURCES: Record<string, string> = { meeting: "meeting", single_call: "meeting, asked in one call only", email_partner: "email", meeting_partner: "meeting", single_call_partner: "meeting, asked in one call only", email_mixed: "email", meeting_mixed: "meeting", single_call_mixed: "meeting, asked in one call only" };
 const sourceOf = (item: SuggestionRead) => {
   const via = item.added_via;
   const what = via ? SOURCES[via] : "email";
-  return what ? `Source: ${what}${via?.endsWith("_partner") ? " (Partnerships)" : ""}.` : "";
+  return what ? `Source: ${what}${via?.endsWith("_partner") ? " (Partnerships)" : via?.endsWith("_mixed") ? " (Sales and Partnerships)" : ""}.` : "";
 };
 
 function One({ item, view, busy, run }: { item: SuggestionRead; view: FaqPage; busy: boolean; run: Run }) {

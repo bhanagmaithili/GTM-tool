@@ -39588,6 +39588,14 @@
       },
       "FaqModelSettings": {
         "properties": {
+          "allowed_models": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The models that can be chosen: id to the name shown (Haiku 5.5, Sonnet 5.5).",
+            "title": "Allowed Models",
+            "type": "object"
+          },
           "calls_today": {
             "title": "Calls Today",
             "type": "integer"
@@ -39601,14 +39609,44 @@
             "title": "Daily Cap Usd",
             "type": "number"
           },
+          "model_label": {
+            "title": "Model Label",
+            "type": "string"
+          },
+          "model_name": {
+            "description": "The model id that reads transcripts: claude-haiku-5-5 (default) or claude-sonnet-5-5.",
+            "title": "Model Name",
+            "type": "string"
+          },
           "on": {
             "description": "Read client meeting transcripts with a model for FAQ suggestions. Off by default; on is paid.",
             "title": "On",
             "type": "boolean"
           },
+          "recent": {
+            "description": "The same per model over the last recent_days days, today included.",
+            "items": {
+              "$ref": "#/components/schemas/ModelUsage"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "recent_days": {
+            "default": 7,
+            "title": "Recent Days",
+            "type": "integer"
+          },
           "spent_today_usd": {
             "title": "Spent Today Usd",
             "type": "number"
+          },
+          "today": {
+            "description": "Per model, today: calls, tokens, cost and average cost per call, from the AI call log (feature faq.meeting_extract). Read-only, for comparing models.",
+            "items": {
+              "$ref": "#/components/schemas/ModelUsage"
+            },
+            "title": "Today",
+            "type": "array"
           }
         },
         "required": [
@@ -39616,7 +39654,12 @@
           "daily_cap_usd",
           "spent_today_usd",
           "calls_today",
-          "configured"
+          "configured",
+          "model_name",
+          "model_label",
+          "allowed_models",
+          "today",
+          "recent"
         ],
         "title": "FaqModelSettings",
         "type": "object"
@@ -39635,6 +39678,18 @@
               }
             ],
             "title": "Daily Cap Usd"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Haiku 5.5 or Sonnet 5.5 (the id, claude-haiku-5-5 or claude-sonnet-5-5, or the name). Anything else is refused. Takes effect at the next run, no deploy.",
+            "title": "Model Name"
           },
           "on": {
             "anyOf": [
@@ -64331,6 +64386,54 @@
           "can_re_enrich"
         ],
         "title": "MissingData",
+        "type": "object"
+      },
+      "ModelUsage": {
+        "properties": {
+          "avg_cost_usd": {
+            "title": "Avg Cost Usd",
+            "type": "number"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "label",
+          "calls",
+          "failed",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd",
+          "avg_cost_usd"
+        ],
+        "title": "ModelUsage",
         "type": "object"
       },
       "MoneyGoal": {

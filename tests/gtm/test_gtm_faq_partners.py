@@ -29,12 +29,12 @@ async def test_partner_calls_with_three_questions_give_suggestions_in_the_same_l
     assert [r.title for r in await bells(db_session, admin.user_id)] == ["3 new FAQ suggestions to review"]
 
 
-async def test_a_question_asked_in_a_sales_call_and_a_partner_call_is_one_unmarked_suggestion(db_session):
+async def test_a_question_asked_in_a_sales_call_and_a_partner_call_is_one_mixed_suggestion_for_both_reviewer_sets(db_session):
     rep = await rep_actor(db_session)
     await call(db_session, owner=rep.user_id, text_=transcript())
     await call(db_session, owner=rep.user_id, text_=transcript((2, 0, 1)), workspace="partner")
     assert await suggest.run(db_session, now()) == 3
-    assert {(r.added_via, r.asked_count) for r in await rows(db_session)} == {("meeting", 2)}
+    assert {(r.added_via, r.asked_count) for r in await rows(db_session)} == {("meeting_mixed", 2)}
 
 
 async def test_partner_calls_that_are_internal_ignored_or_not_synced_give_nothing(db_session):
