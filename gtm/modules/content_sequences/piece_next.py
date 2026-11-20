@@ -6,6 +6,7 @@ has no answer (None), and its row keeps the plain status words. Read only; Marke
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
 
@@ -43,3 +44,31 @@ async def resolved(session: AsyncSession, piece: Piece, today: date | None = Non
     out = next_action.resolve(facts)
     step = next((st for st in steps if st.position == out.position), None)
     return replace(out, kind=step.kind if step else None)
+
+
+def waits_for_theme(out: next_action.Resolved | None) -> bool:
+    """The run needs a theme before anything can be drafted: its theme step is the open one, or its agent step waits for a theme (the pipeline never drafts blind)."""
+    return out is not None and (out.kind == "theme_request" or (out.kind == "agent" and out.state == "waiting" and out.sentence.startswith(next_action.THEME_WAIT)))
+
+
+def empty_step(out: next_action.Resolved | None, who: Callable[[uuid.UUID | None], str], viewer_id: uuid.UUID) -> str:
+    """The next step of an EMPTY draft, in words, from the resolved step: the ONE place Review & send's row line is worded (``who`` names a person; "you" for the viewer)."""
+    if waits_for_theme(out):
+        assert out is not None  # noqa: S101
+        return "choose the theme" if out.who in (None, viewer_id) else f"{who(out.who)} chooses the theme"
+    if out is not None and out.kind == "agent" and out.state == "on_track":
+        return "the agent drafts it"
+    if out is not None and out.kind == "agent" and out.state == "waiting" and out.sentence:
+        return out.sentence[0].lower() + out.sentence[1:].rstrip(".")  # the agent waits on an input (research notes, a brief): the Sequences page's own sentence
+    return "write the draft"
+
+
+def empty_note(out: next_action.Resolved | None) -> str:
+    """The piece drawer's text for an empty draft, from the same resolved step: "No draft yet. Waiting for a theme." when the theme is what is missing."""
+    if waits_for_theme(out):
+        return f"No draft yet. {next_action.THEME_WAIT}."
+    if out is not None and out.kind == "agent" and out.state == "on_track":
+        return "No draft yet. The agent is drafting it."
+    if out is not None and out.kind == "agent" and out.state == "waiting" and out.sentence:
+        return f"No draft yet. {out.sentence}"
+    return "No draft yet. Write it here."

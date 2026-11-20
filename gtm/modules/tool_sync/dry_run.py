@@ -25,4 +25,4 @@ async def never_500(session: AsyncSession, tool: str, work: Callable[[], Awaitab
     except Exception as error:  # noqa: BLE001 - a plain message for the person, the detail in the server log
         logger.exception("%s dry run failed", tool)
         await session.rollback()
-        raise Unprocessable("The dry run hit an unexpected error. It is in the server log.") from error
+        raise Unprocessable("The dry run stopped with an unexpected error. Ask an admin to check Settings > Integrations.") from error

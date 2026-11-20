@@ -5,6 +5,7 @@ import uuid
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import AcceptedFail
+from gtm.modules.content_sequences import piece_next
 from gtm.modules.content_sequences.next_action import Resolved
 
 
@@ -15,13 +16,11 @@ def _step(piece: Piece) -> str:
 
 def text(piece: Piece, viewer_id: uuid.UUID, names: dict[uuid.UUID, str], publisher_id: uuid.UUID | None, accepted: AcceptedFail | None, resolved: Resolved | None = None) -> str | None:
     """names maps user ids to names (author, owner, approver, approver of the approval, publisher). ``resolved`` is the Sequences page's own next step for the run that made the piece
-    (content_sequences/piece_next.py): an empty draft whose run still waits for its theme says "choose the theme", whatever the piece's status."""
+    (content_sequences/piece_next.py): an empty draft whose run still waits for its theme says so in the resolver's words (piece_next.empty_step), whatever the piece's status."""
     who = lambda i: "you" if i == viewer_id else names.get(i, "someone") if i else "someone"  # noqa: E731
     if piece.status in ("draft", "sent_back"):
         if not (piece.body or "").strip():
-            if resolved is not None and resolved.kind == "theme_request":
-                return "next step: choose the theme" if resolved.who in (None, viewer_id) else f"next step: {who(resolved.who)} chooses the theme"
-            return "next step: the agent drafts it" if resolved is not None and resolved.kind == "agent" and resolved.state == "on_track" else "next step: write the draft"
+            return f"next step: {piece_next.empty_step(resolved, who, viewer_id)}"
         if piece.status == "sent_back":
             return f"next step: {who(piece.author_id)} change{'' if piece.author_id == viewer_id else 's'} it and send it for review"
         return "next step: send it for review" if piece.approver_id else "next step: pick who approves it"

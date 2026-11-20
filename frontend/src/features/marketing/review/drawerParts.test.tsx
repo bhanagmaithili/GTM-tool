@@ -13,11 +13,12 @@ import { isWords } from "./plainWords";
 
 describe("piece drawer parts", () => {
   it("an empty draft says it waits for a theme and links to the My day task, or has no link without one", () => {
-    const { rerender } = render(<MemoryRouter><EmptyDraft taskId="t9" /></MemoryRouter>);
+    const { rerender } = render(<MemoryRouter><EmptyDraft taskId="t9" note="No draft yet. Waiting for a theme." /></MemoryRouter>);
     expect(screen.getByText(/No draft yet\. Waiting for a theme/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the task" })).toHaveAttribute("href", "/marketing/my-day?task=t9");
-    rerender(<MemoryRouter><EmptyDraft taskId={null} /></MemoryRouter>);
+    rerender(<MemoryRouter><EmptyDraft taskId={null} note="No draft yet. Write it here." /></MemoryRouter>);
     expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText("No draft yet. Write it here.")).toBeInTheDocument(); // the server's words, verbatim: nothing is worded on the client
   });
 
   it("approving a failed Checker needs a reason", async () => {

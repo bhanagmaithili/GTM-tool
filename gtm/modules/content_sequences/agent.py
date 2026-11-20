@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, service
+from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -99,7 +99,7 @@ def needs_theme(steps: list[Step]) -> bool:
     return step is not None and step.agent == "pipeline"
 
 
-WAIT_FOR_THEME = "Waiting for a theme: accept an idea for this channel in Backlog (Up next), or type one on this run. The agent drafts once it is in."
+WAIT_FOR_THEME = f"{next_action.THEME_WAIT}: accept an idea for this channel in Backlog (Up next), or type one on this run. The agent drafts once it is in."
 
 
 async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step], now: datetime) -> str | None:

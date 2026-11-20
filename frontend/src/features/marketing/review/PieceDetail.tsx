@@ -130,7 +130,7 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
       </div>
       <SearchEvidence piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceClaims piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
-      {empty ? <EmptyDraft taskId={piece.theme_task_id} /> : null}
+      {empty ? <EmptyDraft taskId={piece.theme_task_id} note={piece.empty_note} /> : null}
       <div data-focus="edit">
       <Field label="Draft">
         {piece.readable ? (

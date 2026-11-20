@@ -20,6 +20,7 @@ import type { ContentPieceCheckSummary } from './contentPieceCheckSummary';
 import type { ContentPieceCheckVerdict } from './contentPieceCheckVerdict';
 import type { LinkedClaim } from './linkedClaim';
 import type { ContentPieceCompetitor } from './contentPieceCompetitor';
+import type { ContentPieceEmptyNote } from './contentPieceEmptyNote';
 import type { LinkedFact } from './linkedFact';
 import type { ContentPieceKind } from './contentPieceKind';
 import type { ContentPieceLink } from './contentPieceLink';
@@ -77,6 +78,8 @@ export interface ContentPiece {
   /** The competitor a comparison page compares us with; empty for every other kind until set. */
   competitor?: ContentPieceCompetitor;
   created_at: string;
+  /** An empty draft: what the drawer says it waits for, in the same resolver's words as the row ("No draft yet. Waiting for a theme."); empty when the piece has text. */
+  empty_note?: ContentPieceEmptyNote;
   /** The facts it uses, with what each is today. */
   facts: LinkedFact[];
   id: string;

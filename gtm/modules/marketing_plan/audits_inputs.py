@@ -28,5 +28,5 @@ async def build(session: AsyncSession, key: str, subject: dict | None = None, ev
         data, skip = await module.inputs(session, subject, event)
     except Exception:  # noqa: BLE001 - a builder that breaks means the audit is not run blind
         logger.exception("The inputs of audit %s could not be built", key)
-        return {}, "Could not read the data to send; see the server log."
+        return {}, "Could not read the data to send. Ask an admin to check the audit settings."
     return data, skip

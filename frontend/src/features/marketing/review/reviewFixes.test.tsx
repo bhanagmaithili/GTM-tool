@@ -81,6 +81,13 @@ describe("Review & send: tabs, rows and drawer", () => {
     expect(screen.getByText(/waiting on you: Head approval/)).toBeInTheDocument();
   });
 
+  it("the row shows the server's next step verbatim, with no client-side 'write the draft'", () => {
+    api.list.mockReturnValue([piece({ status: "draft", body: "", next_step: "next step: choose the theme" })]);
+    show();
+    expect(screen.getByText(/next step: choose the theme/)).toBeInTheDocument();
+    expect(screen.queryByText(/write the draft/)).toBeNull();
+  });
+
   it("the drawer has no Approver line", async () => {
     show();
     await userEvent.click(screen.getByText("Encore launch post"));
@@ -89,8 +96,8 @@ describe("Review & send: tabs, rows and drawer", () => {
   });
 
   it("an empty draft cannot be saved or sent for review, and says it waits for a theme", async () => {
-    api.list.mockReturnValue([piece({ status: "draft", body: "", can_edit: true, can_submit: true, can_review: false, theme_task_id: "t1" })]);
-    api.detail.mockReturnValue(piece({ status: "draft", body: "", can_edit: true, can_submit: true, can_review: false, theme_task_id: "t1" }));
+    api.list.mockReturnValue([piece({ status: "draft", body: "", can_edit: true, can_submit: true, can_review: false, theme_task_id: "t1", empty_note: "No draft yet. Waiting for a theme.", next_step: "next step: choose the theme" })]);
+    api.detail.mockReturnValue(piece({ status: "draft", body: "", can_edit: true, can_submit: true, can_review: false, theme_task_id: "t1", empty_note: "No draft yet. Waiting for a theme.", next_step: "next step: choose the theme" }));
     show();
     await userEvent.click(screen.getByText("Encore launch post"));
     expect(screen.getByText(/No draft yet\. Waiting for a theme/)).toBeInTheDocument();

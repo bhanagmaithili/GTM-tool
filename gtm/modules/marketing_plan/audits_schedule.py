@@ -62,7 +62,7 @@ async def _start_all(session: AsyncSession, audits: list[AuditRecord], event: di
             await session.rollback()
             logger.exception("Audit %s could not be started", key)
             now = utc_now_naive()
-            session.add(AuditRunRecord(audit_id=audit_id, status="failed", started_at=now, ended_at=now, error=f"It could not be started ({type(problem).__name__}). The cause is in the server log."))
+            session.add(AuditRunRecord(audit_id=audit_id, status="failed", started_at=now, ended_at=now, error=f"The audit could not be started ({type(problem).__name__}). Ask an admin to check the audit settings."))
             await session.commit()
     return started
 

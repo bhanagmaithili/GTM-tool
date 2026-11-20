@@ -347,7 +347,7 @@ async def run_period(session: AsyncSession, spec: ToolSpec, period: date, kind: 
     except Exception:  # noqa: BLE001 - recorded and handed to a person, not hidden
         logger.exception("%s sync failed for %s", spec.tool, period)
         await session.rollback()
-        message = "The sync hit an unexpected error. It is in the server log."
+        message = "The sync stopped with an error. Ask an admin to check Settings > Integrations."
     else:
         await _record(
             session,

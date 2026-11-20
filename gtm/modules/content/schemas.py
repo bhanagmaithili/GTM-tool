@@ -195,6 +195,7 @@ class ContentPiece(BaseModel):
     rechecking: bool = Field(False, description="A Checker run on this draft is queued or running now.")
     recheck_note: str | None = Field(None, description="Why a new check can't start now, in plain words (for example the Checker is switched off); empty when it can.")
     next_step: str | None = Field(None, description="The second line of its Review & send row: the next step in words for the person looking.")
+    empty_note: str | None = Field(None, description="An empty draft: what the drawer says it waits for, in the same resolver's words as the row (\"No draft yet. Waiting for a theme.\"); empty when the piece has text.")
     publisher: PersonRef | None = Field(None, description="Who makes an approved piece live (queues.publisher_of); empty for any other status.")
     accepted_fail: AcceptedFail | None = Field(None, description="An approved piece whose Checker failed: how many fails were accepted, why, and by whom.")
 

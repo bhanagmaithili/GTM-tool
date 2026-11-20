@@ -30,7 +30,7 @@ from gtm.platform.types import utc_now_naive
 
 logger = logging.getLogger(__name__)
 CHECK_BATCH = 100
-UNEXPECTED = "The tool step hit an unexpected error. It is in the server log."
+UNEXPECTED = "The tool step stopped with an error. Ask an admin to check Settings > Integrations."
 
 
 async def row_of(session: AsyncSession, piece_id: uuid.UUID) -> Row | None:

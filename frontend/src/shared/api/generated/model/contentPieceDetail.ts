@@ -20,6 +20,7 @@ import type { ContentPieceDetailCheckSummary } from './contentPieceDetailCheckSu
 import type { ContentPieceDetailCheckVerdict } from './contentPieceDetailCheckVerdict';
 import type { LinkedClaim } from './linkedClaim';
 import type { ContentPieceDetailCompetitor } from './contentPieceDetailCompetitor';
+import type { ContentPieceDetailEmptyNote } from './contentPieceDetailEmptyNote';
 import type { ContentPieceEvent } from './contentPieceEvent';
 import type { ContentPieceDetailFactNames } from './contentPieceDetailFactNames';
 import type { LinkedFact } from './linkedFact';
@@ -88,6 +89,8 @@ export interface ContentPieceDetail {
   /** The competitor a comparison page compares us with; empty for every other kind until set. */
   competitor?: ContentPieceDetailCompetitor;
   created_at: string;
+  /** An empty draft: what the drawer says it waits for, in the same resolver's words as the row ("No draft yet. Waiting for a theme."); empty when the piece has text. */
+  empty_note?: ContentPieceDetailEmptyNote;
   events: ContentPieceEvent[];
   /** What each approved fact the draft cites says, by fact id (an anonymised fact never carries its customer's name), so the Preview can show a Source cell as words, not an id. Display only; empty when the draft cites none. */
   fact_names?: ContentPieceDetailFactNames;

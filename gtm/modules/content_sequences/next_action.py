@@ -42,6 +42,9 @@ class Facts:
     checker_items: int = 0
 
 
+THEME_WAIT = "Waiting for a theme"  # how a run that cannot draft yet for want of a theme says so (agent.WAIT_FOR_THEME starts with it)
+
+
 @dataclass
 class Resolved:
     state: str  # late | due_soon | waiting | on_track

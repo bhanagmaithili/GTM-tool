@@ -59,7 +59,7 @@ async def run(session: AsyncSession) -> GoogleSyncRereadResult:
             except Exception:  # noqa: BLE001 - recorded and handed to a person, not hidden
                 logger.exception("Google re-read failed for the week of %s", week)
                 await session.rollback()
-                out.failed = "The re-read hit an unexpected error. It is in the server log."
+                out.failed = "The re-read stopped with an error. Ask an admin to check Settings > Integrations."
             else:
                 await service._record(session, week, "manual", "ok", started, {"site_rows_written": written, "site_rows_skipped_manual": skipped})
                 out.weeks.append(week)

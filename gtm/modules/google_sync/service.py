@@ -176,7 +176,7 @@ async def run_week(session: AsyncSession, client: ReportingClient, week: date, *
     except Exception:  # noqa: BLE001 - recorded and handed to a person, not hidden
         logger.exception("Google sync failed for the week of %s", week)
         await session.rollback()
-        message = "The sync hit an unexpected error. It is in the server log."
+        message = "The sync stopped with an error. Ask an admin to check Settings > Integrations."
     else:
         await _record(
             session,

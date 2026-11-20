@@ -43,7 +43,7 @@ def what_of(kind: str, title: str, source: str | None, system_key: str | None, p
         return "draft_by_hand"
     if kind == "content_step":
         return "step"
-    if source == "tool_sync" or (system_key or "").startswith("tool_sync_failed:"):
+    if source in ("tool_sync", "google_sync") or (system_key or "").startswith(("tool_sync_failed:", "google_sync_failed")):
         return "sync_failed"
     if _APPROVE_SEQUENCES.match(title or ""):
         return "sequences_approval"
@@ -78,9 +78,10 @@ def purpose_of(title: str, *, source: str | None, entity_type: str | None, descr
         return "A community thread waits for a reply. Answering it, or closing the card, finishes this."
     if entity_type == "company" and any(title.startswith(f"{t}:") for t in ABM_SETUP):
         return "Part of setting up this Tier 1 account. The account is not fully set up until it is done."
-    if (done_when or "").strip():
-        return f"Done when: {_one_line(done_when, 140)}"
-    text = _one_line(description, 140) if description else ""
+    said = plain_text(_one_line(done_when, 140)) if (done_when or "").strip() else None
+    if said:
+        return f"Done when: {said}"
+    text = plain_text(_one_line(description, 140)) or "" if description else ""
     return text if len(text) >= MEANINGFUL and text.lower() != title.strip().lower() else None
 
 
@@ -89,7 +90,48 @@ def _one_line(text: str | None, limit: int) -> str:
     return first if len(first) <= limit else first[: limit - 1].rstrip() + "…"
 
 
-def task_words(what: str, title: str, payload: Any, *, days_late: int, since: date | datetime | None, event: str | None, creator: str | None = None, channel: str | None = None,
+_ID = r"(?!(?:Q|H)\d|FY|GA4|B2[BC]\b)[A-Z]{1,3}-?\d+(?:[.-]\d+)*"  # B1, D1, R5.2, X-11, E47-1, A2-3 (not Q4, H1, FY26, GA4, B2B)
+_REF = (
+    rf"(?:\b(?:on|in|of|per|under|see|from|for)\s+)?(?:\({_ID}[^)]*\)\s*|(?:\bsections?\s+|§\s*)\d+(?:\.\d+)*|\b{_ID}(?:\s+\d+(?:\.\d+)+)?(?:\s+items?\s+\d+(?:\s*(?:,|and|&)\s*\d+)*)?"
+    r"|\bitems?\s+\d+(?:\s*(?:,|and|&)\s*\d+)*)"
+)
+_CODES = re.compile(_REF)
+_RAW_SYNC = re.compile(r"^The sync hit an unexpected error", re.I)
+_RAW_LOG = re.compile(r"server log|traceback|the log has", re.I)
+SYNC_STOPPED = "The sync stopped with an error. Ask an admin to check Settings > Integrations."
+STOPPED = "It stopped with an error. Ask an admin to check it."
+
+
+def plain_text(text: str | None, minimum: int = 2) -> str | None:
+    """A task's words with the internal codes taken out: spec and section ids (B1 6.1, D1 3.3, R5.2, X-11, E47-1, A2-3, § 4, section 2.1), 'item N' / 'items 1, 2 and 18' references and the preposition in front
+    of them ('on', 'in', 'per'...). A raw 'It is in the server log' line becomes an action (the sync words, or a plain 'ask an admin'). None when fewer than ``minimum`` words are left: the row then has no second line."""
+    if not text:
+        return None
+    if _RAW_SYNC.match(text.strip()):
+        return SYNC_STOPPED
+    if _RAW_LOG.search(text):
+        return STOPPED
+    out = _CODES.sub(" ", text)
+    out = re.sub(r"\(\s*\)", " ", out)
+    out = re.sub(r"\s+([,.;:])", r"\1", out)
+    out = re.sub(r"^[\s,;:&-]+|(?<=,)\s*,", "", out)
+    out = re.sub(r"^(?:and|or)\s+", "", out.strip(), flags=re.I)
+    out = re.sub(r"\s{2,}", " ", out).strip()
+    return out if len(re.findall(r"[A-Za-z]{2,}", out)) >= minimum else None
+
+
+def plain_title(title: str) -> str:
+    """A task's title without its codes; a title that is nothing but a code stays as written."""
+    return plain_text(title, 1) or title
+
+
+def task_words(what: str, title: str, payload: Any, **more: Any) -> tuple[str, str | None]:
+    """(title, reason) of a task row (``_task_words``), with no internal code in either and no raw 'server log' line."""
+    said, reason = _task_words(what, title, payload, **more)
+    return plain_title(said), plain_text(reason, 1)
+
+
+def _task_words(what: str, title: str, payload: Any, *, days_late: int, since: date | datetime | None, event: str | None, creator: str | None = None, channel: str | None = None,
                source: str | None = None, entity_type: str | None = None, description: str | None = None, done_when: str | None = None) -> tuple[str, str | None]:
     """(title, reason) of a task row, verb first. A task about nothing in particular keeps the words its author gave it, with its real purpose when it has one (``purpose_of``) and no second line when it has none.
     ``creator`` is kept for callers; it is never used as a reason."""

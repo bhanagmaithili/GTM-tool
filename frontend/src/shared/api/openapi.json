@@ -21966,6 +21966,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "empty_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An empty draft: what the drawer says it waits for, in the same resolver's words as the row (\"No draft yet. Waiting for a theme.\"); empty when the piece has text.",
+            "title": "Empty Note"
+          },
           "facts": {
             "description": "The facts it uses, with what each is today.",
             "items": {
@@ -22823,6 +22835,18 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "empty_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An empty draft: what the drawer says it waits for, in the same resolver's words as the row (\"No draft yet. Waiting for a theme.\"); empty when the piece has text.",
+            "title": "Empty Note"
           },
           "events": {
             "items": {
