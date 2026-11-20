@@ -151,3 +151,52 @@ async def test_timing_of_a_page_load_with_and_without_the_shared_pass(api, db_se
     warm = await page()
     with capsys.disabled():
         print(f"\nTIMING page of four requests, 30 days, 1,500 extra calls: shared pass off {before:.2f}s, on (first load) {cold:.2f}s, on (repeat) {warm:.2f}s")
+
+
+async def test_two_different_visible_sets_never_share_a_pass_and_a_new_month_is_its_own_entry(db_session, monkeypatch):
+    monkeypatch.setattr(reach, "CACHE_SECONDS", 30.0)
+    stages = await load_stages(db_session)
+    now = utc_now_naive()
+    window = (now - timedelta(days=7), now)
+    a, b, c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    first = await reach.load(db_session, *window, stages, within={a, b})
+    other = await reach.load(db_session, *window, stages, within={a, c})
+    same = await reach.load(db_session, *window, stages, within={b, a})  # the same set in another order
+    assert first is not other and same is first
+    # The key is the full sorted ids, never a hash(): sets that differ in one id differ in the key.
+    assert reach._within_key({a, b}) != reach._within_key({a, c}) and reach._within_key({a, b}) == reach._within_key({b, a}) and reach._within_key(None) is None
+    # The pay gate's month: the first of the month starts a different period, so it can never be served the month before's pass.
+    november = now.replace(month=11, day=1, hour=0, minute=0, second=0, microsecond=0) if now.month == 11 else now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    october = (november - timedelta(days=1)).replace(day=1)
+    keys = {reach._key(db_session, start, end, stages, None, None, None, False) for start, end in ((october, november), (november, november + timedelta(days=30)), (november, november + timedelta(days=31)))}
+    assert len(keys) == 3
+    before = len(reach._cache)
+    await reach.load(db_session, october, november, stages)
+    await reach.load(db_session, november, november + timedelta(days=30), stages)
+    assert len(reach._cache) == before + 2
+
+
+async def test_no_route_changes_a_shared_pass_in_place_and_it_cannot_be_changed_by_accident(api, db_session, monkeypatch):
+    """Deep snapshot of every cached pass before and after all seven routes (twice, the second time served from the cache): identical. And the pass is read-only: its sets and lines are frozen."""
+    import copy
+
+    w = await _fixture(db_session)
+    monkeypatch.setattr(reach, "CACHE_SECONDS", 30.0)
+    await _everything(api, w)
+    assert reach._cache
+    snapshot = {key: copy.deepcopy((dict(value.by_rep), dict(value.people))) for key, (_, value) in reach._cache.items()}
+    await _everything(api, w)
+    await _everything(api, w)
+    assert set(reach._cache) >= set(snapshot)
+    for key, (by_rep, people) in snapshot.items():
+        current = reach._cache[key][1]
+        assert (dict(current.by_rep), dict(current.people)) == (by_rep, people)
+    # Read-only on purpose.
+    some = next(iter(reach._cache.values()))[1]
+    work = next(iter(some.by_rep.values()))
+    with pytest.raises(AttributeError):
+        work.responded.add(uuid.uuid4())  # type: ignore[attr-defined]
+    with pytest.raises(AttributeError):
+        work.events.append(None)  # type: ignore[attr-defined]
+    with pytest.raises(TypeError):
+        some.by_rep[uuid.uuid4()] = work  # type: ignore[index]

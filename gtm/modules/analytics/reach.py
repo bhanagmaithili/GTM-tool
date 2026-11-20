@@ -10,8 +10,10 @@ outreach to a prospect (``lifecycle.not_outreach_off``, the one condition the Qu
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import time
 import uuid
+from types import MappingProxyType
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -129,12 +131,19 @@ _cache: dict[tuple, tuple[float, "Reach"]] = {}
 _inflight: dict[tuple, "asyncio.Future[Reach | None]"] = {}
 
 
+def _within_key(within: set[uuid.UUID] | None) -> tuple | None:
+    """The visible accounts as a full digest of their sorted ids: two different sets never share a key (a built-in hash() could collide)."""
+    if within is None:
+        return None
+    return (len(within), hashlib.sha256(",".join(sorted(str(item) for item in within)).encode()).hexdigest())
+
+
 def _key(session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies, keep, within, keep_unassigned) -> tuple:
     # The end of a live period is "now", different by microseconds for each card: share the pass within the same half minute.
     shared_end = end.replace(second=(end.second // 30) * 30, microsecond=0)
     return (
         workspace.current(session), start, shared_end, repr(stages), tuple(sorted(geographies)) if geographies else None, keep,
-        (len(within), hash(frozenset(within))) if within is not None else None, keep_unassigned,
+        _within_key(within), keep_unassigned,
     )  # fmt: skip
 
 
@@ -259,7 +268,16 @@ async def _load(
             work.events.append(Event(row.at, "linkedin_connect" if connect else "linkedin_message", row.contact_id, row.deal_id, subject="Connection request" if connect else "Message", accepted=taken, ref=row.ref, why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner))
         if row.contact_id in known:
             work.reached.add(row.contact_id)
-    return Reach(dict(by_rep), known)
+    return _frozen(Reach(dict(by_rep), known))
+
+
+def _frozen(reach: Reach) -> Reach:
+    """Read-only from here on: the pass is shared between requests, so nothing may change it in place (a sets and lists of a person's work become frozen ones, the maps read-only)."""
+    for work in reach.by_rep.values():
+        work.reached, work.responded, work.email_replied = frozenset(work.reached), frozenset(work.responded), frozenset(work.email_replied)
+        work.linkedin_replied, work.called = frozenset(work.linkedin_replied), frozenset(work.called)
+        work.events = tuple(work.events)  # type: ignore[assignment]
+    return Reach(MappingProxyType(reach.by_rep), MappingProxyType(reach.people))  # type: ignore[arg-type]
 
 
 def _with_doer(why: str, rep: uuid.UUID | None, doer: uuid.UUID | None, owners: ownership.TouchOwners) -> str:
