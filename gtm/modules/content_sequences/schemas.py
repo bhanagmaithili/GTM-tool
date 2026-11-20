@@ -144,7 +144,6 @@ class ContentSequenceApprove(BaseModel):
 
 class ContentSequenceSettings(BaseModel):
     runner_on: bool = Field(description="Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on.")
-    author_reviews_on: bool = Field(False, description="Pillar pages: when on, an agent's draft of a page lands with its author (a draft, theirs) to edit or replace, and goes on to the approval steps only when they Send for review. Off: it goes straight to the approver.")
     comparison_competitor_on: bool = Field(False, description="Comparison pages: when on, a comparison page can't be sent for review until its competitor is named. Off: it is sent as before.")
     readable_drafts_on: bool = Field(False, description="Pages, articles and comparison pages open on a Preview with an Edit tab in Review & send. Off: the draft is the plain text box it always was.")
     agent_on: bool = Field(False, description="Whether Draft steps that name an agent are drafted by Studio. Off until an admin turns it on: every draft spends tokens.")
@@ -154,7 +153,6 @@ class ContentSequenceSettings(BaseModel):
 class ContentSequenceSettingsChange(BaseModel):
     runner_on: bool | None = None
     agent_on: bool | None = None
-    author_reviews_on: bool | None = None
     comparison_competitor_on: bool | None = None
     readable_drafts_on: bool | None = None
 

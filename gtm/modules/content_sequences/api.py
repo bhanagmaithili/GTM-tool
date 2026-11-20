@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import delete, select
 
 from gtm.modules.content import competitor, readable
-from gtm.modules.content_sequences import agent, author_first, brief_inputs, measure_settings_api, overview, package_again, redraft, review_load, rows_api, runner, service
+from gtm.modules.content_sequences import agent, brief_inputs, measure_settings_api, overview, package_again, redraft, review_load, rows_api, runner, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as ContentSeq
 from gtm.modules.content_sequences.models import ContentStepRecord as ContentStep
@@ -46,7 +46,7 @@ async def get_content_sequence_settings(session: DbSession, actor: CurrentActor)
 
 
 async def _settings(session: DbSession) -> ContentSequenceSettings:
-    return ContentSequenceSettings(runner_on=await runner.runner_on(session), agent_on=await agent.switch_on(session), agent_ready=await agent.slots_ready(session), author_reviews_on=await author_first.switch_on(session), comparison_competitor_on=await competitor.switch_on(session), readable_drafts_on=await readable.switch_on(session))
+    return ContentSequenceSettings(runner_on=await runner.runner_on(session), agent_on=await agent.switch_on(session), agent_ready=await agent.slots_ready(session), comparison_competitor_on=await competitor.switch_on(session), readable_drafts_on=await readable.switch_on(session))
 
 
 @router.put("/settings", response_model=ContentSequenceSettings)
@@ -59,13 +59,11 @@ async def put_content_sequence_settings(body: ContentSequenceSettingsChange, ses
         row.event_sweeps = {**(row.event_sweeps or {}), runner.SETTING_KEY: body.runner_on}
     if body.agent_on is not None:
         row.event_sweeps = {**(row.event_sweeps or {}), agent.SWITCH_KEY: body.agent_on}
-    if body.author_reviews_on is not None:
-        await author_first.set_on(session, body.author_reviews_on)
     if body.comparison_competitor_on is not None:
         await competitor.set_on(session, body.comparison_competitor_on)
     if body.readable_drafts_on is not None:
         await readable.set_on(session, body.readable_drafts_on)
-    if body.runner_on is not None or body.agent_on is not None or body.author_reviews_on is not None or body.comparison_competitor_on is not None or body.readable_drafts_on is not None:
+    if body.runner_on is not None or body.agent_on is not None or body.comparison_competitor_on is not None or body.readable_drafts_on is not None:
         await session.commit()
     return await _settings(session)
 

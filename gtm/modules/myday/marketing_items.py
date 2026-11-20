@@ -14,7 +14,9 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content import chains
+from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content_sequences import author_first
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.events import checklist
@@ -118,6 +120,14 @@ def _draft_title(p) -> str:  # noqa: ANN001
     return f"Review draft · {p.channel}: {p.title}" if getattr(p, "channel", None) else p.title
 
 
+async def _agent_drafts(session: AsyncSession, waiting: list[Piece]) -> set[uuid.UUID]:
+    """Pieces still with their author as the agent's draft: a draft the agent wrote that has not been sent for review (once it is, the status moves on and the row reads as any piece)."""
+    ids = {p.id for p in waiting if p.status == "draft"}
+    if not ids:
+        return set()
+    return set((await session.scalars(select(PieceEvent.piece_id).where(PieceEvent.piece_id.in_(ids), PieceEvent.kind == "comment", PieceEvent.by_id.is_(None), PieceEvent.body.like(f"{author_first.DRAFT_COMMENT}%")))).all())
+
+
 async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: datetime, owner: WebsiteOwner) -> list[MyDayItem]:
     day = local_day(tz, now)
     zone, today, sunday = zone_for(tz), day.date, _sunday(day.date)
@@ -142,11 +152,15 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
             continue
         item = _task_item(r, zone, today, sunday, names, (kind, source_id))
         found.setdefault((kind, source_id), item)
+    agent_drafts = await _agent_drafts(session, waiting)
     for p in waiting:  # the piece is the row for review / approve / publish
         due = piece_due.get(p.id, today)
-        found[("review_piece", str(p.id))] = MyDayItem(key=f"piece:{p.id}", source_kind="review_piece", source_id=str(p.id), title=_draft_title(p) if grouped else p.title, owner_id=p.owner_id, owner_name=names.get(p.owner_id),
-                                                       due_on=due, group=_group(due, today, sunday), tag="review", tag_label=TAG_LABELS["review"], status=p.status, open_as="piece", open_id=str(p.id),
-                                                       link=f"/marketing/review-send?piece={p.id}" if grouped else None)  # fmt: skip
+        read_first = p.id in agent_drafts and p.owner_id == user_id  # the agent's draft, with its author: open it on the editor
+        approving = p.status == "in_review" and p.owner_id == user_id  # a hand-off in the chain: open it on the approve buttons
+        title = f"{author_first.EDIT_TITLE}: {p.title}" if read_first else _draft_title(p) if grouped else p.title
+        link = f"/marketing/review-send?piece={p.id}&focus=edit" if read_first else f"/marketing/review-send?piece={p.id}&focus=approve" if approving else f"/marketing/review-send?piece={p.id}" if grouped else None
+        found[("review_piece", str(p.id))] = MyDayItem(key=f"piece:{p.id}", source_kind="review_piece", source_id=str(p.id), title=title, owner_id=p.owner_id, owner_name=names.get(p.owner_id),
+                                                       due_on=due, group=_group(due, today, sunday), tag="review", tag_label=TAG_LABELS["review"], status=p.status, open_as="piece", open_id=str(p.id), link=link)  # fmt: skip
     if staged:  # website-owner pages on staging: ONE row, until the hourly check sets them live
         first, due = staged[0], min([piece_due.get(p.id, today) for p in staged])
         found[("staged_page", str(first.id))] = MyDayItem(

@@ -4,7 +4,7 @@ import { toast } from "@/shared/ui";
 
 const HIGHLIGHT = ["ring-2", "ring-brand", "rounded-md"];
 
-/** Take action from the Sequences page opens a piece on the control to act on (`?focus=research-notes|approve|publish|final-file`): the control is scrolled into view, highlighted for a moment and keyboard focus moves into it. If the control is not there, the step was already done. */
+/** Take action from the Sequences page opens a piece on the control to act on (`?focus=research-notes|approve|publish|final-file|edit|send-for-review`): the control is scrolled into view, highlighted for a moment and keyboard focus moves into it. If the control is not there, the step was already done. */
 export function useFocusControl(focus: string | null | undefined): void {
   useEffect(() => {
     if (!focus) return;

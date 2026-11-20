@@ -121,6 +121,7 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
       </div>
       <SearchEvidence piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceClaims piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
+      <div data-focus="edit">
       <Field label="Draft">
         {piece.readable ? (
           <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit={piece.can_edit} original={originalOf(piece.events)} highlights={(piece.check_issues ?? []).map((issue) => issue.excerpt ?? "")} factNames={piece.fact_names} rival={piece.competitor} />
@@ -128,7 +129,8 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
           <Textarea rows={10} value={text} readOnly={!piece.can_edit} className={piece.can_edit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => setText(event.target.value)} />
         )}
       </Field>
-      <div className="flex flex-wrap gap-2">
+      </div>
+      <div className="flex flex-wrap gap-2" data-focus="send-for-review">
         {piece.can_edit ? (
           <Button disabled={busy || text === piece.body} onClick={() => void run(save, "Draft saved")}>
             Save draft

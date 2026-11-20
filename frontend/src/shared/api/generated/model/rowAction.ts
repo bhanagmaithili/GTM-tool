@@ -13,7 +13,7 @@ import type { RowActionTaskId } from './rowActionTaskId';
  * Where Take action opens: a task in My day (?task=) or a piece in Review & send (?piece=&focus=). Never a list.
  */
 export interface RowAction {
-  /** The control to scroll to and highlight: research-notes, approve, publish, final-file. */
+  /** The control to scroll to and highlight: research-notes, approve, publish, final-file, edit, send-for-review. */
   focus?: RowActionFocus;
   piece_id?: RowActionPieceId;
   target: RowActionTarget;

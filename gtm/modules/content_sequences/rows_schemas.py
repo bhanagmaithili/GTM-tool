@@ -32,7 +32,7 @@ class RowAction(BaseModel):
     target: Literal["task", "piece"]
     task_id: uuid.UUID | None = None
     piece_id: uuid.UUID | None = None
-    focus: str | None = Field(None, description="The control to scroll to and highlight: research-notes, approve, publish, final-file.")
+    focus: str | None = Field(None, description="The control to scroll to and highlight: research-notes, approve, publish, final-file, edit, send-for-review.")
 
 
 class SequencePageRow(BaseModel):

@@ -151,6 +151,7 @@ async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
             raise Unprocessable("Nobody is named for this stage's approval steps yet. Ask an admin to set them in Approval settings.")
         piece.chain, piece.chain_step = None, 0
         return
+    chain = await _without_sender(session, actor, piece, chain)
     if not actor.is_admin and any(c["approver_id"] == str(piece.author_id) and c["role"] != "author" for c in chain):
         head = await _head_seat(session, every, piece.author_id)
         if head is None:  # no Head seat to hand the step to (or the head wrote it): the old rule stands
@@ -160,6 +161,21 @@ async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
                 session.add(Event(piece_id=piece.id, kind="comment", by_id=actor.user_id, body=f"{head.name} approves this step because you wrote it: {c['label']}.", created_at=utc_now_naive()))
                 c.update(approver_id=str(head.id), role=None, handed_from=str(piece.author_id))  # never the author: they cannot approve their own piece
     piece.chain, piece.chain_step, piece.approver_id = chain, 0, uuid.UUID(chain[0]["approver_id"])
+
+
+async def _without_sender(session: AsyncSession, actor: Actor, piece: Piece, chain: list[dict]) -> list[dict]:
+    """Nobody approves a step of their own sending: a step whose person is the one sending it for review is skipped, and the next step goes first. Works with any chain.
+
+    Only while someone else is left to approve. If the sender is the only person in the chain, the steps stay and the existing rule applies (a Head approval seat takes over, else an
+    admin has to send it). A step the author signs off on purpose (role "author") is never dropped. The skip is written on the piece's history."""
+    sender = str(actor.user_id)
+    kept = [c for c in chain if c["approver_id"] != sender or c.get("role") == "author"]
+    if len(kept) == len(chain) or not any(c["approver_id"] != sender for c in kept):
+        return chain
+    for c in chain:
+        if c not in kept:
+            session.add(Event(piece_id=piece.id, kind="comment", by_id=actor.user_id, body=f"Skipped: {c['label']}. You sent this piece for review yourself, so you are not asked to approve it as well.", created_at=utc_now_naive()))
+    return kept
 
 
 async def _head_seat(session: AsyncSession, own_steps: list[dict], author_id: uuid.UUID | None) -> UserRecord | None:

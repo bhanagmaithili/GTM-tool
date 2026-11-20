@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { MemoryRouter } from "react-router-dom";
 import { SequencesPage } from "./SequencesPage";
 
-const api = vi.hoisted(() => ({ create: vi.fn(), opened: vi.fn(), list: { data: [] as unknown[], isLoading: false, error: null as unknown }, rows: { data: undefined as unknown, isLoading: false, error: null as unknown, refetch: vi.fn() }, pause: vi.fn(), settings: { data: { runner_on: false, agent_on: false, agent_ready: false, author_reviews_on: false } }, me: { data: { is_admin: false } }, put: vi.fn(), putDays: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
+const api = vi.hoisted(() => ({ create: vi.fn(), opened: vi.fn(), list: { data: [] as unknown[], isLoading: false, error: null as unknown }, rows: { data: undefined as unknown, isLoading: false, error: null as unknown, refetch: vi.fn() }, pause: vi.fn(), settings: { data: { runner_on: false, agent_on: false, agent_ready: false } }, me: { data: { is_admin: false } }, put: vi.fn(), putDays: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useListContentSequences: () => api.list,
   useListSequenceRows: () => api.rows,

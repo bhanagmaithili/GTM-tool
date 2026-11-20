@@ -7,7 +7,7 @@ import { HouseStyleCard } from "./HouseStyleCard";
 import { MeasureDays } from "./MeasureDays";
 import { ReadableDraftsSwitch } from "./ReadableDraftsSwitch";
 
-type Key = "runner_on" | "agent_on" | "author_reviews_on" | "comparison_competitor_on";
+type Key = "runner_on" | "agent_on" | "comparison_competitor_on";
 const state = (on: boolean, onText: string, offText: string) => (on ? `On now: ${onText}` : `Off now: ${offText}`);
 
 /** The Sequences page's Settings tab: the house style and the switches, each line saying what is happening NOW. Admins change them; everyone else reads. Nothing here posts or sends. */
@@ -31,7 +31,6 @@ export function SettingsTab({ showDrafts, onShowDrafts, hidden }: { showDrafts: 
     ? [
         { key: "runner_on", title: "Create each period's piece automatically", on: data.runner_on, hint: state(data.runner_on, "each approved sequence gets its steps and a draft piece when its period starts. Nothing is posted or sent.", "nothing is made when a period starts. Turn it on to start the daily runner.") },
         { key: "agent_on", title: "Let the agent write first drafts", on: data.agent_on ?? false, hint: state(data.agent_on ?? false, "a Draft step that names an agent is drafted in Studio. Each draft is a paid run; a person always reviews.", "Draft steps stay a task for a person. Each agent draft is a paid Studio run.") },
-        { key: "author_reviews_on", title: "Author reads the agent's page draft first", on: data.author_reviews_on ?? false, hint: state(data.author_reviews_on ?? false, "Pillar pages: the author reads and edits the agent's draft, then sends it for review.", "Pillar pages: the agent's draft goes straight to the approver.") },
         { key: "comparison_competitor_on", title: "Comparison pages need a named rival", on: data.comparison_competitor_on ?? false, hint: state(data.comparison_competitor_on ?? false, "a comparison page cannot be sent for review until its author names the rival.", "a comparison page is sent for review as before.") },
       ]
     : [];

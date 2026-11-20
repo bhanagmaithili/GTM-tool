@@ -149,10 +149,11 @@ def resolve(f: Facts) -> Resolved:
         head = f"In review {_days(since)}." if since > 0 else "In review today."
         read = f" Read the {f.checker_items} Checker item{'' if f.checker_items == 1 else 's'} first." if f.checker_items else ""
         return Resolved("waiting", head, f"{_first(f.names.get(approver))} to approve.{read}", st.position, plain_step(st), approver, **keep, focus="approve")
-    if st.kind in ("review", "approve") and piece is not None:  # a draft with its author, or sent back
+    if st.kind in ("review", "approve", "publish") and piece is not None and piece.status in ("draft", "sent_back"):  # a draft with its author, or sent back
         owner = piece.owner_id or piece.author_id
-        what = "Sent back. {n} fixes it and sends it for review again." if piece.status == "sent_back" else "The draft is with {n}: read it, then send it for review."
-        return Resolved("waiting", "Waiting.", what.format(n=_first(f.names.get(owner))), st.position, plain_step(st), owner, **keep)
+        agent_draft = run.agent_state in DRAFTED and piece.status == "draft"
+        what = "Sent back. {n} fixes it and sends it for review again." if piece.status == "sent_back" else "Agent draft ready. {n} reads and edits it, then sends it for review." if agent_draft else "The draft is with {n}: read it, then send it for review."
+        return Resolved("waiting", "Waiting.", what.format(n=_first(f.names.get(owner))), st.position, plain_step(st), owner, **keep, focus="edit" if piece.status == "draft" else None)
     if st.kind == "publish" and piece is not None and piece.status == "approved":
         staged = piece.publish_state in ("staged", "edited")
         packed = "Approved and packaged. " if run.agent_state == "packaged" else "Approved. "
