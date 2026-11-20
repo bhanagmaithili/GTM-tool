@@ -344,6 +344,7 @@ async def _emails(session: AsyncSession, start: datetime, end: datetime, known: 
         return
     index = await mail.index_of(session)
     seen_ids: dict[str, set[str]] = defaultdict(set)
+    reply_line: dict[tuple, int] = {}  # where each person's reply line sits in their rep's events
     seen_manual: set[tuple] = set()
     for row in rows:
         if not counts(row.contact_id, row.deal_id):
@@ -367,12 +368,17 @@ async def _emails(session: AsyncSession, start: datetime, end: datetime, known: 
             if not credit.counts:
                 continue
             replier = by_rep[credit.rep]
-            first_reply = row.contact_id not in replier.email_replied
             replier.responded.add(row.contact_id)
             replier.email_replied.add(row.contact_id)
-            # One line per person who wrote back, so the list's length is the Replies count.
-            if first_reply and ((credit.rep is not None and credit.rep == keep) or (credit.rep is None and keep_unassigned)):
-                replier.events.append(Event(row.created_at, "email_reply", row.contact_id, row.deal_id, person=row.email_from, subject=row.email_subject, ref=row.id, why=_with_doer(credit.why, credit.rep, None, owners), account_owner=credit.account_owner))
+            # One line per person who wrote back, so the list's length is the Replies count, and it is their LATEST counted reply: the rows come oldest first, so a later one takes the line's place.
+            if (credit.rep is not None and credit.rep == keep) or (credit.rep is None and keep_unassigned):
+                line = Event(row.created_at, "email_reply", row.contact_id, row.deal_id, person=row.email_from, subject=row.email_subject, ref=row.id, why=_with_doer(credit.why, credit.rep, None, owners), account_owner=credit.account_owner)
+                slot = (credit.rep, row.contact_id)
+                if slot in reply_line:
+                    replier.events[reply_line[slot]] = line
+                else:
+                    reply_line[slot] = len(replier.events)
+                    replier.events.append(line)
 
 
 async def _bounces(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None, owners: ownership.TouchOwners, keep_unassigned: bool = False) -> None:

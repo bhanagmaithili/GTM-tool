@@ -48,7 +48,8 @@ CALENDAR_ANSWER = r"^\s*(accepted|declined|tentative|tentatively accepted)\s*:"
 INBOUND_NOT_AN_ANSWER = re.compile(
     # An automatic reply may be "Re:"/"Fw:" prefixed (mail systems answer a thread); an invitation or a cancellation is the mail itself, so it starts the subject directly: a person's own
     # "Re: Invitation: ..." with real words is a reply and counts.
-    r"^\s*(?:(?:(?:re|fw|fwd)\s*:\s*)*(?:automatic reply|auto[- ]?reply|autoreply|out of (?:the )?office(?: auto-?reply)?|ooo)|(?:updated )?invitation|cancell?ed(?: event)?)\s*:", re.IGNORECASE,
+    # "I'm out of the office ..." is a mail system's own subject and needs no colon.
+    r"^\s*(?:(?:(?:(?:re|fw|fwd)\s*:\s*)*(?:automatic reply|auto[- ]?reply|autoreply|out of (?:the )?office(?: auto-?reply)?|ooo)|(?:updated )?invitation|cancell?ed(?: event)?)\s*:|(?:i['\u2019]m|i am) out of (?:the )?office\b)", re.IGNORECASE,
 )
 _SUBJECT_PREFIX = re.compile(r"^\s*(?:re|fw|fwd)\s*:\s*", re.IGNORECASE)
 

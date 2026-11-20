@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import text
@@ -46,7 +47,7 @@ async def test_inbound_invitations_and_automatic_replies_are_not_a_reply_or_a_re
     assert await _counts(api, w) == before
 
 
-@pytest.mark.parametrize("subject", ["Following up on leave management", "Re: Invitation: Intro call", "RE: Updated invitation: Intro call", "Fw: Canceled: Intro call", "Re: Intro call", "Re: Thoughts on our out of office policy", "Meeting invitation policy question", "Re: Canceled projects and next steps", "Auto-reply tools for support teams"])
+@pytest.mark.parametrize("subject", ["Following up on leave management", "Re: I'm out of the office policy question", "Is anyone out of the office on Thursday?", "Re: Invitation: Intro call", "RE: Updated invitation: Intro call", "Fw: Canceled: Intro call", "Re: Intro call", "Re: Thoughts on our out of office policy", "Meeting invitation policy question", "Re: Canceled projects and next steps", "Auto-reply tools for support teams"])
 async def test_an_ordinary_subject_that_merely_contains_the_words_is_still_a_reply(api, db_session, subject):
     w = await _world(db_session)
     before = await _counts(api, w)
@@ -98,3 +99,33 @@ async def test_sent_and_touches_counts_are_identical_before_and_after_on_a_fixtu
     assert with_rule[0][2] == without[0][2]  # sent
     assert [m["value"] for m in with_rule[1] if m["key"] in ("touches", "dials")] == [m["value"] for m in without[1] if m["key"] in ("touches", "dials")]
     assert with_rule[0][0] == without[0][0] - 1  # only the inbound automatic reply moved
+
+
+async def test_the_responded_and_reply_lists_show_a_persons_latest_counted_reply_not_the_first(api, db_session):
+    """Data, 21 Nov: the list line was the earliest counted reply (an invitation-style mail on the 5th) instead of the real reply on the 16th. Counts and tone do not move."""
+    from sqlalchemy import text as sql
+    from tests.gtm.factories import add_activity as add
+
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sam = await db_session.scalar(sql("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+    account = await make_account(db_session, name="Latest Co", sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
+    address = f"l.{uuid.uuid4().hex[:8]}@latest.example"
+    person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=address)
+    await db_session.execute(sql("UPDATE contacts SET history_outcome = 'replied_positive' WHERE id = :c"), {"c": person})
+    for days, subject, body in ((25, "Re: Intro call", TEAMS), (14, "RE: Investment Options", REAL)):
+        await add(db_session, type="email", medium="email", source="personal_email_sync", contact_id=person, email_from=address, email_to=sam, email_subject=subject, content=body, email_message_id=f"l-{days}-{uuid.uuid4().hex[:6]}", created_by_id=w["sdr_id"], created_at=now - timedelta(days=days))
+    await db_session.commit()
+    before = await _counts(api, w)
+    for kind in ("email_replies", "responded"):
+        body = await _get(api, "/api/v2/analytics/mine/activity-rows", w["admin"], kind=kind, user_id=str(w["sdr_id"]), window_days=60)
+        mine = [item for item in body["items"] if item["account"] == "Latest Co"]
+        assert [item["subject"] for item in mine] == ["RE: Investment Options"], kind  # the later reply, once
+    positive = await _get(api, "/api/v2/analytics/mine/activity-rows", w["admin"], kind="email_replies", tone="positive", user_id=str(w["sdr_id"]), window_days=60)
+    assert any(item["account"] == "Latest Co" for item in positive["items"])
+    # counts: one person, one reply, on every route that carries it
+    wide = await _get(api, "/api/v2/analytics/activity", w["admin"], window_days=60)
+    row = next(r for r in wide["sdrs"] if r["id"] == str(w["sdr_id"]))
+    listed = await _get(api, "/api/v2/analytics/mine/activity-rows", w["admin"], kind="email_replies", user_id=str(w["sdr_id"]), window_days=60)
+    assert row["email_replies"] == listed["all_total"] == len(listed["items"])
+    assert before[0] >= 1
