@@ -115,7 +115,7 @@ async def test_approving_the_piece_makes_the_package_call_with_the_approver_set(
     assert (await api.post(f"{BASE}/runs/{run['id']}/draft", headers=mine)).json()["agent_state"] == "queued"
     draft = (await db_session.scalars(select(StudioRunRecord))).one()
     now = datetime(2026, 11, 18, 9)
-    await agent.finish(db_session, draft, status="succeeded", output=json.dumps({"status": "succeeded", "draft": {"body": "Hello"}}), error=None, now=now)
+    await agent.finish(db_session, draft, status="succeeded", output=json.dumps({"status": "succeeded", "draft": {"body": "Hello"}, "check": ["facts ok"]}), error=None, now=now)
 
     await api.post(f"/api/v2/content-pieces/{(await _the_run(api, mine, sid))['piece_id']}/submit", headers=mine)  # the author sends the agent's draft for review
     approved = await api.post(f"/api/v2/content-pieces/{(await _the_run(api, mine, sid))['piece_id']}/approve", headers=theirs)

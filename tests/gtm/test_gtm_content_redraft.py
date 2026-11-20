@@ -19,7 +19,7 @@ NOW = datetime(2026, 11, 18, 9)
 
 
 def _out(body: str, title: str = "") -> str:
-    return json.dumps({"status": "succeeded", "draft": {"title": title, "body": body}})
+    return json.dumps({"status": "succeeded", "draft": {"title": title, "body": body}, "check": ["facts ok"]})  # the agent answer carries its Checker read: a pipeline draft cannot be sent for review before the Checker has read it
 
 
 async def _drafted(api, db_session):
