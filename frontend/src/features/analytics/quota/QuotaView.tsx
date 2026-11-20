@@ -4,9 +4,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useGetPlan, useMyScorecard, useMyWeek, usePersonScorecard, useTeamPlan, useTeamWeek } from "@/shared/api/generated/plan/plan";
 import type { Scorecard } from "@/shared/api/generated/model";
 import { useMe } from "@/shared/session/me";
-import { Button, EmptyState, ErrorState, Segmented, Skeleton, Tag } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, Segmented, Tag } from "@/shared/ui";
 import type { ActivityRowsKind } from "@/shared/api/generated/model";
 import { AeQuota } from "./AeQuota";
+import { StillLoading } from "../StillLoading";
 import { QuotaActivityList } from "./QuotaActivityList";
 import { SdrQuota } from "./SdrQuota";
 import { TeamQuota } from "./TeamQuota";
@@ -113,7 +114,7 @@ export function QuotaView() {
         </div>
       </div>
       {loading ? (
-        <Skeleton className="h-72" />
+        <StillLoading className="h-72" onRetry={retry} />
       ) : failed ? (
         <ErrorState title="Couldn't load the quota view" action={<Button onClick={retry}>Try again</Button>} />
       ) : teamView && team.data ? (

@@ -9,7 +9,11 @@ outreach to a prospect (``lifecycle.not_outreach_off``, the one condition the Qu
 """
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import time
 import uuid
+from types import MappingProxyType
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -26,7 +30,7 @@ from gtm.modules.reports import calls as call_rules
 from gtm.modules.reports import mail
 from gtm.modules.sequences import touch_kinds
 from gtm.modules.accounts import touch_owners
-from gtm.platform import ownership
+from gtm.platform import ownership, workspace
 from gtm.platform.domains import is_test_prospect
 
 
@@ -118,7 +122,103 @@ class Reach:
         return total
 
 
+# One pass per (workspace, period, filters) for a short while, shared by every card that builds from it (Activity, My numbers, Quota, the lists, the funnel), and one run for
+# requests that ask while it is being built (20 Nov: a first load repeated the same reads for each card and queued behind itself). A pass is the same for every viewer: who may
+# see whose figures is decided by each caller before it reads one. Never a failed pass: an error is raised to its caller and nothing is kept. Figures lag a write by up to CACHE_SECONDS.
+CACHE_SECONDS = 30.0
+# Memory: a pass is megabytes (Data, 21 Nov: a big rep's keep pass 2.2 MB at 7 days to 15 MB all time, the team's 1.5 to 5.4 MB), the pods have little to spare. So few entries, expired ones freed at
+# once, and the large ones never kept: a team pass only up to 90 days, a person's lines (keep) only up to 30, nothing for longer (all time).
+_CACHE_MAX = 8
+MAX_SHARED_DAYS = 90
+MAX_SHARED_KEEP_DAYS = 30
+_cache: dict[tuple, tuple[float, "Reach"]] = {}
+_inflight: dict[tuple, "asyncio.Future[Reach | None]"] = {}
+
+
+def _shareable(start: datetime, end: datetime, keep) -> bool:
+    days = (end - start).total_seconds() / 86400
+    return days <= (MAX_SHARED_KEEP_DAYS if keep is not None else MAX_SHARED_DAYS) + 1
+
+
+def _purge(now: float) -> None:
+    """Free every entry that has expired (on every read and every insert), so nothing old is held until it is bumped out."""
+    for key in [k for k, (expires, _) in _cache.items() if expires <= now]:
+        _cache.pop(key, None)
+
+
+def _within_key(within: set[uuid.UUID] | None) -> tuple | None:
+    """The visible accounts as a full digest of their sorted ids: two different sets never share a key (a built-in hash() could collide)."""
+    if within is None:
+        return None
+    return (len(within), hashlib.sha256(",".join(sorted(str(item) for item in within)).encode()).hexdigest())
+
+
+_PLAIN_IDS = (uuid.UUID, str, int)
+
+
+def _plain(value: object) -> bool:
+    return value is None or type(value) in _PLAIN_IDS
+
+
+def _key(session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies, keep, within, keep_unassigned) -> tuple | None:
+    """The key a pass is shared under, or None when anything asked for is not a plain value (then the pass is built for that caller alone and kept by nobody).
+
+    A key only ever holds a workspace name, datetimes, strings, a person's id and a digest: never an object whose equality or hash is its own (a "matches anyone" stand-in for a person, an unhashable
+    set), because such a key would raise on lookup or hand one caller another's pass.
+    """
+    safe = (
+        _plain(keep) and type(keep_unassigned) is bool and type(start) is datetime and type(end) is datetime
+        and (geographies is None or (type(geographies) in (set, frozenset, list, tuple) and all(type(g) is str for g in geographies)))
+        and (within is None or (type(within) in (set, frozenset) and all(type(item) in (uuid.UUID, str) for item in within)))
+    )  # fmt: skip
+    if not safe:
+        return None
+    # The end of a live period is "now", different by microseconds for each card: share the pass within the same half minute.
+    shared_end = end.replace(second=(end.second // 30) * 30, microsecond=0)
+    return (
+        workspace.current(session), start, shared_end, repr(stages), tuple(sorted(geographies)) if geographies else None, keep,
+        _within_key(within), keep_unassigned,
+    )  # fmt: skip
+
+
 async def load(
+    session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None, keep: uuid.UUID | None = None, within: set[uuid.UUID] | None = None, keep_unassigned: bool = False,
+) -> "Reach":  # fmt: skip
+    """The pass ``_load`` makes, shared for ``CACHE_SECONDS`` by everything that asks for the same period and filters (see the note above)."""
+    if CACHE_SECONDS <= 0:
+        return await _load(session, start, end, stages, geographies, keep, within, keep_unassigned)
+    key = _key(session, start, end, stages, geographies, keep, within, keep_unassigned)
+    if key is None:  # something that is not a plain value was asked for: no sharing, no key
+        return await _load(session, start, end, stages, geographies, keep, within, keep_unassigned)
+    if not _shareable(start, end, keep):  # too large to hold: built for this caller alone
+        return await _load(session, start, end, stages, geographies, keep, within, keep_unassigned)
+    now = time.monotonic()
+    _purge(now)
+    hit = _cache.get(key)
+    if hit and hit[0] > now:
+        return hit[1]
+    running = _inflight.get(key)
+    if running is not None:
+        shared = await asyncio.shield(running)
+        if shared is not None:  # None: the one that was building it failed or was cancelled, so build it here
+            return shared
+    future: asyncio.Future[Reach | None] = asyncio.get_running_loop().create_future()
+    _inflight[key] = future
+    result: Reach | None = None
+    try:
+        result = await _load(session, start, end, stages, geographies, keep, within, keep_unassigned)
+        _purge(time.monotonic())
+        while len(_cache) >= _CACHE_MAX:  # room for this one: the one expiring soonest goes
+            _cache.pop(min(_cache, key=lambda k: _cache[k][0]), None)
+        _cache[key] = (time.monotonic() + CACHE_SECONDS, result)
+        return result
+    finally:
+        _inflight.pop(key, None)
+        if not future.done():
+            future.set_result(result)
+
+
+async def _load(
     session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None, keep: uuid.UUID | None = None, within: set[uuid.UUID] | None = None, keep_unassigned: bool = False,
 ) -> Reach:  # fmt: skip
     """``keep``: also hold each call and email counted for this person (``Work.events``); ``keep_unassigned``: the same for the touches nobody's number holds (Unassigned), each with who made it.
@@ -207,7 +307,16 @@ async def load(
             work.events.append(Event(row.at, "linkedin_connect" if connect else "linkedin_message", row.contact_id, row.deal_id, subject="Connection request" if connect else "Message", accepted=taken, ref=row.ref, why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner))
         if row.contact_id in known:
             work.reached.add(row.contact_id)
-    return Reach(dict(by_rep), known)
+    return _frozen(Reach(dict(by_rep), known))
+
+
+def _frozen(reach: Reach) -> Reach:
+    """Read-only from here on: the pass is shared between requests, so nothing may change it in place (a sets and lists of a person's work become frozen ones, the maps read-only)."""
+    for work in reach.by_rep.values():
+        work.reached, work.responded, work.email_replied = frozenset(work.reached), frozenset(work.responded), frozenset(work.email_replied)
+        work.linkedin_replied, work.called = frozenset(work.linkedin_replied), frozenset(work.called)
+        work.events = tuple(work.events)  # type: ignore[assignment]
+    return Reach(MappingProxyType(reach.by_rep), MappingProxyType(reach.people))  # type: ignore[arg-type]
 
 
 def _with_doer(why: str, rep: uuid.UUID | None, doer: uuid.UUID | None, owners: ownership.TouchOwners) -> str:

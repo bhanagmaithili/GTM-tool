@@ -1,6 +1,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { ArrowRight, CircleAlert, Route, Users } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { StillLoading } from "../StillLoading";
 import { answeredLabel } from "../answered";
 import { drillLinkFor } from "./drillFilter";
 
@@ -8,7 +9,7 @@ import { useGetAnalyticsFunnel } from "@/shared/api/generated/analytics/analytic
 import type { Attention, RepFunnel } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
-import { Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
+import { Card, CardHeader, ErrorState } from "@/shared/ui";
 import { scopeLabel, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 import { CardTitle } from "./CardTitle";
 import { FunnelRows } from "./FunnelRows";
@@ -53,7 +54,7 @@ function repColumns(open: (to: string | undefined) => void, scope: AnalyticsScop
 export function FunnelView({ scope }: { scope: AnalyticsScope }) {
   const navigate = useNavigate();
   const funnel = useGetAnalyticsFunnel(v2Params(scope), { query: { placeholderData: keepPreviousData } });
-  if (funnel.isLoading) return <Skeleton className="h-96" />;
+  if (funnel.isLoading) return <StillLoading onRetry={() => void funnel.refetch()} />;
   if (funnel.error || !funnel.data) return <ErrorState title="Couldn't load the funnel" />;
   const { steps, attention, by_rep: byRep, people } = funnel.data;
   return (
