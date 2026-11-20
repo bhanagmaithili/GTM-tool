@@ -106,7 +106,7 @@ async def test_review_and_send_row_and_drawer_say_the_resolvers_words_for_every_
     harika, hh = await _marketer(db_session, name="Harika")
     raghav, _ = await _marketer(db_session, "marketing_head", "Raghav")
     piece, seq, run = await _shape(db_session, shape, kind, harika, raghav)
-    out = await piece_next.resolved(db_session, piece, DAY)
+    out = await piece_next.resolved(db_session, piece, DAY, viewer_id=harika)
     row, drawer = await _row(api, hh, piece), await _drawer(api, hh, piece)
     assert out is not None  # every shape finds its sequence
     assert row["next_step"] == f"next step: {piece_next.empty_step(out, lambda i: {raghav: 'Raghav', harika: 'Harika'}.get(i, 'someone'), harika)}" and drawer["empty_note"] == piece_next.empty_note(out)
@@ -114,7 +114,7 @@ async def test_review_and_send_row_and_drawer_say_the_resolvers_words_for_every_
     expect = {"i_agent_waits_for_theme": ("choose the theme", "Waiting for a theme"), "ii_open_theme_task_someone_else": ("Raghav chooses the theme", "Waiting for a theme"),
               "iii_theme_done_agent_not_started": ("the agent drafts it", "The agent is drafting it"), "iv_linked_only_by_agent_piece_ids": ("choose the theme", "Waiting for a theme"),
               "v_no_run_but_started_by_sequence": (f"part of the {seq.name} sequence", f"Part of the {seq.name} sequence"), "vi_person_draft_task": ("the agent couldn't draft this period", "The agent couldn't draft this period"),
-              "vii_agent_drafting": ("the agent drafts it", "The agent is drafting it"), "viii_theme_set_agent_failed_draft_task_open": ("the agent could not write this draft (Studio finished but sent back no draft text)", "The agent could not write this draft")}[shape]
+              "vii_agent_drafting": ("the agent drafts it", "The agent is drafting it"), "viii_theme_set_agent_failed_draft_task_open": ("the agent returned no text. You write it, or press Draft now in Sequences (Edit, Periods)", "The agent returned no text")}[shape]
     if shape == "ii_open_theme_task_someone_else":
         assert row["next_step"].startswith("next step: ") and "choose" in row["next_step"] and "Waiting for a theme" in drawer["empty_note"]
     else:
@@ -130,8 +130,8 @@ async def test_a_comparison_waiting_for_research_is_one_line_with_no_do_it_in_re
     await db_session.flush()
     assert run.agent_message.startswith(next_action.RESEARCH_WAIT)
     row, drawer = await _row(api, hh, piece), await _drawer(api, hh, piece)
-    assert row["next_step"] == "next step: add research notes about the rival, then press Draft now"
-    assert drawer["empty_note"] == "No draft yet. Add research notes about the rival, then press Draft now."
+    assert row["next_step"] == "next step: add research notes about the rival, then press Draft now in Sequences (Edit, Periods)"
+    assert drawer["empty_note"] == "No draft yet. Add research notes about the rival, then press Draft now in Sequences (Edit, Periods)."
     assert "Review and send" not in row["next_step"] + drawer["empty_note"] and "\n" not in row["next_step"]
 
 
@@ -153,8 +153,8 @@ async def test_a_stale_open_theme_task_beside_a_theme_never_says_waiting_for_a_t
     await db_session.flush()
     out = await piece_next.resolved(db_session, piece, DAY)
     assert out.kind == "agent" and not piece_next.waits_for_theme(out)
-    assert (await _row(api, hh, piece))["next_step"] == "next step: add research notes about the rival, then press Draft now"
-    assert (await _drawer(api, hh, piece))["empty_note"] == "No draft yet. Add research notes about the rival, then press Draft now."
+    assert (await _row(api, hh, piece))["next_step"] == "next step: add research notes about the rival, then press Draft now in Sequences (Edit, Periods)"
+    assert (await _drawer(api, hh, piece))["empty_note"] == "No draft yet. Add research notes about the rival, then press Draft now in Sequences (Edit, Periods)."
     run.theme = ""  # no theme set: the theme IS what is missing
     await db_session.flush()
     assert piece_next.waits_for_theme(await piece_next.resolved(db_session, piece, DAY))
