@@ -59,3 +59,51 @@ async def test_a_sequence_that_is_on_track_says_why_its_channel_is_not(api, db_s
         assert row["channel_note"] is None  # a late sequence already says it is late: no second note
     else:
         assert "overdue task that is not a step of this sequence" in (row["channel_note"] or "")  # the sequence is fine: the page says why the channel reads At risk
+
+
+async def test_the_sequences_overdue_counts_come_from_one_grouped_query_and_equal_the_full_read(api, db_session):
+    from collections import Counter
+
+    from sqlalchemy import event
+
+    from gtm.modules.marketing_plan import items as items_mod, program_match
+
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    now = utc_now_naive()
+    past, future = now - timedelta(days=3), now + timedelta(days=3)
+    for n in range(30):  # a busy fixture: three channels, spelled several ways, open, done, test-titled
+        channel = ("Pillar pages (5)", "Pillar Pages", "Blog articles", "Weekly rhythm")[n % 4]
+        await _task(db_session, lead, f"[TEST] walk {n}" if n % 7 == 0 else f"Task {n}", past if n % 3 else future, status="completed" if n % 5 == 0 else "open", channel=channel)
+    await _task(db_session, lead, "Dismissed", past, status="dismissed", channel="Blog articles")
+    await _task(db_session, lead, "No channel", past, channel="")
+    await db_session.commit()
+    engine = db_session.bind.sync_engine if hasattr(db_session.bind, "sync_engine") else db_session.get_bind()
+    sql: list[str] = []
+
+    def spy(conn, cursor, statement, *args):
+        sql.append(statement)
+
+    from gtm.modules.content import queues
+
+    event.listen(engine, "before_cursor_execute", spy)
+    try:
+        before_rows = [i for i in await items_mod.read(db_session) if i.overdue and i.channel and not queues.is_test_title(i.title)]  # the old way: every plan item
+        full = Counter()
+        for i in before_rows:
+            full[program_match.channel_key(i.channel, loose=True)] += 1
+        n_full = len([q for q in sql if "FROM tasks" in q])
+        sql.clear()
+        grouped = await items_mod.overdue_by_channel(db_session, now=now)
+        n_grouped = len([q for q in sql if "FROM tasks" in q])
+    finally:
+        event.remove(engine, "before_cursor_execute", spy)
+    merged: Counter = Counter()
+    for name, n in grouped.items():
+        merged[program_match.channel_key(name, loose=True)] += n
+    assert merged == full and sum(full.values()) > 0  # the numbers are identical (spellings merge the same way)
+    assert n_grouped == 1 and "GROUP BY" in next(q for q in sql if "FROM tasks" in q)
+    total_items = len(await items_mod.read(db_session))
+    assert len(grouped) < total_items  # the grouped query returns one row per channel text; the full read returned every task
+    print(f"READ COST before: {n_full} task query returning {total_items} rows; after: {n_grouped} query returning {len(grouped)} rows")  # noqa: T201

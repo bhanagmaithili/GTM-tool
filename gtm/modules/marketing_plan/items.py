@@ -15,7 +15,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import ColumnElement
 
-from gtm.modules.marketing_plan.overdue import is_overdue
+from gtm.modules.marketing_plan.overdue import OPEN_STATUSES, is_overdue
 from gtm.platform.types import utc_now_naive
 
 _OPTIONAL = ("program", "channel", "approver_id", "done_when", "approved_at")
@@ -79,6 +79,21 @@ async def read(session: AsyncSession, *, now: datetime | None = None, unfiled: b
                           overdue=is_overdue(r.status, r.due_at, now), item_type=r.item_type, source=r.source, source_ref=r.source_ref,
                           plan_status=r.plan_status, published_link=r.published_link, done_at=r.completed_at if completed else None, campaign_ref=r.campaign_ref, owner_role=r.owner_role, approver_role=r.approver_role, account_id=r.account_id, recurrence=r.recurrence, updated_at=r.updated_at))
     return items
+
+
+async def overdue_by_channel(session: AsyncSession, *, now: datetime | None = None) -> dict[str, int]:
+    """Open past-due Marketing tasks per channel text, counted in the database in ONE grouped query (the Sequences page needs only these counts, not every plan item). The same tasks ``read`` marks overdue
+    (workspace, not dismissed, carries a program, open and past due), a test-titled task left out like everywhere else. Keys are the channel texts as stored; callers match them loosely."""
+    from gtm.modules.content import queues  # lazy, like the task repo below
+
+    cols = await _present(session)
+    now = now or utc_now_naive()
+    t = table("tasks", column("title"), column("status"), column("due_at"), column("action_payload", JSONB), column("workspace"))
+    program = func.coalesce(column("program", Text), t.c.action_payload["program"].astext) if "program" in cols else t.c.action_payload["program"].astext
+    channel = func.coalesce(column("channel", Text), t.c.action_payload["channel"].astext) if "channel" in cols else t.c.action_payload["channel"].astext
+    query = select(channel, func.count()).where(t.c.workspace == "marketing", t.c.status != "dismissed", program.is_not(None), channel.is_not(None), t.c.status.in_(OPEN_STATUSES), t.c.due_at.is_not(None), t.c.due_at < now,
+                                                func.coalesce(t.c.title, "").op("!~")(queues.TEST_TITLE)).group_by(channel)
+    return {name: int(n) for name, n in (await session.execute(query)).all() if name}
 
 
 def counts(items: list[Item], start: datetime, end: datetime) -> tuple[int, int, int]:
