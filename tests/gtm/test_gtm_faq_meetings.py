@@ -65,7 +65,7 @@ async def test_three_questions_asked_in_two_calls_become_suggestions_from_meetin
     assert await suggest.run(db_session, now()) == 3
     rows = await pending(db_session)
     assert {r.added_via for r in rows} == {"meeting"} and {r.asked_count for r in rows} == {2} and {r.question for r in rows} == set(Q)
-    assert all(r.workspace == "sales" and len(r.rep_answer) > 60 and "Guest" not in r.rep_answer for r in rows)
+    assert all(r.workspace == "both" and len(r.rep_answer) > 60 and "Guest" not in r.rep_answer for r in rows)
     assert await suggest.last_sources(db_session) == [("email", 0, None), ("meetings", 3, None)]
     checked = (await service.page(db_session, admin)).last_checked
     assert checked.found == 3 and [(s.source, s.found, s.error) for s in checked.sources] == [("email", 0, None), ("meetings", 3, None)]
@@ -100,17 +100,16 @@ async def test_single_call_suggestions_are_capped_at_five_a_run(db_session):
     assert len([r for r in await pending(db_session) if r.added_via == "single_call"]) <= 5
 
 
-async def test_an_internal_an_ignored_a_not_synced_and_a_partner_call_give_nothing(db_session):
+async def test_an_internal_and_an_ignored_call_give_nothing(db_session):
     rep = await rep_actor(db_session)
     owner = rep.user_id
     await two_calls(db_session, owner, internal=True)
-    await two_calls(db_session, owner, workspace="partner")
     ignored = await call(db_session, owner=owner, text_=transcript())
     await db_session.execute(text("INSERT INTO meeting_ignores (id, meeting_id, created_by_id, created_at) VALUES (:i, :m, :u, :n)"), {"i": uuid.uuid4(), "m": ignored, "u": owner, "n": now()})
     await call(db_session, owner=owner, text_=transcript(), days=3)  # the other, with the ignored one that makes two
     await db_session.flush()
     assert await suggest.run(db_session, now()) == 3
-    assert {r.asked_count for r in await pending(db_session)} == {1}, "the internal, the partner and the ignored one leave a single call: nothing asked twice"
+    assert {r.asked_count for r in await pending(db_session)} == {1}, "the internal and the ignored one leave a single call: nothing asked twice"
 
 
 async def test_a_not_synced_reps_calls_are_never_read(db_session):
@@ -158,7 +157,7 @@ async def test_email_failing_does_not_stop_meetings(db_session, monkeypatch):
     rep = await rep_actor(db_session)
     await two_calls(db_session, rep.user_id)
 
-    async def broken(session, when):
+    async def broken(session, when, partner=None):
         raise ValueError("no mail")
 
     monkeypatch.setattr(suggest, "_candidates", broken)
@@ -216,7 +215,7 @@ async def test_a_call_with_no_turns_is_counted_not_an_error(db_session):
     await call(db_session, owner=rep.user_id, text_="\ufeffNotes\r\n* Topic: a summary only with no transcript below")
     await call(db_session, owner=rep.user_id, text_=transcript(), days=3)
     await suggest.run(db_session, now())
-    assert await suggest.last_extras(db_session) == {"email": {}, "meetings": {"calls": 2, "no_turns": 1, "cut": 0}}
+    assert await suggest.last_extras(db_session) == {"email": {}, "meetings": {"calls": 2, "no_turns": 1, "cut": 0, "notes_text": 1, "tldv": 0, "cut_at_cap": 0, "partner_calls": 0}}
     assert [e for _, _, e in await suggest.last_sources(db_session)] == [None, None]
 
 
@@ -230,3 +229,84 @@ async def test_calls_cut_at_the_cap_are_counted(db_session):
 
 def test_a_heading_in_notes_is_not_a_speaker():
     assert source.turns_of("Notes: they asked about onboarding.\nAction items: send the deck.") == []
+
+
+# --- text source: notes_text and tl;dv are a fallback to each other (Rakesh, 19 Nov) ---
+
+
+def segments(order=(0, 1, 2)):
+    out = [{"speaker": "Rep Alpha", "text": "Thanks for joining everyone, shall we begin?"}]
+    for i in order:
+        out += [{"speaker": "Guest Beta", "text": Q[i]}, {"speaker": "Rep Alpha", "text": A[i]}]
+    return out
+
+
+async def recording(session, meeting, segs, *, paired=True):
+    """A tl;dv recording row (its own meeting row, paired to the calendar call by time and attendees) holding transcript segments."""
+    row = (await session.execute(text("SELECT company_id, scheduled_at, attendees FROM meetings WHERE id = :i"), {"i": meeting})).one()
+    return await insert_row(session, "meetings", title="Demo recording", status="completed", meeting_type="demo", manually_linked=False, is_internal=False, created_at=row.scheduled_at, scheduled_at=row.scheduled_at,
+                            company_id=row.company_id, attendees=row.attendees, external_source="tldv", research_data={"tldv": {"transcript": {"data": segs}}})  # fmt: skip
+
+
+async def reading(session):
+    return await source.read(session, now())
+
+
+def test_the_model_facing_caps_stay_at_forty_thousand_and_storage_is_larger():
+    from gtm.modules.dealcycle import payload, vocabulary
+
+    assert vocabulary.MAX_NOTES_CHARS == 40_000 and vocabulary.NOTES_STORE_CHARS == 120_000
+    assert payload.MAX_NOTES_CHARS == 40_000, "the deal-cycle payload still cuts what it sends a model at 40,000"
+
+
+async def test_notes_cut_at_the_cap_fall_back_to_tldv(db_session):
+    rep = await rep_actor(db_session)
+    cut = (transcript((0,)) + "\r\n" + "Guest Beta: filler words go here and here. " * 1200)[:40000]
+    meeting = await call(db_session, owner=rep.user_id, text_=cut)
+    await recording(db_session, meeting, segments())
+    got = await reading(db_session)
+    assert (got.calls, got.tldv, got.notes_text, got.cut_at_cap, got.cut) == (1, 1, 0, 1, 0), "one call, read from tl;dv, counted once"
+    assert {c.question for c in got.found} == set(Q) or len(got.found) == 3
+
+
+async def test_notes_cut_at_the_cap_with_no_tldv_stay_cut(db_session):
+    rep = await rep_actor(db_session)
+    await call(db_session, owner=rep.user_id, text_=(transcript() + "\r\n" + "Guest Beta: filler words go here and here. " * 1200)[:40000])
+    got = await reading(db_session)
+    assert (got.calls, got.notes_text, got.tldv, got.cut_at_cap, got.cut) == (1, 1, 0, 0, 1)
+
+
+async def test_empty_notes_use_tldv(db_session):
+    rep = await rep_actor(db_session)
+    meeting = await call(db_session, owner=rep.user_id, text_="")
+    await recording(db_session, meeting, segments())
+    got = await reading(db_session)
+    assert (got.calls, got.tldv, got.notes_text, got.no_turns) == (1, 1, 0, 0) and len(got.found) == 3
+
+
+async def test_a_summary_only_text_uses_tldv(db_session):
+    rep = await rep_actor(db_session)
+    meeting = await call(db_session, owner=rep.user_id, text_="﻿Notes\r\n* Topic: a summary only with no transcript below")
+    await recording(db_session, meeting, segments())
+    got = await reading(db_session)
+    assert (got.calls, got.tldv, got.no_turns) == (1, 1, 0)
+
+
+async def test_no_tldv_uses_the_notes(db_session):
+    rep = await rep_actor(db_session)
+    await call(db_session, owner=rep.user_id, text_=transcript())
+    got = await reading(db_session)
+    assert (got.calls, got.notes_text, got.tldv, got.cut_at_cap, got.cut) == (1, 1, 0, 0, 0) and len(got.found) == 3
+
+
+async def test_both_present_the_one_with_more_turns_is_read_and_the_call_counts_once(db_session):
+    rep = await rep_actor(db_session)
+    meeting = await call(db_session, owner=rep.user_id, text_=transcript((0,)))
+    await recording(db_session, meeting, segments((0, 1, 2)))
+    got = await reading(db_session)
+    assert (got.calls, got.tldv, got.notes_text) == (1, 1, 0), "tl;dv has more turns"
+    other = await call(db_session, owner=rep.user_id, text_=transcript((0, 1, 2)), days=3)
+    await recording(db_session, other, segments((0,)))
+    got = await reading(db_session)
+    assert (got.calls, got.tldv, got.notes_text) == (2, 1, 1), "the notes have more turns on the second call, and nothing is double counted"
+    assert got.sources() == {"notes_text": 1, "tldv": 1, "cut_at_cap": 0, "still_cut": 0}

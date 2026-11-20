@@ -5,13 +5,14 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from gtm.modules.faq import service
+from gtm.modules.faq import model_settings, service
 from gtm.modules.faq.service import FaqAsk, FaqIn, FaqMerge, FaqPage
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/faqs", tags=["faqs"])
+router.include_router(model_settings.router)  # fixed path first, so /faqs/{faq_id} never swallows it
 
 
 @router.get("", response_model=FaqPage)

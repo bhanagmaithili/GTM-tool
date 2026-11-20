@@ -39586,6 +39586,71 @@
         "title": "FaqMerge",
         "type": "object"
       },
+      "FaqModelSettings": {
+        "properties": {
+          "calls_today": {
+            "title": "Calls Today",
+            "type": "integer"
+          },
+          "configured": {
+            "description": "False when the CRM has no Claude key, so the rules run even with the switch on.",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "daily_cap_usd": {
+            "title": "Daily Cap Usd",
+            "type": "number"
+          },
+          "on": {
+            "description": "Read client meeting transcripts with a model for FAQ suggestions. Off by default; on is paid.",
+            "title": "On",
+            "type": "boolean"
+          },
+          "spent_today_usd": {
+            "title": "Spent Today Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "on",
+          "daily_cap_usd",
+          "spent_today_usd",
+          "calls_today",
+          "configured"
+        ],
+        "title": "FaqModelSettings",
+        "type": "object"
+      },
+      "FaqModelSettingsChange": {
+        "properties": {
+          "daily_cap_usd": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Cap Usd"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          }
+        },
+        "title": "FaqModelSettingsChange",
+        "type": "object"
+      },
       "FaqPage": {
         "properties": {
           "can_edit": {
@@ -39731,6 +39796,11 @@
             "title": "Cut",
             "type": "integer"
           },
+          "cut_at_cap": {
+            "default": 0,
+            "title": "Cut At Cap",
+            "type": "integer"
+          },
           "error": {
             "anyOf": [
               {
@@ -39746,14 +39816,45 @@
             "title": "Found",
             "type": "integer"
           },
+          "method": {
+            "default": "rules",
+            "title": "Method",
+            "type": "string"
+          },
           "no_turns": {
             "default": 0,
             "title": "No Turns",
             "type": "integer"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "notes_text": {
+            "default": 0,
+            "title": "Notes Text",
+            "type": "integer"
+          },
+          "partner_calls": {
+            "default": 0,
+            "title": "Partner Calls",
+            "type": "integer"
+          },
           "source": {
             "title": "Source",
             "type": "string"
+          },
+          "tldv": {
+            "default": 0,
+            "title": "Tldv",
+            "type": "integer"
           }
         },
         "required": [
@@ -137849,6 +137950,68 @@
         },
         "summary": "Add Faq",
         "tags": [
+          "faqs"
+        ]
+      }
+    },
+    "/api/v2/faqs/faqs/model-settings": {
+      "get": {
+        "operationId": "get_faq_model_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaqModelSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Faq Model Settings",
+        "tags": [
+          "faqs",
+          "faqs"
+        ]
+      },
+      "put": {
+        "operationId": "put_faq_model_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaqModelSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaqModelSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Faq Model Settings",
+        "tags": [
+          "faqs",
           "faqs"
         ]
       }

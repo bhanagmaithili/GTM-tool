@@ -27,6 +27,8 @@ import type {
   FaqAsk,
   FaqIn,
   FaqMerge,
+  FaqModelSettings,
+  FaqModelSettingsChange,
   FaqPage,
   HTTPValidationError
 } from '.././model';
@@ -206,6 +208,177 @@ export const useAddFaq = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getAddFaqMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get Faq Model Settings
+ */
+export const getGetFaqModelSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/faqs/faqs/model-settings`
+}
+
+export const getFaqModelSettings = async ( options?: RequestInit): Promise<FaqModelSettings> => {
+  
+  return apiFetch<FaqModelSettings>(getGetFaqModelSettingsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetFaqModelSettingsQueryKey = () => {
+    return [
+    `/api/v2/faqs/faqs/model-settings`
+    ] as const;
+    }
+
+    
+export const getGetFaqModelSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getFaqModelSettings>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFaqModelSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFaqModelSettingsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFaqModelSettings>>> = ({ signal }) => getFaqModelSettings({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFaqModelSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFaqModelSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getFaqModelSettings>>>
+export type GetFaqModelSettingsQueryError = unknown
+
+
+export function useGetFaqModelSettings<TData = Awaited<ReturnType<typeof getFaqModelSettings>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFaqModelSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFaqModelSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getFaqModelSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFaqModelSettings<TData = Awaited<ReturnType<typeof getFaqModelSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFaqModelSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFaqModelSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getFaqModelSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFaqModelSettings<TData = Awaited<ReturnType<typeof getFaqModelSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFaqModelSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Faq Model Settings
+ */
+
+export function useGetFaqModelSettings<TData = Awaited<ReturnType<typeof getFaqModelSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFaqModelSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFaqModelSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Put Faq Model Settings
+ */
+export const getPutFaqModelSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/faqs/faqs/model-settings`
+}
+
+export const putFaqModelSettings = async (faqModelSettingsChange: FaqModelSettingsChange, options?: RequestInit): Promise<FaqModelSettings> => {
+  
+  return apiFetch<FaqModelSettings>(getPutFaqModelSettingsUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      faqModelSettingsChange,)
+  }
+);}
+
+
+
+
+export const getPutFaqModelSettingsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putFaqModelSettings>>, TError,{data: FaqModelSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putFaqModelSettings>>, TError,{data: FaqModelSettingsChange}, TContext> => {
+
+const mutationKey = ['putFaqModelSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putFaqModelSettings>>, {data: FaqModelSettingsChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  putFaqModelSettings(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutFaqModelSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof putFaqModelSettings>>>
+    export type PutFaqModelSettingsMutationBody = FaqModelSettingsChange
+    export type PutFaqModelSettingsMutationError = HTTPValidationError
+
+    /**
+ * @summary Put Faq Model Settings
+ */
+export const usePutFaqModelSettings = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putFaqModelSettings>>, TError,{data: FaqModelSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putFaqModelSettings>>,
+        TError,
+        {data: FaqModelSettingsChange},
+        TContext
+      > => {
+
+      const mutationOptions = getPutFaqModelSettingsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

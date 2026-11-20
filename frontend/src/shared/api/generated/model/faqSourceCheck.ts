@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { FaqSourceCheckError } from './faqSourceCheckError';
+import type { FaqSourceCheckNote } from './faqSourceCheckNote';
 
 /**
  * One source of suggestions (email, meetings) at the last daily run: how many it added, or why it failed.
@@ -12,8 +13,14 @@ import type { FaqSourceCheckError } from './faqSourceCheckError';
 export interface FaqSourceCheck {
   calls?: number;
   cut?: number;
+  cut_at_cap?: number;
   error?: FaqSourceCheckError;
   found: number;
+  method?: string;
   no_turns?: number;
+  note?: FaqSourceCheckNote;
+  notes_text?: number;
+  partner_calls?: number;
   source: string;
+  tldv?: number;
 }
