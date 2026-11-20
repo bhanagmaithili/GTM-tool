@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { getListContentPiecesQueryKey, useApproveContentPieceByLink, useGetContentPieceCounts, useListContentPieces, useRefreshContentPiecesPublishStatus } from "@/shared/api/generated/content/content";
-import type { ListContentPiecesScope } from "@/shared/api/generated/model";
+import type { ContentPieceCounts, ListContentPiecesScope } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { formatRelative } from "@/shared/lib/format";
 import { utc } from "./utcTime";
@@ -15,24 +15,30 @@ import { NewPieceDialog } from "./NewPieceDialog";
 import { PieceDetail } from "./PieceDetail";
 import { CheckerTag } from "./CheckerPanel";
 import { kindLabel, PUBLISH_STATE, STATUS } from "./pieces";
+import { scopeFromUrl } from "./scopeFromUrl";
 
 const MINUTE = 60_000;
 const SCOPES: { value: ListContentPiecesScope; label: string }[] = [
   { value: "mine", label: "Waiting on me" },
   { value: "approving", label: "To approve" },
+  { value: "ready", label: "Ready to make live" },
   { value: "authored", label: "My drafts" },
   { value: "all", label: "All" },
 ];
 
+function tabCount(counts: ContentPieceCounts, scope: ListContentPiecesScope): number {
+  return { mine: counts.waiting_on_me, approving: counts.approving, ready: counts.ready_to_make_live ?? 0, authored: counts.my_drafts ?? 0, all: counts.all ?? 0 }[scope];
+}
+
 /** Marketing's Review and send: content pieces (posts, newsletters, pages, ad copy) drafted, reviewed, sent back or approved. Nothing is posted from here. */
 export function ReviewSendPage() {
-  const [scope, setScope] = useState<ListContentPiecesScope>("mine");
+  const [params, setParams] = useSearchParams();
+  const [scope, setScope] = useState<ListContentPiecesScope>(() => scopeFromUrl(params)); // a My day tile opens a tab: ?scope=approving, or ?tab=to_approve (same tab)
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const me = useMe();
   const queryClient = useQueryClient();
-  const [params, setParams] = useSearchParams();
   const byLink = useApproveContentPieceByLink();
   const used = useRef(false);
   // An approval link (?approve=TOKEN): the approver signed in opens it, and it approves once.
@@ -71,7 +77,7 @@ export function ReviewSendPage() {
       },
       (error: unknown) => toast.error(error instanceof Error ? error.message : "The website check didn't go through"),
     );
-  const options = SCOPES.map((item) => ({ ...item, label: item.value === "mine" && counts.data?.waiting_on_me ? `${item.label} (${counts.data.waiting_on_me})` : item.value === "approving" && counts.data?.approving ? `${item.label} (${counts.data.approving})` : item.label }));
+  const options = SCOPES.map((item) => ({ ...item, label: counts.data ? `${item.label} (${tabCount(counts.data, item.value)})` : item.label })); // every tab shows its number, zero too: the same queues as its rows
 
   return (
     <Page>
@@ -125,7 +131,7 @@ export function ReviewSendPage() {
                     <span className="text-sm text-fg-muted">
                       {kindLabel(piece.kind)}
                       {piece.channel ? ` · ${piece.channel}` : ""} · by {piece.author?.name ?? "someone"}
-                      {piece.owner ? ` · waiting on ${piece.owner.name}` : ""} · {formatRelative(utc(piece.updated_at))}
+                      {piece.next_step ? ` · ${piece.next_step}` : piece.owner ? ` · waiting on ${piece.owner.name}` : ""} · {formatRelative(utc(piece.updated_at))}
                     </span>
                   </button>
                 </li>

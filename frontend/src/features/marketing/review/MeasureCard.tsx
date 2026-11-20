@@ -40,8 +40,10 @@ function Site({ s }: { s: MeasureSite }) {
 }
 
 /** What a posted piece has earned so far (read only): numbers uploaded for its asset, and the site totals beside them. A number nobody uploaded says so; it is never shown as zero. */
-export function MeasureCard({ pieceId }: { pieceId: string }) {
-  const card = useGetContentPieceMeasure(pieceId);
+export function MeasureCard({ pieceId, how }: { pieceId: string; how?: string | null }) {
+  const card = useGetContentPieceMeasure(pieceId, { query: { enabled: how !== "no_link" && how !== "brevo" } });
+  if (how === "no_link") return <MeasureNote text="Measure not started: no link. It starts once a public link is on the piece." />;
+  if (how === "brevo") return <MeasureNote text="Sent from Brevo: the 14-day measure counts from the send date. Brevo numbers are not read into the CRM yet, so there are no numbers here." />;
   if (card.isLoading) return <Skeleton className="h-24" />;
   if (card.error || !card.data) return null;
   const d = card.data;
@@ -63,6 +65,15 @@ export function MeasureCard({ pieceId }: { pieceId: string }) {
           ) : null}
         </>
       ) : null}
+    </section>
+  );
+}
+
+function MeasureNote({ text }: { text: string }) {
+  return (
+    <section aria-label="Measure" className="flex flex-col gap-2 rounded-md border border-border p-3">
+      <h3 className="text-sm font-medium">Measure</h3>
+      <p className="text-sm text-fg-muted">{text}</p>
     </section>
   );
 }

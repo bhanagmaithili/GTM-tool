@@ -31,6 +31,7 @@ class MyDayItem(BaseModel):
     open_as: OpenAs
     open_id: str
     task_id: uuid.UUID | None = None
+    reason: str | None = Field(None, description="One line under the title, from the item's kind: why it is on the list and what happens next.")
     link: str | None = Field(None, description="Where the item is worked on, when it is not the default place for its kind (a backlog channel and tab): the row opens this link.")
 
 
@@ -40,6 +41,7 @@ class MyDayCounts(BaseModel):
     this_week: int
     later: int
     no_date: int = Field(description="Open items with no date: listed last on My day and on Upcoming.")
+    to_approve: int = Field(0, description="What the 'Waiting for your approval' tile shows: pieces whose current step is yours, the same number as Review & send's To approve tab and the Review load's 'Waiting for you'.")
     open: int = Field(description="What the 'Your open tasks' tile shows: the number of items on the My day tab (overdue, today, this week and no date).")
 
 

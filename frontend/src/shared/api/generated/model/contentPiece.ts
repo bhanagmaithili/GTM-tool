@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ContentPieceAcceptedFail } from './contentPieceAcceptedFail';
 import type { ContentPieceAccount } from './contentPieceAccount';
 import type { ContentPieceApprovedAt } from './contentPieceApprovedAt';
 import type { ContentPieceApprover } from './contentPieceApprover';
@@ -22,16 +23,20 @@ import type { ContentPieceCompetitor } from './contentPieceCompetitor';
 import type { LinkedFact } from './linkedFact';
 import type { ContentPieceKind } from './contentPieceKind';
 import type { ContentPieceLink } from './contentPieceLink';
+import type { ContentPieceNextStep } from './contentPieceNextStep';
 import type { ContentPieceOwner } from './contentPieceOwner';
 import type { ContentPiecePostedAt } from './contentPiecePostedAt';
 import type { ContentPiecePostedUrl } from './contentPiecePostedUrl';
 import type { ContentPieceProgram } from './contentPieceProgram';
 import type { ContentPiecePublishState } from './contentPiecePublishState';
+import type { ContentPiecePublisher } from './contentPiecePublisher';
 import type { ContentPieceRecheckNote } from './contentPieceRecheckNote';
 import type { ContentPieceResearchNotes } from './contentPieceResearchNotes';
 import type { ContentPieceStatus } from './contentPieceStatus';
 
 export interface ContentPiece {
+  /** An approved piece whose Checker failed: how many fails were accepted, why, and by whom. */
+  accepted_fail?: ContentPieceAcceptedFail;
   /** The customer it is about. */
   account: ContentPieceAccount;
   approved_at: ContentPieceApprovedAt;
@@ -77,6 +82,8 @@ export interface ContentPiece {
   id: string;
   kind: ContentPieceKind;
   link: ContentPieceLink;
+  /** The second line of its Review & send row: the next step in words for the person looking. */
+  next_step?: ContentPieceNextStep;
   /** Who it is waiting on now. */
   owner: ContentPieceOwner;
   posted_at: ContentPiecePostedAt;
@@ -84,6 +91,8 @@ export interface ContentPiece {
   program: ContentPieceProgram;
   /** Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed. */
   publish_state?: ContentPiecePublishState;
+  /** Who makes an approved piece live (queues.publisher_of); empty for any other status. */
+  publisher?: ContentPiecePublisher;
   /** Why a new check can't start now, in plain words (for example the Checker is switched off); empty when it can. */
   recheck_note?: ContentPieceRecheckNote;
   /** A Checker run on this draft is queued or running now. */

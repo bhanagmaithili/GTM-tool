@@ -11,6 +11,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from gtm.modules.content import queues
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import service
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -60,9 +61,10 @@ async def get_review_load(session: DbSession, actor: CurrentActor, week: date | 
     for seq in (await session.scalars(select(Sequence).where(Sequence.status == "approved"))).all():
         expected[(seq.program, seq.channel)] += periods_in(await service.cadence(session, seq), start, end)
     waiting: dict[tuple[str | None, str | None], list[int]] = defaultdict(lambda: [0, 0])
-    for program, channel, approver, n in (await session.execute(select(Piece.program, Piece.channel, Piece.approver_id, func.count()).where(Piece.status == "in_review").group_by(Piece.program, Piece.channel, Piece.approver_id))).all():
+    for program, channel, n in (await session.execute(select(Piece.program, Piece.channel, func.count()).where(Piece.status == "in_review").group_by(Piece.program, Piece.channel))).all():
         waiting[(program, channel)][0] += n
-        waiting[(program, channel)][1] += n if approver == actor.user_id else 0
+    for program, channel, n in (await session.execute(select(Piece.program, Piece.channel, func.count()).where(queues.where_for("to_approve", actor.user_id)).group_by(Piece.program, Piece.channel))).all():
+        waiting[(program, channel)][1] += n  # 'Waiting for you' = the To approve tab's rows, the one function (queues)
     keys = sorted({*expected, *waiting}, key=lambda k: (k[0] or "", k[1] or ""))
     rows = [ReviewLoadRow(program=p, channel=c, expected_runs=expected.get((p, c), 0), in_review=waiting[(p, c)][0] if (p, c) in waiting else 0, in_review_mine=waiting[(p, c)][1] if (p, c) in waiting else 0) for p, c in keys]
     return ReviewLoad(week_start=start, week_end=end, rows=[r for r in rows if r.expected_runs or r.in_review])

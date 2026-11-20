@@ -4,8 +4,11 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ApproveByLinkReason } from './approveByLinkReason';
 
 export interface ApproveByLink {
+  /** Why the approver accepts a draft the Checker failed. Required then; ignored otherwise. */
+  reason?: ApproveByLinkReason;
   /**
    * @minLength 20
    * @maxLength 2000

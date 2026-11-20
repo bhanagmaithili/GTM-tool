@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains, check_rows, competitor, fact_names, faq, links, publish, readable, research_notes, site_fix
+from gtm.modules.content import chains, check_rows, competitor, fact_names, faq, links, make_live, next_step, piece_extras, publish, queues, readable, research_notes, site_fix
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import CheckIssue, CheckRow, ContentPiece, ContentPieceDetail, ContentPieceEvent, PieceFaqItem
@@ -49,9 +49,9 @@ def reviews_own(actor: Actor, piece: Piece) -> bool:
     return actor.user_id == piece.author_id and not actor.is_admin and not chains.on_author_step(piece)
 
 
-def may_post(actor: Actor, piece: Piece) -> bool:
-    """Whoever drafted it, or an admin, once it is approved: they are the one who posts it by hand."""
-    return may_edit(actor, piece) and piece.status == "approved"
+def may_post(actor: Actor, piece: Piece, publisher_id: uuid.UUID | None = None) -> bool:
+    """Whoever drafted it, whoever makes it live (queues.publisher_of), or an admin, once it is approved: they post it by hand."""
+    return (may_edit(actor, piece) or (publisher_id is not None and actor.user_id == publisher_id)) and piece.status == "approved"
 
 
 def _may(actor: Actor, piece: Piece) -> tuple[bool, bool, bool]:
@@ -68,6 +68,11 @@ async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> lis
     noted = await research_notes.values(session, pieces)
     seo_off = await research_notes.evidence_off(session, pieces)
     steps = await chains.states(session, pieces, await _people(session, *[uuid.UUID(c["approver_id"]) for p in pieces for c in p.chain or [] if c.get("approver_id")]))
+    makers = await piece_extras.publishers(session, pieces)
+    people = {**people, **await _people(session, *[p.approved_by_id for p in pieces], *makers.values())}
+    fails = await piece_extras.accepted(session, pieces)
+    first_names = {i: u.name for i, u in people.items()}
+    runs = {p.id: await piece_extras.from_pipeline(session, p) for p in pieces if not (p.body or "").strip()}
     out = []
     for p in pieces:
         edit, submit, review = _may(actor, p)
@@ -75,7 +80,7 @@ async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> lis
             id=p.id, kind=p.kind, title=p.title, channel=p.channel, program=p.program, body=p.body, link=p.link, status=p.status, author=_ref(people.get(p.author_id)),
             owner=_ref(people.get(p.owner_id)), approver=_ref(people.get(p.approver_id)), approved_at=p.approved_at, posted_url=p.posted_url, posted_at=p.posted_at, asset_id=p.asset_id,
             account=accounts.get(p.account_id), facts=[fact_rows[uuid.UUID(str(i))] for i in p.fact_ids or [] if uuid.UUID(str(i)) in fact_rows], claims=[claim_rows[uuid.UUID(str(i))] for i in p.claim_ids or [] if uuid.UUID(str(i)) in claim_rows], competitor=names.get(p.id), research_notes=noted.get(p.id), use_search_evidence=p.id not in seo_off, chain=steps.get(p.id, []), stage=p.stage, byline=_ref(people.get(p.byline_id)),
-            created_at=p.created_at, updated_at=p.updated_at, can_edit=edit, can_submit=submit, can_review=review, can_post=may_post(actor, p),
+            created_at=p.created_at, updated_at=p.updated_at, can_edit=edit, can_submit=submit, can_review=review, can_post=may_post(actor, p, makers.get(p.id)), publisher=_ref(people.get(makers.get(p.id))), accepted_fail=fails.get(p.id), next_step=next_step.text(p, actor.user_id, first_names, makers.get(p.id), fails.get(p.id), runs.get(p.id, False)),
             publish_state=p.publish_state if p.kind in publish.KINDS else None, check_verdict=p.check_verdict, check_issues=[CheckIssue(**i) for i in p.check_issues or []], check_at=p.check_at, check_summary=((p.check_raw or {}).get("summary_for_approver") or None), check_rows=[CheckRow(**r) for r in check_rows.rows_of(p.check_raw)]))  # fmt: skip
     return out
 
@@ -89,10 +94,12 @@ def staging_link(piece: Piece) -> str | None:
 async def detail(session: AsyncSession, actor: Actor, piece: Piece) -> ContentPieceDetail:
     rows = (await session.scalars(select(Event).where(Event.piece_id == piece.id).order_by(Event.created_at, Event.id))).all()
     people = await _people(session, *[e.by_id for e in rows])
-    events = [ContentPieceEvent(id=e.id, kind=e.kind, by=_ref(people.get(e.by_id)), body=e.body, created_at=e.created_at) for e in rows]
+    system = (await piece_extras.system_names(session, [piece.id]))[piece.id] if any(e.by_id is None for e in rows) else ""
+    events = [ContentPieceEvent(id=e.id, kind=e.kind, by=_ref(people.get(e.by_id)), by_label=people[e.by_id].name if e.by_id in people else system or "The CRM", body=e.body, created_at=e.created_at) for e in rows]
+    posted_how = make_live.how_posted(piece, next((e.body for e in reversed(rows) if e.kind == "posted"), None))
     running, why_not, stale, timed_out = await recheck_state(session, actor, piece)
     again = {"check_stale": stale, "can_recheck": may_recheck(actor, piece) and why_not is None, "rechecking": running, "recheck_note": (why_not or timed_out) if may_recheck(actor, piece) else None}  # the piece's own re-check state (the list leaves these at their defaults)
-    return ContentPieceDetail(**{**(await items(session, actor, [piece]))[0].model_dump(), **again}, events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece), readable=readable.applies(piece.kind) and await readable.switch_on(session), fact_names=await fact_names.names(session, piece.body),
+    return ContentPieceDetail(**{**(await items(session, actor, [piece]))[0].model_dump(), **again}, events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece), checker_applies=await piece_extras.from_pipeline(session, piece), theme_task_id=await piece_extras.theme_task_id(session, piece) if not (piece.body or "").strip() else None, posted_how=posted_how, measure_note=make_live.NO_MEASURE if posted_how == "no_link" else None, readable=readable.applies(piece.kind) and await readable.switch_on(session), fact_names=await fact_names.names(session, piece.body),
                               faq_items=[PieceFaqItem(**i) for i in faq.split(piece.body)] if piece.kind == "article" else [])  # fmt: skip
 
 
@@ -133,23 +140,19 @@ async def check_byline(session: AsyncSession, byline_id: uuid.UUID | None) -> uu
     return byline_id
 
 
+TAB_OF = {"mine": "waiting_on_me", "approving": "to_approve", "authored": "my_drafts", "all": "all", "ready": "ready_to_make_live"}
+
+
 async def listing(session: AsyncSession, actor: Actor, scope: str, status: str | None) -> list[Piece]:
-    query = select(Piece).order_by(Piece.updated_at.desc(), Piece.id)
-    if scope == "mine":
-        query = query.where(Piece.owner_id == actor.user_id, Piece.status.in_(("draft", "in_review", "sent_back", "approved")))
-    elif scope == "approving":
-        query = query.where(Piece.approver_id == actor.user_id, Piece.status == "in_review")
-    elif scope == "authored":
-        query = query.where(Piece.author_id == actor.user_id)
+    """One tab's rows: the same queue (content/queues.py) its count comes from, test pieces left out for everyone."""
+    query = queues.query(TAB_OF[scope], actor.user_id)
     if status:
         query = query.where(Piece.status == status)
     return list((await session.scalars(query.limit(500))).all())
 
 
-async def counts(session: AsyncSession, actor: Actor) -> tuple[int, int]:
-    waiting = await session.scalar(select(func.count()).select_from(Piece).where(Piece.owner_id == actor.user_id, Piece.status.in_(("in_review", "sent_back")))) or 0
-    approving = await session.scalar(select(func.count()).select_from(Piece).where(Piece.approver_id == actor.user_id, Piece.status == "in_review")) or 0
-    return waiting, approving
+async def counts(session: AsyncSession, actor: Actor) -> dict[str, int]:
+    return dict(await queues.counts(session, actor.user_id))
 
 
 def need(allowed: bool, message: str) -> None:

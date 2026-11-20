@@ -89,7 +89,7 @@ async def test_the_author_cannot_use_their_own_link_to_approve_and_a_link_does_n
     admin_headers = {**bearer(token_for(admin, "admin")), **MARKETING}
     await api.put("/api/v2/content-pieces/settings", headers=admin_headers, json={"email_link_approval": True})
     author, mine = await _marketer(db_session)
-    pid = (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Own", "kind": "post", "approver_id": str(author)})).json()["id"]
+    pid = (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Own", "kind": "post", "body": "Text", "approver_id": str(author)})).json()["id"]
     await api.post(f"/api/v2/content-pieces/{pid}/submit", headers=mine)
     token = (await api.post(f"/api/v2/content-pieces/{pid}/approval-link", headers=mine)).json()["url"].split("approve=")[1]
     assert (await api.post("/api/v2/content-pieces/approve-by-link", headers=mine, json={"token": token})).status_code == 409  # someone else has to approve

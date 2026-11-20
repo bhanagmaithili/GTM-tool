@@ -33,6 +33,7 @@ function RecheckLine({ piece }: { piece: ContentPieceDetail }) {
     return () => window.clearInterval(timer);
   }, [rechecking, client]);
   const failed = recheck.error instanceof Error ? recheck.error.message : null;
+  const shown = note && !piece.can_edit ? note.replace(/\s*Edit it first\.?\s*$/, "") : note; // someone who cannot edit the draft is not told to edit it
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -61,7 +62,7 @@ function RecheckLine({ piece }: { piece: ContentPieceDetail }) {
           </div>
         </div>
       ) : null}
-      {failed ? <p role="alert" className="text-sm text-danger">{failed}</p> : note && !rechecking ? <p className="text-sm text-fg-muted">{note}</p> : null}
+      {failed ? <p role="alert" className="text-sm text-danger">{failed}</p> : shown && !rechecking ? <p className="text-sm text-fg-muted">{shown}</p> : null}
     </div>
   );
 }

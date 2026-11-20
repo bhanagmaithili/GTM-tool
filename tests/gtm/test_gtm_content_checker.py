@@ -51,7 +51,7 @@ async def test_an_answer_without_a_check_leaves_the_fields_empty_and_the_draft_u
     await _answer(db_session, studio, check=None)
     piece = await _piece(api, mine, sid, theirs)
     assert (piece["check_verdict"], piece["check_issues"], piece["check_at"]) == (None, [], None)
-    assert piece["status"] == "in_review" and piece["title"] == "Encore: 6 weeks"
+    assert piece["status"] == "draft" and piece["title"] == "Encore: 6 weeks"  # no Checker read: the draft cannot be sent for review yet (Review & send fixes), so it stays with its author
 
 
 async def test_a_verdict_that_is_not_pass_flag_or_fail_is_kept_raw_and_the_verdict_stays_empty(api, db_session):

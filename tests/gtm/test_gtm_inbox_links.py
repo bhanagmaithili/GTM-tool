@@ -80,6 +80,10 @@ PRODUCERS = {
     "linkedin_not_found": ({"url": f"/prospects/{C}"}, f"/prospects/{C}"),
     "watchtower_download": ({"url": "/settings/agents"}, "/settings/agents"),
     "meeting_no_ae": ({"url": f"/accounts/{A}"}, f"/accounts/{A}"),
+    "piece_to_review": ({"piece_id": A}, f"/marketing/review-send?piece={A}"),  # gtm/modules/content (branch C writes them)
+    "piece_sent_back": ({"piece_id": A}, f"/marketing/review-send?piece={A}"),
+    "piece_approved_make_live": ({"piece_id": A}, f"/marketing/review-send?piece={A}"),
+    "theme_needed": ({"task_id": D}, f"/marketing/my-day?task={D}"),
 }
 
 
@@ -195,3 +199,13 @@ async def test_a_reply_row_for_a_recipient_with_no_role_still_gets_its_link(api,
     response = await api.get("/api/v2/inbox?box=action", headers=bearer(token_for(rep, "")))
     assert response.status_code == 200, response.text
     assert next(i["link"] for i in response.json()["items"] if i["id"] == str(note)) == f"/prospects/{contact}"
+
+
+def test_the_marketing_kinds_are_labelled_action_kinds_that_open_a_marketing_route():
+    from gtm.modules.inbox.kinds import MARKETING_KINDS, kind_of
+
+    assert set(MARKETING_KINDS) == {"piece_to_review", "piece_sent_back", "piece_approved_make_live", "theme_needed"}
+    for kind in MARKETING_KINDS:
+        assert kind in KINDS and kind_of(kind).label and kind_of(kind).box == "action"
+        assert links.link_for(row(kind, workspace="marketing"), None) in ("/marketing/review-send", "/marketing/my-day")  # no id: the page
+        assert links.link_for(row(kind, {"piece_id": "nope", "task_id": "nope"}, workspace="marketing"), None) in ("/marketing/review-send", "/marketing/my-day")

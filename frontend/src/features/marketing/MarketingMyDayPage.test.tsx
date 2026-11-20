@@ -13,7 +13,7 @@ const item = (over: Partial<MyDayItem>): MyDayItem => ({ ...base, key: `task:${o
 const answer: MyDayAnswer = {
   tab: "my_day",
   today: "2026-11-17",
-  counts: { overdue: 1, today: 2, this_week: 1, later: 0, no_date: 1, open: 5 },
+  counts: { overdue: 1, today: 2, this_week: 1, later: 0, no_date: 1, to_approve: 3, open: 5 },
   tags: [
     { tag: "london_event", label: "London event", n: 1 },
     { tag: "review", label: "Review", n: 1 },

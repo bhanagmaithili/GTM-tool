@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -15,7 +15,7 @@ Kind = Literal[
     "email_template", "review_ask", "advocacy_ask", "briefing", "comparison_page", "founder_post", "other",
 ]
 Status = Literal["draft", "in_review", "sent_back", "approved", "posted"]
-Scope = Literal["mine", "approving", "authored", "all"]
+Scope = Literal["mine", "approving", "authored", "all", "ready"]
 
 
 class LinkedAccount(BaseModel):
@@ -93,8 +93,15 @@ class ContentPieceEvent(BaseModel):
     id: uuid.UUID
     kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved", "publish_details", "publish_sent", "stage_approved", "tracked_link", "asset_matched", "resolved_by_audit"]
     by: PersonRef | None
+    by_label: str = Field("", description="Who to show for this line: the person's name, or for a system entry the sequence's name ('The Newsletter sequence').")
     body: str | None
     created_at: datetime
+
+
+class AcceptedFail(BaseModel):
+    count: int
+    reason: str
+    by: PersonRef | None
 
 
 Role = Literal["account_owner", "author", "byline", "product", "client", "named_answerer"]
@@ -187,6 +194,9 @@ class ContentPiece(BaseModel):
     can_recheck: bool = Field(False, description="You may ask the Checker to read this draft again (its author, owner or an admin, on a draft the agent pipeline made). A paid Studio run: the button asks first.")
     rechecking: bool = Field(False, description="A Checker run on this draft is queued or running now.")
     recheck_note: str | None = Field(None, description="Why a new check can't start now, in plain words (for example the Checker is switched off); empty when it can.")
+    next_step: str | None = Field(None, description="The second line of its Review & send row: the next step in words for the person looking.")
+    publisher: PersonRef | None = Field(None, description="Who makes an approved piece live (queues.publisher_of); empty for any other status.")
+    accepted_fail: AcceptedFail | None = Field(None, description="An approved piece whose Checker failed: how many fails were accepted, why, and by whom.")
 
 
 class PieceFaqItem(BaseModel):
@@ -201,16 +211,31 @@ class ContentPieceDetail(ContentPiece):
     staging_link: str | None = Field(None, description="A page's staging preview address (http or https), when the website step wrote one; empty for every other piece.")
     finding: FindingBlock | None = Field(None, description="The audit finding a Website fix was made from; empty for every other piece.")
     fact_names: dict[str, str] = Field(default_factory=dict, description="What each approved fact the draft cites says, by fact id (an anonymised fact never carries its customer's name), so the Preview can show a Source cell as words, not an id. Display only; empty when the draft cites none.")
+    checker_applies: bool = Field(False, description="The agent pipeline made this draft, so it gets a Checker run: Send for review waits for it.")
+    theme_task_id: uuid.UUID | None = Field(None, description="An empty draft: the open My day task that waits for its theme (/marketing/my-day?task=<id>); empty when there is none.")
+    posted_how: Literal["link", "brevo", "no_link"] | None = Field(None, description="How a posted piece was marked: with a public link, as sent from Brevo (no link), or with no link.")
+    measure_note: str | None = Field(None, description="Posted without a link: 'Measure not started: no link'; empty otherwise.")
     readable: bool = Field(False, description="Whether this piece's draft opens on a Preview with an Edit tab: the admin switch is on and the piece is a page, article or comparison page.")
 
 
 class ContentPieceCounts(BaseModel):
+    """Every tab's number for the person asking, from the same queues as its rows (content/queues.py)."""
+
     waiting_on_me: int
     approving: int
+    ready_to_make_live: int = 0
+    my_drafts: int = 0
+    all: int = 0
+
+
+class ApproveIn(BaseModel):
+    reason: str | None = Field(None, max_length=4000, description="Why the approver accepts a draft whose Checker failed. Required then, ignored otherwise.")
 
 
 class MarkPosted(BaseModel):
-    url: str = Field(min_length=8, max_length=2000, description="Where it was posted: an http(s) address. Required.")
+    url: str | None = Field(None, max_length=2000, description="Where it was posted: an http(s) address. Required unless `how` says otherwise.")
+    how: Literal["link", "brevo", "no_link"] = Field("link", description="link: a public address (starts the 14-day measure). brevo: a newsletter sent from Brevo on `sent_on` (no address needed). no_link: posted with no address; the measure does not start.")
+    sent_on: date | None = Field(None, description="brevo only: the day the newsletter was sent (today when left out; never in the future).")
     asset_id: uuid.UUID | None = Field(None, description="An existing asset to write the URL to; left out, an asset is made from the piece.")
 
 
@@ -275,6 +300,7 @@ class ApprovalLink(BaseModel):
 
 class ApproveByLink(BaseModel):
     token: str = Field(min_length=20, max_length=2000)
+    reason: str | None = Field(default=None, max_length=2000, description="Why the approver accepts a draft the Checker failed. Required then; ignored otherwise.")
 
 
 class SendBackByLink(BaseModel):

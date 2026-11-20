@@ -20,7 +20,7 @@ describe("ReviewLoadCard", () => {
     state.error = false;
     state.rows = [{ program: "Brand", channel: "LinkedIn company page", expected_runs: 3, in_review: 2, in_review_mine: 1 }];
     show();
-    expect(screen.getByRole("link", { name: "Brand · LinkedIn company page" })).toHaveAttribute("href", "/marketing/sequences?channel=LinkedIn%20company%20page");
+    expect(screen.getByRole("link", { name: "LinkedIn company page" })).toHaveAttribute("href", "/marketing/sequences?channel=LinkedIn%20company%20page");
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "2" })).toHaveAttribute("href", "/marketing/review-send");
     expect(screen.getByText("1")).toBeInTheDocument();

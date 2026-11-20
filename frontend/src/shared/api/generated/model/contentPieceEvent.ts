@@ -11,6 +11,8 @@ import type { ContentPieceEventKind } from './contentPieceEventKind';
 export interface ContentPieceEvent {
   body: ContentPieceEventBody;
   by: ContentPieceEventBy;
+  /** Who to show for this line: the person's name, or for a system entry the sequence's name ('The Newsletter sequence'). */
+  by_label?: string;
   created_at: string;
   id: string;
   kind: ContentPieceEventKind;

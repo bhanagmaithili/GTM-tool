@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ContentPieceDetailAcceptedFail } from './contentPieceDetailAcceptedFail';
 import type { ContentPieceDetailAccount } from './contentPieceDetailAccount';
 import type { ContentPieceDetailApprovedAt } from './contentPieceDetailApprovedAt';
 import type { ContentPieceDetailApprover } from './contentPieceDetailApprover';
@@ -26,18 +27,25 @@ import type { PieceFaqItem } from './pieceFaqItem';
 import type { ContentPieceDetailFinding } from './contentPieceDetailFinding';
 import type { ContentPieceDetailKind } from './contentPieceDetailKind';
 import type { ContentPieceDetailLink } from './contentPieceDetailLink';
+import type { ContentPieceDetailMeasureNote } from './contentPieceDetailMeasureNote';
+import type { ContentPieceDetailNextStep } from './contentPieceDetailNextStep';
 import type { ContentPieceDetailOwner } from './contentPieceDetailOwner';
 import type { ContentPieceDetailPostedAt } from './contentPieceDetailPostedAt';
+import type { ContentPieceDetailPostedHow } from './contentPieceDetailPostedHow';
 import type { ContentPieceDetailPostedUrl } from './contentPieceDetailPostedUrl';
 import type { ContentPieceDetailProgram } from './contentPieceDetailProgram';
 import type { ContentPieceDetailPublish } from './contentPieceDetailPublish';
 import type { ContentPieceDetailPublishState } from './contentPieceDetailPublishState';
+import type { ContentPieceDetailPublisher } from './contentPieceDetailPublisher';
 import type { ContentPieceDetailRecheckNote } from './contentPieceDetailRecheckNote';
 import type { ContentPieceDetailResearchNotes } from './contentPieceDetailResearchNotes';
 import type { ContentPieceDetailStagingLink } from './contentPieceDetailStagingLink';
 import type { ContentPieceDetailStatus } from './contentPieceDetailStatus';
+import type { ContentPieceDetailThemeTaskId } from './contentPieceDetailThemeTaskId';
 
 export interface ContentPieceDetail {
+  /** An approved piece whose Checker failed: how many fails were accepted, why, and by whom. */
+  accepted_fail?: ContentPieceDetailAcceptedFail;
   /** The customer it is about. */
   account: ContentPieceDetailAccount;
   approved_at: ContentPieceDetailApprovedAt;
@@ -73,6 +81,8 @@ export interface ContentPieceDetail {
   check_summary?: ContentPieceDetailCheckSummary;
   /** What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call. */
   check_verdict?: ContentPieceDetailCheckVerdict;
+  /** The agent pipeline made this draft, so it gets a Checker run: Send for review waits for it. */
+  checker_applies?: boolean;
   /** The competitor claims it uses, with what each is today. */
   claims?: LinkedClaim[];
   /** The competitor a comparison page compares us with; empty for every other kind until set. */
@@ -90,15 +100,23 @@ export interface ContentPieceDetail {
   id: string;
   kind: ContentPieceDetailKind;
   link: ContentPieceDetailLink;
+  /** Posted without a link: 'Measure not started: no link'; empty otherwise. */
+  measure_note?: ContentPieceDetailMeasureNote;
+  /** The second line of its Review & send row: the next step in words for the person looking. */
+  next_step?: ContentPieceDetailNextStep;
   /** Who it is waiting on now. */
   owner: ContentPieceDetailOwner;
   posted_at: ContentPieceDetailPostedAt;
+  /** How a posted piece was marked: with a public link, as sent from Brevo (no link), or with no link. */
+  posted_how?: ContentPieceDetailPostedHow;
   posted_url: ContentPieceDetailPostedUrl;
   program: ContentPieceDetailProgram;
   /** The publish step, for a page, article or comparison page only; empty for every other kind. */
   publish?: ContentPieceDetailPublish;
   /** Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed. */
   publish_state?: ContentPieceDetailPublishState;
+  /** Who makes an approved piece live (queues.publisher_of); empty for any other status. */
+  publisher?: ContentPieceDetailPublisher;
   /** Whether this piece's draft opens on a Preview with an Edit tab: the admin switch is on and the piece is a page, article or comparison page. */
   readable?: boolean;
   /** Why a new check can't start now, in plain words (for example the Checker is switched off); empty when it can. */
@@ -112,6 +130,8 @@ export interface ContentPieceDetail {
   /** A page's staging preview address (http or https), when the website step wrote one; empty for every other piece. */
   staging_link?: ContentPieceDetailStagingLink;
   status: ContentPieceDetailStatus;
+  /** An empty draft: the open My day task that waits for its theme (/marketing/my-day?task=<id>); empty when there is none. */
+  theme_task_id?: ContentPieceDetailThemeTaskId;
   title: string;
   updated_at: string;
   /** Whether the search evidence is added to this piece's research (on unless its author turned it off). */

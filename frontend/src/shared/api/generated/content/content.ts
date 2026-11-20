@@ -27,6 +27,7 @@ import type {
   AccountPageRow,
   ApprovalLink,
   ApproveByLink,
+  ApproveContentPieceBody,
   ApproveContentSequenceBody,
   ContentApprovalSettings,
   ContentApprovalSettingsChange,
@@ -2239,7 +2240,7 @@ export const useMakeContentApprovalLink = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * The approver approves it; it goes back to its author, who posts it by hand. Nothing is posted from here.
+ * The approver approves it; it goes back to its author, who posts it by hand. Nothing is posted from here. A draft whose Checker failed needs a reason (body.reason): it is kept with the approval.
  * @summary Approve Content Piece
  */
 export const getApproveContentPieceUrl = (pieceId: string,) => {
@@ -2250,14 +2251,16 @@ export const getApproveContentPieceUrl = (pieceId: string,) => {
   return `/api/v2/content-pieces/${pieceId}/approve`
 }
 
-export const approveContentPiece = async (pieceId: string, options?: RequestInit): Promise<ContentPieceDetail> => {
+export const approveContentPiece = async (pieceId: string,
+    approveContentPieceBody: ApproveContentPieceBody, options?: RequestInit): Promise<ContentPieceDetail> => {
   
   return apiFetch<ContentPieceDetail>(getApproveContentPieceUrl(pieceId),
   {      
     ...options,
-    method: 'POST'
-    
-    
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approveContentPieceBody,)
   }
 );}
 
@@ -2265,8 +2268,8 @@ export const approveContentPiece = async (pieceId: string, options?: RequestInit
 
 
 export const getApproveContentPieceMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentPiece>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof approveContentPiece>>, TError,{pieceId: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentPiece>>, TError,{pieceId: string;data: ApproveContentPieceBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveContentPiece>>, TError,{pieceId: string;data: ApproveContentPieceBody}, TContext> => {
 
 const mutationKey = ['approveContentPiece'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -2278,10 +2281,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveContentPiece>>, {pieceId: string}> = (props) => {
-          const {pieceId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveContentPiece>>, {pieceId: string;data: ApproveContentPieceBody}> = (props) => {
+          const {pieceId,data} = props ?? {};
 
-          return  approveContentPiece(pieceId,requestOptions)
+          return  approveContentPiece(pieceId,data,requestOptions)
         }
 
         
@@ -2290,18 +2293,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ApproveContentPieceMutationResult = NonNullable<Awaited<ReturnType<typeof approveContentPiece>>>
-    
+    export type ApproveContentPieceMutationBody = ApproveContentPieceBody
     export type ApproveContentPieceMutationError = HTTPValidationError
 
     /**
  * @summary Approve Content Piece
  */
 export const useApproveContentPiece = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentPiece>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentPiece>>, TError,{pieceId: string;data: ApproveContentPieceBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof approveContentPiece>>,
         TError,
-        {pieceId: string},
+        {pieceId: string;data: ApproveContentPieceBody},
         TContext
       > => {
 
@@ -2382,7 +2385,7 @@ export const useCommentOnContentPiece = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * After you posted an approved piece by hand: say where. The address is required and is written to the piece's marketing asset.
+ * After you posted an approved piece by hand: say where. A public address (written to the piece's marketing asset, starts the measure), or for a newsletter Sent from Brevo with its send date, or an explicit No link (no measure starts).
  * @summary Mark Content Piece Posted
  */
 export const getMarkContentPiecePostedUrl = (pieceId: string,) => {

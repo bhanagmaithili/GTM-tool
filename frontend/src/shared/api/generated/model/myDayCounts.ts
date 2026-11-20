@@ -13,5 +13,7 @@ export interface MyDayCounts {
   open: number;
   overdue: number;
   this_week: number;
+  /** What the 'Waiting for your approval' tile shows: pieces whose current step is yours, the same number as Review & send's To approve tab and the Review load's 'Waiting for you'. */
+  to_approve?: number;
   today: number;
 }

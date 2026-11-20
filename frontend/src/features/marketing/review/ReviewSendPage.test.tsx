@@ -110,7 +110,7 @@ describe("Marketing Review & send", () => {
     await user.click(screen.getByRole("button", { name: "Send back" }));
     expect(api.back).toHaveBeenCalledWith({ pieceId: "p1", data: { body: "Add the booth number." } });
     await user.click(screen.getByRole("button", { name: "Approve" }));
-    expect(api.approve).toHaveBeenCalledWith({ pieceId: "p1" });
+    expect(api.approve).toHaveBeenCalledWith({ pieceId: "p1", data: {} });
   });
 
   it("shows no Approve button to someone who may not review, and the draft read-only", async () => {
@@ -129,7 +129,7 @@ describe("Marketing Review & send", () => {
     show();
     await user.click(screen.getByText("Encore launch post"));
     await user.click(screen.getByRole("button", { name: "Approve and open" }));
-    expect(api.approve).toHaveBeenCalledWith({ pieceId: "p1" });
+    expect(api.approve).toHaveBeenCalledWith({ pieceId: "p1", data: {} });
     expect(open).toHaveBeenCalledWith("https://docs.example.com/draft", "_blank", "noopener,noreferrer");
     open.mockRestore();
   });
@@ -160,7 +160,7 @@ describe("Marketing Review & send", () => {
     await user.clear(screen.getByLabelText(/Where it was posted/));
     await user.type(screen.getByLabelText(/Where it was posted/), "https://www.linkedin.com/posts/x");
     await user.click(mark);
-    expect(api.mark).toHaveBeenCalledWith({ pieceId: "p1", data: { url: "https://www.linkedin.com/posts/x" } });
+    expect(api.mark).toHaveBeenCalledWith({ pieceId: "p1", data: { url: "https://www.linkedin.com/posts/x", how: "link" } });
   });
 
   it("shows where a posted piece went, and the approval link button only when an admin turned links on", async () => {

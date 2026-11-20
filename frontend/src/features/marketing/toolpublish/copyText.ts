@@ -13,3 +13,13 @@ export async function copyText(text: string): Promise<boolean> {
     return done;
   }
 }
+
+/** The same words without Markdown marks (bold, italics, code, headings, a link keeps its words): "Copy text". "Copy as markdown" copies the draft as written. */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/(?<![*\w])\*(?!\s)(.+?)\*(?!\w)/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "");
+}

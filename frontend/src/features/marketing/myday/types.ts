@@ -25,6 +25,8 @@ export interface MyDayItem {
   task_id: string | null;
   /** Where the item is worked on (a backlog channel and tab, or a piece in Review & send): the row opens this first. */
   link?: string | null;
+  /** One line under the title, from the item's kind (why it is here, what happens next). */
+  reason?: string | null;
 }
 
 export interface MyDayCounts {
@@ -33,6 +35,8 @@ export interface MyDayCounts {
   this_week: number;
   later: number;
   no_date: number;
+  /** Pieces whose current step is the person's: the same number as Review & send's To approve tab. */
+  to_approve?: number;
   open: number;
 }
 

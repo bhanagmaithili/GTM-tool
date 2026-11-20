@@ -22,14 +22,14 @@ interface Props {
   onCall: (task: TaskItem) => void;
   onTouch: (channel: TouchChannel, task: TaskItem, initial?: string) => void;
   morningHour?: number;
-  /** Marketing My day only: a block shown under the status row (for example the Choose-the-theme block). Nothing is drawn when it is left out. */
-  extraBlocks?: ReactNode;
-  /** Marketing My day only: how a task's details are shown. Left out, the details are shown as stored. */
-  plainDetails?: (text: string | null) => string | null;
+  /** Optional, default nothing: the one slot for Marketing's blocks (Choose-the-theme, Decide), drawn under the status row. Sales, Partners and the Tasks page do not pass it. */
+  extraBlocks?: (task: TaskItem) => ReactNode;
+  /** Optional, default the stored text: the Details text to show (Marketing hides internal strings; the record keeps them). */
+  detailsText?: (task: TaskItem) => string | null;
 }
 
 /** Everything about one task, editable in place, with its conversation. */
-export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouch, morningHour = 9, extraBlocks, plainDetails }: Props) {
+export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouch, morningHour = 9, extraBlocks, detailsText }: Props) {
   const now = useNow();
   const refresh = useRefreshTasks();
   const detail = useGetTask(taskId);
@@ -94,7 +94,7 @@ export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouc
             </span>
           </div>
 
-          {extraBlocks}
+          {extraBlocks?.(t)}
 
           {t.record ? (
             <Link to={recordHref(t.record)} className="flex items-center gap-2.5 rounded-lg border border-line p-2.5 hover:border-fg-subtle">
@@ -160,10 +160,10 @@ export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouc
             <Textarea
               rows={3}
               readOnly={!t.can_manage}
-              value={description ?? (plainDetails ? plainDetails(t.description) : t.description) ?? ""}
+              value={description ?? (detailsText ? detailsText(t) : t.description) ?? ""}
               placeholder={t.can_manage ? "Add context for whoever picks this up" : "No details"}
               onChange={(event) => setDescription(event.target.value)}
-              onBlur={() => description !== null && description !== (t.description ?? "") && void actions.update(t.id, { description: description.trim() || null })}
+              onBlur={() => description !== null && description !== ((detailsText ? detailsText(t) : t.description) ?? "") && void actions.update(t.id, { description: description.trim() || null })}
             />
           </Field>
 

@@ -4,12 +4,13 @@ from __future__ import annotations
 import calendar
 import uuid
 from datetime import date, datetime, timedelta
+from types import SimpleNamespace
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.advocacy import case_study_clients
-from gtm.modules.content import chains, one_row, roles
+from gtm.modules.content import bell, chains, one_row, roles
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.service import require_marketing  # noqa: F401  (every endpoint starts with it)
 from gtm.modules.events.checklist import due_at_for
@@ -66,6 +67,8 @@ async def make_step_task(session: AsyncSession, seq: Sequence, run: Run, st: Ste
         system_key=key, due_at=due_at, assigned_to_id=who, created_by_id=seq.owner_id, program=seq.program, channel=st.channel or seq.channel,
         approver_id=(st.approver_id or seq.approver_id) if st.kind == "approve" else None, created_at=now, updated_at=now, workspace=workspace.MARKETING,
         action_payload={"theme": {"run_id": str(run.id), "sequence": seq.name, "program": seq.program, "channel_name": st.channel or seq.channel, "period": period.isoformat()}} if st.kind == "theme_request" else None))  # fmt: skip
+    if st.kind == "theme_request":
+        await bell.notify_theme_needed(session, SimpleNamespace(id=task_id, assigned_to_id=who, channel=st.channel or seq.channel))
 
 
 def task_key(run_id: uuid.UUID, step_id: uuid.UUID) -> str:

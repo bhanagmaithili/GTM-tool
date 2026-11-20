@@ -40,13 +40,13 @@ async def test_lists_groups_counts_and_tags_and_the_count_equals_the_list(api, d
     await _task(db_session, me, "Undated", None)
     body = (await api.get(f"{URL}?tz=UTC", headers=headers)).json()
     assert body["tab"] == "my_day" and body["team"] is None
-    assert [i["title"] for i in body["items"]] == ["Late", "Audit thing", "Undated"] and body["items"][0]["task_id"] == late
+    assert [i["title"] for i in body["items"]] == ["Late", "Fix: Audit thing", "Undated"] and body["items"][0]["task_id"] == late
     assert body["items"][-1]["group"] == "no_date" and body["items"][-1]["due_on"] is None  # the No date group is last
-    assert body["counts"] == {"no_date": 1, "overdue": 1, "today": 1 if body["items"][1]["group"] == "today" else 0, "this_week": 0 if body["items"][1]["group"] == "today" else 1, "later": 1, "open": 3}
+    assert body["counts"] == {"no_date": 1, "overdue": 1, "today": 1 if body["items"][1]["group"] == "today" else 0, "this_week": 0 if body["items"][1]["group"] == "today" else 1, "later": 1, "to_approve": 0, "open": 3}
     assert body["counts"]["open"] == len(body["items"])
     assert {t["tag"]: t["n"] for t in body["tags"]} == {"task": 2, "audit_finding": 1}
     only = (await api.get(f"{URL}?tz=UTC&tag=audit_finding", headers=headers)).json()
-    assert [i["title"] for i in only["items"]] == ["Audit thing"] and {t["tag"] for t in only["tags"]} == {"task", "audit_finding"}  # chips are counted before the filter
+    assert [i["title"] for i in only["items"]] == ["Fix: Audit thing"] and {t["tag"] for t in only["tags"]} == {"task", "audit_finding"}  # chips are counted before the filter
     assert [i["title"] for i in (await api.get(f"{URL}?tz=UTC&tab=upcoming", headers=headers)).json()["items"]] == ["Far away", "Undated"]  # undated items are on Upcoming too, at the bottom
 
 
