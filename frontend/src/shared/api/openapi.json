@@ -109931,6 +109931,51 @@
         "title": "WorkingHours",
         "type": "object"
       },
+      "WouldAffect": {
+        "description": "What the rule would do if it ran now. Read only: counting changes nothing, whether the rule is on or off.",
+        "properties": {
+          "accounts": {
+            "description": "How many accounts those are at.",
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "capped": {
+            "description": "True when any of the three counts stopped at 500, the most one pass takes.",
+            "title": "Capped",
+            "type": "boolean"
+          },
+          "on": {
+            "description": "Whether the rule is running. Off until Rakesh turns it on.",
+            "title": "On",
+            "type": "boolean"
+          },
+          "would_ask": {
+            "description": "Campaigns it paused whose demo was cancelled or whose deal fell back: a Resume task for the rep, nothing resumed.",
+            "title": "Would Ask",
+            "type": "integer"
+          },
+          "would_end": {
+            "description": "Campaigns still open at accounts with a deal at Qualified lead or later, that it would end.",
+            "title": "Would End",
+            "type": "integer"
+          },
+          "would_pause": {
+            "description": "Running campaigns of people on a deal at Demo scheduled, that it would pause.",
+            "title": "Would Pause",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "on",
+          "would_pause",
+          "would_end",
+          "would_ask",
+          "accounts",
+          "capped"
+        ],
+        "title": "WouldAffect",
+        "type": "object"
+      },
       "WritingRulesChange": {
         "description": "Only what's sent is changed.",
         "properties": {
@@ -154438,6 +154483,28 @@
           }
         },
         "summary": "Get Contact Deliveries",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/deal-stage-rule": {
+      "get": {
+        "description": "Admins only: whether the demo and Qualified lead rule (R1.2) is on, and how many campaigns it would pause, end or ask about if it ran now. Read only: it changes nothing, and nothing here turns the rule on.",
+        "operationId": "get_deal_stage_rule",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WouldAffect"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Deal Stage Rule",
         "tags": [
           "outreach"
         ]

@@ -101,6 +101,7 @@ import type {
   ToneSwitch,
   WaitingItems,
   WaitingResult,
+  WouldAffect,
   WritingRulesChange,
   WritingRulesView
 } from '.././model';
@@ -415,6 +416,107 @@ export function useGetContactDeliveries<TData = Awaited<ReturnType<typeof getCon
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetContactDeliveriesQueryOptions(contactId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins only: whether the demo and Qualified lead rule (R1.2) is on, and how many campaigns it would pause, end or ask about if it ran now. Read only: it changes nothing, and nothing here turns the rule on.
+ * @summary Get Deal Stage Rule
+ */
+export const getGetDealStageRuleUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/deal-stage-rule`
+}
+
+export const getDealStageRule = async ( options?: RequestInit): Promise<WouldAffect> => {
+  
+  return apiFetch<WouldAffect>(getGetDealStageRuleUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetDealStageRuleQueryKey = () => {
+    return [
+    `/api/v2/outreach/deal-stage-rule`
+    ] as const;
+    }
+
+    
+export const getGetDealStageRuleQueryOptions = <TData = Awaited<ReturnType<typeof getDealStageRule>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealStageRule>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDealStageRuleQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDealStageRule>>> = ({ signal }) => getDealStageRule({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDealStageRule>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDealStageRuleQueryResult = NonNullable<Awaited<ReturnType<typeof getDealStageRule>>>
+export type GetDealStageRuleQueryError = unknown
+
+
+export function useGetDealStageRule<TData = Awaited<ReturnType<typeof getDealStageRule>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealStageRule>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealStageRule>>,
+          TError,
+          Awaited<ReturnType<typeof getDealStageRule>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealStageRule<TData = Awaited<ReturnType<typeof getDealStageRule>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealStageRule>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealStageRule>>,
+          TError,
+          Awaited<ReturnType<typeof getDealStageRule>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealStageRule<TData = Awaited<ReturnType<typeof getDealStageRule>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealStageRule>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Deal Stage Rule
+ */
+
+export function useGetDealStageRule<TData = Awaited<ReturnType<typeof getDealStageRule>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealStageRule>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDealStageRuleQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
