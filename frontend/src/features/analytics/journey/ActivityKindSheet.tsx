@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { useGetAnalyticsMineActivity } from "@/shared/api/generated/analytics/analytics";
+import { useGetAnalyticsMineActivity, useGetAnalyticsTeamActivity } from "@/shared/api/generated/analytics/analytics";
 import type { GetAnalyticsMineActivityKind, RepActivity } from "@/shared/api/generated/model";
 
 /** What the Responded panel needs of a person's numbers: the Sales and the Partnerships pages both have it. */
@@ -18,12 +18,15 @@ export interface KindDrill {
   kind: GetAnalyticsMineActivityKind;
   repId: string;
   repName: string;
+  /** The whole team's list (the team line): no one rep. */
+  team?: boolean;
   title: string;
   connected?: boolean;
   tone?: Tone;
   /** Opened from Responded: shows the way in (calls, email, LinkedIn) as buttons, each with its own number. */
   row?: AnsweredNumbers;
 }
+
 
 const CHANNEL: Record<GetAnalyticsMineActivityKind, ActivityChannel[]> = {
   calls: ["call"], emails: ["email"], email_replies: ["email"], email_bounced: ["email"], linkedin_connects: ["linkedin"], linkedin_accepted: ["linkedin"], linkedin_messages: ["linkedin"], linkedin_replies: ["linkedin"],
@@ -53,10 +56,13 @@ export function ActivityKindSheet({ drill, scope, onClose }: { drill: KindDrill;
   const [connected, setConnected] = useState(Boolean(drill.connected));
   const [tone, setTone] = useState<Tone | undefined>(drill.tone);
   const way = WAYS.find((w) => w.kind === kind && Boolean(w.connected) === connected);
-  const { data, isLoading, isError } = useGetAnalyticsMineActivity({
-    kind, user_id: drill.repId || undefined, ...(connected ? { connected: true } : {}), ...(tone && (!drill.row || way?.tones) ? { tone } : {}),
+  const params = {
+    kind, ...(connected ? { connected: true } : {}), ...(tone && (!drill.row || way?.tones) ? { tone } : {}),
     ...v2Params(scope), q: controls.query.q || undefined, channel: controls.query.channel || undefined, offset: controls.query.offset, limit: PAGE,
-  });
+  };
+  const mine = useGetAnalyticsMineActivity({ ...params, user_id: drill.repId || undefined }, { query: { enabled: !drill.team } });
+  const team = useGetAnalyticsTeamActivity(params, { query: { enabled: Boolean(drill.team) } });
+  const { data, isLoading, isError } = drill.team ? team : mine;
   const title = drill.row ? [way?.label ?? drill.title, tone ? (tone === "positive" ? "positive" : "negative") : ""].filter(Boolean).join(" · ") : drill.title;
   const heading = `${title} · ${drill.repName}${data ? `: ${formatNumber(data.all_total)}` : ""}`;
   return (

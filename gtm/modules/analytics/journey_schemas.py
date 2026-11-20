@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from gtm.modules.analytics.schemas import Rate
+from gtm.modules.analytics.team_schemas import TeamLine
 
 
 class JourneyStep(BaseModel):
@@ -298,6 +299,7 @@ class ActivityAnswer(BaseModel):
     sdr_targets: WeeklyTargets
     ae_targets: WeeklyTargets
     campaign: Campaigns
+    team: TeamLine | None = None  # None while a geography is chosen: the lists behind the line are the whole team's
 
 
 class MoneyGroup(BaseModel):

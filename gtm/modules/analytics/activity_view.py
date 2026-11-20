@@ -7,12 +7,12 @@ from collections import Counter
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.analytics import meeting_counts, reach as reach_rules
+from gtm.modules.analytics import drill, meeting_counts, reach as reach_rules
 from gtm.modules.analytics import milestones as steps
 from gtm.modules.analytics import roster as team
 from gtm.modules.analytics.campaigns import campaigns
 from gtm.modules.analytics.facts import DealFact
-from gtm.modules.analytics.journey_schemas import ActivityAnswer, RepActivity, NoRep, WeeklyTargets
+from gtm.modules.analytics.journey_schemas import ActivityAnswer, NoRep, RepActivity, TeamLine, WeeklyTargets
 from gtm.modules.analytics.journey_tables import drafts, enrollments, tasks
 from gtm.modules.analytics.reach import Reach
 from gtm.modules.analytics.vocabulary import Stages
@@ -58,6 +58,18 @@ def activity_row(member: team.Member, reach: Reach, items: list[steps.Milestone]
     )  # fmt: skip
 
 
+async def team_line(session: AsyncSession, reach: Reach, meetings: Counter) -> TeamLine:
+    """The whole team's numbers by the same rules as a row: sums of the reps' counts, and the people each reached or answered, once. The lists behind them are ``drill.events(me=None)`` and ``drill.team_people``."""
+    total = drill.team_work(reach)
+    live = await drill.live_accounts(session)
+    reached, responded = drill.team_people(reach, "reached", live), drill.team_people(reach, "responded", live)
+    return TeamLine(
+        reached=len(reached), calls=total.calls, connected=total.connected, emails=total.emails, email_replies=len(total.email_replied), email_positive=reach.positive(total.email_replied), email_negative=reach.negative(total.email_replied),
+        linkedin_connects=total.connects, accepted=total.accepted, linkedin_messages=total.messages, linkedin_replies=len(total.linkedin_replied), linkedin_positive=reach.positive(total.linkedin_replied),
+        linkedin_negative=reach.negative(total.linkedin_replied), responded=len(responded), responded_positive=reach.positive(responded), responded_negative=reach.negative(responded), meetings=sum(meetings.values()),
+    )  # fmt: skip
+
+
 async def activity_view(session: AsyncSession, facts: list[DealFact], window: Window, stages: Stages, *, reps: list[uuid.UUID], geographies: set[str]) -> ActivityAnswer:
     reach = await reach_rules.load(session, window.start, window.end, stages, geographies)
     roster = await team.load(session, reach, stages)
@@ -81,4 +93,5 @@ async def activity_view(session: AsyncSession, facts: list[DealFact], window: Wi
                       unassigned_calls=nobody.calls, unassigned_emails=nobody.emails, unassigned_linkedin=nobody.linkedin),
         sdr_targets=targets["sdr"], ae_targets=targets["ae"],
         campaign=await campaigns(session, reps=reps),
+        team=None if geographies else await team_line(session, reach, meetings),
     )  # fmt: skip

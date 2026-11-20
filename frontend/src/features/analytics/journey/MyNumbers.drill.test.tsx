@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({ mine: null as unknown }));
 
 vi.mock("@/shared/api/generated/analytics/analytics", () => ({
   useGetAnalyticsMine: () => ({ data: h.mine }),
+  useGetAnalyticsTeamActivity: () => ({ data: undefined, isLoading: false, isError: false }),
   useGetAnalyticsMineActivity: () => ({ data: { total: 1, all_total: 1, offset: 0, limit: 200, items: [{ at: "2026-11-10T10:00:00", channel: "call", kind: "call", person: "Pat Lee", account: "First Co", outcome: "connected" }] } }),
 }));
 

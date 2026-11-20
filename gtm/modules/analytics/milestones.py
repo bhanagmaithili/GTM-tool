@@ -72,6 +72,11 @@ def count(items: Iterable[Milestone], step: str, window: Window, reps: Iterable[
     return sum(item.at in window for item in first_times(items, step))
 
 
+def first_ids(items: Iterable[Milestone], step: str, window: Window) -> set[uuid.UUID]:
+    """The team's list: the deal of each account's first time at a step, when that was in the period. ``count`` without pairs is this set's length."""
+    return {item.deal for item in first_times(items, step) if item.at in window}
+
+
 def new_ids(items: Iterable[Milestone], step: str, window: Window, rep: uuid.UUID, role: str) -> set[uuid.UUID]:
     """The deals, one per account, whose account reached a step for the first time in the period on a deal credited to this person."""
     return {item.deal for item in first_times(items, step) if item.at in window and item.credits(rep, role)}

@@ -6,6 +6,8 @@ import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
 import { Tooltip } from "@/shared/ui";
 import { SMALL_BASE } from "../charts/delta";
+import type { AnalyticsScope } from "../useAnalyticsScope";
+import { drillLink } from "./drillFilter";
 import { TrustTag } from "./TrustTag";
 
 // Only outreach and deals follow one another closely enough for a rate to say something.
@@ -20,7 +22,7 @@ function rate(step: JourneyStep, above: JourneyStep | undefined) {
 }
 
 /** Sourcing to won as one list: how many accounts passed each step in the period, and what's sitting there now. */
-export function FunnelRows({ steps, showNow = true }: { steps: JourneyStep[]; showNow?: boolean }) {
+export function FunnelRows({ steps, showNow = true, scope }: { steps: JourneyStep[]; showNow?: boolean; scope?: Pick<AnalyticsScope, "windowDays" | "from" | "to"> }) {
   const max = Math.max(...steps.map((step) => step.count), 1);
   let group = "";
   return (
@@ -63,7 +65,12 @@ export function FunnelRows({ steps, showNow = true }: { steps: JourneyStep[]; sh
                 <rect width="100" height="8" rx="2" className="fill-surface-overlay" />
                 <rect width={Math.max(width, step.count ? 1 : 0)} height="8" rx="2" className="fill-accent" />
               </svg>
-              <span className="text-right font-medium text-fg tabular-nums">{formatNumber(step.count)}</span>
+              <span className="text-right font-medium text-fg tabular-nums">
+                {(() => {
+                  const to = scope ? drillLink(`team_${step.key}`, scope, step.count) : undefined;
+                  return to ? <Link to={to} className="underline" aria-label={`${step.label}: ${formatNumber(step.count)} accounts, open the list`}>{formatNumber(step.count)}</Link> : formatNumber(step.count);
+                })()}
+              </span>
               <span className="hidden text-right text-xs text-fg-muted tabular-nums lg:block">
                 {change ? (
                   <Tooltip content={`${formatNumber(step.count)} of ${formatNumber(change.base)} ${change.of}. Accounts moving through in the same period, not one group followed over time.`}>
