@@ -37,7 +37,7 @@ async def _mail(db, w, *, subject, content, outbound=False):
 @pytest.mark.parametrize(
     "subject",
     ["Invitation: Intro call @ Tue 4 Nov", "Updated invitation: Intro call", "Canceled: Intro call", "Cancelled event: Intro call", "Accepted: Intro call", "Declined: Intro call", "Tentative: Intro call",
-     "Automatic reply: Intro call", "Out of office: Intro call", "Re: Out of Office AutoReply: Intro call", "Autoreply: Intro call", "Auto-reply: Intro call", "OOO: back Monday", "FW: Invitation: Intro call"],
+     "Automatic reply: Intro call", "Out of office: Intro call", "Re: Out of Office AutoReply: Intro call", "Autoreply: Intro call", "Auto-reply: Intro call", "OOO: back Monday"],
 )
 async def test_inbound_invitations_and_automatic_replies_are_not_a_reply_or_a_response(api, db_session, subject):
     w = await _world(db_session)
@@ -46,7 +46,7 @@ async def test_inbound_invitations_and_automatic_replies_are_not_a_reply_or_a_re
     assert await _counts(api, w) == before
 
 
-@pytest.mark.parametrize("subject", ["Following up on leave management", "Re: Intro call", "Re: Thoughts on our out of office policy", "Meeting invitation policy question", "Re: Canceled projects and next steps", "Auto-reply tools for support teams"])
+@pytest.mark.parametrize("subject", ["Following up on leave management", "Re: Invitation: Intro call", "RE: Updated invitation: Intro call", "Fw: Canceled: Intro call", "Re: Intro call", "Re: Thoughts on our out of office policy", "Meeting invitation policy question", "Re: Canceled projects and next steps", "Auto-reply tools for support teams"])
 async def test_an_ordinary_subject_that_merely_contains_the_words_is_still_a_reply(api, db_session, subject):
     w = await _world(db_session)
     before = await _counts(api, w)
