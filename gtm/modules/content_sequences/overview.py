@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from sqlalchemy import select
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import service
+from gtm.modules.content_sequences import next_action, service
 from gtm.modules.events.checklist import local_due_date, zone_for
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -52,7 +52,7 @@ async def list_runs_in_progress(session: DbSession, actor: CurrentActor) -> list
     out: list[ContentRunProgress] = []
     for r in runs:
         seq, mine = seqs[r.sequence_id], steps[r.sequence_id]
-        current = next((st for st in mine if (r.id, st.id) in open_tasks), None)
+        current = next((st for st in mine if (r.id, st.id) in open_tasks and not next_action.pipeline_done(st.kind, r)), None)  # a step the pipeline already did is not a person's late task, even if its task row is still open
         due, assignee = (open_tasks[(r.id, current.id)][0], open_tasks[(r.id, current.id)][3]) if current and (r.id, current.id) in open_tasks else (None, None)
         if current is None and r.agent_state in AGENT_BUSY:
             current = next((st for st in mine if st.kind == "agent"), None)
