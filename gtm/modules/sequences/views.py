@@ -3,6 +3,7 @@ and how each step is doing."""
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import Integer, String, Text, column, func, or_, select, table
@@ -247,41 +248,78 @@ async def _tally(session: AsyncSession, sequence_id: uuid.UUID, who: list[Any] |
     return dict((await session.execute(query.group_by(EnrollmentRecord.status))).all())
 
 
-async def results(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, abm_tiers: tuple[str, ...] = (), segments: tuple[str, ...] = ()) -> Results:
-    sequence = await get(session, actor, sequence_id)
+def scoped(sequence_id: uuid.UUID, abm_tiers: tuple[str, ...] = (), segments: tuple[str, ...] = ()) -> list[Any]:
+    """The people of a campaign the Results tab is looking at: everyone, or those whose account is in the tier and segment asked for."""
     scope = [c for c in (segment.one_of(AccountRecord.abm_tier, abm_tiers), segment.one_of(AccountRecord.motion, segments)) if c is not None]
-    where = [EnrollmentRecord.sequence_id == sequence.id]
-    if scope:  # the people whose account is in the tier and segment asked for
+    where = [EnrollmentRecord.sequence_id == sequence_id]
+    if scope:
         where.append(EnrollmentRecord.contact_id.in_(select(ProspectRecord.id).join(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(*scope)))
-    enrollments = (await session.scalars(select(EnrollmentRecord).where(*where))).all()
-    runs = (await session.execute(select(RunRecord, StepRecord.email_mode).outerjoin(StepRecord, StepRecord.id == RunRecord.step_id)
-                                  .join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id).where(*where))).all()  # fmt: skip
+    return where
+
+
+@dataclass
+class Seen:
+    """Every step run of a campaign as the Results tab reads it. Its counts and the names behind each count are both taken from here, so they can't differ."""
+
+    enrollments: list[EnrollmentRecord]
+    runs: list[tuple[RunRecord, str | None]]
+    state: dict[uuid.UUID, str]
+    last_done: dict[uuid.UUID, int]
+    reasons: dict[uuid.UUID, str | None]
+
+    def hits(self, run: RunRecord) -> set[str]:
+        """Which of a step's numbers this run counts in."""
+        seen, n = self.state[run.id], run.step_number
+        ended_here = self.last_done.get(run.enrollment_id) == n
+        return {"reached"} | {key for key, yes in (
+            ("done", seen in ("sent", "done")), ("waiting", seen in OPEN_RUN), ("skipped", seen == "skipped"), ("bounced", run.status == "bounced"),
+            ("replies", self.reasons.get(run.enrollment_id) == "replied" and ended_here), ("meetings", self.reasons.get(run.enrollment_id) == "meeting_booked" and ended_here),
+        ) if yes}  # fmt: skip
+
+    def to_come(self, number: int) -> list[EnrollmentRecord]:
+        """Who is still in the campaign and hasn't got to this step yet: what is left of it."""
+        there = {run.enrollment_id for run, _mode in self.runs if run.step_number == number}
+        return [e for e in self.enrollments if e.status in OPEN_ENROLLMENT and e.id not in there and (e.current_step or 0) < number]
+
+
+async def seen_runs(session: AsyncSession, where: list[Any]) -> Seen:
+    enrollments = list((await session.scalars(select(EnrollmentRecord).where(*where))).all())
+    runs = [(run, mode) for run, mode in (await session.execute(select(RunRecord, StepRecord.email_mode).outerjoin(StepRecord, StepRecord.id == RunRecord.step_id)
+                                                                  .join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id).where(*where))).all()]  # fmt: skip
     side = await _side_tasks(session, [e.id for e in enrollments])
-    waiting_on_them = await _waiting_on_them(session, list(enrollments))
-    seen = {run.id: _as_seen(run, side.get((run.enrollment_id, run.step_id)), waiting_on_them) for run, _mode in runs}
+    waiting_on_them = await _waiting_on_them(session, enrollments)
+    state = {run.id: _as_seen(run, side.get((run.enrollment_id, run.step_id)), waiting_on_them) for run, _mode in runs}
     last_done: dict[uuid.UUID, int] = {}
     for run, _mode in runs:
-        if seen[run.id] in ("sent", "done"):
+        if state[run.id] in ("sent", "done"):
             last_done[run.enrollment_id] = max(last_done.get(run.enrollment_id, 0), run.step_number)
-    reasons = {e.id: e.stop_reason for e in enrollments}
+    return Seen(enrollments, runs, state, last_done, {e.id: e.stop_reason for e in enrollments})
+
+
+async def results(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, abm_tiers: tuple[str, ...] = (), segments: tuple[str, ...] = ()) -> Results:
+    sequence = await get(session, actor, sequence_id)
+    read = await seen_runs(session, scoped(sequence.id, abm_tiers, segments))
+    enrollments, runs, seen = read.enrollments, read.runs, read.state
     live_steps = await engine.steps_of(session, sequence.current_version_id)
     by_step: dict[int, StepResult] = {}
-    for run, _mode in runs:
-        n = run.step_number
-        item = by_step.setdefault(n, StepResult(number=n, kind=run.kind, summary=summarize(live_steps[n - 1], n == 1) if n <= len(live_steps) else KINDS.get(run.kind, run.kind),
+
+    def row(n: int, kind: str) -> StepResult:
+        return by_step.setdefault(n, StepResult(number=n, kind=kind, summary=summarize(live_steps[n - 1], n == 1) if n <= len(live_steps) else KINDS.get(kind, kind),
                                                 reached=0, done=0, waiting=0, skipped=0, replies=0, meetings=0, bounced=0, variants={}))  # fmt: skip
-        item.reached += 1
-        item.done += seen[run.id] in ("sent", "done")
-        item.waiting += seen[run.id] in OPEN_RUN
-        item.skipped += seen[run.id] == "skipped"
-        item.bounced += run.status == "bounced"
-        replied_here = reasons.get(run.enrollment_id) == "replied" and last_done.get(run.enrollment_id) == n
-        item.replies += replied_here
-        item.meetings += reasons.get(run.enrollment_id) == "meeting_booked" and last_done.get(run.enrollment_id) == n
+
+    for run, _mode in runs:
+        item = row(run.step_number, run.kind)
+        hits = read.hits(run)
+        for key in hits:
+            setattr(item, key, getattr(item, key) + 1)
         if run.variant and run.status in ("sent", "bounced"):
             stats = item.variants.setdefault(run.variant, {"sent": 0, "replies": 0})
             stats["sent"] += 1
-            stats["replies"] += replied_here
+            stats["replies"] += "replies" in hits
+    # What is left (R3.4a, 20 Nov 2026): a step nobody has reached yet is listed too once people are in the campaign, with how many are still to come to it.
+    if enrollments:
+        for n, step in enumerate(live_steps, start=1):
+            row(n, step.kind).to_come = len(read.to_come(n))
     counted = [e.status for e in enrollments]
     automatic = sum(1 for r, mode in runs if r.status == "sent" and r.kind == "email" and mode != "review")
     manual = sum(1 for r, mode in runs if (seen[r.id] == "done" and r.kind != "email") or (r.status == "sent" and mode == "review"))

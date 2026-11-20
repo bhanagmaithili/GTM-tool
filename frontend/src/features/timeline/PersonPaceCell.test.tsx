@@ -82,4 +82,23 @@ describe("PersonPaceCell", () => {
     expect(screen.getByText("On time")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
+
+  it("names each campaign they are in: its step, what is done and whose it is, and another workspace's without a link", () => {
+    const campaigns = [
+      { enrollment_id: "e1", sequence_id: "s1", name: "SDR track", rep: "Sam Sdr", status: "In progress", step: 2, of: 5, done: 1, here: true },
+      { enrollment_id: "e2", sequence_id: null, name: "A Partnerships campaign", rep: "Pat Partner", status: "Paused", step: null, of: 4, done: 0, here: false },
+    ];
+    render(
+      <TooltipProvider>
+        <MemoryRouter>
+          <PersonPaceCell row={{ ...row({ state: "on_time" }), campaigns } as PersonTouches} viewer={rep} />
+        </MemoryRouter>
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByRole("link", { name: "SDR track" })).toHaveAttribute("href", "/sequences/s1");
+    expect(screen.getByText(/step 2 of 5 · 1 done · Sam Sdr/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "A Partnerships campaign" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Paused · 0 done · Pat Partner/)).toBeInTheDocument();
+  });
 });

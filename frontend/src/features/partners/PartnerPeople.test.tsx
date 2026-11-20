@@ -13,6 +13,8 @@ vi.mock("@/shared/api/generated/partner-accounts/partner-accounts", () => ({
   usePartnerAccountPeople: () => ({ data: people, isLoading: false }),
   usePartnerAccountActivity: () => ({ data: [], isLoading: false }),
 }));
+const timeline = { rows: [{ prospect_id: "p1", campaigns: [{ enrollment_id: "e1", sequence_id: "s1", name: "Partner outreach", rep: "Pat Partner", status: "In progress", step: 2, of: 6, done: 1, here: true }] }] };
+vi.mock("@/shared/api/generated/timeline/timeline", () => ({ useGetCampaignTimeline: () => ({ data: timeline }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "u1", role: "ae", is_admin: false, view_only: false } }) }));
 vi.mock("@/features/reach/reach", () => ({ useReach: () => ({ email: vi.fn(), call: vi.fn() }) }));
 
@@ -24,5 +26,17 @@ describe("the partner account People card", () => {
     expect(screen.getByRole("button", { name: /^Phone: mobile/ })).toBeTruthy();
     expect(screen.getByText("Do not contact")).toBeTruthy();
     expect(screen.getAllByRole("link", { name: /Priya Lee|Omar Khan/ }).map((a) => a.getAttribute("href"))).toEqual(["/partners/prospects/p1", "/partners/prospects/p2"]);
+  });
+
+  it("says which campaign each person is in and how far along, as Sales' People tab does", () => {
+    render(
+      <MemoryRouter>
+        <TooltipProvider>
+          <PartnerPeople companyId="c1" />
+        </TooltipProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Partner outreach" })).toHaveAttribute("href", "/sequences/s1");
+    expect(screen.getByText(/step 2 of 6 · 1 done · Pat Partner/)).toBeInTheDocument();
   });
 });

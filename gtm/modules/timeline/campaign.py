@@ -17,11 +17,13 @@ from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraft
 from gtm.modules.outreach.vocabulary import OPEN_DRAFT
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules
-from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
+from gtm.modules.sequences.vocabulary import ENROLLMENT_STATUSES, OPEN_ENROLLMENT
 from gtm.modules.sequences.merge import render
 from gtm.modules.sequences.service import summarize as step_summary
 from gtm.modules.timeline import pace as pacing
 from gtm.modules.timeline import touches as builder
+from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import BadRequest
@@ -83,6 +85,20 @@ class PersonPace(BaseModel):
     also: PaceStep | None = Field(default=None, description="Another step due now, such as the email beside a manual LinkedIn step.")
 
 
+class CampaignRef(BaseModel):
+    """One campaign someone is in now (R3.4b, 20 Nov 2026). An AE and an SDR can each run one, and Partnerships or Marketing can have theirs."""
+
+    enrollment_id: uuid.UUID
+    sequence_id: uuid.UUID | None = Field(description="None for a campaign in another workspace: it isn't this workspace's to open.")
+    name: str = Field(description='The sequence\'s name, or for another workspace\'s campaign which workspace it is in ("A Partnerships campaign").')
+    rep: str | None = Field(description="Who it sends as.")
+    status: str = Field(description="In progress, Paused or Waiting for room.")
+    step: int | None = Field(description="The step they are on.")
+    of: int | None = Field(description="How many steps it has.")
+    done: int = Field(description="Steps sent or done so far.")
+    here: bool = Field(description="False when it runs in another workspace.")
+
+
 class PersonTouches(BaseModel):
     prospect_id: uuid.UUID
     name: str
@@ -91,6 +107,7 @@ class PersonTouches(BaseModel):
     earlier: int = Field(description="Older touches left off the row.")
     current: CampaignState | None = Field(description="Their latest campaign. None if they've never been in one.")
     pace: PersonPace = Field(description="How it's going with them, and what's waiting on the rep.")
+    campaigns: list[CampaignRef] = Field(default_factory=list, description="Every campaign they are in now, in any workspace, this workspace's first. The touches and pace above are for one campaign of this workspace: the viewer's own when they send one.")
 
 
 class TimelineSummary(BaseModel):
@@ -118,10 +135,15 @@ async def _people(session: AsyncSession, account_id: uuid.UUID | None, prospect_
     return list((await session.scalars(query)).all())
 
 
-def _latest_enrollments(rows: list[EnrollmentRecord]) -> dict[uuid.UUID, EnrollmentRecord]:
-    """Someone's open campaign, else their latest."""
+def _latest_enrollments(rows: list[EnrollmentRecord], viewer: uuid.UUID | None = None, here: str | None = None) -> dict[uuid.UUID, EnrollmentRecord]:
+    """Someone's open campaign, else their latest. With several open (an AE's and an SDR's, or Sales' and Partnerships'), this workspace's before another's,
+    and the one the viewer sends before a teammate's: it's the one whose steps they can act on (R3.4b, 20 Nov 2026; it used to be whichever was added last)."""
+    def order(item: EnrollmentRecord) -> tuple[bool, bool, Any]:
+        running = item.status in ("active", "paused", "queued")
+        return (running and here is not None and item.workspace == here, running and viewer is not None and item.sender_id == viewer, item.enrolled_at)
+
     found: dict[uuid.UUID, EnrollmentRecord] = {}
-    for row in sorted(rows, key=lambda item: item.enrolled_at):
+    for row in sorted(rows, key=order):
         held = found.get(row.contact_id)
         if held is None or held.status not in ("active", "paused", "queued") or row.status in ("active", "paused", "queued"):
             found[row.contact_id] = row
@@ -142,7 +164,7 @@ async def read(session: AsyncSession, people: list[ProspectRecord], viewer: uuid
         .where(_a.c.contact_id.in_(ids), _a.c.type.in_(_TOUCH_TYPES), *([seen] if viewer is not None else []))
     ):  # fmt: skip
         activities.setdefault(row.contact_id, []).append(row)
-    enrollments = _latest_enrollments(list((await session.scalars(select(_e).where(_e.contact_id.in_(ids)))).all()))
+    enrollments = _latest_enrollments(list((await session.scalars(select(_e).where(_e.contact_id.in_(ids)))).all()), viewer, workspace.current(session))
     picked = list(enrollments.values())
     runs: dict[uuid.UUID, list[RunRecord]] = {}
     tasks: dict[Any, Any] = {}
@@ -179,6 +201,37 @@ async def read(session: AsyncSession, people: list[ProspectRecord], viewer: uuid
     return out
 
 
+async def campaigns_of(session: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, list[CampaignRef]]:
+    """Every campaign each person is in now, in any workspace (enrollments carry a workspace and aren't filtered by it). The People tab showed one campaign
+    per person, whichever was added last, with no name: where an AE and an SDR each ran one, or Partnerships ran one beside Sales', the other went unsaid.
+    Another workspace's campaign is named by its workspace and rep only, as the enrol check names it."""
+    if not ids:
+        return {}
+    everywhere = workspace.ALL_WORKSPACES
+    rows = (await session.execute(
+        select(_e, SequenceRecord.name, UserRecord.name).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(UserRecord, UserRecord.id == _e.sender_id)
+        .where(_e.contact_id.in_(ids), _e.status.in_(OPEN_ENROLLMENT)).order_by(_e.enrolled_at), execution_options=everywhere,
+    )).all()  # fmt: skip
+    if not rows:
+        return {}
+    versions = {e.version_id for e, _name, _rep in rows if e.version_id}
+    totals = dict((await session.execute(select(StepRecord.version_id, func.count()).where(StepRecord.version_id.in_(versions)).group_by(StepRecord.version_id), execution_options=everywhere)).all()) if versions else {}
+    done = dict((await session.execute(
+        select(RunRecord.enrollment_id, func.count()).where(RunRecord.enrollment_id.in_([e.id for e, _n, _r in rows]), RunRecord.status.in_(("sent", "done"))).group_by(RunRecord.enrollment_id), execution_options=everywhere,
+    )).all())  # fmt: skip
+    here = workspace.current(session)
+    found: dict[uuid.UUID, list[CampaignRef]] = {}
+    for e, name, rep in rows:
+        local = e.workspace == here
+        found.setdefault(e.contact_id, []).append(CampaignRef(
+            enrollment_id=e.id, sequence_id=e.sequence_id if local else None, name=name if local else f"A {workspace.LABELS.get(e.workspace, e.workspace)} campaign", rep=rep,
+            status=ENROLLMENT_STATUSES.get(e.status, e.status), step=e.current_step or None, of=totals.get(e.version_id), done=int(done.get(e.id, 0)), here=local,
+        ))  # fmt: skip
+    for refs in found.values():
+        refs.sort(key=lambda ref: not ref.here)  # this workspace's first; within each, in the order they were added
+    return found
+
+
 async def rows_by_account(session: AsyncSession, account_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[builder.PersonRow]]:
     """Everyone at these accounts, read together."""
     people = list((await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id.in_(account_ids)))).all())
@@ -200,12 +253,13 @@ def _touch_out(touch: builder.Touch, number: int) -> TouchOut:
 
 async def timeline_for(session: AsyncSession, people: list[ProspectRecord], viewer: uuid.UUID | None = None) -> CampaignTimeline:
     built = await read(session, people, viewer)
+    campaigns = await campaigns_of(session, [person.id for person, _row in built])
     rows = [
         PersonTouches(
             prospect_id=person.id, name=person.name, title=person.title, earlier=row.earlier,
             touches=[_touch_out(touch, index) for index, touch in enumerate(row.touches, start=row.earlier + 1)],
             current=CampaignState(label=row.current.label, step=row.current.step, of=row.current.of, next_label=row.current.next_label, next_at=row.current.next_at) if row.current else None,
-            pace=_pace_out(row.pace),
+            pace=_pace_out(row.pace), campaigns=campaigns.get(person.id, []),
         )
         for person, row in built
     ]  # fmt: skip
