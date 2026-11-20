@@ -13,10 +13,15 @@ def _n(count: int, one: str, many: str | None = None) -> str:
     return f"{count} {one if count == 1 else (many or one + 's')}"
 
 
-def describe(result: PullResult, since: datetime) -> list[str]:
+def describe(result: PullResult, since: datetime, cursor: datetime | None = None) -> list[str]:
     dry = IS_DRY.get()
-    days = max((datetime.now(UTC).date() - since.date()).days, 0)
-    notes = [f"Looks at responses submitted since {since:%d %b %Y} 00:00 UTC ({_n(days, 'day')} before today). A run never looks further back than the day before it runs, so older responses and tests are never imported."]
+    start = f"{cursor:%d %b %Y %H:%M} UTC" if cursor else None
+    if dry:
+        days = max((datetime.now(UTC).date() - since.date()).days, 0)
+        notes = [f"This dry run counts responses submitted since {since:%d %b %Y} 00:00 UTC ({_n(days, 'day')} back), only to show what LinkedIn holds."]
+        notes.append(f"A real run only imports responses from {start} on; nothing older is ever imported." if start else "No start point is set yet: the first real run sets it to that moment and imports nothing; after that it adds leads from then on.")
+    else:
+        notes = [f"Read responses submitted since {since:%d %b %Y %H:%M} UTC (the start point {start}, minus one hour of overlap that the response-id check makes safe). Nothing older is ever imported."]
     if not result.on:
         notes.append("Switch off: 'Pull LinkedIn lead form leads' (Lead automation) is off, so a run adds nothing." + (" Turn it on and run again to add leads." if not dry else ""))
         if not result.counted_only:

@@ -18,6 +18,7 @@ from gtm.integrations.brevo import ToolError
 from gtm.integrations.linkedin_leads import LinkedInLeads
 from gtm.modules.intake import linkedin_pull
 from gtm.modules.tool_sync.linkedin_check import check_version as _check_version
+from gtm.modules.tool_sync import linkedin_leads_cursor as cursor_mod
 from gtm.modules.tool_sync.linkedin_leads_notes import describe
 from gtm.modules.tool_sync.pull_window import IS_DRY
 from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
@@ -37,16 +38,22 @@ async def _fetch(client: Any, day: date) -> list[Site]:
 
 
 async def _pull(session: AsyncSession, client: Any, day: date) -> dict[str, Any]:
-    """The day's responses (and any later) on every form, as leads. A form that fails is counted; when every form fails the run fails with the reason, in plain words.
+    """A real run reads from the cursor (never before it); a dry run looks the number of days back it was asked and says what a real run would do. A form that fails is counted; when every form fails the run fails with the reason.
     A dry run with the switch off still counts what LinkedIn holds (read only), so a first look is meaningful."""
-    since = datetime(day.year, day.month, day.day, tzinfo=UTC)
-    result = await linkedin_pull.pull(session, client, since, isolate=True, count_if_off=IS_DRY.get())
-    notes = describe(result, since)
+    dry, cursor, started = IS_DRY.get(), await cursor_mod.read(session), datetime.now(UTC)
+    if not dry and cursor is None:
+        await cursor_mod.write(session, started)
+        return {"forms": 0, "responses": 0, "leads_new": 0, "pull_switch_off": 0, "notes": [f"First run: the start point is now set to {started:%d %b %Y %H:%M} UTC. Nothing older is ever imported; leads are added from this moment on (earlier ones came in from the sheets)."]}
+    since = datetime(day.year, day.month, day.day, tzinfo=UTC) if dry else cursor - cursor_mod.OVERLAP
+    result = await linkedin_pull.pull(session, client, since, isolate=True, count_if_off=dry)
+    notes = describe(result, since, cursor)
     if not result.on and not result.counted_only:
         return {"pull_switch_off": 1, "notes": notes}
     failed = [form for form in result.forms if form.error]
     if failed and len(failed) == len(result.forms):
         raise ToolError(f"The lead forms could not be read: {failed[0].error}")
+    if not dry and result.on:
+        await cursor_mod.write(session, started)  # only after a read that worked; the next run starts an hour before this moment
     return {
         "forms": len(result.forms),
         "forms_failed": len(failed),
@@ -77,7 +84,7 @@ SPEC = ToolSpec(
     fetch=_fetch,
     pull=_pull,
     dry_days=(1, 7, 30),
-    catch_up=False,  # the pull reads from its day to now and adds each response once, so a missed day is covered by the next run
+    catch_up=False,  # one run reads everything since the cursor, so a missed day is covered by the next run
     csv_fallback="Upload the lead form CSV from LinkedIn Campaign Manager on the Lead inbox (LinkedIn lead form upload).",
     keys=(),
 )
