@@ -52,7 +52,7 @@ describe("IdeaTabs", () => {
     show();
     expect(screen.getByText("A sharp angle")).toBeInTheDocument();
     expect(screen.getByText("implementation automation")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Search Console" })).toHaveAttribute("href", "https://x.example/q");
+    expect(screen.getByRole("link", { name: "x.example" })).toHaveAttribute("href", "https://x.example/q");
     expect(screen.getByRole("button", { name: /Accept/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Reject/ })).toBeInTheDocument();

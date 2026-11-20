@@ -25,29 +25,27 @@ export function acceptedLine(c: Counters, waiting: number = c.suggested): string
   return `${c.ever_accepted} of ${decided} decided were accepted${still ? `; ${still}` : ""}`;
 }
 
-type Evidence = { source?: string | null; excerpt?: string | null; ref?: string | null };
+type Evidence = { source?: string | null; excerpt?: string | null; ref?: string | null; title?: string | null };
 export type EvidenceLink = { href: string; label: string; title?: string };
 
-const RAW_TYPE = /^[a-z0-9_]+$/; // Studio labels a link with its type ("article", "competitor_page"): that is a code word, never shown as the link's name
-const shortWords = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max).replace(/\s+\S*$/, "")}…`);
+const sitename = (href: string): string => {
+  try {
+    return new URL(href).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
 
-/** The links an idea shows: web addresses only, each address once, each named by its title (a readable source name, else the start of its note, else its site), never by the raw type. A name two links share gets "(2)", "(3)". */
+/** The links an idea shows: web addresses only, each address once. A link is named by its site (beacon.li, no "www."), then " · " and its title when the evidence carries a real title field. Never a description snippet, never an ellipsis, never Studio's raw type. The same name twice gets "(2)", "(3)". */
 export function evidenceLinks(evidence: Evidence[]): EvidenceLink[] {
   const seen = new Set<string>();
   const links: EvidenceLink[] = [];
   for (const e of evidence) {
     if (!e.ref || !/^https?:\/\//.test(e.ref) || seen.has(e.ref)) continue;
     seen.add(e.ref);
-    let host = "";
-    try {
-      host = new URL(e.ref).hostname.replace(/^www\./, "");
-    } catch {
-      host = "";
-    }
-    const source = (e.source ?? "").trim();
-    const note = (e.excerpt ?? "").trim();
-    const label = (source && !RAW_TYPE.test(source) ? source : note ? shortWords(note, 48) : host) || `Source ${links.length + 1}`;
-    links.push({ href: e.ref, label, title: note || undefined });
+    const site = sitename(e.ref) || `Source ${links.length + 1}`;
+    const title = (e.title ?? "").trim();
+    links.push({ href: e.ref, label: title ? `${site} · ${title}` : site, title: title || undefined });
   }
   const used = new Map<string, number>();
   return links.map((l) => {
