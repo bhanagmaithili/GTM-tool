@@ -164,4 +164,18 @@ describe("cutQuoted", () => {
     // a reply that merely mentions working hours in a sentence stays whole
     expect(cutQuoted("Our working hours are 9 to 5, so call after lunch.").cut).toBe(false);
   });
+
+  it("cuts at a rule line made of underscores, dashes, equals signs or asterisks, and never shows one (Sanity 76)", () => {
+    const icims = "Please see our pricing.\nExample Pricing Options:\n________________________________________________________________\nFrom: Sam Other <sam.other@beacon.example>\nSent: 12 November 2026 12:51\nTo: Alex Example <alex@sample.example>";
+    expect(cutQuoted(icims)).toEqual({ shown: "Please see our pricing.\nExample Pricing Options:", cut: true });
+    for (const rule of ["___", "---", "===", "***", "_-_=*_", "________________"]) {
+      expect(cutQuoted(`No thanks.\n${rule}\nExample Sender\nDirector of Sales, Sample Group`)).toEqual({ shown: "No thanks.", cut: true });
+    }
+    // a rule line is never in the preview even when it is the first line
+    expect(cutQuoted("________\nNo thanks.").shown).toBe("No thanks.");
+    // two characters of dashes, or a dash in a sentence, are ordinary text
+    expect(cutQuoted("OK -- see you Tuesday - 10am\n-- \n").shown).toBe("OK -- see you Tuesday - 10am");
+    expect(cutQuoted("Fine.\n--").cut).toBe(true);
+    expect(cutQuoted("a - b\nc = d").cut).toBe(false);
+  });
 });
