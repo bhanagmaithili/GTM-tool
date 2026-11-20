@@ -56,6 +56,10 @@ type Controls = ReturnType<typeof useActivityQuery>;
  */
 export function ActivityRowsList({ data, isLoading, isError, controls, channels = ["email", "linkedin", "call", "other"] }: { data: QuotaActivityRows | undefined; isLoading: boolean; isError: boolean; controls: Controls; channels?: ActivityChannel[] }) {
   const filtered = Boolean(controls.query.q || controls.query.channel);
+  // The owner line is the same on every row of a person's own list: say it once above the list, and per row only when it differs.
+  const owner = data?.items[0]?.account_owner ?? "";
+  const why = data?.items[0]?.why ?? "";
+  const sameOwner = Boolean(data && data.items.length > 1 && (owner || why) && data.items.every((item) => (item.account_owner ?? "") === owner && (item.why ?? "") === why));
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -79,6 +83,7 @@ export function ActivityRowsList({ data, isLoading, isError, controls, channels 
       {data && data.all_total > 0 && data.total === 0 ? <EmptyState title="Nothing matches" description="Try another name or channel." /> : null}
       {data && data.total > 0 ? (
         <>
+          {sameOwner ? <p className="text-xs text-fg-subtle">{[owner ? `Account owner: ${owner}` : "", why ? `Counts: ${why}` : ""].filter(Boolean).join(" · ")}</p> : null}
           <ul className="divide-y divide-line">
             {data.items.map((item, i) => (
               <li key={`${item.at}-${controls.offset}-${i}`} className="grid grid-cols-[7.5rem_5.5rem_1fr] items-start gap-x-3 gap-y-0.5 py-2 text-sm">
@@ -88,7 +93,7 @@ export function ActivityRowsList({ data, isLoading, isError, controls, channels 
                   <div className="truncate text-fg">{[item.person, item.account].filter(Boolean).join(" · ") || "No person or account on file"}</div>
                   {item.text ? <TextLine item={item} /> : item.subject ? <div className="truncate text-xs text-fg-muted">{item.subject}</div> : null}
                   {item.outcome ? <div className="text-xs text-fg-subtle">{item.outcome.replace(/_/g, " ")}</div> : null}
-                  {item.account_owner || item.why ? <div className="text-xs text-fg-subtle">{[item.account_owner ? `Account owner: ${item.account_owner}` : "", item.why ? `Counts: ${item.why}` : ""].filter(Boolean).join(" · ")}</div> : null}
+                  {!sameOwner && (item.account_owner || item.why) ? <div className="text-xs text-fg-subtle">{[item.account_owner ? `Account owner: ${item.account_owner}` : "", item.why ? `Counts: ${item.why}` : ""].filter(Boolean).join(" · ")}</div> : null}
                 </div>
               </li>
             ))}

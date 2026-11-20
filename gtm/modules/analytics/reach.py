@@ -170,7 +170,7 @@ async def load(
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
     logged = await session.execute(
         select(touches.c.id.label("ref"), touches.c.created_at.label("at"), touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content, touches.c.metadata["event"].astext.label("event"), channel.label("channel"))
-        .where(channel.in_(_LOGGED), touches.c.created_at >= start, touches.c.created_at < end, lifecycle.not_outreach_off(touches.c.contact_id))
+        .where(channel.in_(_LOGGED), touches.c.created_at >= start, touches.c.created_at < end, lifecycle.not_outreach_off(touches.c.contact_id, touches.c.deal_id, touches.c.created_at))
     )  # fmt: skip
     for row in logged.all():
         if not counts(row.contact_id, row.deal_id):
@@ -259,7 +259,7 @@ async def _bounces(session: AsyncSession, start: datetime, end: datetime, known:
     rows = (await session.execute(
         select(drafts.c.bounced_at, drafts.c.contact_id, drafts.c.subject, enrollments.c.sender_id)
         .join(enrollments, enrollments.c.id == drafts.c.enrollment_id)
-        .where(drafts.c.channel == "email", drafts.c.bounced_at >= start, drafts.c.bounced_at < end, lifecycle.not_outreach_off(drafts.c.contact_id))
+        .where(drafts.c.channel == "email", drafts.c.bounced_at >= start, drafts.c.bounced_at < end, lifecycle.not_outreach_off(drafts.c.contact_id, None, drafts.c.bounced_at))
     )).all()  # fmt: skip
     for row in rows:
         if not counts(row.contact_id, None):

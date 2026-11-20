@@ -1,3 +1,4 @@
+import { answeredSplit } from "@/features/analytics/answered";
 import { keepPreviousData } from "@tanstack/react-query";
 import { ArrowRight, ChartColumnBig, Layers, Send, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -48,7 +49,7 @@ export function PartnerMyNumbers() {
             <StatTile
               label="Responded"
               value={formatNumber(a.responded)}
-              detail={`${a.positive} positive · ${a.negative} negative`}
+              detail={answeredSplit(a.responded, a.positive, a.negative)}
               hint="People at partner accounts who answered you in the period: a connected call or an email back. LinkedIn replies are not recorded yet."
             />
             <StatTile label="Meetings booked" value={formatNumber(a.meetings_booked)} hint="Partner meetings put on the calendar in the period for accounts you are the partner AE or SDR of." />

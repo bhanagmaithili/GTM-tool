@@ -99,7 +99,7 @@ def social_filter(start: datetime, end: datetime, channels: tuple[str, ...] = ("
 
     a = _activities
     channel = func.coalesce(func.nullif(func.lower(a.c.medium), ""), func.lower(a.c.type))
-    return channel, and_(channel.in_(channels), a.c.created_by_id.is_not(None), a.c.created_at >= start, a.c.created_at < end, *([lifecycle.not_outreach_off(a.c.contact_id)] if outreach_only else []))
+    return channel, and_(channel.in_(channels), a.c.created_by_id.is_not(None), a.c.created_at >= start, a.c.created_at < end, *([lifecycle.not_outreach_off(a.c.contact_id, a.c.deal_id, a.c.created_at)] if outreach_only else []))
 
 
 async def touches(session: AsyncSession, start: datetime, end: datetime, channels: tuple[str, ...] = ("linkedin", "whatsapp"), owners: ownership.TouchOwners | None = None, outreach_only: bool = True) -> Counter[tuple[uuid.UUID | None, str]]:

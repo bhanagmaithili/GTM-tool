@@ -1,3 +1,4 @@
+import { answeredSplit } from "@/features/analytics/answered";
 import { keepPreviousData } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -84,7 +85,7 @@ function columns(
       label: "Conversations",
       hint: "Different people whose call connected or who replied by email (LinkedIn replies join once they are recorded). Positive and negative are their latest outcome.",
       value: (r) => r.responded,
-      sub: (r) => (r.responded ? `${r.positive} pos · ${r.negative} neg` : ""),
+      sub: (r) => (r.responded ? answeredSplit(r.responded, r.positive, r.negative) : ""),
     },
     {
       key: "booked",

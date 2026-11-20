@@ -8,6 +8,7 @@ import type { ActivityMetric } from "@/shared/api/legacyDrilldowns";
 import { cn } from "@/shared/lib/cn";
 import { Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
 import { ActivitySheet, type ActivityDrill } from "../ActivitySheet";
+import { answeredSplit } from "../answered";
 import { ActivityKindSheet, type KindDrill } from "./ActivityKindSheet";
 import { scopeLabel, scopeRange, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 import { CampaignCard } from "./CampaignCard";
@@ -45,7 +46,7 @@ function columns(open: Open, openKind: OpenKind, ae: boolean, others = false): C
     { key: "whatsapp", label: "WhatsApp", hint: BY_HAND, value: (r) => r.whatsapp ?? 0 },
     { key: "imessage", label: "iMessage", hint: BY_HAND, value: (r) => r.imessage ?? 0 },
     { key: "video_pitch", label: "Video pitch", hint: BY_HAND, value: (r) => r.video_pitch ?? 0 },
-    { key: "responded", label: "Responded", hint: "Different people whose call connected, who emailed back or who wrote back on LinkedIn, each once. Positive and negative are their latest outcome. Click for the people and what they said, by way of answering.", value: (r) => r.responded, sub: (r) => (r.responded ? `${r.positive} pos · ${r.negative} neg · ${Math.max(r.responded - r.positive - r.negative, 0)} other` : ""), open: (r) => openKind(r, { kind: "responded", title: "Responded", row: r }) },
+    { key: "responded", label: "Responded", hint: "Different people whose call connected, who emailed back or who wrote back on LinkedIn, each once. Positive and negative are their latest outcome. Click for the people and what they said, by way of answering.", value: (r) => r.responded, sub: (r) => (r.responded ? answeredSplit(r.responded, r.positive, r.negative) : ""), open: (r) => openKind(r, { kind: "responded", title: "Responded", row: r }) },
     ...(ae && !others ? [{ key: "new_meetings", label: "New meetings", hint: "Deals they own where the account reached Demo scheduled for the first time in the period, each once, on the day it got there. A repeat meeting, or a deal coming back to Demo scheduled, isn't new.", value: (r: RepActivity) => r.new_meetings, open: (r: RepActivity) => open(r, "ae_new_meetings", "New meetings") }] : []),
     ae
       ? { key: "meetings", label: "Meetings", hint: "Every meeting with prospects on their calendar or tl;dv, repeats included. Customer calls and ignored meetings are left out.", value: (r) => r.meetings, open: (r) => open(r, "meetings", "Meetings") }
@@ -88,7 +89,7 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
       <p className="text-xs text-fg-muted">Counting {[scopeLabel(scope), scopeRange(scope)].filter(Boolean).filter((part, i, all) => all.indexOf(part) === i).join(" · ")}. My numbers and Quota count the period they are set to: set them the same to compare.</p>
       <Section icon={<Headset aria-hidden className="size-4 text-fg-muted" />} title="SDRs">
         <NumberTable rows={sdrs} columns={columns(open, openKind, false)} total rowKey={(r) => r.id} first={{ label: "SDR", value: (r) => r.name }} />
-        {targetLine ? <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Weekly targets: {targetLine}.</p> : null}
+        {targetLine && scope.windowDays === 7 && !scope.from ? <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Weekly targets: {targetLine}.</p> : null}
       </Section>
       <Section icon={<Briefcase aria-hidden className="size-4 text-fg-muted" />} title="AEs">
         <NumberTable rows={aes} columns={columns(open, openKind, true)} total rowKey={(r) => r.id} first={{ label: "AE", value: (r) => r.name }} />

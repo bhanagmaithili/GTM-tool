@@ -229,6 +229,9 @@ async def test_a_partner_deal_at_fit_confirmed_or_later_is_a_deal_not_outreach_a
     # The world's partner deal is at Meeting scheduled: still outreach (the two tests above rest on it).
     assert (await calls())["calls"] == 1
     for stage, counts in (("p_first_meeting_done", 1), ("p_fit_confirmed", 0), ("p_pilot_live", 0), ("p_active", 0), ("p_lost", 1)):
+        # A deal is judged by the stage it had when the call was made (its history), so a stage change before the call is recorded as one.
         await db_session.execute(text("UPDATE deals SET stage = :stage WHERE name = 'Partner deal'"), {"stage": stage})
+        await db_session.execute(text("DELETE FROM deal_stage_history WHERE deal_id = (SELECT id FROM deals WHERE name = 'Partner deal')"))
+        await db_session.execute(text("INSERT INTO deal_stage_history (id, deal_id, from_stage, to_stage, changed_at) SELECT gen_random_uuid(), id, NULL, :stage, now() - interval '2 days' FROM deals WHERE name = 'Partner deal'"), {"stage": stage})
         await db_session.commit()
         assert (await calls())["calls"] == counts, stage
