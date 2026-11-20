@@ -10,7 +10,7 @@ const QUOTED = [
   /^\s*On\b[^\n]{5,300}\n[^\n]{0,200}\bwrote:?\s*$/im, // the same, broken over two lines
   /^\s*-{2,}\s*(Original Message|Forwarded message)/im,
   /^\s*From:\s.+(?:\n[^\n]*){0,5}?\n\s*(?:Sent|Date|To|Cc|Subject):/im, // a From:/Sent:/To: header block
-  /^\s*_{5,}\s*$/m,
+  /^\s*[_=*-]{3,}\s*$/m, // a rule line (underscores, dashes, equals signs, asterisks): the start of a footer or a quoted block
   /^--\s*$/m, /^\s*Sent from my /im, /^\s*Sent from (Mail|Outlook|Yahoo)/im, /^\s*Get Outlook for /im,
   // A meeting invitation pasted into or sent as the mail, and the footer lines of a calendar or out-of-office signature: not what they said.
   /^\s*Microsoft Teams (meeting|Need help)/im, /^\s*Join (the meeting now|on your computer|Zoom Meeting|with Google Meet)/im, /^\s*Meeting ID:/im,
@@ -116,7 +116,7 @@ const contactOnly = (line: string) => ADDRESS.test(line) || (PHONE.test(line) &&
 const MEETING_LINE = /^\s*(Meeting ID|Passcode|Password|Dial in by phone|Phone conference ID|Need help\?|Or call in|One tap mobile|Join (the meeting|on your computer|Zoom Meeting|with Google Meet)|Click here to join|Microsoft Teams meeting)\b|^\s*\+?\d[\d ,()-]{5,}#/i;
 
 function isContactLine(raw: string): boolean {
-  if (MEETING_LINE.test(raw)) return true;
+  if (MEETING_LINE.test(raw) || /^\s*[_=*-]{3,}\s*$/.test(raw)) return true;
   const left = withoutLinks(raw).replace(EMAIL, " ").replace(URL, " ").replace(PHONE, " ").replace(/x\d+/gi, " ").replace(/[|:;,()\-–]/g, " ").trim();
   const had = EMAIL.test(raw) || URL.test(raw) || PHONE.test(raw) || LINK_NOISE.test(raw);
   LINK_NOISE.lastIndex = 0;
