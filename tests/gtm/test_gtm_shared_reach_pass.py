@@ -200,3 +200,81 @@ async def test_no_route_changes_a_shared_pass_in_place_and_it_cannot_be_changed_
         work.events.append(None)  # type: ignore[attr-defined]
     with pytest.raises(TypeError):
         some.by_rep[uuid.uuid4()] = work  # type: ignore[index]
+
+
+class _Anyone:
+    """The stand-in some callers pass for "every person": equal to anything, and not hashable."""
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+
+def _same(a, b) -> bool:
+    return {k: (w.calls, w.emails, w.linkedin, sorted(w.reached), sorted(w.responded), len(w.events)) for k, w in a.by_rep.items()} == {k: (w.calls, w.emails, w.linkedin, sorted(w.reached), sorted(w.responded), len(w.events)) for k, w in b.by_rep.items()}
+
+
+async def test_every_shape_of_caller_works_with_the_sharing_on_and_gives_the_same_figures(db_session, monkeypatch):
+    """Every way the load() call sites ask (grep of gtm: no keep, a person, keep_unassigned, geographies, a visible set), plus an equals-everything keep: no TypeError, identical figures, and nothing odd kept."""
+    w = await _fixture(db_session)
+    stages = await load_stages(db_session)
+    now = utc_now_naive()
+    start, end = now - timedelta(days=30), now
+    some = {uuid.uuid4(), uuid.uuid4()}
+    shapes = [
+        {}, {"keep": w["sdr_id"]}, {"keep": w["ae_id"]}, {"keep_unassigned": True}, {"geographies": {"America"}}, {"within": some}, {"within": set()},
+        {"keep": w["sdr_id"], "within": some}, {"keep": _Anyone()}, {"keep": _Anyone(), "geographies": {"America"}},
+    ]
+    off = []
+    for shape in shapes:
+        off.append(await reach._load(db_session, start, end, stages, **shape))
+    monkeypatch.setattr(reach, "CACHE_SECONDS", 30.0)
+    reach._cache.clear()
+    for shape, plain in zip(shapes, off, strict=True):
+        first = await reach.load(db_session, start, end, stages, **shape)
+        again = await reach.load(db_session, start, end, stages, **shape)
+        assert _same(first, plain) and _same(again, plain), shape
+    # Only plain keys were kept; the equals-everything caller built its own pass every time and left no entry.
+    assert all(type(part) in (str, type(start), tuple, uuid.UUID, bool, type(None)) for key in reach._cache for part in key)
+    before = len(reach._cache)
+    await reach.load(db_session, start, end, stages, keep=_Anyone())
+    assert len(reach._cache) == before
+
+
+async def test_a_key_is_none_for_anything_that_is_not_a_plain_value():
+    from datetime import datetime
+
+    now = datetime(2026, 11, 21, 12, 0, 0)
+
+    class _Session:
+        info: dict = {}
+
+    key = lambda **kw: reach._key(_Session(), now, now, "stages", kw.get("geographies"), kw.get("keep"), kw.get("within"), kw.get("keep_unassigned", False))  # noqa: E731
+    assert key() is not None and key(keep=uuid.uuid4()) is not None and key(within={uuid.uuid4()}) is not None and key(geographies={"America"}) is not None
+    for odd in (_Anyone(), object(), [1], {"a": 1}):
+        assert key(keep=odd) is None
+    assert key(within=[uuid.uuid4()]) is None and key(within={_Anyone.__name__: 1}) is None
+    assert key(geographies={1}) is None
+
+
+@pytest.mark.parametrize("side", ["sales", "partners"])
+@pytest.mark.parametrize(("path", "params"), [
+    ("/api/v2/analytics/activity", {"window_days": 30}), ("/api/v2/analytics/mine", {"window_days": 30}), ("/api/v2/analytics/funnel", {"window_days": 30}),
+    ("/api/v2/analytics/mine/activity-rows", {"window_days": 30, "kind": "calls"}), ("/api/v2/analytics/mine/activity-rows", {"window_days": 30, "kind": "emails"}),
+    ("/api/v2/analytics/mine/activity-rows", {"window_days": 30, "kind": "responded"}), ("/api/v2/analytics/activity/unassigned-rows", {"window_days": 30}),
+    ("/api/v2/analytics/partners/mine", {"window_days": 30}),
+])
+async def test_every_analytics_route_answers_the_same_with_the_sharing_on_as_off(api, db_session, monkeypatch, side, path, params):
+    """The suite runs with the sharing off, which hides a failure that only the cache's key can cause: each route, in each workspace, off then on twice, must give one body."""
+    w = await _fixture(db_session)
+    headers = {**bearer(w["admin"]), **({workspace.HEADER: "partner"} if side == "partners" else {})}
+    if side == "partners" and "partners" not in path and "activity" not in path and "mine" not in path:
+        pytest.skip("a Sales-only route")
+    plain = await api.get(path, params=params, headers=headers)
+    monkeypatch.setattr(reach, "CACHE_SECONDS", 30.0)
+    reach._cache.clear()
+    first = await api.get(path, params=params, headers=headers)
+    second = await api.get(path, params=params, headers=headers)
+    assert plain.status_code < 500 and first.status_code == plain.status_code == second.status_code, (side, path, first.text[:200])
+    assert first.json() == plain.json() == second.json() if plain.status_code == 200 else True

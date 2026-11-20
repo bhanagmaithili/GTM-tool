@@ -138,7 +138,26 @@ def _within_key(within: set[uuid.UUID] | None) -> tuple | None:
     return (len(within), hashlib.sha256(",".join(sorted(str(item) for item in within)).encode()).hexdigest())
 
 
-def _key(session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies, keep, within, keep_unassigned) -> tuple:
+_PLAIN_IDS = (uuid.UUID, str, int)
+
+
+def _plain(value: object) -> bool:
+    return value is None or type(value) in _PLAIN_IDS
+
+
+def _key(session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies, keep, within, keep_unassigned) -> tuple | None:
+    """The key a pass is shared under, or None when anything asked for is not a plain value (then the pass is built for that caller alone and kept by nobody).
+
+    A key only ever holds a workspace name, datetimes, strings, a person's id and a digest: never an object whose equality or hash is its own (a "matches anyone" stand-in for a person, an unhashable
+    set), because such a key would raise on lookup or hand one caller another's pass.
+    """
+    safe = (
+        _plain(keep) and type(keep_unassigned) is bool and type(start) is datetime and type(end) is datetime
+        and (geographies is None or (type(geographies) in (set, frozenset, list, tuple) and all(type(g) is str for g in geographies)))
+        and (within is None or (type(within) in (set, frozenset) and all(type(item) in (uuid.UUID, str) for item in within)))
+    )  # fmt: skip
+    if not safe:
+        return None
     # The end of a live period is "now", different by microseconds for each card: share the pass within the same half minute.
     shared_end = end.replace(second=(end.second // 30) * 30, microsecond=0)
     return (
@@ -154,6 +173,8 @@ async def load(
     if CACHE_SECONDS <= 0:
         return await _load(session, start, end, stages, geographies, keep, within, keep_unassigned)
     key = _key(session, start, end, stages, geographies, keep, within, keep_unassigned)
+    if key is None:  # something that is not a plain value was asked for: no sharing, no key
+        return await _load(session, start, end, stages, geographies, keep, within, keep_unassigned)
     now = time.monotonic()
     hit = _cache.get(key)
     if hit and hit[0] > now:
