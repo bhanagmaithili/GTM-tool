@@ -8,6 +8,7 @@ import type { ContentPieceCounts, ListContentPiecesScope } from "@/shared/api/ge
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { formatRelative } from "@/shared/lib/format";
 import { utc } from "./utcTime";
+import { useViewerZone } from "./useViewerZone";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, Tag, toast } from "@/shared/ui";
 import { ApprovalSettingsDialog } from "./ApprovalSettingsDialog";
@@ -38,6 +39,7 @@ export function ReviewSendPage() {
   const [adding, setAdding] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const me = useMe();
+  useViewerZone(); // times on the page are shown in the person's work zone (else their browser's, else IST), the zone named
   const queryClient = useQueryClient();
   const byLink = useApproveContentPieceByLink();
   const used = useRef(false);

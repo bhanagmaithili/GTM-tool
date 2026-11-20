@@ -10,7 +10,7 @@ import json
 from datetime import datetime
 from typing import Any
 
-from gtm.modules.content import check_rows
+from gtm.modules.content import check_rows, checker_words
 from gtm.modules.content.models import ContentPieceRecord as Piece
 
 VERDICTS = ("pass", "flag", "fail")
@@ -66,13 +66,11 @@ def _raw(part: Any) -> dict[str, Any]:
 
 
 def short_line(found: dict[str, Any] | None) -> str:
-    """One plain line for the History comment instead of the raw answer, e.g. "The Checker said fail: 2 to fix.", or "" when the answer carries no check."""
+    """One plain line for the History comment instead of the raw answer, e.g. "Checker: 2 of 11 checks failed" (content/checker_words.py, the one wording), or "" when the answer carries no check."""
     checked = parse(found)
     if not checked:
         return ""
-    to_fix = len(checked["issues"])
-    said = f"The Checker said {checked['verdict']}" if checked["verdict"] else "The Checker answered without a pass, flag or fail"
-    return f"{said}: {to_fix} to look at." if to_fix else f"{said}."
+    return checker_words.line(checked["verdict"], check_rows.rows_of(checked["raw"]))  # the one wording and count, as on every other screen
 
 
 def parse(found: dict[str, Any] | None) -> dict[str, Any] | None:

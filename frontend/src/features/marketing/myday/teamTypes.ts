@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/shared/api/http";
 import { myDayUrl } from "./useMarketingMyDay";
 import type { MyDayStaleApproval, MyDayTab } from "./types";
+import { viewerZone } from "../review/utcTime";
 
 // Hand-written from the X-11 contract (GET /marketing/my-day). Swap for the generated client once it is regenerated.
 export type { MyDayStaleApproval, MyDayTab };
@@ -43,7 +44,7 @@ export interface MyDayTabAnswer {
 }
 
 const MINUTE = 60_000;
-const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const TZ = viewerZone();
 
 /** One tab of the Marketing My day, for the two tabs this file's components draw (Done and Team). */
 export function useMyDayTab(tab: "done" | "team") {

@@ -6,8 +6,14 @@ import { InboxItemRow } from "@/features/inbox/InboxItemRow";
 import { useInboxActions } from "@/features/inbox/useInboxActions";
 import { useGetInbox, useGetInboxCounts } from "@/shared/api/generated/inbox/inbox";
 import { cn } from "@/shared/lib/cn";
+import { useMe } from "@/shared/session/me";
+import { asWorkspace, useWorkingIn } from "@/shared/session/workspace";
 import { useNow } from "@/shared/lib/useNow";
+import { isMarketingRole } from "./marketingFence";
 import { Button, EmptyState, Popover, PopoverContent, PopoverTrigger, Skeleton, Tooltip } from "@/shared/ui";
+
+export const SALES_EMPTY = "Reminders and alerts about your prospects and deals show up here.";
+export const MARKETING_EMPTY = "Nothing needs you right now. Pieces to approve, themes to choose and drafts to read will show here.";
 
 /**
  * The inbox at a glance: what needs you first, then unread news, each one a click from done or snoozed.
@@ -16,6 +22,9 @@ import { Button, EmptyState, Popover, PopoverContent, PopoverTrigger, Skeleton, 
 export function Notifications({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const now = useNow();
+  const { data: me } = useMe();
+  const workingIn = useWorkingIn(asWorkspace(me?.home_workspace));
+  const marketing = isMarketingRole(me?.role) || workingIn === "marketing"; // Marketing people (and anyone working in Marketing) read Marketing's words; Sales and Partners keep theirs
   const counts = useGetInboxCounts({ query: { refetchInterval: 45_000, refetchOnWindowFocus: true, staleTime: 20_000 } });
   const action = useGetInbox({ box: "action" }, { query: { enabled: open, staleTime: 0 } });
   const updates = useGetInbox({ box: "updates" }, { query: { enabled: open, staleTime: 0 } });
@@ -61,7 +70,7 @@ export function Notifications({ className }: { className?: string }) {
               <Skeleton className="h-10" />
             </div>
           ) : !todo.length && !news.length ? (
-            <EmptyState icon={Bell} title="You're all caught up" description="Reminders and alerts about your prospects and deals show up here." />
+            <EmptyState icon={Bell} title="You're all caught up" description={marketing ? MARKETING_EMPTY : SALES_EMPTY} />
           ) : (
             <>
               {todo.length ? (

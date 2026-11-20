@@ -241,9 +241,9 @@ async def test_an_author_first_agent_draft_reads_edit_the_draft_with_our_reason_
     assert rows[str(own.id)].title == "Finish the draft: Own draft" and rows[str(own.id)].link.endswith("&focus=edit")
     assert rows[str(handoff.id)].title == "Approve: Hand-off" and rows[str(handoff.id)].link.endswith("&focus=approve")
     counts = (await api.get(f"{PIECES}/counts", headers=hh)).json()
-    assert (counts["waiting_on_me"], counts["my_drafts"], counts["ready_to_make_live"]) == (3, 3, 0)
+    assert (counts["waiting_on_me"], counts["my_drafts"], counts["ready_to_make_live"]) == (3, 2, 0)
     assert counts["approving"] == 1  # only the hand-off; neither draft is a To approve row
     assert (await api.get(f"{DAY}?tz=UTC", headers=hh)).json()["counts"]["to_approve"] == counts["approving"]
-    for scope, want in (("mine", {"Encore recap", "Own draft", "Hand-off"}), ("authored", {"Encore recap", "Own draft", "Hand-off"}), ("approving", {"Hand-off"}), ("ready", set())):
+    for scope, want in (("mine", {"Encore recap", "Own draft", "Hand-off"}), ("authored", {"Encore recap", "Own draft"}), ("approving", {"Hand-off"}), ("ready", set())):
         assert {r["title"] for r in (await api.get(PIECES, headers=hh, params={"scope": scope})).json()} == want, scope
     assert (await api.get(f"{PIECES}/counts", headers=rh)).json()["approving"] == 0

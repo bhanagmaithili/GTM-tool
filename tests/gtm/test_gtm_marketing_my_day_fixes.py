@@ -92,9 +92,9 @@ async def test_titles_are_verb_first_with_a_reason_per_kind(db_session):
     f = out["Fix the Brevo sync"]
     assert f.link == "/settings/integrations" and "12 Nov 2026" in f.reason
     assert out["Decide: HighRadius naming"].open_as == "task" and out["Decide: HighRadius naming"].link is None
-    assert out["Plain thing"].reason.startswith("Added by ")
+    assert out["Plain thing"].reason is None  # never "Added by <person> on <date>": that is not a reason
     p = out["Approve: How to cut time"]
-    assert p.reason == "Blog · Checker failed 2 of 12 · waiting since 19 Nov" and p.open_as == "piece" and p.open_id == str(approver.id)
+    assert p.reason == "Blog · Checker: 2 of 12 checks failed · waiting since 19 Nov" and p.open_as == "piece" and p.open_id == str(approver.id)
 
 
 async def test_test_items_are_hidden_and_old_tasks_still_listed_for_the_fold(db_session):

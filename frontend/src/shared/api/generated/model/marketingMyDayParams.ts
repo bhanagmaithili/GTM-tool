@@ -13,8 +13,7 @@ tab?: MarketingMyDayTab;
  */
 tag?: 'london_event' | 'review' | 'planning' | 'lead' | 'audit_finding' | 'measure' | 'task' | null;
 /**
- * Your time zone: 'today' and 'overdue' follow your clock.
- * @maxLength 64
+ * Your time zone: 'today' and 'overdue' follow your clock. Left out: your work time zone, else IST (the team's zone), never UTC.
  */
-tz?: string;
+tz?: string | null;
 };

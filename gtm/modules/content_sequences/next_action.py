@@ -56,6 +56,7 @@ class Resolved:
     piece_id: uuid.UUID | None = None
     focus: str | None = None
     states: list[str] = field(default_factory=list)  # one per step: done | current | todo
+    kind: str | None = None  # the current step's kind (theme_request, agent, review, ...), set by piece_next for a piece-based row
 
 
 def plain_step(st: Step) -> str:

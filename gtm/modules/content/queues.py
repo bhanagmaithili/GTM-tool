@@ -21,6 +21,7 @@ from gtm.modules.content_sequences.models import ContentStepRecord as Step
 Tab = Literal["waiting_on_me", "to_approve", "ready_to_make_live", "my_drafts", "all"]
 TABS: tuple[Tab, ...] = ("waiting_on_me", "to_approve", "ready_to_make_live", "my_drafts", "all")
 WAITING_STATUSES = ("draft", "in_review", "sent_back")  # an approved piece is no longer waiting: it is Ready to make live
+DRAFTING_STATUSES = ("draft", "sent_back")  # My drafts: what I wrote and am still writing (a piece sent back is written again). In review, approved and posted pieces are not drafts: they are in To approve, Ready to make live or All
 # One pattern for Python and Postgres (both read \s and the lookahead the same way): "[TEST] x", "TEST x", "TEST-VERIFY x", not "Testing" or "Test results".
 TEST_TITLE = r"^\s*\[?TEST(-VERIFY)?\]?(?![A-Za-z0-9])"
 _TEST = re.compile(TEST_TITLE)
@@ -66,7 +67,7 @@ def where_for(tab: Tab, user_id: uuid.UUID) -> ColumnElement[bool]:
     if tab == "ready_to_make_live":  # the publisher: publisher_expr (make-live step assignee, else the piece's owner)
         return (publisher_expr() == user_id) & (Piece.status == "approved") & not_test()
     if tab == "my_drafts":
-        return (Piece.author_id == user_id) & not_test()
+        return (Piece.author_id == user_id) & Piece.status.in_(DRAFTING_STATUSES) & not_test()
     return not_test()
 
 

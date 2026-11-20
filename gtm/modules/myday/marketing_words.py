@@ -9,6 +9,8 @@ import re
 from datetime import date, datetime
 from typing import Any
 
+from gtm.modules.content import checker_words
+
 SEQUENCES_PAGE = "/marketing/sequences"
 SYNC_SETTINGS = "/settings/integrations"
 _THEME_TITLE = re.compile(r"^Give the theme for (.+?)(?: \(\d{4}-\d{2}-\d{2}\))?$")
@@ -61,8 +63,36 @@ def _late(days_late: int) -> str:
     return f"{days_late} {'day' if days_late == 1 else 'days'} late. " if days_late > 0 else ""
 
 
-def task_words(what: str, title: str, payload: Any, *, days_late: int, since: date | datetime | None, event: str | None, creator: str | None, channel: str | None = None) -> tuple[str, str]:
-    """(title, reason) of a task row, verb first. A task about nothing in particular keeps the words its author gave it and says who added it."""
+ABM_SETUP = ("Name the play for this account", "Draft the account page", "Check three persona contacts are on the account", "Check the account is on the ad list")  # marketing_abm.service.SETUP_TASKS
+_LINE = re.compile(r"\S")
+MEANINGFUL = 12  # a description shorter than this ("fyi", "todo") says nothing
+
+
+def purpose_of(title: str, *, source: str | None, entity_type: str | None, description: str | None, done_when: str | None) -> str | None:
+    """What a hand-made or module-made task is FOR, in one plain sentence, from what the task itself carries; None when it carries nothing meaningful (the row then has no second line).
+    Never who created it and never a date: neither is a reason. Mapped: source expansion / community, the four ABM setup tasks (title), 'Done when' text, the task's own description.
+    Not mapped (no second line unless the task has a description or 'Done when'): everything else, including manual tasks, briefs and plan items with nothing written on them."""
+    if source == "expansion":
+        return "A customer reached a moment worth growing. Accepting or declining the play decides whether Marketing starts it."
+    if source == "community":
+        return "A community thread waits for a reply. Answering it, or closing the card, finishes this."
+    if entity_type == "company" and any(title.startswith(f"{t}:") for t in ABM_SETUP):
+        return "Part of setting up this Tier 1 account. The account is not fully set up until it is done."
+    if (done_when or "").strip():
+        return f"Done when: {_one_line(done_when, 140)}"
+    text = _one_line(description, 140) if description else ""
+    return text if len(text) >= MEANINGFUL and text.lower() != title.strip().lower() else None
+
+
+def _one_line(text: str | None, limit: int) -> str:
+    first = next((ln.strip() for ln in (text or "").splitlines() if _LINE.search(ln)), "")
+    return first if len(first) <= limit else first[: limit - 1].rstrip() + "…"
+
+
+def task_words(what: str, title: str, payload: Any, *, days_late: int, since: date | datetime | None, event: str | None, creator: str | None = None, channel: str | None = None,
+               source: str | None = None, entity_type: str | None = None, description: str | None = None, done_when: str | None = None) -> tuple[str, str | None]:
+    """(title, reason) of a task row, verb first. A task about nothing in particular keeps the words its author gave it, with its real purpose when it has one (``purpose_of``) and no second line when it has none.
+    ``creator`` is kept for callers; it is never used as a reason."""
     waiting = f"Waiting since {short_date(since)}." if since else ""
     if what == "theme":
         m = _THEME_TITLE.match(title)
@@ -92,21 +122,20 @@ def task_words(what: str, title: str, payload: Any, *, days_late: int, since: da
         return title, f"For {event}." if event else "A London event task."
     if what == "step":
         return title, "A step of your content sequence."
-    return title, f"Added by {creator} on {short_date(since)}." if creator and since else f"Added on {short_date(since)}." if since else "A task on your list."
+    return title, purpose_of(title, source=source, entity_type=entity_type, description=description, done_when=done_when)
 
 
 def checker_part(verdict: str | None, rows: list[dict]) -> str | None:
-    """'Checker failed 2 of 12' / 'Checker flagged 1 of 12' from the Checker's own per-check answer; nothing for a pass or no verdict."""
-    if verdict not in ("fail", "flag"):
-        return None
-    bad = sum(1 for r in rows if r.get("result") == ("fail" if verdict == "fail" else "warn"))
-    word = "failed" if verdict == "fail" else "flagged"
-    return f"Checker {word} {bad} of {len(rows)}" if rows and bad else f"Checker {word}"
+    """The Checker's line (content/checker_words.py, the one wording) for a fail or a flag; nothing for a pass or no verdict (nothing to look at)."""
+    return checker_words.line(verdict, rows) if verdict in ("fail", "flag") else None
 
 
-def piece_words(piece: Any, user_id: Any, *, approver_name: str | None, check_rows: list[dict]) -> tuple[str, str]:
-    """(title, reason) of a Review & send piece row: Approve it (I am the approver), Fix it (sent back), Finish the draft, Make it live, or wait (in review with someone else)."""
+def piece_words(piece: Any, user_id: Any, *, approver_name: str | None, check_rows: list[dict], theme_waiting: bool = False) -> tuple[str, str]:
+    """(title, reason) of a Review & send piece row: Approve it (I am the approver), Fix it (sent back), Finish the draft, Make it live, or wait (in review with someone else).
+    ``theme_waiting``: the Sequences page's next step for this empty draft is the theme (content_sequences/piece_next.py), so the row says so instead of "Finish the draft"."""
     status, kind = piece.status, PIECE_KINDS.get(piece.kind or "", (piece.kind or "Piece").replace("_", " ").capitalize())
+    if theme_waiting and status in ("draft", "sent_back"):
+        return f"Choose the theme: {piece.title}", " · ".join([kind, "Waiting for a theme", f"waiting since {short_date(piece.updated_at)}"])
     if status == "in_review" and piece.approver_id == user_id:
         title, lead = f"Approve: {piece.title}", None
     elif status == "in_review":

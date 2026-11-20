@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import { useGetPickup } from "@/shared/api/generated/my-day/my-day";
 import { formatNumber } from "@/shared/lib/format";
 import { Button, Card, ErrorState, Skeleton } from "@/shared/ui";
+import { viewerZone } from "../review/utcTime";
 
-const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const TZ = viewerZone();
 const MINUTE = 60_000;
 
 function Count({ label, value, hint, to }: { label: string; value: number | undefined; hint: string; to: string }) {

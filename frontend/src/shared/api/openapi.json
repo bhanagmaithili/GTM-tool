@@ -151997,16 +151997,22 @@
             }
           },
           {
-            "description": "Your time zone: 'today' and 'overdue' follow your clock.",
+            "description": "Your time zone: 'today' and 'overdue' follow your clock. Left out: your work time zone, else IST (the team's zone), never UTC.",
             "in": "query",
             "name": "tz",
             "required": false,
             "schema": {
-              "default": "UTC",
-              "description": "Your time zone: 'today' and 'overdue' follow your clock.",
-              "maxLength": 64,
-              "title": "Tz",
-              "type": "string"
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Your time zone: 'today' and 'overdue' follow your clock. Left out: your work time zone, else IST (the team's zone), never UTC.",
+              "title": "Tz"
             }
           }
         ],

@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content import chains, check_rows, queues
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import author_first
+from gtm.modules.content_sequences import author_first, piece_next
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.events import checklist
@@ -124,7 +124,7 @@ def _task_item(r, zone, today, sunday, names, ident, step_kind: str | None = Non
     label = r.title[len(r.event_name) + 2:] if r.event_name and r.title.startswith(f"{r.event_name}: ") else r.title
     tag = tag_of(kind)
     what = words.what_of(kind, r.title, r.source, r.system_key, r.action_payload, step_kind)
-    label, reason = words.task_words(what, label, r.action_payload, days_late=(today - due).days if due else 0, since=r.created_at, event=r.event_name, creator=names.get(r.created_by_id), channel=r.channel)
+    label, reason = words.task_words(what, label, r.action_payload, days_late=(today - due).days if due else 0, since=r.created_at, event=r.event_name, channel=r.channel, source=r.source, entity_type=r.entity_type, description=r.description, done_when=r.done_when)
     link = (r.action_payload or {}).get("link") if kind == "backlog_todo" else words.place_of(what)  # a backlog item opens the channel and tab it names (planning); the sequences page and the sync settings are where theirs are done
     open_as, open_id = ("event", str(r.entity_id)) if tag == "london_event" and r.entity_type == "event" else ("finding", source_id) if kind == "audit_finding" else ("task", str(r.id))
     return MyDayItem(key=f"task:{r.id}", source_kind=kind, source_id=source_id, title=label, owner_id=r.assigned_to_id, owner_name=names.get(r.assigned_to_id), due_on=due,
@@ -180,9 +180,14 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
         item = _task_item(r, zone, today, sunday, names, (kind, source_id), step_kinds.get(source_id))
         found.setdefault((kind, source_id), item)
     agent_drafts = await _agent_drafts(session, waiting)
+    task_rows = {i.task_id for i in found.values() if i.task_id}
     for p in waiting:  # the piece is the row for review / approve / publish
         due = piece_due.get(p.id, today)
-        title, reason = words.piece_words(p, user_id, approver_name=names.get(p.approver_id), check_rows=check_rows.rows_of(p.check_raw))
+        theme = await piece_next.resolved(session, p, today) if p.status in ("draft", "sent_back") and not (p.body or "").strip() else None  # the Sequences page's own next step, for an empty draft
+        theme_waiting = theme is not None and theme.kind == "theme_request"
+        if theme_waiting and theme.task_id in task_rows:
+            continue  # the theme's own task row is already on the list: one row, not two
+        title, reason = words.piece_words(p, user_id, approver_name=names.get(p.approver_id), check_rows=check_rows.rows_of(p.check_raw), theme_waiting=theme_waiting)
         read_first = p.id in agent_drafts and p.owner_id == user_id  # the agent's draft, with its author: author-first's title and the editor focus, with our reason line
         approving = p.status == "in_review" and p.owner_id == user_id  # a hand-off in the chain: the approve buttons (the title is the verb-first 'Approve: ...' of piece_words)
         if read_first:

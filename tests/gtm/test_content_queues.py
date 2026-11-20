@@ -43,7 +43,7 @@ async def test_counts_equal_rows_for_every_role(db_session):
     assert [p.title for p in await queues.to_approve(db_session, u["head"])] == ["r2"]
     assert {p.title for p in await queues.waiting_on_me(db_session, u["author"])} == {"d1", "b1"}
     assert {p.title for p in await queues.ready_to_make_live(db_session, u["author"])} == {"ok1"}
-    assert {p.title for p in await queues.my_drafts(db_session, u["author"])} == {"d1", "r1", "r2", "b1", "ok1"}
+    assert {p.title for p in await queues.my_drafts(db_session, u["author"])} == {"d1", "b1"}  # only pieces still being written: not in review (r1, r2), not approved (ok1)
     assert len(await queues.all_pieces(db_session, u["head"])) == 6
     assert (await queues.counts(db_session, uuid.uuid4())) == {t: 0 for t in queues.TABS} | {"all": 6}  # anyone gets a full set of numbers
 
