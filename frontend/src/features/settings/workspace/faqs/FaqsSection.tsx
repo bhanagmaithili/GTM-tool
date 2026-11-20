@@ -16,7 +16,7 @@ import { SuggestionsTab } from "./SuggestionsTab";
 function CheckedNote({ view }: { view: FaqPage }) {
   const checked = view.last_checked;
   const sources = checked?.sources ?? [];
-  const counts = sources.map((source) => (source.error ? `${source.source} failed (${source.error})` : `${source.source} ${source.found}`)).join(", ");
+  const counts = sources.map((source) => (source.error ? `${source.source} failed (${source.error})` : `${source.source} ${source.found}${source.note ? ` (${source.note})` : ""}`)).join(", ");
   const cut = sources.reduce((sum, source) => sum + (source.cut ?? 0), 0);
   const cutNote = cut > 0 ? ` ${cut} ${cut === 1 ? "call was" : "calls were"} cut at 40,000 characters.` : "";
   const reads = "It reads replies in connected, synced mailboxes and the transcripts of client meetings, once a day.";

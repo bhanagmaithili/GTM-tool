@@ -74,6 +74,8 @@ class FaqSourceCheck(BaseModel):
     calls: int = 0  # meetings: calls with a text that was read
     no_turns: int = 0  # of those, calls with no speaker turns
     cut: int = 0  # of those, calls cut at the 40,000-character cap
+    method: str = "rules"  # meetings: which extractor ran, "rules" or "model"
+    note: str | None = None  # meetings, model only: calls made, ~USD spent today, cap reached, why rules were used for a call
 
 
 class FaqCheck(BaseModel):

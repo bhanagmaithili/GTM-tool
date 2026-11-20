@@ -20,7 +20,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.faq import words
-from gtm.modules.faq.meeting_extract import ParsedCall, extractor
+from gtm.modules.faq.meeting_extract import ParsedCall, select as select_extractor
 from gtm.modules.faq.meeting_parse import Turn, clean_pair, name_key, pairs_of, questions_in, segment_turns, side_of, sides, turns_of
 from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import recordings, work
@@ -62,6 +62,8 @@ class Reading:
 def is_cut(body: str) -> bool:
     """Notes stopped at a cap: an older row, cut at the deal cycle's former 40,000, or one at the storage cap."""
     return len(body) == MAX_NOTES_CHARS or len(body) >= NOTES_STORE_CHARS
+    method: str = "rules"  # which extractor ran: "rules" or "model"
+    note: str | None = None  # the model's plain note (calls, spend today, cap reached, why rules were used for a call)
 
 
 async def candidates(session: AsyncSession, now: datetime) -> list[Candidate]:
@@ -92,6 +94,8 @@ async def read(session: AsyncSession, now: datetime) -> Reading:
     found: list[Candidate] = []
     reading = Reading(found)
     reading.partner = {r.id for r in todo if r.ws in (workspace.PARTNER,)}
+    extractor, model = await select_extractor(session, now)
+    reading.method = "model" if model is not None else "rules"
     for row in todo:
         body = notes.get(row.id) or ""
         turns, cut = turns_of(body), is_cut(body)
@@ -114,9 +118,12 @@ async def read(session: AsyncSession, now: datetime) -> Reading:
         identity = words.identity_words(company, (domain or "").split(".")[0]) | {w for k in (ours | theirs) for w in k.split() if len(w) >= 3}
         link = await _activity_of(session, row.id)
         # THE SEAM: any extractor yields QAPairs; the cleaning below, and everything after it, is the same for all of them.
-        for pair in await extractor().extract(ParsedCall(row.id, turns, ours, theirs, outsider)):
+        for pair in await extractor.extract(ParsedCall(row.id, turns, ours, theirs, outsider)):
             if clean_pair(pair.question, pair.answer, identity | pair.names):
                 found.append(Candidate(row.id, pair.question, pair.answer, link))
+    if model is not None:
+        await model.save()
+        reading.note = model.note()
     return reading
 
 

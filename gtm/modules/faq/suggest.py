@@ -109,7 +109,7 @@ def _why(error: Exception) -> str:
 async def last_extras(session: AsyncSession) -> dict[str, dict]:
     """Plain per-source counts beyond found/error (meetings: calls read, calls with no turns, calls cut at the cap)."""
     saved = (await outreach_settings_module.state_of(session)).get(LAST_SOURCES) or {}
-    return {name: {k: int(v) for k, v in part.items() if k in ("calls", "no_turns", "cut")} for name, part in saved.items() if isinstance(part, dict)}
+    return {name: {**{k: int(v) for k, v in part.items() if k in ("calls", "no_turns", "cut")}, **{k: str(v) for k, v in part.items() if (k, v) != ("method", "rules") and k in ("method", "note") and v}} for name, part in saved.items() if isinstance(part, dict)}
 
 
 async def last_sources(session: AsyncSession) -> list[tuple[str, int, str | None]]:
@@ -125,7 +125,8 @@ async def _email(session: AsyncSession, now: datetime) -> tuple[list[tuple[uuid.
 
 async def _meetings(session: AsyncSession, now: datetime) -> tuple[list[tuple[uuid.UUID, str, str, uuid.UUID | None]], dict]:
     reading = await meetings_source.read(session, now)
-    return [(c.call, c.question, c.answer, c.link) for c in reading.found], {"calls": reading.calls, "no_turns": reading.no_turns, "cut": reading.cut, "partner": reading.partner}
+    extras = {"calls": reading.calls, "no_turns": reading.no_turns, "cut": reading.cut, "partner": reading.partner, "method": reading.method, "note": reading.note, **reading.sources()}
+    return [(c.call, c.question, c.answer, c.link) for c in reading.found], extras
 
 
 # name -> (reader, what a suggestion records in added_via: empty for email, as before, and whether the meeting rules apply)

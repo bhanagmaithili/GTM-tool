@@ -2,17 +2,23 @@
 
 Everything BEFORE the seam is an extractor: it turns one parsed call into question/answer pairs. Everything AFTER is shared and does not care how the pairs were found: privacy cleaning (``meeting_parse.clean_pair``: names, company, domain, figures, the no-digit rule), grouping by key, the single_call rule, the per-run cap, the notification, the per-source counts and errors, and the card's source label (``meetings_source.read`` and ``suggest._propose``).
 
-``RulesExtractor`` is the current behaviour (speaker turns, strict question shape, answer pairing). ``ModelExtractor`` is a marked, NOT IMPLEMENTED placeholder for a later model-based extractor: it makes no model call, holds no prompt, and is never selected (``EXTRACTOR`` is "rules"). Whatever extractor runs, its pairs pass the same filters unchanged.
+``RulesExtractor`` is the default (speaker turns, strict question shape, answer pairing). ``model_extract.ModelExtractor`` (one model call per transcript) is selected only while the switch ``faq_model_extract_on`` is ON (default off); see ``select``. Whatever extractor runs, its pairs pass the same filters unchanged.
 """
 from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from datetime import datetime
+from typing import TYPE_CHECKING, Literal, Protocol
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.faq import meeting_parse as mp
 
-EXTRACTOR: Literal["rules", "model"] = "rules"  # the selector: "model" stays unselectable until a decision says otherwise
+if TYPE_CHECKING:
+    from gtm.modules.faq.model_extract import ModelRun
+
+EXTRACTOR: Literal["rules", "model"] = "rules"  # the default; the switch (faq_model_extract_on) selects "model", see select()
 
 
 @dataclass(frozen=True)
@@ -52,15 +58,16 @@ class RulesExtractor:
         return [QAPair(q, a, call.call, names, method="rules") for q, a, names in mp.pairs_of(call.turns, call.ours, call.theirs, call.has_outsider)]
 
 
-class ModelExtractor:
-    """NOT IMPLEMENTED. A later model-based extractor goes here and returns the same ``QAPair`` list (method='model'). No model call, no prompt, no spend exists in this code."""
+async def select(session: AsyncSession, now: datetime) -> tuple[QuestionExtractor, ModelRun | None]:
+    """The extractor for this run, a function of the switch: rules unless ``faq_model_extract_on`` is on. The ModelRun carries the cap, spend and fallback reasons for the per-source note (None for rules)."""
+    from gtm.modules.faq import model_extract
 
-    method = "model"
-
-    async def extract(self, call: ParsedCall) -> list[QAPair]:
-        raise NotImplementedError("the model extractor is not built; EXTRACTOR must stay 'rules'")
+    if EXTRACTOR == "rules" and not await model_extract.switch_on(session):
+        return RulesExtractor(), None
+    run = await model_extract.start(session, now)
+    return model_extract.ModelExtractor(run), run
 
 
 def extractor() -> QuestionExtractor:
-    """The selected extractor. 'model' gives the stub, whose call raises, so the source reports an error instead of guessing."""
-    return RulesExtractor() if EXTRACTOR == "rules" else ModelExtractor()
+    """The default (rules) extractor, for callers with no database session; ``select`` is the switch-aware choice."""
+    return RulesExtractor()

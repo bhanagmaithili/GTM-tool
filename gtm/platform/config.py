@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     feedback_read_model: str = "claude-haiku-5-5"
     # MEDDPICC_READ_MODEL: Beacon AI's read of what a deal's notes back on each MEDDPICC item (gtm.modules.meddpicc.evidence).
     meddpicc_read_model: str = "claude-haiku-5-5"
+    # FAQ_EXTRACT_MODEL: the small model that reads a call transcript for client questions, only while the FAQ model switch is on (gtm.modules.faq.model_extract).
+    faq_extract_model: str = "claude-haiku-5-5"
     # TREG_TOKEN: a treg.to team token. Set, research and the preps search and read pages through treg
     # (gtm.integrations.treg) at the providers' per-call prices; unset, they use Anthropic's web tools ($10 per 1,000 searches).
     treg_token: str = ""

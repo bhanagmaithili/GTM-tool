@@ -80,11 +80,9 @@ def test_funnel_shapes_hide_names_and_count_words():
     assert "contains digit" in out and out.count("e.g.") == 4 and "support" in out
 
 
-def test_extractor_seam_rules_and_model_stub():
+def test_extractor_seam_rules_default():
     turns = mp.turns_of(real("Guest: Does the product connect to our existing document storage?", "Rep: " + ANSWER))
     call = ex.ParsedCall(uuid.uuid4(), turns, {"rep alpha"}, {"guest beta"}, True)
     pairs = asyncio.run(ex.RulesExtractor().extract(call))
     assert len(pairs) == 1 and pairs[0].method == "rules" and pairs[0].source == "meeting"
     assert isinstance(ex.extractor(), ex.RulesExtractor) and ex.EXTRACTOR == "rules"
-    with pytest.raises(NotImplementedError):
-        asyncio.run(ex.ModelExtractor().extract(call))

@@ -134,6 +134,12 @@ describe("Settings: FAQs", () => {
     expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/3 calls were cut at 40,000 characters/);
   });
 
+  it("the model's note (calls, spend today, cap) shows beside the meetings count", () => {
+    api.data = page({ last_checked: { on: "2026-11-20", found: 1, sources: [{ source: "meetings", found: 1, error: null, method: "model", note: "model: 2 calls, ~$0.0030 today, cap reached ($0.50 a day)" }] } });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/meetings 1 \(model: 2 calls, ~\$0.0030 today, cap reached/);
+  });
+
   it("a suggestion asked in one call says so", () => {
     const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 1, workspace: "sales" as const, created_at: "2026-11-06T10:00:00Z" };
     api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "single_call", ...base }] });
