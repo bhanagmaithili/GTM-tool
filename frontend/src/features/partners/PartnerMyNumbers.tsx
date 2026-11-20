@@ -7,7 +7,7 @@ import { CampaignsTab } from "@/features/analytics/campaigns/CampaignsTab";
 import { StatTile } from "@/features/analytics/charts/StatTile";
 import { compactMoney } from "@/features/analytics/charts/delta";
 import { CardTitle } from "@/features/analytics/journey/CardTitle";
-import { PRESETS, scopeLabel, useAnalyticsScope, v2Params } from "@/features/analytics/useAnalyticsScope";
+import { PRESETS, scopeLabel, scopeRange, useAnalyticsScope, v2Params } from "@/features/analytics/useAnalyticsScope";
 import { useGetAnalyticsPartnersMine } from "@/shared/api/generated/analytics/analytics";
 import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
@@ -29,7 +29,7 @@ export function PartnerMyNumbers() {
       <PageHeader
         title="My numbers"
         eyebrow="Partnerships"
-        description={scopeLabel(scope)}
+        description={[scopeLabel(scope), scopeRange(scope)].filter(Boolean).filter((part, i, all) => all.indexOf(part) === i).join(" · ")}
         icon={
           <IconMark>
             <ChartColumnBig className="size-4" />
@@ -57,7 +57,7 @@ export function PartnerMyNumbers() {
           </div>
           <section aria-label="Your outreach" className="flex flex-col gap-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-fg">
-              <Send aria-hidden className="size-4 text-fg-muted" /> Your outreach · {scopeLabel(scope)}
+              <Send aria-hidden className="size-4 text-fg-muted" /> Your outreach · {[scopeLabel(scope), scopeRange(scope)].filter(Boolean).filter((part, i, all) => all.indexOf(part) === i).join(" · ")}
             </h2>
             <CampaignsTab scope={scope} />
           </section>
