@@ -106,10 +106,13 @@ def _why(error: Exception) -> str:
     return f"{type(error).__name__}: {str(error)[:120]}".strip(": ")
 
 
+COUNT_KEYS = ("calls", "no_turns", "cut", "notes_text", "tldv", "cut_at_cap", "partner_calls")  # the per-call counts a source keeps from its last run
+
+
 async def last_extras(session: AsyncSession) -> dict[str, dict]:
-    """Plain per-source counts beyond found/error (meetings: calls read, calls with no turns, calls cut at the cap)."""
+    """Plain per-source counts beyond found/error (meetings: calls read, which text each was read from, calls with no turns, calls still cut at the cap, Partnerships calls, the extractor's method and note)."""
     saved = (await outreach_settings_module.state_of(session)).get(LAST_SOURCES) or {}
-    return {name: {**{k: int(v) for k, v in part.items() if k in ("calls", "no_turns", "cut")}, **{k: str(v) for k, v in part.items() if (k, v) != ("method", "rules") and k in ("method", "note") and v}} for name, part in saved.items() if isinstance(part, dict)}
+    return {name: {**{k: int(v) for k, v in part.items() if k in COUNT_KEYS}, **{k: str(v) for k, v in part.items() if (k, v) != ("method", "rules") and k in ("method", "note") and v}} for name, part in saved.items() if isinstance(part, dict)}
 
 
 async def last_sources(session: AsyncSession) -> list[tuple[str, int, str | None]]:
@@ -125,7 +128,8 @@ async def _email(session: AsyncSession, now: datetime) -> tuple[list[tuple[uuid.
 
 async def _meetings(session: AsyncSession, now: datetime) -> tuple[list[tuple[uuid.UUID, str, str, uuid.UUID | None]], dict]:
     reading = await meetings_source.read(session, now)
-    extras = {"calls": reading.calls, "no_turns": reading.no_turns, "cut": reading.cut, "partner": reading.partner, "method": reading.method, "note": reading.note, **reading.sources()}
+    sources = reading.sources()
+    extras = {"calls": reading.calls, "no_turns": reading.no_turns, "cut": reading.cut, "notes_text": sources["notes_text"], "tldv": sources["tldv"], "cut_at_cap": sources["cut_at_cap"], "partner_calls": reading.partner_calls, "partner": reading.partner, "method": reading.method, "note": reading.note}
     return [(c.call, c.question, c.answer, c.link) for c in reading.found], extras
 
 

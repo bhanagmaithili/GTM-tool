@@ -39704,6 +39704,11 @@
             "title": "Cut",
             "type": "integer"
           },
+          "cut_at_cap": {
+            "default": 0,
+            "title": "Cut At Cap",
+            "type": "integer"
+          },
           "error": {
             "anyOf": [
               {
@@ -39740,9 +39745,24 @@
             ],
             "title": "Note"
           },
+          "notes_text": {
+            "default": 0,
+            "title": "Notes Text",
+            "type": "integer"
+          },
+          "partner_calls": {
+            "default": 0,
+            "title": "Partner Calls",
+            "type": "integer"
+          },
           "source": {
             "title": "Source",
             "type": "string"
+          },
+          "tldv": {
+            "default": 0,
+            "title": "Tldv",
+            "type": "integer"
           }
         },
         "required": [

@@ -10,20 +10,19 @@ import { Button, ErrorState, Skeleton, toast } from "@/shared/ui";
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { FaqForm, WHERE_LABELS } from "./FaqForm";
+import { sourceNote } from "./faqCheck";
 import { SuggestionsTab } from "./SuggestionsTab";
 
 /** When the daily step that finds suggestions last ran and what it found, so "why nothing new?" is answered here. */
 function CheckedNote({ view }: { view: FaqPage }) {
   const checked = view.last_checked;
   const sources = checked?.sources ?? [];
-  const counts = sources.map((source) => (source.error ? `${source.source} failed (${source.error})` : `${source.source} ${source.found}${source.note ? ` (${source.note})` : ""}`)).join(", ");
-  const cut = sources.reduce((sum, source) => sum + (source.cut ?? 0), 0);
-  const cutNote = cut > 0 ? ` ${cut} ${cut === 1 ? "call was" : "calls were"} cut at 40,000 characters.` : "";
+  const counts = sources.map(sourceNote).join(", ");
   const reads = "It reads replies in connected, synced mailboxes and the transcripts of client meetings, once a day.";
   return (
     <p className="text-xs text-fg-muted" data-testid="faqs-last-checked">
       {checked
-        ? `Last checked ${checked.on}: ${counts || (checked.error ? `failed (${checked.error})` : `found ${checked.found} new ${checked.found === 1 ? "suggestion" : "suggestions"}`)}.${cutNote} ${reads}`
+        ? `Last checked ${checked.on}: ${counts || (checked.error ? `failed (${checked.error})` : `found ${checked.found} new ${checked.found === 1 ? "suggestion" : "suggestions"}`)}. ${reads}`
         : `The daily check has not run yet. ${reads}`}
     </p>
   );

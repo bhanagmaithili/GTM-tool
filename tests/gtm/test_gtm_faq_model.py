@@ -170,9 +170,10 @@ async def test_gated_calls_are_never_sent(db_session, monkeypatch):
     rep = await rep_actor(db_session)
     owner = rep.user_id
     await two_calls(db_session, owner, internal=True)
-    await two_calls(db_session, owner, workspace="partner")
-    ignored = await call(db_session, owner=owner, text_=transcript())
-    await db_session.execute(text("INSERT INTO meeting_ignores (id, meeting_id, created_by_id, created_at) VALUES (:i, :m, :u, :n)"), {"i": uuid.uuid4(), "m": ignored, "u": owner, "n": now()})
+    await two_calls(db_session, owner, internal=True, workspace="partner")
+    for ws in (None, "partner"):  # Partnerships calls are read now, so the same gates are checked for both workspaces
+        ignored = await call(db_session, owner=owner, text_=transcript(), **({"workspace": ws} if ws else {}))
+        await db_session.execute(text("INSERT INTO meeting_ignores (id, meeting_id, created_by_id, created_at) VALUES (:i, :m, :u, :n)"), {"i": uuid.uuid4(), "m": ignored, "u": owner, "n": now()})
     await call(db_session, owner=owner, text_="Meeting notes\r\nGemini summary only, no turns here.")  # a summary-only call
     await call(db_session, owner=owner, text_=transcript(), attendees=[{"name": "Rep Alpha", "email": "rep.alpha@beacon.li"}, {"name": "Guest Beta", "email": "guest.beta@beacon.li"}])  # nobody outside Beacon
     await turn_on(db_session, monkeypatch, fake)
@@ -180,6 +181,7 @@ async def test_gated_calls_are_never_sent(db_session, monkeypatch):
     assert fake.sent == []
     other = await rep_actor(db_session)
     await two_calls(db_session, other.user_id)
+    await two_calls(db_session, other.user_id, workspace="partner")
     row = await db_session.get(UnsyncedMailboxesRecord, 1)
     if row is None:
         db_session.add(UnsyncedMailboxesRecord(id=1, user_ids=[str(other.user_id)]))

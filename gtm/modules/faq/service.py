@@ -73,7 +73,11 @@ class FaqSourceCheck(BaseModel):
     error: str | None = None
     calls: int = 0  # meetings: calls with a text that was read
     no_turns: int = 0  # of those, calls with no speaker turns
-    cut: int = 0  # of those, calls cut at the 40,000-character cap
+    cut: int = 0  # of those, calls whose text is still cut at the cap (no complete tl;dv copy to fall back to)
+    notes_text: int = 0  # of those, calls read from the deal cycle's notes
+    tldv: int = 0  # of those, calls read from tl;dv's transcript
+    cut_at_cap: int = 0  # of those, calls whose notes were cut at the cap and were read from tl;dv instead
+    partner_calls: int = 0  # of those, calls that are Partnerships'
     method: str = "rules"  # meetings: which extractor ran, "rules" or "model"
     note: str | None = None  # meetings, model only: calls made, ~USD spent today, cap reached, why rules were used for a call
 

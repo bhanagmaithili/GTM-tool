@@ -131,7 +131,16 @@ describe("Settings: FAQs", () => {
   it("the note says how many calls were cut at the cap", () => {
     api.data = page({ last_checked: { on: "2026-11-19", found: 1, sources: [{ source: "email", found: 0, error: null }, { source: "meetings", found: 1, error: null, cut: 3, calls: 9, no_turns: 1 }] } });
     open("/settings/faqs?tab=suggestions");
-    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/3 calls were cut at 40,000 characters/);
+    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(/meetings 1 \(9 calls; 3 still cut; 1 had no turns\)/);
+  });
+
+  it("the note says where each call's text came from, what was cut and replaced, and the model's method", () => {
+    const meetings = { source: "meetings", found: 2, error: null, calls: 9, notes_text: 6, tldv: 3, cut_at_cap: 2, cut: 1, no_turns: 1, partner_calls: 2, method: "model", note: "model: 2 calls, ~$0.0030 today" };
+    api.data = page({ last_checked: { on: "2026-11-20", found: 2, sources: [{ source: "email", found: 0, error: null }, meetings] } });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getByTestId("faqs-last-checked").textContent).toMatch(
+      /Last checked 2026-11-20: email 0, meetings 2 \(9 calls: notes_text 6, tl;dv 3; 2 cut at the cap and replaced by tl;dv; 1 still cut; 1 had no turns; 2 Partnerships; model: 2 calls, ~\$0.0030 today\)\./,
+    );
   });
 
   it("the model's note (calls, spend today, cap) shows beside the meetings count", () => {

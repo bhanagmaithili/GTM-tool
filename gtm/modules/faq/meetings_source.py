@@ -54,6 +54,9 @@ class Reading:
     tldv: int = 0  # calls read from tl;dv's transcript segments
     cut_at_cap: int = 0  # calls whose notes were cut at the cap and were read from tl;dv instead
     partner: set[uuid.UUID] = field(default_factory=set)  # the calls that are Partnerships'
+    partner_calls: int = 0  # of the calls read, how many are Partnerships'
+    method: str = "rules"  # which extractor ran: "rules" or "model"
+    note: str | None = None  # the model's plain note (calls, spend today, cap reached, why rules were used for a call)
 
     def sources(self) -> dict[str, int]:
         return {"notes_text": self.notes_text, "tldv": self.tldv, "cut_at_cap": self.cut_at_cap, "still_cut": self.cut}
@@ -62,8 +65,6 @@ class Reading:
 def is_cut(body: str) -> bool:
     """Notes stopped at a cap: an older row, cut at the deal cycle's former 40,000, or one at the storage cap."""
     return len(body) == MAX_NOTES_CHARS or len(body) >= NOTES_STORE_CHARS
-    method: str = "rules"  # which extractor ran: "rules" or "model"
-    note: str | None = None  # the model's plain note (calls, spend today, cap reached, why rules were used for a call)
 
 
 async def candidates(session: AsyncSession, now: datetime) -> list[Candidate]:
@@ -112,6 +113,7 @@ async def read(session: AsyncSession, now: datetime) -> Reading:
             reading.notes_text += bool(turns) and not from_tldv
             reading.cut_at_cap += cut and from_tldv
             reading.cut += cut and not from_tldv
+            reading.partner_calls += row.id in reading.partner
         ours, theirs = sides(row.attendees, team, internal)
         outsider = bool(theirs)
         company, domain = names.get(row.company_id, (None, None))

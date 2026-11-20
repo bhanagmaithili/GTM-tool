@@ -215,7 +215,7 @@ async def test_a_call_with_no_turns_is_counted_not_an_error(db_session):
     await call(db_session, owner=rep.user_id, text_="\ufeffNotes\r\n* Topic: a summary only with no transcript below")
     await call(db_session, owner=rep.user_id, text_=transcript(), days=3)
     await suggest.run(db_session, now())
-    assert await suggest.last_extras(db_session) == {"email": {}, "meetings": {"calls": 2, "no_turns": 1, "cut": 0}}
+    assert await suggest.last_extras(db_session) == {"email": {}, "meetings": {"calls": 2, "no_turns": 1, "cut": 0, "notes_text": 1, "tldv": 0, "cut_at_cap": 0, "partner_calls": 0}}
     assert [e for _, _, e in await suggest.last_sources(db_session)] == [None, None]
 
 

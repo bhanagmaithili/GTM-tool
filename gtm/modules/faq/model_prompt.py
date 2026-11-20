@@ -3,7 +3,7 @@ from __future__ import annotations
 
 PROMPT_VERSION = 1
 MAX_PAIRS = 6  # asked of the model, and the most kept per call
-MAX_CHARS = 40_000  # the most transcript text sent for one call (the deal cycle stores at most this much anyway)
+MAX_CHARS = 40_000  # the most transcript text sent for one call; stored notes can now be 120,000 (dealcycle NOTES_STORE_CHARS), but a model still reads at most this much (dealcycle MAX_NOTES_CHARS)
 MAX_TOKENS = 1500  # the most the model may write back
 
 SYSTEM = f"""You read one sales call transcript. Speakers are labelled Client, Rep or Other (names are removed).
