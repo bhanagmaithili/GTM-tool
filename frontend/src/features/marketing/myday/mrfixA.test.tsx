@@ -9,7 +9,6 @@ import { CLOSE_ANYWAY, DecideBlock, withDecisionGuard, type DecisionView } from 
 import { MyDayRow } from "./MyDayRow";
 import { MyDayTiles } from "./MyDayTiles";
 import { isOlder, OlderFold } from "./OlderFold";
-import { plainDetails } from "./plainDetails";
 import type { MyDayItem } from "./types";
 
 const api = vi.hoisted(() => ({ apiFetch: vi.fn() }));
@@ -38,9 +37,6 @@ describe("My day rows and tiles", () => {
   });
   it("the Review load names the channel only", () => {
     expect(rowLabel({ program: "be-found", channel: "Pillar pages", expected_runs: 1, in_review: 1, in_review_mine: 1 })).toBe("Pillar pages");
-  });
-  it("hides the internal Details lines", () => {
-    expect(plainDetails("Type: task\nOwner (from the backlog): Asha\nSource: D1 7.2 item 3\nFour facts exist.")).toBe("Four facts exist.");
   });
 });
 

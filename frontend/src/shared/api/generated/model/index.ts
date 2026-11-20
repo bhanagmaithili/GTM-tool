@@ -4398,6 +4398,8 @@ export * from './myDayDecisionViewDecided';
 export * from './myDayDecisionViewPlaceLabel';
 export * from './myDayDecisionViewPlaceUrl';
 export * from './myDayDecisionViewQuestion';
+export * from './myDayDetails';
+export * from './myDayDetailsDetails';
 export * from './myDayItem';
 export * from './myDayItemDueOn';
 export * from './myDayItemEventName';

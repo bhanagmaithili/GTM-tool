@@ -17,6 +17,7 @@ vi.mock("@/shared/session/preferences", () => ({ usePreference: () => [9] }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
 vi.mock("@/features/tasks/useTaskActions", () => ({ useTaskActions: () => ({}) }));
 vi.mock("@/features/tasks/useTaskWork", () => ({ useTaskWork: () => ({}) }));
+vi.mock("./useMarketingDetails", () => ({ useMarketingDetails: () => null }));
 vi.mock("@/features/tasks/TaskDetailSheet", () => ({ TaskDetailSheet: ({ taskId }: { taskId: string }) => <div>sheet {taskId}</div> }));
 vi.mock("./MarketingMyDayList", () => ({ MarketingMyDayList: ({ tab }: { tab: string }) => <div>list {tab}</div> }));
 vi.mock("./teamTypes", async (original) => ({

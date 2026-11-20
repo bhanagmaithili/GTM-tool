@@ -120,6 +120,19 @@ def plain_text(text: str | None, minimum: int = 2) -> str | None:
     return out if len(re.findall(r"[A-Za-z]{2,}", out)) >= minimum else None
 
 
+_INTERNAL_LINE = re.compile(r"^\s*(?:Type|Owner \(from the backlog\)|Source)\s*:", re.I)  # the import's bookkeeping lines: they stay on the record, never shown
+
+
+def plain_details(text: str | None) -> str | None:
+    """The task drawer's Details for Marketing: the import's bookkeeping lines (Type, Owner (from the backlog), Source) dropped and the codes taken out of every other line (display only: the record keeps its text).
+    None when fewer than two words are left, so the drawer shows nothing rather than an empty block."""
+    if not text:
+        return None
+    lines = [plain_text(line, 1) for line in text.splitlines() if not _INTERNAL_LINE.match(line)]
+    out = "\n".join(line for line in lines if line)
+    return out if len(re.findall(r"[A-Za-z]{2,}", out)) >= 2 else None
+
+
 def plain_title(title: str) -> str:
     """A task's title without its codes; a title that is nothing but a code stays as written."""
     return plain_text(title, 1) or title

@@ -65893,6 +65893,27 @@
         "title": "MyDayDecisionView",
         "type": "object"
       },
+      "MyDayDetails": {
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task's description without spec or section codes and the import's bookkeeping lines; null when nothing readable is left (the drawer then shows no Details text).",
+            "title": "Details"
+          }
+        },
+        "required": [
+          "details"
+        ],
+        "title": "MyDayDetails",
+        "type": "object"
+      },
       "MyDayItem": {
         "properties": {
           "due_on": {
@@ -152183,6 +152204,50 @@
           }
         },
         "summary": "Record Decision",
+        "tags": [
+          "marketing my day"
+        ]
+      }
+    },
+    "/api/v2/marketing/my-day/tasks/{task_id}/details": {
+      "get": {
+        "description": "The plain Details text of a Marketing task.",
+        "operationId": "get_details",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyDayDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Details",
         "tags": [
           "marketing my day"
         ]

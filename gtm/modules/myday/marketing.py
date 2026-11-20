@@ -14,6 +14,7 @@ from gtm.modules.content.service import require_marketing
 from gtm.modules.events.checklist import TEAM_ZONE  # IST: what a person with no work time zone set sees (the team is in India); never bare UTC
 from gtm.modules.me import work_zone
 from gtm.modules.myday.marketing_decision import router as decision_router
+from gtm.modules.myday.marketing_details import router as details_router
 from gtm.modules.myday.marketing_items import done_items, my_items
 from gtm.modules.myday.marketing_team import stale_approvals, team_load
 from gtm.modules.myday.marketing_schemas import TAG_LABELS, MyDayAnswer, MyDayCounts, MyDayItem, Tab, Tag, TagCount
@@ -27,6 +28,7 @@ from gtm.platform.identity import LEADER_ROLES
 __all__ = ["router", "my_items", "team_load"]
 router = APIRouter(prefix="/marketing/my-day", tags=["marketing my day"])
 router.include_router(decision_router)
+router.include_router(details_router)
 
 
 def _counts(items: list[MyDayItem], to_approve: int = 0) -> MyDayCounts:

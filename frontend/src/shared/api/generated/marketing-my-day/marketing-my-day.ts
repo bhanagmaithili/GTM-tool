@@ -28,7 +28,8 @@ import type {
   MarketingMyDayParams,
   MyDayAnswer,
   MyDayDecisionBody,
-  MyDayDecisionView
+  MyDayDecisionView,
+  MyDayDetails
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -320,4 +321,104 @@ export const useRecordDecision = <TError = HTTPValidationError,
 
       return useMutation(mutationOptions, queryClient);
     }
+    /**
+ * The plain Details text of a Marketing task.
+ * @summary Get Details
+ */
+export const getGetDetailsUrl = (taskId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/my-day/tasks/${taskId}/details`
+}
+
+export const getDetails = async (taskId: string, options?: RequestInit): Promise<MyDayDetails> => {
+  
+  return apiFetch<MyDayDetails>(getGetDetailsUrl(taskId),
+  {      
+    ...options,
+    method: 'GET'
     
+    
+  }
+);}
+
+
+
+
+
+export const getGetDetailsQueryKey = (taskId?: string,) => {
+    return [
+    `/api/v2/marketing/my-day/tasks/${taskId}/details`
+    ] as const;
+    }
+
+    
+export const getGetDetailsQueryOptions = <TData = Awaited<ReturnType<typeof getDetails>>, TError = HTTPValidationError>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDetails>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDetailsQueryKey(taskId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDetails>>> = ({ signal }) => getDetails(taskId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(taskId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDetails>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDetailsQueryResult = NonNullable<Awaited<ReturnType<typeof getDetails>>>
+export type GetDetailsQueryError = HTTPValidationError
+
+
+export function useGetDetails<TData = Awaited<ReturnType<typeof getDetails>>, TError = HTTPValidationError>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDetails>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDetails>>,
+          TError,
+          Awaited<ReturnType<typeof getDetails>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDetails<TData = Awaited<ReturnType<typeof getDetails>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDetails>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDetails>>,
+          TError,
+          Awaited<ReturnType<typeof getDetails>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDetails<TData = Awaited<ReturnType<typeof getDetails>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDetails>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Details
+ */
+
+export function useGetDetails<TData = Awaited<ReturnType<typeof getDetails>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDetails>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDetailsQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+

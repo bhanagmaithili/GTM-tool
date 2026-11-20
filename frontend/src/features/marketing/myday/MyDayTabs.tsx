@@ -13,7 +13,7 @@ import { ThemeBlock } from "./ThemeBlock";
 import { MarketingMyDayList } from "./MarketingMyDayList";
 import { DoneList } from "./DoneList";
 import { DecideBlock, withDecisionGuard } from "./DecideBlock";
-import { plainDetails } from "./plainDetails";
+import { useMarketingDetails } from "./useMarketingDetails";
 import { canSeeTeam, parseTab } from "./tabs";
 import { TeamTable } from "./TeamTable";
 
@@ -30,6 +30,7 @@ export function MyDayTabs() {
   const actions = useTaskActions();
   const guarded = withDecisionGuard(actions);
   const work = useTaskWork();
+  const details = useMarketingDetails(taskId);
   const [morningHour] = usePreference("tasks.morning_hour", 9);
   const setParam = (key: string, value: string | null) =>
     setParams((current) => {
@@ -65,7 +66,7 @@ export function MyDayTabs() {
           <ThemeBlock taskId={task.id} />
           <DecideBlock taskId={task.id} />
         </>
-      )} detailsText={(task) => plainDetails(task.description)} onClose={() => setParam("task", null)} onCall={work.callTask} onTouch={work.touchTask} morningHour={morningHour} /> : null}
+      )} detailsText={() => details} onClose={() => setParam("task", null)} onCall={work.callTask} onTouch={work.touchTask} morningHour={morningHour} /> : null}
     </Page>
   );
 }
