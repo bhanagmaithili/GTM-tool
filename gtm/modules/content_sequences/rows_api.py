@@ -81,9 +81,8 @@ async def build(session: DbSession, actor: Actor, today: date | None = None) -> 
     from gtm.modules.marketing_plan import items as plan_items, program_match  # lazy: the plan imports this module
 
     overdue_by_channel: dict[str, int] = defaultdict(int)
-    for i in await plan_items.read(session):
-        if i.overdue and i.channel:
-            overdue_by_channel[program_match.channel_key(i.channel, loose=True)] += 1
+    for name, n in (await plan_items.overdue_by_channel(session)).items():  # one grouped count, not every plan item
+        overdue_by_channel[program_match.channel_key(name, loose=True)] += n
     rows: list[tuple[tuple, SequencePageRow]] = []
     for s in seqs:
         item, mine, run = items[s.id], steps[s.id], latest.get(s.id)
