@@ -8,9 +8,11 @@ import pytest
 from sqlalchemy import select, text
 
 from gtm.modules.content import bell, queues
+from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences.models import ContentRunRecord, ContentSequenceRecord, ContentStepRecord
 from gtm.modules.sourcing.models import StudioRunRecord
+from gtm.modules.myday import marketing_items as items
 from gtm.platform import workspace
 from tests.gtm.factories import bearer, make_user, token_for
 from tests.gtm.test_gtm_content_sequence_theme_block import BASE, _waiting
@@ -221,3 +223,27 @@ async def test_sales_and_partners_see_the_same_counts_after_marketing_activity(a
     await api.post(f"{PIECES}/{pid}/approve", headers=rh)
     await _task(db_session, harika, "Marketing task", datetime(2026, 11, 18))
     assert await snapshot() == before
+
+
+async def test_an_author_first_agent_draft_reads_edit_the_draft_with_our_reason_and_counts_only_where_a_draft_counts(api, db_session):
+    """Author-first (train 492) x this stack: the agent's draft is a status-draft piece with its author, so it is Waiting on me and in My drafts, and never in To approve (tile 4) or Ready to make live."""
+    harika, hh = await _person(db_session, name="Harika")
+    raghav, rh = await _person(db_session, "marketing_head", "Raghav")
+    agent = await _piece(db_session, harika, "Encore recap", status="draft")
+    db_session.add(PieceEvent(piece_id=agent.id, kind="comment", by_id=None, body="Drafted by the agent for Encore.", created_at=NOW))
+    own = await _piece(db_session, harika, "Own draft", status="draft")  # a draft the author wrote: no agent event
+    handoff = await _piece(db_session, harika, "Hand-off", approver=harika)  # the piece is with its approver (owner = approver while in review)
+    await db_session.flush()
+    rows = {i.source_id: i for i in await items.my_items(db_session, harika, "UTC", NOW)}
+    a = rows[str(agent.id)]
+    assert a.title == "Read and edit the agent's draft: Encore recap" and a.link == f"/marketing/review-send?piece={agent.id}&focus=edit"
+    assert a.reason.startswith("Post · Draft") and "waiting since" in a.reason  # our reason line sits under author-first's title
+    assert rows[str(own.id)].title == "Finish the draft: Own draft" and rows[str(own.id)].link.endswith("&focus=edit")
+    assert rows[str(handoff.id)].title == "Approve: Hand-off" and rows[str(handoff.id)].link.endswith("&focus=approve")
+    counts = (await api.get(f"{PIECES}/counts", headers=hh)).json()
+    assert (counts["waiting_on_me"], counts["my_drafts"], counts["ready_to_make_live"]) == (3, 3, 0)
+    assert counts["approving"] == 1  # only the hand-off; neither draft is a To approve row
+    assert (await api.get(f"{DAY}?tz=UTC", headers=hh)).json()["counts"]["to_approve"] == counts["approving"]
+    for scope, want in (("mine", {"Encore recap", "Own draft", "Hand-off"}), ("authored", {"Encore recap", "Own draft", "Hand-off"}), ("approving", {"Hand-off"}), ("ready", set())):
+        assert {r["title"] for r in (await api.get(PIECES, headers=hh, params={"scope": scope})).json()} == want, scope
+    assert (await api.get(f"{PIECES}/counts", headers=rh)).json()["approving"] == 0

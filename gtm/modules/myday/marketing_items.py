@@ -132,11 +132,6 @@ def _task_item(r, zone, today, sunday, names, ident, step_kind: str | None = Non
                      status=r.status, open_as=open_as, open_id=open_id, task_id=r.id, link=link, reason=reason)  # fmt: skip
 
 
-def _draft_title(p) -> str:  # noqa: ANN001
-    """'Review draft · <Channel>: <title>' (the channel is the piece's own); a piece with no channel keeps its title."""
-    return f"Review draft · {p.channel}: {p.title}" if getattr(p, "channel", None) else p.title
-
-
 def _focus_of(p, user_id: uuid.UUID, read_first: bool, approving: bool) -> str | None:  # noqa: ANN001
     """The control a piece row opens on (the piece page's data-focus): edit for an agent draft or a draft to finish / fix, approve for a hand-off or my approval, publish (the make-live box) for the publisher."""
     if read_first:
@@ -189,11 +184,9 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
         due = piece_due.get(p.id, today)
         title, reason = words.piece_words(p, user_id, approver_name=names.get(p.approver_id), check_rows=check_rows.rows_of(p.check_raw))
         read_first = p.id in agent_drafts and p.owner_id == user_id  # the agent's draft, with its author: author-first's title and the editor focus, with our reason line
-        approving = p.status == "in_review" and p.owner_id == user_id  # a hand-off in the chain: author-first's title and the approve buttons
+        approving = p.status == "in_review" and p.owner_id == user_id  # a hand-off in the chain: the approve buttons (the title is the verb-first 'Approve: ...' of piece_words)
         if read_first:
             title = f"{author_first.EDIT_TITLE}: {p.title}"
-        elif approving:
-            title = _draft_title(p) if grouped else p.title
         focus = _focus_of(p, user_id, read_first, approving)
         link = f"/marketing/review-send?piece={p.id}&focus={focus}" if focus else f"/marketing/review-send?piece={p.id}" if grouped else None
         found[("review_piece", str(p.id))] = MyDayItem(key=f"piece:{p.id}", source_kind="review_piece", source_id=str(p.id), title=title, reason=reason, owner_id=p.owner_id, owner_name=names.get(p.owner_id),
