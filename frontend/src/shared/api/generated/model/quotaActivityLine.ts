@@ -9,6 +9,7 @@ import type { QuotaActivityLineAccountOwner } from './quotaActivityLineAccountOw
 import type { QuotaActivityLineOutcome } from './quotaActivityLineOutcome';
 import type { QuotaActivityLinePerson } from './quotaActivityLinePerson';
 import type { QuotaActivityLineSubject } from './quotaActivityLineSubject';
+import type { QuotaActivityLineText } from './quotaActivityLineText';
 import type { QuotaActivityLineWhy } from './quotaActivityLineWhy';
 
 export interface QuotaActivityLine {
@@ -21,6 +22,8 @@ export interface QuotaActivityLine {
   outcome?: QuotaActivityLineOutcome;
   person?: QuotaActivityLinePerson;
   subject?: QuotaActivityLineSubject;
+  /** What was written, in full (a LinkedIn message or reply, an email reply), shown when the line is opened. LinkedIn text is readable by anyone who can see the account (Rakesh, 20 Nov). */
+  text?: QuotaActivityLineText;
   /** Why this counts for the person: 'Account's AE', 'Account's SDR', 'Nobody owns the account'. */
   why?: QuotaActivityLineWhy;
 }

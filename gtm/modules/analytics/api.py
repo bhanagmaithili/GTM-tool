@@ -227,9 +227,9 @@ async def get_analytics_partners_mine(session: DbSession, s: InScope, actor: Cur
 
 @router.get("/mine/activity-rows", response_model=QuotaActivityRows)
 async def get_analytics_mine_activity(
-    session: DbSession, s: InScope, actor: CurrentActor, kind: Literal["calls", "emails", "email_replies", "email_bounced", "linkedin_connects", "linkedin_accepted", "linkedin_messages"], user_id: uuid.UUID | None = None, connected: bool = False,
+    session: DbSession, s: InScope, actor: CurrentActor, kind: Literal["calls", "emails", "email_replies", "email_bounced", "linkedin_connects", "linkedin_accepted", "linkedin_messages", "linkedin_replies", "responded"], user_id: uuid.UUID | None = None, connected: bool = False,
     tone: Literal["positive", "negative"] | None = Query(None, description="Of the people who wrote back, those whose latest outcome is positive, or negative."),
-    q: str | None = Query(None, max_length=100, description="Search a person's name or company."), channel: Literal["email", "linkedin", "call", "other"] | None = None,
+    q: str | None = Query(None, max_length=100, description="Search a person's name or company, a subject or the text."), channel: Literal["email", "linkedin", "call", "other"] | None = None,
     offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=200),
 ) -> QuotaActivityRows:  # fmt: skip
     """The calls, emails or LinkedIn touches behind a tile on My numbers, newest first (the first 200; ``total`` is the tile's number)."""
@@ -238,7 +238,7 @@ async def get_analytics_mine_activity(
 
 @router.get("/activity/unassigned-rows", response_model=QuotaActivityRows)
 async def get_analytics_unassigned_activity(
-    session: DbSession, s: InScope, actor: CurrentActor, q: str | None = Query(None, max_length=100, description="Search a person's name or company."),
+    session: DbSession, s: InScope, actor: CurrentActor, q: str | None = Query(None, max_length=100, description="Search a person's name or company, a subject or the text."),
     channel: Literal["email", "linkedin", "call", "other"] | None = None, offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=200),
 ) -> QuotaActivityRows:  # fmt: skip
     """The calls, emails and LinkedIn touches that count for nobody's row (no owner on the account, or no account), newest first. Admins and the Head of Sales."""

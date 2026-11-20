@@ -5489,6 +5489,7 @@ export * from './quotaActivityLineAccountOwner';
 export * from './quotaActivityLineOutcome';
 export * from './quotaActivityLinePerson';
 export * from './quotaActivityLineSubject';
+export * from './quotaActivityLineText';
 export * from './quotaActivityLineWhy';
 export * from './quotaActivityRows';
 export * from './rankEventNotAttendingParams';

@@ -45,6 +45,8 @@ class Event:
     connected: bool = False
     # A LinkedIn connection request the person accepted (the rep's link with them says so).
     accepted: bool = False
+    # The activity behind the line, so the list can show its text (what was written): fetched for the lines a list shows, not carried here.
+    ref: uuid.UUID | None = None
     # Why it is this rep's, and who owns the account now (the current-owner rule): shown on every activity list.
     why: str = ""
     account_owner: str = ""
@@ -68,6 +70,9 @@ class Work:
     reached: set[uuid.UUID] = field(default_factory=set)
     responded: set[uuid.UUID] = field(default_factory=set)
     email_replied: set[uuid.UUID] = field(default_factory=set)
+    # Who wrote back on LinkedIn, and whose call connected: the other two parts of ``responded`` (a person can be in more than one).
+    linkedin_replied: set[uuid.UUID] = field(default_factory=set)
+    called: set[uuid.UUID] = field(default_factory=set)
     events: list[Event] = field(default_factory=list)
 
 
@@ -104,6 +109,8 @@ class Reach:
             total.connects, total.messages = total.connects + work.connects, total.messages + work.messages
             total.bounced += work.bounced
             total.email_replied |= work.email_replied
+            total.linkedin_replied |= work.linkedin_replied
+            total.called |= work.called
             total.reached |= work.reached
             total.responded |= work.responded
         return total
@@ -153,13 +160,14 @@ async def load(
             work.reached.add(call.contact_id)
             if call.connected:
                 work.responded.add(call.contact_id)
+                work.called.add(call.contact_id)
 
     await _emails(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned)
     await _bounces(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned)
 
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
     logged = await session.execute(
-        select(touches.c.created_at.label("at"), touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content, touches.c.metadata["event"].astext.label("event"), channel.label("channel"))
+        select(touches.c.id.label("ref"), touches.c.created_at.label("at"), touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content, touches.c.metadata["event"].astext.label("event"), channel.label("channel"))
         .where(channel.in_(_LOGGED), touches.c.created_at >= start, touches.c.created_at < end)
     )  # fmt: skip
     for row in logged.all():
@@ -179,8 +187,13 @@ async def load(
             continue
         if row.event == "reply_received":  # what they wrote back (R20): a response, once, and not a touch of ours
             if row.contact_id in known:
+                first_reply = row.contact_id not in work.linkedin_replied
                 work.reached.add(row.contact_id)
                 work.responded.add(row.contact_id)
+                work.linkedin_replied.add(row.contact_id)
+                # One line per person who wrote back, so the list's length is the LinkedIn replies count.
+                if first_reply and ((rep is not None and rep == keep) or (rep is None and keep_unassigned)):
+                    work.events.append(Event(row.at, "linkedin_reply", row.contact_id, row.deal_id, subject="Reply", ref=row.ref, why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner))
             continue
         work.linkedin += 1
         connect = row.event == "linkedin_connect"
@@ -189,7 +202,7 @@ async def load(
         taken = connect and rep is not None and (row.contact_id, rep) in accepted_links
         work.accepted += taken
         if (rep is not None and rep == keep) or (rep is None and keep_unassigned):
-            work.events.append(Event(row.at, "linkedin_connect" if connect else "linkedin_message", row.contact_id, row.deal_id, subject="Connection request" if connect else "Message", accepted=taken, why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner))
+            work.events.append(Event(row.at, "linkedin_connect" if connect else "linkedin_message", row.contact_id, row.deal_id, subject="Connection request" if connect else "Message", accepted=taken, ref=row.ref, why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner))
         if row.contact_id in known:
             work.reached.add(row.contact_id)
     return Reach(dict(by_rep), known)
@@ -236,7 +249,7 @@ async def _emails(session: AsyncSession, start: datetime, end: datetime, known: 
             replier.email_replied.add(row.contact_id)
             # One line per person who wrote back, so the list's length is the Replies count.
             if first_reply and ((credit.rep is not None and credit.rep == keep) or (credit.rep is None and keep_unassigned)):
-                replier.events.append(Event(row.created_at, "email_reply", row.contact_id, row.deal_id, person=row.email_from, subject=row.email_subject, why=_with_doer(credit.why, credit.rep, None, owners), account_owner=credit.account_owner))
+                replier.events.append(Event(row.created_at, "email_reply", row.contact_id, row.deal_id, person=row.email_from, subject=row.email_subject, ref=row.id, why=_with_doer(credit.why, credit.rep, None, owners), account_owner=credit.account_owner))
 
 
 async def _bounces(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None, owners: ownership.TouchOwners, keep_unassigned: bool = False) -> None:

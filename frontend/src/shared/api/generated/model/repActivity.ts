@@ -29,6 +29,12 @@ export interface RepActivity {
   linkedin_connects?: number;
   /** LinkedIn messages sent after a connection, same sources. Part of linkedin. */
   linkedin_messages?: number;
+  /** Of the people who wrote back on LinkedIn, those whose latest outcome is a no or an opt-out. */
+  linkedin_negative?: number;
+  /** Of the people who wrote back on LinkedIn, those whose latest outcome is positive. */
+  linkedin_positive?: number;
+  /** Different people who wrote back on LinkedIn (a reply the Watchtower monitor matched to them). */
+  linkedin_replies?: number;
   meetings: number;
   name: string;
   negative: number;
@@ -38,6 +44,8 @@ export interface RepActivity {
   qualified: number;
   reached: number;
   responded: number;
+  /** Different people whose call connected: the calls part of responded. A person who answered two ways is in each part, once in responded. */
+  responded_calls?: number;
   role: string;
   /** Video pitch steps the rep marked sent. By hand, not checked, no target. */
   video_pitch?: number;

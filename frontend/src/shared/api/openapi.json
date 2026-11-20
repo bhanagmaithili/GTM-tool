@@ -84807,6 +84807,18 @@
             ],
             "title": "Subject"
           },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was written, in full (a LinkedIn message or reply, an email reply), shown when the line is opened. LinkedIn text is readable by anyone who can see the account (Rakesh, 20 Nov).",
+            "title": "Text"
+          },
           "why": {
             "anyOf": [
               {
@@ -87080,6 +87092,24 @@
             "title": "Linkedin Messages",
             "type": "integer"
           },
+          "linkedin_negative": {
+            "default": 0,
+            "description": "Of the people who wrote back on LinkedIn, those whose latest outcome is a no or an opt-out.",
+            "title": "Linkedin Negative",
+            "type": "integer"
+          },
+          "linkedin_positive": {
+            "default": 0,
+            "description": "Of the people who wrote back on LinkedIn, those whose latest outcome is positive.",
+            "title": "Linkedin Positive",
+            "type": "integer"
+          },
+          "linkedin_replies": {
+            "default": 0,
+            "description": "Different people who wrote back on LinkedIn (a reply the Watchtower monitor matched to them).",
+            "title": "Linkedin Replies",
+            "type": "integer"
+          },
           "meetings": {
             "title": "Meetings",
             "type": "integer"
@@ -87114,6 +87144,12 @@
           },
           "responded": {
             "title": "Responded",
+            "type": "integer"
+          },
+          "responded_calls": {
+            "default": 0,
+            "description": "Different people whose call connected: the calls part of responded. A person who answered two ways is in each part, once in responded.",
+            "title": "Responded Calls",
             "type": "integer"
           },
           "role": {
@@ -116624,7 +116660,7 @@
         "operationId": "get_analytics_unassigned_activity",
         "parameters": [
           {
-            "description": "Search a person's name or company.",
+            "description": "Search a person's name or company, a subject or the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -116638,7 +116674,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Search a person's name or company.",
+              "description": "Search a person's name or company, a subject or the text.",
               "title": "Q"
             }
           },
@@ -117960,7 +117996,9 @@
                 "email_bounced",
                 "linkedin_connects",
                 "linkedin_accepted",
-                "linkedin_messages"
+                "linkedin_messages",
+                "linkedin_replies",
+                "responded"
               ],
               "title": "Kind",
               "type": "string"
@@ -118016,7 +118054,7 @@
             }
           },
           {
-            "description": "Search a person's name or company.",
+            "description": "Search a person's name or company, a subject or the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -118030,7 +118068,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Search a person's name or company.",
+              "description": "Search a person's name or company, a subject or the text.",
               "title": "Q"
             }
           },
@@ -159388,7 +159426,7 @@
             }
           },
           {
-            "description": "Search a person's name or company.",
+            "description": "Search a person's name or company, a subject or the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -159402,7 +159440,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Search a person's name or company.",
+              "description": "Search a person's name or company, a subject or the text.",
               "title": "Q"
             }
           },

@@ -48,6 +48,7 @@ class QuotaActivityLine(BaseModel):
     account: str | None = None
     subject: str | None = None
     outcome: str | None = None
+    text: str | None = Field(None, description="What was written, in full (a LinkedIn message or reply, an email reply), shown when the line is opened. LinkedIn text is readable by anyone who can see the account (Rakesh, 20 Nov).")
     account_owner: str | None = Field(None, description="Who owns the account now (AE and SDR).")
     why: str | None = Field(None, description="Why this counts for the person: 'Account's AE', 'Account's SDR', 'Nobody owns the account'.")
 
@@ -69,8 +70,18 @@ class _Raw(BaseModel):
     person: str | None = None
     subject: str | None = None
     outcome: str | None = None
+    text: str | None = None
     account_owner: str = ""
     why: str = ""
+
+
+TEXT_CAP = 4000
+
+
+def _text(value: object) -> str | None:
+    """What was written, kept as written (line breaks and all), cut at ``TEXT_CAP``."""
+    found = str(value or "").strip()
+    return (found[: TEXT_CAP - 1] + "…") if len(found) > TEXT_CAP else (found or None)
 
 
 def _line(value: object, limit: int = 140) -> str | None:
@@ -96,7 +107,7 @@ async def raw_rows(session: AsyncSession, user_id: uuid.UUID, kind: Kind, start:
     if kind in ("touches", "linkedin"):
         for row in await activity_report.touch_rows(session, start, end, user_id, PLAN_CHANNELS, owners):
             rows.append(_Raw(at=row.created_at, channel=row.channel, kind="touch", contact_id=row.contact_id, deal_id=row.deal_id,
-                             subject=_line(row.content), outcome=_line(row.call_outcome, 60), why=row.why, account_owner=row.account_owner))  # fmt: skip
+                             subject=_line(row.content), text=_text(row.content), outcome=_line(row.call_outcome, 60), why=row.why, account_owner=row.account_owner))  # fmt: skip
     return sorted(rows, key=lambda r: r.at, reverse=True)
 
 
@@ -124,10 +135,10 @@ async def page(session: AsyncSession, rows: list[_Raw], *, q: str | None = None,
         name = " ".join(p for p in (contact.first_name, contact.last_name) if p) if contact else ""
         company = (contact.company_id if contact else None) or (deal.company_id if deal else None)
         account = companies.get(company) or (deal.name if deal else None)
-        lines.append(QuotaActivityLine(at=row.at, channel=row.channel, kind=row.kind, person=name or row.person, account=account, subject=row.subject, outcome=row.outcome, account_owner=row.account_owner or None, why=row.why or None))
+        lines.append(QuotaActivityLine(at=row.at, channel=row.channel, kind=row.kind, person=name or row.person, account=account, subject=row.subject, outcome=row.outcome, text=row.text, account_owner=row.account_owner or None, why=row.why or None))
     needle = (q or "").strip().lower()
     if needle:
-        lines = [line for line in lines if needle in f"{line.person or ''} {line.account or ''}".lower()]
+        lines = [line for line in lines if needle in f"{line.person or ''} {line.account or ''} {line.subject or ''} {line.text or ''}".lower()]
     if channel:
         lines = [line for line in lines if _channel_class(line.channel) == channel]
     return QuotaActivityRows(total=len(lines), all_total=len(rows), offset=offset, limit=limit, items=lines[offset : offset + limit])
@@ -141,7 +152,7 @@ async def listing(session: AsyncSession, user_id: uuid.UUID, kind: Kind, period:
 
 @router.get("/people/{user_id}/activity-rows", response_model=QuotaActivityRows)
 async def activity_rows(user_id: uuid.UUID, session: DbSession, actor: CurrentActor, kind: Kind = Query(...), period: Literal["month", "quarter"] = Query("month"),
-                        on: date | None = Query(None, description="A day in the period."), q: str | None = Query(None, max_length=100, description="Search a person's name or company."),
+                        on: date | None = Query(None, description="A day in the period."), q: str | None = Query(None, max_length=100, description="Search a person's name or company, a subject or the text."),
                         channel: Channel | None = None, offset: int = Query(0, ge=0), limit: int = Query(CAP, ge=1, le=CAP)) -> QuotaActivityRows:  # fmt: skip
     """What one figure on a person's Quota card counts, newest first (a page of 200 at most; ``all_total`` is the figure's own number, ``total`` what matches the search and channel). Same access as their scorecard."""
     if user_id != actor.user_id and not actor.can("view_team_scorecards"):

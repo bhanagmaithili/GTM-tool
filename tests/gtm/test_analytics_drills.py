@@ -204,3 +204,34 @@ async def test_accepted_follows_the_watchtower_link_and_every_email_number_opens
         assert listed["total"] == len(listed["items"]) == row[key], tone
     connected = await _get(api, "/api/v2/analytics/mine/activity-rows", w["admin"], kind="calls", user_id=str(w["sdr_id"]), connected=True)
     assert connected["total"] == row["connected"]
+
+
+async def test_responded_breaks_up_by_way_of_answering_and_every_line_carries_what_was_written(api, db_session):
+    w = await _world(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Say Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    people = [await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"sy{i}.{uuid.uuid4().hex[:6]}@say.example") for i in range(2)]
+    sent = dict(type="linkedin", medium="linkedin", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT)
+    await add_activity(db_session, **sent, contact_id=people[0], content="Hello Ana, saw your launch", metadata={"event": "linkedin_message"})
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", created_at=now - RECENT, contact_id=people[0], content="Sounds interesting, send details", metadata={"event": "reply_received"})
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", created_at=now - RECENT, contact_id=people[1], content="Not for us", metadata={"event": "reply_received"})
+    await db_session.commit()
+
+    team = await _get(api, "/api/v2/analytics/activity", w["admin"])
+    row = next(r for r in team["sdrs"] if r["id"] == str(w["sdr_id"]))
+    assert row["linkedin_replies"] == 2 and row["linkedin_messages"] == 1
+    path = "/api/v2/analytics/mine/activity-rows"
+    asked = dict(user_id=str(w["sdr_id"]))
+    messages = await _get(api, path, w["admin"], kind="linkedin_messages", **asked)
+    assert [item["text"] for item in messages["items"]] == ["Hello Ana, saw your launch"]
+    for kind, count in (("linkedin_replies", row["linkedin_replies"]), ("responded", row["responded"]), ("email_replies", row["email_replies"])):
+        listed = await _get(api, path, w["admin"], kind=kind, **asked)
+        assert listed["total"] == len(listed["items"]) == count, kind
+    replies = await _get(api, path, w["admin"], kind="linkedin_replies", **asked)
+    assert {item["text"] for item in replies["items"]} == {"Sounds interesting, send details", "Not for us"}
+    # The search reaches the words too.
+    found = await _get(api, path, w["admin"], kind="linkedin_replies", q="send details", **asked)
+    assert found["total"] == 1 and found["all_total"] == 2
+    # Each person once in Responded, however many ways they answered: the loop above already holds its length to the number.
+    everyone = await _get(api, path, w["admin"], kind="responded", tone="negative", **asked)
+    assert everyone["total"] == len(everyone["items"]) <= row["responded"]

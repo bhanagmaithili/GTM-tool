@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import type { QuotaActivityRows } from "@/shared/api/generated/model";
+import type { QuotaActivityLine, QuotaActivityRows } from "@/shared/api/generated/model";
 import { formatNumber, formatStoredTime } from "@/shared/lib/format";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { EmptyState, ErrorState, Pagination, SearchInput, Select, Skeleton, Tag } from "@/shared/ui";
@@ -27,6 +27,17 @@ export function useActivityQuery(): { typed: string; setTyped: (value: string) =
   return { typed, setTyped, channel, setChannel, offset, setOffset, query: { q, channel, offset } };
 }
 
+/** What was written, one line until it is clicked, then in full. */
+function TextLine({ item }: { item: QuotaActivityLine }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="block w-full text-left text-xs text-fg-muted hover:text-fg">
+      {item.subject ? <span className="font-medium text-fg-subtle">{item.subject}: </span> : null}
+      <span className={open ? "whitespace-pre-wrap" : "line-clamp-1"}>{item.text}</span>
+    </button>
+  );
+}
+
 type Controls = ReturnType<typeof useActivityQuery>;
 
 /**
@@ -38,7 +49,7 @@ export function ActivityRowsList({ data, isLoading, isError, controls, channels 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <SearchInput value={controls.typed} onChange={controls.setTyped} placeholder="Search a person or company" aria-label="Search a person or company" className="w-64" />
+        <SearchInput value={controls.typed} onChange={controls.setTyped} placeholder="Search a person, company or text" aria-label="Search a person, company or text" className="w-64" />
         {channels.length > 1 ? (
           <Select aria-label="Channel" value={controls.channel} onChange={(e) => controls.setChannel(e.target.value as ActivityChannel)} className="h-8 w-40">
             <option value="">All channels</option>
@@ -64,7 +75,7 @@ export function ActivityRowsList({ data, isLoading, isError, controls, channels 
                 <Tag color={CHANNEL_COLOR[item.channel] ?? "gray"}>{CHANNEL_LABEL[item.channel] ?? item.channel}</Tag>
                 <div className="min-w-0">
                   <div className="truncate text-fg">{[item.person, item.account].filter(Boolean).join(" · ") || "No person or account on file"}</div>
-                  {item.subject ? <div className="truncate text-xs text-fg-muted">{item.subject}</div> : null}
+                  {item.text ? <TextLine item={item} /> : item.subject ? <div className="truncate text-xs text-fg-muted">{item.subject}</div> : null}
                   {item.outcome ? <div className="text-xs text-fg-subtle">{item.outcome.replace(/_/g, " ")}</div> : null}
                   {item.account_owner || item.why ? <div className="text-xs text-fg-subtle">{[item.account_owner ? `Account owner: ${item.account_owner}` : "", item.why ? `Counts: ${item.why}` : ""].filter(Boolean).join(" · ")}</div> : null}
                 </div>
