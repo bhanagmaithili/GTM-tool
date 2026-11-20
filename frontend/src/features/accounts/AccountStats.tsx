@@ -64,7 +64,7 @@ export function AccountStats({ summary, state, update, actions }: Props) {
     <div data-tour="accounts-count-line" className="flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-line px-4 py-1.5 text-sm md:px-6">
       {summary ? (
         <span className="mr-1 text-fg-muted tabular-nums">
-          <span className="font-medium text-fg">{formatNumber(summary.total)}</span> accounts · <span className="font-medium text-fg">{formatNumber(summary.prospects)}</span> people
+          <span className="font-medium text-fg">{formatNumber(summary.total)}</span> accounts · <span className="font-medium text-fg">{formatNumber(summary.prospects)}</span> <span title="Everyone at these accounts, not only the people who answered or were reached.">people at these accounts</span>
         </span>
       ) : (
         <Skeleton className="inline-block h-4 w-40 align-middle" />
