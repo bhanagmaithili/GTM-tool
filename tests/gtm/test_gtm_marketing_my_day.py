@@ -70,7 +70,7 @@ async def test_review_task_and_its_piece_are_one_row_and_the_task_stays_open(db_
     review = await _task(db_session, me, "Review the post", NOW_UTC + timedelta(days=1), key=review_key, source="content_sequence")
     await _task(db_session, me, "Send the theme", NOW_UTC - timedelta(days=1), key=theme_key, source="content_sequence")
     out = await items.my_items(db_session, me, "UTC", NOW_UTC)
-    assert [(i.source_kind, i.title, i.group) for i in out] == [("content_step", "Send the theme", "overdue"), ("review_piece", "Launch post", "this_week")]  # the theme task has no piece action
+    assert [(i.source_kind, i.title, i.group) for i in out] == [("content_step", "Choose the theme: Send the theme", "overdue"), ("review_piece", "In review with the approver: Launch post", "this_week")]  # the theme task has no piece action
     row = out[1]
     assert (row.key, row.tag, row.open_as, row.task_id) == (f"piece:{piece.id}", "review", "piece", None) and row.due_on == date(2026, 11, 18)  # the hidden task lends its date
     assert (await db_session.execute(text("SELECT status FROM tasks WHERE id = :i"), {"i": review})).scalar_one() == "open"
@@ -87,7 +87,7 @@ async def test_a_piece_nobody_in_the_list_owns_leaves_the_task_visible(db_sessio
 async def test_approver_sees_the_piece_waiting_for_approval(db_session):
     author, approver = await make_user(db_session, role="marketing"), await make_user(db_session, role="marketing_head")
     piece = await _piece(db_session, author, "Needs a yes", approver_id=approver)
-    assert [i.title for i in await items.my_items(db_session, approver, "UTC", NOW_UTC)] == ["Needs a yes"]
+    assert [i.title for i in await items.my_items(db_session, approver, "UTC", NOW_UTC)] == ["Approve: Needs a yes"]
     assert [i.source_id for i in await items.my_items(db_session, author, "UTC", NOW_UTC)] == [str(piece.id)]  # the one row, not two
 
 

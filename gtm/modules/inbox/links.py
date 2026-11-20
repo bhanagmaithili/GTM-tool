@@ -41,6 +41,13 @@ KIND_PAGES: dict[str, str] = {
     "sourcing_assigned": "/accounts",  # app/tasks/sourcing.py writes company_id + url; a row without either opens the Accounts list
     "review_action": "/my-day",  # the weekly review's action item is a task on its owner's My Day
 }
+# Marketing's bell kinds: the page, and the payload key that names the exact piece or task they open (_from_kind).
+MARKETING_PAGES: dict[str, tuple[str, str, str]] = {
+    "piece_to_review": ("/marketing/review-send", "piece_id", "piece"),
+    "piece_sent_back": ("/marketing/review-send", "piece_id", "piece"),
+    "piece_approved_make_live": ("/marketing/review-send", "piece_id", "piece"),
+    "theme_needed": ("/marketing/my-day", "task_id", "task"),
+}
 # The same kind written in another workspace (a Marketing channel review's action items are on Marketing's My Day).
 WORKSPACE_PAGES: dict[tuple[str, str], str] = {("review_action", "marketing"): "/marketing/my-day"}
 # Counts of records added link to the list they were added to (the payload's ``kind``).
@@ -179,6 +186,10 @@ def _resolve(row: Any, ref: tuple[str, uuid.UUID, str] | None, people: list[str]
 
 def _from_kind(row: Any) -> str | None:
     side = getattr(row, "workspace", None)
+    if row.type in MARKETING_PAGES:
+        page, key, param = MARKETING_PAGES[row.type]
+        payload = row.action_payload if isinstance(row.action_payload, dict) else {}
+        return f"{page}?{param}={found}" if (found := _uuid(payload.get(key))) else page
     if (row.type, side) in WORKSPACE_PAGES:
         return WORKSPACE_PAGES[(row.type, side)]
     if (prefix := DEDUPE_ACCOUNTS.get(row.type)) and (key := getattr(row, "dedup_key", None) or "").startswith(prefix):

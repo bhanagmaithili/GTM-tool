@@ -8,6 +8,7 @@ import { ReviewLoadCard } from "../ReviewLoadCard";
 import { DefaultApprover } from "./DefaultApprover";
 import { MyDayRow } from "./MyDayRow";
 import { MyDayTiles } from "./MyDayTiles";
+import { isOlder, OlderFold } from "./OlderFold";
 import type { MyDayGroup, MyDayTab, MyDayTag } from "./types";
 import { useMarketingMyDay } from "./useMarketingMyDay";
 
@@ -31,7 +32,7 @@ export function MarketingMyDayList({ tab = "my_day" }: { tab?: Extract<MyDayTab,
   const mine = tab === "my_day";
   return (
     <div className="flex flex-col gap-5">
-      {mine ? <MyDayTiles open={data?.counts.open} /> : null}
+      {mine ? <MyDayTiles open={data?.counts.open} approve={data?.counts.to_approve} /> : null}
       {mine ? <ReviewLoadCard /> : null}
       {data?.tags.length ? (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by kind">
@@ -56,15 +57,17 @@ export function MarketingMyDayList({ tab = "my_day" }: { tab?: Extract<MyDayTab,
         GROUPS.map(({ key, label }) => {
           const rows = data.items.filter((item) => item.group === key);
           if (!rows.length) return null;
+          const older = rows.filter((item) => isOlder(item, data.today));
           return (
             <Card key={key}>
               <h2 className="border-b border-line-subtle px-4 py-2.5 text-sm font-medium">
                 {label} <span className="tabular-nums text-fg-muted">{rows.length}</span>
               </h2>
               <ul className="divide-y divide-line-subtle">
-                {rows.map((item) => (
+                {rows.filter((item) => !older.includes(item)).map((item) => (
                   <MyDayRow key={item.key} item={item} />
                 ))}
+                <OlderFold rows={older} />
               </ul>
             </Card>
           );

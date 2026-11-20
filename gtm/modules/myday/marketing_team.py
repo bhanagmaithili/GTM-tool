@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import queues
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing_plan.overdue import OPEN_STATUSES
 from gtm.modules.myday.marketing_schemas import StaleApproval, TeamRow
@@ -26,9 +27,10 @@ STALE_AFTER = timedelta(days=2)  # the old leader-only "Needs your attention" bl
 async def _waiting_on(session: AsyncSession) -> dict[uuid.UUID, int]:
     """Approvals waiting on each person: pieces in review plus tasks at needs_approval, by approver."""
     out: dict[uuid.UUID, int] = {}
-    pieces = await session.execute(select(Piece.approver_id, func.count()).where(Piece.status == "in_review", Piece.approver_id.is_not(None)).group_by(Piece.approver_id))
+    approvers = (await session.scalars(select(Piece.approver_id).where(Piece.status == "in_review", Piece.approver_id.is_not(None)).distinct())).all()
+    pieces = [(who, await queues.to_approve_count(session, who)) for who in approvers]  # the one To approve function, test pieces left out
     parked = await session.execute(select(tasks.c.approver_id, func.count()).where(listed(), tasks.c.status == "needs_approval", tasks.c.approver_id.is_not(None)).group_by(tasks.c.approver_id))
-    for who, n in [*pieces.all(), *parked.all()]:
+    for who, n in [*pieces, *parked.all()]:
         out[who] = out.get(who, 0) + n
     return out
 

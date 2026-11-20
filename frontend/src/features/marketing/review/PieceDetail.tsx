@@ -15,7 +15,6 @@ import {
   useSubmitContentPiece,
 } from "@/shared/api/generated/content/content";
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
-import { stamp } from "./utcTime";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { DraftTabs } from "./draft/DraftTabs";
@@ -38,7 +37,13 @@ import { StagingLink } from "./StagingLink";
 import { ToolPublishPanel } from "../toolpublish/ToolPublishPanel";
 import { ChainProgress } from "./ChainProgress";
 import { useFocusControl } from "./focusControl";
-import { EVENT_TEXT, kindLabel, STATUS } from "./pieces";
+import { kindLabel, STATUS } from "./pieces";
+import { AcceptFail } from "./AcceptFail";
+import { sendBackNote } from "./checkerNote";
+import { EmptyDraft } from "./EmptyDraft";
+import { PieceHistory } from "./PieceHistory";
+import { PlainDraft } from "./PlainDraft";
+import { isWords } from "./plainWords";
 
 /** One piece: its draft (editable while it is a draft or sent back), the buttons its status allows you, and its comments and history. */
 export function PieceDetail({ id, onClose, focus }: { id: string; onClose: () => void; focus?: string | null }) {
@@ -54,7 +59,8 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
   useFocusControl(focus);
   const queryClient = useQueryClient();
   const [text, setText] = useState(piece.body);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(() => sendBackNote(piece));
+  const [asking, setAsking] = useState<"approve" | "open" | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
   const change = useChangeContentPiece();
   const submit = useSubmitContentPiece();
@@ -86,8 +92,11 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
   const save = () => change.mutateAsync({ pieceId: piece.id, data: { body: text } });
   const needsNote = !note.trim();
   const mayMakeLink = !!links.data?.email_link_approval && piece.status === "in_review" && (piece.can_review || piece.author?.id === me.data?.id || !!me.data?.is_admin);
-  const approveAndOpen = async () => {
-    await approve.mutateAsync({ pieceId: piece.id });
+  const empty = !text.trim();
+  const checkerPending = !!piece.checker_applies && !piece.check_at && !piece.check_verdict;
+  const failed = piece.check_verdict === "fail";
+  const approveAndOpen = async (reason?: string) => {
+    await approve.mutateAsync({ pieceId: piece.id, data: reason ? { reason } : {} });
     if (webLink(piece.link)) window.open(webLink(piece.link) as string, "_blank", "noopener,noreferrer");
   };
   const copyLink = async () => {
@@ -101,9 +110,9 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
         <Tag color={status.color}>{status.label}</Tag>
         <span>Drafted by {piece.author?.name ?? "someone"}</span>
         {piece.owner ? <span>Waiting on {piece.owner.name}</span> : null}
-        {piece.approver ? <span>Approver {piece.approver.name}</span> : null}
       </div>
-      <ChainProgress steps={piece.chain} />
+      {piece.accepted_fail ? <p className="text-sm text-fg-muted">Accepted with {piece.accepted_fail.count} Checker fail{piece.accepted_fail.count === 1 ? "" : "s"}: {piece.accepted_fail.reason}{piece.accepted_fail.by ? ` (${piece.accepted_fail.by.name})` : ""}</p> : null}
+      <ChainProgress steps={piece.chain} authorId={piece.author?.id} />
       <StageNote piece={piece} />
       <div data-focus="final-file">
   <FinalFileLink piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
@@ -121,10 +130,13 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
       </div>
       <SearchEvidence piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceClaims piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
+      {empty ? <EmptyDraft taskId={piece.theme_task_id} /> : null}
       <div data-focus="edit">
       <Field label="Draft">
         {piece.readable ? (
           <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit={piece.can_edit} original={originalOf(piece.events)} highlights={(piece.check_issues ?? []).map((issue) => issue.excerpt ?? "")} factNames={piece.fact_names} rival={piece.competitor} />
+        ) : !piece.can_edit && isWords(text) ? (
+          <PlainDraft text={text} />
         ) : (
           <Textarea rows={10} value={text} readOnly={!piece.can_edit} className={piece.can_edit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => setText(event.target.value)} />
         )}
@@ -132,16 +144,17 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
       </div>
       <div className="flex flex-wrap gap-2" data-focus="send-for-review">
         {piece.can_edit ? (
-          <Button disabled={busy || text === piece.body} onClick={() => void run(save, "Draft saved")}>
+          <Button disabled={busy || empty || text === piece.body} onClick={() => void run(save, "Draft saved")}>
             Save draft
           </Button>
         ) : null}
         {piece.can_submit ? (
-          <Button variant="primary" disabled={busy} onClick={() => void run(async () => { if (text !== piece.body) await save(); await submit.mutateAsync({ pieceId: piece.id }); }, "Sent for review")}>
+          <Button variant="primary" disabled={busy || empty || checkerPending} onClick={() => void run(async () => { if (text !== piece.body) await save(); await submit.mutateAsync({ pieceId: piece.id }); }, "Sent for review")}>
             Send for review
           </Button>
         ) : null}
         {piece.can_edit && !piece.can_submit ? <span className="self-center text-sm text-fg-muted">Pick an approver to send it for review.</span> : null}
+        {piece.can_submit && (empty || checkerPending) ? <span className="self-center text-sm text-fg-muted">{empty ? "Send for review needs a draft." : "Send for review waits for the Checker to read the draft."}</span> : null}
       </div>
       <FindingPanel piece={piece} />
       <CheckerPanel piece={piece} />
@@ -153,11 +166,11 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
       <div className="flex flex-wrap gap-2" data-focus="approve">
         {piece.can_review ? (
           <>
-            <Button variant="primary" disabled={busy} onClick={() => void run(() => approve.mutateAsync({ pieceId: piece.id }), "Approved")}>
+            <Button variant="primary" disabled={busy} onClick={() => (failed ? setAsking("approve") : void run(() => approve.mutateAsync({ pieceId: piece.id, data: {} }), "Approved"))}>
               Approve
             </Button>
             {webLink(piece.link) ? (
-              <Button variant="primary" disabled={busy} onClick={() => void run(approveAndOpen, "Approved. The draft link is open")}>
+              <Button variant="primary" disabled={busy} onClick={() => (failed ? setAsking("open") : void run(() => approveAndOpen(), "Approved. The draft link is open"))}>
                 Approve and open
               </Button>
             ) : null}
@@ -175,6 +188,17 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
           Comment
         </Button>
       </div>
+      {asking ? (
+        <AcceptFail
+          busy={busy}
+          onCancel={() => setAsking(null)}
+          onApprove={(reason) => {
+            const kind = asking;
+            setAsking(null);
+            void run(() => (kind === "open" ? approveAndOpen(reason) : approve.mutateAsync({ pieceId: piece.id, data: { reason } })), kind === "open" ? "Approved. The draft link is open" : "Approved");
+          }}
+        />
+      ) : null}
       {blocked ? (
         <p role="alert" className="rounded-md border border-danger px-3 py-2 text-sm text-danger">
           {blocked}
@@ -187,22 +211,8 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
         <StagingLink piece={piece} />
         {piece.status === "approved" || piece.status === "posted" ? <ToolPublishPanel piece={piece} /> : null}
       </div>
-      {piece.status === "posted" ? <MeasureCard pieceId={piece.id} /> : null}
-      <section aria-label="History">
-        <h3 className="mb-2 text-sm font-medium">History</h3>
-        <ol className="flex flex-col gap-2">
-          {piece.events
-            .slice()
-            .reverse()
-            .map((event) => (
-              <li key={event.id} className="text-sm">
-                <span className="font-medium">{event.by?.name ?? "Someone"}</span> {EVENT_TEXT[event.kind] ?? event.kind}
-                <span className="text-fg-muted"> · {stamp(event.created_at)}</span>
-                {event.body ? <p className="mt-0.5 whitespace-pre-wrap text-fg-muted">{event.body}</p> : null}
-              </li>
-            ))}
-        </ol>
-      </section>
+      {piece.status === "posted" ? <MeasureCard pieceId={piece.id} how={piece.posted_how} /> : null}
+      <PieceHistory events={piece.events} />
     </div>
   );
 }

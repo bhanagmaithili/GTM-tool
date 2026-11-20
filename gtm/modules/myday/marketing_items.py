@@ -10,10 +10,10 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Awaitable, Callable
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains
+from gtm.modules.content import chains, check_rows, queues
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import author_first
@@ -25,6 +25,7 @@ from gtm.modules.events.models import EventChecklistItemRecord as Item
 from gtm.modules.events.models import EventRecord
 from gtm.modules.myday.marketing_team import team_load  # noqa: F401  (re-exported: the Control panel and the endpoint import it from here)
 from gtm.modules.myday.marketing_keys import STEP_KINDS_ON_THE_PIECE, source_of, tag_of
+from gtm.modules.myday import marketing_words as words
 from gtm.modules.myday.marketing_schemas import TAG_LABELS, MyDayItem
 from gtm.modules.tasks.repo import listed, tasks
 from gtm.platform.clock import local_day, zone_for
@@ -33,7 +34,6 @@ from gtm.platform.types import utc_now_naive
 
 GROUPS = ("overdue", "today", "this_week", "later", "no_date")
 OPEN_TASKS = ("open", "needs_approval")  # a task waiting for its approval is still on the owner's plate, and overdue when past due
-WAITING_ON_ME = ("draft", "in_review", "sent_back", "approved")
 STAGED_STATES = ("staged", "edited")
 STAGED_TITLE = "Ready to go live in Framer"
 DONE_LIMIT = 100
@@ -82,10 +82,25 @@ async def _step_pieces(session: AsyncSession, rows) -> dict[str, tuple[uuid.UUID
     return {sid: (runs[run], kinds.get(step, "")) for sid, (run, step) in ids.items() if runs.get(run)}
 
 
+async def _step_kinds(session: AsyncSession, rows) -> dict[str, str]:  # noqa: ANN001
+    """For each content_step source_id ("<run>:<step>"): the step's kind (theme_request, agent, ...), whether or not the run has a piece."""
+    ids = {sid: sid.split(":")[1] for kind, sid in (source_of(r) for r in rows) if kind == "content_step" and sid.count(":") == 1}
+    try:
+        wanted = {uuid.UUID(v) for v in ids.values()}
+    except ValueError:
+        return {}
+    kinds = {str(i): k for i, k in (await session.execute(select(Step.id, Step.kind).where(Step.id.in_(wanted)))).all()} if wanted else {}
+    return {sid: kinds[step] for sid, step in ids.items() if step in kinds}
+
+
 async def _pieces(session: AsyncSession, user_id: uuid.UUID, owner: WebsiteOwner) -> tuple[list, list]:
     """(pieces waiting on the person, staged pages the person deploys). A piece is in one of the two."""
-    mine = (await session.scalars(select(Piece).where(or_(Piece.owner_id == user_id, Piece.approver_id == user_id), Piece.status.in_(WAITING_ON_ME))))
-    waiting = [p for p in mine if p.owner_id == user_id and p.status in WAITING_ON_ME or p.approver_id == user_id and p.status == "in_review"]
+    mine = await session.scalars(select(Piece).where(or_(
+        and_(Piece.owner_id == user_id, Piece.status.in_(("draft", "in_review", "sent_back"))),
+        and_(Piece.approver_id == user_id, Piece.status == "in_review"),
+        and_(Piece.status == "approved", queues.publisher_expr() == user_id),  # make it live: the publisher, who is not always the owner (Pillar: Harika owns, Vinay makes it live)
+    )))
+    waiting = [p for p in mine if not queues.is_test_title(p.title)]
     state = getattr(Piece, "publish_state", None)  # the staged-page work lands on its own branch; without the column there is nothing staged
     if state is None:
         return waiting, []
@@ -103,21 +118,36 @@ async def grouped_on(session: AsyncSession) -> bool:
     return await todo.switch_on(session)
 
 
-def _task_item(r, zone, today, sunday, names, ident) -> MyDayItem | None:  # noqa: ANN001
+def _task_item(r, zone, today, sunday, names, ident, step_kind: str | None = None) -> MyDayItem | None:  # noqa: ANN001
     kind, source_id = ident
     due = _due_on(r.due_at, zone)
     label = r.title[len(r.event_name) + 2:] if r.event_name and r.title.startswith(f"{r.event_name}: ") else r.title
     tag = tag_of(kind)
-    link = (r.action_payload or {}).get("link") if kind == "backlog_todo" else None  # a backlog item opens the channel and tab it names (planning)
+    what = words.what_of(kind, r.title, r.source, r.system_key, r.action_payload, step_kind)
+    label, reason = words.task_words(what, label, r.action_payload, days_late=(today - due).days if due else 0, since=r.created_at, event=r.event_name, creator=names.get(r.created_by_id), channel=r.channel)
+    link = (r.action_payload or {}).get("link") if kind == "backlog_todo" else words.place_of(what)  # a backlog item opens the channel and tab it names (planning); the sequences page and the sync settings are where theirs are done
     open_as, open_id = ("event", str(r.entity_id)) if tag == "london_event" and r.entity_type == "event" else ("finding", source_id) if kind == "audit_finding" else ("task", str(r.id))
     return MyDayItem(key=f"task:{r.id}", source_kind=kind, source_id=source_id, title=label, owner_id=r.assigned_to_id, owner_name=names.get(r.assigned_to_id), due_on=due,
                      group=_group(due, today, sunday) if due else "no_date", tag=tag, tag_label=TAG_LABELS[tag], event_name=r.event_name if tag == "london_event" else None,
-                     status=r.status, open_as=open_as, open_id=open_id, task_id=r.id, link=link)  # fmt: skip
+                     status=r.status, open_as=open_as, open_id=open_id, task_id=r.id, link=link, reason=reason)  # fmt: skip
 
 
 def _draft_title(p) -> str:  # noqa: ANN001
     """'Review draft · <Channel>: <title>' (the channel is the piece's own); a piece with no channel keeps its title."""
     return f"Review draft · {p.channel}: {p.title}" if getattr(p, "channel", None) else p.title
+
+
+def _focus_of(p, user_id: uuid.UUID, read_first: bool, approving: bool) -> str | None:  # noqa: ANN001
+    """The control a piece row opens on (the piece page's data-focus): edit for an agent draft or a draft to finish / fix, approve for a hand-off or my approval, publish (the make-live box) for the publisher."""
+    if read_first:
+        return "edit"
+    if approving or (p.status == "in_review" and p.approver_id == user_id):
+        return "approve"
+    if p.status in ("draft", "sent_back"):
+        return "edit"
+    if p.status == "approved":
+        return "publish"
+    return None
 
 
 async def _agent_drafts(session: AsyncSession, waiting: list[Piece]) -> set[uuid.UUID]:
@@ -135,6 +165,8 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
     rows = await _task_rows(session, user_id, "open")
     waiting, staged = await _pieces(session, user_id, owner)
     steps = await _step_pieces(session, rows)
+    step_kinds = await _step_kinds(session, rows)
+    rows = [r for r in rows if not queues.is_test_title(r.title)]  # a test task is never listed (a display rule: nothing is deleted)
     piece_ids, staged_ids = {p.id for p in waiting}, {p.id for p in staged}
     piece_due: dict[uuid.UUID, date] = {}
     found: dict[tuple[str, str], MyDayItem] = {}
@@ -150,21 +182,26 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
                 continue  # the piece is this item's row; the task stays open underneath
         if kind == "staged_page" and source_id in {str(i) for i in staged_ids}:
             continue
-        item = _task_item(r, zone, today, sunday, names, (kind, source_id))
+        item = _task_item(r, zone, today, sunday, names, (kind, source_id), step_kinds.get(source_id))
         found.setdefault((kind, source_id), item)
     agent_drafts = await _agent_drafts(session, waiting)
     for p in waiting:  # the piece is the row for review / approve / publish
         due = piece_due.get(p.id, today)
-        read_first = p.id in agent_drafts and p.owner_id == user_id  # the agent's draft, with its author: open it on the editor
-        approving = p.status == "in_review" and p.owner_id == user_id  # a hand-off in the chain: open it on the approve buttons
-        title = f"{author_first.EDIT_TITLE}: {p.title}" if read_first else _draft_title(p) if grouped else p.title
-        link = f"/marketing/review-send?piece={p.id}&focus=edit" if read_first else f"/marketing/review-send?piece={p.id}&focus=approve" if approving else f"/marketing/review-send?piece={p.id}" if grouped else None
-        found[("review_piece", str(p.id))] = MyDayItem(key=f"piece:{p.id}", source_kind="review_piece", source_id=str(p.id), title=title, owner_id=p.owner_id, owner_name=names.get(p.owner_id),
+        title, reason = words.piece_words(p, user_id, approver_name=names.get(p.approver_id), check_rows=check_rows.rows_of(p.check_raw))
+        read_first = p.id in agent_drafts and p.owner_id == user_id  # the agent's draft, with its author: author-first's title and the editor focus, with our reason line
+        approving = p.status == "in_review" and p.owner_id == user_id  # a hand-off in the chain: author-first's title and the approve buttons
+        if read_first:
+            title = f"{author_first.EDIT_TITLE}: {p.title}"
+        elif approving:
+            title = _draft_title(p) if grouped else p.title
+        focus = _focus_of(p, user_id, read_first, approving)
+        link = f"/marketing/review-send?piece={p.id}&focus={focus}" if focus else f"/marketing/review-send?piece={p.id}" if grouped else None
+        found[("review_piece", str(p.id))] = MyDayItem(key=f"piece:{p.id}", source_kind="review_piece", source_id=str(p.id), title=title, reason=reason, owner_id=p.owner_id, owner_name=names.get(p.owner_id),
                                                        due_on=due, group=_group(due, today, sunday), tag="review", tag_label=TAG_LABELS["review"], status=p.status, open_as="piece", open_id=str(p.id), link=link)  # fmt: skip
     if staged:  # website-owner pages on staging: ONE row, until the hourly check sets them live
         first, due = staged[0], min([piece_due.get(p.id, today) for p in staged])
         found[("staged_page", str(first.id))] = MyDayItem(
-            key=f"piece:{first.id}", source_kind="staged_page", source_id=str(first.id), title=STAGED_TITLE if len(staged) == 1 else f"{STAGED_TITLE} ({len(staged)} pages)", owner_id=user_id,
+            key=f"piece:{first.id}", source_kind="staged_page", source_id=str(first.id), reason="Staged pages wait for you to deploy them in Framer.", title=STAGED_TITLE if len(staged) == 1 else f"{STAGED_TITLE} ({len(staged)} pages)", owner_id=user_id,
             owner_name=names.get(user_id), due_on=due, group=_group(due, today, sunday), tag="review", tag_label=TAG_LABELS["review"], status="staged", open_as="piece", open_id=str(first.id))  # fmt: skip
     items = (await session.execute(select(Item, EventRecord.name).join(EventRecord, EventRecord.id == Item.event_id).where(
         Item.owner_id == user_id, Item.status.not_in(event_vocab.CLOSED_ITEM)))).all()
@@ -174,7 +211,7 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
         group = _group(item.due_date, today, sunday) if item.due_date else "no_date"
         found[("event_item", str(item.id))] = MyDayItem(key=f"event_item:{item.id}", source_kind="event_item", source_id=str(item.id), title=item.label, owner_id=user_id, owner_name=names.get(user_id),
                                                         due_on=item.due_date, group=group, tag="london_event", tag_label=TAG_LABELS["london_event"], event_name=event_name, status=item.status,
-                                                        open_as="event", open_id=str(item.event_id))  # fmt: skip
+                                                        open_as="event", open_id=str(item.event_id), reason=f"For {event_name}.")  # fmt: skip
     return sorted(found.values(), key=lambda i: (GROUPS.index(i.group), i.due_on or date.max, i.title.lower()))  # undated: by title
 
 
@@ -188,7 +225,9 @@ async def done_items(session: AsyncSession, user_id: uuid.UUID, tz: str = "UTC",
     day = local_day(tz, now or utc_now_naive())
     zone, names = zone_for(tz), await _names(session)
     out = []
-    for r in await _task_rows(session, user_id, "completed", DONE_LIMIT):
-        item = _task_item(r, zone, day.date, _sunday(day.date), names, source_of(r))
+    rows = [r for r in await _task_rows(session, user_id, "completed", DONE_LIMIT) if not queues.is_test_title(r.title)]
+    step_kinds = await _step_kinds(session, rows)
+    for r in rows:
+        item = _task_item(r, zone, day.date, _sunday(day.date), names, source_of(r), step_kinds.get(source_of(r)[1]))
         out.append(item.model_copy(update={"group": "later"}))
     return out

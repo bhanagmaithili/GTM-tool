@@ -35,7 +35,7 @@ export function PieceLinks({ piece, busy, save }: { piece: ContentPieceDetail; b
       <Field label="Find a customer">
         <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search customers by name" />
       </Field>
-      <Field label="Customer it is about" hint="Needed for a case study. Naming a customer means their sign-off must be on record before this can be approved.">
+      <Field label="Customer it is about" hint={`${piece.kind === "case_study" ? "Needed for a case study. " : ""}Naming a customer means their sign-off must be on record before this can be approved.`}>
         <Select disabled={busy} value={piece.account?.id ?? ""} onChange={(event) => save({ account_id: event.target.value || null })}>
           <option value="">No customer</option>
           {options.map((customer) => (

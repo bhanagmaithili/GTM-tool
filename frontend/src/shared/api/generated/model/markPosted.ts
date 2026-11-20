@@ -5,14 +5,17 @@
  * OpenAPI spec version: 2
  */
 import type { MarkPostedAssetId } from './markPostedAssetId';
+import type { MarkPostedHow } from './markPostedHow';
+import type { MarkPostedSentOn } from './markPostedSentOn';
+import type { MarkPostedUrl } from './markPostedUrl';
 
 export interface MarkPosted {
   /** An existing asset to write the URL to; left out, an asset is made from the piece. */
   asset_id?: MarkPostedAssetId;
-  /**
-   * Where it was posted: an http(s) address. Required.
-   * @minLength 8
-   * @maxLength 2000
-   */
-  url: string;
+  /** link: a public address (starts the 14-day measure). brevo: a newsletter sent from Brevo on `sent_on` (no address needed). no_link: posted with no address; the measure does not start. */
+  how?: MarkPostedHow;
+  /** brevo only: the day the newsletter was sent (today when left out; never in the future). */
+  sent_on?: MarkPostedSentOn;
+  /** Where it was posted: an http(s) address. Required unless `how` says otherwise. */
+  url?: MarkPostedUrl;
 }

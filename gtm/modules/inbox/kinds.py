@@ -71,6 +71,15 @@ KINDS: dict[str, Kind] = {
     "plan_milestone": Kind("Milestone", "updates", "fyi"),  # an alert rule
     "records_added": Kind("Records added", "updates", "fyi"),  # app/services/notifications.py, on an add or import
 }
+# --- Marketing Review & send / My day bell kinds (additive; Marketing workspace only: written with workspace="marketing", so Sales and Partnerships never read them) ---
+MARKETING_KINDS: dict[str, Kind] = {
+    "piece_to_review": Kind("Piece to approve", "action"),  # "<Piece> is waiting for your approval": its approval step starts (gtm/modules/content)
+    "piece_sent_back": Kind("Piece sent back", "action"),  # "Your <piece> was sent back (N changes)"
+    "piece_approved_make_live": Kind("Make it live", "action"),  # "<Piece> is approved, make it live"
+    "theme_needed": Kind("Choose the theme", "action"),  # "Choose the theme: <channel>": a sequence run waits for its theme (My day task)
+}
+KINDS.update(MARKETING_KINDS)
+# --- end Marketing block ---
 RETIRED: dict[str, Kind] = {
     "deal_no_next_step": Kind("No next step", "action"),
     "no_next_steps": Kind("No next step", "action"),

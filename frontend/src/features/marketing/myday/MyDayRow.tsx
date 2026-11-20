@@ -36,7 +36,10 @@ export function MyDayRow({ item }: { item: MyDayItem }) {
   return (
     <li>
       <Link to={openTarget(item)} className="flex flex-col gap-1 px-4 py-2.5 text-sm hover:bg-surface-raised sm:flex-row sm:items-center sm:gap-3">
-        <span className="min-w-0 font-medium sm:flex-1">{item.title}</span>
+        <span className="min-w-0 sm:flex-1">
+          <span className="block font-medium">{item.title}</span>
+          {item.reason ? <span className="block text-xs text-fg-muted">{item.reason}</span> : null}
+        </span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Tag color={COLORS[item.tag] ?? "gray"}>{chipText(item)}</Tag>
           <span className="text-xs text-fg-muted">{item.owner_name ?? "Nobody yet"}</span>

@@ -6,14 +6,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import account_pages, chains, competitor, links, posting, publish_api, recheck_api, research_notes, service, tool_publish_api, tool_publish_flow
+from gtm.modules.content import account_pages, bell, chains, competitor, links, piece_extras, posting, publish_api, recheck_api, research_notes, service, tool_publish_api, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content_sequences import measure_api
 from gtm.modules.content.models import ContentPieceRecord as Record
-from gtm.modules.content.schemas import ContentPiece, ContentPieceChange, ContentPieceCounts, ContentPieceCreate, ContentPieceDetail, Say, Scope, Status
+from gtm.modules.content.schemas import ApproveIn, ContentPiece, ContentPieceChange, ContentPieceCounts, ContentPieceCreate, ContentPieceDetail, Say, Scope, Status
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
-from gtm.platform.errors import Conflict
+from gtm.platform.errors import Conflict, Unprocessable
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/content-pieces", tags=["content"])
@@ -35,8 +35,8 @@ async def list_content_pieces(session: DbSession, actor: CurrentActor, scope: An
 @router.get("/counts", response_model=ContentPieceCounts)
 async def get_content_piece_counts(session: DbSession, actor: CurrentActor) -> ContentPieceCounts:
     service.require_marketing(actor)
-    waiting, approving = await service.counts(session, actor)
-    return ContentPieceCounts(waiting_on_me=waiting, approving=approving)
+    n = await service.counts(session, actor)  # every tab's number from the same queues as its rows, for any person
+    return ContentPieceCounts(waiting_on_me=n["waiting_on_me"], approving=n["to_approve"], ready_to_make_live=n["ready_to_make_live"], my_drafts=n["my_drafts"], all=n["all"])
 
 
 @router.post("", response_model=ContentPieceDetail, status_code=201)
@@ -123,11 +123,16 @@ async def submit_content_piece(piece_id: uuid.UUID, session: DbSession, actor: C
     piece = await service.get(session, piece_id)
     service.need(service.may_edit(actor, piece), "Only its author or an admin can send it for review.")
     service.need_status(piece, *service.EDITABLE)
+    if not (piece.body or "").strip():
+        raise Unprocessable("No draft yet. Write or wait for the draft before sending it for review.")
+    if piece.check_at is None and piece.check_verdict is None and await piece_extras.from_pipeline(session, piece):
+        raise Unprocessable("The Checker hasn't read this draft yet. Send it for review once it has.")
     await competitor.need_before_review(session, piece)
     await chains.start(session, actor, piece)
     service.need_approver(piece)
     piece.status, piece.owner_id = "in_review", piece.approver_id
     service.log(session, piece, actor, "submitted")
+    await bell.notify_to_review(session, piece)
     await content_agent.recheck_before_review(session, piece, utc_now_naive())  # once, only if edited since the last check; display only, never blocks the send
     await session.commit()
     return await service.detail(session, actor, piece)
@@ -143,22 +148,27 @@ async def send_back_content_piece(piece_id: uuid.UUID, body: Say, session: DbSes
     service.need_someone_else(actor, piece)
     piece.status, piece.owner_id = "sent_back", piece.author_id
     service.log(session, piece, actor, "sent_back", body.body.strip())
+    await bell.notify_sent_back(session, piece, bell.changes_in(body.body))
     await session.commit()
     return await service.detail(session, actor, piece)
 
 
 @router.post("/{piece_id}/approve", response_model=ContentPieceDetail)
-async def approve_content_piece(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
-    """The approver approves it; it goes back to its author, who posts it by hand. Nothing is posted from here."""
+async def approve_content_piece(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor, body: ApproveIn | None = None) -> ContentPieceDetail:
+    """The approver approves it; it goes back to its author, who posts it by hand. Nothing is posted from here. A draft whose Checker failed needs a reason (body.reason): it is kept with the approval."""
     service.require_marketing(actor)
     piece = await service.get(session, piece_id)
     service.need(service.may_review(actor, piece), "Only its approver or an admin can approve it.")
     service.need_status(piece, "in_review")
     service.need_someone_else(actor, piece)
+    accepted = piece_extras.accepted_text(piece, body.reason if body else None)  # None unless the Checker failed; then the reason is required
     if await chains.approve(session, actor, piece):
         piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, utc_now_naive(), actor.user_id
-        service.log(session, piece, actor, "approved")
+        service.log(session, piece, actor, "approved", accepted)
         await content_agent.start_package(session, piece, utc_now_naive())
         await tool_publish_flow.on_approved(session, piece)  # X-2: nothing unless this kind's publish slot is on
+    elif accepted:
+        service.log(session, piece, actor, "comment", accepted)  # a middle step: the reason is kept as a line of its own
+    await bell.after_approve(session, piece)
     await session.commit()
     return await service.detail(session, actor, piece)

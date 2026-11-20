@@ -87,6 +87,35 @@
         "title": "AcceptStepChange",
         "type": "object"
       },
+      "AcceptedFail": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "reason",
+          "by"
+        ],
+        "title": "AcceptedFail",
+        "type": "object"
+      },
       "AccessEvent": {
         "properties": {
           "action": {
@@ -7756,6 +7785,19 @@
       },
       "ApproveByLink": {
         "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the approver accepts a draft the Checker failed. Required then; ignored otherwise.",
+            "title": "Reason"
+          },
           "token": {
             "maxLength": 2000,
             "minLength": 20,
@@ -7767,6 +7809,25 @@
           "token"
         ],
         "title": "ApproveByLink",
+        "type": "object"
+      },
+      "ApproveIn": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the approver accepts a draft whose Checker failed. Required then, ignored otherwise.",
+            "title": "Reason"
+          }
+        },
+        "title": "ApproveIn",
         "type": "object"
       },
       "ApproveLater": {
@@ -21689,6 +21750,17 @@
       },
       "ContentPiece": {
         "properties": {
+          "accepted_fail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcceptedFail"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An approved piece whose Checker failed: how many fails were accepted, why, and by whom."
+          },
           "account": {
             "anyOf": [
               {
@@ -21946,6 +22018,18 @@
             ],
             "title": "Link"
           },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The second line of its Review & send row: the next step in words for the person looking.",
+            "title": "Next Step"
+          },
           "owner": {
             "anyOf": [
               {
@@ -22011,6 +22095,17 @@
             ],
             "description": "Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed.",
             "title": "Publish State"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who makes an approved piece live (queues.publisher_of); empty for any other status."
           },
           "recheck_note": {
             "anyOf": [
@@ -22312,9 +22407,25 @@
         "type": "object"
       },
       "ContentPieceCounts": {
+        "description": "Every tab's number for the person asking, from the same queues as its rows (content/queues.py).",
         "properties": {
+          "all": {
+            "default": 0,
+            "title": "All",
+            "type": "integer"
+          },
           "approving": {
             "title": "Approving",
+            "type": "integer"
+          },
+          "my_drafts": {
+            "default": 0,
+            "title": "My Drafts",
+            "type": "integer"
+          },
+          "ready_to_make_live": {
+            "default": 0,
+            "title": "Ready To Make Live",
             "type": "integer"
           },
           "waiting_on_me": {
@@ -22491,6 +22602,17 @@
       },
       "ContentPieceDetail": {
         "properties": {
+          "accepted_fail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcceptedFail"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An approved piece whose Checker failed: how many fails were accepted, why, and by whom."
+          },
           "account": {
             "anyOf": [
               {
@@ -22671,6 +22793,12 @@
             "description": "What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call.",
             "title": "Check Verdict"
           },
+          "checker_applies": {
+            "default": false,
+            "description": "The agent pipeline made this draft, so it gets a Checker run: Send for review waits for it.",
+            "title": "Checker Applies",
+            "type": "boolean"
+          },
           "claims": {
             "description": "The competitor claims it uses, with what each is today.",
             "items": {
@@ -22782,6 +22910,30 @@
             ],
             "title": "Link"
           },
+          "measure_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Posted without a link: 'Measure not started: no link'; empty otherwise.",
+            "title": "Measure Note"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The second line of its Review & send row: the next step in words for the person looking.",
+            "title": "Next Step"
+          },
           "owner": {
             "anyOf": [
               {
@@ -22804,6 +22956,23 @@
               }
             ],
             "title": "Posted At"
+          },
+          "posted_how": {
+            "anyOf": [
+              {
+                "enum": [
+                  "link",
+                  "brevo",
+                  "no_link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How a posted piece was marked: with a public link, as sent from Brevo (no link), or with no link.",
+            "title": "Posted How"
           },
           "posted_url": {
             "anyOf": [
@@ -22858,6 +23027,17 @@
             ],
             "description": "Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed.",
             "title": "Publish State"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who makes an approved piece live (queues.publisher_of); empty for any other status."
           },
           "readable": {
             "default": false,
@@ -22923,6 +23103,19 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "theme_task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An empty draft: the open My day task that waits for its theme (/marketing/my-day?task=<id>); empty when there is none.",
+            "title": "Theme Task Id"
           },
           "title": {
             "title": "Title",
@@ -22992,6 +23185,12 @@
                 "type": "null"
               }
             ]
+          },
+          "by_label": {
+            "default": "",
+            "description": "Who to show for this line: the person's name, or for a system entry the sequence's name ('The Newsletter sequence').",
+            "title": "By Label",
+            "type": "string"
           },
           "created_at": {
             "format": "date-time",
@@ -56046,17 +56245,44 @@
             "description": "An existing asset to write the URL to; left out, an asset is made from the piece.",
             "title": "Asset Id"
           },
-          "url": {
-            "description": "Where it was posted: an http(s) address. Required.",
-            "maxLength": 2000,
-            "minLength": 8,
-            "title": "Url",
+          "how": {
+            "default": "link",
+            "description": "link: a public address (starts the 14-day measure). brevo: a newsletter sent from Brevo on `sent_on` (no address needed). no_link: posted with no address; the measure does not start.",
+            "enum": [
+              "link",
+              "brevo",
+              "no_link"
+            ],
+            "title": "How",
             "type": "string"
+          },
+          "sent_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "brevo only: the day the newsletter was sent (today when left out; never in the future).",
+            "title": "Sent On"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it was posted: an http(s) address. Required unless `how` says otherwise.",
+            "title": "Url"
           }
         },
-        "required": [
-          "url"
-        ],
         "title": "MarkPosted",
         "type": "object"
       },
@@ -65488,6 +65714,12 @@
             "title": "This Week",
             "type": "integer"
           },
+          "to_approve": {
+            "default": 0,
+            "description": "What the 'Waiting for your approval' tile shows: pieces whose current step is yours, the same number as Review & send's To approve tab and the Review load's 'Waiting for you'.",
+            "title": "To Approve",
+            "type": "integer"
+          },
           "today": {
             "title": "Today",
             "type": "integer"
@@ -65502,6 +65734,139 @@
           "open"
         ],
         "title": "MyDayCounts",
+        "type": "object"
+      },
+      "MyDayDecisionBody": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "option": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Option",
+            "type": "string"
+          }
+        },
+        "required": [
+          "option"
+        ],
+        "title": "MyDayDecisionBody",
+        "type": "object"
+      },
+      "MyDayDecisionRecord": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "option": {
+            "title": "Option",
+            "type": "string"
+          }
+        },
+        "required": [
+          "option",
+          "at"
+        ],
+        "title": "MyDayDecisionRecord",
+        "type": "object"
+      },
+      "MyDayDecisionView": {
+        "properties": {
+          "decided": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyDayDecisionRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_decision": {
+            "description": "True for a decision task, with or without options.",
+            "title": "Is Decision",
+            "type": "boolean"
+          },
+          "options": {
+            "description": "Empty for an existing decision task that carries no payload.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "place_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Label"
+          },
+          "place_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the decision belongs (an in-app path), when the payload names it.",
+            "title": "Place Url"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          }
+        },
+        "required": [
+          "is_decision"
+        ],
+        "title": "MyDayDecisionView",
         "type": "object"
       },
       "MyDayItem": {
@@ -65593,6 +65958,18 @@
               }
             ],
             "title": "Owner Name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One line under the title, from the item's kind: why it is on the list and what happens next.",
+            "title": "Reason"
           },
           "source_id": {
             "title": "Source Id",
@@ -123806,7 +124183,8 @@
                 "mine",
                 "approving",
                 "authored",
-                "all"
+                "all",
+                "ready"
               ],
               "title": "Scope",
               "type": "string"
@@ -124831,7 +125209,7 @@
     },
     "/api/v2/content-pieces/{piece_id}/approve": {
       "post": {
-        "description": "The approver approves it; it goes back to its author, who posts it by hand. Nothing is posted from here.",
+        "description": "The approver approves it; it goes back to its author, who posts it by hand. Nothing is posted from here. A draft whose Checker failed needs a reason (body.reason): it is kept with the approval.",
         "operationId": "approve_content_piece",
         "parameters": [
           {
@@ -124845,6 +125223,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -124972,7 +125367,7 @@
     },
     "/api/v2/content-pieces/{piece_id}/mark-posted": {
       "post": {
-        "description": "After you posted an approved piece by hand: say where. The address is required and is written to the piece's marketing asset.",
+        "description": "After you posted an approved piece by hand: say where. A public address (written to the piece's marketing asset, starts the measure), or for a newsletter Sent from Brevo with its send date, or an explicit No link (no measure starts).",
         "operationId": "mark_content_piece_posted",
         "parameters": [
           {
@@ -151638,6 +152033,102 @@
           }
         },
         "summary": "Marketing My Day",
+        "tags": [
+          "marketing my day"
+        ]
+      }
+    },
+    "/api/v2/marketing/my-day/tasks/{task_id}/decision": {
+      "get": {
+        "description": "What the task asks (question, options, where it belongs) and the answer, if one was recorded.",
+        "operationId": "get_decision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyDayDecisionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Decision",
+        "tags": [
+          "marketing my day"
+        ]
+      },
+      "post": {
+        "description": "Store the choice and the note on the task, close it, and leave a note the asking agent can read.",
+        "operationId": "record_decision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MyDayDecisionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyDayDecisionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Decision",
         "tags": [
           "marketing my day"
         ]

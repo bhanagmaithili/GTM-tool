@@ -9,7 +9,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
+from gtm.modules.content import queues
 from gtm.modules.content.service import require_marketing
+from gtm.modules.myday.marketing_decision import router as decision_router
 from gtm.modules.myday.marketing_items import done_items, my_items
 from gtm.modules.myday.marketing_team import stale_approvals, team_load
 from gtm.modules.myday.marketing_schemas import TAG_LABELS, MyDayAnswer, MyDayCounts, MyDayItem, Tab, Tag, TagCount
@@ -22,11 +24,12 @@ from gtm.platform.identity import LEADER_ROLES
 
 __all__ = ["router", "my_items", "team_load"]
 router = APIRouter(prefix="/marketing/my-day", tags=["marketing my day"])
+router.include_router(decision_router)
 
 
-def _counts(items: list[MyDayItem]) -> MyDayCounts:
+def _counts(items: list[MyDayItem], to_approve: int = 0) -> MyDayCounts:
     n = {g: sum(1 for i in items if i.group == g) for g in ("overdue", "today", "this_week", "later", "no_date")}
-    return MyDayCounts(**n, open=n["overdue"] + n["today"] + n["this_week"] + n["no_date"])
+    return MyDayCounts(**n, to_approve=to_approve, open=n["overdue"] + n["today"] + n["this_week"] + n["no_date"])
 
 
 def _tags(items: list[MyDayItem]) -> list[TagCount]:
@@ -55,6 +58,6 @@ async def marketing_my_day(
         # My day: overdue, today, this week and the undated; Upcoming: later and the undated (the "No date" group is at the bottom of both)
         shown = [i for i in everything if i.group == "no_date" or (i.group == "later") == (tab == "upcoming")] if tab != "team" else []
     listed = [i for i in shown if tag is None or i.tag == tag]
-    return MyDayAnswer(tab=tab, today=day.date, counts=_counts(everything), tags=_tags(shown), items=listed,
+    return MyDayAnswer(tab=tab, today=day.date, counts=_counts(everything, await queues.to_approve_count(session, actor.user_id)), tags=_tags(shown), items=listed,
                        team=await team_load(session, day.now) if tab == "team" else None,
                        stale_approvals=await stale_approvals(session, day.now) if tab == "team" else None)

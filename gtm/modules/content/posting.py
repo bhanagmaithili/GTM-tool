@@ -13,7 +13,7 @@ import jwt
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from gtm.modules.content import chains, publish, service, suggested, tool_publish_flow
+from gtm.modules.content import bell, chains, make_live, piece_extras, publish, queues, service, suggested, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content.models import ApprovalLinkRecord as Link
 from gtm.modules.content.models import ContentPieceRecord as Piece
@@ -139,10 +139,10 @@ async def apply_suggested_chains(body: SuggestedChainsIn, session: DbSession, ac
 
 @router.post("/{piece_id}/mark-posted", response_model=ContentPieceDetail)
 async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
-    """After you posted an approved piece by hand: say where. The address is required and is written to the piece's marketing asset."""
+    """After you posted an approved piece by hand: say where. A public address (written to the piece's marketing asset, starts the measure), or for a newsletter Sent from Brevo with its send date, or an explicit No link (no measure starts)."""
     service.require_marketing(actor)
     piece = await service.get(session, piece_id)
-    service.need(service.may_edit(actor, piece), "Only its author or an admin can mark it as posted.")
+    service.need(service.may_edit(actor, piece) or actor.user_id == await queues.publisher_of(session, piece), "Only its author, whoever makes it live, or an admin can mark it as posted.")
     service.need_status(piece, "approved")
     if piece.kind == "page":  # a Pillar page is never posted by hand, whatever its website section or the publish route (kind rule, not a switch)
         raise Conflict("A page is marked as posted by the website check when it sees it live: there is no Mark as posted by hand for a page. Send it to the website staging area and a team member takes it live.")
@@ -150,7 +150,10 @@ async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, sessi
         raise Conflict("This one goes to the website: the website check marks it as posted when it sees it live. To post it by hand instead, clear its website section first.")
     if await tool_publish_flow.by_tool_only(session, piece):
         raise Conflict("This one goes out through its tool, which reports back when it is posted or sent. Use the button on the piece, or Refresh status.")
-    await apply_posted(session, actor.user_id, piece, body.url, body.asset_id)
+    if body.how == "link":
+        await apply_posted(session, actor.user_id, piece, body.url or "", body.asset_id)  # a real address: starts the 14-day measure
+    else:
+        make_live.apply_without_link(session, actor, piece, body)
     await session.commit()
     return await service.detail(session, actor, piece)
 
@@ -221,12 +224,16 @@ async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession,
     """Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve. Marketing access is not needed."""
     link, piece = await _open_link(session, actor, body.token)
     service.need_someone_else(actor, piece)
+    accepted = piece_extras.accepted_text(piece, body.reason)  # a failed Checker needs the reason, same as Approve; refused before the link is used up
     link.used_at = utc_now_naive()
     if await chains.approve(session, actor, piece):
         piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, link.used_at, actor.user_id
-        service.log(session, piece, actor, "approved_by_link")
+        service.log(session, piece, actor, "approved_by_link", accepted)
         await content_agent.start_package(session, piece, link.used_at)
         await tool_publish_flow.on_approved(session, piece, link.used_at)
+    elif accepted:
+        service.log(session, piece, actor, "comment", accepted)
+    await bell.after_approve(session, piece)
     await session.commit()
     return await _answer(session, actor, piece)
 

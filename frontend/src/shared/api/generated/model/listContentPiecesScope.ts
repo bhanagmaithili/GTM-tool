@@ -14,4 +14,5 @@ export const ListContentPiecesScope = {
   approving: 'approving',
   authored: 'authored',
   all: 'all',
+  ready: 'ready',
 } as const;

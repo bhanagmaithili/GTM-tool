@@ -5,16 +5,20 @@
  * OpenAPI spec version: 2
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
@@ -22,7 +26,9 @@ import type {
 import type {
   HTTPValidationError,
   MarketingMyDayParams,
-  MyDayAnswer
+  MyDayAnswer,
+  MyDayDecisionBody,
+  MyDayDecisionView
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -140,3 +146,178 @@ export function useMarketingMyDay<TData = Awaited<ReturnType<typeof marketingMyD
 
 
 
+/**
+ * What the task asks (question, options, where it belongs) and the answer, if one was recorded.
+ * @summary Get Decision
+ */
+export const getGetDecisionUrl = (taskId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/my-day/tasks/${taskId}/decision`
+}
+
+export const getDecision = async (taskId: string, options?: RequestInit): Promise<MyDayDecisionView> => {
+  
+  return apiFetch<MyDayDecisionView>(getGetDecisionUrl(taskId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetDecisionQueryKey = (taskId?: string,) => {
+    return [
+    `/api/v2/marketing/my-day/tasks/${taskId}/decision`
+    ] as const;
+    }
+
+    
+export const getGetDecisionQueryOptions = <TData = Awaited<ReturnType<typeof getDecision>>, TError = HTTPValidationError>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDecision>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDecisionQueryKey(taskId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDecision>>> = ({ signal }) => getDecision(taskId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(taskId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDecision>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDecisionQueryResult = NonNullable<Awaited<ReturnType<typeof getDecision>>>
+export type GetDecisionQueryError = HTTPValidationError
+
+
+export function useGetDecision<TData = Awaited<ReturnType<typeof getDecision>>, TError = HTTPValidationError>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDecision>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDecision>>,
+          TError,
+          Awaited<ReturnType<typeof getDecision>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDecision<TData = Awaited<ReturnType<typeof getDecision>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDecision>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDecision>>,
+          TError,
+          Awaited<ReturnType<typeof getDecision>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDecision<TData = Awaited<ReturnType<typeof getDecision>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDecision>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Decision
+ */
+
+export function useGetDecision<TData = Awaited<ReturnType<typeof getDecision>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDecision>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDecisionQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Store the choice and the note on the task, close it, and leave a note the asking agent can read.
+ * @summary Record Decision
+ */
+export const getRecordDecisionUrl = (taskId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/my-day/tasks/${taskId}/decision`
+}
+
+export const recordDecision = async (taskId: string,
+    myDayDecisionBody: MyDayDecisionBody, options?: RequestInit): Promise<MyDayDecisionView> => {
+  
+  return apiFetch<MyDayDecisionView>(getRecordDecisionUrl(taskId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      myDayDecisionBody,)
+  }
+);}
+
+
+
+
+export const getRecordDecisionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordDecision>>, TError,{taskId: string;data: MyDayDecisionBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordDecision>>, TError,{taskId: string;data: MyDayDecisionBody}, TContext> => {
+
+const mutationKey = ['recordDecision'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordDecision>>, {taskId: string;data: MyDayDecisionBody}> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  recordDecision(taskId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordDecisionMutationResult = NonNullable<Awaited<ReturnType<typeof recordDecision>>>
+    export type RecordDecisionMutationBody = MyDayDecisionBody
+    export type RecordDecisionMutationError = HTTPValidationError
+
+    /**
+ * @summary Record Decision
+ */
+export const useRecordDecision = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordDecision>>, TError,{taskId: string;data: MyDayDecisionBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordDecision>>,
+        TError,
+        {taskId: string;data: MyDayDecisionBody},
+        TContext
+      > => {
+
+      const mutationOptions = getRecordDecisionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

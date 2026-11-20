@@ -5,7 +5,13 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * Every tab's number for the person asking, from the same queues as its rows (content/queues.py).
+ */
 export interface ContentPieceCounts {
+  all?: number;
   approving: number;
+  my_drafts?: number;
+  ready_to_make_live?: number;
   waiting_on_me: number;
 }

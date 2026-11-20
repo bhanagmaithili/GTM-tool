@@ -9,10 +9,11 @@ import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { isAdminRole } from "@/shared/session/roles";
 import { Button, IconMark, Page, PageHeader } from "@/shared/ui";
-import { plainDetails } from "./plainDetails";
 import { ThemeBlock } from "./ThemeBlock";
 import { MarketingMyDayList } from "./MarketingMyDayList";
 import { DoneList } from "./DoneList";
+import { DecideBlock, withDecisionGuard } from "./DecideBlock";
+import { plainDetails } from "./plainDetails";
 import { canSeeTeam, parseTab } from "./tabs";
 import { TeamTable } from "./TeamTable";
 
@@ -27,6 +28,7 @@ export function MyDayTabs() {
   const taskId = params.get("task");
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const actions = useTaskActions();
+  const guarded = withDecisionGuard(actions);
   const work = useTaskWork();
   const [morningHour] = usePreference("tasks.morning_hour", 9);
   const setParam = (key: string, value: string | null) =>
@@ -58,7 +60,12 @@ export function MyDayTabs() {
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
         {tab === "done" ? <DoneList /> : tab === "team" ? <TeamTable /> : <MarketingMyDayList tab={tab} />}
       </div>
-      {taskId ? <TaskDetailSheet taskId={taskId} team={team} actions={actions} onClose={() => setParam("task", null)} onCall={work.callTask} onTouch={work.touchTask} morningHour={morningHour} extraBlocks={<ThemeBlock taskId={taskId} />} plainDetails={plainDetails} /> : null}
+      {taskId ? <TaskDetailSheet taskId={taskId} team={team} actions={guarded} extraBlocks={(task) => (
+        <>
+          <ThemeBlock taskId={task.id} />
+          <DecideBlock taskId={task.id} />
+        </>
+      )} detailsText={(task) => plainDetails(task.description)} onClose={() => setParam("task", null)} onCall={work.callTask} onTouch={work.touchTask} morningHour={morningHour} /> : null}
     </Page>
   );
 }

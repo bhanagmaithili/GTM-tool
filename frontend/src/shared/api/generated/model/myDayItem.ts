@@ -11,6 +11,7 @@ import type { MyDayItemLink } from './myDayItemLink';
 import type { MyDayItemOpenAs } from './myDayItemOpenAs';
 import type { MyDayItemOwnerId } from './myDayItemOwnerId';
 import type { MyDayItemOwnerName } from './myDayItemOwnerName';
+import type { MyDayItemReason } from './myDayItemReason';
 import type { MyDayItemTag } from './myDayItemTag';
 import type { MyDayItemTaskId } from './myDayItemTaskId';
 
@@ -26,6 +27,8 @@ export interface MyDayItem {
   open_id: string;
   owner_id: MyDayItemOwnerId;
   owner_name: MyDayItemOwnerName;
+  /** One line under the title, from the item's kind: why it is on the list and what happens next. */
+  reason?: MyDayItemReason;
   source_id: string;
   source_kind: string;
   status: string;
