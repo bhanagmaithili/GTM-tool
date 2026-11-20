@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { QuotaActivityLine, QuotaActivityRows } from "@/shared/api/generated/model";
 import { formatNumber, formatStoredTime } from "@/shared/lib/format";
 import { useDebounced } from "@/shared/lib/useDebounced";
-import { cutQuoted } from "./quoted";
+import { cutQuoted, ended } from "./quoted";
 import { EmptyState, ErrorState, Pagination, SearchInput, Select, Skeleton, Tag } from "@/shared/ui";
 
 export type ActivityChannel = "" | "email" | "linkedin" | "call" | "other";
@@ -36,11 +36,11 @@ function TextLine({ item }: { item: QuotaActivityLine }) {
   const { shown, cut } = cutQuoted(item.text ?? "");
   // No blank lines between the words and what follows (a short "no thanks" and the next line of the reply read as one block).
   const words = (shown || (item.text ?? "")).replace(/\n\s*\n+/g, "\n");
-  const more = cut || words.length > LONG;
+  const more = cut || words.length > LONG || ended(words) !== words;
   return (
     <div className="text-xs text-fg-muted">
       {item.subject ? <span className="font-medium text-fg-subtle">{item.subject}: </span> : null}
-      <span className={whole ? "whitespace-pre-wrap" : "line-clamp-4 whitespace-pre-wrap"}>{whole ? item.text : words}</span>
+      <span className="whitespace-pre-wrap">{whole ? item.text : ended(words)}</span>
       {more ? (
         <button type="button" aria-expanded={whole} className="mt-1 block underline decoration-line underline-offset-2 hover:decoration-fg" onClick={() => setWhole(!whole)}>
           {whole ? "Show less" : "Show the whole message"}

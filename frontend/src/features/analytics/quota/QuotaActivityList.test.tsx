@@ -120,13 +120,13 @@ describe("searching and paging an activity list", () => {
     respond({
       total: 2, all_total: 2, offset: 0, limit: 200,
       items: [
-        { at: "2026-08-10T12:00:00", channel: "email", kind: "send", person: "A", account: "One", subject: "Re: x", text: "no thanks\n\n\nShehzad Humayun\nCEO", outcome: null, ...shared },
+        { at: "2026-08-10T12:00:00", channel: "email", kind: "send", person: "A", account: "One", subject: "Re: x", text: "no thanks\n\n\nwe are fine for now", outcome: null, ...shared },
         { at: "2026-08-09T12:00:00", channel: "email", kind: "send", person: "B", account: "Two", subject: "Hello", outcome: null, ...shared },
       ],
     });
     wrap(<QuotaActivityList userId="u1" kind="emails" period="month" name="Sam" />);
     expect(await screen.findByText("All rows: Account owner: AE Ada, SDR Sam · Counts: Account's SDR")).toBeInTheDocument();
-    expect(screen.getByText("no thanks Shehzad Humayun CEO".replace(/ /g, " "), { exact: false, normalizer: (t) => t.replace(/\s+/g, " ") })).toBeInTheDocument();
+    expect(screen.getByText("no thanks we are fine for now", { exact: false, normalizer: (t) => t.replace(/\s+/g, " ") })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/no thanks\n\s*\n/);
   });
 });
