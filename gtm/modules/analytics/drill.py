@@ -25,8 +25,8 @@ from gtm.modules.analytics.vocabulary import Stages, geography_of
 from gtm.modules.analytics.window import Window
 
 Kind = Literal["accounts", "people", "deals"]
-ActivityKind = Literal["calls", "emails", "email_replies", "email_bounced", "linkedin_connects", "linkedin_accepted", "linkedin_messages"]
-_WANTED = {"calls": "call", "emails": "email", "email_replies": "email_reply", "email_bounced": "email_bounced", "linkedin_connects": "linkedin_connect", "linkedin_accepted": "linkedin_connect", "linkedin_messages": "linkedin_message"}
+ActivityKind = Literal["calls", "emails", "email_replies", "email_bounced", "linkedin_connects", "linkedin_accepted", "linkedin_messages", "linkedin_replies", "responded"]
+_WANTED = {"calls": "call", "emails": "email", "email_replies": "email_reply", "email_bounced": "email_bounced", "linkedin_connects": "linkedin_connect", "linkedin_accepted": "linkedin_connect", "linkedin_messages": "linkedin_message", "linkedin_replies": "linkedin_reply"}
 Tone = Literal["positive", "negative"]
 DEAL_STEPS = ("meeting", "demo_done", "qualified", "poc", "commercial", "won")
 # Each linkable measure and the page it opens: the funnel's steps by their key, and the tiles that count something else.
@@ -113,8 +113,21 @@ async def events(session: AsyncSession, kind: ActivityKind, window: Window, stag
     """
     reach = await reach_rules.load(session, window.start, window.end, stages, keep=me)
     work = reach.by_rep.get(me) or reach_rules.Work()
-    wanted = _WANTED[kind]
-    found = [event for event in work.events if event.channel == wanted and (event.connected or not connected) and (event.accepted or kind != "linkedin_accepted")]
+    wanted = _WANTED.get(kind, "")
+    if kind == "responded":
+        found = _responded(work, reach)
+    else:
+        found = [event for event in work.events if event.channel == wanted and (event.connected or not connected) and (event.accepted or kind != "linkedin_accepted")]
     if tone:
         found = [event for event in found if event.contact_id in reach.people and (reach.positive({event.contact_id}) if tone == "positive" else reach.negative({event.contact_id}))]
     return sorted(found, key=lambda event: event.at, reverse=True)
+
+
+def _responded(work: reach_rules.Work, reach: Reach) -> list[reach_rules.Event]:
+    """One line per person who answered by any channel (a connected call, an email back, a LinkedIn reply), the latest answer: the Responded number is this list's length."""
+    answers = [event for event in work.events if event.contact_id in work.responded and ((event.channel == "call" and event.connected) or event.channel in ("email_reply", "linkedin_reply"))]
+    latest: dict[uuid.UUID, reach_rules.Event] = {}
+    for event in sorted(answers, key=lambda event: event.at):
+        if event.contact_id is not None:
+            latest[event.contact_id] = event
+    return list(latest.values())

@@ -59,7 +59,7 @@ describe("searching and paging an activity list", () => {
     respond({ total: 450, all_total: 800, offset: 0, limit: 200, items: Array.from({ length: 200 }, (_, n) => line(n)) });
     wrap(<QuotaActivityList userId="u1" kind="touches" period="month" />);
     expect(await screen.findByText("Showing 200 of 800")).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Search a person or company"), "acme");
+    await userEvent.type(screen.getByLabelText("Search a person, company or text"), "acme");
     await userEvent.selectOptions(screen.getByLabelText("Channel"), "linkedin");
     await waitFor(() => expect(String(lastUrl())).toMatch(/q=acme.*channel=linkedin|channel=linkedin.*q=acme/));
     expect(await screen.findByText("450 of 800 match")).toBeInTheDocument();

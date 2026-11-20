@@ -15,7 +15,7 @@ period?: ActivityRowsPeriod;
  */
 on?: string | null;
 /**
- * Search a person's name or company.
+ * Search a person's name or company, a subject or the text.
  */
 q?: string | null;
 channel?: 'email' | 'linkedin' | 'call' | 'other' | null;

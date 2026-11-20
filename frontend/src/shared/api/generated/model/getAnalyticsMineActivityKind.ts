@@ -17,4 +17,6 @@ export const GetAnalyticsMineActivityKind = {
   linkedin_connects: 'linkedin_connects',
   linkedin_accepted: 'linkedin_accepted',
   linkedin_messages: 'linkedin_messages',
+  linkedin_replies: 'linkedin_replies',
+  responded: 'responded',
 } as const;
