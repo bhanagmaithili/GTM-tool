@@ -65,3 +65,20 @@ async def let_past(session: AsyncSession, enrollment_ids: Collection[uuid.UUID])
 async def past_optout(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
     """Which of these enrollments were started past a do not contact: their address can be mailed, and the flag doesn't end them."""
     return {one for one, blockers in (await let_past(session, enrollment_ids)).items() if "do_not_contact" in blockers or "unsubscribed" in blockers or ACCOUNT_DND in blockers}
+
+
+# Each pipeline's own stage rule (outreach/deal_stage_rule.py) and its switch in the outreach settings. A workspace not listed has none.
+STAGE_RULE_SWITCH = {"sales": "pause_on_demo", "partner": "pause_on_partner_stage"}
+
+
+def beyond_own_rule(conf: dict, side: str | None, column: Any) -> list[Any]:
+    """What narrows the two older account-wide stops (a meeting, or a new deal, at the account ends everyone's campaign there) for a campaign of ``side``.
+
+    While that pipeline's own stage rule is on, the rule decides what its own deals and meetings do to its own campaigns (a demo pauses only the people on
+    the deal; Qualified lead ends the rest), so those no longer end them: only a meeting or deal of ANOTHER workspace still does. For every other campaign
+    nothing is narrowed and the older stops hold in full: a Partnerships or Marketing campaign is not covered by Sales' rule being on (21 Nov 2026: from
+    09:26 IST that day Sales' switch had lifted the older stops for every workspace's campaigns, which this puts right).
+    """
+    key = STAGE_RULE_SWITCH.get(side or "")
+    on = bool(key) and bool({**((conf or {}).get("outreach") or {})}.get(key))
+    return [column.is_distinct_from(side)] if on else []
