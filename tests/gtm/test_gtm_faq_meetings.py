@@ -230,3 +230,84 @@ async def test_calls_cut_at_the_cap_are_counted(db_session):
 
 def test_a_heading_in_notes_is_not_a_speaker():
     assert source.turns_of("Notes: they asked about onboarding.\nAction items: send the deck.") == []
+
+
+# --- text source: notes_text and tl;dv are a fallback to each other (Rakesh, 19 Nov) ---
+
+
+def segments(order=(0, 1, 2)):
+    out = [{"speaker": "Rep Alpha", "text": "Thanks for joining everyone, shall we begin?"}]
+    for i in order:
+        out += [{"speaker": "Guest Beta", "text": Q[i]}, {"speaker": "Rep Alpha", "text": A[i]}]
+    return out
+
+
+async def recording(session, meeting, segs, *, paired=True):
+    """A tl;dv recording row (its own meeting row, paired to the calendar call by time and attendees) holding transcript segments."""
+    row = (await session.execute(text("SELECT company_id, scheduled_at, attendees FROM meetings WHERE id = :i"), {"i": meeting})).one()
+    return await insert_row(session, "meetings", title="Demo recording", status="completed", meeting_type="demo", manually_linked=False, is_internal=False, created_at=row.scheduled_at, scheduled_at=row.scheduled_at,
+                            company_id=row.company_id, attendees=row.attendees, external_source="tldv", research_data={"tldv": {"transcript": {"data": segs}}})  # fmt: skip
+
+
+async def reading(session):
+    return await source.read(session, now())
+
+
+def test_the_model_facing_caps_stay_at_forty_thousand_and_storage_is_larger():
+    from gtm.modules.dealcycle import payload, vocabulary
+
+    assert vocabulary.MAX_NOTES_CHARS == 40_000 and vocabulary.NOTES_STORE_CHARS == 120_000
+    assert payload.MAX_NOTES_CHARS == 40_000, "the deal-cycle payload still cuts what it sends a model at 40,000"
+
+
+async def test_notes_cut_at_the_cap_fall_back_to_tldv(db_session):
+    rep = await rep_actor(db_session)
+    cut = (transcript((0,)) + "\r\n" + "Guest Beta: filler words go here and here. " * 1200)[:40000]
+    meeting = await call(db_session, owner=rep.user_id, text_=cut)
+    await recording(db_session, meeting, segments())
+    got = await reading(db_session)
+    assert (got.calls, got.tldv, got.notes_text, got.cut_at_cap, got.cut) == (1, 1, 0, 1, 0), "one call, read from tl;dv, counted once"
+    assert {c.question for c in got.found} == set(Q) or len(got.found) == 3
+
+
+async def test_notes_cut_at_the_cap_with_no_tldv_stay_cut(db_session):
+    rep = await rep_actor(db_session)
+    await call(db_session, owner=rep.user_id, text_=(transcript() + "\r\n" + "Guest Beta: filler words go here and here. " * 1200)[:40000])
+    got = await reading(db_session)
+    assert (got.calls, got.notes_text, got.tldv, got.cut_at_cap, got.cut) == (1, 1, 0, 0, 1)
+
+
+async def test_empty_notes_use_tldv(db_session):
+    rep = await rep_actor(db_session)
+    meeting = await call(db_session, owner=rep.user_id, text_="")
+    await recording(db_session, meeting, segments())
+    got = await reading(db_session)
+    assert (got.calls, got.tldv, got.notes_text, got.no_turns) == (1, 1, 0, 0) and len(got.found) == 3
+
+
+async def test_a_summary_only_text_uses_tldv(db_session):
+    rep = await rep_actor(db_session)
+    meeting = await call(db_session, owner=rep.user_id, text_="﻿Notes\r\n* Topic: a summary only with no transcript below")
+    await recording(db_session, meeting, segments())
+    got = await reading(db_session)
+    assert (got.calls, got.tldv, got.no_turns) == (1, 1, 0)
+
+
+async def test_no_tldv_uses_the_notes(db_session):
+    rep = await rep_actor(db_session)
+    await call(db_session, owner=rep.user_id, text_=transcript())
+    got = await reading(db_session)
+    assert (got.calls, got.notes_text, got.tldv, got.cut_at_cap, got.cut) == (1, 1, 0, 0, 0) and len(got.found) == 3
+
+
+async def test_both_present_the_one_with_more_turns_is_read_and_the_call_counts_once(db_session):
+    rep = await rep_actor(db_session)
+    meeting = await call(db_session, owner=rep.user_id, text_=transcript((0,)))
+    await recording(db_session, meeting, segments((0, 1, 2)))
+    got = await reading(db_session)
+    assert (got.calls, got.tldv, got.notes_text) == (1, 1, 0), "tl;dv has more turns"
+    other = await call(db_session, owner=rep.user_id, text_=transcript((0, 1, 2)), days=3)
+    await recording(db_session, other, segments((0,)))
+    got = await reading(db_session)
+    assert (got.calls, got.tldv, got.notes_text) == (2, 1, 1), "the notes have more turns on the second call, and nothing is double counted"
+    assert got.sources() == {"notes_text": 1, "tldv": 1, "cut_at_cap": 0, "still_cut": 0}

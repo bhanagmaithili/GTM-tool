@@ -1,6 +1,7 @@
 """FAQ suggestions from meetings: a client's question in a call's transcript, and how the rep answered it in the next turns. Rules only, no AI.
 
-Text read (in this order, one text per call): the notes the deal cycle found (``deal_cycle_meetings.notes_text``, a notetaker's speaker-labelled transcript, cut at 40,000 characters, so a long call's tail is missed), else tl;dv's transcript segments on the call's recording.
+Text read, one per call: the notes the deal cycle found (``deal_cycle_meetings.notes_text``, a notetaker's speaker-labelled transcript; stored up to ``NOTES_STORE_CHARS``, but older rows were cut at 40,000) and tl;dv's transcript segments on the call's recording (or on its paired recording), each a fallback for the other.
+Notes cut at the cap, empty, or with no turns give way to tl;dv when it has turns; when both have turns the one with more turns is read (never merged), and a call is counted once whichever it is.
 Short notes with no speakers (Gemini summaries) are not read: a question can't be told from a topic there.
 
 Reading the real Gemini shape (BOM, CRLF, summary first, standalone timestamp lines, plain "Full Name: text" turns), the question shape, the answer pairing and the side rules live in ``meeting_parse``.
@@ -24,7 +25,7 @@ from gtm.modules.faq.meeting_parse import Turn, clean_pair, name_key, pairs_of, 
 from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import recordings, work
 from gtm.modules.meetings.repo import internal_domains, meetings
-from gtm.modules.dealcycle.vocabulary import MAX_NOTES_CHARS
+from gtm.modules.dealcycle.vocabulary import MAX_NOTES_CHARS, NOTES_STORE_CHARS
 from gtm.platform.identity import UserRecord
 
 LOOKBACK_DAYS = 14
@@ -47,7 +48,18 @@ class Reading:
     found: list[Candidate]
     calls: int = 0  # calls with a text we looked at
     no_turns: int = 0  # of those, calls with no speaker turns (a summary only)
-    cut: int = 0  # of those, calls whose text was cut at the 40,000-character cap
+    cut: int = 0  # of those, calls whose text read is still cut at the cap (no complete tl;dv copy to fall back to)
+    notes_text: int = 0  # calls read from the deal cycle's notes
+    tldv: int = 0  # calls read from tl;dv's transcript segments
+    cut_at_cap: int = 0  # calls whose notes were cut at the cap and were read from tl;dv instead
+
+    def sources(self) -> dict[str, int]:
+        return {"notes_text": self.notes_text, "tldv": self.tldv, "cut_at_cap": self.cut_at_cap, "still_cut": self.cut}
+
+
+def is_cut(body: str) -> bool:
+    """Notes stopped at a cap: an older row, cut at the deal cycle's former 40,000, or one at the storage cap."""
+    return len(body) == MAX_NOTES_CHARS or len(body) >= NOTES_STORE_CHARS
 
 
 async def candidates(session: AsyncSession, now: datetime) -> list[Candidate]:
@@ -79,15 +91,20 @@ async def read(session: AsyncSession, now: datetime) -> Reading:
     reading = Reading(found)
     for row in todo:
         body = notes.get(row.id) or ""
-        turns = turns_of(body)
-        if not turns:
-            partner = by_id.get(twin.get(row.id)) if row.id in twin else row if row.external_source == "tldv" else None
-            recording = partner.research_data.get("tldv") if partner is not None and isinstance(partner.research_data, dict) else None
-            turns = segment_turns(recording)
+        turns, cut = turns_of(body), is_cut(body)
+        partner = by_id.get(twin.get(row.id)) if row.id in twin else row if row.external_source == "tldv" else None
+        recording = partner.research_data.get("tldv") if partner is not None and isinstance(partner.research_data, dict) else None
+        spoken = segment_turns(recording)
+        from_tldv = bool(spoken) and (not turns or cut or len(spoken) > len(turns))
+        if from_tldv:
+            turns = spoken
         if body or turns:
             reading.calls += 1
             reading.no_turns += not turns
-            reading.cut += len(body) >= MAX_NOTES_CHARS
+            reading.tldv += from_tldv
+            reading.notes_text += bool(turns) and not from_tldv
+            reading.cut_at_cap += cut and from_tldv
+            reading.cut += cut and not from_tldv
         ours, theirs = sides(row.attendees, team, internal)
         outsider = bool(theirs)
         company, domain = names.get(row.company_id, (None, None))

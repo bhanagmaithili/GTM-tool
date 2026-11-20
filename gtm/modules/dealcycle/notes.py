@@ -14,7 +14,7 @@ from gtm.integrations.google_workspace import GoogleError, Workspace, file_id_of
 from gtm.modules.dealcycle import ladder, replies, stages, store, tell
 from gtm.modules.dealcycle.models import MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NOTES, ENDED, FIRST_MEETING_STAGES, FOUND, ITEM_NOTES, MAX_NOTES_CHARS, MIN_NOTES_CHARS, MISSING, MISSING_AFTER_HOURS, NO_SHOW, NOTES_CHECK_MINUTES, NOTES_WINDOW_HOURS, PASTED, WAITING,
+    BELL_NOTES, ENDED, FIRST_MEETING_STAGES, FOUND, ITEM_NOTES, MAX_NOTES_CHARS, MIN_NOTES_CHARS, MISSING, MISSING_AFTER_HOURS, NO_SHOW, NOTES_CHECK_MINUTES, NOTES_STORE_CHARS, NOTES_WINDOW_HOURS, PASTED, WAITING,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings import attendance, recordings
@@ -75,7 +75,7 @@ async def _find(session: AsyncSession, google: Workspace, state: MeetingStateRec
         full = await _read_doc(google, user_id, doc_url) if doc_url else None
         body = full or (text or "").strip()
         if body:
-            return body[:MAX_NOTES_CHARS], provider or "notes", doc_url
+            return body[:NOTES_STORE_CHARS], provider or "notes", doc_url
     m = meetings.c
     window = timedelta(minutes=90)
     twin = (await session.execute(
@@ -86,9 +86,9 @@ async def _find(session: AsyncSession, google: Workspace, state: MeetingStateRec
         body = recording_notes(recording) if isinstance(recording, dict) else None
         body = body or (twin.raw_notes or twin.ai_summary or "").strip()
         if body:
-            return body[:MAX_NOTES_CHARS], "tldv", twin.recording_url
+            return body[:NOTES_STORE_CHARS], "tldv", twin.recording_url
     typed = await _typed(session, state, now)
-    return (typed[:MAX_NOTES_CHARS], "typed", None) if typed else None
+    return (typed[:NOTES_STORE_CHARS], "typed", None) if typed else None
 
 
 async def _who_joined(session: AsyncSession, state: MeetingStateRecord) -> attendance.Verdict:
@@ -103,7 +103,8 @@ async def take(session: AsyncSession, state: MeetingStateRecord, deal: DealRecor
     """The notes are in: on the deal, new people added, the first move made, and the next-step pack asked for."""
     state.notes_state, state.notes_source, state.notes_text, state.notes_url, state.notes_found_at = (PASTED if source in ("pasted", "voice", "typed") else FOUND), source, text, url, now
     await session.execute(_activities.insert().values(
-        id=uuid.uuid4(), deal_id=deal.id, type="transcript", source="deal_cycle", content=text, ai_summary=text[:SUMMARY_CHARS], external_source="deal_cycle", external_source_id=f"notes:{state.meeting_id}", created_at=now, metadata={"provider": source, "meeting_id": str(state.meeting_id)},
+        id=uuid.uuid4(), deal_id=deal.id, type="transcript", source="deal_cycle", content=text[:MAX_NOTES_CHARS],  # the activity (timeline, research and deal-cycle readers, some sent to a model) keeps the former 40,000
+        ai_summary=text[:SUMMARY_CHARS], external_source="deal_cycle", external_source_id=f"notes:{state.meeting_id}", created_at=now, metadata={"provider": source, "meeting_id": str(state.meeting_id)},
     ))  # fmt: skip
     deal.last_activity_at = now
     row = (await session.execute(select(meetings.c.attendees).where(meetings.c.id == state.meeting_id))).first()
@@ -188,7 +189,7 @@ async def paste(session: AsyncSession, actor: Actor, meeting_id: uuid.UUID, text
         raise Unprocessable("Say a little more about what happened and what's next.")
     if state.notes_state in (FOUND, PASTED):
         raise Conflict("This meeting already has notes.")
-    await take(session, state, deal, cleaned[:MAX_NOTES_CHARS], "pasted", None, now)
+    await take(session, state, deal, cleaned[:NOTES_STORE_CHARS], "pasted", None, now)
 
 
 async def dictated(session: AsyncSession, actor: Actor, meeting_id: uuid.UUID, audio_id: uuid.UUID) -> None:
@@ -208,7 +209,7 @@ async def finish_transcript(session: AsyncSession, audio_id: uuid.UUID, text: st
         deal = await session.get(DealRecord, state.deal_id)
         said = (text or "").strip()
         if deal is not None and said:
-            await take(session, state, deal, said[:MAX_NOTES_CHARS], "voice", None, now)
+            await take(session, state, deal, said[:NOTES_STORE_CHARS], "voice", None, now)
         elif deal is not None:
             await tell.nudge(session, deal.assigned_to_id, BELL_NOTES, f"Your recording for {deal.name} couldn't be written out", "Type what happened instead.", deal, now, dedupe=f"voice-failed:{audio_id}")
     await session.commit()

@@ -128,7 +128,10 @@ WATCH_TIMEZONE = "America/Los_Angeles"
 DRAFT_WAITING_HOURS = 24
 
 MIN_NOTES_CHARS = 10
+# What the model-facing readers take of a call's notes (the deal-cycle payload) and what a cut older row holds: unchanged, so cost and context stay as they were.
 MAX_NOTES_CHARS = 40_000
+# What is STORED in deal_cycle_meetings.notes_text (a Text column, no limit). Raised from 40,000 so a long call's tail is kept (the FAQ reads it); readers cap their own view.
+NOTES_STORE_CHARS = 120_000
 MAX_EMAIL_CHARS = 4_000
 PAYLOAD_MEETINGS = 6
 PAYLOAD_EMAILS = 40
