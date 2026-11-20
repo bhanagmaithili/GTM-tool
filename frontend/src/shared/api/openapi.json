@@ -24471,12 +24471,6 @@
             "title": "Agent Ready",
             "type": "boolean"
           },
-          "author_reviews_on": {
-            "default": false,
-            "description": "Pillar pages: when on, an agent's draft of a page lands with its author (a draft, theirs) to edit or replace, and goes on to the approval steps only when they Send for review. Off: it goes straight to the approver.",
-            "title": "Author Reviews On",
-            "type": "boolean"
-          },
           "comparison_competitor_on": {
             "default": false,
             "description": "Comparison pages: when on, a comparison page can't be sent for review until its competitor is named. Off: it is sent as before.",
@@ -24513,17 +24507,6 @@
               }
             ],
             "title": "Agent On"
-          },
-          "author_reviews_on": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Author Reviews On"
           },
           "comparison_competitor_on": {
             "anyOf": [
@@ -91694,7 +91677,7 @@
                 "type": "null"
               }
             ],
-            "description": "The control to scroll to and highlight: research-notes, approve, publish, final-file.",
+            "description": "The control to scroll to and highlight: research-notes, approve, publish, final-file, edit, send-for-review.",
             "title": "Focus"
           },
           "piece_id": {

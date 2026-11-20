@@ -107,7 +107,7 @@ async def test_a_blog_run_goes_to_the_pipeline_as_an_article_and_its_faq_shows_o
     out = json.dumps({"status": "succeeded", "draft": {"title": "Onboarding in 6 weeks", "body": body}, "check": ["facts ok"]})
     await agent.finish(db_session, queued[0], status="succeeded", output=out, error=None, now=datetime(2026, 11, 18, 9))
     run = (await api.get(f"{SEQUENCES}/{sid}", headers=mine)).json()["runs"][0]
-    piece = (await api.get(f"{PIECES}/{run['piece_id']}", headers=theirs)).json()
-    assert piece["kind"] == "article" and piece["status"] == "in_review" and piece["posted_url"] is None
+    piece = (await api.get(f"{PIECES}/{run['piece_id']}", headers=mine)).json()
+    assert piece["kind"] == "article" and piece["status"] == "draft" and piece["posted_url"] is None  # with its author first
     assert piece["faq_items"] == [{"question": "How long?", "answer": "Six weeks."}, {"question": "Who pays?", "answer": "Nobody extra."}]
     assert (await db_session.execute(text("SELECT count(*) FROM content_pieces WHERE posted_url IS NOT NULL"))).scalar() == 0  # nothing posted

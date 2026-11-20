@@ -68,8 +68,9 @@ async def test_studios_callback_with_the_answer_as_a_json_string_lands_the_draft
     assert await results.receive(db_session, body, NOW) == {"ok": True}
     assert await results.receive(db_session, body, NOW) == {"ok": True, "duplicate": True}
     after = await _the_run(api, mine, sid)
-    piece = (await api.get(f"/api/v2/content-pieces/{after['piece_id']}", headers=theirs)).json()
-    assert after["agent_state"] == "drafted" and (piece["status"], piece["title"]) == ("in_review", "Encore: 6 weeks") and piece["posted_url"] is None
+    piece = (await api.get(f"/api/v2/content-pieces/{after['piece_id']}", headers=mine)).json()
+    assert after["agent_state"] == "drafted" and (piece["status"], piece["title"]) == ("draft", "Encore: 6 weeks") and piece["posted_url"] is None  # the author's own draft first
+    assert (await api.post(f"/api/v2/content-pieces/{after['piece_id']}/submit", headers=mine)).json()["status"] == "in_review"
 
 
 @pytest.mark.parametrize("outer, inner", [("partial", "succeeded"), ("failed", "failed"), ("succeeded", "partial")])

@@ -297,13 +297,10 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         suffix = f" (draft {number})" if len(found) > 1 else ""
         piece.title = (draft["title"] or f"{seq.name} ({run.period_start.isoformat()}){suffix}")[:300]
         piece.body, piece.updated_at = draft["body"], now
-        first = await author_first.applies(session, piece.kind)  # Pillar pages P0: the author reads it first; off, nothing changes
-        waiting = piece.approver_id is not None and not first
-        piece.status, piece.owner_id = ("in_review", piece.approver_id) if waiting else ("draft", drafter)
-        said = f"Drafted by {who} in Studio (run {str(studio.id)[:8]}). " + (f"{checker.short_line({'check': draft['check']})} See the Checker panel. " if draft["check"] and checker.short_line({"check": draft["check"]}) else "") + ("Waiting for its approver." if waiting else author_first.READ_FIRST if first else "Pick who approves it, then send it for review.")
-        session.add(PieceEvent(piece_id=piece.id, kind="submitted" if waiting else "comment", by_id=None, body=said.strip(), created_at=now))
-        if first:
-            session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=f"The agent's original draft, kept here if you replace it:\n\n{draft['body']}", created_at=now))
+        piece.status, piece.owner_id = "draft", drafter  # author first, for every kind: nothing goes to an approver until the author sends it for review
+        said = f"{author_first.DRAFT_COMMENT}{who} in Studio (run {str(studio.id)[:8]}). " + (f"{checker.short_line({'check': draft['check']})} See the Checker panel. " if draft["check"] and checker.short_line({"check": draft["check"]}) else "") + author_first.READ_FIRST
+        session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=said.strip(), created_at=now))
+        session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=f"The agent's original draft, kept here if you replace it:\n\n{draft['body']}", created_at=now))
         checker.apply(piece, checked if number == 1 else None, now, replaced=True)  # the check is about the first draft; a replaced body never keeps an older verdict
     if notes:
         run.notes = f"{run.notes}\n\n" if run.notes else ""
@@ -313,8 +310,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
     if step is not None:  # a retry after a failure: the Draft task the failure made for a person is no longer needed once the agent's draft has landed
         await session.execute(update(tasks).where(tasks.c.system_key == service.task_key(run.id, step.id), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
     await service.close_pipeline_done(session, run, steps, now)  # S1: and the theme task, which the agent already used
-    held = all(p.status == "draft" for p in pieces) and await author_first.applies(session, pieces[0].kind)
-    run.agent_message = f"Drafted by {who}: {len(pieces)} piece{'s' if len(pieces) != 1 else ''} in Review and send, " + ("with its author to read and send for review" if held else "waiting for the approver") + ". Nothing is posted or sent."
+    run.agent_message = f"Drafted by {who}: {len(pieces)} piece{'s' if len(pieces) != 1 else ''} in Review and send, with its author to read and send for review. Nothing is posted or sent."
 
 
 async def start_package(session: AsyncSession, piece: Piece, now: datetime) -> None:

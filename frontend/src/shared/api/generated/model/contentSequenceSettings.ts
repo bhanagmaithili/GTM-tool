@@ -10,8 +10,6 @@ export interface ContentSequenceSettings {
   agent_on?: boolean;
   /** Whether both Studio slots (marketing.content_pipeline, marketing.content_sequence_run) are on in Settings. */
   agent_ready?: boolean;
-  /** Pillar pages: when on, an agent's draft of a page lands with its author (a draft, theirs) to edit or replace, and goes on to the approval steps only when they Send for review. Off: it goes straight to the approver. */
-  author_reviews_on?: boolean;
   /** Comparison pages: when on, a comparison page can't be sent for review until its competitor is named. Off: it is sent as before. */
   comparison_competitor_on?: boolean;
   /** Pages, articles and comparison pages open on a Preview with an Edit tab in Review & send. Off: the draft is the plain text box it always was. */

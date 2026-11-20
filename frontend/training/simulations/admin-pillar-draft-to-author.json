@@ -1,6 +1,6 @@
 {
   "id": "admin-pillar-draft-to-author",
-  "title": "Page drafts go to the author",
+  "title": "Agent drafts go to the author first",
   "personas": [
     "admin"
   ],
@@ -15,15 +15,15 @@
   "routes": [
     "/marketing/sequences"
   ],
-  "summary": "Choose whether the agent's page draft goes to its author first.",
+  "summary": "How an agent's draft reaches its approvers.",
   "learned": [
-    "Why the author reads an agent's page draft before it is reviewed"
+    "Why the author reads an agent's draft before it is reviewed"
   ],
   "steps": [
     {
       "id": "s1",
       "route": "/marketing/sequences",
-      "text": "On Sequences, the switch Author reads the agent's page draft first (admins only, off by default) is for Pillar pages. When on, the agent's draft lands with its author as their own draft to edit or replace, and goes to the approval steps only when they press Send for review. Nothing is posted or sent.",
+      "text": "An agent's draft, of any kind, lands with its author as their own draft to edit or replace (there is no switch for this any more). It goes to the approval steps set in Approval settings only when the author presses Send for review. Nothing is posted or sent.",
       "action": "next"
     }
   ]

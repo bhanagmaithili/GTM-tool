@@ -6,6 +6,6 @@
  */
 
 /**
- * The control to scroll to and highlight: research-notes, approve, publish, final-file.
+ * The control to scroll to and highlight: research-notes, approve, publish, final-file, edit, send-for-review.
  */
 export type RowActionFocus = string | null;

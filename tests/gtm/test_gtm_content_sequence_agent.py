@@ -75,7 +75,7 @@ async def test_with_the_switch_off_the_draft_step_stays_a_task_for_a_person_and_
 async def test_the_draft_waits_for_the_theme_then_one_studio_run_is_queued_and_the_piece_goes_to_review(api, db_session):
     sid, _, mine, theirs, admin = await _setup(api, db_session)
     await _slots(db_session)
-    assert (await _on(api, admin)).json() == {"runner_on": True, "agent_on": True, "agent_ready": True, "author_reviews_on": False, "comparison_competitor_on": False, "readable_drafts_on": False}
+    assert (await _on(api, admin)).json() == {"runner_on": True, "agent_on": True, "agent_ready": True, "comparison_competitor_on": False, "readable_drafts_on": False}
     assert await runner.sweep(db_session, date(2026, 11, 18)) == 1
     run = await _the_run(api, mine, sid)
     assert run["agent_state"] == "waiting"
@@ -98,9 +98,11 @@ async def test_the_draft_waits_for_the_theme_then_one_studio_run_is_queued_and_t
     await agent.finish(db_session, queued[0], status="succeeded", output=out, error=None, now=datetime(2026, 11, 18, 9))
     await agent.finish(db_session, queued[0], status="succeeded", output=json.dumps({"status": "succeeded", "draft": {"body": "again"}}), error=None, now=datetime(2026, 11, 18, 10))  # once only
     run = await _the_run(api, mine, sid)
-    piece = (await api.get(f"/api/v2/content-pieces/{run['piece_id']}", headers=theirs)).json()
-    assert run["agent_state"] == "drafted" and (piece["status"], piece["title"], piece["body"]) == ("in_review", "Encore: 6 weeks, not 14", "We cut onboarding from 14 to 6 weeks.")
-    assert piece["owner"]["id"] == piece["approver"]["id"] and piece["posted_url"] is None  # waits on its approver; nothing posted
+    piece = (await api.get(f"/api/v2/content-pieces/{run['piece_id']}", headers=mine)).json()
+    assert run["agent_state"] == "drafted" and (piece["status"], piece["title"], piece["body"]) == ("draft", "Encore: 6 weeks, not 14", "We cut onboarding from 14 to 6 weeks.")
+    assert piece["owner"]["id"] == piece["author"]["id"] and piece["posted_url"] is None  # the author's own draft first; nothing posted
+    sent = (await api.post(f"/api/v2/content-pieces/{run['piece_id']}/submit", headers=mine)).json()
+    assert sent["status"] == "in_review" and sent["owner"]["id"] == sent["approver"]["id"]  # only now it waits on its approver
 
 
 async def test_approving_the_piece_makes_the_package_call_with_the_approver_set(api, db_session):
@@ -115,6 +117,7 @@ async def test_approving_the_piece_makes_the_package_call_with_the_approver_set(
     now = datetime(2026, 11, 18, 9)
     await agent.finish(db_session, draft, status="succeeded", output=json.dumps({"status": "succeeded", "draft": {"body": "Hello"}}), error=None, now=now)
 
+    await api.post(f"/api/v2/content-pieces/{(await _the_run(api, mine, sid))['piece_id']}/submit", headers=mine)  # the author sends the agent's draft for review
     approved = await api.post(f"/api/v2/content-pieces/{(await _the_run(api, mine, sid))['piece_id']}/approve", headers=theirs)
     assert approved.status_code == 200, approved.text
     runs = (await db_session.scalars(select(StudioRunRecord).order_by(StudioRunRecord.queued_at))).all()
@@ -164,7 +167,7 @@ async def test_the_sequence_agent_makes_up_to_five_pieces_and_adds_research_note
     run = await _the_run(api, mine, sid)
     assert len(run["agent_piece_ids"]) == 5 and "Three angles" in run["notes"]
     pieces = (await db_session.scalars(select(ContentPieceRecord).where(ContentPieceRecord.id.in_([uuid.UUID(i) for i in run["agent_piece_ids"]])))).all()
-    assert {p.status for p in pieces} == {"in_review"} and all(p.posted_url is None for p in pieces)
+    assert {p.status for p in pieces} == {"draft"} and {p.owner_id for p in pieces} == {p.author_id for p in pieces} and all(p.posted_url is None for p in pieces)
 
 
 async def test_the_agent_switch_and_the_draft_button_are_for_the_right_people_and_leak_nowhere(api, db_session):
