@@ -46,7 +46,7 @@ _runs = table(
     column("id", UUID), column("step_id", UUID), column("task_id", UUID), column("enrollment_id", UUID), column("step_number", Integer), column("kind", String), column("status", String), column("done_at"), column("variant", String),
     column("outcome", String),
 )  # fmt: skip
-_contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String), column("email", String), column("company_id", UUID))
+_contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String), column("email", String), column("company_id", UUID), column("title", String))
 
 
 def reply_outcome(tone: str | None, stop_reason: str | None, read: str | None = None) -> str:
@@ -91,6 +91,9 @@ class Reply:
     channel: str | None = None
     meeting: bool = False
     at_account: bool = False
+    source: str | None = None  # the channel of the last touch before the reply (R4.7): email, linkedin or call
+    meeting_id: uuid.UUID | None = None  # the meeting this reply led to (derived, nothing stored): the first booked after it, by their own email, else at their account
+    meeting_at: dt.datetime | None = None
 
 
 @dataclass
@@ -124,11 +127,13 @@ async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID]) ->
     runs = (await session.execute(select(_runs).where(_runs.c.enrollment_id.in_(list(by_id))))).all() if by_id else []
     channel, by_hand = await channels.of_runs(session, runs), await channels.done_by_hand(session, runs)
     before: dict[uuid.UUID, list] = {}
+    touched: dict[uuid.UUID, list] = {}  # every kind of touch, calls included: the source channel of a reply (the step a reply counts under still reads emails and LinkedIn only)
     for run in runs:
         row = by_id[run.enrollment_id]
         at = run.done_at if run.status in SENT else by_hand.get(run.id)  # a LinkedIn step done by hand went when its task was ticked
         if at is None or not touch_kinds.is_touch(run.kind):  # a to-do or a hand-off is not a touch (sequences.touch_kinds)
             continue
+        touched.setdefault(run.enrollment_id, []).append((at, run.kind))
         if run.kind in MESSAGES:
             before.setdefault(run.enrollment_id, []).append((at, run))
         if at in window:
@@ -145,6 +150,8 @@ async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID]) ->
         if answered:
             last = max(answered, key=lambda one: one[0])[1]
             reply.step, reply.kind, reply.variant, reply.channel = last.step_number, last.kind, last.variant, channel[last.id]
+        earlier = [(at, kind) for at, kind in touched.get(row.id, []) if at <= row.replied_at]
+        reply.source = max(earlier, key=lambda one: one[0])[1] if earlier else None
         found.replies.append(reply)
     await _meetings(session, found.replies)
     return found
@@ -158,9 +165,9 @@ async def _meetings(session: AsyncSession, replies: list[Reply]) -> None:
     contacts = {row.id: row for row in (await session.execute(select(_contacts).where(_contacts.c.id.in_([reply.contact_id for reply in positive])))).all()}
     first = min(reply.at for reply in positive)
     booked = (await session.execute(
-        select(meetings.c.company_id, meetings.c.created_at, meetings.c.attendees).where(
+        select(meetings.c.id, meetings.c.company_id, meetings.c.created_at, meetings.c.scheduled_at, meetings.c.attendees).where(
             meetings.c.created_at >= first, meetings.c.is_internal.isnot(True), func.coalesce(meetings.c.status, "") != "cancelled"
-        )
+        ).order_by(meetings.c.created_at, meetings.c.id)
     )).all()  # fmt: skip
     within = dt.timedelta(days=MEETING_WITHIN_DAYS)
     for reply in positive:
@@ -171,11 +178,15 @@ async def _meetings(session: AsyncSession, replies: list[Reply]) -> None:
                 continue
             attendees = {str(a.get("email") or "").strip().lower() for a in (meeting.attendees if isinstance(meeting.attendees, list) else []) if isinstance(a, dict)}
             if email and email in attendees:
-                reply.meeting = True
+                reply.meeting, reply.meeting_id, reply.meeting_at = True, meeting.id, meeting.scheduled_at
                 break
             if person and person.company_id and meeting.company_id == person.company_id:
                 reply.at_account = True
+                if reply.meeting_id is None:
+                    reply.meeting_id, reply.meeting_at = meeting.id, meeting.scheduled_at
         reply.at_account = reply.at_account and not reply.meeting
+        if not reply.meeting and not reply.at_account:
+            reply.meeting_id = reply.meeting_at = None
 
 
 def _row(key: str, label: str, sends: list[Send], replies: list[Reply], detail: str | None = None) -> FunnelRow:
@@ -266,6 +277,7 @@ async def people(
 ) -> FunnelPeople:  # fmt: skip
     """The people behind a number on the funnel: the same filter of the same facts."""
     found = await facts(session, window, reps)
+    replied: dict[uuid.UUID, Reply] = {}
     if measure == "sent":
         wanted = [s for s in found.sends if s.sequence_id == sequence_id and _matches(s, key)]
         rows = {s.enrollment_id: (s.at, s.step, s.kind, s.variant, s.rep_id, None) for s in sorted(wanted, key=lambda s: s.at or dt.datetime.min)}
@@ -275,16 +287,24 @@ async def people(
         chosen = [r for r in found.replies if r.sequence_id == sequence_id and _matches(r, key) and _in_measure(r, measure)]
         contacts = await _contacts_of(session, [r.enrollment_id for r in chosen])
         listing = [(r.enrollment_id, contacts.get(r.enrollment_id), r.at, r.step, r.kind, r.variant, r.rep_id, r.outcome) for r in chosen]
+        replied = {r.enrollment_id: r for r in chosen}
     names = await _rep_names(session, {item[6] for item in listing})
     out = [
         FunnelPerson(
-            enrollment_id=eid, contact_id=who[0], name=who[1], account_id=who[2], account=who[3], rep=names.get(rep), step=step_label(step, kind, variant) if step else None, at=at, outcome=outcome
+            enrollment_id=eid, contact_id=who[0], name=who[1], account_id=who[2], account=who[3], rep=names.get(rep), step=step_label(step, kind, variant) if step else None, at=at, outcome=outcome,
+            designation=who[4], source=source_label(replied[eid].source) if eid in replied else None, reply_at=replied[eid].at if eid in replied else None,
+            meeting_id=replied[eid].meeting_id if eid in replied else None, meeting_at=replied[eid].meeting_at if eid in replied else None,
         )
         for eid, who, at, step, kind, variant, rep, outcome in listing
         if who
     ]  # fmt: skip
     out.sort(key=lambda p: p.at or dt.datetime.min, reverse=True)
     return FunnelPeople(total=len(out), people=out[:limit])
+
+
+def source_label(kind: str | None) -> str | None:
+    """The channel a response came from, in the words of the card: Email, LinkedIn or Phone (a call); None when no touch of the campaign came before the reply."""
+    return None if not kind else {"email": "Email", "linkedin": "LinkedIn", "call": "Phone"}.get(kind) or channels.label(kind)
 
 
 def _in_measure(reply: Reply, measure: str) -> bool:
@@ -294,12 +314,12 @@ def _in_measure(reply: Reply, measure: str) -> bool:
     }.get(measure, False)  # fmt: skip
 
 
-async def _contacts_of(session: AsyncSession, enrollment_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[uuid.UUID, str, uuid.UUID | None, str | None]]:
+async def _contacts_of(session: AsyncSession, enrollment_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[uuid.UUID, str, uuid.UUID | None, str | None, str | None]]:
     if not enrollment_ids:
         return {}
     rows = (await session.execute(
-        select(_enrollments.c.id, _contacts.c.id, _contacts.c.first_name, _contacts.c.last_name, accounts.c.id, accounts.c.name)
+        select(_enrollments.c.id, _contacts.c.id, _contacts.c.first_name, _contacts.c.last_name, accounts.c.id, accounts.c.name, _contacts.c.title)
         .select_from(_enrollments.join(_contacts, _contacts.c.id == _enrollments.c.contact_id).outerjoin(accounts, accounts.c.id == _contacts.c.company_id))
         .where(_enrollments.c.id.in_(enrollment_ids))
     )).all()  # fmt: skip
-    return {row[0]: (row[1], f"{row[2] or ''} {row[3] or ''}".strip() or "Unnamed", row[4], row[5]) for row in rows}
+    return {row[0]: (row[1], f"{row[2] or ''} {row[3] or ''}".strip() or "Unnamed", row[4], row[5], (row[6] or "").strip() or None) for row in rows}

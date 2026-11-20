@@ -187,3 +187,38 @@ async def test_an_unknown_campaign_is_not_found(api, db_session):
     rep = await rep_actor(db_session)
     response = await api.get(f"{BASE}/{uuid.uuid4()}/funnel", headers=bearer(token_for(ADMIN[0], "admin")))
     assert response.status_code == 404
+
+
+async def test_a_meetings_card_names_the_channel_the_title_and_the_reply_that_led_to_it(api, db_session):
+    from app.models.contact import Contact
+
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await sequence_with(db_session, rep, [email_step(0), call_step(0)], name=f"Card {uuid.uuid4().hex[:4]}")
+    ann_contact, ann_company, ann = await contact_in(db_session, rep, sequence, "Ann")
+    bob_contact, bob_company, bob = await contact_in(db_session, rep, sequence, "Bob")
+    await sent(db_session, ann, 1, 30)  # Ann: an email, then a connected call, then her reply: the source is the phone
+    await sent(db_session, ann, 2, 20, kind="call", status="done", outcome="connected")
+    await replied(db_session, ann, 10, tone="positive")
+    await sent(db_session, bob, 1, 30)  # Bob: an email only
+    await replied(db_session, bob, 10, tone="positive")
+    await db_session.execute(Contact.__table__.update().where(Contact.id == ann_contact).values(title="VP Engineering"))
+    ann_email = (await db_session.scalar(select(Contact.email).where(Contact.id == ann_contact))).lower()
+    when = utc_now_naive() - timedelta(hours=5)
+    await meeting(db_session, "Ann intro", ann_company, rep, when, [{"email": ann_email}])
+    await meeting(db_session, "Bob's team", bob_company, rep, when, [])
+    await db_session.commit()
+    from sqlalchemy import text
+
+    ids = {title: str(i) for i, title in (await db_session.execute(text("SELECT id, title FROM meetings"))).all()}
+    for measure in ("meetings", "meetings_at_account", "replies"):
+        listed = (await get(api, rep.user_id, f"/{sequence}/people", measure=measure))["people"]
+        by_name = {p["name"].split()[0]: p for p in listed}
+        if measure == "meetings":
+            assert set(by_name) == {"Ann"}
+            ann_card = by_name["Ann"]
+            assert (ann_card["source"], ann_card["designation"], ann_card["meeting_id"]) == ("Phone", "VP Engineering", ids["Ann intro"]) and ann_card["reply_at"] and ann_card["meeting_at"]
+        elif measure == "meetings_at_account":
+            assert set(by_name) == {"Bob"} and by_name["Bob"]["source"] == "Email" and by_name["Bob"]["meeting_id"] == ids["Bob's team"] and by_name["Bob"]["designation"] is None
+        else:
+            assert {p["name"].split()[0]: p["source"] for p in listed} == {"Ann": "Phone", "Bob": "Email"}
