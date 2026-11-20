@@ -148,4 +148,20 @@ describe("cutQuoted", () => {
     // a quoted block directly under a short reply (no signature at all)
     expect(cutQuoted("Yes\n> Can we talk about the pilot and the pricing this week and next?")).toEqual({ shown: "Yes", cut: true });
   });
+
+  it("never shows the lines of a meeting invitation (Meeting ID, Passcode, Dial in by phone, Phone conference ID, Join links), cut or stripped", () => {
+    const invite = "Microsoft Teams meeting\nJoin on your computer, mobile app or room device\nClick here to join the meeting\nMeeting ID: 111 222 333 444 5\nPasscode: Ab1cd2ef\nDial in by phone\n+1 555 0100,,123456789# United States\nPhone conference ID: 123 456 789#";
+    expect(cutQuoted(`Happy to meet then.\n\n${invite}`)).toEqual({ shown: "Happy to meet then.", cut: true });
+    // lines of an invitation that turn up without a header are stripped one by one
+    expect(cutQuoted("Happy to meet then.\nPasscode: Ab1cd2ef\nDial in by phone\n+1 555 0100,,123456789# United States\nPhone conference ID: 123 456 789#").shown).toBe("Happy to meet then.");
+    // an invitation-only text keeps something to show rather than going blank
+    expect(cutQuoted(invite).shown.length).toBeGreaterThan(0);
+  });
+
+  it("treats calendar and out-of-office footer lines after the reply as signature noise (Sanity 75)", () => {
+    expect(cutQuoted("No thanks.\nUpcoming OOO: Book time to meet with me\nWorking hours: PST (UTC-8)")).toEqual({ shown: "No thanks.", cut: true });
+    expect(cutQuoted("No thanks.\n\nBook time with me\nWorking hours: PST (UTC-8)").shown).toBe("No thanks.");
+    // a reply that merely mentions working hours in a sentence stays whole
+    expect(cutQuoted("Our working hours are 9 to 5, so call after lunch.").cut).toBe(false);
+  });
 });
