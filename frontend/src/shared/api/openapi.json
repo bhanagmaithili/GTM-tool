@@ -111114,6 +111114,17 @@
             "title": "On",
             "type": "boolean"
           },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WouldAffect"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for Partnerships' own rule (Partner fit confirmed ends what is left of the Partnerships campaigns at the account), which has its own switch. The counts above are Sales'."
+          },
           "would_ask": {
             "description": "Campaigns it paused whose demo was cancelled or whose deal fell back: a Resume task for the rep, nothing resumed.",
             "title": "Would Ask",

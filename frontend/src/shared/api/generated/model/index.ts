@@ -7050,6 +7050,7 @@ export * from './workZoneWriteWorkTimezone';
 export * from './workingHours';
 export * from './workingHoursDaysItem';
 export * from './wouldAffect';
+export * from './wouldAffectPartner';
 export * from './writingRulesChange';
 export * from './writingRulesChangeCaps';
 export * from './writingRulesChangeCapsAnyOf';

@@ -70,6 +70,7 @@ STOP_REASONS: dict[str, str] = {
     "meeting_booked": "Meeting booked",
     "deal_opened": "Deal opened on the account",
     "qualified_lead": "Deal reached Qualified lead",
+    "partner_fit_confirmed": "Partner fit confirmed",
     "bounced": "Email bounced",
     "moved": "Moved to another company",
     "unsubscribed": "Opted out",
@@ -136,6 +137,8 @@ DEFAULT_OUTREACH: dict = {
     "late_stages": ["poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review"],
     # R1.2: a deal at Demo scheduled pauses the campaigns of the people on it, Qualified lead ends the rest (outreach/deal_stage_rule.py). Off until Rakesh says.
     "pause_on_demo": False,
+    # The same for Partnerships' own pipeline: Partner fit confirmed ends what is left of the Partnerships campaigns at the account. Its own switch, off until Rakesh says.
+    "pause_on_partner_stage": False,
 }
 REPLY_SCOPES: dict[str, str] = {"person": "Only that person stops", "company": "Everyone at their company stops"}
 HOLIDAY_REGIONS: dict[str, str] = {"all": "Everywhere", "americas": "The Americas", "europe": "Europe", "india": "India", "apac": "Asia-Pacific"}

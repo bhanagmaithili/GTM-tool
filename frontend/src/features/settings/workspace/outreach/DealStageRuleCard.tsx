@@ -39,6 +39,18 @@ function Counts() {
       <SettingRow label="Accounts" description="How many accounts those campaigns are at.">
         <span className="text-sm text-fg tabular-nums">{formatNumber(found.accounts)}</span>
       </SettingRow>
+      {found.partner ? (
+        <>
+          <SettingRow label="Partnerships: the rule is" description="Partnerships has its own rule and its own switch, off until Rakesh turns it on: a partner deal at Partner fit confirmed ends the Partnerships campaigns still open at the account. Sales campaigns there are left alone, and no campaign is paused.">
+            <Tag color={found.partner.on ? "green" : "gray"}>{found.partner.on ? "On" : "Off"}</Tag>
+          </SettingRow>
+          <SettingRow label={found.partner.on ? "Partnerships: at its next run it will end" : "Partnerships: if it ran now it would end"} description="Partnerships campaigns still open at accounts with a partner deal at Partner fit confirmed or later.">
+            <span className="text-sm text-fg tabular-nums">
+              {campaigns(found.partner.would_end) + (found.partner.capped ? " or more" : "")} at {formatNumber(found.partner.accounts)} {found.partner.accounts === 1 ? "account" : "accounts"}
+            </span>
+          </SettingRow>
+        </>
+      ) : null}
     </SettingsCard>
   );
 }

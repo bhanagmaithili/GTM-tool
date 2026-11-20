@@ -181,5 +181,6 @@ async def test_only_an_admin_reads_the_count_and_reading_it_changes_nothing(api,
     assert (await api.get("/api/v2/outreach/deal-stage-rule", headers=bearer(token_for(rep.user_id, "ae")))).status_code == 403
     seen = await api.get("/api/v2/outreach/deal-stage-rule", headers=bearer(token_for(admin.user_id, "admin")))
 
-    assert seen.status_code == 200 and seen.json() == {"on": False, "would_pause": 1, "would_end": 0, "would_ask": 0, "accounts": 1, "capped": False}
+    nothing = {"on": False, "would_pause": 0, "would_end": 0, "would_ask": 0, "accounts": 0, "capped": False, "partner": None}
+    assert seen.status_code == 200 and seen.json() == {"on": False, "would_pause": 1, "would_end": 0, "would_ask": 0, "accounts": 1, "capped": False, "partner": nothing}
     assert (await _fresh(db_session, rows["Dana"])).status == "active"
