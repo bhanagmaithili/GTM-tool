@@ -7,8 +7,13 @@
 import type { FunnelPersonAccount } from './funnelPersonAccount';
 import type { FunnelPersonAccountId } from './funnelPersonAccountId';
 import type { FunnelPersonAt } from './funnelPersonAt';
+import type { FunnelPersonDesignation } from './funnelPersonDesignation';
+import type { FunnelPersonMeetingAt } from './funnelPersonMeetingAt';
+import type { FunnelPersonMeetingId } from './funnelPersonMeetingId';
 import type { FunnelPersonOutcome } from './funnelPersonOutcome';
 import type { FunnelPersonRep } from './funnelPersonRep';
+import type { FunnelPersonReplyAt } from './funnelPersonReplyAt';
+import type { FunnelPersonSource } from './funnelPersonSource';
 import type { FunnelPersonStep } from './funnelPersonStep';
 
 export interface FunnelPerson {
@@ -16,17 +21,14 @@ export interface FunnelPerson {
   account_id: FunnelPersonAccountId;
   at: FunnelPersonAt;
   contact_id: string;
-  /** The person's job title. */
-  designation?: string | null;
+  designation?: FunnelPersonDesignation;
   enrollment_id: string;
-  meeting_at?: string | null;
-  meeting_id?: string | null;
+  meeting_at?: FunnelPersonMeetingAt;
+  meeting_id?: FunnelPersonMeetingId;
   name: string;
   outcome: FunnelPersonOutcome;
-  /** When they answered. */
-  reply_at?: string | null;
   rep: FunnelPersonRep;
-  /** Email, LinkedIn or Phone: the channel of the last touch before their reply. */
-  source?: string | null;
+  reply_at?: FunnelPersonReplyAt;
+  source?: FunnelPersonSource;
   step: FunnelPersonStep;
 }

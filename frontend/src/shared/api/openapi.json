@@ -44313,7 +44313,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Designation"
           },
           "enrollment_id": {
@@ -44331,7 +44330,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Meeting At"
           },
           "meeting_id": {
@@ -44344,7 +44342,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Meeting Id"
           },
           "name": {
@@ -44362,19 +44359,6 @@
             ],
             "title": "Outcome"
           },
-          "reply_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Reply At"
-          },
           "rep": {
             "anyOf": [
               {
@@ -44386,6 +44370,18 @@
             ],
             "title": "Rep"
           },
+          "reply_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply At"
+          },
           "source": {
             "anyOf": [
               {
@@ -44395,7 +44391,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Source"
           },
           "step": {
