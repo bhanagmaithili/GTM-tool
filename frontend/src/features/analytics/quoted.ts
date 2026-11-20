@@ -15,6 +15,15 @@ const ORG = /\b(Inc|Ltd|LLC|Corp|Corporation|Limited|Holdings|Group|Company|GmbH
 const ADDRESS = /\b\d{1,6}\s+[A-Za-z0-9 .'-]*\b(Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Suite|Ste|Floor|Fl|Plaza|Square)\b/i;
 const PHONE = /(\+?\d[\d\s().-]{7,}\d)/;
 
+/** Whether a line is the sender's name: every word of one is a word of the other (case aside, an initial matching a word that starts with it: "P. Lee" is "Pat Lee"). */
+function isSender(line: string, sender: string): boolean {
+  const words = (value: string) => value.toLowerCase().replace(/[^a-z' -]/g, " ").split(/\s+/).filter(Boolean);
+  const a = words(line);
+  const b = words(sender);
+  const within = (words: string[], of: string[]) => words.every((word) => of.some((other) => other === word || (word.length === 1 && other.startsWith(word))));
+  return a.length > 0 && b.length > 0 && (within(a, b) || within(b, a));
+}
+
 const trimmed = (text: string) => text.split("\n").map((line) => line.trim());
 const isSentence = (line: string) => /[.!?]$/.test(line) && line.split(/\s+/).length > 4;
 /** A line a signature is made of: a title, a company, an address, a phone number, an email or a web address. Never a sentence the sender wrote to someone. */
@@ -33,7 +42,7 @@ function blockAfter(lines: string[], from: number): string[] {
  * with real sentences under it is part of the message. A name needs more evidence than a sign-off word: nothing but signature lines under it (title, company, address, phone, email), or nothing
  * at all after a blank line.
  */
-function signatureAt(text: string): number {
+function signatureAt(text: string, sender: string): number {
   const raw = text.split("\n");
   const lines = trimmed(text);
   let offset = 0;
@@ -47,7 +56,9 @@ function signatureAt(text: string): number {
     if (SIGN_OFF.test(line)) {
       if (!block.some(isSentence)) return starts[i] ?? -1;
     } else if (NAME.test(line) && !(lines[i - 1] ?? "").endsWith(",")) {
-      const alone = block.length === 0 && (lines[i - 1] ?? "") === "";
+      // A name with nothing under it is the sender's own name or it follows a sign-off word; any other short capitalised last line ("Call Me Tomorrow") is part of the message.
+      const before = lines.slice(0, i).filter(Boolean).pop() ?? "";
+      const alone = block.length === 0 && (lines[i - 1] ?? "") === "" && (SIGN_OFF.test(before) || isSender(line, sender));
       if (alone || (block.length > 0 && block.every(isSignatureLine))) return starts[i] ?? -1;
     }
   }
@@ -57,9 +68,9 @@ function signatureAt(text: string): number {
 // A line at the end of what is shown that only carries contact details (a street address or a phone number): never shown in a list preview.
 const contactOnly = (line: string) => ADDRESS.test(line) || (PHONE.test(line) && line.replace(PHONE, "").trim().length < 15);
 
-/** What was written, without the older mail quoted under it or the sign-off, signature and footer after it (display only; the stored text is unchanged). */
-export function cutQuoted(text: string): { shown: string; cut: boolean } {
-  const at = Math.min(...[...QUOTED.map((pattern) => text.search(pattern)), signatureAt(text)].filter((i) => i > 0), text.length);
+/** What was written, without the older mail quoted under it or the sign-off, signature and footer after it (display only; the stored text is unchanged). ``sender`` is the person's name on the row, which tells a closing name from a last line of the message. */
+export function cutQuoted(text: string, sender = ""): { shown: string; cut: boolean } {
+  const at = Math.min(...[...QUOTED.map((pattern) => text.search(pattern)), signatureAt(text, sender)].filter((i) => i > 0), text.length);
   let shown = at < text.length ? text.slice(0, at).trimEnd() : text;
   let cut = at < text.length;
   // Whatever the cut missed, an address or phone number at the end of the preview goes.

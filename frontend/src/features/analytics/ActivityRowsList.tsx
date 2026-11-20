@@ -33,7 +33,7 @@ const LONG = 280;
 /** What was written: the words themselves (without the older mail quoted under them or the signature), four lines at most; "Show the whole message" is there whenever anything was cut or the text runs long, and brings everything back. */
 function TextLine({ item }: { item: QuotaActivityLine }) {
   const [whole, setWhole] = useState(false);
-  const { shown, cut } = cutQuoted(item.text ?? "");
+  const { shown, cut } = cutQuoted(item.text ?? "", item.person ?? "");
   // No blank lines between the words and what follows (a short "no thanks" and the next line of the reply read as one block).
   const words = (shown || (item.text ?? "")).replace(/\n\s*\n+/g, "\n");
   const more = cut || words.length > LONG || ended(words) !== words;

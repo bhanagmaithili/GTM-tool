@@ -25,7 +25,7 @@ describe("cutQuoted", () => {
   const SIGNATURE = "Jordan Example\nVice President of Operations at Sample Holdings Limited\nA 100 Example Street, Suite 200, Sampletown, ST 00000";
 
   it("cuts a name-only signature and a name with a title and an address, however long the block", () => {
-    expect(cutQuoted("no thanks\n\nJordan Example")).toEqual({ shown: "no thanks", cut: true });
+    expect(cutQuoted("no thanks\n\nJordan Example", "Jordan Example")).toEqual({ shown: "no thanks", cut: true });
     expect(cutQuoted(`no thanks\n${SIGNATURE}`)).toEqual({ shown: "no thanks", cut: true });
     const long = `no thanks\n\n${SIGNATURE}\nTel: +1 555 0100 | jordan@example.test\nwww.sample.example\nSampletown office, 3rd Floor`;
     expect(cutQuoted(long).shown).toBe("no thanks");
@@ -72,5 +72,20 @@ describe("cutQuoted", () => {
     expect(cutQuoted(`no thanks\n${tail}\n${ten}`).shown).toBe("no thanks");
     // and nothing of the block is in the preview
     expect(cutQuoted(`no thanks\n${tail}`).shown).not.toMatch(/Example|555|Vice President/);
+  });
+
+  it("cuts a last line that is only a name when it is the sender's or follows a sign-off, and keeps any other short capitalised last line", () => {
+    // Not a name we know: part of the message.
+    expect(cutQuoted("Yes\n\nCall Me Tomorrow")).toEqual({ shown: "Yes\n\nCall Me Tomorrow", cut: false });
+    expect(cutQuoted("Yes\n\nCall Me Tomorrow", "Pat Lee")).toEqual({ shown: "Yes\n\nCall Me Tomorrow", cut: false });
+    // A sign-off word right above it: a closing.
+    expect(cutQuoted("Thanks\n\nPat Lee")).toEqual({ shown: "Thanks", cut: true });
+    expect(cutQuoted("Sounds good\nThanks\nPat Lee").shown).toBe("Sounds good");
+    // The sender's own name alone, from the row.
+    expect(cutQuoted("no thanks\n\nPat Lee", "Pat Lee")).toEqual({ shown: "no thanks", cut: true });
+    expect(cutQuoted("no thanks\n\nP. Lee", "Pat Lee")).toEqual({ shown: "no thanks", cut: true });
+    expect(cutQuoted("no thanks\n\nPat Lee", "Sam Other")).toEqual({ shown: "no thanks\n\nPat Lee", cut: false });
+    // With a signature block under it, a name is still a name (the evidence is the block).
+    expect(cutQuoted("no thanks\n\nJordan Example\nVice President of Operations at Sample Holdings Limited").shown).toBe("no thanks");
   });
 });
