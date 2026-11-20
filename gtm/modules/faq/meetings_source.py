@@ -7,12 +7,12 @@ Short notes with no speakers (Gemini summaries) are not read: a question can't b
 Reading the real Gemini shape (BOM, CRLF, summary first, standalone timestamp lines, plain "Full Name: text" turns), the question shape, the answer pairing and the side rules live in ``meeting_parse``.
 Whose side a speaker is: ours when the name is a CRM user or an invite attendee on an internal domain; theirs when the name matches an outside attendee, or (a call with at least one outside attendee) matches nobody on our side. A speaker we can't place on a call with nobody outside is dropped.
 Privacy: only calls clearly mapped to an account (``meeting_mapped``), none a rep ignored, none with nobody outside Beacon, none owned by or synced from a mailbox on the not-synced list.
-Only Sales-workspace calls: a Partnerships call is left alone until a decision says otherwise.
+Sales and Partnerships calls alike (one FAQ list for everyone; Marketing's are left alone): ``Reading.partner`` names the Partnerships ones. The same privacy rules apply to both.
 """
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from sqlalchemy import String, case, column, func, select, table, text
@@ -26,6 +26,7 @@ from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import recordings, work
 from gtm.modules.meetings.repo import internal_domains, meetings
 from gtm.modules.dealcycle.vocabulary import MAX_NOTES_CHARS, NOTES_STORE_CHARS
+from gtm.platform import workspace
 from gtm.platform.identity import UserRecord
 
 LOOKBACK_DAYS = 14
@@ -52,6 +53,7 @@ class Reading:
     notes_text: int = 0  # calls read from the deal cycle's notes
     tldv: int = 0  # calls read from tl;dv's transcript segments
     cut_at_cap: int = 0  # calls whose notes were cut at the cap and were read from tl;dv instead
+    partner: set[uuid.UUID] = field(default_factory=set)  # the calls that are Partnerships'
 
     def sources(self) -> dict[str, int]:
         return {"notes_text": self.notes_text, "tldv": self.tldv, "cut_at_cap": self.cut_at_cap, "still_cut": self.cut}
@@ -77,8 +79,8 @@ async def read(session: AsyncSession, now: datetime) -> Reading:
     by_id = {row.id: row for row in everything}
     skip = list(await privacy.unsynced_users(session))
     allowed = (await session.execute(
-        select(m.id, m.title, m.company_id, m.scheduled_at, m.attendees, m.external_source)
-        .where(*window, m.scheduled_at >= since, func.coalesce(m.is_internal, False).is_(False), func.coalesce(m.workspace, "sales") == "sales", m.id.not_in(work.not_client_ids()), privacy.meeting_mapped(meetings),
+        select(m.id, m.title, m.company_id, m.scheduled_at, m.attendees, m.external_source, func.coalesce(m.workspace, "sales").label("ws"))
+        .where(*window, m.scheduled_at >= since, func.coalesce(m.is_internal, False).is_(False), func.coalesce(m.workspace, "sales").in_((workspace.SALES, workspace.PARTNER)), m.id.not_in(work.not_client_ids()), privacy.meeting_mapped(meetings),
                *([func.coalesce(m.owner_user_id.in_(skip), False).is_(False), func.coalesce(m.synced_by_user_id.in_(skip), False).is_(False)] if skip else []))
     )).all()  # fmt: skip
     # A recording paired with a calendar call is read as that call, so one call is never two; one whose calendar twin was left out stays left out.
@@ -89,6 +91,7 @@ async def read(session: AsyncSession, now: datetime) -> Reading:
     team = {name_key(n) for n in (await session.scalars(select(UserRecord.name).where(func.length(UserRecord.name) > 0))).all() if n}
     found: list[Candidate] = []
     reading = Reading(found)
+    reading.partner = {r.id for r in todo if r.ws in (workspace.PARTNER,)}
     for row in todo:
         body = notes.get(row.id) or ""
         turns, cut = turns_of(body), is_cut(body)

@@ -65,7 +65,7 @@ async def test_three_questions_asked_in_two_calls_become_suggestions_from_meetin
     assert await suggest.run(db_session, now()) == 3
     rows = await pending(db_session)
     assert {r.added_via for r in rows} == {"meeting"} and {r.asked_count for r in rows} == {2} and {r.question for r in rows} == set(Q)
-    assert all(r.workspace == "sales" and len(r.rep_answer) > 60 and "Guest" not in r.rep_answer for r in rows)
+    assert all(r.workspace == "both" and len(r.rep_answer) > 60 and "Guest" not in r.rep_answer for r in rows)
     assert await suggest.last_sources(db_session) == [("email", 0, None), ("meetings", 3, None)]
     checked = (await service.page(db_session, admin)).last_checked
     assert checked.found == 3 and [(s.source, s.found, s.error) for s in checked.sources] == [("email", 0, None), ("meetings", 3, None)]
@@ -100,17 +100,16 @@ async def test_single_call_suggestions_are_capped_at_five_a_run(db_session):
     assert len([r for r in await pending(db_session) if r.added_via == "single_call"]) <= 5
 
 
-async def test_an_internal_an_ignored_a_not_synced_and_a_partner_call_give_nothing(db_session):
+async def test_an_internal_and_an_ignored_call_give_nothing(db_session):
     rep = await rep_actor(db_session)
     owner = rep.user_id
     await two_calls(db_session, owner, internal=True)
-    await two_calls(db_session, owner, workspace="partner")
     ignored = await call(db_session, owner=owner, text_=transcript())
     await db_session.execute(text("INSERT INTO meeting_ignores (id, meeting_id, created_by_id, created_at) VALUES (:i, :m, :u, :n)"), {"i": uuid.uuid4(), "m": ignored, "u": owner, "n": now()})
     await call(db_session, owner=owner, text_=transcript(), days=3)  # the other, with the ignored one that makes two
     await db_session.flush()
     assert await suggest.run(db_session, now()) == 3
-    assert {r.asked_count for r in await pending(db_session)} == {1}, "the internal, the partner and the ignored one leave a single call: nothing asked twice"
+    assert {r.asked_count for r in await pending(db_session)} == {1}, "the internal and the ignored one leave a single call: nothing asked twice"
 
 
 async def test_a_not_synced_reps_calls_are_never_read(db_session):
@@ -158,7 +157,7 @@ async def test_email_failing_does_not_stop_meetings(db_session, monkeypatch):
     rep = await rep_actor(db_session)
     await two_calls(db_session, rep.user_id)
 
-    async def broken(session, when):
+    async def broken(session, when, partner=None):
         raise ValueError("no mail")
 
     monkeypatch.setattr(suggest, "_candidates", broken)

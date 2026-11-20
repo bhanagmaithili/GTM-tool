@@ -147,4 +147,11 @@ describe("Settings: FAQs", () => {
     open("/settings/faqs?tab=suggestions");
     expect(screen.getAllByTestId("suggestion-source").map((node) => node.textContent)).toEqual(["Source: meeting.", "Source: email."]);
   });
+
+  it("a suggestion from a Partnerships call or reply says so", () => {
+    const base = { proposed_answer: "Yes.", rep_answers: [], review_for: [], asked_count: 2, workspace: "both" as const, created_at: "2026-11-06T10:00:00Z" };
+    api.data = page({ suggestions: [{ id: "a", question: "From a call?", added_via: "meeting_partner", ...base }, { id: "b", question: "From a reply?", added_via: "email_partner", ...base }] });
+    open("/settings/faqs?tab=suggestions");
+    expect(screen.getAllByTestId("suggestion-source").map((node) => node.textContent)).toEqual(["Source: meeting (Partnerships).", "Source: email (Partnerships)."]);
+  });
 });
