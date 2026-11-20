@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import publish
+from gtm.modules.content import publish, queues
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.content_sequences.models import ContentStepRecord
 from gtm.modules.marketing_plan import bindings, evidence, gates, metric_map, shared
@@ -133,7 +133,7 @@ async def _checker(session: AsyncSession, key_of) -> dict[tuple, tuple[int, int]
     if not await shared.has_column(session, "content_pieces", "check_verdict"):
         return None
     rows = (await session.execute(text("SELECT program, channel, count(*) FILTER (WHERE check_verdict IS NOT NULL), "
-                                       "count(*) FILTER (WHERE check_verdict IN ('flag', 'fail') AND status IN ('draft', 'in_review', 'sent_back')) FROM content_pieces GROUP BY program, channel"))).all()
+                                       "count(*) FILTER (WHERE check_verdict IN ('flag', 'fail') AND status IN ('draft', 'in_review', 'sent_back')) FROM content_pieces WHERE coalesce(title, '') !~ :test GROUP BY program, channel"), {"test": queues.TEST_TITLE})).all()  # a test piece is never counted (the rule My day uses)
     out: dict[tuple, tuple[int, int]] = {}
     for prog, name, checked, flags in rows:  # two spellings of one channel add up
         have = out.get(key_of(prog, name), (0, 0))
@@ -147,7 +147,7 @@ async def channel_kinds(session: AsyncSession) -> dict[tuple, set[str]]:
     kinds: dict[tuple, set[str]] = {}
     for s in await shared.sequences(session):
         kinds.setdefault(key_of(s.program, s.channel), set()).add(s.piece_kind)
-    for prog, name, kind in (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind).distinct())).all():
+    for prog, name, kind in (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind).where(queues.not_test()).distinct())).all():
         kinds.setdefault(key_of(prog, name), set()).add(kind)
     return kinds
 
@@ -164,12 +164,12 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
     drafting = {sid for sid in (await session.scalars(select(ContentStepRecord.sequence_id).where(ContentStepRecord.kind == "agent", ContentStepRecord.agent.is_not(None)))).all()}
     pieces: dict[tuple, dict] = {}
     for prog, name, kind, n, cited in (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind, func.count(),
-                                                                      func.bool_or(func.jsonb_array_length(ContentPieceRecord.fact_ids) > 0)).group_by(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind))).all():
+                                                                      func.bool_or(func.jsonb_array_length(ContentPieceRecord.fact_ids) > 0)).where(queues.not_test()).group_by(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind))).all():
         have = pieces.setdefault(key_of(prog, name), {})
         have[kind] = have.get(kind, False) or bool(cited)
     cited = {k for k, v in pieces.items() if any(v.values())}  # facts cited
     if await shared.has_column(session, "content_pieces", "claim_ids"):  # approved competitor claims, when that column exists
-        cited |= {key_of(prog, name) for prog, name in (await session.execute(text("SELECT DISTINCT program, channel FROM content_pieces WHERE jsonb_array_length(claim_ids) > 0"))).all()}
+        cited |= {key_of(prog, name) for prog, name in (await session.execute(text("SELECT DISTINCT program, channel FROM content_pieces WHERE jsonb_array_length(claim_ids) > 0 AND coalesce(title, '') !~ :test"), {"test": queues.TEST_TITLE})).all()}
     checker = await _checker(session, key_of)
     recurring = {key_of(i.program, i.channel) for i in await shared.items(session) if i.recurrence and i.channel and not i.completed}
     chain_of, held = await shared.chain_state(session)
@@ -181,7 +181,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
         backlog = {cid: n for cid, n in (await session.execute(text("SELECT channel_id, count(*) FROM marketing_backlog_items WHERE status IN ('suggested', 'accepted', 'scheduled') GROUP BY channel_id"))).all()}
     notes: dict[tuple, int] = {}
     if await gates._has(session, "content_tool_publishes"):
-        for prog, name, n in (await session.execute(text("SELECT p.program, p.channel, count(DISTINCT p.id) FROM content_tool_publishes t JOIN content_pieces p ON p.id = t.piece_id WHERE t.details ? 'research_notes' GROUP BY p.program, p.channel"))).all():
+        for prog, name, n in (await session.execute(text("SELECT p.program, p.channel, count(DISTINCT p.id) FROM content_tool_publishes t JOIN content_pieces p ON p.id = t.piece_id WHERE t.details ? 'research_notes' AND coalesce(p.title, '') !~ :test GROUP BY p.program, p.channel"), {"test": queues.TEST_TITLE})).all():
             notes[key_of(prog, name)] = notes.get(key_of(prog, name), 0) + n
     for r in rows:
         key = key_of(program.get(r.motion_key, r.motion_key), r.name)

@@ -152,7 +152,7 @@ async def overview(session: AsyncSession, period: str) -> PlanOverview:
     start, end = period_mod.bounds(period, now.date())
     motions, channels, tiles = await _load(session)
     people = await _people(session)
-    every = await items_mod.read(session, now=now, unfiled=True)  # includes tasks filed under no motion: the overdue list and load must see them
+    every = [i for i in await items_mod.read(session, now=now, unfiled=True) if not queues.is_test_title(i.title)]  # a test task is never listed or counted; includes tasks filed under no motion: the overdue list and load must see them
     grouped = _by_program(every, motions)
     by_id = {m.id: m for m in motions}
     tiles_of = defaultdict(list)
@@ -189,7 +189,7 @@ async def motion_page(session: AsyncSession, key: str, period: str) -> PlanMotio
     if motion is None:
         return None
     people = await _people(session)
-    mine = _by_program(await items_mod.read(session, now=now), motions)[motion.id]
+    mine = [i for i in _by_program(await items_mod.read(session, now=now), motions)[motion.id] if not queues.is_test_title(i.title)]  # a test task is never listed or counted
     my_tiles = [t for t in tiles if t.motion_id == motion.id]
     rows = [_channel(c, motion, people, _counts([i for i in mine if i.channel == c.name], start, end)) for c in channels if c.motion_id == motion.id]
     await _with_findings(session, rows)

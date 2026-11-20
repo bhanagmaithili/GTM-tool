@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains
+from gtm.modules.content import chains, queues
 from gtm.modules.content_sequences.models import ContentSequenceRecord
 from gtm.modules.marketing_plan import items as items_mod
 from gtm.modules.marketing_plan import program_match
@@ -71,12 +71,21 @@ async def keyer(session: AsyncSession) -> Callable[[str | None, str | None], tup
     return key
 
 
+async def _sequences(session: AsyncSession) -> list[ContentSequenceRecord]:
+    """Every content sequence except a test one (by its name, the rule a test piece's title follows)."""
+    return [s for s in await _all(session.scalars(select(ContentSequenceRecord))) if not queues.is_test_title(s.name)]
+
+
+async def _items(session: AsyncSession) -> list[items_mod.Item]:
+    return [i for i in await items_mod.read(session) if not queues.is_test_title(i.title)]  # a test task is never counted (the rule My day uses)
+
+
 async def sequences(session: AsyncSession) -> list[ContentSequenceRecord]:
-    return await memo(session, "sequences", lambda s: _all(s.scalars(select(ContentSequenceRecord))))
+    return await memo(session, "sequences", _sequences)
 
 
 async def items(session: AsyncSession) -> list[items_mod.Item]:
-    return await memo(session, "items", items_mod.read)
+    return await memo(session, "items", _items)
 
 
 async def chain_state(session: AsyncSession) -> tuple[dict, dict]:
