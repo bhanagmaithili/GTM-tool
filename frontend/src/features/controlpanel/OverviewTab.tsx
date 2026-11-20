@@ -24,20 +24,43 @@ function Standing({ motions, periodText }: { motions: PlanMotionHeader[]; period
   return <Rows cols={cols} rows={motions} keyOf={(m) => m.key} empty="No motions yet." grid="md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_3rem]" />;
 }
 
-function ItemList({ title, items, late }: { title: string; items: PlanItemRow[]; late?: boolean }) {
+function ItemRow({ i, late }: { i: PlanItemRow; late?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b border-line-subtle pb-2 text-sm last:border-0">
+      <div className="min-w-0">
+        <div className="font-medium">{i.title}</div>
+        <div className="text-xs text-fg-muted">{[i.motion_name, i.channel].filter(Boolean).join(" · ")}</div>
+      </div>
+      <div className="flex items-center gap-3 text-xs text-fg-muted"><span>{i.owner?.name ?? "—"}</span><DueDate value={i.due_at} late={late} /></div>
+    </div>
+  );
+}
+
+/** A long list read by owner: who has how many, and under each owner what each task holds up (its channel). */
+function GroupedItems({ items, late }: { items: PlanItemRow[]; late?: boolean }) {
+  const by = new Map<string, PlanItemRow[]>();
+  for (const i of items) by.set(i.owner?.name ?? "No owner", [...(by.get(i.owner?.name ?? "No owner") ?? []), i]);
+  return (
+    <>
+      {[...by.entries()].sort((a, b) => b[1].length - a[1].length).map(([owner, list]) => {
+        const channels = [...new Set(list.map((i) => i.channel).filter(Boolean))];
+        return (
+          <details key={owner} className="rounded-md border border-line-subtle p-2" open={by.size <= 3}>
+            <summary className="cursor-pointer text-sm font-medium">{owner} ({list.length}){channels.length ? <span className="ml-2 text-xs font-normal text-fg-muted">holding up {channels.slice(0, 4).join(", ")}{channels.length > 4 ? ` and ${channels.length - 4} more` : ""}</span> : null}</summary>
+            <div className="mt-2 flex flex-col gap-2">{list.map((i) => <ItemRow key={i.id} i={i} late={late} />)}</div>
+          </details>
+        );
+      })}
+    </>
+  );
+}
+
+function ItemList({ title, items, late, grouped }: { title: string; items: PlanItemRow[]; late?: boolean; grouped?: boolean }) {
   return (
     <Card>
       <CardHeader title={`${title} (${items.length})`} />
       <CardBody className="flex flex-col gap-2">
-        {items.length === 0 ? <p className="text-sm text-fg-muted">Nothing here.</p> : items.map((i) => (
-          <div key={i.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b border-line-subtle pb-2 text-sm last:border-0">
-            <div className="min-w-0">
-              <div className="font-medium">{i.title}</div>
-              <div className="text-xs text-fg-muted">{i.motion_name}</div>
-            </div>
-            <div className="flex items-center gap-3 text-xs text-fg-muted"><span>{i.owner?.name ?? "—"}</span><DueDate value={i.due_at} late={late} /></div>
-          </div>
-        ))}
+        {items.length === 0 ? <p className="text-sm text-fg-muted">Nothing here.</p> : grouped && items.length > 8 ? <GroupedItems items={items} late={late} /> : items.map((i) => <ItemRow key={i.id} i={i} late={late} />)}
       </CardBody>
     </Card>
   );
@@ -57,7 +80,7 @@ export function OverviewTab({ data, periodText, period }: { data: PlanOverview; 
       </Card>
       <div className="grid gap-4 md:grid-cols-2">
         <ItemList title="Waiting for approval" items={data.needs_approval} />
-        <ItemList title="Overdue" items={data.overdue} late />
+        <ItemList title="Overdue" items={data.overdue} late grouped />
       </div>
       <FridaySummary period={period} />
       <UnassignedQueue />

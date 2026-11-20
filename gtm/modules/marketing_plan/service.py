@@ -8,6 +8,8 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import queues
+from gtm.modules.myday.marketing_words import plain_title
 from gtm.modules.marketing_plan import campaigns, chain_view, crm_readers, gates, grid_live, shared, standard, pointer, target, items as items_mod, roles, period as period_mod, tile_values, waiting as waiting_mod
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
@@ -38,7 +40,7 @@ def _tile(t: TileRecord) -> PlanTileRow:
 
 def _headline(tiles: list[TileRecord]) -> str | None:
     first = tiles[0] if tiles else None
-    return f"{first.label}: {first.value:g}" if first is not None and first.value is not None else None
+    return f"{first.label}: {float(first.value):g}" if first is not None and first.value is not None else None
 
 
 def _header(m: MotionRecord, people, tiles: list[TileRecord], counts: PlanCounts) -> PlanMotionHeader:
@@ -120,7 +122,7 @@ def _item(i: items_mod.Item, motion: MotionRecord | None, people, parked: frozen
     status = "done" if i.completed else "needs_approval" if i.awaiting_approval else open_status
     labels = ITEM_STATUS_LABELS
     return PlanItemRow(
-        id=i.id, title=i.title, motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, channel=i.channel, owner=people.get(i.owner_id) if i.owner_id else None,
+        id=i.id, title=plain_title(i.title), motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, channel=i.channel, owner=people.get(i.owner_id) if i.owner_id else None,
         approver=people.get(i.approver_id) if i.approver_id else None, due_at=i.due_at, status=status, status_label=labels[status], overdue=i.overdue, done_when=i.done_when,
         conversion=i.item_type == "conversion_fix", item_type=i.item_type or "task", source=i.source or "person", source_ref=i.source_ref, published_link=i.published_link, campaign_ref=i.campaign_ref, owner_role=i.owner_role, owner_role_label=roles.label(i.owner_role), approver_role=i.approver_role, approver_role_label=roles.label(i.approver_role), account_id=uuid.UUID(i.account_id) if i.account_id else None,
         recurrence=i.recurrence, recurrence_label=RECURRENCE_LABELS.get(i.recurrence or ""),
@@ -167,9 +169,9 @@ async def overview(session: AsyncSession, period: str) -> PlanOverview:
     shared.reset(session)  # the memo must not outlive the page read: it would keep the loaded rows alive and stale
     everything = [(i, by_id[mid]) for mid, group in grouped.items() for i in group]
     by_value = {m.program_value or m.key: m for m in motions}
-    waiting = [_item(i, by_value.get(i.program or ""), people) for i in every if i.awaiting_approval] + await waiting_mod.piece_rows(session, motions, people)  # My day's definition: tasks at needs_approval plus pieces in review, motion or not
+    waiting = [_item(i, by_value.get(i.program or ""), people) for i in every if i.awaiting_approval and not queues.is_test_title(i.title)] + await waiting_mod.piece_rows(session, motions, people)  # My day's definition: tasks at needs_approval plus pieces in review, motion or not
     waiting.sort(key=lambda r: (r.due_at is None, r.due_at or now, r.title.lower()))
-    late = [_item(i, by_value.get(i.program or ""), people) for i in every if i.overdue]  # ALL open past due (same rule as My day), motion or not
+    late = [_item(i, by_value.get(i.program or ""), people) for i in every if i.overdue and not queues.is_test_title(i.title)]  # ALL open past due (same rule as My day), motion or not
     late.sort(key=lambda r: r.due_at or now)
     open_by_owner: dict[uuid.UUID, list[items_mod.Item]] = defaultdict(list)
     for i in every:

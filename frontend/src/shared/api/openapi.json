@@ -96100,6 +96100,18 @@
             ],
             "title": "Channel Id"
           },
+          "channel_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Said when this sequence is on track but its channel has overdue tasks that are not steps of this sequence: the Control panel counts them against the channel, so the two screens say why they differ.",
+            "title": "Channel Note"
+          },
           "days_late": {
             "default": 0,
             "title": "Days Late",

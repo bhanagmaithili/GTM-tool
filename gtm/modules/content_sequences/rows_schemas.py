@@ -63,6 +63,7 @@ class SequencePageRow(BaseModel):
     can_take_action: bool = False
     can_edit: bool = False
     is_test: bool = False
+    channel_note: str | None = Field(None, description="Said when this sequence is on track but its channel has overdue tasks that are not steps of this sequence: the Control panel counts them against the channel, so the two screens say why they differ.")
 
 
 class SequencePageRows(BaseModel):

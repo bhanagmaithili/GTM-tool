@@ -16,6 +16,7 @@ import { PostedDialog } from "./PostedDialog";
 import { ReportBody } from "./ReportBody";
 import { MotionDialog } from "./MotionDialog";
 import { HistoryButton, ReviewLog } from "./ReviewLog";
+import { isStale } from "./stale";
 import { LastSynced } from "@/features/settings/integrations/GoogleSyncCard";
 import { TilesEditor } from "./TilesEditor";
 import { VerdictControl } from "./VerdictControl";
@@ -37,7 +38,7 @@ function Tiles({ tiles }: { tiles: PlanTileRow[] }) {
           <div className="text-xs text-fg-muted">{t.label}</div>
           <div className={t.value == null ? "mt-1 text-sm text-fg-muted" : "mt-1 text-xl font-semibold tabular-nums"}>{t.value ?? (t.bound ? "No value yet" : "No source yet")}</div>
           {t.value == null && t.source ? <div className="text-xs text-fg-muted">{t.source}</div> : null}
-          {t.value != null && t.as_of ? <div className="text-xs text-fg-muted">{t.source ? `${t.source}, ` : ""}as of {formatDay(t.as_of)}</div> : null}
+          {t.value != null && t.as_of ? <div className="text-xs text-fg-muted">{t.source ? `${t.source}, ` : ""}as of {formatDay(t.as_of)}{isStale(t.as_of) ? <span className="ml-1 font-medium text-amber-700 dark:text-amber-400">(stale: older than last week)</span> : null}</div> : null}
           <div className="text-xs text-fg-muted">{t.target != null ? `Target ${t.target}` : t.context ?? ""}</div>
           {t.progress != null ? <Bar className="mt-2 w-full" parts={[[t.progress, "fill-accent"]]} /> : null}
         </div>

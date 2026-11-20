@@ -8,6 +8,7 @@ import type { SequencePageRowAction } from './sequencePageRowAction';
 import type { ApprovalLine } from './approvalLine';
 import type { SequencePageRowChannel } from './sequencePageRowChannel';
 import type { SequencePageRowChannelId } from './sequencePageRowChannelId';
+import type { SequencePageRowChannelNote } from './sequencePageRowChannelNote';
 import type { SequencePageRowDueOn } from './sequencePageRowDueOn';
 import type { SequencePageRowGroup } from './sequencePageRowGroup';
 import type { SequencePageRowHowOften } from './sequencePageRowHowOften';
@@ -27,6 +28,8 @@ export interface SequencePageRow {
   can_take_action?: boolean;
   channel?: SequencePageRowChannel;
   channel_id?: SequencePageRowChannelId;
+  /** Said when this sequence is on track but its channel has overdue tasks that are not steps of this sequence: the Control panel counts them against the channel, so the two screens say why they differ. */
+  channel_note?: SequencePageRowChannelNote;
   days_late?: number;
   due_on?: SequencePageRowDueOn;
   group: SequencePageRowGroup;

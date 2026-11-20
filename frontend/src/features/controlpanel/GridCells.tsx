@@ -6,6 +6,15 @@ import { Tag } from "@/shared/ui";
 import { STATE_COLOR } from "./parts";
 
 const lv = (r: PlanChannelRow): PlanLive => r.live ?? {};
+/** One short line, with the reasons behind it one click away (a row of the grid never grows into a paragraph). */
+function Why({ short, long }: { short: string; long: string }) {
+  return (
+    <details className="text-xs text-fg-muted">
+      <summary className="cursor-pointer">{short}</summary>
+      <span className="mt-1 block">{long}</span>
+    </details>
+  );
+}
 const Muted = ({ children }: { children: ReactNode }) => <span className="block text-xs text-fg-muted">{children}</span>;
 
 /** The live column first (read from the records), the stored plan text as the fallback, and what is missing when neither has anything. */
@@ -22,7 +31,7 @@ function Sourced({ live, stored, label }: { live?: PlanLiveSource; stored?: stri
   return (
     <span>
       {stored ?? <span className="text-fg-subtle">—</span>}
-      {live?.missing ? <Muted>{label}: {live.missing}</Muted> : null}
+      {live?.missing ? <Why short={`${label}: nothing bound yet.`} long={live.missing} /> : null}
     </span>
   );
 }
@@ -41,7 +50,7 @@ export function ResultCell({ r }: { r: PlanChannelRow }) {
     );
   }
   if (r.result_so_far) return <span title={[r.result_source, r.result_as_of].filter(Boolean).join(", as of ")}>{r.result_so_far}</span>;
-  return <span>{live.missing ? <Muted>{live.missing}</Muted> : <span className="text-fg-subtle">—</span>}</span>;
+  return <span>{live.missing ? <Why short="No number yet. Enter one in Edit tiles and numbers." long={live.missing} /> : <span className="text-fg-subtle">—</span>}</span>;
 }
 
 export function OwnerCell({ r }: { r: PlanChannelRow }) {
