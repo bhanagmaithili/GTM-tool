@@ -43,10 +43,12 @@ _ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}")
 # A calendar invitation's answer (Google, Outlook, iCal): it is mail from the invitee, but not a reply to anything we wrote.
 CALENDAR_ANSWER = r"^\s*(accepted|declined|tentative|tentatively accepted)\s*:"
 # Inbound mail that is not a person answering (Rakesh, 21 Nov): a meeting invitation or cancellation, and an automatic or out-of-office reply. By the SUBJECT only, and only at its START (after any
-# Re:/Fw: prefixes) followed by a colon: "Automatic reply:", "Auto-reply:", "Out of office:", "OOO:", "Invitation:", "Updated invitation:", "Canceled:". Never "contains" (an ordinary subject can hold these
+# Re:/Fw: prefixes for the automatic replies only, never for an invitation) followed by a colon: "Automatic reply:", "Auto-reply:", "Out of office:", "OOO:", "Invitation:", "Updated invitation:", "Canceled:". Never "contains" (an ordinary subject can hold these
 # words), never the body (a real reply can quote an invitation). It applies to mail that came to us ONLY (``drop_inbound_noise``): what our reps sent keeps the old rule exactly, because sent mail is Touches.
 INBOUND_NOT_AN_ANSWER = re.compile(
-    r"^\s*(?:(?:re|fw|fwd)\s*:\s*)*(?:automatic reply|auto[- ]?reply|autoreply|out of (?:the )?office(?: auto-?reply)?|ooo|(?:updated )?invitation|cancell?ed(?: event)?)\s*:", re.IGNORECASE,
+    # An automatic reply may be "Re:"/"Fw:" prefixed (mail systems answer a thread); an invitation or a cancellation is the mail itself, so it starts the subject directly: a person's own
+    # "Re: Invitation: ..." with real words is a reply and counts.
+    r"^\s*(?:(?:(?:re|fw|fwd)\s*:\s*)*(?:automatic reply|auto[- ]?reply|autoreply|out of (?:the )?office(?: auto-?reply)?|ooo)|(?:updated )?invitation|cancell?ed(?: event)?)\s*:", re.IGNORECASE,
 )
 _SUBJECT_PREFIX = re.compile(r"^\s*(?:re|fw|fwd)\s*:\s*", re.IGNORECASE)
 
