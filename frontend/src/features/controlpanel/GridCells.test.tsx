@@ -36,7 +36,7 @@ describe("the grid reads from the live records", () => {
            state: "blocked", state_label: "Blocked", state_reason: "Client numbers", state_final: true, facts_state_label: "On track: 1 piece posted this period." });
     const text = document.body.textContent ?? "";
     expect(text).toContain("Nothing is bound: no number entered.");
-    expect(text).toContain("Tool: nothing bound yet.");  // the short line; the reason sits behind it
+    expect(text).toContain("Not wired to a tool yet.");  // the short line; the reason sits behind it
     expect(text).toContain("Blocked");
     expect(text).toContain("Facts show: On track: 1 piece posted this period.");
   });

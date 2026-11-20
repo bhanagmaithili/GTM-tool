@@ -28,7 +28,7 @@ describe("Measured by and Result with nothing bound", () => {
       live: { measured_by: { missing: "No number exists in the CRM for this: none entered, no site-level number, no synced pages, no tool sync, and the CRM keeps no count of its own for it." }, result: { missing: "No number exists in the CRM for this: none entered, no site-level number, no synced pages, no tool sync, and the CRM keeps no count of its own for it." } } } as unknown as PlanChannelRow;
     render(<MemoryRouter><ChannelsTable rows={[row]} group="all" period="30 days" /></MemoryRouter>);
     expect(screen.getByText("No number yet. Enter one in Edit tiles and numbers.")).toBeTruthy();
-    expect(screen.getByText("Measured by: nothing bound yet.")).toBeTruthy();
+    expect(screen.getByText("Not wired to a source yet.")).toBeTruthy();
     expect(document.querySelectorAll("details").length).toBeGreaterThanOrEqual(2);
   });
 });
