@@ -16,7 +16,7 @@ export interface WouldAffect {
   capped: boolean;
   /** Whether the rule is running. Off until Rakesh turns it on. */
   on: boolean;
-  /** The same for Partnerships' own rule (Partner fit confirmed ends what is left of the Partnerships campaigns at the account), which has its own switch. The counts above are Sales'. */
+  /** The same for Partnerships' own rule (Meeting scheduled pauses the person's Partnerships campaigns, Partner fit confirmed ends what is left of them at the account), which has its own switch. The counts above are Sales'. */
   partner?: WouldAffectPartner;
   /** Campaigns it paused whose demo was cancelled or whose deal fell back: a Resume task for the rep, nothing resumed. */
   would_ask: number;

@@ -5,7 +5,7 @@ It changes live campaigns by itself, so it ships OFF. Turning it on is Rakesh's 
     python -m gtm.tools.deal_stage_rule            # what it would pause, end and ask about right now; changes nothing
     python -m gtm.tools.deal_stage_rule --on       # turn it on: from the next minute it pauses and ends as counted above
     python -m gtm.tools.deal_stage_rule --off      # turn it off: nothing it already paused or ended is undone
-    python -m gtm.tools.deal_stage_rule --on --partner    # Partnerships' own rule (Partner fit confirmed ends the Partnerships campaigns left at the account)
+    python -m gtm.tools.deal_stage_rule --on --partner    # Partnerships' own rule (Meeting scheduled pauses, Partner fit confirmed ends; Partnerships campaigns only)
     python -m gtm.tools.deal_stage_rule --off --partner   # and off again. Sales' switch is not touched by either.
 """
 from __future__ import annotations
@@ -47,9 +47,10 @@ def report(found: deal_stage_rule.WouldAffect) -> list[str]:
 def partner_report(found: deal_stage_rule.WouldAffect) -> list[str]:
     return [
         f"Partnerships' rule (its own switch, --partner) is {'ON' if found.on else 'OFF'}.",
-        f"Right now it would end {found.would_end} Partnerships campaign(s) at {found.accounts} account(s) with a partner deal at Partner fit confirmed or later."
-        + (f" The count stopped at {deal_stage_rule.MOST}: there are more." if found.capped else ""),
-        "It pauses nothing: no Partnerships stage has been named for that yet.",
+        f"Right now it would pause {found.would_pause} Partnerships campaign(s) of people on a partner deal at Meeting scheduled,",
+        f"end {found.would_end} Partnerships campaign(s) at accounts with a partner deal at Partner fit confirmed or later,",
+        f"and raise a Resume task for {found.would_ask} it paused whose meeting was cancelled or deal fell back.",
+        f"That is {found.accounts} account(s)." + (f" A count stopped at {deal_stage_rule.MOST}: there are more." if found.capped else ""),
     ]
 
 

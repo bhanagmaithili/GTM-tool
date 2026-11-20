@@ -50,7 +50,7 @@ async def test_off_it_changes_nothing_and_counts_what_it_would_end_apart_from_sa
     assert (found.partner.on, found.partner.would_pause, found.partner.would_end, found.partner.would_ask, found.partner.accounts) == (False, 0, 1, 0, 1)
     assert [(await _status(db_session, rows[key]))[0] for key in ("partner", "sales")] == ["active", "active"]
     assert await _notes(db_session, people["Dana"]) == []
-    assert "Partnerships' rule (its own switch, --partner) is OFF." in tool.report(found) and "would end 1 Partnerships campaign(s) at 1 account(s)" in "\n".join(tool.report(found))
+    assert "Partnerships' rule (its own switch, --partner) is OFF." in tool.report(found) and "end 1 Partnerships campaign(s) at accounts with a partner deal at Partner fit confirmed" in "\n".join(tool.report(found))
 
 
 async def test_sales_rule_on_alone_does_not_act_on_a_partner_deal(db_session):
@@ -79,16 +79,74 @@ async def test_on_partner_fit_confirmed_ends_the_partnerships_campaigns_at_the_a
     assert await rule.run(db_session, now()) == NOTHING and (await _status(db_session, rows["partner"]))[0] == "stopped"
 
 
-async def test_a_partner_deal_before_fit_confirmed_ends_and_pauses_nothing_even_when_on(db_session):
-    """No Partnerships stage pauses yet: Meeting scheduled is only proposed, and stays inert until Rakesh says."""
-    _rep, _account, _people, rows, deal = await _scene(db_session, stage="p_first_meeting_scheduled")
-    await db_session.execute(text("INSERT INTO deal_contacts (deal_id, contact_id, role, added_at) SELECT :d, contact_id, 'primary', now() FROM enrollments WHERE id = :e"), {"d": deal, "e": rows["partner"]})
-    await tool.switch(db_session, True, workspace.PARTNER)
-    await tool.switch(db_session, True)
+async def _meeting_scene(session):
+    """Dana and Kim in Partnerships campaigns and Mo in a Sales one, at one account; a partner deal reaches Meeting scheduled with Dana (and Mo) on it."""
+    rep, account, people, rows, deal = await _scene(session, stage="p_first_meeting_scheduled")
+    kim = await person(session, rep, account, "Kim")
+    sequence = await session.scalar(select(EnrollmentRecord.sequence_id).where(EnrollmentRecord.id == rows["sales"]))
+    kims = await enrolled(session, rep, sequence, kim)
+    await session.execute(text("UPDATE enrollments SET workspace = 'partner' WHERE id = :id"), {"id": kims.id})
+    for contact, role in ((people["Dana"], "primary"), (people["Mo"], "primary"), (kim, "auto_linked")):
+        await session.execute(text("INSERT INTO deal_contacts (deal_id, contact_id, role, added_at) VALUES (:d, :c, :r, now())"), {"d": deal, "c": contact, "r": role})
+    # The deal got to the stage after Kim was added too.
+    await session.execute(text("UPDATE deals SET stage_entered_at = :at WHERE id = :id"), {"at": now() + LATER, "id": deal})
+    await session.flush()
+    return rep, account, {**people, "Kim": kim}, {**rows, "colleague": kims.id}, deal
 
-    assert rule.RULES[workspace.PARTNER].pause_at == ()
+
+async def test_off_a_meeting_scheduled_pauses_nobody_and_the_pause_and_end_counts_are_shown_apart(db_session):
+    _rep, _account, _people, rows, _deal = await _meeting_scene(db_session)
+    await tool.switch(db_session, True)  # Sales' switch on, as in production: it is not Partnerships'
+
     assert await rule.run(db_session, now()) == NOTHING
-    assert [(await _status(db_session, rows[key]))[0] for key in ("partner", "sales")] == ["active", "active"]
+    found = await rule.would_affect(db_session)
+
+    assert (found.would_pause, found.would_end) == (0, 0)
+    assert (found.partner.on, found.partner.would_pause, found.partner.would_end, found.partner.would_ask, found.partner.accounts) == (False, 1, 0, 0, 1)
+    assert [(await _status(db_session, rows[key]))[0] for key in ("partner", "colleague", "sales")] == ["active", "active", "active"]
+    assert "would pause 1 Partnerships campaign(s) of people on a partner deal at Meeting scheduled" in "\n".join(tool.report(found))
+
+
+async def test_on_meeting_scheduled_pauses_only_the_person_on_the_meeting_then_fit_confirmed_ends_the_rest(db_session):
+    from gtm.modules.outreach.pause_models import CampaignPauseRecord
+
+    _rep, _account, people, rows, deal = await _meeting_scene(db_session)
+    await tool.switch(db_session, True, workspace.PARTNER)
+
+    assert await rule.run(db_session, now()) == {"paused": 1, "ended": 0, "asked": 0}
+
+    # Dana, who the meeting is with, is paused. Kim (only auto-linked to the deal) carries on, and so does Mo's Sales campaign though Mo is on the meeting too.
+    assert [(await _status(db_session, rows[key]))[0] for key in ("partner", "colleague", "sales")] == ["paused", "active", "active"]
+    [pause] = (await db_session.scalars(select(CampaignPauseRecord))).all()
+    assert (pause.enrollment_id, pause.scope, pause.deal_id, pause.reason) == (rows["partner"], rule.PARTNER_SCOPE, deal, "meeting_booked")
+    assert (await _notes(db_session, people["Dana"]))[0].startswith("Campaign paused by the CRM: Meeting booked - A first meeting is scheduled with them on the deal “Partner Co - partnership”.")
+    assert await rule.run(db_session, now()) == NOTHING  # once
+    # Meeting done keeps it paused; Partner fit confirmed then ends what is left of the Partnerships campaigns: Dana's paused one and Kim's running one.
+    for stage, expected in (("p_first_meeting_done", NOTHING), ("p_fit_confirmed", {"paused": 0, "ended": 2, "asked": 0})):
+        await db_session.execute(text("UPDATE deals SET stage = :stage, stage_entered_at = :at WHERE id = :id"), {"stage": stage, "at": now() + LATER, "id": deal})
+        assert await rule.run(db_session, now()) == expected
+    assert [await _status(db_session, rows[key]) for key in ("partner", "colleague")] == [("stopped", rule.PARTNER_END_REASON)] * 2
+    assert await _status(db_session, rows["sales"]) == ("active", None)
+
+
+async def test_a_cancelled_partner_meeting_asks_the_rep_once_and_only_while_partnerships_rule_is_on(db_session):
+    rep, _account, people, rows, deal = await _meeting_scene(db_session)
+    await tool.switch(db_session, True, workspace.PARTNER)
+    await rule.run(db_session, now())
+    await db_session.execute(text("UPDATE deals SET stage = 'p_identified', stage_entered_at = :at WHERE id = :id"), {"at": now() + LATER, "id": deal})
+
+    # Sales' rule alone never asks about a pause Partnerships' rule made.
+    await tool.switch(db_session, False, workspace.PARTNER)
+    await tool.switch(db_session, True)
+    assert await rule.run(db_session, now()) == NOTHING and (await rule.would_affect(db_session)).would_ask == 0
+    assert (await rule.would_affect(db_session)).partner.would_ask == 1
+
+    await tool.switch(db_session, True, workspace.PARTNER)
+    assert await rule.run(db_session, now()) == {"paused": 0, "ended": 0, "asked": 1}
+    task = (await db_session.execute(text("SELECT assigned_to_id, title, description FROM tasks WHERE entity_id = :id AND recommended_action = 'resume_campaign' AND status = 'open'"), {"id": people["Dana"]})).one()
+    assert (task.assigned_to_id, task.title) == (rep.user_id, "Resume campaign for Dana Lee?") and "first meeting was scheduled" in task.description
+    assert (await _status(db_session, rows["partner"]))[0] == "paused"
+    assert await rule.run(db_session, now()) == NOTHING
 
 
 async def test_both_on_each_pipeline_keeps_its_own_rule(db_session):

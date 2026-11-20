@@ -7,6 +7,6 @@
 import type { WouldAffect } from './wouldAffect';
 
 /**
- * The same for Partnerships' own rule (Partner fit confirmed ends what is left of the Partnerships campaigns at the account), which has its own switch. The counts above are Sales'.
+ * The same for Partnerships' own rule (Meeting scheduled pauses the person's Partnerships campaigns, Partner fit confirmed ends what is left of them at the account), which has its own switch. The counts above are Sales'.
  */
 export type WouldAffectPartner = WouldAffect | null;
