@@ -31,7 +31,7 @@ function Pointer({ r }: { r: PlanChannelRow }) {
   );
 }
 const TargetCell = ({ r }: { r: PlanChannelRow }) => (
-  <span className="flex flex-col">{r.target_label ? <span className="text-fg">{r.target_label}</span> : <span className="text-fg-subtle">Not set</span>}<span className="text-xs text-fg-muted">{r.live?.output_text ? `Made: ${r.live?.output_text}` : "Nothing counted yet"}</span></span>
+  <span className="flex flex-col">{r.target_label ? <span className="text-fg">{r.target_label}</span> : <span className="text-fg-subtle">Not set</span>}{!r.target_label && r.rhythm ? <span className="text-xs text-fg-muted">Plan says: {r.rhythm}</span> : null}<span className="text-xs text-fg-muted">{r.live?.output_text ? `Made: ${r.live?.output_text}` : "Nothing counted yet"}</span></span>
 );
 const Approver = ({ r }: { r: PlanChannelRow }) => (r.approval_chains?.length ? <ChainText chains={r.approval_chains} /> : <span>{r.approver?.name ?? r.approver_note ?? <span className="text-fg-subtle">None</span>}</span>);
 

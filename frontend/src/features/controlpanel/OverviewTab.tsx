@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { PlanChannelRow, PlanItemRow, PlanMotionHeader, PlanOverview } from "@/shared/api/generated/model";
 import { Card, CardBody, CardHeader, EmptyState } from "@/shared/ui";
 import { ChannelFilter, ChannelsTable, useGroup } from "./ChannelsSection";
-import { NoChannelNote } from "./GridCells";
+import { NoChannelNote, RhythmNote } from "./GridCells";
 import { AssuranceReport } from "./AssuranceReport";
 import { FridaySummary } from "./FridaySummary";
 import { UnassignedQueue } from "./UnassignedQueue";
@@ -67,6 +67,7 @@ export function OverviewTab({ data, periodText, period }: { data: PlanOverview; 
           <ChannelFilter rows={channels} value={group} onChange={setGroup} />
           <ChannelsTable rows={channels} group={group} period={periodText} showMotion />
           <NoChannelNote count={data.tasks_no_channel} />
+          <RhythmNote rows={channels} />
         </CardBody>
       </Card>
       <Card>

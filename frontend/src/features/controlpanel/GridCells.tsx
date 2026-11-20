@@ -94,3 +94,10 @@ export function NoChannelNote({ count }: { count?: number }) {
   if (!count) return null;
   return <p className="text-xs text-fg-muted">{count} open {count === 1 ? "task sits" : "tasks sit"} under no channel (blank or a topic label such as Weekly rhythm), so {count === 1 ? "it is" : "they are"} not counted in any row above.</p>;
 }
+
+/** Channels that still carry rhythm words typed earlier but have no target: the words are shown as written, and this says how many need a target. */
+export function RhythmNote({ rows }: { rows: PlanChannelRow[] }) {
+  const n = rows.filter((r) => r.rhythm && !r.target_label).length;
+  if (!n) return null;
+  return <p className="text-xs text-fg-muted">{n} {n === 1 ? "channel has" : "channels have"} rhythm words but no target yet (shown as "Plan says"). Set a target in Edit channel so the schedule can follow it.</p>;
+}

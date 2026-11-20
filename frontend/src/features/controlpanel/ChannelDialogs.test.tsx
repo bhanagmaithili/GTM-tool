@@ -39,6 +39,12 @@ describe("the one Edit channel form", () => {
     expect(document.body.textContent).toContain("The sequence on this channel will draft 1 piece per week from its next run.");
   });
 
+  it("keeps the rhythm words as a muted 'Plan says' line, read-only, until a target is set", () => {
+    show({ ...channel, target_label: null, target_count: null, target_per: null } as unknown as PlanChannelRow);
+    expect(document.body.textContent).toContain("Plan says: 1 a Week (kept as written; set a target above to schedule it).");
+    expect(screen.queryByLabelText("Rhythm")).toBeNull();
+  });
+
   it("shows the whole approval chain with a link to Approval settings instead of a single-name dropdown", () => {
     show(channel);
     expect(document.body.textContent).toContain("Vinay Appalla");

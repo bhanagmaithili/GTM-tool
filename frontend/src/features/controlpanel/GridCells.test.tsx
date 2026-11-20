@@ -56,3 +56,15 @@ describe("tasks under no channel", () => {
     expect(container.textContent).toBe("");
   });
 });
+
+describe("rhythm words without a target", () => {
+  it("shows the words as 'Plan says' in the row and counts how many channels still need a target", async () => {
+    const { RhythmNote } = await import("./GridCells");
+    render(<MemoryRouter><ChannelsTable rows={[{ ...base, rhythm: "1 a Week", live: {} } as unknown as PlanChannelRow]} group="all" period="30 days" /></MemoryRouter>);
+    expect(document.body.textContent).toContain("Plan says: 1 a Week");  // the row of a channel with rhythm words and no target
+    const rows = [{ rhythm: "Monthly", target_label: null }, { rhythm: "1 a week", target_label: "1 per week" }, { rhythm: null, target_label: null }, { rhythm: "Daily scout", target_label: null }] as unknown as PlanChannelRow[];
+    const { container } = render(<RhythmNote rows={rows} />);
+    expect(container.textContent).toContain("2 channels have rhythm words but no target yet");
+    expect(render(<RhythmNote rows={[]} />).container.textContent).toBe("");
+  });
+});

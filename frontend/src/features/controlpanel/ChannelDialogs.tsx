@@ -87,6 +87,7 @@ export function ChannelDialog({ channel, motionKey, states, worksIn, tools, meas
           {(channel?.live?.sequences ?? []).map((q) => <span key={q.name} className="block text-xs text-fg-muted">Sequence {q.name}: its own Repeats is {q.own_rhythm}{f.per || channel?.target_label ? "; it follows this target while one is set." : "; used while the channel has no target."}</span>)}
           </span>
         </Field>
+        {!channel?.target_label && channel?.rhythm ? <p className="text-xs text-fg-muted">Plan says: {channel.rhythm} (kept as written; set a target above to schedule it).</p> : null}
         <p className="rounded-md bg-surface-muted p-2 text-sm" role="status">{effectLine(f.count, f.per, channel)}</p>
         <Field label="Owner works it in"><Choice label="Owner works it in" value={f.works_in} none="Not set" options={worksIn} onChange={set("works_in")} /></Field>
         <Field label="Approver" hint="The chain is kept in Review and send, Approval settings.">
