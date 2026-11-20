@@ -312,6 +312,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
     run.agent_state = "drafted"
     if step is not None:  # a retry after a failure: the Draft task the failure made for a person is no longer needed once the agent's draft has landed
         await session.execute(update(tasks).where(tasks.c.system_key == service.task_key(run.id, step.id), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
+    await service.close_pipeline_done(session, run, steps, now)  # S1: and the theme task, which the agent already used
     held = all(p.status == "draft" for p in pieces) and await author_first.applies(session, pieces[0].kind)
     run.agent_message = f"Drafted by {who}: {len(pieces)} piece{'s' if len(pieces) != 1 else ''} in Review and send, " + ("with its author to read and send for review" if held else "waiting for the approver") + ". Nothing is posted or sent."
 

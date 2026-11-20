@@ -5,7 +5,7 @@ import calendar
 import uuid
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.advocacy import case_study_clients
@@ -13,6 +13,7 @@ from gtm.modules.content import chains, one_row, roles
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.service import require_marketing  # noqa: F401  (every endpoint starts with it)
 from gtm.modules.events.checklist import due_at_for
+from gtm.modules.content_sequences import next_action
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -277,3 +278,21 @@ def reopen(seq: Sequence) -> None:
         seq.status, seq.approved_at, seq.approved_by_id = "awaiting_approval", None, None
     seq.approval_stage = 0
     seq.updated_at = utc_now_naive()
+
+
+async def close_pipeline_done(session: AsyncSession, run: Run, steps: list[Step], now: datetime) -> int:
+    """S1: when the pipeline has done a step (the agent drafted, using the theme it was given), the person's open task for that step is closed, so the run moves on and never reads
+    'Step 1, 2 days late' beside an approved piece. Only this run's own step tasks, only steps `next_action.pipeline_done` says are done. Returns how many were closed."""
+    keys = [task_key(run.id, st.id) for st in steps if next_action.pipeline_done(st.kind, run)]
+    if not keys:
+        return 0
+    closed = await session.execute(update(tasks).where(tasks.c.system_key.in_(keys), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
+    return closed.rowcount or 0
+
+
+def period_is_new(cadence: Sequence | Cadence, last: date | None, period: date) -> bool:
+    """S2: one run per period. A period is new only when it is past the newest existing run's own period (the run's date plus one step of the cadence), so changing the start date or the channel's
+    target never makes a second run inside a period that already has one. A once cadence has one run ever."""
+    if last is None:
+        return True
+    return period > last and period >= period_after(cadence, last, 1)
