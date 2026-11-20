@@ -38,6 +38,18 @@ describe("the quota view", () => {
     expect(screen.getByText("Below the 80% gate: dials 20%")).toBeInTheDocument();
   });
 
+  it("puts the dates on the rows that come from the Activity tab's pass", () => {
+    wrap(
+      <SdrQuota
+        userId="u1"
+        bands={[20, 70, 100]}
+        gateLine={80}
+        card={{ period: "month", month_label: "November 2026", points: 9, pending_points: 3, quarter_pending_points: 7, pending_meetings: 1, quarter_pending_meetings: 2, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("dials", 470, 2400), measure("emails", 488, null)], gate_met: false, ramp: false, meetings: [] }}
+      />,
+    );
+    expect(screen.getAllByText(/Counted 1 Nov – \d+ Nov\. The Activity tab counts the period it is set to/).length).toBeGreaterThan(0);
+  });
+
   it("tells an AE which won deals carry no amount and what next quarter needs", () => {
     wrap(
       <AeQuota
