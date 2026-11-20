@@ -6126,6 +6126,7 @@ export * from './sequencePageRow';
 export * from './sequencePageRowAction';
 export * from './sequencePageRowChannel';
 export * from './sequencePageRowChannelId';
+export * from './sequencePageRowChannelNote';
 export * from './sequencePageRowDueOn';
 export * from './sequencePageRowGroup';
 export * from './sequencePageRowHowOften';

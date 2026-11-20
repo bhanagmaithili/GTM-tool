@@ -11,6 +11,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import queues
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing_plan import shared
 from gtm.modules.marketing_plan.models import MotionRecord
@@ -38,6 +39,8 @@ async def piece_rows(session: AsyncSession, motions: list[MotionRecord], people:
     by_program = {key_of(m.program_value or m.key, None)[0]: m for m in motions}
     rows = []
     for p in await pieces(session):
+        if queues.is_test_title(p.title):  # a test piece is never listed (the same rule My day uses; nothing is deleted)
+            continue
         motion = by_program.get(key_of(p.program, None)[0])
         who: uuid.UUID | None = p.author_id or p.owner_id  # the same person My day's stale list names as the owner
         rows.append(PlanItemRow(id=p.id, title=p.title, motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, channel=p.channel,

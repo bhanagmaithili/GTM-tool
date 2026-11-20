@@ -34,6 +34,7 @@ export function SequenceRowCard({ row, onEdit, onPause }: { row: SequencePageRow
           <p>
             <span className={`font-medium ${HEAD_COLOUR[row.state] ?? ""}`}>{row.headline}</span> {row.sentence}
           </p>
+          {row.channel_note ? <p className="text-xs text-amber-700 dark:text-amber-400">{row.channel_note}</p> : null}
           <p className="text-xs text-fg-muted">{[row.owner?.name, row.period_start ? `period of ${formatDate(row.period_start)}` : null].filter(Boolean).join(" · ")}</p>
         </Fact>
         <Fact label="How often">

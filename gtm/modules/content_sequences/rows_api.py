@@ -78,6 +78,12 @@ async def build(session: DbSession, actor: Actor, today: date | None = None) -> 
     chain_by_kind, held = await chains.view(session), await chains.holders_view(session)
     who = await service.people(session, *[i for s in seqs for i in (s.owner_id, s.approver_id, s.second_approver_id)], *[p.owner_id for p in pieces.values()], *[p.approver_id for p in pieces.values()], *[p.author_id for p in pieces.values()], *[st.user_id for v in steps.values() for st in v])
     zones: dict = {}
+    from gtm.modules.marketing_plan import items as plan_items, program_match  # lazy: the plan imports this module
+
+    overdue_by_channel: dict[str, int] = defaultdict(int)
+    for i in await plan_items.read(session):
+        if i.overdue and i.channel:
+            overdue_by_channel[program_match.channel_key(i.channel, loose=True)] += 1
     rows: list[tuple[tuple, SequencePageRow]] = []
     for s in seqs:
         item, mine, run = items[s.id], steps[s.id], latest.get(s.id)
@@ -111,6 +117,9 @@ async def build(session: DbSession, actor: Actor, today: date | None = None) -> 
             period_start=run.period_start if run else None, how_often=item.channel_target or service_rhythm(s), how_often_from_channel=item.rhythm_from_channel, channel_id=item.channel_id, next_piece=item.next_due, approvals=approvals, step_position=res.position, step_total=len(mine),
             step_label=res.label, steps=[StepStrip(position=st.position, label=next_action.plain_step(st), who=names.get(st.user_id or s.owner_id), state=(res.states[i] if i < len(res.states) else "todo")) for i, st in enumerate(mine)],
             due_on=res.due_on, days_late=res.days_late, piece_id=piece.id if piece else None, action=action, can_take_action=can_take and action is not None and group == "needs_person", can_edit=item.can_edit or actor.is_admin, is_test=is_test(s.name))  # fmt: skip
+        late_tasks = overdue_by_channel.get(program_match.channel_key(s.channel, loose=True), 0) if s.channel else 0
+        if late_tasks and state not in ("late", "paused", "draft"):
+            row.channel_note = f"Its channel ({row.channel}) has {late_tasks} overdue {'task' if late_tasks == 1 else 'tasks'} that {'is not a step' if late_tasks == 1 else 'are not steps'} of this sequence. The Control panel counts {'it' if late_tasks == 1 else 'them'} against the channel."
         order = {"late": 0, "due_soon": 1, "waiting": 2}.get(state, 3)
         rows.append(((order, -res.days_late, res.due_on or date.max, item.next_due or date.max, s.name), row))
     rows.sort(key=lambda pair: pair[0])

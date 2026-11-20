@@ -14,6 +14,7 @@ import {
 } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
 import type { GoogleSyncBackfillResult, GoogleSyncRereadResult, GoogleSyncTestResult, GoogleSyncWeek } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
+import { isStale } from "@/features/controlpanel/stale";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/lib/format";
 import { Button, Card, CardBody, CardHeader, ErrorState, Field, Input, Skeleton, Textarea, toast } from "@/shared/ui";
 
@@ -27,6 +28,7 @@ export function LastSynced() {
   return (
     <p className="text-xs text-fg-muted">
       Last synced from Google: {formatDateTime(data.last_synced_at)}, week of {formatDay(data.last_week_start)}.{" "}
+      {data.last_week_start && isStale(data.last_week_start, new Date(Date.now() - 7 * 86_400_000)) ? <span className="font-medium text-amber-700 dark:text-amber-400">Stale: older than last week's numbers. </span> : null}
       {data.last_status === "ok" ? "It worked." : `It failed: ${data.last_error ?? "see the Google card"}`}
     </p>
   );
