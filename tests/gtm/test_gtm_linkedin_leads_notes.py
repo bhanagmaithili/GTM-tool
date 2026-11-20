@@ -161,7 +161,7 @@ async def test_a_run_stops_at_the_cap_and_says_so(db_session, monkeypatch):
 
 # ---- the only company-like question is a website ----
 
-from gtm.integrations.linkedin_form_questions import answers_of, questions_of  # noqa: E402
+from gtm.integrations.linkedin_form_questions import questions_of  # noqa: E402
 
 
 def test_a_custom_website_or_domain_question_gets_the_website_header():
