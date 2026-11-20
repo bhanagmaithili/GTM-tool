@@ -10,6 +10,7 @@ from gtm.modules.intake import automation, linkedin_pull
 from gtm.modules.intake.linkedin_pull import FakeClient, FormInfo, FormResponse
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.tool_sync import linkedin_leads_spec as spec_mod
+from gtm.modules.tool_sync import linkedin_leads_cursor as cursor_mod
 from gtm.modules.tool_sync import pull_window, service
 from gtm.platform.errors import Unprocessable
 
@@ -30,13 +31,14 @@ async def test_switch_off_dry_run_counts_and_says_so_and_adds_nothing(db_session
     finally:
         pull_window.IS_DRY.reset(token)
     text = " ".join(got["notes"])
-    assert "since 13 Nov 2026 00:00 UTC" in text and "Switch off: 'Pull LinkedIn lead form leads'" in text
+    assert "since 13 Nov 2026 00:00 UTC" in text and "No start point is set yet" in text and "Switch off: 'Pull LinkedIn lead form leads'" in text
     assert "7 lead forms read, 28 responses in that time: 28 would become leads" in text and "0 refused" in text and "1 test lead" in text
     assert "and 2 more forms" in text and text.count(" response") >= 5
     assert (await db_session.scalars(select(Lead).where(Lead.channel.like("linkedin_ads:%")))).all() == []
 
 
 async def test_real_run_with_the_switch_off_reads_nothing(db_session):
+    await cursor_mod.write(db_session, datetime(2026, 11, 1, tzinfo=UTC))
     got = await spec_mod._pull(db_session, _client(), SINCE.date())
     assert got["pull_switch_off"] == 1 and "a run adds nothing" in " ".join(got["notes"]) and "forms" not in got
 
@@ -44,6 +46,7 @@ async def test_real_run_with_the_switch_off_reads_nothing(db_session):
 async def test_on_says_new_versus_already_in_the_inbox_and_skips_tests(db_session):
     cfg = await automation.load(db_session)
     cfg.linkedin_pull_on = True
+    await cursor_mod.write(db_session, datetime(2026, 11, 1, tzinfo=UTC))
     await db_session.commit()
     first = await spec_mod._pull(db_session, _client(), SINCE.date())
     assert first["leads_new"] == 28 and "28 became leads" in " ".join(first["notes"])
@@ -114,6 +117,7 @@ def _linkedin(pages: dict[int, list], total: int | None, calls: list[str]):
 async def test_a_response_keyed_by_question_ids_becomes_a_lead_with_email_names_company_and_title(db_session):
     cfg = await automation.load(db_session)
     cfg.linkedin_pull_on = True
+    await cursor_mod.write(db_session, datetime(2026, 11, 1, tzinfo=UTC))
     await db_session.commit()
     calls: list[str] = []
     async with _linkedin({0: [_response(1)]}, 1, calls) as http:
@@ -153,3 +157,97 @@ async def test_a_run_stops_at_the_cap_and_says_so(db_session, monkeypatch):
         client = LinkedInLeads("cid", "secret", "refresh", "515605957", http)
         await client.forms()
         assert len(await client.responses(str(FORM_ID), None)) == 10 and client.truncated is True
+
+
+# ---- the only company-like question is a website ----
+
+from gtm.integrations.linkedin_form_questions import answers_of, questions_of  # noqa: E402
+
+
+def test_a_custom_website_or_domain_question_gets_the_website_header():
+    form = {"content": {"questions": [{"questionId": 1, "label": "Company website"}, {"questionId": 2, "question": {"localized": {"en_US": "What is your company URL?"}}}, {"questionId": 3, "label": "Budget"}]}}
+    headers = {q: v.header for q, v in questions_of(form).items()}
+    assert headers["1"] == "Company website" and headers["2"].endswith("(2)") is False and headers["3"] == "Budget"
+
+
+async def test_a_lead_whose_only_company_answer_is_a_website_gets_the_site_as_its_domain(db_session):
+    cfg = await automation.load(db_session)
+    cfg.linkedin_pull_on = True
+    await cursor_mod.write(db_session, datetime(2026, 11, 1, tzinfo=UTC))
+    await db_session.commit()
+    definition = {"id": 55, "name": "Site form", "content": {"questions": [
+        {"questionId": 1, "predefinedField": "FIRST_NAME"}, {"questionId": 2, "predefinedField": "LAST_NAME"}, {"questionId": 3, "predefinedField": "EMAIL"}, {"questionId": 4, "label": "Company website", "question": {"localized": {"en_US": "Company website"}}}]}}
+    response = {"id": "web-1", "versionedLeadGenFormUrn": "urn:li:versionedLeadGenForm:(urn:li:leadGenForm:55,1)", "submittedAt": int(datetime(2026, 11, 19, tzinfo=UTC).timestamp() * 1000), "formResponse": {"answers": [
+        {"questionId": 1, "answerDetails": {"textQuestionAnswer": {"answer": "Wen"}}}, {"questionId": 2, "answerDetails": {"textQuestionAnswer": {"answer": "Yu"}}},
+        {"questionId": 3, "answerDetails": {"textQuestionAnswer": {"answer": "wen.yu@gmail.com"}}}, {"questionId": 4, "answerDetails": {"textQuestionAnswer": {"answer": "https://www.siteco-web.test/about"}}}]}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "www.linkedin.com":
+            return httpx.Response(200, json={"access_token": "tok"})
+        if request.url.path.endswith("/leadForms"):
+            return httpx.Response(200, json={"elements": [definition] if request.url.params["start"] == "0" else []})
+        return httpx.Response(200, json={"elements": [response] if request.url.params["start"] == "0" else []})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        got = await linkedin_pull.pull(db_session, LinkedInLeads("cid", "secret", "refresh", "515605957", http), SINCE, isolate=True)
+    assert got.added == 1
+    lead = (await db_session.scalars(select(Lead).where(Lead.email == "wen.yu@gmail.com"))).one()
+    assert lead.domain == "siteco-web.test"  # a personal email, so the website is the only way to the account
+    assert "Company website" not in (lead.raw.get("form_answers") or {})  # read as the website, not kept as an unmapped answer
+
+
+# ---- the start point: a real run never imports anything submitted before it ----
+
+NOW = datetime.now(UTC)
+
+
+def _dated(n: int, when: datetime):
+    r = _response(n)
+    r["submittedAt"] = int(when.timestamp() * 1000)
+    return r
+
+
+async def _real(db_session, pages):
+    calls: list[str] = []
+    async with _linkedin(pages, None, calls) as http:
+        client = LinkedInLeads("cid", "secret", "refresh", "515605957", http)
+        return await spec_mod._pull(db_session, client, (NOW - timedelta(days=1)).date())
+
+
+async def test_the_first_real_run_sets_the_start_point_and_imports_nothing(db_session):
+    cfg = await automation.load(db_session)
+    cfg.linkedin_pull_on = True
+    await db_session.commit()
+    assert await cursor_mod.read(db_session) is None
+    got = await _real(db_session, {0: [_dated(1, NOW - timedelta(days=3)), _dated(2, NOW)]})
+    assert got["leads_new"] == 0 and "First run" in " ".join(got["notes"])
+    start = await cursor_mod.read(db_session)
+    assert start is not None and abs((start - NOW).total_seconds()) < 120
+    assert (await db_session.scalars(select(Lead).where(Lead.email.like("%@qid-%")))).all() == []
+
+
+async def test_with_a_start_point_of_today_last_weeks_responses_are_not_imported_and_the_point_moves(db_session):
+    cfg = await automation.load(db_session)
+    cfg.linkedin_pull_on = True
+    start = NOW - timedelta(hours=2)
+    await cursor_mod.write(db_session, start)
+    await db_session.commit()
+    got = await _real(db_session, {0: [_dated(1, NOW - timedelta(days=7)), _dated(2, NOW - timedelta(days=1)), _dated(3, NOW - timedelta(minutes=30))]})
+    assert got["leads_new"] == 1 and got["responses"] == 1  # only the one submitted after the start point (an hour of overlap is allowed, a day is not)
+    assert [e for (e,) in (await db_session.execute(select(Lead.email).where(Lead.email.like("%@qid-%")))).all()] == ["ann3@qid-3.test"]
+    assert (await cursor_mod.read(db_session)) > start  # moved forward, after a read that worked
+    assert "Nothing older is ever imported" in " ".join(got["notes"])
+
+
+async def test_a_dry_run_or_a_switch_off_run_leaves_the_start_point_alone_and_a_dry_run_says_what_a_real_run_does(db_session):
+    start = NOW - timedelta(hours=5)
+    await cursor_mod.write(db_session, start)
+    await db_session.commit()
+    token = pull_window.IS_DRY.set(True)
+    try:
+        got = await _real(db_session, {0: [_dated(1, NOW)]})
+    finally:
+        pull_window.IS_DRY.reset(token)
+    assert f"A real run only imports responses from {start:%d %b %Y %H:%M} UTC on" in " ".join(got["notes"])
+    await _real(db_session, {0: [_dated(1, NOW)]})  # a real run with the pull switch off
+    assert await cursor_mod.read(db_session) == start

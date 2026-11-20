@@ -5,7 +5,7 @@ reading. A fake stands in for LinkedIn: nothing here reaches it."""
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
 import httpx
@@ -19,6 +19,7 @@ from gtm.modules.intake import automation, linkedin_csv
 from gtm.modules.intake.linkedin_pull import FakeClient, FormInfo, FormResponse
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
+from gtm.modules.tool_sync import linkedin_leads_cursor as cursor_mod
 from gtm.modules.tool_sync import registry, service
 from tests.gtm.test_gtm_marketing_control import _person, _plan
 
@@ -66,6 +67,7 @@ async def _save(api, h):
 async def _pull_on(db_session):
     cfg = await automation.load(db_session)
     cfg.linkedin_pull_on = True
+    await cursor_mod.write(db_session, datetime(2026, 11, 1, tzinfo=UTC))  # a start point before the fake responses: a real run reads from it
     await db_session.commit()
 
 
