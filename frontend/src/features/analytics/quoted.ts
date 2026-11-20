@@ -6,10 +6,10 @@
 // Older mail quoted under a reply, and a footer: none of it is what they said.
 const QUOTED = [
   /^\s*>/m,
-  /^\s*On\b[^\n]{5,400}\bwrote:?\s*$/im, // "On <date> at <time> <person> <email> wrote:"
+  /^\s*On\b[^\n]{5,}\bwrote:?\s*$/im, // "On <date> at <time> <person> <email> wrote:", however long the line
   /^\s*On\b[^\n]{5,300}\n[^\n]{0,200}\bwrote:?\s*$/im, // the same, broken over two lines
   /^\s*-{2,}\s*(Original Message|Forwarded message)/im,
-  /^\s*From:\s.+(?:\n[^\n]*){0,2}?\n\s*(?:Sent|Date|To|Cc|Subject):/im, // a From:/Sent:/To: header block
+  /^\s*From:\s.+(?:\n[^\n]*){0,5}?\n\s*(?:Sent|Date|To|Cc|Subject):/im, // a From:/Sent:/To: header block
   /^\s*_{5,}\s*$/m,
   /^--\s*$/m, /^\s*Sent from my /im, /^\s*Sent from (Mail|Outlook|Yahoo)/im, /^\s*Get Outlook for /im,
   /^\s*(CONFIDENTIALITY|CONFIDENTIAL|DISCLAIMER)\b/m, /^\s*This (e-?mail|message)\b.{0,200}\b(confidential|intended)\b/im,
@@ -118,9 +118,14 @@ function isContactLine(raw: string): boolean {
 
 /** What was written, without the older mail quoted under it or the sign-off, signature and footer after it (display only; the stored text is unchanged). ``sender`` is the person's name on the row, which tells a closing name from a last line of the message. Phone, email, web address and image lines, and the link noise around a name, are never shown. */
 export function cutQuoted(text: string, sender = ""): { shown: string; cut: boolean } {
-  const at = Math.min(...[...QUOTED.map((pattern) => text.search(pattern)), signatureAt(text, sender)].filter((i) => i > 0), text.length);
-  let cut = at < text.length;
-  let lines = (cut ? text.slice(0, at).trimEnd() : text).split("\n");
+  // FIRST the first quote marker ("On ... wrote:", a From:/Sent:/To: block, a ">" line, "Sent from", "--", a footer): nothing from there on is visible text, so a quote header can never be
+  // mistaken for a sentence in a signature block above it. THEN the sign-off or name cut on what is above it.
+  const marker = Math.min(...QUOTED.map((pattern) => text.search(pattern)).filter((i) => i > 0), text.length);
+  const above = marker < text.length ? text.slice(0, marker).trimEnd() : text;
+  const signature = signatureAt(above, sender);
+  const at = signature > 0 ? Math.min(signature, above.length) : above.length;
+  let cut = marker < text.length || at < above.length;
+  let lines = above.slice(0, at).trimEnd().split("\n");
   // Whatever the cut missed: an address or a phone number at the end, and any line that is only contact details or an image, go; the noise around a link goes from the rest.
   while (lines.length > 1 && contactOnly((lines[lines.length - 1] ?? "").trim())) {
     lines.pop();

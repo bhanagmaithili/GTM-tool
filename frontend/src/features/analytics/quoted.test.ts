@@ -136,4 +136,16 @@ describe("cutQuoted", () => {
     const text = "Hi,\n\nThanks Sam, we reviewed the draft and the pricing works for us.\nSee you Thursday";
     expect(cutQuoted(text)).toEqual({ shown: text, cut: false });
   });
+
+  it("cuts at the quote marker first, so an 'On ... wrote:' line, a From:/Sent:/To: block or a quote can never disqualify the signature above it (Sanity 70)", () => {
+    const longHeader = `On Mon, Nov 9, 2026 at 10:15 AM Sam Other <sam.other@beacon.example> and a long list of other people ${"Someone Else <someone.else@sample.example>, ".repeat(8)}wrote:`;
+    const signature = "Jordan Example\nVice President of Operations at Sample Holdings Limited\nA 100 Example Street, Suite 200, Sampletown, ST 00000\nP +1 555 0100 x116";
+    // a very long wrote: header (over 400 characters) right under the signature, then quoted text
+    expect(longHeader.length).toBeGreaterThan(400);
+    expect(cutQuoted(`no thanks\n${signature}\n${longHeader}\n> Hi Jordan, we would like to discuss the pilot and the pricing this week.`)).toEqual({ shown: "no thanks", cut: true });
+    // the quoted text and the header are sentence-like on purpose: still cut at the first marker
+    expect(cutQuoted(`no thanks\nBest,\nAlex Example\nDirector of Sales, Sample Group\nFrom: Sam Other <sam.other@beacon.example>\nSent: 12 November 2026 12:51\nTo: Alex Example <alex@sample.example>\nSubject: We would like to discuss the pilot and the pricing this week`)).toEqual({ shown: "no thanks", cut: true });
+    // a quoted block directly under a short reply (no signature at all)
+    expect(cutQuoted("Yes\n> Can we talk about the pilot and the pricing this week and next?")).toEqual({ shown: "Yes", cut: true });
+  });
 });
