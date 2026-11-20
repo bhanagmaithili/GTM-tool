@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import DateTime
 
 from gtm.modules.mailboxes import privacy
-from gtm.modules.accounts import lifecycle, touch_owners
+from gtm.modules.accounts import touch_owners
 from gtm.platform import ownership, workspace
 from gtm.platform.domains import is_test_prospect
 
@@ -51,7 +51,7 @@ _activities = table(
 _users = table("users", column("id", UUID), column("email", String))
 _aliases = table("user_aliases", column("user_id", UUID), column("email", String))
 _deals = workspace.table("deals", column("id", UUID), column("assigned_to_id", UUID))
-_contacts = table("contacts", column("id", UUID), column("assigned_to_id", UUID), column("company_id", UUID))
+_contacts = table("contacts", column("id", UUID), column("assigned_to_id", UUID))
 
 
 @dataclass
@@ -215,6 +215,8 @@ def received(row) -> bool:
 
 async def load_rows(session: AsyncSession, start: datetime, end: datetime) -> list:
     """Every email row in [start, end), naive UTC, oldest first, with just the event keys these rules read."""
+    from gtm.modules.accounts import lifecycle  # here: lifecycle imports modules that import this one
+
     a = _activities
 
     def meta(name: str):
@@ -230,8 +232,8 @@ async def load_rows(session: AsyncSession, start: datetime, end: datetime) -> li
                privacy.emails_seen(a, privacy.NOBODY),
                or_(a.c.source == "email_reply", func.coalesce(meta("event_type"), "email_sent").in_(("email_sent", "reply_received", "manual_email_logged"))),
                and_(a.c.created_at >= start, a.c.created_at < end),
-               # Mail with people at an account whose deal is being worked right now is the deal's correspondence, not outreach (Rakesh, 20 Nov): it counts as neither sent nor a reply, anywhere that reads these rows.
-               func.coalesce(a.c.contact_id.not_in(select(_contacts.c.id).where(_contacts.c.company_id.in_(lifecycle.worked_deal_accounts()))), True),
+               # Mail with people at an account whose deal is being worked right now, or that is already a customer, is correspondence, not outreach (Rakesh, 20 Nov): it counts as neither sent nor a reply, anywhere that reads these rows.
+               lifecycle.not_outreach_off(a.c.contact_id),
                func.coalesce(a.c.deal_id.not_in(select(lifecycle.deals.c.id).where(lifecycle.deals.c.deleted_at.is_(None), lifecycle.deals.c.stage.not_in(lifecycle.NOT_OPEN), lifecycle.deals.c.stage != lifecycle.MQL_STAGE)), True))
         .order_by(a.c.created_at)
     )).all())  # fmt: skip
@@ -274,7 +276,7 @@ async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[
     deal_ids = {row.deal_id for row in replies if row.deal_id}
     contact_ids = {row.contact_id for row in replies if row.contact_id}
     deal_owner = dict((await session.execute(select(_deals).where(_deals.c.id.in_(deal_ids)))).all()) if deal_ids else {}
-    contact_owner = dict((await session.execute(select(_contacts.c.id, _contacts.c.assigned_to_id).where(_contacts.c.id.in_(contact_ids)))).all()) if contact_ids else {}
+    contact_owner = dict((await session.execute(select(_contacts).where(_contacts.c.id.in_(contact_ids)))).all()) if contact_ids else {}
 
     out: dict[uuid.UUID | None, EmailCounts] = defaultdict(EmailCounts)
     for rep, row, which in counted_sends(rows, index, owners):

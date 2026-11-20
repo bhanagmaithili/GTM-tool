@@ -54,6 +54,16 @@ def worked_deal_accounts() -> Select:
     return open_deal_accounts(deals.c.stage != MQL_STAGE)
 
 
+def outreach_off_accounts() -> CompoundSelect:
+    """Accounts where a call, email or LinkedIn touch is not outreach to a prospect: a deal is being worked there, or it is already a customer (Rakesh, 20 Nov)."""
+    return union(worked_deal_accounts(), customer_accounts())
+
+
+def not_outreach_off(contact_column: ColumnElement) -> ColumnElement[bool]:
+    """True for a touch on a person who is not at such an account (and for one on nobody): the one condition every outreach count and list shares."""
+    return func.coalesce(contact_column.not_in(select(_contacts.c.id).where(_contacts.c.company_id.in_(outreach_off_accounts()))), True)
+
+
 def late_deal_accounts() -> Select:
     """The accounts with a live deal at Demo scheduled or later."""
     return open_deal_accounts(deals.c.stage.not_in(EARLY_STAGES))

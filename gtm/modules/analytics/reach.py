@@ -4,7 +4,8 @@ Calls and emails are counted by the rules the reports use (gtm.modules.reports).
 someone emailed back (inbox sync stores mail received with no event, so a reply is any synced mail from outside us on a
 known person) or wrote back on LinkedIn (a ``reply_received`` touch, R20). A LinkedIn request is Accepted when the rep's
 link with the person says so (Watchtower, ``campaign_channels.ACCEPTED``): the one definition the campaign funnel uses too.
-Test prospects count for nobody.
+Test prospects count for nobody. Nor does anything with people at an account where a deal is being worked or that is already a customer: that is not
+outreach to a prospect (``lifecycle.not_outreach_off``, the one condition the Quota and report loaders share).
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import lifecycle
 from gtm.modules.analytics.campaign_channels import ACCEPTED
 from gtm.modules.analytics.journey_tables import accounts, drafts, enrollments, link, people, touches
 from gtm.modules.analytics.tables import deals
@@ -168,7 +170,7 @@ async def load(
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
     logged = await session.execute(
         select(touches.c.id.label("ref"), touches.c.created_at.label("at"), touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content, touches.c.metadata["event"].astext.label("event"), channel.label("channel"))
-        .where(channel.in_(_LOGGED), touches.c.created_at >= start, touches.c.created_at < end)
+        .where(channel.in_(_LOGGED), touches.c.created_at >= start, touches.c.created_at < end, lifecycle.not_outreach_off(touches.c.contact_id))
     )  # fmt: skip
     for row in logged.all():
         if not counts(row.contact_id, row.deal_id):
@@ -257,7 +259,7 @@ async def _bounces(session: AsyncSession, start: datetime, end: datetime, known:
     rows = (await session.execute(
         select(drafts.c.bounced_at, drafts.c.contact_id, drafts.c.subject, enrollments.c.sender_id)
         .join(enrollments, enrollments.c.id == drafts.c.enrollment_id)
-        .where(drafts.c.channel == "email", drafts.c.bounced_at >= start, drafts.c.bounced_at < end)
+        .where(drafts.c.channel == "email", drafts.c.bounced_at >= start, drafts.c.bounced_at < end, lifecycle.not_outreach_off(drafts.c.contact_id))
     )).all()  # fmt: skip
     for row in rows:
         if not counts(row.contact_id, None):

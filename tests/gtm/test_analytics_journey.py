@@ -71,8 +71,10 @@ async def test_funnel_counts_each_account_once_and_each_step_by_its_own_rule(api
     await add_activity(db_session, **call, contact_id=person, call_outcome="attempted")
     await add_activity(db_session, **call, contact_id=other, call_outcome="connected")
     await _email(db_session, source="personal_email_sync", contact_id=person, email_from="buyer@funnelco.example", email_to=team["sam"], email_message_id="in-1", created_by_id=team["sdr"])
-    deal = await make_deal(db_session, account, stage="demo_done", assigned_to_id=team["ae"], sdr_id=team["sdr"])
-    second = await make_deal(db_session, account, name="Second deal", stage="demo_scheduled", assigned_to_id=team["ae"], sdr_id=team["sdr"])
+    # The deals sit at an account of their own: touches at an account where a deal is being worked are not outreach (20 Nov).
+    deal_account = await make_account(db_session, name="Funnel Deal Co", sdr_id=team["sdr"], assigned_to_id=team["ae"])
+    deal = await make_deal(db_session, deal_account, stage="demo_done", assigned_to_id=team["ae"], sdr_id=team["sdr"])
+    second = await make_deal(db_session, deal_account, name="Second deal", stage="demo_scheduled", assigned_to_id=team["ae"], sdr_id=team["sdr"])
     for moved, stage in ((deal, "demo_scheduled"), (deal, "demo_done"), (second, "demo_scheduled")):
         await insert_row(db_session, "deal_stage_history", deal_id=moved, from_stage=None, to_stage=stage, changed_at=now - RECENT)
 
@@ -81,8 +83,7 @@ async def test_funnel_counts_each_account_once_and_each_step_by_its_own_rule(api
     steps = {step["key"]: step for step in body["steps"]}
     assert (steps["reached"]["count"], steps["responded"]["count"]) == (1, 1)
     assert (steps["meeting"]["count"], steps["demo_done"]["count"]) == (1, 1)  # two deals, one account
-    # The reply from the buyer at an account with a deal being worked is deal correspondence, not a response (20 Nov): only the connected call counts.
-    assert (body["people"]["reached"], body["people"]["responded"]) == (2, 1)
+    assert (body["people"]["reached"], body["people"]["responded"]) == (2, 2)
     assert steps["reached"]["trust"] == "solid" and steps["responded"]["trust"] == "partial" and steps["sourced"]["trust"] == "new"
     assert steps["meeting"]["now"] == "1 deal in Discovery or Demo scheduled"
     rows = {row["name"]: row for row in body["by_rep"]}
@@ -113,17 +114,15 @@ async def test_activity_gives_everyone_on_the_plan_a_row_and_names_who_is_gone(a
     sells_person = await make_prospect(db_session, await make_account(db_session, name="Sells Co", sdr_id=selling), email="s@sells.example")
     await add_activity(db_session, **{**call, "contact_id": sells_person}, created_by_id=selling, call_outcome="attempted")
     # A call on a deal past the demo is the AE working it, not prospecting.
-    late = await make_deal(db_session, account, name="Late", stage="poc_wip", assigned_to_id=team["ae"])
+    late = await make_deal(db_session, await make_account(db_session, name="Late Co"), name="Late", stage="poc_wip", assigned_to_id=team["ae"])
     await add_activity(db_session, **call, created_by_id=team["sdr"], call_outcome="attempted", deal_id=late)
     # A call on a deal past the demo is the AE working it, not prospecting.
-    late = await make_deal(db_session, account, name="Late", stage="poc_wip", assigned_to_id=team["ae"])
+    late = await make_deal(db_session, await make_account(db_session, name="Late Co"), name="Late", stage="poc_wip", assigned_to_id=team["ae"])
     await add_activity(db_session, **call, created_by_id=team["sdr"], call_outcome="attempted", deal_id=late)
     await add_activity(db_session, type="linkedin", source="manual", created_at=now - RECENT, contact_id=person, created_by_id=team["sdr"], content="Accepted the invite")
     # An old LinkedIn log with nobody on it is the person's owner's.
     await add_activity(db_session, type="linkedin", source="manual", created_at=now - RECENT, contact_id=owned)
-    # Mail goes to an account with no deal being worked: mail with people at one that has is the deal's own correspondence, not outreach (20 Nov).
-    mailed = await make_prospect(db_session, await make_account(db_session, name="Mail Co"), email="m@mailco.example")
-    await _email(db_session, source="instantly", external_source="instantly", contact_id=mailed, email_from=f"sipra.{team['tag']}@beaconli.com", email_to="m@mailco.example", email_message_id="gone-1", metadata={"event_type": "email_sent"})
+    await _email(db_session, source="instantly", external_source="instantly", contact_id=person, email_from=f"sipra.{team['tag']}@beaconli.com", email_to="p@activity.example", email_message_id="gone-1", metadata={"event_type": "email_sent"})
 
     body = await _get(api, token, "activity", window_days=7)
 
@@ -211,7 +210,7 @@ async def test_reps_get_their_own_numbers_and_not_the_teams(api, db_session):
     account = await make_account(db_session, name="Mine Co", sdr_id=team["sdr"], assigned_to_id=team["ae"])
     person = await make_prospect(db_session, account, sdr_id=team["sdr"], assigned_to_id=team["ae"], email="mine@mineco.example", prospect_status="pending_review")
     await add_activity(db_session, type="call", medium="call", source="manual", created_by_id=team["sdr"], contact_id=person, call_outcome="connected", created_at=now - RECENT)
-    await make_deal(db_session, account, name="Mine", stage="demo_done", assigned_to_id=team["ae"], sdr_id=team["sdr"])
+    await make_deal(db_session, await make_account(db_session, name="Mine Deal Co", sdr_id=team["sdr"], assigned_to_id=team["ae"]), name="Mine", stage="demo_done", assigned_to_id=team["ae"], sdr_id=team["sdr"])
 
     token = token_for(team["sdr"], role="sdr")
     for path in ("funnel", "sourcing", "accounts", "prospecting", "activity", "deals"):

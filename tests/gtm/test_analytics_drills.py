@@ -40,26 +40,13 @@ async def _world(db):
     sent = dict(type="email", medium="email", source="instantly", external_source="instantly", email_from=f"sam.{tag}@beacon.li", created_at=now - RECENT)
     await add_activity(db, **sent, contact_id=people[0], email_to=f"p0.{tag}@first.example", email_message_id="live-1", metadata={"event_type": "email_sent"}, created_by_id=sdr)
     await add_activity(db, type="email", medium="email", source="personal_email_sync", contact_id=other, email_from=f"q.{tag}@second.example", email_to=f"sam.{tag}@beacon.li", email_message_id="in-1", created_by_id=sdr, created_at=now - RECENT)
-    deal = await make_deal(db, first, name="First Co deal", stage="demo_done", assigned_to_id=ae, sdr_id=sdr)
-    later = await make_deal(db, second, name="Second Co deal", stage="qualified_lead", assigned_to_id=ae, sdr_id=sdr)
+    # The deals sit at accounts of their own: a call, email or LinkedIn touch at an account where a deal is being worked, or that is a customer, is not outreach (20 Nov).
+    deal = await make_deal(db, await make_account(db, name="Deal Co A", sdr_id=sdr, assigned_to_id=ae), name="First Co deal", stage="demo_done", assigned_to_id=ae, sdr_id=sdr)
+    later = await make_deal(db, await make_account(db, name="Deal Co B", sdr_id=sdr), name="Second Co deal", stage="qualified_lead", assigned_to_id=ae, sdr_id=sdr)
     for moved, stage in ((deal, "demo_scheduled"), (deal, "demo_done"), (later, "demo_scheduled"), (later, "qualified_lead")):
         await insert_row(db, "deal_stage_history", deal_id=moved, from_stage=None, to_stage=stage, changed_at=now - (OLD if moved == later and stage == "demo_scheduled" else RECENT))
     await db.commit()
     return {"admin": token_for(admin, role="admin"), "sdr": token_for(sdr, role="sdr"), "ae": token_for(ae, role="ae"), "sdr_id": sdr, "ae_id": ae}
-
-
-async def _outreach(db, w):
-    """An email sent to, and one from, people at an account with no deal being worked: outreach, so they count."""
-    now = utc_now_naive()
-    account = await make_account(db, name="Mail Co", sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
-    tag = uuid.uuid4().hex[:6]
-    sam = await db.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
-    sent_to = await make_prospect(db, account, sdr_id=w["sdr_id"], email=f"m1.{tag}@mailco.example")
-    replied = await make_prospect(db, account, sdr_id=w["sdr_id"], email=f"m2.{tag}@mailco.example")
-    await add_activity(db, type="email", medium="email", source="instantly", external_source="instantly", email_from=sam, email_to=f"m1.{tag}@mailco.example", email_message_id=f"out-{tag}", metadata={"event_type": "email_sent"}, created_by_id=w["sdr_id"], contact_id=sent_to, created_at=now - RECENT)
-    await add_activity(db, type="email", medium="email", source="personal_email_sync", contact_id=replied, email_from=f"m2.{tag}@mailco.example", email_to=sam, email_message_id=f"in-{tag}", created_by_id=w["sdr_id"], created_at=now - RECENT)
-    await db.commit()
-    return replied
 
 
 async def _get(api, path, who, **params):
@@ -96,15 +83,13 @@ async def test_every_count_on_my_numbers_is_the_length_of_the_list_it_opens(api,
             assert len(ids) == _count(body, key), (role, key)
             seen[(role, key)] = len(ids)
     # The world has something behind the interesting ones, so equal is not just zero equals zero.
-    # The send and the reply in this world are with people at accounts whose deal is being worked: deal correspondence, in no number (20 Nov).
-    assert seen[("sdr", "reached")] == 2 and seen[("sdr", "responded")] == 1 and seen[("sdr", "assigned")] == 1 and seen[("sdr", "prospected")] == 1
+    assert seen[("sdr", "reached")] == 2 and seen[("sdr", "responded")] == 2 and seen[("sdr", "assigned")] == 1 and seen[("sdr", "prospected")] == 1
     assert seen[("sdr", "meeting")] == 1 and seen[("sdr", "demo_done")] == 1 and seen[("ae", "new_meetings")] == 1
-    assert seen[("sdr", "people_reached")] == 3 and seen[("sdr", "people_responded")] == 1  # the deleted account's person is not listed or counted
+    assert seen[("sdr", "people_reached")] == 3 and seen[("sdr", "people_responded")] == 2  # the deleted account's person is not listed or counted
 
 
 async def test_the_calls_and_emails_tiles_are_the_length_of_their_lists(api, db_session):
     w = await _world(db_session)
-    await _outreach(db_session, w)
     body = await _get(api, "/api/v2/analytics/mine", w["sdr"])
     for kind, count in (("calls", body["activity"]["calls"]), ("emails", body["activity"]["emails"])):
         listed = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind=kind)
@@ -129,9 +114,8 @@ async def test_a_figure_that_is_nobody_elses_to_open_is_refused_without_the_scor
 async def test_the_lines_under_the_tiles_open_exactly_what_they_count(api, db_session):
     """Connected calls, positive and negative replies: the number under a tile is the length of the list behind it."""
     w = await _world(db_session)
-    await _outreach(db_session, w)
     await db_session.execute(text("UPDATE contacts SET history_outcome = 'replied_positive' WHERE email LIKE 'p0.%'"))
-    await db_session.execute(text("UPDATE contacts SET history_outcome = 'opted_out' WHERE email LIKE 'm2.%'"))
+    await db_session.execute(text("UPDATE contacts SET history_outcome = 'opted_out' WHERE email LIKE 'q.%'"))
     await db_session.commit()
     body = await _get(api, "/api/v2/analytics/mine", w["sdr"])
     activity = body["activity"]
@@ -254,23 +238,45 @@ async def test_responded_breaks_up_by_way_of_answering_and_every_line_carries_wh
     assert everyone["total"] == len(everyone["items"]) <= row["responded"]
 
 
-async def test_mail_with_people_at_an_account_with_a_deal_being_worked_counts_as_neither_sent_nor_a_reply(api, db_session):
+async def _touched(db, w, name, *, stage=None, customer=False):
+    """An account with one person the SDR called, emailed and messaged on LinkedIn, and a deal at ``stage`` or a won one."""
+    now = utc_now_naive()
+    tag = uuid.uuid4().hex[:6]
+    account = await make_account(db, name=name, sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
+    person = await make_prospect(db, account, sdr_id=w["sdr_id"], email=f"x.{tag}@{name.lower()}.example")
+    sam = await db.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+    if customer:
+        await make_deal(db, account, name=f"{name} won", stage="closed_won", assigned_to_id=w["ae_id"])
+    if stage:
+        await make_deal(db, account, name=f"{name} open", stage=stage, assigned_to_id=w["ae_id"])
+    await add_activity(db, type="call", medium="call", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT, contact_id=person, call_outcome="connected")
+    await add_activity(db, type="email", medium="email", source="instantly", external_source="instantly", email_from=sam, email_to=f"x.{tag}@{name.lower()}.example", email_message_id=f"o-{tag}", metadata={"event_type": "email_sent"}, created_by_id=w["sdr_id"], contact_id=person, created_at=now - RECENT)
+    await add_activity(db, type="email", medium="email", source="personal_email_sync", contact_id=person, email_from=f"x.{tag}@{name.lower()}.example", email_to=sam, email_message_id=f"i-{tag}", created_by_id=w["sdr_id"], created_at=now - RECENT)
+    await add_activity(db, type="linkedin", medium="linkedin", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT, contact_id=person, content="Hi", metadata={"event": "linkedin_connect"})
+    await add_activity(db, type="linkedin", medium="linkedin", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT, contact_id=person, content="Thanks", metadata={"event": "linkedin_message"})
+    await db.commit()
+
+
+async def test_touches_at_customers_and_at_accounts_with_a_deal_being_worked_are_not_outreach_anywhere(api, db_session):
     w = await _world(db_session)
-    first = await _get(api, "/api/v2/analytics/mine", w["sdr"])
-    # The world's send (to p0 at First Co, deal at Demo done) and reply (from q at Second Co, deal Qualified) are deal correspondence.
-    assert first["activity"]["emails"] == 0
-    await _outreach(db_session, w)
-    after = await _get(api, "/api/v2/analytics/mine", w["sdr"])
-    assert after["activity"]["emails"] == 1
-    row = next(r for r in (await _get(api, "/api/v2/analytics/activity", w["admin"]))["sdrs"] if r["id"] == str(w["sdr_id"]))
-    assert (row["emails"], row["email_replies"]) == (1, 1)
-    for kind, count in (("emails", 1), ("email_replies", 1)):
-        listed = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind=kind)
-        assert listed["total"] == len(listed["items"]) == count, kind
-    # The Marketing Lead stage is a lead waiting for a rep, not a deal being worked: mail there still counts.
-    await db_session.execute(text("UPDATE deals SET stage = 'reprospect' WHERE name IN ('First Co deal', 'Second Co deal')"))
-    await db_session.commit()
-    assert (await _get(api, "/api/v2/analytics/mine", w["sdr"]))["activity"]["emails"] == 2
-    await db_session.execute(text("UPDATE deals SET stage = 'new_stage_18' WHERE name = 'First Co deal'"))
-    await db_session.commit()
-    assert (await _get(api, "/api/v2/analytics/mine", w["sdr"]))["activity"]["emails"] == 2
+    sdr_row = lambda body: next(r for r in body["sdrs"] if r["id"] == str(w["sdr_id"]))  # noqa: E731
+    before = sdr_row(await _get(api, "/api/v2/analytics/activity", w["admin"]))
+    keys = ("calls", "connected", "emails", "email_replies", "linkedin_connects", "linkedin_messages", "reached", "responded")
+    # Zellis: a customer that also has an open deal at Qualified lead. Another: an open deal at Demo scheduled. Neither counts.
+    await _touched(db_session, w, "Zellis", stage="qualified_lead", customer=True)
+    await _touched(db_session, w, "Demoing", stage="demo_scheduled")
+    # Kyriba shape in the same breath: a deal being worked (commercial negotiation).
+    await _touched(db_session, w, "Kyriba", stage="commercial_negotiation")
+    assert {k: sdr_row(await _get(api, "/api/v2/analytics/activity", w["admin"]))[k] for k in keys} == {k: before[k] for k in keys}
+    # A customer with nothing open is not outreach either; a Marketing Lead (MQL) or a reprospect deal still is.
+    await _touched(db_session, w, "Customer Only", customer=True)
+    assert {k: sdr_row(await _get(api, "/api/v2/analytics/activity", w["admin"]))[k] for k in keys} == {k: before[k] for k in keys}
+    await _touched(db_session, w, "Lead Only", stage="new_stage_18")
+    await _touched(db_session, w, "Parked", stage="reprospect")
+    after = sdr_row(await _get(api, "/api/v2/analytics/activity", w["admin"]))
+    for key in ("calls", "emails", "email_replies", "linkedin_connects", "linkedin_messages"):
+        assert after[key] == before[key] + 2, key
+    # The lists agree with the numbers, and so does the Quota card list's pass.
+    for kind, key in (("calls", "calls"), ("emails", "emails"), ("email_replies", "email_replies"), ("linkedin_connects", "linkedin_connects"), ("linkedin_messages", "linkedin_messages")):
+        listed = await _get(api, "/api/v2/analytics/mine/activity-rows", w["admin"], kind=kind, user_id=str(w["sdr_id"]))
+        assert listed["total"] == len(listed["items"]) == after[key], kind
