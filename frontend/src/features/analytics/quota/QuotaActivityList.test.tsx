@@ -72,4 +72,23 @@ describe("searching and paging an activity list", () => {
     wrap(<QuotaActivityList userId="u1" kind="touches" period="month" />);
     expect(await screen.findByText("Nothing matches")).toBeInTheDocument();
   });
+
+  it("says the owner once above a list whose rows share it, and names the page when there are more than 200", async () => {
+    respond({
+      total: 201,
+      all_total: 201,
+      offset: 0,
+      limit: 200,
+      items: [
+        { at: "2026-08-10T12:00:00", channel: "email", kind: "send", person: "Pat Lee", account: "Acme", subject: "Re: MSA", text: "Thanks, signing Friday.\n\n--\nPat Lee\nVP", outcome: null, account_owner: "AE Ada, SDR Sam", why: "Account's SDR" },
+        { at: "2026-08-09T09:30:00", channel: "email", kind: "send", person: "Sue Ray", account: "Beta", subject: "Hello", outcome: null, account_owner: "AE Ada, SDR Sam", why: "Account's SDR" },
+      ],
+    });
+    wrap(<QuotaActivityList userId="u1" kind="emails" period="month" name="Sam" />);
+    expect(await screen.findByText("Page 1 of 2: the pager below shows the rest")).toBeInTheDocument();
+    expect(screen.getAllByText("Account owner: AE Ada, SDR Sam · Counts: Account's SDR")).toHaveLength(1);
+    // The reply is cut at its signature, with a way back to the whole message.
+    await userEvent.click(screen.getByText("Thanks, signing Friday."));
+    expect(screen.getByText("Show the whole message")).toBeInTheDocument();
+  });
 });

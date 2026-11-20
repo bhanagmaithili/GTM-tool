@@ -4,6 +4,7 @@ import { useGetAnalyticsMineActivity } from "@/shared/api/generated/analytics/an
 import type { GetAnalyticsMineActivityKind, RepActivity } from "@/shared/api/generated/model";
 import { formatNumber } from "@/shared/lib/format";
 import { Dialog } from "@/shared/ui";
+import { answeredLabel } from "../answered";
 import { chip } from "../chip";
 import { ActivityRowsList, PAGE, useActivityQuery, type ActivityChannel } from "../ActivityRowsList";
 import { scopeLabel, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
@@ -56,7 +57,7 @@ export function ActivityKindSheet({ drill, scope, onClose }: { drill: KindDrill;
   const title = drill.row ? [way?.label ?? drill.title, tone ? (tone === "positive" ? "positive" : "negative") : ""].filter(Boolean).join(" · ") : drill.title;
   const heading = `${title} · ${drill.repName}${data ? `: ${formatNumber(data.all_total)}` : ""}`;
   return (
-    <Dialog open side="right" className="w-[min(46rem,100vw)]" onOpenChange={(open) => !open && onClose()} title={heading} description={scopeLabel(scope)}>
+    <Dialog open side="right" className="w-[min(46rem,100vw)]" onOpenChange={(open) => !open && onClose()} title={heading} description={drill.row ? `${answeredLabel(drill.row.responded, drill.row.positive, drill.row.negative)} · ${scopeLabel(scope)}` : scopeLabel(scope)}>
       {drill.row ? (
         <div className="mb-3 flex flex-col gap-2">
           <div className="flex flex-wrap gap-2" role="group" aria-label="How they answered">

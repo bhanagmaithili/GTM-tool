@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date, timedelta
 
-from sqlalchemy import Boolean, CompoundSelect, DateTime, Select, String, case, column, exists, func, or_, select, table, union
+from sqlalchemy import Boolean, CompoundSelect, DateTime, Select, String, and_, case, column, exists, func, or_, select, table, union
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -78,22 +78,45 @@ def _partner_deals() -> Select:
     return select(deals.c.id).where(deals.c.deleted_at.is_(None), deals.c.stage.in_(PARTNER_IN_DEAL))
 
 
-# The per-workspace table: for each workspace, the accounts and the deals that are "in a deal, not outreach". A change of rule, or a new workspace, is one entry.
-IN_A_DEAL: dict[str, tuple[Callable[[], Select | CompoundSelect], Callable[[], Select]]] = {
-    workspace.SALES: (outreach_off_accounts, _sales_deals),
-    workspace.PARTNER: (partner_in_deal_accounts, _partner_deals),
+def _sales_stage(stage: ColumnElement) -> ColumnElement[bool]:
+    return and_(stage.not_in(NOT_OPEN), stage != MQL_STAGE)
+
+
+def _partner_stage(stage: ColumnElement) -> ColumnElement[bool]:
+    return stage.in_(PARTNER_IN_DEAL)
+
+
+# The per-workspace table: for each workspace, the accounts, the deals and the stages that are "in a deal, not outreach". A change of rule, or a new workspace, is one entry.
+IN_A_DEAL: dict[str, tuple[Callable[[], Select | CompoundSelect], Callable[[], Select], Callable[[ColumnElement], ColumnElement[bool]]]] = {
+    workspace.SALES: (outreach_off_accounts, _sales_deals, _sales_stage),
+    workspace.PARTNER: (partner_in_deal_accounts, _partner_deals, _partner_stage),
 }
 
 
-def _rule() -> tuple[Callable[[], Select | CompoundSelect], Callable[[], Select]]:
+def _rule() -> tuple[Callable[[], Select | CompoundSelect], Callable[[], Select], Callable[[ColumnElement], ColumnElement[bool]]]:
     """The request's workspace's rule. Marketing reads Sales data, and a workspace with no entry (or a job with none) takes the Sales rule: this never raises."""
     return IN_A_DEAL.get(workspace.current(), IN_A_DEAL[workspace.SALES])
 
 
-def not_outreach_off(contact_column: ColumnElement) -> ColumnElement[bool]:
-    """True for a touch on a person who is not at such an account (and for one on nobody): the one condition every outreach count and list shares, by the workspace the request is in (read when the query is built)."""
-    accounts = _rule()[0]()
-    return func.coalesce(contact_column.not_in(select(_contacts.c.id).where(_contacts.c.company_id.in_(accounts))), True)
+_history = table("deal_stage_history", column("deal_id", UUID), column("to_stage", String), column("changed_at", DateTime))
+
+
+def not_outreach_off(contact_column: ColumnElement, deal_column: ColumnElement | None = None, at_column: ColumnElement | None = None) -> ColumnElement[bool]:
+    """True for a touch that is not on such an account (and for one on nobody): the one condition every outreach count and list shares, by the workspace the request is in (read when the query is built).
+
+    The account is the person's company, and also the company of the deal the touch was logged on: a contract thread kept on a worked deal is deal correspondence even when the person has no
+    company on file. With ``at_column`` (when the touch happened) a touch logged on a deal also stays out when that deal was in a worked stage *at that time*, so a deal that has since
+    moved to Nurture does not turn its old contract thread back into outreach (Deputy, 20 Nov).
+    """
+    accounts, _, in_stage = _rule()
+    clear = func.coalesce(contact_column.not_in(select(_contacts.c.id).where(_contacts.c.company_id.in_(accounts()))), True)
+    if deal_column is None:
+        return clear
+    on_account = func.coalesce(deal_column.not_in(select(deals.c.id).where(deals.c.company_id.in_(accounts()))), True)
+    if at_column is None:
+        return and_(clear, on_account)
+    then = select(_history.c.to_stage).where(_history.c.deal_id == deal_column, _history.c.changed_at <= at_column).order_by(_history.c.changed_at.desc()).limit(1).scalar_subquery()
+    return and_(clear, on_account, ~func.coalesce(in_stage(then), False))
 
 
 def not_outreach_deal(deal_column: ColumnElement) -> ColumnElement[bool]:

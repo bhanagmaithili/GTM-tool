@@ -1,6 +1,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { ArrowRight, CircleAlert, Route, Users } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { answeredLabel } from "../answered";
 import { drillLinkFor } from "./drillFilter";
 
 import { useGetAnalyticsFunnel } from "@/shared/api/generated/analytics/analytics";
@@ -70,7 +71,7 @@ export function FunnelView({ scope }: { scope: AnalyticsScope }) {
           }
           actions={
             <span className="text-xs text-fg-muted">
-              {formatNumber(people.reached)} people reached · {formatNumber(people.responded)} responded · {formatNumber(people.positive)} positive · {formatNumber(people.negative)} negative
+              {formatNumber(people.reached)} people reached · {answeredLabel(people.responded, people.positive, people.negative)}
             </span>
           }
         />

@@ -356,3 +356,59 @@ async def test_the_pay_gate_follows_the_new_counts_a_rep_just_over_the_line_fall
     old = await plan_activity.load(db_session, *window)
     assert old.calls[sdr] == target + 2
     assert gate([measure("dials", "Call dials", old.calls[sdr], target + 1)], 100, "each") is True
+
+
+async def test_mail_logged_on_a_deal_being_worked_is_deal_correspondence_even_when_the_person_has_no_company(api, db_session):
+    """Deputy's shape: a contract thread ('Re: Comments on MSA') logged on a worked deal, from a person with no company on file or at a duplicate company with no deal."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sam = await db_session.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+
+    async def numbers():
+        row = next(r for r in (await _get(api, "/api/v2/analytics/activity", w["admin"]))["sdrs"] if r["id"] == str(w["sdr_id"]))
+        return row["emails"], row["email_replies"], row["responded"]
+
+    before = await numbers()
+    worked = await make_account(db_session, name="Deputy", sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
+    deal = await make_deal(db_session, worked, name="Deputy deal", stage="commercial_negotiation", assigned_to_id=w["ae_id"])
+    duplicate = await make_account(db_session, name="Deputy Inc duplicate", sdr_id=w["sdr_id"])
+    for i, company in enumerate((None, duplicate)):
+        address = f"d{i}.{uuid.uuid4().hex[:6]}@deputy.example"
+        person = await make_prospect(db_session, company, sdr_id=w["sdr_id"], email=address)
+        await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=person, deal_id=deal, email_from=address, email_to=sam, email_subject="Re: Comments on MSA between Deputy and Beacon", email_message_id=f"msa-{i}-{uuid.uuid4().hex[:6]}", created_by_id=w["sdr_id"], created_at=now - RECENT)
+        await add_activity(db_session, type="email", medium="email", source="instantly", external_source="instantly", email_from=sam, email_to=address, email_message_id=f"msa-out-{i}-{uuid.uuid4().hex[:6]}", metadata={"event_type": "email_sent"}, created_by_id=w["sdr_id"], contact_id=person, deal_id=deal, created_at=now - RECENT)
+    await db_session.commit()
+    assert await numbers() == before
+    # The same mail with no deal on it, from people at a company with no deal being worked, is outreach and counts (the control).
+    address = f"d9.{uuid.uuid4().hex[:6]}@deputy.example"
+    loose = await make_prospect(db_session, duplicate, sdr_id=w["sdr_id"], email=address)
+    await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=loose, email_from=address, email_to=sam, email_message_id=f"loose-{uuid.uuid4().hex[:6]}", created_by_id=w["sdr_id"], created_at=now - RECENT)
+    await db_session.commit()
+    assert (await numbers())[1] == before[1] + 1
+
+
+async def test_a_contract_thread_stays_deal_correspondence_after_the_deal_moves_to_nurture(api, db_session):
+    """Deputy for real: the reply was written while the deal was at MSA review; the deal went to Nurture three days later. The old thread must not turn into outreach."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sam = await db_session.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+
+    async def replies():
+        return next(r for r in (await _get(api, "/api/v2/analytics/activity", w["admin"], window_days=30))["sdrs"] if r["id"] == str(w["sdr_id"]))["email_replies"]
+
+    before = await replies()
+    account = await make_account(db_session, name="Deputy Nurture", sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
+    deal = await make_deal(db_session, account, name="Deputy nurture deal", stage="nurture", assigned_to_id=w["ae_id"])
+    for stage, at in (("msa_review", now - timedelta(days=10)), ("nurture", now - timedelta(days=3))):
+        await insert_row(db_session, "deal_stage_history", deal_id=deal, from_stage=None, to_stage=stage, changed_at=at)
+    address = f"msa.{uuid.uuid4().hex[:6]}@deputynurture.example"
+    person = await make_prospect(db_session, None, sdr_id=w["sdr_id"], email=address)
+
+    async def reply(days_ago):
+        await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=person, deal_id=deal, email_from=address, email_to=sam, email_subject="Re: Comments on MSA", email_message_id=f"m-{uuid.uuid4().hex[:8]}", created_by_id=w["sdr_id"], created_at=now - timedelta(days=days_ago))
+        await db_session.commit()
+
+    await reply(7)  # while the deal was at MSA review
+    assert await replies() == before
+    await reply(1)  # after it went to Nurture: nothing says it is deal correspondence any more
+    assert await replies() == before + 1

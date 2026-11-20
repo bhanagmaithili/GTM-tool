@@ -131,7 +131,7 @@ async def load(session: AsyncSession, start: datetime, end: datetime, owners: ow
     rows = (await session.execute(
         select(a, _deals.c.assigned_to_id.label("deal_owner"), _contacts.c.assigned_to_id.label("contact_owner"))
         .select_from(a.outerjoin(_deals, _deals.c.id == a.c.deal_id).outerjoin(_contacts, _contacts.c.id == a.c.contact_id))
-        .where(or_(a.c.type.ilike("call"), a.c.medium.ilike("call")), a.c.created_at >= start, a.c.created_at < end, *([lifecycle.not_outreach_off(a.c.contact_id)] if outreach_only else []))
+        .where(or_(a.c.type.ilike("call"), a.c.medium.ilike("call")), a.c.created_at >= start, a.c.created_at < end, *([lifecycle.not_outreach_off(a.c.contact_id, a.c.deal_id, a.c.created_at)] if outreach_only else []))
         .order_by(a.c.created_at)
     )).all()  # fmt: skip
     if not rows:

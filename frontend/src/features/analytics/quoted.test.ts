@@ -8,5 +8,8 @@ describe("cutQuoted", () => {
     expect(cutQuoted(reply)).toEqual({ shown: "Not for us, thanks.", cut: true });
     expect(cutQuoted("Sounds interesting, send details")).toEqual({ shown: "Sounds interesting, send details", cut: false });
     expect(cutQuoted("Thanks\n-----Original Message-----\nFrom: Sam").cut).toBe(true);
+    expect(cutQuoted("Happy to talk Tuesday.\n\n--\nPat Lee\nVP Delivery")).toEqual({ shown: "Happy to talk Tuesday.", cut: true });
+    expect(cutQuoted("Sounds good\n\nSent from my iPhone\n")).toEqual({ shown: "Sounds good", cut: true });
+    expect(cutQuoted("Yes\n\nCONFIDENTIALITY NOTICE: this email is for the addressee only").cut).toBe(true);
   });
 });
