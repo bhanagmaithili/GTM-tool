@@ -10,7 +10,6 @@ const QUOTED = [
   /^\s*On\b[^\n]{5,300}\n[^\n]{0,200}\bwrote:?\s*$/im, // the same, broken over two lines
   /^\s*-{2,}\s*(Original Message|Forwarded message)/im,
   /^\s*From:\s.+(?:\n[^\n]*){0,5}?\n\s*(?:Sent|Date|To|Cc|Subject):/im, // a From:/Sent:/To: header block
-  /^\s*[_=*-]{3,}\s*$/m, // a rule line (underscores, dashes, equals signs, asterisks): the start of a footer or a quoted block
   /^--\s*$/m, /^\s*Sent from my /im, /^\s*Sent from (Mail|Outlook|Yahoo)/im, /^\s*Get Outlook for /im,
   // A meeting invitation pasted into or sent as the mail, and the footer lines of a calendar or out-of-office signature: not what they said.
   /^\s*Microsoft Teams (meeting|Need help)/im, /^\s*Join (the meeting now|on your computer|Zoom Meeting|with Google Meet)/im, /^\s*Meeting ID:/im,
@@ -34,6 +33,34 @@ const URL = /https?:\/\/\S+|www\.\S+/i;
 // What a mail client adds around a link or an image: <https://...>, <mailto:...>, <tel:...>, [cid:...], [https://...png].
 const LINK_NOISE = /<(?:https?:|mailto:|tel:)[^>\n]*>|\[(?:cid:|https?:|image)[^\]\n]*\]/gi;
 const PROSE = new Set("the a an and or but to of in on at for with from by is are was were be been it its this that these those we you i he she they our your their my his her not no can could will would should have has had do does did as if so than then there here which who what when where how about into over under after before".split(" "));
+
+// Spaces of every kind (NBSP included), zero-width characters, soft hyphens and a carriage return: invisible, so ignored when a line is judged.
+const INVISIBLE = /[\s\u00A0\u00AD\u200B-\u200F\u2028\u2029\u202F\u2060\uFEFF]/g;
+
+/**
+ * A rule or decoration line: nothing on it but marks. Five or more visible characters and not a single letter or digit (any script): underscores, the low line U+2581, box drawing
+ * U+2500 to U+257F, dashes (em, en, hyphen), bullets, tildes, equals signs, asterisks, hashes. Three or more of the plain ASCII rule characters (_ = * -) count too, as before.
+ */
+export function isRuleLine(raw: string): boolean {
+  const visible = raw.replace(INVISIBLE, "");
+  if (/^[_=*-]{3,}$/.test(visible)) return true;
+  return [...visible].length >= 5 && !/[\p{L}\p{N}]/u.test(visible);
+}
+
+/** Where the first rule line starts after some real text, or -1: it starts a footer or a quoted block. A rule line before any text (a divider at the top) is only left out of the preview. */
+function ruleAt(text: string): number {
+  let offset = 0;
+  let text_seen = false;
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
+    if (isRuleLine(line)) {
+      if (text_seen) return offset;
+    } else if (line.replace(INVISIBLE, "")) text_seen = true;
+    offset += line.length + 1;
+  }
+  return -1;
+}
 
 const withoutLinks = (line: string) => line.replace(LINK_NOISE, " ").replace(/\s+/g, " ").trim();
 const hasContact = (line: string) => EMAIL.test(line) || URL.test(line) || PHONE.test(line) || ADDRESS.test(line);
@@ -116,7 +143,7 @@ const contactOnly = (line: string) => ADDRESS.test(line) || (PHONE.test(line) &&
 const MEETING_LINE = /^\s*(Meeting ID|Passcode|Password|Dial in by phone|Phone conference ID|Need help\?|Or call in|One tap mobile|Join (the meeting|on your computer|Zoom Meeting|with Google Meet)|Click here to join|Microsoft Teams meeting)\b|^\s*\+?\d[\d ,()-]{5,}#/i;
 
 function isContactLine(raw: string): boolean {
-  if (MEETING_LINE.test(raw) || /^\s*[_=*-]{3,}\s*$/.test(raw)) return true;
+  if (MEETING_LINE.test(raw) || isRuleLine(raw)) return true;
   const left = withoutLinks(raw).replace(EMAIL, " ").replace(URL, " ").replace(PHONE, " ").replace(/x\d+/gi, " ").replace(/[|:;,()\-–]/g, " ").trim();
   const had = EMAIL.test(raw) || URL.test(raw) || PHONE.test(raw) || LINK_NOISE.test(raw);
   LINK_NOISE.lastIndex = 0;
@@ -124,10 +151,12 @@ function isContactLine(raw: string): boolean {
 }
 
 /** What was written, without the older mail quoted under it or the sign-off, signature and footer after it (display only; the stored text is unchanged). ``sender`` is the person's name on the row, which tells a closing name from a last line of the message. Phone, email, web address and image lines, and the link noise around a name, are never shown. */
-export function cutQuoted(text: string, sender = ""): { shown: string; cut: boolean } {
+export function cutQuoted(original: string, sender = ""): { shown: string; cut: boolean } {
+  // Line ends first: CRLF and a lone CR become LF before any line is looked at, so no line carries a trailing "\r" and a rule line is one whole line whatever its length.
+  const text = original.replace(/\r\n?/g, "\n");
   // FIRST the first quote marker ("On ... wrote:", a From:/Sent:/To: block, a ">" line, "Sent from", "--", a footer): nothing from there on is visible text, so a quote header can never be
   // mistaken for a sentence in a signature block above it. THEN the sign-off or name cut on what is above it.
-  const marker = Math.min(...QUOTED.map((pattern) => text.search(pattern)).filter((i) => i > 0), text.length);
+  const marker = Math.min(...[...QUOTED.map((pattern) => text.search(pattern)), ruleAt(text)].filter((i) => i > 0), text.length);
   const above = marker < text.length ? text.slice(0, marker).trimEnd() : text;
   const signature = signatureAt(above, sender);
   const at = signature > 0 ? Math.min(signature, above.length) : above.length;
@@ -141,7 +170,7 @@ export function cutQuoted(text: string, sender = ""): { shown: string; cut: bool
   const kept = lines.filter((line) => !isContactLine(line));
   if (kept.length !== lines.length && kept.length > 0) cut = true;
   lines = kept.length > 0 ? kept : lines;
-  const shown = lines.map((line) => line.replace(LINK_NOISE, "").replace(/[ \t]+$/g, "")).join("\n").trimEnd();
+  const shown = lines.map((line) => line.replace(LINK_NOISE, "").replace(/[ \t]+$/g, "")).join("\n").replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
   if (shown !== text.trimEnd() && !cut) cut = true;
   return { shown, cut };
 }

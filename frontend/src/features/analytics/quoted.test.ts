@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cutQuoted, ended } from "./quoted";
+import { cutQuoted, ended, isRuleLine } from "./quoted";
 
 describe("cutQuoted", () => {
   it("cuts the older mail quoted under a reply, and leaves a plain message alone", () => {
@@ -177,5 +177,54 @@ describe("cutQuoted", () => {
     expect(cutQuoted("OK -- see you Tuesday - 10am\n-- \n").shown).toBe("OK -- see you Tuesday - 10am");
     expect(cutQuoted("Fine.\n--").cut).toBe(true);
     expect(cutQuoted("a - b\nc = d").cut).toBe(false);
+  });
+
+  it("a rule or decoration line is any line of five or more marks with no letter or digit, however it is padded (Sanity 76b)", () => {
+    const NBSP = "\u00A0";
+    const ZW = "\u200B";
+    const lines = [
+      "_".repeat(40), "\u2581".repeat(40), "\u2500".repeat(40), "\u2014".repeat(40), "\u2013".repeat(12), "\u2022 \u2022 \u2022 \u2022 \u2022", "~".repeat(10), "#".repeat(8), "\u2550".repeat(20),
+      `${NBSP}${"_".repeat(30)}${NBSP}${ZW}`, `${ZW}${"\u2581".repeat(30)}${NBSP}${NBSP}`, `${"\u2500".repeat(10)}${ZW}${"\u2500".repeat(10)}`, `${"\u2014".repeat(20)}\r`, "___", "---",
+    ];
+    for (const rule of lines) {
+      expect(isRuleLine(rule)).toBe(true);
+      expect(cutQuoted(`Beacon Pricing Options:\n${rule}\nFrom: Sam Other <sam.other@beacon.example>\nSent: 12 November 2026 12:51\nTo: Alex Example <alex@sample.example>`)).toEqual({ shown: "Beacon Pricing Options:", cut: true });
+      expect(cutQuoted(`No thanks.\r\n${rule}\r\nExample Sender`).shown).toBe("No thanks.");
+      expect(cutQuoted(`${rule}\nNo thanks.`).shown).toBe("No thanks.");
+    }
+    // not rule lines: letters or digits, too short, or an ordinary dash in a sentence
+    for (const text of ["Q3 ____", "-- ", "a ----- b", "....", "1-2-3-4-5", "\u00E9\u00E9\u00E9\u00E9\u00E9", "\u4E2D\u6587\u4E2D\u6587\u4E2D"]) expect(isRuleLine(text)).toBe(false);
+    expect(cutQuoted("OK \u2014 see you Tuesday\nFine").cut).toBe(false);
+  });
+
+  it("handles the shape Data measured on the live Teams invitation: CRLF lines, an empty first line, then 80, 32 and 80 underscore rules between text lines (synthetic words)", () => {
+    const rule = (n: number) => "_".repeat(n);
+    const text = ["", rule(80), "Example Pricing Options:", "A line of ordinary words about the pilot", "Another line of the invitation text", "Short line", rule(32), "Join the invitation using the details below and confirm", rule(80), "", ""].join("\r\n");
+    const { shown, cut } = cutQuoted(text);
+    expect(cut).toBe(true);
+    expect(shown).toContain("Example Pricing Options:");
+    expect(shown).not.toMatch(/_{3,}/);
+    expect(shown).not.toContain("Join the invitation");
+    // a message that is nothing but dividers and one line keeps that line
+    expect(cutQuoted(["", rule(80), "Example Pricing Options:", ""].join("\r\n")).shown).toBe("Example Pricing Options:");
+    // a reply with a rule line right under its words
+    expect(cutQuoted(["No thanks.", rule(80), "Example Sender"].join("\r\n")).shown).toBe("No thanks.");
+  });
+
+  it("an exact synthetic copy of the live shape: CRLF line ends, a title line, an empty line, 80 underscores, a 23-character line, text, 80 underscores", () => {
+    const rule = "_".repeat(80);
+    const crlf = ["Example Pricing Options:", "", rule, "A twenty three chars ln", "Text of the invitation goes here", rule, "More text under the second rule"].join("\r\n");
+    expect("A twenty three chars ln".length).toBe(23);
+    expect(cutQuoted(crlf)).toEqual({ shown: "Example Pricing Options:", cut: true });
+    // the same with a lone CR, and with LF
+    expect(cutQuoted(crlf.replace(/\r\n/g, "\r")).shown).toBe("Example Pricing Options:");
+    expect(cutQuoted(crlf.replace(/\r\n/g, "\n")).shown).toBe("Example Pricing Options:");
+    // a rule right at the start (after an empty line) is removed from the preview, not only used to cut
+    const leading = ["", rule, "A twenty three chars ln", "Text of the invitation goes here", rule].join("\r\n");
+    const shown = cutQuoted(leading).shown;
+    expect(shown).toBe("A twenty three chars ln\nText of the invitation goes here");
+    expect(shown).not.toMatch(/[_\r]/);
+    // no upper limit on the rule's length
+    expect(cutQuoted(`No thanks.\r\n${"_".repeat(5000)}\r\nSender`).shown).toBe("No thanks.");
   });
 });
