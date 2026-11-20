@@ -23,6 +23,7 @@ export interface ToolConnectionView {
   last_period?: ToolConnectionViewLastPeriod;
   last_status?: ToolConnectionViewLastStatus;
   last_synced_at?: ToolConnectionViewLastSyncedAt;
+  /** The start point of a tool that reads from now on (the lead forms): a real run only imports what was submitted after it. None until its first real run. */
   pull_since?: ToolConnectionViewPullSince;
   /** Every field is saved, so Test connection and the switch can be used. */
   ready: boolean;
