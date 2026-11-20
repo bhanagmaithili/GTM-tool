@@ -198,6 +198,16 @@ async def api(gtm_app) -> AsyncIterator[httpx.AsyncClient]:
 
 
 @pytest.fixture(autouse=True)
+def the_reach_pass_is_not_shared_between_requests(monkeypatch):
+    """Tests write and read straight away: the short-lived shared pass (``analytics.reach.CACHE_SECONDS``) is off unless a test turns it on."""
+    from gtm.modules.analytics import reach
+
+    monkeypatch.setattr(reach, "CACHE_SECONDS", 0.0)
+    reach._cache.clear()
+    reach._inflight.clear()
+
+
+@pytest.fixture(autouse=True)
 def results_arrive_by_the_next_tick(monkeypatch):
     """Studio posts results on its own schedule. In tests, what a FakeStudio was told to post has landed by the next tick."""
     from gtm.modules.sourcing import runs

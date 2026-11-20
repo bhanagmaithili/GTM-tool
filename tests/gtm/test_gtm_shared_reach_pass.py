@@ -1,0 +1,153 @@
+"""The Activity pass is built once for a period and shared for a few seconds (20 Nov: the same reads ran for every card on a page and queued behind each other).
+
+The figures must not change: every route returns the same body with the share on as with it off, including the as-of-touch exclusion and the SDR pay gate lines. A failed pass is never kept,
+two workspaces never share one, and each person's lines stay their own.
+"""
+from __future__ import annotations
+
+import asyncio
+import time
+import uuid
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import text
+
+from gtm.modules.analytics import reach
+from gtm.modules.analytics.vocabulary import load_stages
+from gtm.platform import workspace
+from gtm.platform.types import utc_now_naive
+from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_deal, make_prospect
+from tests.gtm.test_analytics_drills import RECENT, _world
+
+PARTNER = {workspace.HEADER: "partner"}
+
+
+async def _fixture(db):
+    """The drills world plus the shapes the exclusion and the gate care about: a deal worked at the touch then parked (Deputy), one worked now, a customer, and a LinkedIn thread with text."""
+    w = await _world(db)
+    now = utc_now_naive()
+    sdr = w["sdr_id"]
+    sam = await db.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": sdr})
+    parked = await make_account(db, name="Parked Co", sdr_id=sdr, assigned_to_id=w["ae_id"])
+    deal = await make_deal(db, parked, name="Parked deal", stage="nurture", assigned_to_id=w["ae_id"])
+    for stage, days in (("msa_review", 20), ("nurture", 5)):
+        await insert_row(db, "deal_stage_history", deal_id=deal, from_stage=None, to_stage=stage, changed_at=now - timedelta(days=days))
+    worked = await make_account(db, name="Worked Co", sdr_id=sdr, assigned_to_id=w["ae_id"])
+    await make_deal(db, worked, name="Worked deal", stage="demo_scheduled", assigned_to_id=w["ae_id"])
+    won = await make_account(db, name="Won Co", sdr_id=sdr, assigned_to_id=w["ae_id"])
+    await make_deal(db, won, name="Won deal", stage="closed_won", assigned_to_id=w["ae_id"])
+    for account, days in ((parked, 10), (parked, 2), (worked, 1), (won, 1)):
+        address = f"s.{uuid.uuid4().hex[:8]}@shared.example"
+        person = await make_prospect(db, account, sdr_id=sdr, email=address)
+        await add_activity(db, type="call", medium="call", source="manual", created_by_id=sdr, created_at=now - timedelta(days=days), contact_id=person, call_outcome="connected")
+        await add_activity(db, type="email", medium="email", source="personal_email_sync", contact_id=person, email_from=address, email_to=sam, email_message_id=f"s-{uuid.uuid4().hex[:8]}", created_by_id=sdr, created_at=now - timedelta(days=days))
+    open_co = await make_account(db, name="Open Co", sdr_id=sdr, assigned_to_id=w["ae_id"])
+    person = await make_prospect(db, open_co, sdr_id=sdr, email=f"o.{uuid.uuid4().hex[:8]}@shared.example")
+    await add_activity(db, type="linkedin", medium="linkedin", source="manual", created_by_id=sdr, created_at=now - RECENT, contact_id=person, content="Hello there", metadata={"event": "linkedin_message"})
+    await add_activity(db, type="linkedin", medium="linkedin", source="watchtower", created_at=now - RECENT, contact_id=person, content="Yes please", metadata={"event": "reply_received"})
+    await db.commit()
+    return w
+
+
+async def _everything(api, w):
+    sdr = str(w["sdr_id"])
+    out = {}
+    for name, path, who, params in (
+        ("activity", "/api/v2/analytics/activity", "admin", {"window_days": 30}),
+        ("mine", "/api/v2/analytics/mine", "sdr", {"window_days": 30}),
+        ("funnel", "/api/v2/analytics/funnel", "admin", {"window_days": 30}),
+        ("card", f"/api/v2/plan/people/{sdr}", "admin", {"period": "month"}),
+        ("rows_calls", "/api/v2/analytics/mine/activity-rows", "admin", {"window_days": 30, "kind": "calls", "user_id": sdr}),
+        ("rows_responded", "/api/v2/analytics/mine/activity-rows", "admin", {"window_days": 30, "kind": "responded", "user_id": sdr}),
+        ("plan_rows", f"/api/v2/plan/people/{sdr}/activity-rows", "admin", {"kind": "touches", "period": "month"}),
+    ):
+        response = await api.get(path, params=params, headers=bearer(w[who]))
+        assert response.status_code == 200, (name, response.text[:200])
+        out[name] = response.json()
+    return out
+
+
+async def test_every_figure_is_the_same_with_the_shared_pass_on_as_off_including_the_exclusion_and_the_gate_lines(api, db_session, monkeypatch):
+    w = await _fixture(db_session)
+    plain = await _everything(api, w)
+    monkeypatch.setattr(reach, "CACHE_SECONDS", 30.0)
+    first = await _everything(api, w)   # builds the passes
+    second = await _everything(api, w)  # served from them
+    assert first == plain and second == plain
+    assert reach._cache  # the share was really used
+    # The exclusion is in what was compared: the parked deal's touch while it was worked, the worked deal's and the customer's are out; the others count.
+    row = next(r for r in plain["activity"]["sdrs"] if r["id"] == str(w["sdr_id"]))
+    assert row["calls"] >= 1 and row["emails"] >= 1
+    # The SDR pay gate lines (touches and dials against their targets) are part of the card compared above.
+    assert {m["key"] for m in plain["card"]["sdr"]["activity"]} >= {"touches", "dials"}
+
+
+async def test_two_workspaces_never_share_a_pass_and_each_persons_lines_stay_their_own(api, db_session, monkeypatch):
+    w = await _fixture(db_session)
+    monkeypatch.setattr(reach, "CACHE_SECONDS", 30.0)
+    window = dict(window_days=30)
+    sales = (await api.get("/api/v2/analytics/mine", params=window, headers=bearer(w["sdr"]))).json()["activity"]["calls"]
+    await api.get("/api/v2/analytics/partners/mine", params=window, headers={**bearer(w["admin"]), **PARTNER})
+    assert (await api.get("/api/v2/analytics/mine", params=window, headers=bearer(w["sdr"]))).json()["activity"]["calls"] == sales
+    stages = await load_stages(db_session)
+    now = utc_now_naive()
+    mine = await reach.load(db_session, now - timedelta(days=30), now, stages, keep=w["sdr_id"])
+    other = await reach.load(db_session, now - timedelta(days=30), now, stages, keep=w["ae_id"])
+    assert mine is not other and len(reach._cache) >= 2
+    assert all(event.channel for event in (mine.by_rep.get(w["sdr_id"]) or reach.Work()).events)
+    assert not (other.by_rep.get(w["sdr_id"]) or reach.Work()).events  # the AE's keep holds none of the SDR's lines
+
+
+async def test_a_failed_pass_is_not_kept_and_asking_while_one_is_built_runs_it_once(db_session, monkeypatch):
+    monkeypatch.setattr(reach, "CACHE_SECONDS", 30.0)
+    stages = await load_stages(db_session)
+    now = utc_now_naive()
+    calls = {"n": 0}
+    real = reach._load
+
+    async def flaky(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("database hiccup")
+        await asyncio.sleep(0.2)
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(reach, "_load", flaky)
+    with pytest.raises(RuntimeError):
+        await reach.load(db_session, now - timedelta(days=7), now, stages)
+    assert not reach._cache  # nothing kept from the failure
+    # Two callers at once: one build serves both (the second runs on its own session in production; here they share the test's, so run them in turn).
+    first = await reach.load(db_session, now - timedelta(days=7), now, stages)
+    again = await reach.load(db_session, now - timedelta(days=7), now, stages)
+    assert again is first and calls["n"] == 2
+
+
+async def test_timing_of_a_page_load_with_and_without_the_shared_pass(api, db_session, monkeypatch, capsys):
+    """Not a gate: prints the before and after for the same fixture (a page asks for the same pass four times)."""
+    w = await _fixture(db_session)
+    now = utc_now_naive()
+    sdr = w["sdr_id"]
+    account = await make_account(db_session, name="Bulk Co", sdr_id=sdr, assigned_to_id=w["ae_id"])
+    people = [await make_prospect(db_session, account, sdr_id=sdr, email=f"b{i}.{uuid.uuid4().hex[:6]}@bulk.example") for i in range(40)]
+    for i in range(1500):
+        await add_activity(db_session, type="call", medium="call", source="manual", created_by_id=sdr, created_at=now - timedelta(minutes=5 + i), contact_id=people[i % 40], call_outcome="attempted")
+    await db_session.commit()
+
+    async def page():
+        started = time.perf_counter()
+        for path, who, params in (
+            ("/api/v2/analytics/mine", "sdr", {"window_days": 30}),
+            ("/api/v2/analytics/activity", "admin", {"window_days": 30}),
+            ("/api/v2/analytics/funnel", "admin", {"window_days": 30}),
+            ("/api/v2/plan/me", "sdr", {}),
+        ):
+            await api.get(path, params=params, headers=bearer(w[who]))
+        return time.perf_counter() - started
+
+    before = await page()
+    monkeypatch.setattr(reach, "CACHE_SECONDS", 30.0)
+    cold = await page()
+    warm = await page()
+    with capsys.disabled():
+        print(f"\nTIMING page of four requests, 30 days, 1,500 extra calls: shared pass off {before:.2f}s, on (first load) {cold:.2f}s, on (repeat) {warm:.2f}s")

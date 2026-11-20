@@ -6,7 +6,8 @@ import { useGetAnalyticsActivity } from "@/shared/api/generated/analytics/analyt
 import type { RepActivity } from "@/shared/api/generated/model";
 import type { ActivityMetric } from "@/shared/api/legacyDrilldowns";
 import { cn } from "@/shared/lib/cn";
-import { Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
+import { Card, CardHeader, ErrorState } from "@/shared/ui";
+import { StillLoading } from "../StillLoading";
 import { ActivitySheet, type ActivityDrill } from "../ActivitySheet";
 import { answeredLabel } from "../answered";
 import { ActivityKindSheet, type KindDrill } from "./ActivityKindSheet";
@@ -73,7 +74,7 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
   const [drill, setDrill] = useState<ActivityDrill | null>(null);
   const [kindDrill, setKindDrill] = useState<KindDrill | null>(null);
   const [unassignedOpen, setUnassignedOpen] = useState(false);
-  if (activity.isLoading) return <Skeleton className="h-96" />;
+  if (activity.isLoading) return <StillLoading onRetry={() => void activity.refetch()} />;
   if (activity.error || !activity.data) return <ErrorState title="Couldn't load activity" />;
   const { sdrs, aes, others, no_rep: noRep, sdr_targets: targets, campaign } = activity.data;
   const unassignedTouches = (noRep.unassigned_calls ?? 0) + (noRep.unassigned_emails ?? 0) + (noRep.unassigned_linkedin ?? 0);

@@ -8,7 +8,8 @@ import { dealsLink } from "@/features/plan/planFilter";
 import { useGetAnalyticsMine } from "@/shared/api/generated/analytics/analytics";
 import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
-import { Button, Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
+import { Button, Card, CardHeader, ErrorState } from "@/shared/ui";
+import { StillLoading } from "../StillLoading";
 import { compactMoney } from "../charts/delta";
 import { StatTile } from "../charts/StatTile";
 import { stageLabel } from "../labels";
@@ -31,7 +32,7 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
   const [params, setParams] = useSearchParams();
   const mine = useGetAnalyticsMine(v2Params(scope), { query: { placeholderData: keepPreviousData } });
   const [panel, setPanel] = useState<Omit<KindDrill, "repId" | "repName"> | null>(null);
-  if (mine.isLoading) return <Skeleton className="h-96" />;
+  if (mine.isLoading) return <StillLoading onRetry={() => void mine.refetch()} />;
   if (mine.error || !mine.data) return <ErrorState title="Couldn't load your numbers" />;
   const d = mine.data;
   const me = { ...d.activity, linkedin_connects: d.activity.linkedin_connects ?? 0, linkedin_messages: d.activity.linkedin_messages ?? 0 };

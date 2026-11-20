@@ -9,6 +9,8 @@ outreach to a prospect (``lifecycle.not_outreach_off``, the one condition the Qu
 """
 from __future__ import annotations
 
+import asyncio
+import time
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -26,7 +28,7 @@ from gtm.modules.reports import calls as call_rules
 from gtm.modules.reports import mail
 from gtm.modules.sequences import touch_kinds
 from gtm.modules.accounts import touch_owners
-from gtm.platform import ownership
+from gtm.platform import ownership, workspace
 from gtm.platform.domains import is_test_prospect
 
 
@@ -118,7 +120,57 @@ class Reach:
         return total
 
 
+# One pass per (workspace, period, filters) for a short while, shared by every card that builds from it (Activity, My numbers, Quota, the lists, the funnel), and one run for
+# requests that ask while it is being built (20 Nov: a first load repeated the same reads for each card and queued behind itself). A pass is the same for every viewer: who may
+# see whose figures is decided by each caller before it reads one. Never a failed pass: an error is raised to its caller and nothing is kept. Figures lag a write by up to CACHE_SECONDS.
+CACHE_SECONDS = 30.0
+_CACHE_MAX = 64
+_cache: dict[tuple, tuple[float, "Reach"]] = {}
+_inflight: dict[tuple, "asyncio.Future[Reach | None]"] = {}
+
+
+def _key(session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies, keep, within, keep_unassigned) -> tuple:
+    # The end of a live period is "now", different by microseconds for each card: share the pass within the same half minute.
+    shared_end = end.replace(second=(end.second // 30) * 30, microsecond=0)
+    return (
+        workspace.current(session), start, shared_end, repr(stages), tuple(sorted(geographies)) if geographies else None, keep,
+        (len(within), hash(frozenset(within))) if within is not None else None, keep_unassigned,
+    )  # fmt: skip
+
+
 async def load(
+    session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None, keep: uuid.UUID | None = None, within: set[uuid.UUID] | None = None, keep_unassigned: bool = False,
+) -> "Reach":  # fmt: skip
+    """The pass ``_load`` makes, shared for ``CACHE_SECONDS`` by everything that asks for the same period and filters (see the note above)."""
+    if CACHE_SECONDS <= 0:
+        return await _load(session, start, end, stages, geographies, keep, within, keep_unassigned)
+    key = _key(session, start, end, stages, geographies, keep, within, keep_unassigned)
+    now = time.monotonic()
+    hit = _cache.get(key)
+    if hit and hit[0] > now:
+        return hit[1]
+    running = _inflight.get(key)
+    if running is not None:
+        shared = await asyncio.shield(running)
+        if shared is not None:  # None: the one that was building it failed or was cancelled, so build it here
+            return shared
+    future: asyncio.Future[Reach | None] = asyncio.get_running_loop().create_future()
+    _inflight[key] = future
+    result: Reach | None = None
+    try:
+        result = await _load(session, start, end, stages, geographies, keep, within, keep_unassigned)
+        if len(_cache) >= _CACHE_MAX:
+            for old in sorted(_cache, key=lambda k: _cache[k][0])[: _CACHE_MAX // 4]:
+                _cache.pop(old, None)
+        _cache[key] = (time.monotonic() + CACHE_SECONDS, result)
+        return result
+    finally:
+        _inflight.pop(key, None)
+        if not future.done():
+            future.set_result(result)
+
+
+async def _load(
     session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None, keep: uuid.UUID | None = None, within: set[uuid.UUID] | None = None, keep_unassigned: bool = False,
 ) -> Reach:  # fmt: skip
     """``keep``: also hold each call and email counted for this person (``Work.events``); ``keep_unassigned``: the same for the touches nobody's number holds (Unassigned), each with who made it.
