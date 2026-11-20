@@ -6816,6 +6816,7 @@ export * from './toolConnectionViewLastError';
 export * from './toolConnectionViewLastPeriod';
 export * from './toolConnectionViewLastStatus';
 export * from './toolConnectionViewLastSyncedAt';
+export * from './toolConnectionViewPullSince';
 export * from './toolDryRunResult';
 export * from './toolDryRunResultNumbers';
 export * from './toolFieldView';

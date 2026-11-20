@@ -13,7 +13,7 @@ import {
 import type { ToolConnectionView, ToolDryRunResult, ToolTestResult } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/lib/format";
-import { Button, ErrorState, Field, Input, Skeleton, toast } from "@/shared/ui";
+import { Badge, Button, ErrorState, Field, Input, Skeleton, toast } from "@/shared/ui";
 import { SettingsCard } from "../ui/SettingsCard";
 import { BrevoLists } from "./BrevoLists";
 import { GoogleSyncCard } from "./GoogleSyncCard";
@@ -22,6 +22,7 @@ import { RecotapFeedCard } from "./RecotapFeedCard";
 import { RecotapTierCard } from "./RecotapTierCard";
 import { TestScopeLine } from "./TestScopeLine";
 
+const formatIst = (value: string) => new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) + " IST";
 const problem = (error: unknown, fallback: string) => (isApiError(error) ? error.message : fallback);
 
 function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean }) {
@@ -43,7 +44,7 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
   return (
     <SettingsCard
       title={tool.label}
-      status={tool.enabled ? "On" : "Off"}
+      status={tool.enabled ? <Badge tone="success">On</Badge> : <Badge tone="neutral">Off</Badge>}
       description={tool.about}
     >
       <div className="flex flex-col gap-3">
@@ -93,7 +94,7 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
             </>
           )}
           {tool.enabled ? (
-            <Button size="sm" variant="secondary" disabled={refreshNow.isPending} onClick={() => refreshNow.mutate({ tool: tool.tool }, { onSuccess: () => { toast.success("Refreshed"); void refresh(); }, onError: (e) => toast.error(problem(e, "Couldn't refresh.")) })}>
+            <Button size="sm" variant="secondary" title="Runs the daily sync now, for real" disabled={refreshNow.isPending} onClick={() => refreshNow.mutate({ tool: tool.tool }, { onSuccess: () => { toast.success("Refreshed"); void refresh(); }, onError: (e) => toast.error(problem(e, "Couldn't refresh.")) })}>
               {refreshNow.isPending ? "Refreshing…" : "Refresh"}
             </Button>
           ) : null}
@@ -107,6 +108,11 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
           </Button>
         </span>
         <p className="text-xs text-fg-muted">Test connection and Dry run only read from the tool and keep nothing. Keys are kept sealed and are never shown again. It reads {tool.cadence === "daily" ? "once a day" : "every Tuesday"}.</p>
+        {tool.enabled ? (
+          <p className="text-xs text-fg-muted">
+            {leadForms ? "Refresh reads new responses now, on the live path, and works like the daily 06:00 IST run: it adds leads for real and sets the start point if there is none." : "Refresh runs what the schedule runs, now, on the live path: it writes for real."}
+          </p>
+        ) : null}
         {tested ? (
           tested.ok ? <p role="status" className="text-sm">{tested.message}</p>
           : /^Framer('s project did not| was connected)/.test(tested.message) ? <p role="status" className="text-sm text-amber-600">Framer's project didn't open: {tested.message}</p>
@@ -118,6 +124,13 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
             {dry.notes?.length ? <>Dry run for {formatDay(dry.period)} (nothing was kept): {dry.notes.join(" ")}</> : <>Dry run for {formatDay(dry.period)}: nothing was kept. It would write {formatNumber(dry.written)} {dry.written === 1 ? "number" : "numbers"} ({formatNumber(dry.skipped_manual)} left alone because someone entered them).</>}
             {"aeo_engines" in dry.numbers ? ` AI answers: ${formatNumber(dry.numbers.aeo_answers_read)} answers read across ${formatNumber(dry.numbers.aeo_engines)} engines; ${formatNumber(dry.numbers.aeo_numbers_written)} engine numbers would be written, ${formatNumber(dry.numbers.aeo_skipped)} skipped.` : ""}
             {!dry.notes?.length && Object.entries(dry.numbers).some(([k]) => k.startsWith("leads_")) ? ` People: ${formatNumber(dry.numbers.leads_new)} new event leads, ${formatNumber(dry.numbers.leads_existing)} already in the CRM, ${formatNumber(dry.numbers.webinars_unmatched)} webinars with no matching event.` : ""}
+          </p>
+        ) : null}
+        {leadForms ? (
+          <p role="note" className="text-xs text-fg-muted">
+            {tool.pull_since
+              ? `Start point: ${formatIst(tool.pull_since)}. Only responses submitted after it are imported.`
+              : "Start point: not set yet. The first real run (every day at 06:00 IST) sets it and imports nothing. Only responses submitted after the start point are ever imported; earlier ones are not (the CSV upload still takes them)."}
           </p>
         ) : null}
         {tool.last_synced_at ? (

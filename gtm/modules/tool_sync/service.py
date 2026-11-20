@@ -116,7 +116,7 @@ async def view(session: AsyncSession, spec: ToolSpec) -> ToolConnectionView:
     return ToolConnectionView(
         tool=spec.tool, label=spec.label, about=spec.about, cadence=spec.cadence, enabled=row.enabled, ready=_ready(spec, row), csv_fallback=spec.csv_fallback,
         fields=[ToolFieldView(name=f.name, label=f.label, secret=f.secret, saved=bool(values.get(f.name)), value=None if f.secret else values.get(f.name)) for f in spec.fields],
-        last_synced_at=row.last_synced_at, last_period=row.last_period, last_status=row.last_status, last_error=row.last_error,
+        last_synced_at=row.last_synced_at, pull_since=pull_window.start_point(row.settings), last_period=row.last_period, last_status=row.last_status, last_error=row.last_error,
         recent=[ToolRunView(period=r.period, kind=r.kind, status=r.status, error=r.error, finished_at=r.finished_at, **pull_window.run_fields(r.counts)) for r in runs],
     )  # fmt: skip
 

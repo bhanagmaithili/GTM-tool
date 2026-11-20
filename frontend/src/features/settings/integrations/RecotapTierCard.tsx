@@ -7,7 +7,7 @@ import {
 } from "@/shared/api/generated/marketing-tool-connections/marketing-tool-connections";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber } from "@/shared/lib/format";
-import { Button, Skeleton, toast } from "@/shared/ui";
+import { Badge, Button, Skeleton, toast } from "@/shared/ui";
 import { SettingsCard } from "../ui/SettingsCard";
 
 /** Send each account's ABM tier to Recotap with the daily account push the CRM already makes. Off by default; marketing admins only. */
@@ -21,7 +21,7 @@ export function RecotapTierCard() {
   return (
     <SettingsCard
       title="Recotap: send the ABM tier"
-      status={s.enabled ? "On" : "Off"}
+      status={s.enabled ? <Badge tone="success">On</Badge> : <Badge tone="neutral">Off</Badge>}
       description="The CRM already sends every live account to Recotap each day. When this is On, an account that has an ABM tier also carries it (a Recotap field, or a tag if Recotap will not create the field). Off means the daily send is exactly what it was. Nothing else changes in Recotap."
     >
       <div className="flex flex-col gap-3">

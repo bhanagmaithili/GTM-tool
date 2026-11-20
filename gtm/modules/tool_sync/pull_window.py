@@ -6,7 +6,7 @@ beside the counts and shown on the card in place of the generic numbers line. A 
 from __future__ import annotations
 
 from contextvars import ContextVar
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,15 @@ from gtm.platform.errors import Unprocessable
 IS_DRY: ContextVar[bool] = ContextVar("tool_sync_is_dry", default=False)  # a pull may read more freely when nothing will be kept
 _KEPT = ("leads_", "aeo_")
 _KEPT_NAMES = ("forms", "forms_failed", "responses", "pull_switch_off")
+
+
+def start_point(settings: dict[str, Any] | None) -> datetime | None:
+    """The tool's pull cursor (settings key ``pull_since``), as the card shows it; None while none is set."""
+    try:
+        moment = datetime.fromisoformat(str((settings or {}).get("pull_since") or ""))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def dry_period(spec: ToolSpec, today: date, days: int | None, default: date) -> date:

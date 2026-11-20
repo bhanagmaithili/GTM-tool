@@ -252,3 +252,10 @@ async def test_a_dry_run_or_a_switch_off_run_leaves_the_start_point_alone_and_a_
     assert f"A real run only imports responses from {start:%d %b %Y %H:%M} UTC on" in " ".join(got["notes"])
     await _real(db_session, {0: [_dated(1, NOW)]})  # a real run with the pull switch off
     assert await cursor_mod.read(db_session) == start
+
+
+async def test_the_card_gets_the_start_point_from_the_tools_settings(db_session):
+    assert (await service.view(db_session, service.spec_of("linkedin_leads"))).pull_since is None
+    await cursor_mod.write(db_session, datetime(2026, 11, 20, 19, 30, tzinfo=UTC))
+    assert (await service.view(db_session, service.spec_of("linkedin_leads"))).pull_since == datetime(2026, 11, 20, 19, 30, tzinfo=UTC)
+    assert pull_window.start_point({"pull_since": "not a time"}) is None and pull_window.start_point(None) is None
