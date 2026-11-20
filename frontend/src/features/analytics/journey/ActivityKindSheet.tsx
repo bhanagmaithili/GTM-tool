@@ -2,9 +2,9 @@ import { useState } from "react";
 
 import { useGetAnalyticsMineActivity } from "@/shared/api/generated/analytics/analytics";
 import type { GetAnalyticsMineActivityKind, RepActivity } from "@/shared/api/generated/model";
-import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
 import { Dialog } from "@/shared/ui";
+import { chip } from "../chip";
 import { ActivityRowsList, PAGE, useActivityQuery, type ActivityChannel } from "../ActivityRowsList";
 import { scopeLabel, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 
@@ -41,7 +41,6 @@ const WAYS: Way[] = [
   { label: "LinkedIn replies", kind: "linkedin_replies", count: (r) => r.linkedin_replies ?? 0, tones: true },
 ];
 
-const chip = (on: boolean) => cn("rounded-full border px-3 py-1 text-xs", on ? "border-fg bg-fg text-bg" : "border-line text-fg-muted hover:text-fg");
 
 /** The lines one Activity number counts: the list is the pass that counted them, so its total is the number the click came from. A line with text opens to show it. */
 export function ActivityKindSheet({ drill, scope, onClose }: { drill: KindDrill; scope: AnalyticsScope; onClose: () => void }) {
@@ -51,7 +50,7 @@ export function ActivityKindSheet({ drill, scope, onClose }: { drill: KindDrill;
   const [tone, setTone] = useState<Tone | undefined>(drill.tone);
   const way = WAYS.find((w) => w.kind === kind && Boolean(w.connected) === connected);
   const { data, isLoading, isError } = useGetAnalyticsMineActivity({
-    kind, user_id: drill.repId, ...(connected ? { connected: true } : {}), ...(tone && (!drill.row || way?.tones) ? { tone } : {}),
+    kind, user_id: drill.repId || undefined, ...(connected ? { connected: true } : {}), ...(tone && (!drill.row || way?.tones) ? { tone } : {}),
     ...v2Params(scope), q: controls.query.q || undefined, channel: controls.query.channel || undefined, offset: controls.query.offset, limit: PAGE,
   });
   const title = drill.row ? [way?.label ?? drill.title, tone ? (tone === "positive" ? "positive" : "negative") : ""].filter(Boolean).join(" · ") : drill.title;

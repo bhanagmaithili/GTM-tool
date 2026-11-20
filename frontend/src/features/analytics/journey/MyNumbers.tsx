@@ -1,5 +1,5 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowRight, Layers, Route, Sparkles } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -14,6 +14,7 @@ import { StatTile } from "../charts/StatTile";
 import { stageLabel } from "../labels";
 import { scopeLabel, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 import { drillLink } from "./drillFilter";
+import { ActivityKindSheet, type KindDrill } from "./ActivityKindSheet";
 import { MineActivityList } from "./MineActivityList";
 import { CampaignsTab } from "../campaigns/CampaignsTab";
 import { CardTitle } from "./CardTitle";
@@ -28,6 +29,7 @@ type ListKind = (typeof LISTS)[number];
 export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNode }) {
   const [params, setParams] = useSearchParams();
   const mine = useGetAnalyticsMine(v2Params(scope), { query: { placeholderData: keepPreviousData } });
+  const [panel, setPanel] = useState<Omit<KindDrill, "repId" | "repName"> | null>(null);
   if (mine.isLoading) return <Skeleton className="h-96" />;
   if (mine.error || !mine.data) return <ErrorState title="Couldn't load your numbers" />;
   const d = mine.data;
@@ -70,7 +72,7 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
         <StatTile label="Emails" onOpen={me.emails > 0 ? () => openList(list === "emails" ? null : "emails") : undefined} value={formatNumber(me.emails)} detail={weekly?.emails_sent ? `Weekly target ${weekly.emails_sent}` : undefined} hint="Emails you sent in the period, manual and from campaigns." />
         <StatTile label="LinkedIn connects" onOpen={me.linkedin_connects > 0 ? () => openList(list === "linkedin_connects" ? null : "linkedin_connects") : undefined} value={formatNumber(me.linkedin_connects)} detail={`${formatNumber(me.accepted)} accepted`} hint="LinkedIn connection requests you sent in the period: sent by the Watchtower extension or marked sent by you. Accepted is what the log says came back." />
         <StatTile label="LinkedIn messages" onOpen={me.linkedin_messages > 0 ? () => openList(list === "linkedin_messages" ? null : "linkedin_messages") : undefined} value={formatNumber(me.linkedin_messages)} hint="LinkedIn messages you sent in the period, same sources as connection requests. A reply that came in is not counted here." />
-        <StatTile label="Responded" splitLinks to={drillLink("people_responded", scope, me.responded)} value={formatNumber(me.responded)} detail={<>{drillLink("people_positive", scope, me.positive) ? <Link to={drillLink("people_positive", scope, me.positive) ?? ""} className={linkClass} onClick={(event) => event.stopPropagation()}>{me.positive} positive</Link> : `${me.positive} positive`}{" · "}{drillLink("people_negative", scope, me.negative) ? <Link to={drillLink("people_negative", scope, me.negative) ?? ""} className={linkClass} onClick={(event) => event.stopPropagation()}>{me.negative} negative</Link> : `${me.negative} negative`}</>} hint="People who answered you in the period: a connected call, an email back or a LinkedIn reply." />
+        <StatTile label="Responded" splitLinks onOpen={me.responded > 0 ? () => setPanel({ kind: "responded", title: "Responded", row: d.activity }) : undefined} value={formatNumber(me.responded)} detail={<>{me.positive > 0 ? <button type="button" className={linkClass} onClick={(event) => { event.stopPropagation(); setPanel({ kind: "responded", title: "Responded", tone: "positive", row: d.activity }); }}>{me.positive} positive</button> : `${me.positive} positive`}{" · "}{me.negative > 0 ? <button type="button" className={linkClass} onClick={(event) => { event.stopPropagation(); setPanel({ kind: "responded", title: "Responded", tone: "negative", row: d.activity }); }}>{me.negative} negative</button> : `${me.negative} negative`}</>} hint="People who answered you in the period: a connected call, an email back or a LinkedIn reply, each once. Click for them by way of answering, with what they wrote." />
         {ae ? (
           <>
             <StatTile label="New meetings" to={drillLink("new_meetings", scope, me.new_meetings)} value={formatNumber(me.new_meetings)} hint="Deals you own where the account reached Demo scheduled for the first time in the period, each once, on the day it got there. A repeat meeting isn't new." detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
@@ -80,6 +82,7 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
           <StatTile label="Meetings booked" to={drillLink("meeting", scope, me.booked)} value={formatNumber(me.booked)} detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} hint="Accounts where you booked a first meeting in the period." />
         )}
       </div>
+      {panel ? <ActivityKindSheet drill={{ ...panel, repId: "", repName: "You" }} scope={scope} onClose={() => setPanel(null)} /> : null}
       {list ? <MineActivityList kind={list} scope={scope} connected={connected && list === "calls"} onClose={() => openList(null)} /> : null}
       <section aria-label="Your outreach" className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-fg">Your outreach · {scopeLabel(scope)}</h2>

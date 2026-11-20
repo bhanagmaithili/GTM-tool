@@ -22,9 +22,12 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.plan import service
+from gtm.modules.accounts import touch_owners
 from gtm.modules.analytics import drill
 from gtm.modules.analytics import reach as reach_rules
 from gtm.modules.analytics.vocabulary import load_stages
+from gtm.modules.plan import activity as plan_activity
+from gtm.modules.reports import activity_report, calls, mail
 from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -111,13 +114,37 @@ async def raws_of(session: AsyncSession, found: list[reach_rules.Event]) -> list
 
 
 async def raw_rows(session: AsyncSession, user_id: uuid.UUID, kind: Kind, start: datetime, end: datetime, tone: Tone | None = None) -> list[_Raw]:
-    """Every row behind ``kind``'s figure for one person in [start, end), naive UTC, newest first: the lines of the Activity tab's pass."""
+    """Every row behind ``kind``'s figure for one person in [start, end), naive UTC, newest first: the lines of the Activity tab's pass (Touches and Dials: the pay gate's own rule while it keeps the old one)."""
+    if kind in ("touches", "dials") and not plan_activity.PAY_GATE_USES_ACTIVITY_PASS:
+        return await legacy_rows(session, user_id, kind, start, end)
     reach = await reach_rules.load(session, start, end, await load_stages(session), keep=user_id)
     work = reach.by_rep.get(user_id) or reach_rules.Work()
     found = drill.responded_lines(work) if kind == "responded" else [event for event in work.events if event.channel in _WANTED[kind] and (event.connected or kind != "connected_calls")]
     if tone:
         found = [event for event in found if event.contact_id in reach.people and (reach.positive({event.contact_id}) if tone == "positive" else reach.negative({event.contact_id}))]
     return await raws_of(session, sorted(found, key=lambda event: event.at, reverse=True))
+
+
+async def legacy_rows(session: AsyncSession, user_id: uuid.UUID, kind: str, start: datetime, end: datetime) -> list[_Raw]:
+    """Every row behind ``kind``'s figure for one person in [start, end), naive UTC, newest first."""
+    rows: list[_Raw] = []
+    owners = await touch_owners.touch_owners(session)
+    if kind in ("touches", "emails"):
+        index = await mail.index_of(session)
+        for rep, row, bucket in mail.counted_sends(await mail.load_rows(session, start, end, False), index, owners):
+            if rep == user_id:
+                credit = owners.credit(rep, row.contact_id, row.deal_id)
+                rows.append(_Raw(at=row.created_at, channel="email", kind=bucket, contact_id=row.contact_id, deal_id=row.deal_id,
+                                 person=_line(row.email_to, 80), subject=_line(row.email_subject), why=credit.why, account_owner=credit.account_owner))  # fmt: skip
+    if kind in ("touches", "dials"):
+        for call in await calls.load(session, start, end, owners, False):
+            if call.rep_id == user_id:
+                rows.append(_Raw(at=call.at, channel="call", kind="call", contact_id=call.contact_id, deal_id=call.deal_id, outcome=call.disposition or call.outcome, why=call.why, account_owner=call.account_owner))
+    if kind in ("touches", "linkedin"):
+        for row in await activity_report.touch_rows(session, start, end, user_id, plan_activity.PLAN_CHANNELS, owners, False):
+            rows.append(_Raw(at=row.created_at, channel=row.channel, kind="touch", contact_id=row.contact_id, deal_id=row.deal_id,
+                             subject=_line(row.content), text=_text(row.content), outcome=_line(row.call_outcome, 60), why=row.why, account_owner=row.account_owner))  # fmt: skip
+    return sorted(rows, key=lambda r: r.at, reverse=True)
 
 
 async def _names(session: AsyncSession, rows: list[_Raw]) -> tuple[dict, dict, dict]:

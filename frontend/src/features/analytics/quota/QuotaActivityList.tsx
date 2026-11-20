@@ -2,16 +2,15 @@ import { useState } from "react";
 
 import { useActivityRows } from "@/shared/api/generated/plan/plan";
 import type { ActivityRowsKind } from "@/shared/api/generated/model";
-import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
 import { Card, CardBody, CardHeader } from "@/shared/ui";
+import { chip } from "../chip";
 import { ActivityRowsList, PAGE, useActivityQuery, type ActivityChannel } from "../ActivityRowsList";
 
 const KIND_LABEL: Record<ActivityRowsKind, string> = {
   dials: "Dials", connected_calls: "Connected calls", touches: "Touches", emails: "Emails sent", linkedin: "LinkedIn connects and messages", responded: "People who answered", email_replies: "Email replies", linkedin_replies: "LinkedIn replies",
 };
 const WAYS: ActivityRowsKind[] = ["responded", "connected_calls", "email_replies", "linkedin_replies"];
-const chip = (on: boolean) => cn("rounded-full border px-3 py-1 text-xs", on ? "border-fg bg-fg text-bg" : "border-line text-fg-muted hover:text-fg");
 
 interface Props {
   userId: string;

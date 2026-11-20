@@ -282,27 +282,44 @@ async def test_touches_at_customers_and_at_accounts_with_a_deal_being_worked_are
         assert listed["total"] == len(listed["items"]) == after[key], kind
 
 
-async def test_the_quota_card_shows_the_activity_tabs_numbers_and_each_opens_the_same_list(api, db_session):
-    """Quota == Activity for the same person and period, and every Quota activity figure's list is the pass that counted it (R4.6, R3.6)."""
+async def test_the_quota_card_shows_the_activity_tabs_numbers_and_each_opens_the_same_list(api, db_session, monkeypatch):
+    """Quota == Activity for the same person and period, and every Quota activity figure's list is the pass that counted it (R4.6, R3.6).
+
+    The pay gate's Touches and Dials keep their old rule until ``PAY_GATE_USES_ACTIVITY_PASS`` is switched on: they then equal Activity too.
+    """
+    from gtm.modules.plan import activity as plan_activity
+
     w = await _world(db_session)
     now = utc_now_naive()
     account = await make_account(db_session, name="Quota Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
     person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"qq.{uuid.uuid4().hex[:6]}@quota.example")
     await add_activity(db_session, type="linkedin", medium="linkedin", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT, contact_id=person, content="Hello there", metadata={"event": "linkedin_message"})
     await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", created_at=now - RECENT, contact_id=person, content="Yes please", metadata={"event": "reply_received"})
-    # A call on a deal past the demo is the AE working it: out of Activity, so out of Quota too.
+    # A call on a deal past the demo is the AE working it: out of Activity.
     late = await make_deal(db_session, await make_account(db_session, name="Past Demo Co"), name="Late", stage="poc_wip", assigned_to_id=w["ae_id"])
     await add_activity(db_session, type="call", medium="call", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT, contact_id=person, call_outcome="attempted", deal_id=late)
+    # A calendar answer is not a reply.
+    await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=person, email_from="qq@quota.example", email_to="sam@beacon.li", email_subject="Accepted: Intro call", email_message_id=f"cal-{uuid.uuid4().hex[:6]}", created_by_id=w["sdr_id"], created_at=now - RECENT)
     await db_session.commit()
 
-    team = await _get(api, "/api/v2/analytics/activity", w["admin"])
-    row = next(r for r in team["sdrs"] if r["id"] == str(w["sdr_id"]))
-    card = await _get(api, f"/api/v2/plan/people/{w['sdr_id']}", w["admin"], period="month")
-    measures = {m["key"]: m["value"] for m in card["sdr"]["activity"]}
-    assert measures["dials"] == row["calls"] and measures["emails"] == row["emails"] and measures["linkedin"] == row["linkedin"] and measures["responded"] == row["responded"]
-    assert measures["touches"] == row["calls"] + row["emails"] + row["linkedin"]
-    for kind, count in (("dials", row["calls"]), ("emails", row["emails"]), ("linkedin", row["linkedin"]), ("touches", measures["touches"]), ("responded", row["responded"]), ("linkedin_replies", row["linkedin_replies"])):
-        listed = await _get(api, f"/api/v2/plan/people/{w['sdr_id']}/activity-rows", w["admin"], kind=kind, period="month")
-        assert listed["all_total"] == listed["total"] == len(listed["items"]) == count, kind
+    async def check(gate_on: bool):
+        monkeypatch.setattr(plan_activity, "PAY_GATE_USES_ACTIVITY_PASS", gate_on)
+        team = await _get(api, "/api/v2/analytics/activity", w["admin"])
+        row = next(r for r in team["sdrs"] if r["id"] == str(w["sdr_id"]))
+        card = await _get(api, f"/api/v2/plan/people/{w['sdr_id']}", w["admin"], period="month")
+        measures = {m["key"]: m["value"] for m in card["sdr"]["activity"]}
+        assert (measures["emails"], measures["linkedin"], measures["responded"]) == (row["emails"], row["linkedin"], row["responded"])
+        assert row["email_replies"] == 1  # the world's one reply, not the calendar answer
+        if gate_on:
+            assert measures["dials"] == row["calls"] and measures["touches"] == row["calls"] + row["emails"] + row["linkedin"]
+        else:
+            assert measures["dials"] == row["calls"] + 1  # the call on the past-demo deal still counts for the gate, as before
+        for kind, count in (("dials", measures["dials"]), ("emails", row["emails"]), ("linkedin", row["linkedin"]), ("touches", measures["touches"]), ("responded", row["responded"]), ("linkedin_replies", row["linkedin_replies"])):
+            listed = await _get(api, f"/api/v2/plan/people/{w['sdr_id']}/activity-rows", w["admin"], kind=kind, period="month")
+            assert listed["all_total"] == listed["total"] == len(listed["items"]) == count, (kind, gate_on)
+        return measures
+
+    await check(False)
+    await check(True)
     texts = await _get(api, f"/api/v2/plan/people/{w['sdr_id']}/activity-rows", w["admin"], kind="linkedin", period="month")
     assert "Hello there" in {item["text"] for item in texts["items"]}
