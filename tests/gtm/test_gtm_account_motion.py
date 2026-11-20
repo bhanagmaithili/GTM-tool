@@ -305,3 +305,18 @@ async def test_a_verdict_with_a_motion_also_sets_the_accounts_motion_when_it_has
     await verdict(partner_only, "M2")
     await verdict(both, "M2")
     assert (partner_only.motion, both.motion) == (None, "M2")
+
+
+async def test_a_failing_partner_only_check_skips_the_copy_and_leaves_the_verdict_saved(db_session, monkeypatch):
+    from sqlalchemy import column, table
+
+    from gtm.modules.accounts import icp_verdict, partner_only
+
+    ana = await make_user(db_session)
+    account = await company(db_session, name="Check Fails")
+    # A query the database refuses (no such table): the transaction would be unusable afterwards without a savepoint around it.
+    monkeypatch.setattr(partner_only, "partner_only_ids", lambda: select(column("id")).select_from(table("no_such_table")))
+    await icp_verdict.set_verdict(db_session, account, "Target", motion="M1", tier="A", reason=None, by=ana, now=NOW)
+    assert (account.icp_verdict, account.icp_motion, account.motion) == ("Target", "M1", None)  # the verdict stands, the copy was skipped
+    await db_session.commit()  # the transaction is still good
+    assert (await db_session.scalar(select(AccountRecord.icp_motion).where(AccountRecord.id == account.id))) == "M1"

@@ -158,9 +158,10 @@ async def copy_from_verdict(session: AsyncSession, company: AccountRecord, motio
     from gtm.modules.accounts.partner_only import partner_only_ids
 
     try:
-        if await session.scalar(select(AccountRecord.id).where(AccountRecord.id == company.id, AccountRecord.id.in_(partner_only_ids()))) is not None:
-            return None
-    except Exception:  # noqa: BLE001 - the verdict must never fail on this
+        async with session.begin_nested():  # a failed query is undone on its own: without it Postgres would fail the verdict's whole transaction
+            if await session.scalar(select(AccountRecord.id).where(AccountRecord.id == company.id, AccountRecord.id.in_(partner_only_ids()))) is not None:
+                return None
+    except Exception:  # noqa: BLE001 - the verdict must never fail on this: skip the copy, keep the verdict
         return None
     change, _ = await fill_if_empty(session, company, offered=motion, by=by, why="the ICP verdict", now=now, how="Copied from", offered_as="its motion")
     return change
