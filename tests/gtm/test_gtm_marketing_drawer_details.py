@@ -47,7 +47,7 @@ async def test_nothing_readable_left_means_no_details(api, db_session):
     me, headers = await _person(db_session)
     for old in ("Type: task\nSource: D1 7.2 item 3", "B1 6.1 items 1, 2 and 18", None, "fyi D1 3.3"):
         tid = await _with(db_session, me, old)
-        assert (await api.get(f"{URL}/tasks/{tid}/details", headers=headers)).json() == {"details": None}
+        assert (await api.get(f"{URL}/tasks/{tid}/details", headers=headers)).json() == {"details": None, "title": "Old import"}
 
 
 async def test_the_details_endpoint_is_marketing_only(api, db_session):

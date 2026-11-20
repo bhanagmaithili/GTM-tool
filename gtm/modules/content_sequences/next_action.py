@@ -6,6 +6,7 @@ while its task row is still open: the screen reads the work that was done, not a
 """
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -18,6 +19,9 @@ from gtm.modules.content_sequences.models import ContentStepRecord as Step
 DRAFTED = ("drafted", "package_queued", "packaged", "package_failed")  # the agent's draft has landed in Review & send
 DONE_PIECE = ("approved", "posted")
 DUE_SOON_DAYS = 3
+RESEARCH_WAIT = "Not started: add research notes"  # how a comparison page run that cannot draft for want of the rival and research says so (research_inputs.gap_message starts with it)
+RESEARCH_LINE = "Add research notes about the rival, then press Draft now"
+PART_OF = "part_of"  # the kind of a piece's resolved step when only its sequence is known (piece_next)
 RIVAL = "Needs a named rival and research. A comparison cannot be drafted without them."
 
 
@@ -80,12 +84,17 @@ def _status(f: Facts) -> str | None:
     return f.piece.status if f.piece is not None else None
 
 
+def has_theme(run: Run, steps: list[Step]) -> bool:
+    """The run has its theme and an agent step that drafts from it."""
+    return bool((run.theme or "").strip()) and any(st.kind == "agent" for st in steps)
+
+
 def step_done(st: Step, f: Facts) -> bool | None:
     """True done, False still to do, None the agent is on it (nobody's task)."""
     run, ps, has_task = f.run, _status(f), st.id in f.tasks
     assert run is not None  # noqa: S101
     if st.kind == "theme_request":
-        return (not has_task) or pipeline_done("theme_request", run)
+        return (not has_task) or pipeline_done("theme_request", run) or has_theme(run, f.steps)  # a theme on the run is what the agent needs: a theme task still open beside it is stale, never "waiting for a theme"
     if st.kind == "agent":
         if pipeline_done("agent", run) or ps in ("in_review", *DONE_PIECE):
             return True
@@ -139,6 +148,8 @@ def resolve(f: Facts) -> Resolved:
     if marks[now] is None:  # the agent is drafting (or waiting on an input only a person can give)
         msg = (run.agent_message or "").strip()
         stuck = run.agent_state == "waiting" and not msg.startswith("Drafting")
+        if stuck and msg.startswith(THEME_WAIT) and (run.theme or "").strip():
+            msg = "Waiting for the agent: it drafts once the theme is in."  # the stored message is older than the theme: never say "waiting for a theme" when one is set
         if stuck:
             return Resolved("waiting", "Waiting.", msg, st.position, plain_step(st), seq.owner_id, **keep)
         return Resolved("on_track", "On track.", "The agent is drafting this period's piece. It lands in Review & send for the approver.", st.position, plain_step(st), **keep)
@@ -161,10 +172,12 @@ def resolve(f: Facts) -> Resolved:
     if st.kind == "publish" and piece is not None and piece.status == "approved":
         staged = piece.publish_state in ("staged", "edited")
         packed = "Approved and packaged. " if run.agent_state == "packaged" else "Approved. "
-        text = f"On staging in Framer. {name} deploys it; it is marked posted when the website shows it live." if staged else f"{packed}{name} makes it live, then marks it posted."
+        text = "Packaging failed: press Package again." if run.agent_state == "package_failed" else f"On staging in Framer. {name} deploys it; it is marked posted when the website shows it live." if staged else f"{packed}{name} makes it live, then marks it posted."
         due = task.due_on if task else date.fromordinal(run.period_start.toordinal() + st.offset_days)
         return _timed(f, st, due, text, who, task_id=None, focus="publish", **keep)
     if task is not None:
-        what = {"agent": "The agent couldn't draft this period. {n} drafts it.", "approve": "{n} approves it."}.get(st.kind, "{n}: " + plain_step(st) + ".")
+        reason = re.search(r"\(([^)]{3,120})\)", run.agent_message or "") if run.agent_state == "failed" else None
+        failed = f"The agent could not write this draft{f' ({reason.group(1).rstrip(chr(46))})' if reason else ''}. {{n}} writes it, or presses Draft now again."
+        what = {"agent": failed if run.agent_state == "failed" else "The agent couldn't draft this period. {n} drafts it.", "approve": "{n} approves it."}.get(st.kind, "{n}: " + plain_step(st) + ".")
         return _timed(f, st, task.due_on, what.format(n=name), who, task_id=task.task_id, states=states, piece_id=piece.id if piece else None)
     return Resolved("on_track", "On track.", f"Next: {plain_step(st)}.", st.position, plain_step(st), who, **keep)

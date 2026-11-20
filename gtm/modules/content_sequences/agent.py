@@ -115,6 +115,7 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
     if theme_missing(steps, run):
         run.agent_state, run.agent_message = "waiting", WAIT_FOR_THEME
         return run.agent_message
+    await session.execute(update(tasks).where(tasks.c.system_key.in_([service.task_key(run.id, st.id) for st in steps if st.kind == "theme_request"]), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))  # the theme is in: its task is done (it was left open beside a theme the run already had)
     held = await session.get(Piece, run.piece_id) if run.piece_id else None
     gap = await brief_inputs.gap_message(session, seq, held, " ".join(part for part in (run.theme, run.notes, held.title if held is not None else None) if part))
     if gap:  # the Brief agent rejects a missing motion or persona: the run waits with the reason shown, no Studio call is made, and the daily check starts it once they are set

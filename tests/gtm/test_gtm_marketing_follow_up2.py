@@ -132,7 +132,7 @@ async def _line(session, owner, title, *, done_when=None, description=None, sour
 
 async def test_no_my_day_task_line_carries_a_spec_code(db_session):
     person, _ = await _person(db_session, name="Harika")
-    for title, done in [("Record the B1 decisions", "Decisions on B1 6.1 items 1, 2 and 18 recorded"), ("Settle naming (D1 3.3)", "recorded in D1 3.3"), ("Fix X-11 before launch", "E47-1 and A2-3 closed, then the page is live"), ("Plain task", None)]:
+    for title, done in [("Record the B1 decisions", "Decisions on B1 6.1 items 1, 2 and 18 recorded"), ("Settle naming (D1 3.3)", "recorded in D1 3.3"), ("Fix the X-11 launch page", "E47-1 and A2-3 closed, then the page is live"), ("Plain task", None)]:
         await _line(db_session, person, title, done_when=done)
     rows = await items.my_items(db_session, person, "UTC", NOW)
     assert len(rows) == 4 and not [i for i in rows if CODE.search(i.title) or CODE.search(i.reason or "")]

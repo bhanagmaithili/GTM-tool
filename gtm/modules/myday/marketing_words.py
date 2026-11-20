@@ -90,16 +90,26 @@ def _one_line(text: str | None, limit: int) -> str:
     return first if len(first) <= limit else first[: limit - 1].rstrip() + "…"
 
 
-_ID = r"(?!(?:Q|H)\d|FY|GA4|B2[BC]\b)[A-Z]{1,3}-?\d+(?:[.-]\d+)*"  # B1, D1, R5.2, X-11, E47-1, A2-3 (not Q4, H1, FY26, GA4, B2B)
+KNOWN_TOKENS = (r"Q\d", r"H\d", r"FY\d*", "GA4", "B2[BC]", "G2", "P[1-3]", "L[1-3]", "S3", "E2E")  # letter+digit words that are NOT spec codes: quarters, halves, fiscal years, GA4, B2B/B2C, the review site G2, priorities, levels, S3, E2E
+_ID = rf"(?!(?:{'|'.join(KNOWN_TOKENS)})\b)[A-Z]{{1,3}}-?\d+(?:[.-]\d+)*"  # B1, D1, R5.2, X-11, E47-1, A2-3 (a letter A-Z then digits; never a KNOWN_TOKENS word)
 _REF = (
     rf"(?:\b(?:on|in|of|per|under|see|from|for)\s+)?(?:\({_ID}[^)]*\)\s*|(?:\bsections?\s+|§\s*)\d+(?:\.\d+)*|\b{_ID}(?:\s+\d+(?:\.\d+)+)?(?:\s+items?\s+\d+(?:\s*(?:,|and|&)\s*\d+)*)?"
     r"|\bitems?\s+\d+(?:\s*(?:,|and|&)\s*\d+)*)"
 )
 _CODES = re.compile(_REF)
+_RUN = re.compile(rf"(?:\b(?:[Tt]he|[Tt]hese|[Tt]hose)\s+)?\b{_ID}(?:\s*(?:,|&|\band\b|\bto\b|\bthrough\b|[-–])\s*{_ID})+")  # "C1 to C4 and K1": a run of codes; it names a set, so it becomes words, never a hole
+_PREP_CODE = re.compile(rf"\b(on|in|of|per|under|see|from|for)\s+{_ID}(?=\s+[a-z])(?!\s+items?\b)")  # "in C1 pack": the code stood for a noun's owner, so "in the pack", not "in pack"
+_OBJECT = re.compile(rf"(?<![\w$]){_ID}(?!\s+\d)\s+(?:before|after|and|or|to|for|in|on|of|by|with|until|from|is|are)\b")  # a code that is the thing acted on ("Fix X-11 before launch"): no code-free wording survives
+_BROKEN = re.compile(r"\b(?:to|and|or|of|in|on|for|the|a|an)\s*[,.;:]|\b(?:to|and|or)\s+(?:and|or|to)\b|\b(?:to|and|or|of|in|on|for|the|a|an)$|^\W|,\s*,", re.I)
 _RAW_SYNC = re.compile(r"^The sync hit an unexpected error", re.I)
 _RAW_LOG = re.compile(r"server log|traceback|the log has", re.I)
 SYNC_STOPPED = "The sync stopped with an error. Ask an admin to check Settings > Integrations."
 STOPPED = "It stopped with an error. Ask an admin to check it."
+
+
+def _words_for_codes(text: str) -> str:
+    """Codes that cannot just be deleted become plain words first: a run of codes -> "the listed items", "in C1 pack" -> "in the pack"."""
+    return _PREP_CODE.sub(r"\1 the", _RUN.sub("the listed items", text))
 
 
 def plain_text(text: str | None, minimum: int = 2) -> str | None:
@@ -111,7 +121,7 @@ def plain_text(text: str | None, minimum: int = 2) -> str | None:
         return SYNC_STOPPED
     if _RAW_LOG.search(text):
         return STOPPED
-    out = _CODES.sub(" ", text)
+    out = _CODES.sub(" ", _words_for_codes(text))
     out = re.sub(r"\(\s*\)", " ", out)
     out = re.sub(r"\s+([,.;:])", r"\1", out)
     out = re.sub(r"^[\s,;:&-]+|(?<=,)\s*,", "", out)
@@ -134,8 +144,13 @@ def plain_details(text: str | None) -> str | None:
 
 
 def plain_title(title: str) -> str:
-    """A task's title without its codes; a title that is nothing but a code stays as written."""
-    return plain_text(title, 1) or title
+    """A task's title for My day AND its drawer (one function, so the two always match). Codes that stand alone (a tag, a section number: "Plan B1 6.1 review") go; a run of codes becomes "the listed items"; a single
+    code after "the" goes ("the C2 illustration"). The ORIGINAL title stays whenever the result would be broken (a hole such as "to and,", a code that was the object, fewer than two words) and wherever the
+    codes are not codes: G2, Q4, H1, B2B... (KNOWN_TOKENS), so "(G2, Capterra, Gartner)" is never touched."""
+    if not _CODES.search(title) or _OBJECT.search(_RUN.sub("the listed items", title)):
+        return title
+    out = plain_text(title, 2)
+    return out if out and not _BROKEN.search(out) else title
 
 
 def task_words(what: str, title: str, payload: Any, **more: Any) -> tuple[str, str | None]:

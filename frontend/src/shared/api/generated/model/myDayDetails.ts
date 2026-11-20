@@ -9,4 +9,6 @@ import type { MyDayDetailsDetails } from './myDayDetailsDetails';
 export interface MyDayDetails {
   /** The task's description without spec or section codes and the import's bookkeeping lines; null when nothing readable is left (the drawer then shows no Details text). */
   details: MyDayDetailsDetails;
+  /** The task's title as My day shows it (marketing_words.plain_title, the one function): the drawer header reads this, so the row and the drawer say the same words. */
+  title: string;
 }

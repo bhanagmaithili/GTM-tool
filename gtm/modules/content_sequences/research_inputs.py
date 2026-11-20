@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content import competitor, research_notes
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import refresh_inputs, seo_evidence
+from gtm.modules.content_sequences import next_action, refresh_inputs, seo_evidence
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Idea
 
 MAX_ITEMS = 12  # per source of research
@@ -99,4 +99,4 @@ async def gap_message(session: AsyncSession, run: Any, piece: Piece | None, kind
     missing = [words for words, found in (("name the competitor", named), ("paste public, recent research about them under Research notes (links and key facts, one block per source)", notes)) if not found]
     if not missing:
         return None
-    return f"Not started: add research notes. A comparison page needs the rival and real research about them: {' and '.join(missing)}. Do it on this period's piece in Review and send, then press Draft now (or the daily check starts it)."
+    return f"{next_action.RESEARCH_WAIT}. A comparison page needs the rival and real research about them: {' and '.join(missing)}. Do it on this period's piece in Review and send, then press Draft now (or the daily check starts it)."

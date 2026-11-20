@@ -5,6 +5,7 @@ has no answer (None), and its row keeps the plain status words. Read only; Marke
 """
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Callable
 from dataclasses import replace
@@ -14,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content import competitor, piece_extras
+from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import next_action
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -23,13 +25,15 @@ from gtm.modules.tasks.repo import tasks
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
+STARTED = "Started by the sequence "  # the first line of the history of a piece a sequence run made (agent.ensure_piece)
+
 
 async def resolved(session: AsyncSession, piece: Piece, today: date | None = None) -> next_action.Resolved | None:
     """The sequence's resolved next step for the run that made this piece (with ``kind`` = the step's kind), or None when no run made it."""
     run = await piece_extras.run_of(session, piece.id)
     seq = await session.get(Sequence, run.sequence_id) if run else None
     if run is None or seq is None:
-        return None
+        return await _part_of(session, piece)
     steps = list((await session.scalars(select(Step).where(Step.sequence_id == seq.id).order_by(Step.position))).all())
     keys = {f"content_run:{run.id}:{st.id}": st for st in steps}
     open_tasks: dict[uuid.UUID, next_action.OpenTask] = {}
@@ -46,29 +50,50 @@ async def resolved(session: AsyncSession, piece: Piece, today: date | None = Non
     return replace(out, kind=step.kind if step else None)
 
 
+async def _part_of(session: AsyncSession, piece: Piece) -> next_action.Resolved | None:
+    """No run found for this piece, but the sequence that started it said so in the piece's history ("Started by the sequence X"): a neutral line, never a made-up next step. None for a loose piece."""
+    said = await session.scalar(select(PieceEvent.body).where(PieceEvent.piece_id == piece.id, PieceEvent.kind == "created", PieceEvent.body.like(f"{STARTED}%")).limit(1))
+    name = said[len(STARTED):].strip() if said else ""
+    return next_action.Resolved("on_track", "On track.", f"Part of the {name} sequence.", kind=next_action.PART_OF) if name else None
+
+
 def waits_for_theme(out: next_action.Resolved | None) -> bool:
     """The run needs a theme before anything can be drafted: its theme step is the open one, or its agent step waits for a theme (the pipeline never drafts blind)."""
     return out is not None and (out.kind == "theme_request" or (out.kind == "agent" and out.state == "waiting" and out.sentence.startswith(next_action.THEME_WAIT)))
 
 
+def _drafting(out: next_action.Resolved) -> bool:
+    """The agent itself is on the draft (no person's task): it is queued, or the run has not started it yet."""
+    return out.kind == "agent" and out.state == "on_track" and out.task_id is None
+
+
+def one_line(out: next_action.Resolved) -> str:
+    """The Sequences sentence on ONE line for a piece's own screens (Review & send row and drawer): the comparison page's long "add research notes" paragraph becomes one instruction, and nothing tells the
+    person to "do it in Review and send" while they are there."""
+    if out.sentence.startswith(next_action.RESEARCH_WAIT):
+        return next_action.RESEARCH_LINE
+    return re.sub(r"\s+in Review (?:and|&) send", "", out.sentence).rstrip(".").strip()
+
+
 def empty_step(out: next_action.Resolved | None, who: Callable[[uuid.UUID | None], str], viewer_id: uuid.UUID) -> str:
-    """The next step of an EMPTY draft, in words, from the resolved step: the ONE place Review & send's row line is worded (``who`` names a person; "you" for the viewer)."""
+    """The next step of an EMPTY draft, in words, from the resolved step: the ONE place Review & send's row line is worded (``who`` names a person; "you" for the viewer).
+    "write the draft" only for a piece no run and no sequence knows."""
+    if out is None:
+        return "write the draft"
     if waits_for_theme(out):
-        assert out is not None  # noqa: S101
         return "choose the theme" if out.who in (None, viewer_id) else f"{who(out.who)} chooses the theme"
-    if out is not None and out.kind == "agent" and out.state == "on_track":
+    if _drafting(out):
         return "the agent drafts it"
-    if out is not None and out.kind == "agent" and out.state == "waiting" and out.sentence:
-        return out.sentence[0].lower() + out.sentence[1:].rstrip(".")  # the agent waits on an input (research notes, a brief): the Sequences page's own sentence
-    return "write the draft"
+    line = one_line(out)
+    return line[0].lower() + line[1:]
 
 
 def empty_note(out: next_action.Resolved | None) -> str:
     """The piece drawer's text for an empty draft, from the same resolved step: "No draft yet. Waiting for a theme." when the theme is what is missing."""
+    if out is None:
+        return "No draft yet. Write it here."
     if waits_for_theme(out):
         return f"No draft yet. {next_action.THEME_WAIT}."
-    if out is not None and out.kind == "agent" and out.state == "on_track":
+    if _drafting(out):
         return "No draft yet. The agent is drafting it."
-    if out is not None and out.kind == "agent" and out.state == "waiting" and out.sentence:
-        return f"No draft yet. {out.sentence}"
-    return "No draft yet. Write it here."
+    return f"No draft yet. {one_line(out)}."

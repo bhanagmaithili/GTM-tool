@@ -26,10 +26,12 @@ interface Props {
   extraBlocks?: (task: TaskItem) => ReactNode;
   /** Optional, default the stored text: the Details text to show (Marketing hides internal strings; the record keeps them). */
   detailsText?: (task: TaskItem) => string | null;
+  /** Optional, default the stored title: the words to show in the header (Marketing shows the row's words, so the two match; the record keeps the title). */
+  titleText?: (task: TaskItem) => string | null;
 }
 
 /** Everything about one task, editable in place, with its conversation. */
-export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouch, morningHour = 9, extraBlocks, detailsText }: Props) {
+export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouch, morningHour = 9, extraBlocks, detailsText, titleText }: Props) {
   const now = useNow();
   const refresh = useRefreshTasks();
   const detail = useGetTask(taskId);
@@ -48,7 +50,7 @@ export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouc
       side="right"
       className="w-[min(36rem,100vw)]"
       onOpenChange={(open) => !open && onClose()}
-      title={t ? <InlineEdit label="Task" value={t.title} readOnly={!t.can_manage} onSave={(value) => (value && value.trim().length >= 3 ? actions.update(t.id, { title: value.trim() }) : Promise.reject(new Error("Say what needs doing")))} /> : "Task"}
+      title={t ? <InlineEdit label="Task" value={(titleText ? titleText(t) : null) ?? t.title} readOnly={!t.can_manage} onSave={(value) => (value && value.trim().length >= 3 ? actions.update(t.id, { title: value.trim() }) : Promise.reject(new Error("Say what needs doing")))} /> : "Task"}
       footer={
         t ? (
           <>
