@@ -138,6 +138,23 @@ async def _deliver(SessionLocal, job) -> bool:
     return False
 
 
+async def _deal_stage_rule(session) -> dict | None:
+    """R1.2: what a deal's stage does to the campaigns at its account (gtm/modules/outreach/deal_stage_rule.py). Does nothing while the setting is off.
+
+    It shares this job's minute with the sending, so it must never be able to stop it: whatever it raises is logged, everything it had half done in this
+    pass is undone (a savepoint), and the job carries on to claim and send as if the rule weren't there. It tries again next minute.
+    """
+    from gtm.modules.outreach import deal_stage_rule
+    from gtm.platform.types import utc_now_naive
+
+    try:
+        async with session.begin_nested():
+            return await deal_stage_rule.run(session, utc_now_naive())
+    except Exception:
+        logger.exception("The demo and Qualified lead rule failed this minute; nothing it started was kept, and sending carries on")
+        return None
+
+
 async def _run() -> dict:
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
     from sqlalchemy.orm import sessionmaker
@@ -152,11 +169,7 @@ async def _run() -> dict:
             resumed = await sequences.resume_due(session)
             paused = await sending.pause_bouncing_mailboxes(session)
             await session.commit()
-            # R1.2: what a deal's stage does to the campaigns at its account. Does nothing while the setting is off (the default).
-            from gtm.modules.outreach import deal_stage_rule
-            from gtm.platform.types import utc_now_naive
-
-            await deal_stage_rule.run(session, utc_now_naive())
+            await _deal_stage_rule(session)
             await session.commit()
             jobs = await sending.claim_due(session)
             await session.commit()
