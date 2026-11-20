@@ -29,6 +29,8 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [tested, setTested] = useState<ToolTestResult | null>(null);
   const [dry, setDry] = useState<ToolDryRunResult | null>(null);
+  const [days, setDays] = useState(7); // lead forms only: how far back a dry run looks
+  const leadForms = tool.tool === "linkedin_leads";
   const save = useSaveToolValues();
   const test = useTestToolConnection();
   const dryRun = useDryRunTool();
@@ -76,9 +78,19 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
           {tool.tool === "framer" ? (
             <span className="text-xs text-fg-muted">Framer reads no numbers: nothing to dry-run.</span>
           ) : (
-            <Button size="sm" variant="secondary" disabled={!tool.ready || dryRun.isPending} onClick={() => dryRun.mutate({ tool: tool.tool }, { onSuccess: setDry, onError: (e) => toast.error(problem(e, "Couldn't run the dry run.")) })}>
+            <>
+            {leadForms ? (
+              <label className="flex items-center gap-1 text-xs text-fg-muted">
+                Dry run looks back
+                <select aria-label="Dry run looks back" className="rounded border border-border bg-transparent px-1 py-0.5 text-sm" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                  {[1, 7, 30].map((d) => <option key={d} value={d}>{d === 1 ? "1 day" : `${d} days`}</option>)}
+                </select>
+              </label>
+            ) : null}
+            <Button size="sm" variant="secondary" disabled={!tool.ready || dryRun.isPending} onClick={() => dryRun.mutate(leadForms ? { tool: tool.tool, params: { days } } : { tool: tool.tool }, { onSuccess: setDry, onError: (e) => toast.error(problem(e, "Couldn't run the dry run.")) })}>
             Dry run
           </Button>
+            </>
           )}
           {tool.enabled ? (
             <Button size="sm" variant="secondary" disabled={refreshNow.isPending} onClick={() => refreshNow.mutate({ tool: tool.tool }, { onSuccess: () => { toast.success("Refreshed"); void refresh(); }, onError: (e) => toast.error(problem(e, "Couldn't refresh.")) })}>
@@ -103,15 +115,16 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
         {tested ? <TestScopeLine result={tested} /> : null}
         {dry ? (
           <p role="status" className="text-sm">
-            Dry run for {formatDay(dry.period)}: nothing was kept. It would write {formatNumber(dry.written)} {dry.written === 1 ? "number" : "numbers"} ({formatNumber(dry.skipped_manual)} left alone because someone entered them).
+            {dry.notes?.length ? <>Dry run for {formatDay(dry.period)} (nothing was kept): {dry.notes.join(" ")}</> : <>Dry run for {formatDay(dry.period)}: nothing was kept. It would write {formatNumber(dry.written)} {dry.written === 1 ? "number" : "numbers"} ({formatNumber(dry.skipped_manual)} left alone because someone entered them).</>}
             {"aeo_engines" in dry.numbers ? ` AI answers: ${formatNumber(dry.numbers.aeo_answers_read)} answers read across ${formatNumber(dry.numbers.aeo_engines)} engines; ${formatNumber(dry.numbers.aeo_numbers_written)} engine numbers would be written, ${formatNumber(dry.numbers.aeo_skipped)} skipped.` : ""}
-            {Object.entries(dry.numbers).some(([k]) => k.startsWith("leads_")) ? ` People: ${formatNumber(dry.numbers.leads_new)} new event leads, ${formatNumber(dry.numbers.leads_existing)} already in the CRM, ${formatNumber(dry.numbers.webinars_unmatched)} webinars with no matching event.` : ""}
+            {!dry.notes?.length && Object.entries(dry.numbers).some(([k]) => k.startsWith("leads_")) ? ` People: ${formatNumber(dry.numbers.leads_new)} new event leads, ${formatNumber(dry.numbers.leads_existing)} already in the CRM, ${formatNumber(dry.numbers.webinars_unmatched)} webinars with no matching event.` : ""}
           </p>
         ) : null}
         {tool.last_synced_at ? (
           <p className="text-xs text-fg-muted">
             Last synced: {formatDateTime(tool.last_synced_at)}, for {formatDay(tool.last_period)}. {tool.last_status === "ok" ? "It worked." : `It failed: ${tool.last_error ?? "see the recent runs"}`}
-            {tool.last_status === "ok" && tool.recent[0]?.counts ? ` ${formatNumber(tool.recent[0].counts.written ?? 0)} ${tool.recent[0].counts.written === 1 ? "number" : "numbers"} written (${formatNumber(tool.recent[0].counts.skipped_manual ?? 0)} left alone because someone entered them).` : ""}
+            {tool.last_status === "ok" && tool.recent[0]?.notes?.length ? ` ${tool.recent[0].notes.join(" ")}` : ""}
+            {tool.last_status === "ok" && !tool.recent[0]?.notes?.length && tool.recent[0]?.counts ? ` ${formatNumber(tool.recent[0].counts.written ?? 0)} ${tool.recent[0].counts.written === 1 ? "number" : "numbers"} written (${formatNumber(tool.recent[0].counts.skipped_manual ?? 0)} left alone because someone entered them).` : ""}
             {tool.last_status === "ok" && tool.recent[0]?.counts?.aeo_engines != null ? ` AI answers: ${formatNumber(tool.recent[0].counts.aeo_answers_read ?? 0)} answers read across ${formatNumber(tool.recent[0].counts.aeo_engines)} engines; ${formatNumber(tool.recent[0].counts.aeo_numbers_written ?? 0)} engine numbers written, ${formatNumber(tool.recent[0].counts.aeo_skipped ?? 0)} skipped.` : ""}
           </p>
         ) : tool.enabled ? (

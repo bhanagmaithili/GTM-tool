@@ -22,6 +22,7 @@ class ToolRunView(BaseModel):
     error: str | None = None
     finished_at: datetime
     counts: dict[str, float] = Field(default_factory=dict, description="What the run read and wrote (written, skipped_manual, and the per-tool counts such as the AI answers ones).")
+    notes: list[str] = Field(default_factory=list, description="What the run found in plain sentences (lead forms).")
 
 
 class ToolConnectionView(BaseModel):
@@ -72,6 +73,7 @@ class ToolDryRunResult(BaseModel):
     numbers: dict[str, float]
     written: int
     skipped_manual: int
+    notes: list[str] = Field(default_factory=list, description="What the run found, in plain sentences, for a tool whose result is not a number (the lead forms). Shown instead of the generic numbers line.")
 
 
 class RecotapTierStatus(BaseModel):

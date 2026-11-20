@@ -13,6 +13,8 @@ export interface ToolRunView {
   error?: ToolRunViewError;
   finished_at: string;
   kind: string;
+  /** What the run found in plain sentences (lead forms). */
+  notes?: string[];
   period: string;
   status: string;
 }

@@ -22,6 +22,7 @@ from gtm.modules.google_sync.service import _admin_fallback
 from gtm.modules.marketing_assets import metrics_parse as mp
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.tasks.repo import tasks
+from gtm.modules.tool_sync import pull_window
 from gtm.modules.tool_sync.dry_run import never_500
 from gtm.modules.tool_sync.models import ToolConnection, ToolSyncRun
 from gtm.modules.tool_sync.registry import SPECS
@@ -116,7 +117,7 @@ async def view(session: AsyncSession, spec: ToolSpec) -> ToolConnectionView:
         tool=spec.tool, label=spec.label, about=spec.about, cadence=spec.cadence, enabled=row.enabled, ready=_ready(spec, row), csv_fallback=spec.csv_fallback,
         fields=[ToolFieldView(name=f.name, label=f.label, secret=f.secret, saved=bool(values.get(f.name)), value=None if f.secret else values.get(f.name)) for f in spec.fields],
         last_synced_at=row.last_synced_at, last_period=row.last_period, last_status=row.last_status, last_error=row.last_error,
-        recent=[ToolRunView(period=r.period, kind=r.kind, status=r.status, error=r.error, finished_at=r.finished_at, counts=r.counts or {}) for r in runs],
+        recent=[ToolRunView(period=r.period, kind=r.kind, status=r.status, error=r.error, finished_at=r.finished_at, **pull_window.run_fields(r.counts)) for r in runs],
     )  # fmt: skip
 
 
@@ -229,19 +230,18 @@ async def sync_period(
     sites = await spec.fetch(client, period)
     nested = await session.begin_nested()
     written, skipped = await write_sites(session, spec, period, sites)
-    pulled = await spec.pull(session, client, period) if spec.pull else {}
-    result = ToolDryRunResult(
-        period=period, numbers={**{s.key: s.value for s in sites}, **{k: float(v) for k, v in pulled.items()}}, written=written, skipped_manual=skipped
-    )
+    pulled, notes = await pull_window.pulled(spec, session, client, period, dry_run)
+    result = ToolDryRunResult(period=period, numbers={**{s.key: s.value for s in sites}, **pulled}, written=written, skipped_manual=skipped, notes=notes)
     await (nested.rollback() if dry_run else nested.commit())
     return result
 
 
-async def dry_run(session: AsyncSession, tool: str) -> ToolDryRunResult:
-    spec = spec_of(tool)
+async def dry_run(session: AsyncSession, tool: str, days: int | None = None) -> ToolDryRunResult:
+    spec, today = spec_of(tool), datetime.now(UTC).date()
+    period = pull_window.dry_period(spec, today, days, period_for(spec, today))
 
     async def read() -> ToolDryRunResult:
-        return await sync_period(session, spec, await _client(session, spec), period_for(spec, datetime.now(UTC).date()), dry_run=True)
+        return await sync_period(session, spec, await _client(session, spec), period, dry_run=True)
 
     return await never_500(session, tool, read)
 
@@ -356,7 +356,7 @@ async def run_period(session: AsyncSession, spec: ToolSpec, period: date, kind: 
             kind,
             "ok",
             started,
-            {"written": result.written, "skipped_manual": result.skipped_manual, **{k: v for k, v in result.numbers.items() if k.startswith(("leads_", "aeo_"))}},
+            {"written": result.written, "skipped_manual": result.skipped_manual, **pull_window.kept(result.numbers, result.notes)},
         )
         await _close_failure_task(session, spec.tool)
         return "ok"

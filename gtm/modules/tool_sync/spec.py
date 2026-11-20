@@ -42,11 +42,12 @@ class ToolSpec:
     catch_up: bool = True  # False for a tool whose number is 'as of now' (a rolling snapshot): a missed day cannot be read back later, and filling it would be misleading
     # Optional: something besides numbers to bring in for the same period (Zoom: registrants and attendees as event leads). Runs inside the same
     # savepoint as the numbers, so a dry run undoes it; returns counts, shown beside the numbers.
-    pull: Callable[[AsyncSession, Any, date], Awaitable[dict[str, int]]] | None = None
+    pull: Callable[[AsyncSession, Any, date], Awaitable[dict[str, Any]]] | None = None  # numeric counts, plus an optional "notes": list of plain sentences shown on the card
     # Optional: after Test connection, whether the token can also do what a later write needs, from what the sign-in already said (no extra call). Returns (can, plain sentence).
     scopes_check: Callable[[Any], tuple[bool | None, str]] | None = None
     csv_fallback: str = ""
     check: Callable[[dict[str, str]], None] | None = None  # runs on the values being saved (raises ToolError to refuse them), before anything is stored
+    dry_days: tuple[int, ...] = ()  # how many days back a dry run may look (1 = the scheduled period); empty: the dry run reads exactly what a run reads
     keys: tuple[str, ...] = field(default=())
 
     @property

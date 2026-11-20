@@ -30,6 +30,7 @@ class FormResponse(BaseModel):
     id: str = Field(description="LinkedIn's id for the form response: the dedupe key.")
     submitted_at: str | None = None
     answers: dict[str, str] = Field(default_factory=dict, description="Question label to answer; 'Email', 'First name' and the like are read as lead fields.")
+    test: bool = Field(default=False, description="LinkedIn marks it a test lead (made from Campaign Manager to try a form): never added as a lead.")
 
 
 class LeadFormClient(Protocol):
@@ -59,11 +60,14 @@ class FormOutcome(BaseModel):
     added: int = 0
     duplicates: int = 0
     bad: int = 0
+    tests: int = 0
     error: str | None = None
 
 
 class PullResult(BaseModel):
     on: bool
+    counted_only: bool = False  # the switch is off and this was a dry run: responses were counted, none checked against the inbox
+    since: datetime | None = None
     forms: list[FormOutcome] = Field(default_factory=list)
 
     @property
@@ -89,17 +93,20 @@ async def _ingest(session: AsyncSession, headers: list[str], rows: list[dict[str
         return await linkedin_csv.ingest(session, None, headers, rows, form.name, campaign=form.campaign, commit=False)
 
 
-async def pull(session: AsyncSession, client: LeadFormClient, since: datetime | None = None, *, isolate: bool = False) -> PullResult:
-    if not (await automation.load(session)).linkedin_pull_on:
-        return PullResult(on=False)
-    result = PullResult(on=True)
+async def pull(session: AsyncSession, client: LeadFormClient, since: datetime | None = None, *, isolate: bool = False, count_if_off: bool = False) -> PullResult:
+    on = (await automation.load(session)).linkedin_pull_on
+    if not on and not count_if_off:
+        return PullResult(on=False, since=since)
+    result = PullResult(on=on, counted_only=not on, since=since)
     for form in await client.forms():
         outcome = FormOutcome(form=form.name, campaign=form.campaign)
         result.forms.append(outcome)
         try:
-            responses = await client.responses(form.id, since)
+            found = await client.responses(form.id, since)
+            responses = [r for r in found if not r.test]
+            outcome.tests = len(found) - len(responses)
             outcome.responses = len(responses)
-            if not responses:
+            if not responses or not on:
                 continue
             headers, rows = _rows(responses)
             done = await _ingest(session, headers, rows, form, isolate)

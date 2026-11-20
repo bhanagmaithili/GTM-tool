@@ -9,13 +9,14 @@ const state = vi.hoisted(() => ({
   canSave: true,
   tested: { ok: true, message: "working: Beacon" } as { ok: boolean; message: string },
   calls: [] as string[],
+  dry: { period: "2026-11-16", numbers: {}, written: 8, skipped_manual: 1 } as Record<string, unknown>,
 }));
 vi.mock("@/shared/api/generated/marketing-tool-connections/marketing-tool-connections", () => ({
   getListToolConnectionsQueryKey: () => ["tools"],
   useListToolConnections: () => ({ isPending: false, isError: false, data: { items: [state.tool], can_save_secrets: state.canSave } }),
   useSaveToolValues: () => ({ isPending: false, mutate: (v: { data: { values: Record<string, string> } }, o: { onSuccess: () => void }) => { state.calls.push(`save:${JSON.stringify(v.data.values)}`); o.onSuccess(); } }),
   useTestToolConnection: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess(state.tested) }),
-  useDryRunTool: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ period: "2026-11-16", numbers: {}, written: 8, skipped_manual: 1 }) }),
+  useDryRunTool: () => ({ isPending: false, mutate: (v: { tool: string; params?: { days: number } }, o: { onSuccess: (r: unknown) => void }) => { state.calls.push(`dry:${v.tool}:${v.params?.days ?? "-"}`); o.onSuccess(state.dry); } }),
   useRecotapTierStatus: () => ({ isPending: false, isError: false, data: { enabled: false, accounts_with_tier: 3 } }),
   useSwitchRecotapTier: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`tier:${v.data.enabled}`); o.onSuccess(); } }),
   useRecotapFeedStatus: () => ({ isPending: false, isError: false, data: { enabled: false, accounts_pulled: 120 } }),
@@ -62,7 +63,7 @@ describe("ToolConnectionsCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dry run" }));
     expect(screen.getByText(/nothing was kept. It would write 8 numbers \(1 left alone because someone entered them\)/)).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Turn on" })[0]);
-    expect(state.calls).toEqual(["switch:true"]);
+    expect(state.calls).toEqual(["dry:brevo:-", "switch:true"]);
   });
 
   it("says Framer reads no numbers instead of offering a dry run", () => {
@@ -90,6 +91,22 @@ describe("ToolConnectionsCard", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(state.calls).toEqual(["refresh:brevo"]);
+  });
+
+  it("lead forms: picks how far back a dry run looks and shows what it found in words, not the generic numbers line", () => {
+    state.calls = [];
+    const before = { tool: state.tool, dry: state.dry };
+    state.tool = { ...state.tool, tool: "linkedin_leads", label: "LinkedIn (lead forms)", ready: true, enabled: false, fields: [] };
+    state.dry = { period: "2026-11-13", numbers: { leads_new: 0, leads_existing: 0 }, written: 0, skipped_manual: 0, notes: ["Looks at responses submitted since 13 Nov 2026 00:00 UTC.", "Switch off: 'Pull LinkedIn lead form leads' (Lead automation) is off, so a run adds nothing."] };
+    show();
+    fireEvent.change(screen.getByLabelText("Dry run looks back"), { target: { value: "30" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Dry run" })[0]);
+    expect(state.calls).toEqual(["dry:linkedin_leads:30"]);
+    expect(screen.getByText(/Switch off: 'Pull LinkedIn lead form leads'/)).toBeInTheDocument();
+    expect(screen.queryByText(/event leads/)).toBeNull();
+    expect(screen.queryByText(/would write 0 numbers/)).toBeNull();
+    state.tool = before.tool;
+    state.dry = before.dry;
   });
 
   it("warns when the CRM has no encryption key and will not save a secret", () => {

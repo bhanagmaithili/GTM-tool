@@ -106791,6 +106791,14 @@
       },
       "ToolDryRunResult": {
         "properties": {
+          "notes": {
+            "description": "What the run found, in plain sentences, for a tool whose result is not a number (the lead forms). Shown instead of the generic numbers line.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "numbers": {
             "additionalProperties": {
               "type": "number"
@@ -107107,6 +107115,14 @@
             "description": "What the run read and wrote (written, skipped_manual, and the per-tool counts such as the AI answers ones).",
             "title": "Counts",
             "type": "object"
+          },
+          "notes": {
+            "description": "What the run found in plain sentences (lead forms).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
           },
           "error": {
             "anyOf": [
@@ -152032,6 +152048,24 @@
             "schema": {
               "title": "Tool",
               "type": "string"
+            }
+          },
+          {
+            "description": "How many days back to look (the lead forms: 1, 7 or 30). Empty: the period a run reads.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many days back to look (the lead forms: 1, 7 or 30). Empty: the period a run reads.",
+              "title": "Days"
             }
           }
         ],

@@ -18,6 +18,8 @@ from gtm.integrations.brevo import ToolError
 from gtm.integrations.linkedin_leads import LinkedInLeads
 from gtm.modules.intake import linkedin_pull
 from gtm.modules.tool_sync.linkedin_check import check_version as _check_version
+from gtm.modules.tool_sync.linkedin_leads_notes import describe
+from gtm.modules.tool_sync.pull_window import IS_DRY
 from gtm.modules.tool_sync.spec import Field, Site, ToolSpec
 
 
@@ -34,11 +36,14 @@ async def _fetch(client: Any, day: date) -> list[Site]:
     return []  # no site number: the leads are the result
 
 
-async def _pull(session: AsyncSession, client: Any, day: date) -> dict[str, int]:
-    """The day's responses (and any later) on every form, as leads. A form that fails is counted; when every form fails the run fails with the reason, in plain words."""
-    result = await linkedin_pull.pull(session, client, datetime(day.year, day.month, day.day, tzinfo=UTC), isolate=True)
-    if not result.on:
-        return {"pull_switch_off": 1}
+async def _pull(session: AsyncSession, client: Any, day: date) -> dict[str, Any]:
+    """The day's responses (and any later) on every form, as leads. A form that fails is counted; when every form fails the run fails with the reason, in plain words.
+    A dry run with the switch off still counts what LinkedIn holds (read only), so a first look is meaningful."""
+    since = datetime(day.year, day.month, day.day, tzinfo=UTC)
+    result = await linkedin_pull.pull(session, client, since, isolate=True, count_if_off=IS_DRY.get())
+    notes = describe(result, since)
+    if not result.on and not result.counted_only:
+        return {"pull_switch_off": 1, "notes": notes}
     failed = [form for form in result.forms if form.error]
     if failed and len(failed) == len(result.forms):
         raise ToolError(f"The lead forms could not be read: {failed[0].error}")
@@ -49,6 +54,8 @@ async def _pull(session: AsyncSession, client: Any, day: date) -> dict[str, int]
         "leads_new": result.added,
         "leads_existing": sum(form.duplicates for form in result.forms),
         "leads_bad": sum(form.bad for form in result.forms),
+        "pull_switch_off": 0 if result.on else 1,
+        "notes": notes,
     }
 
 
@@ -69,6 +76,7 @@ SPEC = ToolSpec(
     test=_test,
     fetch=_fetch,
     pull=_pull,
+    dry_days=(1, 7, 30),
     catch_up=False,  # the pull reads from its day to now and adds each response once, so a missed day is covered by the next run
     csv_fallback="Upload the lead form CSV from LinkedIn Campaign Manager on the Lead inbox (LinkedIn lead form upload).",
     keys=(),

@@ -53,5 +53,5 @@ class LinkedInLeads(LinkedInAds):
                 text = ((answer.get("answerDetails") or {}).get("textQuestionAnswer") or {}).get("answer")
                 if text:
                     answers[str(answer.get("questionLabel") or answer.get("questionId") or "Answer")] = str(text)
-            found.append(FormResponse(id=str(row.get("id") or ""), submitted_at=moment.isoformat() if moment else None, answers=answers))
+            found.append(FormResponse(id=str(row.get("id") or ""), submitted_at=moment.isoformat() if moment else None, answers=answers, test=row.get("testLead") is True))
         return [r for r in found if r.id]

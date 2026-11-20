@@ -25,6 +25,7 @@ import type {
 
 import type {
   BrevoListsView,
+  DryRunToolParams,
   HTTPValidationError,
   RecotapFeedStatus,
   RecotapTierStatus,
@@ -667,17 +668,26 @@ export const useConnectReddit = <TError = unknown,
  * Read the latest period from the tool and show what would be written. Keeps nothing.
  * @summary Dry Run Tool
  */
-export const getDryRunToolUrl = (tool: string,) => {
+export const getDryRunToolUrl = (tool: string,
+    params?: DryRunToolParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
-  
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v2/marketing/tools/${tool}/dry-run`
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/tools/${tool}/dry-run?${stringifiedParams}` : `/api/v2/marketing/tools/${tool}/dry-run`
 }
 
-export const dryRunTool = async (tool: string, options?: RequestInit): Promise<ToolDryRunResult> => {
+export const dryRunTool = async (tool: string,
+    params?: DryRunToolParams, options?: RequestInit): Promise<ToolDryRunResult> => {
   
-  return apiFetch<ToolDryRunResult>(getDryRunToolUrl(tool),
+  return apiFetch<ToolDryRunResult>(getDryRunToolUrl(tool,params),
   {      
     ...options,
     method: 'POST'
@@ -690,8 +700,8 @@ export const dryRunTool = async (tool: string, options?: RequestInit): Promise<T
 
 
 export const getDryRunToolMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dryRunTool>>, TError,{tool: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof dryRunTool>>, TError,{tool: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dryRunTool>>, TError,{tool: string;params?: DryRunToolParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dryRunTool>>, TError,{tool: string;params?: DryRunToolParams}, TContext> => {
 
 const mutationKey = ['dryRunTool'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -703,10 +713,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dryRunTool>>, {tool: string}> = (props) => {
-          const {tool} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dryRunTool>>, {tool: string;params?: DryRunToolParams}> = (props) => {
+          const {tool,params} = props ?? {};
 
-          return  dryRunTool(tool,requestOptions)
+          return  dryRunTool(tool,params,requestOptions)
         }
 
         
@@ -722,11 +732,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Dry Run Tool
  */
 export const useDryRunTool = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dryRunTool>>, TError,{tool: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dryRunTool>>, TError,{tool: string;params?: DryRunToolParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof dryRunTool>>,
         TError,
-        {tool: string},
+        {tool: string;params?: DryRunToolParams},
         TContext
       > => {
 

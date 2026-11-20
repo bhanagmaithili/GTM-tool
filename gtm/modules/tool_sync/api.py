@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from gtm.modules.tool_sync.access import ToolAdmin
 from gtm.modules.tool_sync import recotap_switches as switches
@@ -87,9 +87,9 @@ async def test_tool_connection(tool: str, session: DbSession, actor: ToolAdmin) 
 
 
 @router.post("/{tool}/dry-run", response_model=ToolDryRunResult)
-async def dry_run_tool(tool: str, session: DbSession, actor: ToolAdmin) -> ToolDryRunResult:
+async def dry_run_tool(tool: str, session: DbSession, actor: ToolAdmin, days: int | None = Query(None, description="How many days back to look (the lead forms: 1, 7 or 30). Empty: the period a run reads.")) -> ToolDryRunResult:
     """Read the latest period from the tool and show what would be written. Keeps nothing."""
-    out = await service.dry_run(session, tool)
+    out = await service.dry_run(session, tool, days)
     await session.rollback()
     return out
 

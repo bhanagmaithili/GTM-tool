@@ -7,6 +7,8 @@
 import type { ToolDryRunResultNumbers } from './toolDryRunResultNumbers';
 
 export interface ToolDryRunResult {
+  /** What the run found, in plain sentences, for a tool whose result is not a number (the lead forms). Shown instead of the generic numbers line. */
+  notes?: string[];
   numbers: ToolDryRunResultNumbers;
   period: string;
   skipped_manual: number;
