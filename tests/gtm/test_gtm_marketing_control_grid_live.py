@@ -211,7 +211,7 @@ async def test_records_are_found_by_channel_name_loosely_and_a_blank_program_doe
     db_session.add_all([
         ContentSequenceRecord(name="Pillar 1", channel="Pillar Pages", program="A Be found", piece_kind="page", status="draft", owner_id=lead, interval_days=14, start_date=date(2026, 11, 20)),  # other case, letter+label program
         ContentPieceRecord(kind="page", title="Pillar 1 piece", channel="Pillar pages", program="be-found", status="approved", approved_at=now),
-        ContentPieceRecord(kind="article", title="[TEST] Review sites walk", channel="Review sites (G2, Capterra, Gartner)", program=None, status="in_review"),  # the short name, a blank program
+        ContentPieceRecord(kind="article", title="Review sites walk", channel="Review sites (G2, Capterra, Gartner)", program=None, status="in_review"),  # the short name, a blank program
         ContentSequenceRecord(name="Review sites run", channel="Review sites (G2, Capterra, Gartner Peer Insights)", program=None, piece_kind="article", status="draft", interval_days=14, start_date=date(2026, 11, 20)),
     ])
     await db_session.commit()

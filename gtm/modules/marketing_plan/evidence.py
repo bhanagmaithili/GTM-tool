@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import publish
+from gtm.modules.content import publish, queues
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.google_sync.sync import SYNC_NOTE
 from gtm.modules.marketing_assets.metrics_models import AssetMetric
@@ -56,7 +56,7 @@ async def pages(session: AsyncSession, key_of) -> Evidence:
     out.slot_on = out.studio_on
     for prog, name, kind, state, checked, live_url, staging in (await session.execute(select(
             ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind, ContentPieceRecord.publish_state, ContentPieceRecord.publish_checked_at,
-            ContentPieceRecord.live_url, ContentPieceRecord.staging_url).where(ContentPieceRecord.kind.in_(publish.KINDS), ContentPieceRecord.publish_state != "none",
+            ContentPieceRecord.live_url, ContentPieceRecord.staging_url).where(ContentPieceRecord.kind.in_(publish.KINDS), ContentPieceRecord.publish_state != "none", queues.not_test(),
             or_(ContentPieceRecord.publish_state != "live", ContentPieceRecord.updated_at >= cutoff, ContentPieceRecord.publish_checked_at >= cutoff)))).all():
         out.pages.setdefault(key_of(prog, name), []).append(Page(state, checked, live_url or staging, by_person=state == "live", kind=kind))
     if await gates._has(session, "content_publish_slots"):
@@ -64,8 +64,8 @@ async def pages(session: AsyncSession, key_of) -> Evidence:
         out.slot_on = out.slot_on or any(out.slots_on.get(k) for k in FRAMER_SLOTS)
     if await gates._has(session, "content_tool_publishes"):
         for prog, name, kind, slot, state, checked, url, acted in (await session.execute(text(
-                "SELECT p.program, p.channel, p.kind, t.slot, t.state, t.checked_at, t.url, t.acted_by_id FROM content_tool_publishes t JOIN content_pieces p ON p.id = t.piece_id WHERE t.state <> 'none' "
-                "AND (t.state <> 'live' OR t.updated_at >= :cutoff OR t.checked_at >= :cutoff OR t.live_at >= :cutoff)"), {"cutoff": cutoff})).all():
+                "SELECT p.program, p.channel, p.kind, t.slot, t.state, t.checked_at, t.url, t.acted_by_id FROM content_tool_publishes t JOIN content_pieces p ON p.id = t.piece_id WHERE t.state <> 'none' AND coalesce(p.title, '') !~ :test "
+                "AND (t.state <> 'live' OR t.updated_at >= :cutoff OR t.checked_at >= :cutoff OR t.live_at >= :cutoff)"), {"cutoff": cutoff, "test": queues.TEST_TITLE})).all():
             out.pages.setdefault(key_of(prog, name), []).append(Page(state, checked, url, by_person=acted is not None or state == "live", slot=slot, kind=kind))
     return out
 

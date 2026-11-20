@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import queues
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.events.models import EventApprovalRecord, EventRecord
 from gtm.modules.marketing_plan import bindings, evidence, gates, metric_map, page_numbers, program_match, shared, works_in_facts
@@ -190,7 +191,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
     item_b = _bucket([i for i in await shared.items(session) if i.channel], lambda x: x.channel, None)
     piece_rows = (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind, ContentPieceRecord.status, ContentPieceRecord.owner_id, ContentPieceRecord.author_id,
                                                 ContentPieceRecord.posted_at, ContentPieceRecord.approved_at, ContentPieceRecord.created_at, ContentPieceRecord.publish_state, ContentPieceRecord.publish_checked_at).where(
-        or_(ContentPieceRecord.status.in_(OPEN_PIECE_STATUSES), *(col >= now - timedelta(days=PIECE_LOOKBACK_DAYS) for col in (ContentPieceRecord.updated_at, ContentPieceRecord.created_at, ContentPieceRecord.approved_at, ContentPieceRecord.posted_at, ContentPieceRecord.publish_checked_at)))))).all()
+        queues.not_test(), or_(ContentPieceRecord.status.in_(OPEN_PIECE_STATUSES), *(col >= now - timedelta(days=PIECE_LOOKBACK_DAYS) for col in (ContentPieceRecord.updated_at, ContentPieceRecord.created_at, ContentPieceRecord.approved_at, ContentPieceRecord.posted_at, ContentPieceRecord.publish_checked_at)))))).all()
     piece_b = _bucket(list(piece_rows), lambda x: x.channel, None)
     synced = await shared.memo(session, "syncs", gates.syncs)
     slot_on = (await evidence.pages(session, await shared.keyer(session))).slot_on
