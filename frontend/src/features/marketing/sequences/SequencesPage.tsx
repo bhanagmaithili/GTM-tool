@@ -1,170 +1,142 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Repeat } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { getGetContentSequenceSettingsQueryKey, getListContentSequencesQueryKey, useGetContentSequenceSettings, useListContentSequences, usePutContentSequenceSettings } from "@/shared/api/generated/content/content";
+import { getListContentSequencesQueryKey, getListSequenceRowsQueryKey, useListSequenceRows, usePauseContentSequence } from "@/shared/api/generated/content/content";
+import type { SequencePageRow } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
-import { formatDate } from "@/shared/lib/format";
-import { useMe } from "@/shared/session/me";
-import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, Switch, Tag, toast } from "@/shared/ui";
-import { useQueryClient } from "@tanstack/react-query";
-import { kindLabel } from "../review/pieces";
-import { MeasureDays } from "./MeasureDays";
+import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, toast } from "@/shared/ui";
 import { NewSequenceDialog } from "./NewSequenceDialog";
-import { ReadableDraftsSwitch } from "./ReadableDraftsSwitch";
-import { TemplatePicker } from "./TemplatePicker";
-import { rhythmText, SEQ_STATUS } from "./sequences";
-import { RunsInProgress } from "./RunsInProgress";
 import { SequenceDetail } from "./SequenceDetail";
-import { HouseStyleCard } from "./HouseStyleCard";
+import { SequenceRowCard } from "./SequenceRowCard";
+import { SettingsTab } from "./SettingsTab";
+import { TemplatePicker } from "./TemplatePicker";
 
 const MINUTE = 60_000;
+const SHOW_KEY = "marketing.sequences.show_drafts";
 
-/** Marketing's Sequences: repeating content jobs. An approved sequence gets tasks and a draft piece each period once an admin turns the runner on. Nothing is posted or sent. */
+function readShow(): boolean {
+  try {
+    return window.localStorage.getItem(SHOW_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function Chip({ count, label, tone }: { count: number; label: string; tone: string }) {
+  return <span className={`rounded-full border px-3 py-1 text-sm font-medium ${tone}`}>{count} {label}</span>;
+}
+
+function Group({ title, subtitle, rows, onEdit, onPause }: { title: string; subtitle: string; rows: SequencePageRow[]; onEdit: (id: string) => void; onPause: (row: SequencePageRow) => void }) {
+  if (rows.length === 0) return null;
+  return (
+    <section aria-label={title} className="flex flex-col gap-2">
+      <div>
+        <h2 className="text-base font-semibold">{title}</h2>
+        <p className="text-sm text-fg-muted">{subtitle}</p>
+      </div>
+      <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line bg-surface">
+        {rows.map((row) => <SequenceRowCard key={row.id} row={row} onEdit={() => onEdit(row.id)} onPause={() => onPause(row)} />)}
+      </ul>
+    </section>
+  );
+}
+
+/** Marketing's Sequences: where each sequence stands this period, in two groups (needs a person, on track), with Take action opening the exact item. My day and Review & send are where the work is done; nothing here posts or sends. */
 export function SequencesPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [fromTemplate, setFromTemplate] = useState(false);
-  const me = useMe();
+  const [showDrafts, setShowDrafts] = useState(readShow);
   const [params] = useSearchParams();
   const channelFilter = params.get("channel");  // from the My day review-load card
   const queryClient = useQueryClient();
-  // A new sequence: the list is current before its drawer opens, so closing the drawer shows the new draft too.
+  const rows = useListSequenceRows({ query: { staleTime: MINUTE } });
+  const team = useListTeamMembers({ query: { staleTime: 5 * MINUTE } });
+  const pause = usePauseContentSequence();
+  const refresh = () => {
+    for (const key of [getListSequenceRowsQueryKey(), getListContentSequencesQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
+  };
   const openMade = async (id: string, close: () => void) => {
-    await queryClient.refetchQueries({ queryKey: getListContentSequencesQueryKey() });
+    await queryClient.refetchQueries({ queryKey: getListSequenceRowsQueryKey() });
     close();
     setOpen(id);
   };
-  const sequences = useListContentSequences(undefined, { query: { staleTime: MINUTE } });
-  const settings = useGetContentSequenceSettings({ query: { staleTime: MINUTE } });
-  const saveSettings = usePutContentSequenceSettings();
-  const team = useListTeamMembers({ query: { staleTime: 5 * MINUTE } });
-  const toggle = async (key: "runner_on" | "agent_on" | "author_reviews_on" | "comparison_competitor_on", on: boolean) => {
-    const what = key === "runner_on" ? "The daily runner" : key === "agent_on" ? "Agent drafting" : key === "comparison_competitor_on" ? "Comparison pages need a competitor" : "Author reads the agent's page draft first";
+  const setShow = (on: boolean) => {
+    setShowDrafts(on);
     try {
-      await saveSettings.mutateAsync({ data: { [key]: on } });
-      await queryClient.invalidateQueries({ queryKey: getGetContentSequenceSettingsQueryKey() });
-      toast.success(`${what} is ${on ? "on" : "off"}`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That wasn't saved");
+      window.localStorage.setItem(SHOW_KEY, on ? "1" : "0");
+    } catch {
+      /* a private window: the choice just is not remembered */
     }
   };
+  const doPause = async (row: SequencePageRow) => {
+    try {
+      await pause.mutateAsync({ sequenceId: row.id });
+      toast.success("Paused");
+      refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "That didn't go through");
+    }
+  };
+  const data = rows.data;
+  const visible = (data?.rows ?? []).filter((row) => (!channelFilter || row.channel === channelFilter) && (showDrafts || (row.group !== "hidden" && !row.is_test)));
+  const needs = visible.filter((row) => row.group === "needs_person");
+  const onTrack = visible.filter((row) => row.group === "on_track");
+  const drafts = visible.filter((row) => row.group === "hidden");
 
   return (
     <Page>
       <PageHeader
-        icon={
-          <IconMark>
-            <Repeat />
-          </IconMark>
-        }
+        icon={<IconMark><Repeat /></IconMark>}
         title="Sequences"
-        description="Repeating content jobs, like a weekly post: the steps, who does each, and who approves it. Where an agent is set up it drafts; a person approves each piece and makes it live."
+        description="A sequence makes one piece for a channel every period, and every piece goes through the same steps. Where a person has the next step, Take action opens the exact item to do it."
         actions={
           <div className="flex gap-2">
-            <Button size="sm" onClick={() => setFromTemplate(true)}>
-              New from template
-            </Button>
-            <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
-              <Plus /> New sequence
-            </Button>
+            <Button size="sm" onClick={() => setFromTemplate(true)}>New from template</Button>
+            <Button size="sm" variant="primary" onClick={() => setAdding(true)}><Plus /> New sequence</Button>
           </div>
         }
       />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
-        <HouseStyleCard />
-        {me.data?.is_admin && settings.data ? (
-          <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-medium">Daily runner</p>
-                <p className="text-sm text-fg-muted">When on, each approved sequence gets its tasks and a draft piece when a period starts. Off until you turn it on. It never posts or sends anything.</p>
+        <Tabs defaultValue="sequences">
+          <TabsList>
+            <TabsTrigger value="sequences">Sequences</TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
+          </TabsList>
+          <TabsContent value="sequences" className="mt-4 flex flex-col gap-4">
+            {data ? (
+              <div className="flex flex-wrap gap-2" aria-label="Summary">
+                <Chip count={data.late} label="late" tone="border-danger text-danger" />
+                <Chip count={data.waiting} label="waiting on a person" tone="border-warning text-warning" />
+                <Chip count={data.on_track} label="on track" tone="border-success text-success" />
               </div>
-              <Switch label="Daily runner" checked={settings.data.runner_on} disabled={saveSettings.isPending} onChange={(on) => void toggle("runner_on", on)} />
-            </div>
-            <div className="flex items-start justify-between gap-3 border-t border-line-subtle pt-3">
-              <div className="min-w-0">
-                <p className="text-sm font-medium">Agent drafting</p>
-                <p className="text-sm text-fg-muted">
-                  When on, a Draft step that names an agent is drafted in Studio and lands in Review &amp; send for the approver. Every draft is a Studio run and spends tokens, so it is off until you turn it on. Otherwise the step stays a task for a person.
-                </p>
-                {!settings.data.agent_ready ? <p className="text-sm text-warning">The two Studio slots (Marketing content pipeline, Content sequence run) are not both on yet. Switch them on in Settings → Agents &amp; Workflows.</p> : null}
-              </div>
-              <Switch label="Agent drafting" checked={settings.data.agent_on ?? false} disabled={saveSettings.isPending} onChange={(on) => void toggle("agent_on", on)} />
-            </div>
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Author reads the agent's page draft first</p>
-                <p className="text-sm text-fg-muted">
-                  Pillar pages only. When on, the agent's draft of a page lands with its author as a draft of their own: they can edit it or type over it, and it goes on to the approval steps only when they press Send for review. Off: it goes straight to the approver. Nothing is posted or sent.
-                </p>
-              </div>
-              <Switch label="Author reads the agent's page draft first" checked={settings.data.author_reviews_on ?? false} disabled={saveSettings.isPending} onChange={(on) => void toggle("author_reviews_on", on)} />
-            </div>
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Comparison pages need a competitor</p>
-                <p className="text-sm text-fg-muted">
-                  Comparison pages only. When on, a comparison page can't be sent for review until its author has named the competitor it compares us with. Off: it is sent as before. Nothing is posted or sent.
-                </p>
-              </div>
-              <Switch label="Comparison pages need a competitor" checked={(settings.data as typeof settings.data & { comparison_competitor_on?: boolean }).comparison_competitor_on ?? false} disabled={saveSettings.isPending} onChange={(on) => void toggle("comparison_competitor_on", on)} />
-            </div>
-            <ReadableDraftsSwitch on={settings.data.readable_drafts_on ?? false} />
-            <MeasureDays />
-          </div>
-        ) : null}
-        {channelFilter ? (
-          <p className="text-sm text-fg-muted">
-            Showing the sequences on {channelFilter}. <Link to="/marketing/sequences" className="underline">Show all</Link>
-          </p>
-        ) : null}
-        <RunsInProgress onOpen={setOpen} />
-        {sequences.isLoading ? (
-          <Skeleton className="h-48" />
-        ) : sequences.error || !sequences.data ? (
-          <ErrorState title="Couldn't load the sequences" />
-        ) : sequences.data.length === 0 ? (
-          <EmptyState title="No sequences yet" description="Start one with New sequence: a weekly post, a monthly newsletter." />
-        ) : (
-          <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line bg-surface">
-            {sequences.data.filter((sequence) => !channelFilter || sequence.channel === channelFilter).map((sequence) => {
-              const status = SEQ_STATUS[sequence.status] ?? { label: sequence.status, color: "gray" as const };
-              return (
-                <li key={sequence.id}>
-                  <button type="button" onClick={() => setOpen(sequence.id)} className="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{sequence.name}</span>
-                      <Tag color={status.color}>{status.label}</Tag>
-                    </span>
-                    <span className="text-sm text-fg-muted">
-                      {kindLabel(sequence.piece_kind)}
-                      {sequence.channel ? ` · ${sequence.channel}` : ""} · {rhythmText(sequence.rhythm, sequence.interval_days)} · {sequence.steps} step{sequence.steps === 1 ? "" : "s"}
-                      {sequence.next_due ? ` · next ${formatDate(sequence.next_due)}` : ""}
-                      {sequence.last_run ? ` · last period ${formatDate(sequence.last_run)}` : ""}
-                      {sequence.approver ? ` · approver ${sequence.approver.name}` : ""}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+            ) : null}
+            {channelFilter ? <p className="text-sm text-fg-muted">Showing the sequences on {channelFilter}. <Link to="/marketing/sequences" className="underline">Show all</Link></p> : null}
+            {rows.isLoading ? (
+              <div className="flex flex-col gap-2" aria-busy="true">{[0, 1, 2].map((n) => <Skeleton key={n} className="h-24" />)}</div>
+            ) : rows.error || !data ? (
+              <ErrorState title="Could not load the sequences" description="Try again." action={<Button size="sm" onClick={() => void rows.refetch()}>Retry</Button>} />
+            ) : visible.length === 0 ? (
+              <EmptyState title="No sequences yet" description="Make one from a template or start empty." />
+            ) : (
+              <>
+                <Group title="Needs a person" subtitle={`${needs.length} of ${visible.length - drafts.length} sequences · opens the item where it is done`} rows={needs} onEdit={setOpen} onPause={(row) => void doPause(row)} />
+                <Group title="On track" subtitle={`${onTrack.length} of ${visible.length - drafts.length} sequences · nothing for you to do`} rows={onTrack} onEdit={setOpen} onPause={(row) => void doPause(row)} />
+                <Group title="Draft and test sequences" subtitle={`${drafts.length} shown because you turned them on in Settings`} rows={drafts} onEdit={setOpen} onPause={(row) => void doPause(row)} />
+                {!showDrafts && data.hidden > 0 ? <p className="text-sm text-fg-muted">{data.hidden} draft and test sequence{data.hidden === 1 ? " is" : "s are"} hidden (show them under Settings).</p> : null}
+              </>
+            )}
+          </TabsContent>
+          <TabsContent value="settings" className="mt-4">
+            <SettingsTab showDrafts={showDrafts} onShowDrafts={setShow} hidden={data?.hidden ?? 0} />
+          </TabsContent>
+        </Tabs>
       </div>
-      {adding ? (
-        <NewSequenceDialog
-          team={team.data}
-          onClose={() => setAdding(false)}
-          onMade={(id) => void openMade(id, () => setAdding(false))}
-        />
-      ) : null}
-      {fromTemplate ? (
-        <TemplatePicker
-          onClose={() => setFromTemplate(false)}
-          onMade={(id) => void openMade(id, () => setFromTemplate(false))}
-        />
-      ) : null}
-      {open ? <SequenceDetail key={open} id={open} team={team.data} onClose={() => setOpen(null)} /> : null}
+      {adding ? <NewSequenceDialog team={team.data} onClose={() => setAdding(false)} onMade={(id) => void openMade(id, () => setAdding(false))} /> : null}
+      {fromTemplate ? <TemplatePicker onClose={() => setFromTemplate(false)} onMade={(id) => void openMade(id, () => setFromTemplate(false))} /> : null}
+      {open ? <SequenceDetail key={open} id={open} team={team.data} onClose={() => { setOpen(null); refresh(); }} /> : null}
     </Page>
   );
 }

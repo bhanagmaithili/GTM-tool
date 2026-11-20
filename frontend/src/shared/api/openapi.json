@@ -7268,6 +7268,44 @@
         "title": "ApprovalEdit",
         "type": "object"
       },
+      "ApprovalLine": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For example 'client sign-off: not named yet'.",
+            "title": "Note"
+          },
+          "people": {
+            "description": "The chain in order, read from Approval settings for this kind of piece (the sequence's own approver only when the kind has no chain).",
+            "items": {
+              "type": "string"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "approval_settings",
+              "sequence",
+              "none"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "ApprovalLine",
+        "type": "object"
+      },
       "ApprovalLink": {
         "properties": {
           "expires_at": {
@@ -91246,6 +91284,60 @@
         "title": "RoutingView",
         "type": "object"
       },
+      "RowAction": {
+        "description": "Where Take action opens: a task in My day (?task=) or a piece in Review & send (?piece=&focus=). Never a list.",
+        "properties": {
+          "focus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The control to scroll to and highlight: research-notes, approve, publish, final-file.",
+            "title": "Focus"
+          },
+          "piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Id"
+          },
+          "target": {
+            "enum": [
+              "task",
+              "piece"
+            ],
+            "title": "Target",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "title": "RowAction",
+        "type": "object"
+      },
       "RowIssue": {
         "properties": {
           "kind": {
@@ -95121,6 +95213,273 @@
           "reason"
         ],
         "title": "SequenceLeftOut",
+        "type": "object"
+      },
+      "SequencePageRow": {
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvals": {
+            "$ref": "#/components/schemas/ApprovalLine"
+          },
+          "can_edit": {
+            "default": false,
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_take_action": {
+            "default": false,
+            "title": "Can Take Action",
+            "type": "boolean"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "channel_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
+          "days_late": {
+            "default": 0,
+            "title": "Days Late",
+            "type": "integer"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "group": {
+            "enum": [
+              "needs_person",
+              "on_track",
+              "hidden"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "headline": {
+            "description": "The first words, coloured by state: '3 days late.', 'Due 23 Nov.', 'In review 2 days.', 'On track.', 'Paused.'",
+            "title": "Headline",
+            "type": "string"
+          },
+          "how_often": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Read from the channel's target (or the sequence's own rhythm when the channel has none).",
+            "title": "How Often"
+          },
+          "how_often_from_channel": {
+            "default": false,
+            "title": "How Often From Channel",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_test": {
+            "default": false,
+            "title": "Is Test",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_piece": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Piece"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Id"
+          },
+          "piece_kind": {
+            "title": "Piece Kind",
+            "type": "string"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "late",
+              "due_soon",
+              "waiting",
+              "on_track",
+              "paused",
+              "awaiting_approval",
+              "draft"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Label"
+          },
+          "step_position": {
+            "default": 0,
+            "title": "Step Position",
+            "type": "integer"
+          },
+          "step_total": {
+            "default": 0,
+            "title": "Step Total",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepStrip"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who has the next step."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "piece_kind",
+          "state",
+          "group",
+          "headline",
+          "sentence",
+          "approvals"
+        ],
+        "title": "SequencePageRow",
+        "type": "object"
+      },
+      "SequencePageRows": {
+        "properties": {
+          "hidden": {
+            "description": "Draft and test sequences left out of the list.",
+            "title": "Hidden",
+            "type": "integer"
+          },
+          "late": {
+            "title": "Late",
+            "type": "integer"
+          },
+          "on_track": {
+            "title": "On Track",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SequencePageRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "late",
+          "waiting",
+          "on_track",
+          "hidden"
+        ],
+        "title": "SequencePageRows",
         "type": "object"
       },
       "SequencePatch": {
@@ -102142,6 +102501,45 @@
           }
         },
         "title": "StepSendNow",
+        "type": "object"
+      },
+      "StepStrip": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "current",
+              "todo"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Who"
+          }
+        },
+        "required": [
+          "position",
+          "label",
+          "state"
+        ],
+        "title": "StepStrip",
         "type": "object"
       },
       "StepsSendNow": {
@@ -124702,6 +125100,28 @@
           }
         },
         "summary": "Get Review Load",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/rows": {
+      "get": {
+        "description": "The Sequences page: where each sequence stands this period, in two groups (needs a person, on track), and where Take action opens. Marketing only.",
+        "operationId": "list_sequence_rows",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequencePageRows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sequence Rows",
         "tags": [
           "content"
         ]

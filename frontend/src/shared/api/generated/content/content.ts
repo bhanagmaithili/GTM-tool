@@ -75,6 +75,7 @@ import type {
   ReviewLoad,
   Say,
   SendBackByLink,
+  SequencePageRows,
   SuggestedChains,
   SuggestedChainsIn,
   ToolPublishDetailsIn,
@@ -4027,6 +4028,107 @@ export function useGetReviewLoad<TData = Awaited<ReturnType<typeof getReviewLoad
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetReviewLoadQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The Sequences page: where each sequence stands this period, in two groups (needs a person, on track), and where Take action opens. Marketing only.
+ * @summary List Sequence Rows
+ */
+export const getListSequenceRowsUrl = () => {
+
+
+  
+
+  return `/api/v2/content-sequences/rows`
+}
+
+export const listSequenceRows = async ( options?: RequestInit): Promise<SequencePageRows> => {
+  
+  return apiFetch<SequencePageRows>(getListSequenceRowsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListSequenceRowsQueryKey = () => {
+    return [
+    `/api/v2/content-sequences/rows`
+    ] as const;
+    }
+
+    
+export const getListSequenceRowsQueryOptions = <TData = Awaited<ReturnType<typeof listSequenceRows>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequenceRows>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSequenceRowsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSequenceRows>>> = ({ signal }) => listSequenceRows({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSequenceRows>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSequenceRowsQueryResult = NonNullable<Awaited<ReturnType<typeof listSequenceRows>>>
+export type ListSequenceRowsQueryError = unknown
+
+
+export function useListSequenceRows<TData = Awaited<ReturnType<typeof listSequenceRows>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequenceRows>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSequenceRows>>,
+          TError,
+          Awaited<ReturnType<typeof listSequenceRows>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSequenceRows<TData = Awaited<ReturnType<typeof listSequenceRows>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequenceRows>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSequenceRows>>,
+          TError,
+          Awaited<ReturnType<typeof listSequenceRows>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSequenceRows<TData = Awaited<ReturnType<typeof listSequenceRows>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequenceRows>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Sequence Rows
+ */
+
+export function useListSequenceRows<TData = Awaited<ReturnType<typeof listSequenceRows>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSequenceRows>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSequenceRowsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

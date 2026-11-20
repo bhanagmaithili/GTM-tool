@@ -35,7 +35,7 @@ class RowAction(BaseModel):
     focus: str | None = Field(None, description="The control to scroll to and highlight: research-notes, approve, publish, final-file.")
 
 
-class SequenceRow(BaseModel):
+class SequencePageRow(BaseModel):
     id: uuid.UUID
     name: str
     channel: str | None = None
@@ -65,8 +65,8 @@ class SequenceRow(BaseModel):
     is_test: bool = False
 
 
-class SequenceRows(BaseModel):
-    rows: list[SequenceRow]
+class SequencePageRows(BaseModel):
+    rows: list[SequencePageRow]
     late: int
     waiting: int
     on_track: int

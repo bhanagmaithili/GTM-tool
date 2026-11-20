@@ -39,7 +39,7 @@ export function HouseStyleCard() {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-medium">Send the house style and channel guidelines to the agents</p>
-              <p className="text-sm text-fg-muted">Off: nothing is sent. On: each request to the Marketing agents carries them. Words only; nothing is posted or published.</p>
+              <p className="text-sm text-fg-muted">{settings.data.on ? "On now: each request to the Marketing agents carries the house style and channel guidelines." : "Off now: the agents are not told your rules, and the Checker judges drafts against rules they never saw."} Words only; nothing is posted or published.</p>
             </div>
             <Switch label="Send the house style and channel guidelines to the agents" checked={settings.data.on} disabled={change.isPending} onChange={(on) => void update({ on })} />
           </div>

@@ -50,11 +50,13 @@ export function ReviewSendPage() {
     setParams((current) => { const next = new URLSearchParams(current); next.delete("approve"); return next; }, { replace: true });
   }, [params, setParams, byLink]);
   // A My day row (?piece=ID) opens that piece.
+  const [focus, setFocus] = useState<string | null>(null);  // Take action from Sequences: the control to scroll to (?focus=)
   useEffect(() => {
     const id = params.get("piece");
     if (!id) return;
     setOpen(id);
-    setParams((current) => { const next = new URLSearchParams(current); next.delete("piece"); return next; }, { replace: true });
+    setFocus(params.get("focus"));
+    setParams((current) => { const next = new URLSearchParams(current); next.delete("piece"); next.delete("focus"); return next; }, { replace: true });
   }, [params, setParams]);
   const pieces = useListContentPieces({ scope }, { query: { staleTime: MINUTE } });
   const counts = useGetContentPieceCounts({ query: { staleTime: MINUTE } });
@@ -144,7 +146,7 @@ export function ReviewSendPage() {
         />
       ) : null}
       {settingsOpen ? <ApprovalSettingsDialog team={team.data} onClose={() => setSettingsOpen(false)} /> : null}
-      {open ? <PieceDetail id={open} onClose={() => setOpen(null)} /> : null}
+      {open ? <PieceDetail key={open} id={open} focus={focus} onClose={() => { setOpen(null); setFocus(null); }} /> : null}
     </Page>
   );
 }

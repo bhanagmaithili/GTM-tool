@@ -16,7 +16,7 @@ from gtm.modules.content_sequences import next_action, plain_names, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
-from gtm.modules.content_sequences.rows_schemas import ApprovalLine, RowAction, SequenceRow, SequenceRows, StepStrip
+from gtm.modules.content_sequences.rows_schemas import ApprovalLine, RowAction, SequencePageRow, SequencePageRows, StepStrip
 from gtm.modules.events.checklist import local_due_date, zone_for
 from gtm.modules.tasks.repo import tasks
 from gtm.platform.auth import Actor, CurrentActor
@@ -49,7 +49,7 @@ async def approvals_of(session: DbSession, seq: Sequence, kind_chain: list, held
     return ApprovalLine(people=own, source="sequence" if own else "none")
 
 
-async def build(session: DbSession, actor: Actor, today: date | None = None) -> SequenceRows:
+async def build(session: DbSession, actor: Actor, today: date | None = None) -> SequencePageRows:
     seqs = list((await session.scalars(select(Sequence).order_by(Sequence.name))).all())
     now_day = today or utc_now_naive().replace(tzinfo=UTC).astimezone(await zone_for(session, actor.user_id)).date()  # today for the person looking, in their own zone
     ids = [s.id for s in seqs]
@@ -72,7 +72,7 @@ async def build(session: DbSession, actor: Actor, today: date | None = None) -> 
     chain_by_kind, held = await chains.view(session), await chains.holders_view(session)
     who = await service.people(session, *[i for s in seqs for i in (s.owner_id, s.approver_id, s.second_approver_id)], *[p.owner_id for p in pieces.values()], *[p.approver_id for p in pieces.values()], *[p.author_id for p in pieces.values()], *[st.user_id for v in steps.values() for st in v])
     zones: dict = {}
-    rows: list[tuple[tuple, SequenceRow]] = []
+    rows: list[tuple[tuple, SequencePageRow]] = []
     for s in seqs:
         item, mine, run = items[s.id], steps[s.id], latest.get(s.id)
         piece = pieces.get(run.piece_id) if run and run.piece_id else None
@@ -100,7 +100,7 @@ async def build(session: DbSession, actor: Actor, today: date | None = None) -> 
         can_take = bool(actor.is_admin or (person is not None and person == actor.user_id))
         action = RowAction(target="task", task_id=res.task_id) if res.task_id else RowAction(target="piece", piece_id=piece.id, focus=res.focus) if piece is not None and group != "hidden" and s.status == "approved" else None
         approvals = await approvals_of(session, s, chain_by_kind.get(s.piece_kind) or [], held, who)
-        row = SequenceRow(
+        row = SequencePageRow(
             id=s.id, name=s.name, channel=plain_names.plain(s.channel), piece_kind=s.piece_kind, state=state, group=group, headline=res.headline, sentence=res.sentence, owner=item.owner, who=service._ref(who.get(person)) if person else None,
             period_start=run.period_start if run else None, how_often=item.channel_target or service_rhythm(s), how_often_from_channel=item.rhythm_from_channel, channel_id=item.channel_id, next_piece=item.next_due, approvals=approvals, step_position=res.position, step_total=len(mine),
             step_label=res.label, steps=[StepStrip(position=st.position, label=next_action.plain_step(st), who=names.get(st.user_id or s.owner_id), state=(res.states[i] if i < len(res.states) else "todo")) for i, st in enumerate(mine)],
@@ -110,7 +110,7 @@ async def build(session: DbSession, actor: Actor, today: date | None = None) -> 
     rows.sort(key=lambda pair: pair[0])
     out = [r for _, r in rows]
     shown = [r for r in out if r.group != "hidden" and not r.is_test]
-    return SequenceRows(rows=out, late=sum(r.state == "late" for r in shown), waiting=sum(r.state in ("due_soon", "waiting", "awaiting_approval") for r in shown),
+    return SequencePageRows(rows=out, late=sum(r.state == "late" for r in shown), waiting=sum(r.state in ("due_soon", "waiting", "awaiting_approval") for r in shown),
                         on_track=sum(r.group == "on_track" for r in shown), hidden=len(out) - len(shown))  # fmt: skip
 
 
@@ -119,8 +119,8 @@ def service_rhythm(seq: Sequence) -> str | None:
     return {"weekly": "1 per week", "monthly": "1 per month"}.get(seq.rhythm) or (f"Every {seq.interval_days} days" if seq.interval_days else None)
 
 
-@router.get("/rows", response_model=SequenceRows)
-async def list_sequence_rows(session: DbSession, actor: CurrentActor) -> SequenceRows:
+@router.get("/rows", response_model=SequencePageRows)
+async def list_sequence_rows(session: DbSession, actor: CurrentActor) -> SequencePageRows:
     """The Sequences page: where each sequence stands this period, in two groups (needs a person, on track), and where Take action opens. Marketing only."""
     service.require_marketing(actor)
     return await build(session, actor)
