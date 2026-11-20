@@ -39,6 +39,25 @@ function Counts() {
       <SettingRow label="Accounts" description="How many accounts those campaigns are at.">
         <span className="text-sm text-fg tabular-nums">{formatNumber(found.accounts)}</span>
       </SettingRow>
+      {found.partner ? (
+        <>
+          <SettingRow label="Partnerships: the rule is" description="Partnerships has its own rule and its own switch, off until Rakesh turns it on. A partner deal at Meeting scheduled pauses the Partnerships campaigns of the people on that deal; at Partner fit confirmed, the Partnerships campaigns still open at the account end. Sales campaigns there are left alone.">
+            <Tag color={found.partner.on ? "green" : "gray"}>{found.partner.on ? "On" : "Off"}</Tag>
+          </SettingRow>
+          <SettingRow label={found.partner.on ? "Partnerships: at its next run it will pause" : "Partnerships: if it ran now it would pause"} description="Running Partnerships campaigns of people on a partner deal at Meeting scheduled.">
+            <span className="text-sm text-fg tabular-nums">{campaigns(found.partner.would_pause) + (found.partner.capped ? " or more" : "")}</span>
+          </SettingRow>
+          <SettingRow label={found.partner.on ? "Partnerships: and end" : "Partnerships: and it would end"} description="Partnerships campaigns still open at accounts with a partner deal at Partner fit confirmed or later.">
+            <span className="text-sm text-fg tabular-nums">{campaigns(found.partner.would_end) + (found.partner.capped ? " or more" : "")}</span>
+          </SettingRow>
+          <SettingRow label="Partnerships: Resume tasks it would raise" description="Campaigns it paused whose meeting was cancelled or whose deal moved back.">
+            <span className="text-sm text-fg tabular-nums">{formatNumber(found.partner.would_ask)}</span>
+          </SettingRow>
+          <SettingRow label="Partnerships: accounts" description="How many accounts those campaigns are at.">
+            <span className="text-sm text-fg tabular-nums">{formatNumber(found.partner.accounts)}</span>
+          </SettingRow>
+        </>
+      ) : null}
     </SettingsCard>
   );
 }

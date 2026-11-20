@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { WouldAffectPartner } from './wouldAffectPartner';
 
 /**
  * What the rule would do if it ran now. Read only: counting changes nothing, whether the rule is on or off.
@@ -15,6 +16,8 @@ export interface WouldAffect {
   capped: boolean;
   /** Whether the rule is running. Off until Rakesh turns it on. */
   on: boolean;
+  /** The same for Partnerships' own rule (Meeting scheduled pauses the person's Partnerships campaigns, Partner fit confirmed ends what is left of them at the account), which has its own switch. The counts above are Sales'. */
+  partner?: WouldAffectPartner;
   /** Campaigns it paused whose demo was cancelled or whose deal fell back: a Resume task for the rep, nothing resumed. */
   would_ask: number;
   /** Campaigns still open at accounts with a deal at Qualified lead or later, that it would end. */

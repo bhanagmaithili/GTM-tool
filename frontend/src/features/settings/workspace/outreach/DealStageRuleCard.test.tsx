@@ -47,4 +47,18 @@ describe("Demo and Qualified lead rule card", () => {
     expect(screen.getByText("500 campaigns or more")).toBeInTheDocument();
     expect(screen.getByText("At its next run it will pause")).toBeInTheDocument();
   });
+
+  it("shows Partnerships' own rule beside Sales', with its own state and its pause and end counts apart", () => {
+    api.data = { on: true, would_pause: 0, would_end: 0, would_ask: 0, accounts: 0, capped: false, partner: { on: false, would_pause: 4, would_end: 7, would_ask: 2, accounts: 3, capped: false } };
+    render(<DealStageRuleCard />);
+    expect(screen.getByText("On")).toBeInTheDocument(); // Sales
+    expect(screen.getByText("Off")).toBeInTheDocument(); // Partnerships
+    expect(screen.getByText("Partnerships: if it ran now it would pause")).toBeInTheDocument();
+    expect(screen.getByText("4 campaigns")).toBeInTheDocument();
+    expect(screen.getByText("Partnerships: and it would end")).toBeInTheDocument();
+    expect(screen.getByText("7 campaigns")).toBeInTheDocument();
+    expect(screen.getByText("Partnerships: Resume tasks it would raise")).toBeInTheDocument();
+    expect(screen.getByText("Partnerships: accounts")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  });
 });
