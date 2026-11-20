@@ -235,3 +235,20 @@ async def test_a_partner_deal_at_fit_confirmed_or_later_is_a_deal_not_outreach_a
         await db_session.execute(text("INSERT INTO deal_stage_history (id, deal_id, from_stage, to_stage, changed_at) SELECT gen_random_uuid(), id, NULL, :stage, now() - interval '2 days' FROM deals WHERE name = 'Partner deal'"), {"stage": stage})
         await db_session.commit()
         assert (await calls())["calls"] == counts, stage
+
+
+async def test_a_partner_reps_calls_and_responded_open_lists_that_equal_the_page_figures(api, db_session):
+    """Partner My numbers' Calls, Emails and Responded open their lists (the same /analytics/mine/activity-rows, under the partner header): each list is its figure, at partner accounts only."""
+    me, headers = await _mine_world(db_session)
+    partner = {**headers, **PARTNER}
+    mine = (await api.get("/api/v2/analytics/partners/mine", params={"window_days": 7}, headers=partner)).json()["activity"]
+    assert (mine["calls"], mine["connected"], mine["responded"]) == (1, 1, 1)
+    path = "/api/v2/analytics/mine/activity-rows"
+    for kind, count in (("calls", mine["calls"]), ("emails", mine["emails"]), ("responded", mine["responded"]), ("email_replies", mine["email_replies"]), ("linkedin_replies", mine["linkedin_replies"])):
+        body = (await api.get(path, params={"window_days": 7, "kind": kind}, headers=partner)).json()
+        assert body["all_total"] == len(body["items"]) == count, kind
+    connected = (await api.get(path, params={"window_days": 7, "kind": "calls", "connected": True}, headers=partner)).json()
+    assert connected["all_total"] == mine["connected"]
+    # The Sales page's own lists are not changed by it: its two calls are at Sales accounts.
+    sales = (await api.get(path, params={"window_days": 7, "kind": "calls"}, headers=headers)).json()
+    assert sales["all_total"] == 2

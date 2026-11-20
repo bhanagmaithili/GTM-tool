@@ -45,6 +45,8 @@ class PartnerActivity(BaseModel):
     calls: int
     connected: int
     emails: int
+    email_replies: int = Field(0, description="Different people who emailed back: part of responded.")
+    linkedin_replies: int = Field(0, description="Different people who wrote back on LinkedIn: part of responded.")
     linkedin: int = Field(description="LinkedIn touches the rep logged or marked sent on people at partner accounts.")
     accepted: int = Field(description="Of those, the ones the log says were accepted or answered.")
     meetings_booked: int = Field(description="Partner meetings put on the calendar in the period for an account the rep is the partner AE or SDR of (or that they own).")
@@ -94,10 +96,15 @@ async def partner_mine(session: AsyncSession, window: Window, *, me: uuid.UUID, 
         return await _partner_mine(session, window, me=me, now=now)
 
 
+async def partner_account_ids(session: AsyncSession) -> set[uuid.UUID]:
+    """The partner accounts the numbers count: Partnerships' own, leaving out the ones moved to Sales. The lists behind the page's figures read the same set."""
+    return set((await session.scalars(select(W.company_id).where(W.workspace == workspace.PARTNER, func.coalesce(W.status, "") != MOVED_TO_SALES))).all())
+
+
 async def _partner_mine(session: AsyncSession, window: Window, *, me: uuid.UUID, now: datetime | None = None) -> PartnerMine:
     now = now or utc_now_naive()
     everywhere = workspace.ALL_WORKSPACES
-    partner_accounts = set((await session.scalars(select(W.company_id).where(W.workspace == workspace.PARTNER, func.coalesce(W.status, "") != MOVED_TO_SALES))).all())
+    partner_accounts = await partner_account_ids(session)
     stages = await load_stages(session)
     reach = await reach_rules.load(session, window.start, window.end, stages, within=partner_accounts)
     work = reach.by_rep.get(me) or reach_rules.Work()
@@ -150,7 +157,7 @@ async def _partner_mine(session: AsyncSession, window: Window, *, me: uuid.UUID,
     return PartnerMine(
         role=role,
         activity=PartnerActivity(
-            reached=len(work.reached), responded=len(responded), positive=reach.positive(responded), negative=reach.negative(responded), calls=work.calls, connected=work.connected, emails=work.emails,
+            reached=len(work.reached), responded=len(responded), positive=reach.positive(responded), negative=reach.negative(responded), calls=work.calls, connected=work.connected, emails=work.emails, email_replies=len(work.email_replied), linkedin_replies=len(work.linkedin_replied),
             linkedin=work.linkedin, accepted=work.accepted, meetings_booked=booked, meetings_held=happened,
         ),
         milestones=[PartnerMilestone(key=key, label=label, reached=int(reached.get(stage, 0))) for key, label, stage in MILESTONES],

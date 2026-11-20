@@ -106,12 +106,12 @@ async def ids_for(session: AsyncSession, key: str, window: Window, stages: Stage
     raise KeyError(key)
 
 
-async def events(session: AsyncSession, kind: ActivityKind, window: Window, stages: Stages, *, me: uuid.UUID, connected: bool = False, tone: Tone | None = None) -> list[reach_rules.Event]:
+async def events(session: AsyncSession, kind: ActivityKind, window: Window, stages: Stages, *, me: uuid.UUID, connected: bool = False, tone: Tone | None = None, within: set[uuid.UUID] | None = None) -> list[reach_rules.Event]:
     """Every call, email or LinkedIn touch counted for this person in the period, newest first: each tile's number is this list's length.
 
     ``tone``: of the people who wrote back, those whose latest outcome is positive, or negative (a no or an opt-out): the lines under Replies.
     """
-    reach = await reach_rules.load(session, window.start, window.end, stages, keep=me)
+    reach = await reach_rules.load(session, window.start, window.end, stages, keep=me, within=within)
     work = reach.by_rep.get(me) or reach_rules.Work()
     wanted = _WANTED.get(kind, "")
     if kind == "responded":

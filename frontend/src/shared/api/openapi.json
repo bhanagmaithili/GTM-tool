@@ -70581,6 +70581,12 @@
             "title": "Connected",
             "type": "integer"
           },
+          "email_replies": {
+            "default": 0,
+            "description": "Different people who emailed back: part of responded.",
+            "title": "Email Replies",
+            "type": "integer"
+          },
           "emails": {
             "title": "Emails",
             "type": "integer"
@@ -70588,6 +70594,12 @@
           "linkedin": {
             "description": "LinkedIn touches the rep logged or marked sent on people at partner accounts.",
             "title": "Linkedin",
+            "type": "integer"
+          },
+          "linkedin_replies": {
+            "default": 0,
+            "description": "Different people who wrote back on LinkedIn: part of responded.",
+            "title": "Linkedin Replies",
             "type": "integer"
           },
           "meetings_booked": {

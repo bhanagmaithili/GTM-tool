@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,6 +29,7 @@ vi.mock("@/features/tags/TagPicker", () => ({ TagPicker: (props: unknown) => { a
 vi.mock("@/features/analytics/campaigns/CampaignsTab", () => ({ CampaignsTab: () => <p>campaign funnel</p> }));
 vi.mock("@/shared/api/generated/analytics/analytics", () => ({
   useGetAnalyticsPartnersMine: () => ({ data: api.mine(), isLoading: false, error: null, isPlaceholderData: false }),
+  useGetAnalyticsMineActivity: () => ({ data: { total: 1, all_total: 1, offset: 0, limit: 200, items: [{ at: "2026-11-10T10:00:00", channel: "call", kind: "call", person: "Pat Lee", account: "Coupa", outcome: "connected" }] }, isLoading: false, isError: false }),
 }));
 
 const lastParams = () => api.list.mock.calls[api.list.mock.calls.length - 1][0] as Record<string, unknown>;
@@ -92,5 +94,15 @@ describe("Partner My numbers", () => {
     expect(screen.getByText("Meeting done")).toBeTruthy();
     expect(screen.getByRole("link", { name: /2 campaign drafts to approve/ }).getAttribute("href")).toBe("/partners/review-send");
     expect(screen.queryByText(/target/i, { selector: "span,div" })).toBeNull();
+  });
+
+  it("opens the Calls list and the Responded panel from a click on the card's own '>' glyph, as the Sales pages do", async () => {
+    render(<MemoryRouter><TooltipProvider><PartnerMyNumbers /></TooltipProvider></MemoryRouter>);
+    const glyph = (label: string) => (screen.getByText(label, { selector: "span.truncate" }).closest("div") as HTMLElement).querySelector("svg") as SVGElement;
+    await userEvent.click(glyph("Calls"));
+    expect(await screen.findByText("Calls · You: 1")).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(glyph("Responded"));
+    expect(await screen.findByText(/^Everyone who answered · You/)).toBeTruthy();
   });
 });

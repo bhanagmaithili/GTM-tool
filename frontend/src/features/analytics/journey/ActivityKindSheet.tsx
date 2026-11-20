@@ -2,6 +2,9 @@ import { useState } from "react";
 
 import { useGetAnalyticsMineActivity } from "@/shared/api/generated/analytics/analytics";
 import type { GetAnalyticsMineActivityKind, RepActivity } from "@/shared/api/generated/model";
+
+/** What the Responded panel needs of a person's numbers: the Sales and the Partnerships pages both have it. */
+export type AnsweredNumbers = Pick<RepActivity, "responded" | "positive" | "negative" | "connected" | "email_replies" | "linkedin_replies">;
 import { formatNumber } from "@/shared/lib/format";
 import { Dialog } from "@/shared/ui";
 import { answeredLabel } from "../answered";
@@ -19,7 +22,7 @@ export interface KindDrill {
   connected?: boolean;
   tone?: Tone;
   /** Opened from Responded: shows the way in (calls, email, LinkedIn) as buttons, each with its own number. */
-  row?: RepActivity;
+  row?: AnsweredNumbers;
 }
 
 const CHANNEL: Record<GetAnalyticsMineActivityKind, ActivityChannel[]> = {
@@ -31,7 +34,7 @@ interface Way {
   label: string;
   kind: GetAnalyticsMineActivityKind;
   connected?: boolean;
-  count: (row: RepActivity) => number;
+  count: (row: AnsweredNumbers) => number;
   tones: boolean;
 }
 
@@ -63,7 +66,7 @@ export function ActivityKindSheet({ drill, scope, onClose }: { drill: KindDrill;
           <div className="flex flex-wrap gap-2" role="group" aria-label="How they answered">
             {WAYS.map((w) => (
               <button key={w.label} type="button" className={chip(w === way)} onClick={() => { setKind(w.kind); setConnected(Boolean(w.connected)); if (!w.tones) setTone(undefined); }}>
-                {w.label} ({formatNumber(w.count(drill.row as RepActivity))})
+                {w.label} ({formatNumber(w.count(drill.row as AnsweredNumbers))})
               </button>
             ))}
           </div>
