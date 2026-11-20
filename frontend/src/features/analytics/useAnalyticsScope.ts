@@ -89,6 +89,15 @@ export function scopeLabel(scope: AnalyticsScope): string {
   return `Last ${scope.windowDays} days`;
 }
 
+/** The dates a period covers, so two pages on "November" and "1M" can be told apart: a custom range as picked, a preset as the days back from today (the page counts today too). Nothing for Today or All time. */
+export function scopeRange(scope: AnalyticsScope, today: Date = new Date()): string {
+  if (isCustom(scope)) return `${formatDay(scope.from)} – ${formatDay(scope.to)}`;
+  if (scope.windowDays <= 1 || scope.windowDays >= ALL_TIME) return "";
+  const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (scope.windowDays - 1));
+  return `${formatDay(iso(start))} – ${formatDay(iso(today))}`;
+}
+
 /** The comparison period's name, for "vs …" hints. */
 export function previousLabel(scope: AnalyticsScope): string {
   if (isCustom(scope)) return "the same length before";

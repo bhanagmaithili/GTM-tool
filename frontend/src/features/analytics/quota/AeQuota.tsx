@@ -5,6 +5,7 @@ import { formatDay } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { FigureLink } from "@/features/plan/FigureLink";
 import { FirstMeetingRows } from "@/features/plan/FirstMeetingRows";
+import { rowsBelowGate } from "@/features/plan/gateRows";
 import { MeasureList } from "@/features/plan/MeasureList";
 import { Meter } from "@/features/plan/Meter";
 import { dealsLink, meetingsLink, type PlanPeriod } from "@/features/plan/planFilter";
@@ -36,6 +37,7 @@ export function AeQuota({ card, gateLine, userId }: { card: AeCard; gateLine: nu
   const pipelineCover = card.pipeline_needed ? Math.round((100 * card.open_pipeline) / card.pipeline_needed) : null;
   const newQualified = card.pipeline.filter((m) => m.key === "new_qualified");
   const period: PlanPeriod = card.period === "quarter" ? "quarter" : "month";
+  const below = rowsBelowGate([...card.activity, ...card.pipeline], gateLine);
   const links = {
     qualified_first_meetings: meetingsLink("qualified", userId, period),
     self_sourced: meetingsLink("self_sourced", userId, period),
@@ -121,7 +123,7 @@ export function AeQuota({ card, gateLine, userId }: { card: AeCard; gateLine: nu
             <Tooltip content={`The quarterly bonus and accelerators need ${gateLine}% of the activity targets and both pipeline targets.`}>
               <span>
                 <Tag color={card.gate_met ? "green" : "amber"} dot>
-                  {card.gate_met ? "Gate met" : "Gate not met yet"}
+                  {card.gate_met ? "Gate met" : below ? `Gate not met yet: ${below}` : "Gate not met yet"}
                 </Tag>
               </span>
             </Tooltip>

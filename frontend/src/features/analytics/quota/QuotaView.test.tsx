@@ -34,7 +34,8 @@ describe("the quota view", () => {
     expect(screen.getByRole("link", { name: "2" }).getAttribute("href")).toBe("/meetings?view=past&scope=team&plan=pending&plan_user=u1&plan_period=quarter");
     expect(screen.getByText(/Closures: points · Q3 FY26/)).toBeInTheDocument();
     expect(screen.queryByText("On pace for today")).not.toBeInTheDocument();
-    expect(screen.getByText("Below the 80% gate")).toBeInTheDocument();
+    // The badge names the row holding it back: dials 470 of 2,400 is 20%.
+    expect(screen.getByText("Below the 80% gate: dials 20%")).toBeInTheDocument();
   });
 
   it("tells an AE which won deals carry no amount and what next quarter needs", () => {

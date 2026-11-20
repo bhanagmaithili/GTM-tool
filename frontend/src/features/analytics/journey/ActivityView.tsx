@@ -9,7 +9,7 @@ import { cn } from "@/shared/lib/cn";
 import { Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
 import { ActivitySheet, type ActivityDrill } from "../ActivitySheet";
 import { ActivityKindSheet, type KindDrill } from "./ActivityKindSheet";
-import { v2Params, type AnalyticsScope } from "../useAnalyticsScope";
+import { scopeLabel, scopeRange, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 import { CampaignCard } from "./CampaignCard";
 import { CardTitle } from "./CardTitle";
 import { NumberTable, type Column } from "./NumberTable";
@@ -85,6 +85,7 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
   ].filter(Boolean).join(", ");
   return (
     <div data-tour="analytics-activity" className={cn("flex flex-col gap-5 transition-opacity", activity.isPlaceholderData && "opacity-60")}>
+      <p className="text-xs text-fg-muted">Counting {[scopeLabel(scope), scopeRange(scope)].filter(Boolean).filter((part, i, all) => all.indexOf(part) === i).join(" · ")}. My numbers and Quota count the period they are set to: set them the same to compare.</p>
       <Section icon={<Headset aria-hidden className="size-4 text-fg-muted" />} title="SDRs">
         <NumberTable rows={sdrs} columns={columns(open, openKind, false)} total rowKey={(r) => r.id} first={{ label: "SDR", value: (r) => r.name }} />
         {targetLine ? <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Weekly targets: {targetLine}.</p> : null}

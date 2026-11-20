@@ -12,7 +12,7 @@ import { Button, Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
 import { compactMoney } from "../charts/delta";
 import { StatTile } from "../charts/StatTile";
 import { stageLabel } from "../labels";
-import { scopeLabel, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
+import { scopeLabel, scopeRange, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 import { drillLink } from "./drillFilter";
 import { ActivityKindSheet, type KindDrill } from "./ActivityKindSheet";
 import { MineActivityList } from "./MineActivityList";
@@ -85,7 +85,7 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
       {panel ? <ActivityKindSheet drill={{ ...panel, repId: "", repName: "You" }} scope={scope} onClose={() => setPanel(null)} /> : null}
       {list ? <MineActivityList kind={list} scope={scope} connected={connected && list === "calls"} onClose={() => openList(null)} /> : null}
       <section aria-label="Your outreach" className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-fg">Your outreach · {scopeLabel(scope)}</h2>
+        <h2 className="text-sm font-semibold text-fg">Your outreach · {[scopeLabel(scope), scopeRange(scope)].filter(Boolean).filter((part, i, all) => all.indexOf(part) === i).join(" · ")}</h2>
         <CampaignsTab scope={scope} />
       </section>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

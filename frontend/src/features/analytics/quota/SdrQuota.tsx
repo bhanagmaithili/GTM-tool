@@ -4,6 +4,7 @@ import type { SdrCard } from "@/shared/api/generated/model";
 import { formatNumber } from "@/shared/lib/format";
 import { FigureLink } from "@/features/plan/FigureLink";
 import { FirstMeetingRows } from "@/features/plan/FirstMeetingRows";
+import { rowsBelowGate } from "@/features/plan/gateRows";
 import { MeasureList } from "@/features/plan/MeasureList";
 import { Meter } from "@/features/plan/Meter";
 import { meetingsLink } from "@/features/plan/planFilter";
@@ -37,6 +38,7 @@ export function SdrQuota({ card, bands, gateLine, userId }: { card: SdrCard; ban
   const waiting = quarter ? card.quarter_pending_meetings : card.pending_meetings;
   const pending = quarter ? card.quarter_pending_points : card.pending_points;
   const activityLink = (kind: string) => `/sales-analytics/quota?list=${kind}&person=${userId}&period=${period}`;
+  const below = rowsBelowGate(card.activity, gateLine);
   const links = { touches: activityLink("touches"), dials: activityLink("dials"), emails: activityLink("emails"), linkedin: activityLink("linkedin"), responded: activityLink("responded"), qualified_meetings: meetingsLink("counted", userId, period) };
   return (
     <div className="flex flex-col gap-4">
@@ -89,7 +91,7 @@ export function SdrQuota({ card, bands, gateLine, userId }: { card: SdrCard; ban
             <Tooltip content={`Each month counts for pay once you reach ${gateLine}% of every activity target.`}>
               <span>
                 <Tag color={card.gate_met ? "green" : "amber"} dot>
-                  {card.gate_met ? "Gate met" : `Below the ${gateLine}% gate`}
+                  {card.gate_met ? "Gate met" : below ? `Below the ${gateLine}% gate: ${below}` : `Below the ${gateLine}% gate`}
                 </Tag>
               </span>
             </Tooltip>
