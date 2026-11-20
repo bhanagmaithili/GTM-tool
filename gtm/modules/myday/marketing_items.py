@@ -183,7 +183,7 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
     task_rows = {i.task_id for i in found.values() if i.task_id}
     for p in waiting:  # the piece is the row for review / approve / publish
         due = piece_due.get(p.id, today)
-        theme = await piece_next.resolved(session, p, today) if p.status in ("draft", "sent_back") and not (p.body or "").strip() else None  # the Sequences page's own next step, for an empty draft
+        theme = await piece_next.resolved(session, p, today, surface="my_day") if p.status in ("draft", "sent_back") and not (p.body or "").strip() else None  # the Sequences page's own next step, for an empty draft
         theme_waiting = piece_next.waits_for_theme(theme)
         if theme_waiting and theme.task_id in task_rows:
             continue  # the theme's own task row is already on the list: one row, not two

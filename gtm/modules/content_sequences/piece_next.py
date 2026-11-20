@@ -28,7 +28,7 @@ from gtm.platform.types import utc_now_naive
 STARTED = "Started by the sequence "  # the first line of the history of a piece a sequence run made (agent.ensure_piece)
 
 
-async def resolved(session: AsyncSession, piece: Piece, today: date | None = None) -> next_action.Resolved | None:
+async def resolved(session: AsyncSession, piece: Piece, today: date | None = None, viewer_id: uuid.UUID | None = None, surface: str = "review_send") -> next_action.Resolved | None:
     """The sequence's resolved next step for the run that made this piece (with ``kind`` = the step's kind), or None when no run made it."""
     run = await piece_extras.run_of(session, piece.id)
     seq = await session.get(Sequence, run.sequence_id) if run else None
@@ -44,7 +44,7 @@ async def resolved(session: AsyncSession, piece: Piece, today: date | None = Non
     names = {i: n for i, n in (await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))).all()} if ids else {}
     day = today or utc_now_naive().date()
     rival_missing = piece.id not in await competitor.values(session, [piece])
-    facts = next_action.Facts(seq=seq, steps=steps, run=run, piece=piece, tasks=open_tasks, names=names, today=day, rival_missing=rival_missing, checker_items=len(piece.check_issues or []) if piece.check_verdict in ("flag", "fail") else 0)
+    facts = next_action.Facts(seq=seq, steps=steps, run=run, piece=piece, tasks=open_tasks, names=names, today=day, rival_missing=rival_missing, checker_items=len(piece.check_issues or []) if piece.check_verdict in ("flag", "fail") else 0, viewer_id=viewer_id, surface=surface)
     out = next_action.resolve(facts)
     step = next((st for st in steps if st.position == out.position), None)
     return replace(out, kind=step.kind if step else None)
@@ -71,7 +71,7 @@ def one_line(out: next_action.Resolved) -> str:
     """The Sequences sentence on ONE line for a piece's own screens (Review & send row and drawer): the comparison page's long "add research notes" paragraph becomes one instruction, and nothing tells the
     person to "do it in Review and send" while they are there."""
     if out.sentence.startswith(next_action.RESEARCH_WAIT):
-        return next_action.RESEARCH_LINE
+        return next_action.with_location(next_action.RESEARCH_LINE, "review_send")
     return re.sub(r"\s+in Review (?:and|&) send", "", out.sentence).rstrip(".").strip()
 
 

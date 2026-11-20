@@ -73,7 +73,7 @@ async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> lis
     people = {**people, **await _people(session, *[p.approved_by_id for p in pieces], *makers.values())}
     fails = await piece_extras.accepted(session, pieces)
     first_names = {i: u.name for i, u in people.items()}
-    runs = {p.id: await piece_next.resolved(session, p) for p in pieces if not (p.body or "").strip() and p.status in ("draft", "sent_back")}  # the Sequences page's own next step, for an empty draft
+    runs = {p.id: await piece_next.resolved(session, p, viewer_id=actor.user_id) for p in pieces if not (p.body or "").strip() and p.status in ("draft", "sent_back")}  # the Sequences page's own next step, for an empty draft
     out = []
     for p in pieces:
         edit, submit, review = _may(actor, p)

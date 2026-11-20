@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
@@ -22,6 +22,9 @@ DUE_SOON_DAYS = 3
 RESEARCH_WAIT = "Not started: add research notes"  # how a comparison page run that cannot draft for want of the rival and research says so (research_inputs.gap_message starts with it)
 RESEARCH_LINE = "Add research notes about the rival, then press Draft now"
 PART_OF = "part_of"  # the kind of a piece's resolved step when only its sequence is known (piece_next)
+NO_TEXT = "The agent returned no text"
+STORED_WORDS = {"Studio finished but sent back no draft text": NO_TEXT}  # stored agent errors shown in plain words at display time (the record keeps its text)
+DRAFT_NOW_WHERE = " in Sequences (Edit, Periods)"  # the Draft now button lives on the Sequences page: any other screen says where
 RIVAL = "Needs a named rival and research. A comparison cannot be drafted without them."
 
 
@@ -44,6 +47,8 @@ class Facts:
     submitted_at: datetime | None = None  # when the piece last went into review
     rival_missing: bool = False
     checker_items: int = 0
+    viewer_id: uuid.UUID | None = None  # who is looking: the writer is told "You write it" instead of their own name (additive; None = third person)
+    surface: str = "sequences"  # sequences | review_send | my_day | drawer: the words are the same everywhere except WHERE the Draft now button is (see with_location)
 
 
 THEME_WAIT = "Waiting for a theme"  # how a run that cannot draft yet for want of a theme says so (agent.WAIT_FOR_THEME starts with it)
@@ -130,7 +135,27 @@ def _timed(f: Facts, st: Step, due: date | None, sentence: str, who: uuid.UUID |
     return Resolved(state, head, sentence, st.position, plain_step(st), who, due, late, **where)
 
 
+def plain_stored(text: str) -> str:
+    """A stored agent error in plain words (STORED_WORDS)."""
+    for raw, plain in STORED_WORDS.items():
+        text = text.replace(raw, plain)
+    return text
+
+
+def with_location(text: str, surface: str) -> str:
+    """"press Draft now" on the Sequences page itself; on any other surface (Review & send row, piece drawer, My day) it says where the button is. The ONE allowed difference between screens."""
+    if surface == "sequences":
+        return text
+    return re.sub(r"(press(?:es)? Draft now)(?! in Sequences)", r"\1" + DRAFT_NOW_WHERE, text)
+
+
 def resolve(f: Facts) -> Resolved:
+    """This period's next step in the viewer's words (see ``_resolve``): stored agent errors made plain and the Draft now location added for screens other than Sequences."""
+    out = _resolve(f)
+    return replace(out, sentence=with_location(plain_stored(out.sentence), f.surface))
+
+
+def _resolve(f: Facts) -> Resolved:
     """This period's current step and what to say about it. A sequence with no run yet has nothing to do until its next period."""
     seq, run = f.seq, f.run
     if run is None:
@@ -176,8 +201,12 @@ def resolve(f: Facts) -> Resolved:
         due = task.due_on if task else date.fromordinal(run.period_start.toordinal() + st.offset_days)
         return _timed(f, st, due, text, who, task_id=None, focus="publish", **keep)
     if task is not None:
-        reason = re.search(r"\(([^)]{3,120})\)", run.agent_message or "") if run.agent_state == "failed" else None
-        failed = f"The agent could not write this draft{f' ({reason.group(1).rstrip(chr(46))})' if reason else ''}. {{n}} writes it, or presses Draft now again."
-        what = {"agent": failed if run.agent_state == "failed" else "The agent couldn't draft this period. {n} drafts it.", "approve": "{n} approves it."}.get(st.kind, "{n}: " + plain_step(st) + ".")
+        reason = re.search(r"\(([^)]{3,120})\)", plain_stored(run.agent_message or "")) if run.agent_state == "failed" else None
+        why = reason.group(1).rstrip(".") if reason else None
+        me = f.viewer_id is not None and who == f.viewer_id
+        writer = "You" if me else name
+        again = "press Draft now" if me else "presses Draft now"
+        failed = f"{NO_TEXT}. {writer} {'write' if me else 'writes'} it, or {again}." if why == NO_TEXT else f"The agent could not write this draft{f' ({why})' if why else ''}. {writer} {'write' if me else 'writes'} it, or {again} again."
+        what = {"agent": failed if run.agent_state == "failed" else f"The agent couldn't draft this period. {writer} {'draft' if me else 'drafts'} it.", "approve": "{n} approves it."}.get(st.kind, "{n}: " + plain_step(st) + ".")
         return _timed(f, st, task.due_on, what.format(n=name), who, task_id=task.task_id, states=states, piece_id=piece.id if piece else None)
     return Resolved("on_track", "On track.", f"Next: {plain_step(st)}.", st.position, plain_step(st), who, **keep)

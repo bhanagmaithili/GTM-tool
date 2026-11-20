@@ -91,7 +91,7 @@ async def build(session: DbSession, actor: Actor, today: date | None = None) -> 
                 open_tasks[st.id] = next_action.OpenTask(tid, local_due_date(due, zones[assignee]) if due else None, assignee)
         names = {k: v.name for k, v in who.items()}
         issues = len(piece.check_issues or []) if piece is not None and piece.check_verdict in ("flag", "fail") else 0
-        facts = next_action.Facts(seq=s, steps=mine, run=run, piece=piece, tasks=open_tasks, names=names, today=now_day, submitted_at=submitted.get(piece.id) if piece else None, rival_missing=bool(piece) and piece.id not in rivals, checker_items=issues)
+        facts = next_action.Facts(seq=s, steps=mine, run=run, piece=piece, tasks=open_tasks, names=names, today=now_day, submitted_at=submitted.get(piece.id) if piece else None, rival_missing=bool(piece) and piece.id not in rivals, checker_items=issues, viewer_id=actor.user_id)
         if s.status == "paused":
             res = next_action.Resolved("on_track", "Paused.", "No new pieces are made.", states=["todo"] * len(mine))
             state, group = "paused", "on_track"
