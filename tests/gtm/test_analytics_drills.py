@@ -412,3 +412,61 @@ async def test_a_contract_thread_stays_deal_correspondence_after_the_deal_moves_
     assert await replies() == before
     await reply(1)  # after it went to Nurture: nothing says it is deal correspondence any more
     assert await replies() == before + 1
+
+
+async def test_in_a_deal_is_judged_as_of_the_touch_for_every_touch_with_or_without_a_deal(api, db_session):
+    """Deputy, Corcentric, a deal that became worked after the touch, and a customer since a date, all through the one shared condition."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sam = await db_session.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+
+    async def sdr_row():
+        body = await _get(api, "/api/v2/analytics/activity", w["admin"], window_days=60)
+        return next(r for r in body["sdrs"] if r["id"] == str(w["sdr_id"]))
+
+    async def company(name, deals):
+        """A company with deals given as (stage now, [(stage, days ago it moved there)])."""
+        account = await make_account(db_session, name=name, sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
+        ids = []
+        for stage, history in deals:
+            deal = await make_deal(db_session, account, name=f"{name} {stage}", stage=stage, assigned_to_id=w["ae_id"])
+            for to_stage, days in history:
+                await insert_row(db_session, "deal_stage_history", deal_id=deal, from_stage=None, to_stage=to_stage, changed_at=now - timedelta(days=days))
+            ids.append(deal)
+        return account, ids
+
+    async def reply(account, days_ago, deal=None):
+        address = f"r.{uuid.uuid4().hex[:8]}@asof.example"
+        person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=address)
+        await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=person, deal_id=deal, email_from=address, email_to=sam, email_message_id=f"a-{uuid.uuid4().hex[:8]}", created_by_id=w["sdr_id"], created_at=now - timedelta(days=days_ago))
+        await db_session.commit()
+
+    before = (await sdr_row())["email_replies"]
+    # Deputy: at msa_review when the reply came, nurture today. Excluded, with the deal on the row or without it (the account was worked then).
+    deputy, [deputy_deal] = await company("Deputy", [("nurture", [("msa_review", 20), ("nurture", 5)])])
+    await reply(deputy, 10, deputy_deal)
+    await reply(deputy, 10)
+    assert (await sdr_row())["email_replies"] == before
+    # After it went to nurture the same company is outreach again.
+    await reply(deputy, 2)
+    assert (await sdr_row())["email_replies"] == before + 1
+    # Corcentric: no deal being worked at any time. Counted.
+    corcentric, _ = await company("Corcentric", [("backlog", [("backlog", 30)]), ("reprospect", [("reprospect", 25)])])
+    await reply(corcentric, 10)
+    assert (await sdr_row())["email_replies"] == before + 2
+    # A deal that reached a worked stage only AFTER the touch does not take the touch away (and no longer moves a past month's figure).
+    later, _ = await company("Later", [("demo_scheduled", [("new_stage_18", 30), ("demo_scheduled", 3)])])
+    await reply(later, 10)
+    assert (await sdr_row())["email_replies"] == before + 3
+    await reply(later, 1)  # but a reply while it is worked is out
+    assert (await sdr_row())["email_replies"] == before + 3
+    # A customer since a date: a reply before it won is outreach, one after is not.
+    won, _ = await company("Won", [("closed_won", [("new_stage_18", 40), ("closed_won", 12)])])
+    await reply(won, 20)
+    assert (await sdr_row())["email_replies"] == before + 4
+    await reply(won, 5)
+    assert (await sdr_row())["email_replies"] == before + 4
+    # A deal with no history at all is judged by its stage now.
+    plain, _ = await company("Plain", [("commercial_negotiation", [])])
+    await reply(plain, 10)
+    assert (await sdr_row())["email_replies"] == before + 4

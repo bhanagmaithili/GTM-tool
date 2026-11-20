@@ -259,7 +259,7 @@ async def _bounces(session: AsyncSession, start: datetime, end: datetime, known:
     rows = (await session.execute(
         select(drafts.c.bounced_at, drafts.c.contact_id, drafts.c.subject, enrollments.c.sender_id)
         .join(enrollments, enrollments.c.id == drafts.c.enrollment_id)
-        .where(drafts.c.channel == "email", drafts.c.bounced_at >= start, drafts.c.bounced_at < end, lifecycle.not_outreach_off(drafts.c.contact_id))
+        .where(drafts.c.channel == "email", drafts.c.bounced_at >= start, drafts.c.bounced_at < end, lifecycle.not_outreach_off(drafts.c.contact_id, None, drafts.c.bounced_at))
     )).all()  # fmt: skip
     for row in rows:
         if not counts(row.contact_id, None):
