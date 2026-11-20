@@ -219,10 +219,11 @@ async def test_the_first_real_run_sets_the_start_point_and_imports_nothing(db_se
     cfg.linkedin_pull_on = True
     await db_session.commit()
     assert await cursor_mod.read(db_session) is None
+    before = datetime.now(UTC)
     got = await _real(db_session, {0: [_dated(1, NOW - timedelta(days=3)), _dated(2, NOW)]})
     assert got["leads_new"] == 0 and "First run" in " ".join(got["notes"])
     start = await cursor_mod.read(db_session)
-    assert start is not None and abs((start - NOW).total_seconds()) < 120
+    assert start is not None and before <= start <= datetime.now(UTC)  # set to the moment of the run itself (NOW is fixed when the file is loaded, minutes earlier in a whole-suite run)
     assert (await db_session.scalars(select(Lead).where(Lead.email.like("%@qid-%")))).all() == []
 
 
