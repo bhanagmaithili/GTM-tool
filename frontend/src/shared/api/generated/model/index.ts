@@ -4992,6 +4992,7 @@ export * from './planQuotaPerson';
 export * from './planRecord';
 export * from './planSdrActivity';
 export * from './planSdrRules';
+export * from './planSequenceRhythm';
 export * from './planSettings';
 export * from './planSettingsFxToUsd';
 export * from './planSettingsGateRule';

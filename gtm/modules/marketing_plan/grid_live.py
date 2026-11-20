@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.events.models import EventApprovalRecord, EventRecord
 from gtm.modules.marketing_plan import bindings, evidence, gates, metric_map, page_numbers, program_match, shared, works_in_facts
-from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanLive, PlanLiveSource
+from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanLive, PlanLiveSource, PlanSequenceRhythm
 from gtm.modules.marketing_plan.vocabulary import STATE_LABELS, WORKS_IN_STATUS_LABELS, group_of
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
@@ -152,6 +152,15 @@ def _facts(seqs: list, items: list, pieces: list, start: datetime, end: datetime
     return "planned", f"{', '.join(bits)} on record, nothing made or done in {RECENT_DAYS} days.", 0, None
 
 
+def _own_rhythm(seq) -> str:
+    """The sequence's own Repeats in plain words."""
+    if seq.rhythm == "weekly":
+        return "every week"
+    if seq.rhythm == "monthly":
+        return "every month"
+    return f"every {seq.interval_days or 7} days"
+
+
 def _bucket(records: list, name_of, program_of) -> dict[str, list]:
     out: dict[str, list] = {}
     for rec in records:
@@ -220,6 +229,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow], people: dict
         blocked_by = ", ".join(off) if connectable and len(off) == len(connectable) else None  # every tool it names that can connect is off or has no connection
         state, why, live.output_count, live.output_text = _facts(s_, i_, p_, start, end, now, max(seen) if seen else None,
                                                                    ("Events module: " + ", ".join(waiting_events[r.id]) + " wait for an approver.") if r.id in waiting_events else None, blocked_by, mapped_note, own_note)
+        live.sequences = [PlanSequenceRhythm(name=x.name, own_rhythm=_own_rhythm(x), follows_target=bool(r.target_label)) for x in s_]
         live.works_in_status, live.works_in_why = _works_in(r, s_, i_, p_, bool(syncs) or bool(found) or bool(ev))
         live.works_in_status_label = WORKS_IN_STATUS_LABELS.get(live.works_in_status or "")
         live.tool = _tool(r, {p.kind for p in p_} | {x.piece_kind for x in s_}, slot_on, synced)

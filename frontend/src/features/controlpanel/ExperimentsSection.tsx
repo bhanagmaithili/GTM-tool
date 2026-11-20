@@ -12,7 +12,7 @@ const STATUS: Record<string, string> = { planned: "Planned", running: "Running",
 const num = (v?: number | null) => (v == null ? "No source yet" : String(v));
 const label = (decision?: string | null) => DECISIONS.find((d) => d.value === decision)?.label ?? "";
 
-/** A motion's experiments: hypothesis, change, dates, metric, result and decision, with a history on each. Adding and editing follow Edit plan. */
+/** A motion's experiments: hypothesis, change, dates, metric, result and decision, with a history on each. Adding and editing are always on this page. */
 export function ExperimentsSection({ motionKey, channels, editing }: { motionKey: string; channels: PlanChannelRow[]; editing: boolean }) {
   const query = useControlExperiments(motionKey);
   const [dialog, setDialog] = useState<{ experiment?: PlanExperiment } | null>(null);
@@ -31,7 +31,7 @@ export function ExperimentsSection({ motionKey, channels, editing }: { motionKey
   return (
     <>
       {editing ? <Button size="sm" className="self-start" onClick={() => setDialog({})}>Add experiment</Button> : null}
-      <Rows cols={cols} rows={rows} keyOf={(e) => e.id} empty="No experiments yet. Choose Edit plan, then Add experiment, to write down what you want to test." grid="md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]" />
+      <Rows cols={cols} rows={rows} keyOf={(e) => e.id} empty="No experiments yet. Choose Add experiment to write down what you want to test." grid="md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]" />
       {dialog ? <ExperimentDialog motionKey={motionKey} channels={channels} experiment={dialog.experiment} onClose={() => setDialog(null)} /> : null}
     </>
   );

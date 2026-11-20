@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { useEditAudit } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
 import type { AuditRow } from "@/shared/api/generated/model";
+import { useAuth } from "@/shared/session/auth";
 import { Button, Dialog, Field, Input, toast } from "@/shared/ui";
 import { Choice, PersonChoice, problem, useRefreshPlan } from "./forms";
 
@@ -26,20 +27,27 @@ export function AuditEditDialog({ audit, onClose }: { audit: AuditRow; onClose: 
   const refresh = useRefreshPlan();
   const edit = useEditAudit();
   const studio = audit.kind === "studio";
+  const { isAdmin } = useAuth();  // the agent id and the mode word are set up by an admin: anyone else sees them in words and cannot type them
   const save = () => {
     const when = { schedule: f.schedule as AuditRow["schedule"], schedule_day: f.schedule === "weekly" ? Number(f.day) : undefined, owner_id: f.owner, ...(audit.key === "community_scout" ? { watch: f.watch } : {}) };
-    const data = studio ? { agent_id: f.agent_id, mode: f.mode, channel: f.channel, enabled: f.enabled, ...when } : { channel: f.channel, enabled: f.enabled, ...when };
+    const data = studio && isAdmin ? { agent_id: f.agent_id, mode: f.mode, channel: f.channel, enabled: f.enabled, ...when } : { channel: f.channel, enabled: f.enabled, ...when };
     edit.mutate({ key: audit.key, data }, { onSuccess: () => { toast.success("Audit saved"); void refresh(); onClose(); }, onError: (e) => setError(problem(e, "It didn't save. Try again.")) });
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={`Edit ${audit.name}`} description="Saving does not run the audit."
       footer={<>{error ? <p role="alert" className="w-full text-sm text-danger">{error}</p> : null}<Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={edit.isPending} onClick={save}>Save audit</Button></>}>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
-        {studio ? (
+        {studio && isAdmin ? (
           <>
-            <Field label="Studio agent id"><Input value={f.agent_id} onChange={(e) => setF({ ...f, agent_id: e.target.value })} /></Field>
-            <Field label="Mode" hint="The mode word the agent is told, for example AUDIT or LINK_TAG."><Input value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })} /></Field>
+            <Field label="Studio agent id" hint="Admins only: the id of the Studio agent that runs this audit."><Input value={f.agent_id} onChange={(e) => setF({ ...f, agent_id: e.target.value })} /></Field>
+            <Field label="Mode" hint="Admins only: the mode word the agent is told, for example AUDIT or LINK_TAG."><Input value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })} /></Field>
           </>
+        ) : studio ? (
+          <div className="flex flex-col gap-1 rounded-md bg-surface-muted p-2 text-sm" role="note">
+            <span><span className="font-medium">Runs with:</span> {audit.agent_id ? "the Studio agent an admin connected to this audit" : "no Studio agent yet (an admin connects one)"}</span>
+            <span><span className="font-medium">What it checks:</span> {audit.mode ? `${audit.mode.charAt(0).toUpperCase()}${audit.mode.slice(1).toLowerCase().replace(/_/g, " ")} check` : "its standard check"}</span>
+            <span className="text-xs text-fg-muted">An admin sets these two. You choose below where its findings go and when it runs.</span>
+          </div>
         ) : <p className="text-sm text-fg-muted">This report is computed in the CRM, so it has no agent id or mode.</p>}
         <Field label="Channel" hint="Findings that name no channel are filed under this one."><Input value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value })} /></Field>
         {audit.key === "community_scout" ? <Field label="Watch list" hint="One subreddit, forum, channel or keyword per line. The scout looks only here and makes a card for each question it finds. Nothing is posted."><textarea className="min-h-24 w-full rounded-md border border-border bg-bg p-2 text-sm" value={f.watch} onChange={(e) => setF({ ...f, watch: e.target.value })} /></Field> : null}

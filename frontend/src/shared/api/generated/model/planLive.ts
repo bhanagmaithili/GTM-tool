@@ -10,6 +10,7 @@ import type { PlanLiveOutputText } from './planLiveOutputText';
 import type { PlanLiveOwner } from './planLiveOwner';
 import type { PlanLiveOwnerRecords } from './planLiveOwnerRecords';
 import type { PlanLiveOwnerSource } from './planLiveOwnerSource';
+import type { PlanSequenceRhythm } from './planSequenceRhythm';
 import type { PlanLiveState } from './planLiveState';
 import type { PlanLiveStateLabel } from './planLiveStateLabel';
 import type { PlanLiveStateReason } from './planLiveStateReason';
@@ -34,6 +35,8 @@ export interface PlanLive {
   owner_records?: PlanLiveOwnerRecords;
   owner_source?: PlanLiveOwnerSource;
   result?: PlanLiveSource;
+  /** The channel's content sequences with their own rhythm, for the edit form. */
+  sequences?: PlanSequenceRhythm[];
   /** The state the facts give; a person's decision states (parked, blocked, experiment, built but off, see Events, needs build) stay as recorded. */
   state?: PlanLiveState;
   /** True when the state shown is a person's recorded decision. */

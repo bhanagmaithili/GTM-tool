@@ -119,6 +119,13 @@ class PlanLiveSource(BaseModel):
     missing: str | None = Field(None, description="Set when nothing is bound: what is missing, in plain words.")
 
 
+class PlanSequenceRhythm(BaseModel):
+    """A content sequence of the channel and how often it runs by itself, read-only beside the channel's Target output."""
+    name: str
+    own_rhythm: str = Field(description="The sequence's own Repeats in words: every week, every 14 days, every month.")
+    follows_target: bool = Field(description="True while the channel has a Target output: the schedule then follows it and the sequence's own Repeats is not used.")
+
+
 class PlanLive(BaseModel):
     """The grid's columns read from the records themselves. The stored plan values stay on the row as the fallback; nothing stored is changed."""
     owner: PersonRef | None = Field(None, description="Who the records say owns it: its approved content sequence, else who holds its open tasks or pieces.")
@@ -138,6 +145,7 @@ class PlanLive(BaseModel):
     state_final: bool = Field(False, description="True when the state shown is a person's recorded decision.")
     state_recorded_label: str | None = Field(None, description="The recorded state, only when the facts disagree with it.")
     facts_state_label: str | None = Field(None, description="What the facts show, when a recorded decision disagrees with them.")
+    sequences: list[PlanSequenceRhythm] = Field(default_factory=list, description="The channel's content sequences with their own rhythm, for the edit form.")
 
 
 class PlanChannelRow(BaseModel):
@@ -222,6 +230,8 @@ class PlanMotionPage(BaseModel):
     states: list[PlanChoice] = Field(default_factory=list, description="The channel states an admin can choose.")
     works_in: list[PlanChoice] = Field(default_factory=list, description="The places an owner can work a channel in.")
     tasks_no_channel: int = Field(0, description="Open Marketing tasks that sit under no channel (blank, or a topic label that is not a channel of the plan): not counted in any channel row.")
+    tool_options: list[PlanChoice] = Field(default_factory=list, description="The tools a channel can name: the connected tools and the ones already in use.")
+    measured_options: list[PlanChoice] = Field(default_factory=list, description="What a channel can be measured by: this motion's tiles, the synced number families and the ones already in use.")
 
 
 class PlanOwnerLoad(BaseModel):

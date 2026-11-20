@@ -33,11 +33,11 @@ function Sources({ data, editing, onEdit }: { data: PlanConversion; editing: boo
     { head: "Reaches the CRM", cell: (s) => <Tag color={REACH[s.reaches_crm]?.[1] ?? "gray"}>{REACH[s.reaches_crm]?.[0] ?? s.reaches_crm}</Tag> },
     { head: "Leads this period", cell: (s) => (s.leads == null ? <span className="text-xs text-fg-muted">{s.counted_from ? "Counted from CRM records" : "Not counted yet"}</span> : <span className="tabular-nums">{s.leads}</span>) },
     { head: "Note", cell: (s) => <span className="text-fg-muted">{s.note ?? s.counted_from ?? ""}</span> },
-    ...(editing ? [{ head: "Edit plan", cell: (s: PlanSourceRow) => <span className="flex flex-wrap gap-1"><Button variant="ghost" size="sm" onClick={() => onEdit(s)}>Edit or map</Button><HistoryButton recordId={s.id} label={s.source} /></span> }] : []),
+    ...(editing ? [{ head: "Change", cell: (s: PlanSourceRow) => <span className="flex flex-wrap gap-1"><Button variant="ghost" size="sm" onClick={() => onEdit(s)}>Edit or map</Button><HistoryButton recordId={s.id} label={s.source} /></span> }] : []),
   ];
   return (
     <>
-      {data.unmapped ? <p className="text-xs text-fg-muted">{data.unmapped} of {data.sources.length} sources have no lead field mapped, so no leads are counted for them. An admin maps one under Edit plan.</p> : null}
+      {data.unmapped ? <p className="text-xs text-fg-muted">{data.unmapped} of {data.sources.length} sources have no lead field mapped, so no leads are counted for them. An admin maps one with Change.</p> : null}
       <Rows cols={cols} rows={data.sources} keyOf={(s) => s.id} empty="No lead sources are loaded for this motion yet." grid={editing ? "md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)]" : "md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.2fr)]"} />
     </>
   );
