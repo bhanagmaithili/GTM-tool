@@ -123,7 +123,9 @@ async def test_off_means_nothing_is_called_and_nothing_added(api, db_session, se
     assert (await api.post(f"{BASE}/linkedin_leads/refresh", headers=h)).status_code == 422
     await api.put(f"{BASE}/linkedin_leads/switch", json={"enabled": True}, headers=h)  # the pull switch is still off
     dry = (await api.post(f"{BASE}/linkedin_leads/dry-run", headers=h)).json()
-    assert dry["numbers"] == {"pull_switch_off": 1.0}
+    assert dry["numbers"]["pull_switch_off"] == 1.0 and dry["numbers"]["leads_new"] == 2.0  # a dry run still checks the responses (read only): 2 would become leads once the switch is on
+    assert "Switch off" in " ".join(dry["notes"]) and "2 would become leads" in " ".join(dry["notes"])
+    assert await _count(db_session) == 0
     assert await service.run_tool(db_session, registry.SPECS["linkedin_leads"], TODAY) == "ok" and await _count(db_session) == 0
 
 

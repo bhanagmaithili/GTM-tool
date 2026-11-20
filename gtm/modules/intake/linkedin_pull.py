@@ -61,13 +61,15 @@ class FormOutcome(BaseModel):
     duplicates: int = 0
     bad: int = 0
     tests: int = 0
+    reasons: dict[str, int] = Field(default_factory=dict, description="Why responses were refused, with how many each.")
     error: str | None = None
 
 
 class PullResult(BaseModel):
     on: bool
-    counted_only: bool = False  # the switch is off and this was a dry run: responses were counted, none checked against the inbox
+    counted_only: bool = False  # the switch is off and this is a dry run: the responses were checked, nothing would be added until it is on
     since: datetime | None = None
+    truncated: bool = False  # LinkedIn holds more responses than one run reads
     forms: list[FormOutcome] = Field(default_factory=list)
 
     @property
@@ -86,7 +88,9 @@ def _rows(responses: list[FormResponse]) -> tuple[list[str], list[dict[str, str]
     return headers, rows
 
 
-async def _ingest(session: AsyncSession, headers: list[str], rows: list[dict[str, str]], form: FormInfo, isolate: bool) -> linkedin_csv.LinkedinCsvResult:
+async def _ingest(session: AsyncSession, headers: list[str], rows: list[dict[str, str]], form: FormInfo, isolate: bool, dry: bool = False) -> linkedin_csv.LinkedinCsvResult:
+    if dry:  # the switch is off and this is a dry run: the same checks, nothing written
+        return await linkedin_csv.ingest(session, None, headers, rows, form.name, campaign=form.campaign, dry_run=True)
     if not isolate:
         return await linkedin_csv.ingest(session, None, headers, rows, form.name, campaign=form.campaign)
     async with session.begin_nested():  # inside the tool sync's own savepoint: a failing form undoes only itself, and nothing is committed
@@ -106,14 +110,17 @@ async def pull(session: AsyncSession, client: LeadFormClient, since: datetime | 
             responses = [r for r in found if not r.test]
             outcome.tests = len(found) - len(responses)
             outcome.responses = len(responses)
-            if not responses or not on:
+            if not responses:
                 continue
             headers, rows = _rows(responses)
-            done = await _ingest(session, headers, rows, form, isolate)
+            done = await _ingest(session, headers, rows, form, isolate, dry=not on)
         except Exception as error:  # noqa: BLE001 - one form never stops the others
             if not isolate:
                 await session.rollback()
             outcome.error = str(error)[:200] if isinstance(error, ToolError) else f"{type(error).__name__}: {str(error)[:200]}"
             continue
         outcome.added, outcome.duplicates, outcome.bad = done.added, done.duplicates, done.bad
+        for note in done.notes:
+            outcome.reasons[note.reason] = outcome.reasons.get(note.reason, 0) + 1
+    result.truncated = bool(getattr(client, "truncated", False))
     return result

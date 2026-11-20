@@ -31,7 +31,7 @@ async def test_switch_off_dry_run_counts_and_says_so_and_adds_nothing(db_session
         pull_window.IS_DRY.reset(token)
     text = " ".join(got["notes"])
     assert "since 13 Nov 2026 00:00 UTC" in text and "Switch off: 'Pull LinkedIn lead form leads'" in text
-    assert "7 lead forms read, 28 responses in that time" in text and "count only" in text and "1 test lead" in text
+    assert "7 lead forms read, 28 responses in that time: 28 would become leads" in text and "0 refused" in text and "1 test lead" in text
     assert "and 2 more forms" in text and text.count(" response") >= 5
     assert (await db_session.scalars(select(Lead).where(Lead.channel.like("linkedin_ads:%")))).all() == []
 
@@ -46,10 +46,10 @@ async def test_on_says_new_versus_already_in_the_inbox_and_skips_tests(db_sessio
     cfg.linkedin_pull_on = True
     await db_session.commit()
     first = await spec_mod._pull(db_session, _client(), SINCE.date())
-    assert first["leads_new"] == 28 and "28 new (added as leads)" in " ".join(first["notes"])
+    assert first["leads_new"] == 28 and "28 became leads" in " ".join(first["notes"])
     await db_session.commit()
     again = await spec_mod._pull(db_session, _client(), SINCE.date())
-    assert again["leads_new"] == 0 and "28 already in the inbox (including any uploaded from the lead form CSV)" in " ".join(again["notes"])
+    assert again["leads_new"] == 0 and "0 became leads, 28 already in the inbox (including any uploaded from the lead form CSV)" in " ".join(again["notes"])
     assert (await db_session.scalars(select(Lead).where(Lead.email == "test@notes.test"))).all() == []
 
 
@@ -68,3 +68,88 @@ def test_recorded_notes_stay_apart_from_the_numbers():
     assert kept == {"leads_new": 2.0, "forms": 3.0, "notes": ["Looks at x."]}
     assert pull_window.run_fields(kept) == {"counts": {"leads_new": 2.0, "forms": 3.0}, "notes": ["Looks at x."]}
     assert pull_window.run_fields(None) == {"counts": {}, "notes": []}
+
+
+# ---- the real client: answers keyed by question id, the form's own definition, and every page ----
+
+import httpx  # noqa: E402
+
+from gtm.integrations.linkedin_leads import LinkedInLeads  # noqa: E402
+
+FORM_ID = 6755260984438374400
+
+
+def _definition():
+    q = lambda i, field, text: {"questionId": i, "predefinedField": field, "question": {"localized": {"en_US": text}}, "questionDetails": {"textQuestionDetails": {}}}  # noqa: E731
+    return {"id": FORM_ID, "name": "BigBook", "content": {"questions": [
+        q(10548, "FIRST_NAME", "First Name"), q(10540, "LAST_NAME", "Last Name"), q(9244, "EMAIL", "Email Address"), q(9252, "JOB_TITLE", "Job title"), q(9236, "COMPANY_NAME", "Company name"),
+        {"questionId": 77, "label": "Team size", "question": {"localized": {"en_US": "How big is your team?"}}, "questionDetails": {"multipleChoiceQuestionDetails": {"options": [{"id": 1, "text": {"localized": {"en_US": "1-10"}}}, {"id": 2, "text": {"localized": {"en_US": "11-50"}}}]}}},
+    ]}}
+
+
+def _response(n: int, *, email: bool = True, test: bool = False, bare: bool = False):
+    answers = [{"questionId": 10548, "answerDetails": {"textQuestionAnswer": {"answer": f"Ann{n}"}}}, {"questionId": 10540, "answerDetails": {"textQuestionAnswer": {"answer": "Lee"}}},
+               {"questionId": 9236, "answerDetails": {"textQuestionAnswer": {"answer": f"Qid Co {n}"}}}, {"questionId": 9252, "answerDetails": {"textQuestionAnswer": {"answer": "VP"}}},
+               {"questionId": 77, "answerDetails": {"multipleChoiceAnswer": {"options": [2]}}}]
+    if bare:
+        answers = [answers[3]]  # only a job title
+    elif email:
+        answers.append({"questionId": 9244, "answerDetails": {"textQuestionAnswer": {"answer": f"ann{n}@qid-{n}.test"}}})
+    return {"id": f"resp-{n}", "versionedLeadGenFormUrn": f"urn:li:versionedLeadGenForm:(urn:li:leadGenForm:{FORM_ID},1)", "submittedAt": int(datetime(2026, 11, 19, tzinfo=UTC).timestamp() * 1000), "testLead": test, "formResponse": {"answers": answers}}
+
+
+def _linkedin(pages: dict[int, list], total: int | None, calls: list[str]):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "www.linkedin.com":
+            return httpx.Response(200, json={"access_token": "tok"})
+        calls.append(str(request.url.path) + "?" + str(request.url.query.decode()))
+        if request.url.path.endswith("/leadForms"):
+            return httpx.Response(200, json={"elements": [_definition()] if request.url.params["start"] == "0" else []})
+        start = int(request.url.params["start"])
+        return httpx.Response(200, json={"elements": pages.get(start, []), "paging": {"start": start, "count": 10, **({"total": total} if total else {})}})
+
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+async def test_a_response_keyed_by_question_ids_becomes_a_lead_with_email_names_company_and_title(db_session):
+    cfg = await automation.load(db_session)
+    cfg.linkedin_pull_on = True
+    await db_session.commit()
+    calls: list[str] = []
+    async with _linkedin({0: [_response(1)]}, 1, calls) as http:
+        client = LinkedInLeads("cid", "secret", "refresh", "515605957", http)
+        result = await linkedin_pull.pull(db_session, client, SINCE, isolate=True)
+    assert result.added == 1 and result.forms[0].bad == 0
+    lead = (await db_session.scalars(select(Lead).where(Lead.email == "ann1@qid-1.test"))).one()
+    assert (lead.first_name, lead.last_name, lead.company_name, lead.title) == ("Ann1", "Lee", "Qid Co 1", "VP")
+    assert lead.raw["form_answers"]["Team size"] == "11-50"  # the option id became its text
+
+
+async def test_every_page_is_read_once_for_all_forms_and_a_response_without_an_email_is_refused_with_the_reason(db_session):
+    calls: list[str] = []
+    pages = {0: [_response(n) for n in range(1, 11)], 10: [_response(11), _response(12, bare=True), _response(13, test=True)]}
+    async with _linkedin(pages, 13, calls) as http:
+        client = LinkedInLeads("cid", "secret", "refresh", "515605957", http)
+        token = pull_window.IS_DRY.set(True)
+        try:
+            got = await spec_mod._pull(db_session, client, SINCE.date())
+        finally:
+            pull_window.IS_DRY.reset(token)
+    text = " ".join(got["notes"])
+    assert "1 lead form read, 12 responses in that time: 11 would become leads, 0 already in the inbox" in text
+    assert "1 refused (A lead needs an email, or a name and a company" in text
+    assert got["leads_new"] == 11 and got["leads_bad"] == 1
+    assert "1 test lead" in text
+    assert sum("leadFormResponses" in c for c in calls) == 2  # two pages, however many forms
+    assert (await db_session.scalars(select(Lead).where(Lead.email.like("%@qid-%")))).all() == []  # a dry run adds nothing
+
+
+async def test_a_run_stops_at_the_cap_and_says_so(db_session, monkeypatch):
+    from gtm.integrations import linkedin_leads
+
+    monkeypatch.setattr(linkedin_leads, "MAX_RESPONSES", 10)
+    calls: list[str] = []
+    async with _linkedin({0: [_response(n) for n in range(1, 11)], 10: [_response(n) for n in range(11, 21)]}, 20, calls) as http:
+        client = LinkedInLeads("cid", "secret", "refresh", "515605957", http)
+        await client.forms()
+        assert len(await client.responses(str(FORM_ID), None)) == 10 and client.truncated is True

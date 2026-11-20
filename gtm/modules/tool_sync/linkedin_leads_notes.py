@@ -27,17 +27,21 @@ def describe(result: PullResult, since: datetime) -> list[str]:
     responses = sum(f.responses for f in forms)
     tests = sum(f.tests for f in forms)
     head = f"{_n(len(forms), 'lead form')} read, {_n(responses, 'response')} in that time"
-    if result.counted_only:
-        notes.append(f"{head}. This is a count only: with the switch off, nothing is compared with the inbox.")
-    else:
-        new, same, bad = result.added, sum(f.duplicates for f in forms), sum(f.bad for f in forms)
-        verb = "would be added" if dry else "added"
-        notes.append(f"{head}: {new} new ({verb} as leads), {same} already in the inbox (including any uploaded from the lead form CSV)" + (f", {bad} could not be used" if bad else "") + ".")
+    new, same, bad = result.added, sum(f.duplicates for f in forms), sum(f.bad for f in forms)
+    verb = "would become leads" if dry or result.counted_only else "became leads"
+    why: dict[str, int] = {}
+    for f in forms:
+        for reason, count in f.reasons.items():
+            why[reason] = why.get(reason, 0) + count
+    refused = f"{bad} refused" + (f" ({'; '.join(f'{r}: {c}' for r, c in why.items())})" if why else "")
+    notes.append(f"{head}: {new} {verb}, {same} already in the inbox (including any uploaded from the lead form CSV), {refused}.")
+    if result.truncated:
+        notes.append("LinkedIn holds more responses than one run reads (the cap per run); the rest are read by the next runs only if they are newer, so use the CSV upload for older ones.")
     if tests:
         notes.append(f"{_n(tests, 'test lead')} (made from Campaign Manager to try a form) skipped.")
     busiest = sorted((f for f in forms if f.responses), key=lambda f: -f.responses)
     if busiest:
-        shown = "; ".join(f"{f.form}: {_n(f.responses, 'response')}" + ("" if result.counted_only else f", {f.added} new") for f in busiest[:TOP])
+        shown = "; ".join(f"{f.form}: {_n(f.responses, 'response')}, {f.added} new, {f.bad} refused" for f in busiest[:TOP])
         notes.append(f"By form: {shown}" + (f"; and {_n(len(busiest) - TOP, 'more form')}" if len(busiest) > TOP else "") + ".")
     if failed := [f for f in forms if f.error]:
         notes.append(f"{_n(len(failed), 'form')} could not be read ({failed[0].form}: {failed[0].error}).")
