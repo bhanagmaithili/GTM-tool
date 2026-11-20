@@ -65,6 +65,10 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
         measure("touches", "Touches (email, calls, LinkedIn)", activity.touches(user_id), targets.touches * scale),
         measure("dials", "Call dials", activity.calls[user_id], targets.dials * scale),
         measure("qualified_meetings", "Qualified meetings held", len(lists.sdr_meetings("counted", meetings, user_id, span, ctx)), targets.qualified_meetings * scale),
+        # Parts of the touches, and who answered: no target, so the gate leaves them out; each opens its list (the same pass as the Activity tab).
+        measure("emails", "…emails sent", activity.emails[user_id], None),
+        measure("linkedin", "…LinkedIn connects and messages", activity.social[user_id], None),
+        measure("responded", "People who answered (call, email or LinkedIn)", activity.responded[user_id], None),
     ]
     return SdrCard(
         period="quarter" if period == "quarter" else "month", month_label=month.label, points=points, pending_points=pending, pending_meetings=pending_meetings, quarter_pending_meetings=quarter_pending_meetings, quarter_pending_points=quarter_pending, quota=quota, attainment=attainment,

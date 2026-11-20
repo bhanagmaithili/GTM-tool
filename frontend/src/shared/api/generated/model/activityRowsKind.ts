@@ -11,7 +11,11 @@ export type ActivityRowsKind = typeof ActivityRowsKind[keyof typeof ActivityRows
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const ActivityRowsKind = {
   dials: 'dials',
+  connected_calls: 'connected_calls',
   touches: 'touches',
   emails: 'emails',
   linkedin: 'linkedin',
+  responded: 'responded',
+  email_replies: 'email_replies',
+  linkedin_replies: 'linkedin_replies',
 } as const;

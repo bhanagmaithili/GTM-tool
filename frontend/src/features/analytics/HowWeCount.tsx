@@ -42,11 +42,11 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
       ],
       [
         "Reached",
-        "Someone on the team called, emailed or logged a LinkedIn touch on anyone at the account.",
+        "Someone on the team called, emailed or sent a LinkedIn touch to anyone at the account. Accounts where a deal is being worked, and customers, are not outreach: their calls, emails and LinkedIn touches are left out everywhere (Activity, My numbers, Quota).",
       ],
       [
         "Responded",
-        "A call there connected, or someone there emailed back. LinkedIn replies aren't recorded yet.",
+        "A call there connected, someone there emailed back or someone wrote back on LinkedIn.",
       ],
       ["Meeting booked to Won", "The first time the account's deal reached that stage, each account once. A person's numbers count deals instead: each deal they own or sourced that moved into the stage in the period, once."],
     ],

@@ -20,6 +20,10 @@ on?: string | null;
 q?: string | null;
 channel?: 'email' | 'linkedin' | 'call' | 'other' | null;
 /**
+ * Of the people who answered, those whose latest outcome is positive, or negative.
+ */
+tone?: 'positive' | 'negative' | null;
+/**
  * @minimum 0
  */
 offset?: number;

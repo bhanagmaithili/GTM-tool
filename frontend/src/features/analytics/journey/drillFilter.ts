@@ -69,6 +69,14 @@ export function drillLink(key: string, scope: Pick<AnalyticsScope, "windowDays" 
   return `/${drill.page}?${writeDrillFilter(base, filter).toString()}`;
 }
 
+/** The list one person's figure on the funnel opens: the same page and ids as their My numbers figure, for that person and the period. */
+export function drillLinkFor(key: string, userId: string, scope: Pick<AnalyticsScope, "windowDays" | "from" | "to">, count: number): string | undefined {
+  const drill = DRILLS[key];
+  if (!drill || !(count > 0)) return undefined;
+  const base = new URLSearchParams({ mine: "0", ...(drill.page === "deals" ? { view: "table" } : {}) });
+  return `/${drill.page}?${writeDrillFilter(base, { key, user: userId, days: scope.windowDays, from: scope.from, to: scope.to }).toString()}`;
+}
+
 export function describeDrill(filter: DrillFilter): string {
   const when = scopeLabel({ windowDays: filter.days, from: filter.from, to: filter.to, reps: [], geo: [] });
   return `${DRILLS[filter.key]?.label ?? filter.key} · ${when}`;

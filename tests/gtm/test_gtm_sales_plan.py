@@ -63,7 +63,7 @@ async def test_an_ae_marks_a_first_meeting_and_the_sdr_earns_points_by_the_accou
     card = (await api.get("/api/v2/plan/me", headers=bearer(token_for(sdr, "sdr")))).json()
     assert card["plan_role"] == "sdr"
     assert (card["sdr"]["points"], card["sdr"]["quota"], card["sdr"]["attainment"]) == (2, 15, 13.3)
-    assert [m["key"] for m in card["sdr"]["activity"]] == ["touches", "dials", "qualified_meetings"]
+    assert [m["key"] for m in card["sdr"]["activity"]] == ["touches", "dials", "qualified_meetings", "emails", "linkedin", "responded"]  # the last three have no target: parts of the touches, opening their lists
 
 
 async def test_an_account_earns_once_in_its_window_and_a_no_show_or_a_no_leaves_room_for_the_next_meeting(api, db_session):
@@ -262,9 +262,9 @@ async def test_a_sdr_can_be_shown_by_the_month_or_the_quarter_and_start_dates_ar
     await _on_plan(api, admin, (sdr, "sdr", "2025-01-01"), (undated, "sdr", None))
     month = (await api.get(f"/api/v2/plan/people/{sdr}", headers=bearer(admin))).json()
     quarter = (await api.get(f"/api/v2/plan/people/{sdr}?period=quarter", headers=bearer(admin))).json()
-    targets = {m["key"]: m["target"] for m in month["sdr"]["activity"]}
+    targets = {m["key"]: m["target"] for m in month["sdr"]["activity"] if m["target"] is not None}
     assert month["sdr"]["period"] == "month" and quarter["sdr"]["period"] == "quarter"
-    assert {m["key"]: m["target"] for m in quarter["sdr"]["activity"]} == {key: target * 3 for key, target in targets.items()}
+    assert {m["key"]: m["target"] for m in quarter["sdr"]["activity"] if m["target"] is not None} == {key: target * 3 for key, target in targets.items()}
     assert month["start_date_needed"] is False
     assert (await api.get(f"/api/v2/plan/people/{undated}", headers=bearer(admin))).json()["start_date_needed"] is True
     await api.put("/api/v2/plan/quotas", json={"kind": "sdr_points", "period_start": date.today().replace(day=1).isoformat(), "user_id": str(sdr), "amount": 12}, headers=bearer(admin))

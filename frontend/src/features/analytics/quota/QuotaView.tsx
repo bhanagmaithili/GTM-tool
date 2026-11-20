@@ -64,7 +64,7 @@ export function QuotaView() {
   const search = new URLSearchParams(params);
   search.delete("person");
   const teamView = manager && !personId;
-  const listKind = (["dials", "touches", "emails", "linkedin"] as const).find((kind) => kind === params.get("list")) as ActivityRowsKind | undefined;
+  const listKind = (["dials", "touches", "emails", "linkedin", "responded"] as const).find((kind) => kind === params.get("list")) as ActivityRowsKind | undefined;
   const listUser = params.get("person") || me?.id;
   if (listKind && listUser) {
     const back = new URLSearchParams(params);
