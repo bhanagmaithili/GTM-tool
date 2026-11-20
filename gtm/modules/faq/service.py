@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.faq import suggest, words
+from gtm.modules.faq import audience, suggest, words
 from gtm.modules.faq.models import FaqRecord, FaqSuggestionRecord
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
@@ -108,9 +108,16 @@ class FaqAsk(BaseModel):
     question: str = Field(max_length=words.MAX_QUESTION)
 
 
-def _editor(actor: Actor) -> None:
-    if not actor.can(EDITOR):
+def _editor(actor: Actor, where: str | None = None) -> None:
+    """Sales reviewers (and admins) change any FAQ; a Partnerships-only reviewer (review_partner_faq) only FAQs of the Partnerships workspace (``where``)."""
+    if not actor.can(EDITOR) and not (actor.can(audience.PARTNER) and where in ("partner",)):
         raise Forbidden("Only an admin can change FAQs.")
+
+
+def _review(actor: Actor, row: FaqSuggestionRecord) -> None:
+    """A suggestion is reviewed by the people its origin names (audience.py): Sales ones by review_sales_sourcing, Partnerships ones by review_partner_faq."""
+    if not audience.sees(audience.held(actor.can), row.added_via, row.workspace):
+        raise Forbidden("Only a reviewer of these suggestions can change them.")
 
 
 def _tag(value: str | None) -> str | None:
@@ -133,15 +140,18 @@ async def _names(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid
 
 
 async def page(session: AsyncSession, actor: Actor) -> FaqPage:
-    editor = actor.can(EDITOR)
+    mine = audience.held(actor.can)
+    editor = bool(mine)
     here = workspace.current(session)
+    suggested = [here] if here == workspace.MARKETING else [here, BOTH]  # Marketing lists only its own pending suggestions: 'both' ones (found in Sales and Partnerships calls) are not its to review; approved FAQs marked 'both' still show
     faqs = (await session.scalars(select(_f).where(_f.status == "approved", _f.workspace.in_([here, BOTH])).order_by(_f.product_area.nulls_last(), _f.question))).all()
-    pending = (await session.scalars(select(_s).where(_s.status == "pending", _s.workspace.in_([here, BOTH])).order_by(_s.asked_count.desc(), _s.created_at.desc()).limit(100))).all() if editor else []
+    pending = (await session.scalars(select(_s).where(_s.status == "pending", _s.workspace.in_(suggested)).order_by(_s.asked_count.desc(), _s.created_at.desc()).limit(300))).all() if editor else []
+    pending = [r for r in pending if audience.sees(mine, r.added_via, r.workspace)][:100]
     names = await _names(session, {row.approved_by for row in faqs} | {row.added_by for row in pending})
     extras = await suggest.last_extras(session) if editor else {}
     return FaqPage(
         faqs=[FaqRead(id=r.id, question=r.question, answer=r.answer, product_area=r.product_area, motion=r.motion, persona=r.persona, workspace=r.workspace, approved_by=names.get(r.approved_by) if r.approved_by else None, use_count=r.use_count or 0, updated_at=r.updated_at) for r in faqs],  # type: ignore[arg-type]
-        suggestions=[SuggestionRead(id=r.id, question=r.question, proposed_answer=r.rep_answer, rep_answers=list(r.answers or []), review_for=list(r.review_for or []), asked_count=r.asked_count, workspace=r.workspace, created_at=r.created_at, added_by=names.get(r.added_by) if r.added_by else None, added_via=r.added_via, needs_answer=r.rep_answer is None) for r in pending],  # type: ignore[arg-type]
+        suggestions=[SuggestionRead(id=r.id, question=r.question, proposed_answer=r.rep_answer, rep_answers=list(r.answers or []), review_for=list(r.review_for or []), asked_count=r.asked_count, workspace=r.workspace if r.workspace in ("sales", "partner") else BOTH, created_at=r.created_at, added_by=names.get(r.added_by) if r.added_by else None, added_via=r.added_via, needs_answer=r.rep_answer is None) for r in pending],  # type: ignore[arg-type]
         can_edit=editor,
         last_checked=FaqCheck(on=checked[0], found=checked[1], error=checked[2], sources=[FaqSourceCheck(source=n, found=f, error=e, **(extras.get(n) or {})) for n, f, e in await suggest.last_sources(session)]) if (checked := await suggest.last_checked(session) if editor else None) else None,
     )  # fmt: skip
@@ -154,7 +164,7 @@ def _fill(row: FaqRecord, body: FaqIn, actor: Actor, now: datetime) -> None:
 
 
 async def add(session: AsyncSession, actor: Actor, body: FaqIn, now: datetime) -> FaqPage:
-    _editor(actor)
+    _editor(actor, body.workspace)
     _checked(body.question.strip(), body.answer.strip(), body.reviewed)
     if len((await session.scalars(select(_f.id).where(_f.status == "approved"))).all()) >= MAX_FAQS:
         raise Unprocessable(f"That's {MAX_FAQS} FAQs. Archive some before adding more.")
@@ -166,10 +176,10 @@ async def add(session: AsyncSession, actor: Actor, body: FaqIn, now: datetime) -
 
 
 async def edit(session: AsyncSession, actor: Actor, faq_id: uuid.UUID, body: FaqIn, now: datetime) -> FaqPage:
-    _editor(actor)
     row = await session.get(_f, faq_id)
     if row is None or row.status != "approved":
         raise NotFound("That FAQ has gone.")
+    _editor(actor, row.workspace if body.workspace == row.workspace else None)
     _checked(body.question.strip(), body.answer.strip(), body.reviewed)
     _fill(row, body, actor, now)
     await session.commit()
@@ -177,10 +187,10 @@ async def edit(session: AsyncSession, actor: Actor, faq_id: uuid.UUID, body: Faq
 
 
 async def archive(session: AsyncSession, actor: Actor, faq_id: uuid.UUID, now: datetime) -> FaqPage:
-    _editor(actor)
     row = await session.get(_f, faq_id)
     if row is None:
         raise NotFound("That FAQ has gone.")
+    _editor(actor, row.workspace)
     row.status, row.updated_at = "archived", now
     await session.commit()
     return await page(session, actor)
@@ -195,8 +205,10 @@ async def _suggestion(session: AsyncSession, suggestion_id: uuid.UUID) -> FaqSug
 
 async def accept(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, body: FaqIn, now: datetime) -> FaqPage:
     """Accept, or edit then accept: it moves into Approved with the wording sent. The suggestion, and the rep's words in it, are then deleted."""
-    _editor(actor)
     row = await _suggestion(session, suggestion_id)
+    _review(actor, row)
+    if body.workspace == "sales":
+        _editor(actor)  # a Partnerships-only reviewer approves into Partnerships or both, never into a Sales-only FAQ
     _checked(body.question.strip(), body.answer.strip(), body.reviewed or not (row.review_for or words.review_reasons(body.answer)))
     faq = _f(id=uuid.uuid4(), status="approved", created_by=actor.user_id, created_at=now, use_count=0)
     _fill(faq, body, actor, now)
@@ -208,11 +220,12 @@ async def accept(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, 
 
 async def merge(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, body: FaqMerge, now: datetime) -> FaqPage:
     """Fold a suggestion into an FAQ that exists: the admin sends the merged answer. The suggestion is deleted."""
-    _editor(actor)
     row = await _suggestion(session, suggestion_id)
+    _review(actor, row)
     target = await session.get(_f, body.faq_id)
     if target is None or target.status != "approved":
         raise NotFound("That FAQ has gone.")
+    _editor(actor, target.workspace)
     _checked(target.question, body.answer.strip(), body.reviewed)
     target.answer, target.approved_by, target.updated_at = body.answer.strip(), actor.user_id, now
     await session.delete(row)
@@ -222,8 +235,8 @@ async def merge(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, b
 
 async def dismiss(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, now: datetime) -> FaqPage:
     """Rejected for good, and never suggested again: the rep's words are deleted and only the cleaned question's key stays to recognise it."""
-    _editor(actor)
     row = await _suggestion(session, suggestion_id)
+    _review(actor, row)
     row.status, row.rep_answer, row.answers, row.question, row.source_activity_id, row.decided_at = "dismissed", None, None, "", None, now
     await session.commit()
     return await page(session, actor)

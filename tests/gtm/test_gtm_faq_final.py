@@ -50,7 +50,7 @@ async def test_the_whole_stack_through_the_daily_step(db_session, monkeypatch):
     assert await suggest.run(db_session, now()) == 3
     assert fake.sent == [] and await db_session.scalar(select(func.count()).select_from(ai.AiCall)) == 0
     rows = await suggestions(db_session)
-    assert {r.question for r in rows} == set(Q) and {r.asked_count for r in rows} == {2} and {r.added_via for r in rows} == {"meeting"} and {r.workspace for r in rows} == {"both"}, "a Sales call and a Partnerships call make one unmarked suggestion"
+    assert {r.question for r in rows} == set(Q) and {r.asked_count for r in rows} == {2} and {r.added_via for r in rows} == {"meeting_mixed"} and {r.workspace for r in rows} == {"both"}, "a Sales call and a Partnerships call make one suggestion marked mixed: both reviewer sets"
     extras = await meetings_extras(db_session)
     assert extras == {"calls": 2, "no_turns": 0, "cut": 0, "notes_text": 1, "tldv": 1, "cut_at_cap": 1, "partner_calls": 1}, "the cut notes were replaced by tl;dv, once, and nothing says 'still cut'"
     checked = (await service.page(db_session, admin)).last_checked
@@ -67,7 +67,7 @@ async def test_the_whole_stack_through_the_daily_step(db_session, monkeypatch):
     assert {r.question for r in rows} == set(Q) and {r.asked_count for r in rows} == {2}
     extras = await meetings_extras(db_session)
     assert (extras["method"], extras["calls"], extras["notes_text"], extras["tldv"], extras["cut_at_cap"], extras["partner_calls"]) == ("model", 2, 1, 1, 1, 1)
-    assert extras["note"].startswith("model: 2 calls, ~$0.0030 today")
+    assert extras["note"].startswith("model: Haiku 5.5, 2 calls, ~$0.0030 today")
     assert await db_session.scalar(select(func.count()).select_from(ai.AiCall).where(ai.AiCall.feature == me.FEATURE)) == 2
 
     # 3. The 15-day memory: the same calls again are not sent, yet the per-source counts and the pairs are the same.
@@ -119,7 +119,7 @@ async def test_a_partnerships_suggestion_shows_for_sales_and_partnerships_and_re
     try:
         assert await suggest.run(db_session, now()) == 3
         assert {r.added_via for r in await suggestions(db_session)} == {"meeting_partner"}
-        for ws, expected in ((workspace.SALES, 3), (workspace.PARTNER, 3), (workspace.MARKETING, 3)):  # 'both' is listed in every workspace's page, as approved FAQs marked 'both' already were; Marketing uses no FAQs for drafting
+        for ws, expected in ((workspace.SALES, 3), (workspace.PARTNER, 3), (workspace.MARKETING, 0)):  # 'both' suggestions list on the Sales and Partnerships pages, no longer on Marketing's (it uses no FAQs; approved FAQs marked 'both' still show there)
             workspace.scope(db_session, ws)
             assert len((await service.page(db_session, admin)).suggestions) == expected, ws
         assert admin.user_id in await notify.reviewers(db_session) and other.user_id not in await notify.reviewers(db_session)

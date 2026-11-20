@@ -4,13 +4,25 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { FaqModelSettingsAllowedModels } from './faqModelSettingsAllowedModels';
+import type { ModelUsage } from './modelUsage';
 
 export interface FaqModelSettings {
+  /** The models that can be chosen: id to the name shown (Haiku 5.5, Sonnet 5.5). */
+  allowed_models: FaqModelSettingsAllowedModels;
   calls_today: number;
   /** False when the CRM has no Claude key, so the rules run even with the switch on. */
   configured: boolean;
   daily_cap_usd: number;
+  model_label: string;
+  /** The model id that reads transcripts: claude-haiku-5-5 (default) or claude-sonnet-5-5. */
+  model_name: string;
   /** Read client meeting transcripts with a model for FAQ suggestions. Off by default; on is paid. */
   on: boolean;
+  /** The same per model over the last recent_days days, today included. */
+  recent: ModelUsage[];
+  recent_days?: number;
   spent_today_usd: number;
+  /** Per model, today: calls, tokens, cost and average cost per call, from the AI call log (feature faq.meeting_extract). Read-only, for comparing models. */
+  today: ModelUsage[];
 }

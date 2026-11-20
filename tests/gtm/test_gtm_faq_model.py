@@ -69,7 +69,7 @@ async def test_on_with_a_fake_model_pairs_flow_through_cleaning_grouping_and_the
     assert {r.question for r in rows} == set(Q) and {r.asked_count for r in rows} == {2} and {r.added_via for r in rows} == {"meeting"}
     assert len(fake.sent) == 2
     extras = (await suggest.last_extras(db_session))["meetings"]
-    assert extras["method"] == "model" and extras["note"].startswith("model: 2 calls, ~$0.0030 today")
+    assert extras["method"] == "model" and extras["note"].startswith("model: Haiku 5.5, 2 calls, ~$0.0030 today")
     spent, calls = await me.spent_today(db_session)
     assert calls == 2 and spent == Decimal("0.003")
 
@@ -152,7 +152,7 @@ async def test_a_failing_call_falls_back_and_is_not_remembered(db_session, monke
     assert "timeout x1" in reading.note and len(reading.found) == 3
     fake.reply = json.dumps({"pairs": PAIRS})
     again = await source.read(db_session, now())
-    assert len(fake.sent) == 2 and again.note.startswith("model: 1 calls"), "tried again next time"
+    assert len(fake.sent) == 2 and again.note.startswith("model: Haiku 5.5, 1 calls"), "tried again next time"
 
 
 async def test_a_call_already_read_is_not_sent_again(db_session, monkeypatch):
