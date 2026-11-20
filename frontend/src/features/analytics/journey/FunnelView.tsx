@@ -1,6 +1,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { ArrowRight, CircleAlert, Route, Users } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { drillLinkFor } from "./drillFilter";
 
 import { useGetAnalyticsFunnel } from "@/shared/api/generated/analytics/analytics";
 import type { Attention, RepFunnel } from "@/shared/api/generated/model";
@@ -34,17 +35,22 @@ function Needs({ items }: { items: Attention[] }) {
   );
 }
 
-const REP_COLUMNS: Column<RepFunnel>[] = [
-  { key: "reached", label: "Reached", hint: "Accounts this person called, emailed or logged a LinkedIn touch on.", value: (r) => r.reached },
-  { key: "responded", label: "Responded", hint: "Accounts where a call they made connected or an email came back to them.", value: (r) => r.responded },
-  { key: "meeting", label: "Booked", hint: "Deals reaching Demo scheduled in the period, sourced by SDRs or owned by AEs, each once.", value: (r) => r.meeting },
-  { key: "demo", label: "Demo held", value: (r) => r.demo_done },
-  { key: "qualified", label: "Qualified", value: (r) => r.qualified },
-  { key: "won", label: "Won", value: (r) => r.won },
-];
+/** One person's funnel numbers; each opens the list it counts (the Accounts or Deals page filtered to that person's figure and the period). */
+function repColumns(open: (to: string | undefined) => void, scope: AnalyticsScope): Column<RepFunnel>[] {
+  const go = (key: string, count: (r: RepFunnel) => number) => (r: RepFunnel) => open(drillLinkFor(key, r.id, scope, count(r)));
+  return [
+    { key: "reached", label: "Reached", hint: "Accounts this person called, emailed or logged a LinkedIn touch on. Click for the accounts.", value: (r) => r.reached, open: go("reached", (r) => r.reached) },
+    { key: "responded", label: "Responded", hint: "Accounts where a call they made connected, an email came back or someone wrote back on LinkedIn. Click for the accounts.", value: (r) => r.responded, open: go("responded", (r) => r.responded) },
+    { key: "meeting", label: "Booked", hint: "Deals reaching Demo scheduled in the period, sourced by SDRs or owned by AEs, each once.", value: (r) => r.meeting, open: go("meeting", (r) => r.meeting) },
+    { key: "demo", label: "Demo held", value: (r) => r.demo_done, open: go("demo_done", (r) => r.demo_done) },
+    { key: "qualified", label: "Qualified", value: (r) => r.qualified, open: go("qualified", (r) => r.qualified) },
+    { key: "won", label: "Won", value: (r) => r.won, open: go("won", (r) => r.won) },
+  ];
+}
 
 /** The manager's home: one line from sourcing to won, what's sitting with whom, and who's moving what. */
 export function FunnelView({ scope }: { scope: AnalyticsScope }) {
+  const navigate = useNavigate();
   const funnel = useGetAnalyticsFunnel(v2Params(scope), { query: { placeholderData: keepPreviousData } });
   if (funnel.isLoading) return <Skeleton className="h-96" />;
   if (funnel.error || !funnel.data) return <ErrorState title="Couldn't load the funnel" />;
@@ -76,7 +82,7 @@ export function FunnelView({ scope }: { scope: AnalyticsScope }) {
         {attention.length ? <Needs items={attention} /> : null}
         <Card className="min-w-0">
           <CardHeader title={<CardTitle icon={<Users aria-hidden className="size-4 text-fg-muted" />}>By person</CardTitle>} />
-          <NumberTable rows={byRep} columns={REP_COLUMNS} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} />
+          <NumberTable rows={byRep} columns={repColumns((to) => to && navigate(to), scope)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} />
         </Card>
       </div>
     </div>

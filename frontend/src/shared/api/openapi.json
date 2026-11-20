@@ -161320,9 +161320,13 @@
             "schema": {
               "enum": [
                 "dials",
+                "connected_calls",
                 "touches",
                 "emails",
-                "linkedin"
+                "linkedin",
+                "responded",
+                "email_replies",
+                "linkedin_replies"
               ],
               "title": "Kind",
               "type": "string"
@@ -161400,6 +161404,28 @@
                 }
               ],
               "title": "Channel"
+            }
+          },
+          {
+            "description": "Of the people who answered, those whose latest outcome is positive, or negative.",
+            "in": "query",
+            "name": "tone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "positive",
+                    "negative"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Of the people who answered, those whose latest outcome is positive, or negative.",
+              "title": "Tone"
             }
           },
           {

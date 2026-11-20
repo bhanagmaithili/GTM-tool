@@ -40,8 +40,9 @@ async def _world(db):
     sent = dict(type="email", medium="email", source="instantly", external_source="instantly", email_from=f"sam.{tag}@beacon.li", created_at=now - RECENT)
     await add_activity(db, **sent, contact_id=people[0], email_to=f"p0.{tag}@first.example", email_message_id="live-1", metadata={"event_type": "email_sent"}, created_by_id=sdr)
     await add_activity(db, type="email", medium="email", source="personal_email_sync", contact_id=other, email_from=f"q.{tag}@second.example", email_to=f"sam.{tag}@beacon.li", email_message_id="in-1", created_by_id=sdr, created_at=now - RECENT)
-    deal = await make_deal(db, first, name="First Co deal", stage="demo_done", assigned_to_id=ae, sdr_id=sdr)
-    later = await make_deal(db, second, name="Second Co deal", stage="qualified_lead", assigned_to_id=ae, sdr_id=sdr)
+    # The deals sit at accounts of their own: a call, email or LinkedIn touch at an account where a deal is being worked, or that is a customer, is not outreach (20 Nov).
+    deal = await make_deal(db, await make_account(db, name="Deal Co A", sdr_id=sdr, assigned_to_id=ae), name="First Co deal", stage="demo_done", assigned_to_id=ae, sdr_id=sdr)
+    later = await make_deal(db, await make_account(db, name="Deal Co B", sdr_id=sdr), name="Second Co deal", stage="qualified_lead", assigned_to_id=ae, sdr_id=sdr)
     for moved, stage in ((deal, "demo_scheduled"), (deal, "demo_done"), (later, "demo_scheduled"), (later, "qualified_lead")):
         await insert_row(db, "deal_stage_history", deal_id=moved, from_stage=None, to_stage=stage, changed_at=now - (OLD if moved == later and stage == "demo_scheduled" else RECENT))
     await db.commit()
@@ -235,3 +236,123 @@ async def test_responded_breaks_up_by_way_of_answering_and_every_line_carries_wh
     # Each person once in Responded, however many ways they answered: the loop above already holds its length to the number.
     everyone = await _get(api, path, w["admin"], kind="responded", tone="negative", **asked)
     assert everyone["total"] == len(everyone["items"]) <= row["responded"]
+
+
+async def _touched(db, w, name, *, stage=None, customer=False):
+    """An account with one person the SDR called, emailed and messaged on LinkedIn, and a deal at ``stage`` or a won one."""
+    now = utc_now_naive()
+    tag = uuid.uuid4().hex[:6]
+    account = await make_account(db, name=name, sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
+    person = await make_prospect(db, account, sdr_id=w["sdr_id"], email=f"x.{tag}@{name.lower()}.example")
+    sam = await db.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+    if customer:
+        await make_deal(db, account, name=f"{name} won", stage="closed_won", assigned_to_id=w["ae_id"])
+    if stage:
+        await make_deal(db, account, name=f"{name} open", stage=stage, assigned_to_id=w["ae_id"])
+    await add_activity(db, type="call", medium="call", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT, contact_id=person, call_outcome="connected")
+    await add_activity(db, type="email", medium="email", source="instantly", external_source="instantly", email_from=sam, email_to=f"x.{tag}@{name.lower()}.example", email_message_id=f"o-{tag}", metadata={"event_type": "email_sent"}, created_by_id=w["sdr_id"], contact_id=person, created_at=now - RECENT)
+    await add_activity(db, type="email", medium="email", source="personal_email_sync", contact_id=person, email_from=f"x.{tag}@{name.lower()}.example", email_to=sam, email_message_id=f"i-{tag}", created_by_id=w["sdr_id"], created_at=now - RECENT)
+    await add_activity(db, type="linkedin", medium="linkedin", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT, contact_id=person, content="Hi", metadata={"event": "linkedin_connect"})
+    await add_activity(db, type="linkedin", medium="linkedin", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT, contact_id=person, content="Thanks", metadata={"event": "linkedin_message"})
+    await db.commit()
+
+
+async def test_touches_at_customers_and_at_accounts_with_a_deal_being_worked_are_not_outreach_anywhere(api, db_session):
+    w = await _world(db_session)
+    sdr_row = lambda body: next(r for r in body["sdrs"] if r["id"] == str(w["sdr_id"]))  # noqa: E731
+    before = sdr_row(await _get(api, "/api/v2/analytics/activity", w["admin"]))
+    keys = ("calls", "connected", "emails", "email_replies", "linkedin_connects", "linkedin_messages", "reached", "responded")
+    # Zellis: a customer that also has an open deal at Qualified lead. Another: an open deal at Demo scheduled. Neither counts.
+    await _touched(db_session, w, "Zellis", stage="qualified_lead", customer=True)
+    await _touched(db_session, w, "Demoing", stage="demo_scheduled")
+    # Kyriba shape in the same breath: a deal being worked (commercial negotiation).
+    await _touched(db_session, w, "Kyriba", stage="commercial_negotiation")
+    assert {k: sdr_row(await _get(api, "/api/v2/analytics/activity", w["admin"]))[k] for k in keys} == {k: before[k] for k in keys}
+    # A customer with nothing open is not outreach either; a Marketing Lead (MQL) or a reprospect deal still is.
+    await _touched(db_session, w, "Customer Only", customer=True)
+    assert {k: sdr_row(await _get(api, "/api/v2/analytics/activity", w["admin"]))[k] for k in keys} == {k: before[k] for k in keys}
+    await _touched(db_session, w, "Lead Only", stage="new_stage_18")
+    await _touched(db_session, w, "Parked", stage="reprospect")
+    after = sdr_row(await _get(api, "/api/v2/analytics/activity", w["admin"]))
+    for key in ("calls", "emails", "email_replies", "linkedin_connects", "linkedin_messages"):
+        assert after[key] == before[key] + 2, key
+    # The lists agree with the numbers, and so does the Quota card list's pass.
+    for kind, key in (("calls", "calls"), ("emails", "emails"), ("email_replies", "email_replies"), ("linkedin_connects", "linkedin_connects"), ("linkedin_messages", "linkedin_messages")):
+        listed = await _get(api, "/api/v2/analytics/mine/activity-rows", w["admin"], kind=kind, user_id=str(w["sdr_id"]))
+        assert listed["total"] == len(listed["items"]) == after[key], kind
+
+
+async def test_the_quota_card_shows_the_activity_tabs_numbers_and_each_opens_the_same_list(api, db_session, monkeypatch):
+    """Quota == Activity for the same person and period, and every Quota activity figure's list is the pass that counted it (R4.6, R3.6).
+
+    The pay gate's Touches and Dials keep their old rule until ``PAY_GATE_USES_ACTIVITY_PASS`` is switched on: they then equal Activity too.
+    """
+    from gtm.modules.plan import activity as plan_activity
+
+    w = await _world(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Quota Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"qq.{uuid.uuid4().hex[:6]}@quota.example")
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT, contact_id=person, content="Hello there", metadata={"event": "linkedin_message"})
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", created_at=now - RECENT, contact_id=person, content="Yes please", metadata={"event": "reply_received"})
+    # A call on a deal past the demo is the AE working it: out of Activity.
+    late = await make_deal(db_session, await make_account(db_session, name="Past Demo Co"), name="Late", stage="poc_wip", assigned_to_id=w["ae_id"])
+    await add_activity(db_session, type="call", medium="call", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT, contact_id=person, call_outcome="attempted", deal_id=late)
+    # A calendar answer is not a reply.
+    await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=person, email_from="qq@quota.example", email_to="sam@beacon.li", email_subject="Accepted: Intro call", email_message_id=f"cal-{uuid.uuid4().hex[:6]}", created_by_id=w["sdr_id"], created_at=now - RECENT)
+    await db_session.commit()
+
+    async def check(gate_on: bool):
+        monkeypatch.setattr(plan_activity, "PAY_GATE_USES_ACTIVITY_PASS", gate_on)
+        team = await _get(api, "/api/v2/analytics/activity", w["admin"])
+        row = next(r for r in team["sdrs"] if r["id"] == str(w["sdr_id"]))
+        card = await _get(api, f"/api/v2/plan/people/{w['sdr_id']}", w["admin"], period="month")
+        measures = {m["key"]: m["value"] for m in card["sdr"]["activity"]}
+        assert (measures["emails"], measures["linkedin"], measures["responded"]) == (row["emails"], row["linkedin"], row["responded"])
+        assert row["email_replies"] == 1  # the world's one reply, not the calendar answer
+        if gate_on:
+            assert measures["dials"] == row["calls"] and measures["touches"] == row["calls"] + row["emails"] + row["linkedin"]
+        else:
+            assert measures["dials"] == row["calls"] + 1  # the call on the past-demo deal still counts for the gate, as before
+        for kind, count in (("dials", measures["dials"]), ("emails", row["emails"]), ("linkedin", row["linkedin"]), ("touches", measures["touches"]), ("responded", row["responded"]), ("linkedin_replies", row["linkedin_replies"])):
+            listed = await _get(api, f"/api/v2/plan/people/{w['sdr_id']}/activity-rows", w["admin"], kind=kind, period="month")
+            assert listed["all_total"] == listed["total"] == len(listed["items"]) == count, (kind, gate_on)
+        return measures
+
+    await check(False)
+    await check(True)
+    texts = await _get(api, f"/api/v2/plan/people/{w['sdr_id']}/activity-rows", w["admin"], kind="linkedin", period="month")
+    assert "Hello there" in {item["text"] for item in texts["items"]}
+
+
+async def test_the_pay_gate_follows_the_new_counts_a_rep_just_over_the_line_falls_under_it(db_session, monkeypatch):
+    """Dyuthith's shape, scaled down: 11 dials against a target of 10, two of them at an account where a deal is being worked. Old rule 11 (met), new rule 9 (under)."""
+    from gtm.modules.plan import activity as plan_activity
+    from gtm.modules.plan.sdr import gate, measure
+
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sdr = w["sdr_id"]
+    before = await plan_activity.load(db_session, now - timedelta(days=3), now + timedelta(hours=1))
+    calls_before = before.calls[sdr]
+    account = await make_account(db_session, name="Open Gate Co", sdr_id=sdr)
+    worked = await make_account(db_session, name="Worked Gate Co", sdr_id=sdr)
+    await make_deal(db_session, worked, name="Worked", stage="demo_scheduled", assigned_to_id=w["ae_id"])
+    open_person = await make_prospect(db_session, account, sdr_id=sdr, email=f"g1.{uuid.uuid4().hex[:6]}@gate.example")
+    worked_person = await make_prospect(db_session, worked, sdr_id=sdr, email=f"g2.{uuid.uuid4().hex[:6]}@gate.example")
+    target = calls_before + 9
+    for person, n in ((open_person, 9), (worked_person, 2)):
+        for i in range(n):
+            await add_activity(db_session, type="call", medium="call", source="manual", created_by_id=sdr, created_at=now - timedelta(minutes=10 + i), contact_id=person, call_outcome="attempted")
+    await db_session.commit()
+    window = (now - timedelta(days=3), now + timedelta(hours=1))
+    assert plan_activity.PAY_GATE_USES_ACTIVITY_PASS is True  # the default
+    new = await plan_activity.load(db_session, *window)
+    assert new.calls[sdr] == target  # the two at the worked-deal account are out
+    assert gate([measure("dials", "Call dials", new.calls[sdr], target)], 100, "each") is True
+    assert gate([measure("dials", "Call dials", new.calls[sdr], target + 1)], 100, "each") is False
+    # The documented off-switch brings the old numbers back (all eleven).
+    monkeypatch.setattr(plan_activity, "PAY_GATE_USES_ACTIVITY_PASS", False)
+    old = await plan_activity.load(db_session, *window)
+    assert old.calls[sdr] == target + 2
+    assert gate([measure("dials", "Call dials", old.calls[sdr], target + 1)], 100, "each") is True

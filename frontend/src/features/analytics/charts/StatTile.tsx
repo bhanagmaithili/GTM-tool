@@ -61,6 +61,7 @@ export function StatTile({ label, value, hint, delta, previous, detail, tone = "
         <span className="flex items-center justify-between gap-2">
           <span className="truncate text-xs text-fg-muted">{label}</span>
           {delta ? <DeltaBadge delta={delta} previous={previous} /> : null}
+          {onOpen || to ? <ChevronRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle group-hover:text-fg" /> : null}
         </span>
         {opened}
         {detail ? <span className="mt-1 block text-xs text-fg-muted">{detail}</span> : null}

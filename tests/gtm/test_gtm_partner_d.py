@@ -122,7 +122,8 @@ async def _mine_world(db):
     await add_activity(db, **call, contact_id=outside, call_outcome="attempted")
     await add_activity(db, type="note", medium="linkedin", source="manual", created_by_id=me, created_at=recent, contact_id=inside, content="Connection request sent")
     partner_deal = await make_deal(db, partner_co, name="Partner deal", stage="p_first_meeting_scheduled", workspace="partner", assigned_to_id=me)
-    await make_deal(db, sales_co, name="Sales deal", stage="demo_done", assigned_to_id=me)
+    # The Sales deal sits at an account of its own: a call at an account where a Sales deal is being worked is not Sales outreach (20 Nov), and this world is about whose calls each page counts.
+    await make_deal(db, await make_account(db, name="Sales Deal Co", domain=f"sd{tag}.com", assigned_to_id=me), name="Sales deal", stage="demo_done", assigned_to_id=me)
     await insert_row(db, "deal_stage_history", deal_id=partner_deal, from_stage="p_identified", to_stage="p_first_meeting_done", changed_at=recent)
     await insert_row(db, "meetings", id=uuid.uuid4(), title="Partner call", company_id=partner_co, scheduled_at=recent, status="completed", workspace="partner", owner_user_id=me, is_internal=False, manually_linked=False, created_at=recent, attendees=[])
     await insert_row(db, "meetings", id=uuid.uuid4(), title="Sales call", company_id=sales_co, scheduled_at=recent, status="completed", workspace="sales", owner_user_id=me, is_internal=False, manually_linked=False, created_at=recent, attendees=[])
@@ -202,3 +203,32 @@ async def test_the_release_rows_for_partnerships_exist_with_a_partner_note_and_s
             assert made["personas"] == ["partner"] == row.simulation_personas[simulation] and made["release"] == row.version
     # Nothing in the notes promises a partner target or the things that stay in Sales.
     assert all("Not for Partnerships" in row.notes_by_persona["partner"] for row in rows if row.version == "v5.25-ptr-catch")
+
+
+async def test_a_partner_reps_numbers_are_not_reduced_by_a_sales_deal_or_a_sales_customer_at_the_same_company(api, db_session):
+    from tests.gtm.factories import make_deal
+
+    me, headers = await _mine_world(db_session)
+    partner_co = await db_session.scalar(text("SELECT id FROM companies WHERE name = 'Partner Co' ORDER BY created_at DESC LIMIT 1"))
+    await make_deal(db_session, partner_co, name="Sales deal at the partner company", stage="demo_done", assigned_to_id=me)
+    await make_deal(db_session, partner_co, name="Sales customer", stage="closed_won", assigned_to_id=me)
+    await db_session.commit()
+    mine = (await api.get("/api/v2/analytics/partners/mine", params={"window_days": 7}, headers={**headers, **PARTNER})).json()
+    assert (mine["activity"]["calls"], mine["activity"]["connected"], mine["activity"]["reached"], mine["activity"]["linkedin"]) == (1, 1, 1, 1)
+
+
+async def test_a_partner_deal_at_fit_confirmed_or_later_is_a_deal_not_outreach_and_earlier_ones_still_count(api, db_session):
+    me, headers = await _mine_world(db_session)
+    # Read first: the Sales page's calls do not follow a partner deal's stage (they are at Sales accounts).
+    sales = (await api.get("/api/v2/analytics/mine", params={"window_days": 7}, headers=headers)).json()
+    assert sales["activity"]["calls"] == 2
+
+    async def calls():
+        return (await api.get("/api/v2/analytics/partners/mine", params={"window_days": 7}, headers={**headers, **PARTNER})).json()["activity"]
+
+    # The world's partner deal is at Meeting scheduled: still outreach (the two tests above rest on it).
+    assert (await calls())["calls"] == 1
+    for stage, counts in (("p_first_meeting_done", 1), ("p_fit_confirmed", 0), ("p_pilot_live", 0), ("p_active", 0), ("p_lost", 1)):
+        await db_session.execute(text("UPDATE deals SET stage = :stage WHERE name = 'Partner deal'"), {"stage": stage})
+        await db_session.commit()
+        assert (await calls())["calls"] == counts, stage

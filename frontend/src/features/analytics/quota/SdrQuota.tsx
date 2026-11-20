@@ -37,7 +37,7 @@ export function SdrQuota({ card, bands, gateLine, userId }: { card: SdrCard; ban
   const waiting = quarter ? card.quarter_pending_meetings : card.pending_meetings;
   const pending = quarter ? card.quarter_pending_points : card.pending_points;
   const activityLink = (kind: string) => `/sales-analytics/quota?list=${kind}&person=${userId}&period=${period}`;
-  const links = { touches: activityLink("touches"), dials: activityLink("dials"), qualified_meetings: meetingsLink("counted", userId, period) };
+  const links = { touches: activityLink("touches"), dials: activityLink("dials"), emails: activityLink("emails"), linkedin: activityLink("linkedin"), responded: activityLink("responded"), qualified_meetings: meetingsLink("counted", userId, period) };
   return (
     <div className="flex flex-col gap-4">
       <Card>

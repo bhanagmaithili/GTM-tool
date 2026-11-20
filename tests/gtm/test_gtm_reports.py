@@ -49,7 +49,8 @@ async def test_calls_count_once_by_the_disposition_and_their_outcomes_add_up(db_
     owner = await make_user(db_session, role="ae", name="Owner Person")
     account = await make_account(db_session, sdr_id=rep, assigned_to_id=owner)
     prospect = await make_prospect(db_session, account, assigned_to_id=owner)
-    deal = await make_deal(db_session, account, assigned_to_id=owner)
+    # A Marketing Lead deal is not one being worked, so calls at the account still count (a worked deal or a customer takes them out of outreach, 20 Nov).
+    deal = await make_deal(db_session, account, assigned_to_id=owner, stage="new_stage_18")
     # One Aircall call in two rows, taken by Jacob (his Aircall name is longer than his CRM name).
     await add_activity(db_session, type="call", source="aircall", call_id="ac-1", aircall_user_name="Jacob Rivers (US)", contact_id=prospect, created_at=at(9))
     await add_activity(db_session, type="call", source="aircall", call_id="ac-1", aircall_user_name="Jacob Rivers (US)", call_outcome="answered", call_duration=200,
@@ -93,7 +94,7 @@ async def test_the_pod_report_rows_targets_flags_and_booked_list(api, db_session
 
     account = await make_account(db_session, name="Acme", events=["Ortus London", "SaaStr", "Web Summit"], sdr_id=jacob, assigned_to_id=mahesh)  # both work it
     pat = await make_prospect(db_session, account, first_name="Pat", last_name="Lee", title="VP Delivery")
-    deal = await make_deal(db_session, account, name="Acme – Beacon", is_marketing_lead=True)
+    deal = await make_deal(db_session, account, name="Acme – Beacon", is_marketing_lead=True, stage="new_stage_18")
     booked = {"call_disposition": "demo_scheduled_booked"}
     await add_activity(db_session, type="call", source="manual", created_by_id=jacob, contact_id=pat, deal_id=deal, metadata=booked, created_at=at(9))
     await add_activity(db_session, type="call", source="manual", created_by_id=mahesh, contact_id=pat, metadata=booked, created_at=at(10))  # the same prospect again

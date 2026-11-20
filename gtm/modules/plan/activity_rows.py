@@ -1,12 +1,13 @@
 """The activity behind a Quota figure: what Dials and Touches count, listed.
 
-The card's numbers come from ``activity.load`` (reports/mail.py, calls.py, activity_report.py). This lists the same rows through the
-same rules (``mail.counted_sends``, ``calls.load``, ``activity_report.social_filter``), so a figure is the length of its list.
+The card's numbers come from ``activity.load``, which is the Activity tab's own pass (``analytics.reach``), and this lists that pass's lines
+(``reach.Work.events``), so a figure is the length of its list and the Quota tab shows the same number as Activity for the same person and period.
 
-- dials: every call the rep made (the card's "dials").
+- dials: every call the rep made (the card's "dials"); connected_calls: those that connected.
 - emails: the sends counted for the rep, manual and Instantly.
-- linkedin: the LinkedIn touches the rep logged (WhatsApp is not captured anywhere, so it is not counted).
-- touches: emails, calls and those touches together (the card's "touches").
+- linkedin: the LinkedIn connection requests and messages the rep sent (WhatsApp is not captured anywhere, so it is not counted).
+- touches: emails, calls and LinkedIn together (the card's "touches").
+- responded: one line per person who answered (a connected call, an email back or a LinkedIn reply), with what they wrote; email_replies and linkedin_replies are the parts.
 """
 from __future__ import annotations
 
@@ -16,25 +17,30 @@ from typing import Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, column, select, table
+from sqlalchemy import String, column, func, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.plan import service
-from gtm.modules.plan.activity import PLAN_CHANNELS
-from gtm.modules.reports import activity_report, calls, mail
 from gtm.modules.accounts import touch_owners
+from gtm.modules.analytics import drill
+from gtm.modules.analytics import reach as reach_rules
+from gtm.modules.analytics.vocabulary import load_stages
+from gtm.modules.plan import activity as plan_activity
+from gtm.modules.reports import activity_report, calls, mail
 from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
 
 CAP = 200
-Kind = Literal["dials", "touches", "emails", "linkedin"]
+Kind = Literal["dials", "connected_calls", "touches", "emails", "linkedin", "responded", "email_replies", "linkedin_replies"]
+Tone = Literal["positive", "negative"]
 Channel = Literal["email", "linkedin", "call", "other"]
 
 router = APIRouter(tags=["plan"])
 
+_texts = table("activities", column("id", UUID), column("content", String))
 _contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String), column("company_id", UUID))
 _companies = table("companies", column("id", UUID), column("name", String))
 _deals = workspace.table("deals", column("id", UUID), column("name", String), column("company_id", UUID))
@@ -89,23 +95,53 @@ def _line(value: object, limit: int = 140) -> str | None:
     return (text[: limit - 1] + "…") if len(text) > limit else (text or None)
 
 
-async def raw_rows(session: AsyncSession, user_id: uuid.UUID, kind: Kind, start: datetime, end: datetime) -> list[_Raw]:
+_WANTED: dict[str, tuple[str, ...]] = {
+    "dials": ("call",), "connected_calls": ("call",), "emails": ("email",), "linkedin": ("linkedin_connect", "linkedin_message"),
+    "touches": ("call", "email", "linkedin_connect", "linkedin_message"), "email_replies": ("email_reply",), "linkedin_replies": ("linkedin_reply",),
+}  # fmt: skip
+
+
+def channel_of(name: str) -> str:
+    """The list's channel for an event: every LinkedIn touch is linkedin, every email line (sent, reply, bounce) is email."""
+    return "linkedin" if name.startswith("linkedin") else "email" if name.startswith("email") else name
+
+
+async def raws_of(session: AsyncSession, found: list[reach_rules.Event]) -> list[_Raw]:
+    """The list's lines, each with what was written when the activity behind it holds text (a LinkedIn message, a reply)."""
+    refs = list({event.ref for event in found if event.ref})
+    said = {row.id: row.content for row in (await session.execute(select(_texts.c.id, func.left(_texts.c.content, 4001).label("content")).where(_texts.c.id.in_(refs)))).all()} if refs else {}
+    return [_Raw(at=e.at, channel=channel_of(e.channel), kind="call" if e.channel == "call" else "send", contact_id=e.contact_id, deal_id=e.deal_id, person=_line(e.person, 80), subject=_line(e.subject), text=_text(said.get(e.ref)), outcome=e.outcome, why=e.why, account_owner=e.account_owner) for e in found]
+
+
+async def raw_rows(session: AsyncSession, user_id: uuid.UUID, kind: Kind, start: datetime, end: datetime, tone: Tone | None = None) -> list[_Raw]:
+    """Every row behind ``kind``'s figure for one person in [start, end), naive UTC, newest first: the lines of the Activity tab's pass (Touches and Dials: the pay gate's own rule while it keeps the old one)."""
+    if kind in ("touches", "dials") and not plan_activity.PAY_GATE_USES_ACTIVITY_PASS:
+        return await legacy_rows(session, user_id, kind, start, end)
+    reach = await reach_rules.load(session, start, end, await load_stages(session), keep=user_id)
+    work = reach.by_rep.get(user_id) or reach_rules.Work()
+    found = drill.responded_lines(work) if kind == "responded" else [event for event in work.events if event.channel in _WANTED[kind] and (event.connected or kind != "connected_calls")]
+    if tone:
+        found = [event for event in found if event.contact_id in reach.people and (reach.positive({event.contact_id}) if tone == "positive" else reach.negative({event.contact_id}))]
+    return await raws_of(session, sorted(found, key=lambda event: event.at, reverse=True))
+
+
+async def legacy_rows(session: AsyncSession, user_id: uuid.UUID, kind: str, start: datetime, end: datetime) -> list[_Raw]:
     """Every row behind ``kind``'s figure for one person in [start, end), naive UTC, newest first."""
     rows: list[_Raw] = []
     owners = await touch_owners.touch_owners(session)
     if kind in ("touches", "emails"):
         index = await mail.index_of(session)
-        for rep, row, bucket in mail.counted_sends(await mail.load_rows(session, start, end), index, owners):
+        for rep, row, bucket in mail.counted_sends(await mail.load_rows(session, start, end, False), index, owners):
             if rep == user_id:
                 credit = owners.credit(rep, row.contact_id, row.deal_id)
                 rows.append(_Raw(at=row.created_at, channel="email", kind=bucket, contact_id=row.contact_id, deal_id=row.deal_id,
                                  person=_line(row.email_to, 80), subject=_line(row.email_subject), why=credit.why, account_owner=credit.account_owner))  # fmt: skip
     if kind in ("touches", "dials"):
-        for call in await calls.load(session, start, end, owners):
+        for call in await calls.load(session, start, end, owners, False):
             if call.rep_id == user_id:
                 rows.append(_Raw(at=call.at, channel="call", kind="call", contact_id=call.contact_id, deal_id=call.deal_id, outcome=call.disposition or call.outcome, why=call.why, account_owner=call.account_owner))
     if kind in ("touches", "linkedin"):
-        for row in await activity_report.touch_rows(session, start, end, user_id, PLAN_CHANNELS, owners):
+        for row in await activity_report.touch_rows(session, start, end, user_id, plan_activity.PLAN_CHANNELS, owners, False):
             rows.append(_Raw(at=row.created_at, channel=row.channel, kind="touch", contact_id=row.contact_id, deal_id=row.deal_id,
                              subject=_line(row.content), text=_text(row.content), outcome=_line(row.call_outcome, 60), why=row.why, account_owner=row.account_owner))  # fmt: skip
     return sorted(rows, key=lambda r: r.at, reverse=True)
@@ -144,17 +180,18 @@ async def page(session: AsyncSession, rows: list[_Raw], *, q: str | None = None,
     return QuotaActivityRows(total=len(lines), all_total=len(rows), offset=offset, limit=limit, items=lines[offset : offset + limit])
 
 
-async def listing(session: AsyncSession, user_id: uuid.UUID, kind: Kind, period: str, on: date | None, *, q: str | None = None, channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:
+async def listing(session: AsyncSession, user_id: uuid.UUID, kind: Kind, period: str, on: date | None, *, tone: Tone | None = None, q: str | None = None, channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:
     ctx, _since = await service.context(session, on)
     start, end = service.bounds(ctx, on or ctx.today, period)
-    return await page(session, await raw_rows(session, user_id, kind, start, end), q=q, channel=channel, offset=offset, limit=limit)
+    return await page(session, await raw_rows(session, user_id, kind, start, end, tone), q=q, channel=channel, offset=offset, limit=limit)
 
 
 @router.get("/people/{user_id}/activity-rows", response_model=QuotaActivityRows)
 async def activity_rows(user_id: uuid.UUID, session: DbSession, actor: CurrentActor, kind: Kind = Query(...), period: Literal["month", "quarter"] = Query("month"),
                         on: date | None = Query(None, description="A day in the period."), q: str | None = Query(None, max_length=100, description="Search a person's name or company, a subject or the text."),
-                        channel: Channel | None = None, offset: int = Query(0, ge=0), limit: int = Query(CAP, ge=1, le=CAP)) -> QuotaActivityRows:  # fmt: skip
+                        channel: Channel | None = None, tone: Tone | None = Query(None, description="Of the people who answered, those whose latest outcome is positive, or negative."),
+                        offset: int = Query(0, ge=0), limit: int = Query(CAP, ge=1, le=CAP)) -> QuotaActivityRows:  # fmt: skip
     """What one figure on a person's Quota card counts, newest first (a page of 200 at most; ``all_total`` is the figure's own number, ``total`` what matches the search and channel). Same access as their scorecard."""
     if user_id != actor.user_id and not actor.can("view_team_scorecards"):
         raise Forbidden("Only admins and the Head of Sales see other people's scorecards.")
-    return await listing(session, user_id, kind, period, on, q=q, channel=channel, offset=offset, limit=limit)
+    return await listing(session, user_id, kind, period, on, tone=tone, q=q, channel=channel, offset=offset, limit=limit)

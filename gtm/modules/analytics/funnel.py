@@ -26,7 +26,7 @@ _NOTES = {
     "assigned": ("Given to an SDR", "Accounts", "partial", "When an SDR was set on the account. The migration's moves count on the day they ran.", "accounts"),
     "prospected": ("Prospected", "Prospecting", "new", "Accounts the Prospecting agent finished. Started on 1 Nov, so older contact work isn't here.", "prospecting"),
     "reached": ("Reached", "Outreach", "solid", "Accounts where someone on the team called, emailed or logged a LinkedIn touch. Imported Instantly history is left out.", "activity"),
-    "responded": ("Responded", "Outreach", "partial", "Accounts with a connected call or an email back. LinkedIn replies aren't recorded yet.", "activity"),
+    "responded": ("Responded", "Outreach", "partial", "Accounts with a connected call, an email back or a LinkedIn reply.", "activity"),
     "meeting": ("Meeting booked", "Deals", "solid", "First time the account's deal reached Demo scheduled.", "deals"),
     "demo_done": ("Demo held", "Deals", "solid", "First time the account's deal reached Demo done. It depends on the stage being moved.", "deals"),
     "qualified": ("Qualified", "Deals", "solid", "First time the account's deal reached Qualified.", "deals"),

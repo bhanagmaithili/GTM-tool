@@ -7,6 +7,7 @@ a held meeting, then being worked. Anything else stored in the column is older a
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, timedelta
 
 from sqlalchemy import Boolean, CompoundSelect, DateTime, Select, String, case, column, exists, func, or_, select, table, union
@@ -18,6 +19,7 @@ from gtm.modules.accounts.engagement import touched_since
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import CUSTOMER_STATUS, DECISION_STATUSES
 from gtm.modules.dealcycle.vocabulary import CLOSED
+from gtm.modules.deals.partner_stages import _OPEN as _PARTNER_OPEN
 from gtm.platform.types import utc_now_naive
 from gtm.platform import workspace
 
@@ -43,6 +45,60 @@ BOOKED_MEETING, HELD_MEETING = "scheduled", "completed"
 def open_deal_accounts(*also) -> Select:
     """The accounts with a live deal someone is working, as one uncorrelated IN list."""
     return select(deals.c.company_id).where(deals.c.deleted_at.is_(None), deals.c.stage.not_in(NOT_OPEN), deals.c.company_id.is_not(None), *also)
+
+
+# The Marketing Lead (MQL) stage is a lead waiting for a rep, not a deal anyone is working.
+MQL_STAGE = "new_stage_18"
+
+
+def worked_deal_accounts() -> Select:
+    """The accounts with a deal being worked right now (open, not reprospect, not still a Marketing Lead): mail with their people is deal correspondence, not outreach."""
+    return open_deal_accounts(deals.c.stage != MQL_STAGE)
+
+
+def outreach_off_accounts() -> CompoundSelect:
+    """Sales: accounts where a call, email or LinkedIn touch is not outreach to a prospect: a deal is being worked there, or it is already a customer (Rakesh, 20 Nov)."""
+    return union(worked_deal_accounts(), customer_accounts())
+
+
+# One rule per workspace for "in a deal, not outreach". Partnerships: a partner deal at Partner fit confirmed or later (Rakesh, 20 Nov); the stages before it are still outreach.
+# Adding or moving a line is the whole change. The deals read are the workspace the request is in (``workspace.table``).
+PARTNER_IN_DEAL = tuple(_PARTNER_OPEN[_PARTNER_OPEN.index("p_fit_confirmed") :])
+
+
+def partner_in_deal_accounts() -> Select:
+    return select(deals.c.company_id).where(deals.c.deleted_at.is_(None), deals.c.stage.in_(PARTNER_IN_DEAL), deals.c.company_id.is_not(None))
+
+
+def _sales_deals() -> Select:
+    return select(deals.c.id).where(deals.c.deleted_at.is_(None), deals.c.stage.not_in(NOT_OPEN), deals.c.stage != MQL_STAGE)
+
+
+def _partner_deals() -> Select:
+    return select(deals.c.id).where(deals.c.deleted_at.is_(None), deals.c.stage.in_(PARTNER_IN_DEAL))
+
+
+# The per-workspace table: for each workspace, the accounts and the deals that are "in a deal, not outreach". A change of rule, or a new workspace, is one entry.
+IN_A_DEAL: dict[str, tuple[Callable[[], Select | CompoundSelect], Callable[[], Select]]] = {
+    workspace.SALES: (outreach_off_accounts, _sales_deals),
+    workspace.PARTNER: (partner_in_deal_accounts, _partner_deals),
+}
+
+
+def _rule() -> tuple[Callable[[], Select | CompoundSelect], Callable[[], Select]]:
+    """The request's workspace's rule. Marketing reads Sales data, and a workspace with no entry (or a job with none) takes the Sales rule: this never raises."""
+    return IN_A_DEAL.get(workspace.current(), IN_A_DEAL[workspace.SALES])
+
+
+def not_outreach_off(contact_column: ColumnElement) -> ColumnElement[bool]:
+    """True for a touch on a person who is not at such an account (and for one on nobody): the one condition every outreach count and list shares, by the workspace the request is in (read when the query is built)."""
+    accounts = _rule()[0]()
+    return func.coalesce(contact_column.not_in(select(_contacts.c.id).where(_contacts.c.company_id.in_(accounts))), True)
+
+
+def not_outreach_deal(deal_column: ColumnElement) -> ColumnElement[bool]:
+    """The same for a touch logged on a deal: not on a deal being worked (Sales) or at Partner fit confirmed or later (Partnerships)."""
+    return func.coalesce(deal_column.not_in(_rule()[1]()), True)
 
 
 def late_deal_accounts() -> Select:

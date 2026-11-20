@@ -122,14 +122,16 @@ def classify(rows: list, kinds: Dispositions) -> tuple[str | None, bool, bool, b
     return disposition, connected, callback, voicemail, booked, known
 
 
-async def load(session: AsyncSession, start: datetime, end: datetime, owners: ownership.TouchOwners | None = None) -> list[Call]:
+async def load(session: AsyncSession, start: datetime, end: datetime, owners: ownership.TouchOwners | None = None, outreach_only: bool = True) -> list[Call]:
     """Every call made in [start, end) (naive UTC), one per call, credited and classified. A call counts only for an owner of its
     account as it is now (Unassigned: rep None); a call on someone else's account counts for nobody and is left out."""
+    from gtm.modules.accounts import lifecycle  # here: lifecycle imports modules that import this one
+
     a = _activities
     rows = (await session.execute(
         select(a, _deals.c.assigned_to_id.label("deal_owner"), _contacts.c.assigned_to_id.label("contact_owner"))
         .select_from(a.outerjoin(_deals, _deals.c.id == a.c.deal_id).outerjoin(_contacts, _contacts.c.id == a.c.contact_id))
-        .where(or_(a.c.type.ilike("call"), a.c.medium.ilike("call")), a.c.created_at >= start, a.c.created_at < end)
+        .where(or_(a.c.type.ilike("call"), a.c.medium.ilike("call")), a.c.created_at >= start, a.c.created_at < end, *([lifecycle.not_outreach_off(a.c.contact_id)] if outreach_only else []))
         .order_by(a.c.created_at)
     )).all()  # fmt: skip
     if not rows:

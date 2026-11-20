@@ -115,7 +115,7 @@ async def events(session: AsyncSession, kind: ActivityKind, window: Window, stag
     work = reach.by_rep.get(me) or reach_rules.Work()
     wanted = _WANTED.get(kind, "")
     if kind == "responded":
-        found = _responded(work, reach)
+        found = responded_lines(work)
     else:
         found = [event for event in work.events if event.channel == wanted and (event.connected or not connected) and (event.accepted or kind != "linkedin_accepted")]
     if tone:
@@ -123,7 +123,7 @@ async def events(session: AsyncSession, kind: ActivityKind, window: Window, stag
     return sorted(found, key=lambda event: event.at, reverse=True)
 
 
-def _responded(work: reach_rules.Work, reach: Reach) -> list[reach_rules.Event]:
+def responded_lines(work: reach_rules.Work) -> list[reach_rules.Event]:
     """One line per person who answered by any channel (a connected call, an email back, a LinkedIn reply), the latest answer: the Responded number is this list's length."""
     answers = [event for event in work.events if event.contact_id in work.responded and ((event.channel == "call" and event.connected) or event.channel in ("email_reply", "linkedin_reply"))]
     latest: dict[uuid.UUID, reach_rules.Event] = {}

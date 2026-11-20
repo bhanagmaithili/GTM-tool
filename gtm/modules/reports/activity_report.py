@@ -93,17 +93,19 @@ class TouchRow(NamedTuple):
     account_owner: str
 
 
-def social_filter(start: datetime, end: datetime, channels: tuple[str, ...] = ("linkedin", "whatsapp")):
+def social_filter(start: datetime, end: datetime, channels: tuple[str, ...] = ("linkedin", "whatsapp"), outreach_only: bool = True):
     """(channel, where) for the LinkedIn and WhatsApp touches a rep logged in [start, end): the one rule ``touches`` counts and ``touch_rows`` lists."""
+    from gtm.modules.accounts import lifecycle  # here: lifecycle imports modules that import this one
+
     a = _activities
     channel = func.coalesce(func.nullif(func.lower(a.c.medium), ""), func.lower(a.c.type))
-    return channel, and_(channel.in_(channels), a.c.created_by_id.is_not(None), a.c.created_at >= start, a.c.created_at < end)
+    return channel, and_(channel.in_(channels), a.c.created_by_id.is_not(None), a.c.created_at >= start, a.c.created_at < end, *([lifecycle.not_outreach_off(a.c.contact_id)] if outreach_only else []))
 
 
-async def touches(session: AsyncSession, start: datetime, end: datetime, channels: tuple[str, ...] = ("linkedin", "whatsapp"), owners: ownership.TouchOwners | None = None) -> Counter[tuple[uuid.UUID | None, str]]:
+async def touches(session: AsyncSession, start: datetime, end: datetime, channels: tuple[str, ...] = ("linkedin", "whatsapp"), owners: ownership.TouchOwners | None = None, outreach_only: bool = True) -> Counter[tuple[uuid.UUID | None, str]]:
     """What reps logged, counted for an owner of the touch's account as it is now (key None: Unassigned); a touch on someone else's account counts for nobody."""
     a = _activities
-    channel, where = social_filter(start, end, channels)
+    channel, where = social_filter(start, end, channels, outreach_only)
     owners = owners or await touch_owners.touch_owners(session)
     counted: Counter[tuple[uuid.UUID | None, str]] = Counter()
     for rep, kind, contact_id, deal_id in (await session.execute(select(a.c.created_by_id, channel, a.c.contact_id, a.c.deal_id).where(where))).all():
@@ -113,10 +115,10 @@ async def touches(session: AsyncSession, start: datetime, end: datetime, channel
     return counted
 
 
-async def touch_rows(session: AsyncSession, start: datetime, end: datetime, rep: uuid.UUID | None, channels: tuple[str, ...] = ("linkedin", "whatsapp"), owners: ownership.TouchOwners | None = None) -> list:
+async def touch_rows(session: AsyncSession, start: datetime, end: datetime, rep: uuid.UUID | None, channels: tuple[str, ...] = ("linkedin", "whatsapp"), owners: ownership.TouchOwners | None = None, outreach_only: bool = True) -> list:
     """The touches ``touches`` counts for one rep (None: Unassigned), newest first: (id, channel, created_at, contact_id, deal_id, content, call_outcome, why, account_owner)."""
     a = _activities
-    channel, where = social_filter(start, end, channels)
+    channel, where = social_filter(start, end, channels, outreach_only)
     owners = owners or await touch_owners.touch_owners(session)
     out = []
     for row in (await session.execute(

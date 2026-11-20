@@ -3,6 +3,9 @@ from __future__ import annotations
 
 DEFINITIONS: dict[str, str] = {
     "touches": "Emails you sent, calls you made and LinkedIn touches you logged in the period. WhatsApp is not captured anywhere, so it is not counted. Click to see each one.",
+    "emails": "Emails you sent in the period, each once. Mail with people at an account where a deal is being worked, or that is already a customer, is not outreach and is left out. Click to see each one.",
+    "linkedin": "LinkedIn connection requests and messages you sent in the period. Click to see each one, with what was written.",
+    "responded": "Different people who answered you: a call that connected, an email back or a LinkedIn reply. Click to see them by way of answering, with what they wrote.",
     "dials": "Calls you made in the period, one per call (a call logged twice by the dialer counts once). Click to see each one.",
     "qualified_meetings": "First meetings held in the period that the AE marked qualified, one per account. Click to see them.",
     "qualified_first_meetings": "First meetings you held in the period and marked qualified, or whose deal reached a POC on its own. One per account. Click to see them.",

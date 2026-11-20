@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { QuotaActivityLine, QuotaActivityRows } from "@/shared/api/generated/model";
 import { formatNumber, formatStoredTime } from "@/shared/lib/format";
 import { useDebounced } from "@/shared/lib/useDebounced";
+import { cutQuoted } from "./quoted";
 import { EmptyState, ErrorState, Pagination, SearchInput, Select, Skeleton, Tag } from "@/shared/ui";
 
 export type ActivityChannel = "" | "email" | "linkedin" | "call" | "other";
@@ -27,14 +28,23 @@ export function useActivityQuery(): { typed: string; setTyped: (value: string) =
   return { typed, setTyped, channel, setChannel, offset, setOffset, query: { q, channel, offset } };
 }
 
-/** What was written, one line until it is clicked, then in full. */
+/** What was written, one line until it is clicked, then in full without the quoted history; "Show the whole message" brings that back. */
 function TextLine({ item }: { item: QuotaActivityLine }) {
   const [open, setOpen] = useState(false);
+  const [whole, setWhole] = useState(false);
+  const { shown, cut } = cutQuoted(item.text ?? "");
   return (
-    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="block w-full text-left text-xs text-fg-muted hover:text-fg">
-      {item.subject ? <span className="font-medium text-fg-subtle">{item.subject}: </span> : null}
-      <span className={open ? "whitespace-pre-wrap" : "line-clamp-1"}>{item.text}</span>
-    </button>
+    <div className="text-xs text-fg-muted">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="block w-full text-left hover:text-fg">
+        {item.subject ? <span className="font-medium text-fg-subtle">{item.subject}: </span> : null}
+        <span className={open ? "whitespace-pre-wrap" : "line-clamp-1"}>{open && whole ? item.text : shown || item.text}</span>
+      </button>
+      {open && cut ? (
+        <button type="button" className="mt-1 underline decoration-line underline-offset-2 hover:decoration-fg" onClick={() => setWhole(!whole)}>
+          {whole ? "Hide the quoted history" : "Show the whole message"}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -61,6 +71,7 @@ export function ActivityRowsList({ data, isLoading, isError, controls, channels 
           </Select>
         ) : null}
         {data ? <span className="text-xs text-fg-muted tabular-nums">{filtered ? `${formatNumber(data.total)} of ${formatNumber(data.all_total)} match` : `Showing ${formatNumber(data.items.length)} of ${formatNumber(data.all_total)}`}</span> : null}
+        {data && data.total > PAGE ? <span className="text-xs text-fg-subtle tabular-nums">{`Page ${Math.floor(controls.offset / PAGE) + 1} of ${Math.ceil(data.total / PAGE)}: the pager below shows the rest`}</span> : null}
       </div>
       {isLoading ? <Skeleton className="h-24 w-full" /> : null}
       {isError ? <ErrorState title="Couldn't load this list" description="Try again in a moment." /> : null}

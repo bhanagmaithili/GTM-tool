@@ -40,6 +40,8 @@ MANUAL_LOG_SEND_STATUSES = frozenset({"", "sent"})
 # Instantly history the migration brought in: on the timeline and in Older campaigns, in nobody's counts. Live sync holds nearly all of it.
 IMPORTED_HISTORY = "instantly_history"
 _ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}")
+# A calendar invitation's answer (Google, Outlook, iCal): it is mail from the invitee, but not a reply to anything we wrote.
+CALENDAR_ANSWER = r"^\s*(accepted|declined|tentative|tentatively accepted)\s*:"
 _SUBJECT_PREFIX = re.compile(r"^\s*(?:re|fw|fwd)\s*:\s*", re.IGNORECASE)
 
 _activities = table(
@@ -213,8 +215,14 @@ def received(row) -> bool:
     return _low(row.source) in {"personal_email_sync", "gmail_sync"} and bool(address) and ours(address) is None and not is_test_prospect(address)
 
 
-async def load_rows(session: AsyncSession, start: datetime, end: datetime) -> list:
-    """Every email row in [start, end), naive UTC, oldest first, with just the event keys these rules read."""
+async def load_rows(session: AsyncSession, start: datetime, end: datetime, outreach_only: bool = True) -> list:
+    """Every email row in [start, end), naive UTC, oldest first, with just the event keys these rules read.
+
+    ``outreach_only`` (the default) leaves out what is not outreach to a prospect: mail with people at a customer or at an account where a deal is being worked, and calendar answers
+    (Accepted:, Declined:, Tentative: from an iCal invitation, which are not replies). False is the rule the pay gate used before 20 Nov (``plan.activity``).
+    """
+    from gtm.modules.accounts import lifecycle  # here: lifecycle imports modules that import this one
+
     a = _activities
 
     def meta(name: str):
@@ -229,7 +237,10 @@ async def load_rows(session: AsyncSession, start: datetime, end: datetime) -> li
                # The classic dashboard's rule too: an email counts only when it's clearly an account's (gtm.modules.mailboxes.privacy).
                privacy.emails_seen(a, privacy.NOBODY),
                or_(a.c.source == "email_reply", func.coalesce(meta("event_type"), "email_sent").in_(("email_sent", "reply_received", "manual_email_logged"))),
-               and_(a.c.created_at >= start, a.c.created_at < end))
+               and_(a.c.created_at >= start, a.c.created_at < end),
+               # Mail with people at an account whose deal is being worked right now, or that is already a customer, is correspondence, not outreach (Rakesh, 20 Nov): it counts as neither sent nor a reply, anywhere that reads these rows.
+               *([lifecycle.not_outreach_off(a.c.contact_id), func.coalesce(a.c.email_subject.op("!~*")(CALENDAR_ANSWER), True)] if outreach_only else []),
+               *([lifecycle.not_outreach_deal(a.c.deal_id)] if outreach_only else []))
         .order_by(a.c.created_at)
     )).all())  # fmt: skip
 
@@ -259,10 +270,10 @@ def counted_sends(rows: list, index: dict[str, uuid.UUID], owners: ownership.Tou
                 yield rep, row, which
 
 
-async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[uuid.UUID | None, EmailCounts]:
+async def counts(session: AsyncSession, start: datetime, end: datetime, outreach_only: bool = True) -> dict[uuid.UUID | None, EmailCounts]:
     """Sends (manual and Instantly) and replies per rep in [start, end), naive UTC. Key None holds
     sends from our domains that no user is mapped to."""
-    rows = await load_rows(session, start, end)
+    rows = await load_rows(session, start, end, outreach_only)
     if not rows:
         return {}
     index = await index_of(session)

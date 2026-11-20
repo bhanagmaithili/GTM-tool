@@ -8,15 +8,13 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
-from sqlalchemy import column, func, select, table
-from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics import drill
 from gtm.modules.analytics import reach as reach_rules
 from gtm.modules.analytics.vocabulary import load_stages
 from gtm.modules.analytics.window import Window, analytics_settings, resolve, zone
-from gtm.modules.plan.activity_rows import CAP, QuotaActivityRows, _line, _Raw, _text, page
+from gtm.modules.plan.activity_rows import CAP, QuotaActivityRows, page, raws_of
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, Unprocessable
 
@@ -46,27 +44,12 @@ async def activity_rows(session: AsyncSession, actor: Actor, kind: drill.Activit
                         channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:  # fmt: skip
     who = allowed(actor, user_id)
     found = await drill.events(session, kind, window, await load_stages(session), me=who, connected=connected, tone=tone)
-    raws = await _raws(session, found)
+    raws = await raws_of(session, found)
     return await page(session, raws, q=q, channel=channel, offset=offset, limit=limit)
 
 
 # The lines a rep's own touches are: replies and bounces are what came back, so they are no part of the Unassigned touches figure.
 _TOUCHES = frozenset({"call", "email", "linkedin_connect", "linkedin_message"})
-
-
-_activities = table("activities", column("id", UUID), column("content"))
-
-
-async def _raws(session: AsyncSession, found: list[reach_rules.Event]) -> list[_Raw]:
-    """The list's lines, each with what was written when the activity behind it holds text (a LinkedIn message, a reply)."""
-    refs = list({event.ref for event in found if event.ref})
-    said = {row.id: row.content for row in (await session.execute(select(_activities.c.id, func.left(_activities.c.content, 4001).label("content")).where(_activities.c.id.in_(refs)))).all()} if refs else {}
-    return [_Raw(at=e.at, channel=_channel(e.channel), kind="call" if e.channel == "call" else "send", contact_id=e.contact_id, deal_id=e.deal_id, person=_line(e.person, 80), subject=_line(e.subject), text=_text(said.get(e.ref)), outcome=e.outcome, why=e.why, account_owner=e.account_owner) for e in found]
-
-
-def _channel(name: str) -> str:
-    """The list's channel for an event: every LinkedIn touch is linkedin, every email line (sent, reply, bounce) is email."""
-    return "linkedin" if name.startswith("linkedin") else "email" if name.startswith("email") else name
 
 
 async def unassigned_rows(session: AsyncSession, actor: Actor, window: Window, geographies: set[str], *, q: str | None = None, channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:
@@ -75,7 +58,7 @@ async def unassigned_rows(session: AsyncSession, actor: Actor, window: Window, g
         raise Forbidden("Only admins and the Head of Sales see the touches nobody owns.")
     work = (await drill_reach(session, window, geographies)).by_rep.get(None)
     found = sorted((event for event in (work.events if work else []) if event.channel in _TOUCHES), key=lambda event: event.at, reverse=True)
-    raws = await _raws(session, found)
+    raws = await raws_of(session, found)
     return await page(session, raws, q=q, channel=channel, offset=offset, limit=limit)
 
 

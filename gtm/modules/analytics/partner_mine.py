@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
 from gtm.modules.accounts.partner_vocabulary import MOVED_TO_SALES, STOPPED
+from gtm.modules.analytics.partner_funnel import in_partner
 from gtm.modules.analytics import reach as reach_rules
 from gtm.modules.analytics.partners_view import MILESTONES
 from gtm.modules.analytics.vocabulary import load_stages
@@ -89,7 +90,11 @@ def _mine(me: uuid.UUID):
 
 
 async def partner_mine(session: AsyncSession, window: Window, *, me: uuid.UUID, now: datetime | None = None) -> PartnerMine:
-    workspace.scope(session, workspace.PARTNER)
+    with in_partner(session):  # and back to what the session held: a session reused for a later request must not stay pinned to Partnerships
+        return await _partner_mine(session, window, me=me, now=now)
+
+
+async def _partner_mine(session: AsyncSession, window: Window, *, me: uuid.UUID, now: datetime | None = None) -> PartnerMine:
     now = now or utc_now_naive()
     everywhere = workspace.ALL_WORKSPACES
     partner_accounts = set((await session.scalars(select(W.company_id).where(W.workspace == workspace.PARTNER, func.coalesce(W.status, "") != MOVED_TO_SALES))).all())
