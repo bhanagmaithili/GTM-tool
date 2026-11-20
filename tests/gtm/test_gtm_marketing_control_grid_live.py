@@ -528,3 +528,14 @@ async def test_a_failing_own_records_count_leaves_the_others_and_the_rest_of_the
     assert live["result"]["text"].startswith("accounts on event lists")  # the failing count is left out, never a zero; the other count and the page survive
     assert "events " not in live["result"]["text"]
     assert any(c["live"]["state"] for c in page["channels"])
+
+
+async def test_overdue_tasks_read_as_tasks_not_a_clash_with_a_sequences_this_period(api, db_session):
+    from tests.gtm.test_gtm_marketing_control import _task
+
+    _, ceo = await _person(db_session, "ceo")
+    lead, _ = await _person(db_session, "marketing")
+    await _plan(db_session, lead)
+    await _task(db_session, lead, "Late one", utc_now_naive() - timedelta(days=3))
+    live = (await _live(api, ceo))["live"]
+    assert live["state"] == "at_risk" and live["state_reason"] == "Tasks: 1 overdue."
