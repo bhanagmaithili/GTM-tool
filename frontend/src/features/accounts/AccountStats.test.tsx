@@ -16,6 +16,7 @@ describe("AccountStats", () => {
     show(<AccountStats summary={summary} state={blankListState()} update={vi.fn()} />);
 
     expect(screen.getByText("746")).toBeInTheDocument();
+    expect(screen.getByText("people at these accounts")).toBeInTheDocument(); // everyone there, not who answered
     expect(screen.getByRole("button", { name: /109 high intent/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /192 never touched/ })).toBeInTheDocument();
     expect(screen.queryByText(/no real domain/)).not.toBeInTheDocument();

@@ -12,8 +12,8 @@ import { TrustTag } from "./TrustTag";
 
 // Only outreach and deals follow one another closely enough for a rate to say something.
 const RATED = new Set(["responded", "meeting", "demo_done", "qualified", "poc", "commercial", "won"]);
-const COLUMNS = "lg:grid-cols-[11rem_minmax(6rem,1fr)_3.5rem_5rem_minmax(14rem,1.2fr)_5.5rem]";
-const COLUMNS_NO_NOW = "lg:grid-cols-[11rem_minmax(6rem,1fr)_3.5rem_5rem_5.5rem]";
+const COLUMNS = "lg:grid-cols-[11rem_minmax(6rem,1fr)_6rem_5rem_minmax(14rem,1.2fr)_5.5rem]";
+const COLUMNS_NO_NOW = "lg:grid-cols-[11rem_minmax(6rem,1fr)_6rem_5rem_5.5rem]";
 
 function rate(step: JourneyStep, above: JourneyStep | undefined) {
   if (!RATED.has(step.key) || !above?.count) return null;
@@ -47,7 +47,7 @@ export function FunnelRows({ steps, showNow = true, scope }: { steps: JourneySte
         return (
           <Fragment key={step.key}>
             {newGroup ? <p className="px-4 pt-3 pb-1 text-xs font-medium text-fg-muted">{step.group}</p> : null}
-            <div role="row" className={cn("grid grid-cols-[minmax(0,1fr)_3.5rem_auto] items-center gap-x-3 gap-y-1 px-4 py-1.5 text-sm", showNow ? COLUMNS : COLUMNS_NO_NOW)}>
+            <div role="row" className={cn("grid grid-cols-[minmax(0,1fr)_6rem_auto] items-center gap-x-3 gap-y-1 px-4 py-1.5 text-sm", showNow ? COLUMNS : COLUMNS_NO_NOW)}>
               <span className="min-w-0 truncate">
                 {step.to ? (
                   <Tooltip content={step.trust_note}>
@@ -70,6 +70,7 @@ export function FunnelRows({ steps, showNow = true, scope }: { steps: JourneySte
                   const to = scope ? drillLink(`team_${step.key}`, scope, step.count) : undefined;
                   return to ? <Link to={to} className="underline" aria-label={`${step.label}: ${formatNumber(step.count)} accounts, open the list`}>{formatNumber(step.count)}</Link> : formatNumber(step.count);
                 })()}
+                {scope ? <span className="ml-1 text-xs font-normal text-fg-muted">{step.count === 1 ? "account" : "accounts"}</span> : null}
               </span>
               <span className="hidden text-right text-xs text-fg-muted tabular-nums lg:block">
                 {change ? (
