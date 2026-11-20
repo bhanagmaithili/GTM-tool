@@ -51,6 +51,7 @@ import type {
   GetAnalyticsProspectingParams,
   GetAnalyticsRisksParams,
   GetAnalyticsSourcingParams,
+  GetAnalyticsTeamActivityParams,
   GetAnalyticsUnassignedActivityParams,
   HTTPValidationError,
   MineAnswer,
@@ -294,6 +295,122 @@ export function useGetAnalyticsActivity<TData = Awaited<ReturnType<typeof getAna
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAnalyticsActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The lines behind a number on the Activity tab's team line, newest first (``all_total`` is the line's number). Admins and the Head of Sales.
+ * @summary Get Analytics Team Activity
+ */
+export const getGetAnalyticsTeamActivityUrl = (params: GetAnalyticsTeamActivityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["rep_id","geography"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/analytics/activity/team-rows?${stringifiedParams}` : `/api/v2/analytics/activity/team-rows`
+}
+
+export const getAnalyticsTeamActivity = async (params: GetAnalyticsTeamActivityParams, options?: RequestInit): Promise<QuotaActivityRows> => {
+  
+  return apiFetch<QuotaActivityRows>(getGetAnalyticsTeamActivityUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsTeamActivityQueryKey = (params?: GetAnalyticsTeamActivityParams,) => {
+    return [
+    `/api/v2/analytics/activity/team-rows`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAnalyticsTeamActivityQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsTeamActivity>>, TError = HTTPValidationError>(params: GetAnalyticsTeamActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsTeamActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsTeamActivityQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsTeamActivity>>> = ({ signal }) => getAnalyticsTeamActivity(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsTeamActivity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsTeamActivityQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsTeamActivity>>>
+export type GetAnalyticsTeamActivityQueryError = HTTPValidationError
+
+
+export function useGetAnalyticsTeamActivity<TData = Awaited<ReturnType<typeof getAnalyticsTeamActivity>>, TError = HTTPValidationError>(
+ params: GetAnalyticsTeamActivityParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsTeamActivity>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsTeamActivity>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsTeamActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsTeamActivity<TData = Awaited<ReturnType<typeof getAnalyticsTeamActivity>>, TError = HTTPValidationError>(
+ params: GetAnalyticsTeamActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsTeamActivity>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsTeamActivity>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsTeamActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsTeamActivity<TData = Awaited<ReturnType<typeof getAnalyticsTeamActivity>>, TError = HTTPValidationError>(
+ params: GetAnalyticsTeamActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsTeamActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Analytics Team Activity
+ */
+
+export function useGetAnalyticsTeamActivity<TData = Awaited<ReturnType<typeof getAnalyticsTeamActivity>>, TError = HTTPValidationError>(
+ params: GetAnalyticsTeamActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsTeamActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsTeamActivityQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

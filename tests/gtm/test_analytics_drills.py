@@ -238,6 +238,65 @@ async def test_responded_breaks_up_by_way_of_answering_and_every_line_carries_wh
     assert everyone["total"] == len(everyone["items"]) <= row["responded"]
 
 
+async def test_the_team_line_is_every_reps_work_in_one_and_each_number_opens_the_list_it_counts(api, db_session):
+    """R4.8: reached, calls (connected), emails (replies, positive, negative), LinkedIn connects (accepted), messages (replies, positive, negative), responded, meetings."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Team Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    people = [await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"tm{i}.{uuid.uuid4().hex[:6]}@team.example") for i in range(3)]
+    sent = dict(type="linkedin", medium="linkedin", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT)
+    await add_activity(db_session, **sent, contact_id=people[0], content="Hi", metadata={"event": "linkedin_connect"})
+    await add_activity(db_session, **sent, contact_id=people[1], content="Hello there", metadata={"event": "linkedin_message"})
+    await insert_row(db_session, "contact_linkedin_link", contact_id=people[0], user_id=w["sdr_id"], status="connected", source="watchtower", updated_at=now)
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", created_at=now - RECENT, contact_id=people[1], content="Sounds good", metadata={"event": "reply_received"})
+    await db_session.execute(text("UPDATE contacts SET history_outcome = 'replied_positive' WHERE id = :p"), {"p": people[1]})
+    await db_session.commit()
+
+    body = await _get(api, "/api/v2/analytics/activity", w["admin"])
+    line, rows = body["team"], [*body["sdrs"], *body["aes"], *body["others"]]
+    assert line["calls"] == sum(r["calls"] for r in rows) > 0 and line["connected"] == sum(r["connected"] for r in rows) > 0 and line["emails"] == sum(r["emails"] for r in rows) > 0
+    assert line["accepted"] == 1 and line["linkedin_connects"] == 1 and line["linkedin_messages"] == 1 and line["linkedin_replies"] == 1 and line["linkedin_positive"] == 1
+    path = "/api/v2/analytics/activity/team-rows"
+    for kind, key, extra in (
+        ("calls", "calls", {}), ("calls", "connected", {"connected": True}), ("emails", "emails", {}), ("email_replies", "email_replies", {}), ("email_replies", "email_positive", {"tone": "positive"}), ("email_replies", "email_negative", {"tone": "negative"}),
+        ("linkedin_connects", "linkedin_connects", {}), ("linkedin_accepted", "accepted", {}), ("linkedin_messages", "linkedin_messages", {}), ("linkedin_replies", "linkedin_replies", {}), ("linkedin_replies", "linkedin_positive", {"tone": "positive"}),
+        ("linkedin_replies", "linkedin_negative", {"tone": "negative"}), ("responded", "responded", {}), ("responded", "responded_positive", {"tone": "positive"}), ("responded", "responded_negative", {"tone": "negative"}),
+    ):
+        listed = await _get(api, path, w["admin"], kind=kind, **extra)
+        assert listed["all_total"] == listed["total"] == len(listed["items"]) == line[key], (kind, key, extra)
+    for key, number in (("team_people_reached", line["reached"]), ("team_people_responded", line["responded"]), ("team_people_positive", line["responded_positive"]), ("team_people_negative", line["responded_negative"])):
+        assert len(await _listed(api, "people", w["admin"], key)) == number, key
+    assert line["reached"] >= 3 and line["responded"] >= 3
+    assert (await api.get(path, params={"kind": "calls"}, headers=bearer(w["sdr"]))).status_code == 403
+    assert (await api.get(PAGES["people"], params={"drill": "team_people_reached"}, headers=bearer(w["sdr"]))).status_code == 403
+
+
+async def test_every_funnel_number_opens_its_list_and_by_person_agrees_with_activity(api, db_session):
+    """R4.8 / Verify's findings: the team's steps, the people header and each By-person cell open what they count; By person Responded is the Activity tab's Responded."""
+    from gtm.modules.analytics.drill import KINDS
+
+    w = await _world(db_session)
+    funnel = await _get(api, "/api/v2/analytics/funnel", w["admin"])
+    steps = {step["key"]: step["count"] for step in funnel["steps"]}
+    for key in ("new_accounts", "assigned", "prospected", "reached", "responded", "meeting", "demo_done", "qualified", "poc", "commercial", "won"):
+        ids = await _listed(api, KINDS[f"team_{key}"], w["admin"], f"team_{key}")
+        assert len(ids) == steps[key], key
+    assert steps["reached"] >= 1 and steps["responded"] >= 1
+    people = funnel["people"]
+    for key, count in (("team_people_reached", people["reached"]), ("team_people_responded", people["responded"]), ("team_people_positive", people["positive"]), ("team_people_negative", people["negative"])):
+        assert len(await _listed(api, "people", w["admin"], key)) == count, key
+    activity = await _get(api, "/api/v2/analytics/activity", w["admin"])
+    for row in funnel["by_rep"]:
+        mine = next(r for r in [*activity["sdrs"], *activity["aes"], *activity["others"]] if r["id"] == row["id"])
+        assert row["reached"] <= mine["reached"] and row["responded"] <= mine["responded"]  # the same people sets; the funnel leaves out people at a deleted or merged account
+        for key in ("reached", "responded"):
+            listed = await api.get(PAGES["people"], params={"drill": f"people_{key}", "drill_user": row["id"], "drill_days": 7, "limit": 100}, headers=bearer(w["admin"]))
+            assert listed.status_code == 200 and len(listed.json()["items"]) == row[key], (row["name"], key)
+        for key in ("meeting", "demo_done", "qualified", "won"):
+            assert len(await _listed(api, "deals", w["admin"], key, drill_user=row["id"])) == row[key if key != "meeting" else "meeting"], (row["name"], key)
+    assert (await api.get(PAGES["accounts"], params={"drill": "team_reached"}, headers=bearer(w["sdr"]))).status_code == 403
+
+
 async def _touched(db, w, name, *, stage=None, customer=False):
     """An account with one person the SDR called, emailed and messaged on LinkedIn, and a deal at ``stage`` or a won one."""
     now = utc_now_naive()
@@ -470,3 +529,26 @@ async def test_in_a_deal_is_judged_as_of_the_touch_for_every_touch_with_or_witho
     plain, _ = await company("Plain", [("commercial_negotiation", [])])
     await reply(plain, 10)
     assert (await sdr_row())["email_replies"] == before + 4
+
+
+async def test_the_team_lists_work_with_the_shared_reach_pass_on(api, db_session, monkeypatch):
+    """The team read keeps every rep's lines (keep=ANYONE). With the shared pass ON it must still answer (the pass is not a plain key, so it is built for its caller and kept by nobody) and must never sit in the cache (20 Nov)."""
+    from gtm.modules.analytics import reach
+
+    w = await _world(db_session)
+    monkeypatch.setattr(reach, "CACHE_SECONDS", 30.0)
+    reach._cache.clear()
+    try:
+        body = await _get(api, "/api/v2/analytics/activity", w["admin"])
+        line = body["team"]
+        listed = await _get(api, "/api/v2/analytics/activity/team-rows", w["admin"], kind="calls")
+        assert listed["all_total"] == len(listed["items"]) == line["calls"] > 0
+        mine = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind="calls")  # a person's own kept pass is not the team's
+        assert mine["all_total"] == len(mine["items"])
+        again = await _get(api, "/api/v2/analytics/activity/team-rows", w["admin"], kind="calls")
+        assert again["all_total"] == listed["all_total"]
+        for key in reach._cache:
+            hash(key)  # every key that is kept is hashable
+            assert not any(isinstance(part, reach._Anyone) for part in key)  # the equals-everything marker never sits in a key
+    finally:
+        reach._cache.clear()

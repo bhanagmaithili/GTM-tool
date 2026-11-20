@@ -41,6 +41,10 @@ async def drilled_ids(session: AsyncSession, actor: Actor, key: str, kind: drill
     """The ids of one measure of My numbers for a person, for the page of this kind (accounts, people or deals)."""
     if drill.KINDS.get(key) != kind:
         raise Unprocessable(f"{key} is not a list of {kind}.")
+    if key.startswith("team_"):
+        if not actor.can("view_team_scorecards"):
+            raise Forbidden("Only admins and the Head of Sales see the whole team's scorecard.")
+        return frozenset(await drill.ids_for(session, key, await window_of(session, days, from_date, to_date), await load_stages(session), me=actor.user_id, role=""))
     who = allowed(actor, user_id)
     person = await drill.who(session, who)
     window = await window_of(session, days, from_date, to_date)
@@ -55,6 +59,15 @@ async def activity_rows(session: AsyncSession, actor: Actor, kind: drill.Activit
     found = await drill.events(session, kind, window, await load_stages(session), me=who, connected=connected, tone=tone, within=await visible(session) if visible else None)
     raws = await raws_of(session, found)
     return await page(session, raws, q=q, channel=channel, offset=offset, limit=limit)
+
+
+async def team_activity_rows(session: AsyncSession, actor: Actor, kind: drill.ActivityKind, window: Window, *, connected: bool = False, tone: drill.Tone | None = None, q: str | None = None,
+                             channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:  # fmt: skip
+    """The team line's lists (R4.8): the same lines as every rep's list put together, plus the touches nobody's number holds. The line's number is ``all_total``."""
+    if not actor.can("view_team_scorecards"):
+        raise Forbidden("Only admins and the Head of Sales see the whole team's scorecard.")
+    found = await drill.events(session, kind, window, await load_stages(session), me=None, connected=connected, tone=tone)
+    return await page(session, await raws_of(session, found), q=q, channel=channel, offset=offset, limit=limit)
 
 
 # The lines a rep's own touches are: replies and bounces are what came back, so they are no part of the Unassigned touches figure.

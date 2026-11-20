@@ -33,7 +33,7 @@ DEAL_STEPS = ("meeting", "demo_done", "qualified", "poc", "commercial", "won")
 KINDS: dict[str, Kind] = {
     "assigned": "accounts", "prospected": "accounts", "reached": "accounts", "responded": "accounts",
     **dict.fromkeys(DEAL_STEPS, "deals"),
-    "new_meetings": "deals", "people_reached": "people", "people_responded": "people", "people_positive": "people", "people_negative": "people",
+    "new_meetings": "deals", **{f"team_{key}": "accounts" for key in ("new_accounts", "assigned", "prospected", "reached", "responded")}, **{f"team_{key}": "deals" for key in DEAL_STEPS}, "team_people_reached": "people", "team_people_responded": "people", "team_people_positive": "people", "team_people_negative": "people", "people_reached": "people", "people_responded": "people", "people_positive": "people", "people_negative": "people",
 }  # fmt: skip
 
 
@@ -98,6 +98,17 @@ async def ids_for(session: AsyncSession, key: str, window: Window, stages: Stage
         reach = await reach_rules.load(session, window.start, window.end, stages)
         found = people_ids(reach, me, "reached" if key == "people_reached" else "responded", await live_accounts(session))
         return outcome_of(reach, found, key) if key in ("people_positive", "people_negative") else found
+    if key.startswith("team_") and key.removeprefix("team_") in ("new_accounts", "assigned", "prospected", "reached", "responded", *DEAL_STEPS):
+        step = key.removeprefix("team_")  # the Funnel's own rows: the whole team's, the same sets as the step counts
+        if step in ("new_accounts", "assigned", "prospected"):
+            return (await account_sets(session, window, [], set()))[step]
+        if step in ("reached", "responded"):
+            return reach_accounts(await reach_rules.load(session, window.start, window.end, stages), [], step, await live_accounts(session))  # type: ignore[arg-type]
+        return steps.first_ids(await steps.milestones(session, await deal_facts(session, stages, reps=[], geographies=set())), step, window)
+    if key.startswith("team_"):
+        reach = await reach_rules.load(session, window.start, window.end, stages)
+        found = team_people(reach, "reached" if key == "team_people_reached" else "responded", await live_accounts(session))
+        return outcome_of(reach, found, key.removeprefix("team_")) if key in ("team_people_positive", "team_people_negative") else found
     items = await steps.milestones(session, await deal_facts(session, stages, reps=[], geographies=set()))
     if key == "new_meetings":
         return steps.new_ids(items, "meeting", window, me, role)
@@ -106,21 +117,49 @@ async def ids_for(session: AsyncSession, key: str, window: Window, stages: Stage
     raise KeyError(key)
 
 
-async def events(session: AsyncSession, kind: ActivityKind, window: Window, stages: Stages, *, me: uuid.UUID, connected: bool = False, tone: Tone | None = None, within: set[uuid.UUID] | None = None) -> list[reach_rules.Event]:
+async def events(session: AsyncSession, kind: ActivityKind, window: Window, stages: Stages, *, me: uuid.UUID | None, connected: bool = False, tone: Tone | None = None, within: set[uuid.UUID] | None = None) -> list[reach_rules.Event]:
     """Every call, email or LinkedIn touch counted for this person in the period, newest first: each tile's number is this list's length.
 
     ``tone``: of the people who wrote back, those whose latest outcome is positive, or negative (a no or an opt-out): the lines under Replies.
+    ``me`` None: the whole team's (every rep, and the touches nobody's number holds): the team line's number is this list's length.
     """
-    reach = await reach_rules.load(session, window.start, window.end, stages, keep=me, within=within)
-    work = reach.by_rep.get(me) or reach_rules.Work()
+    if me is None:
+        reach = await reach_rules.load(session, window.start, window.end, stages, keep=reach_rules.ANYONE, keep_unassigned=True, within=within)
+        work = team_work(reach)
+    else:
+        reach = await reach_rules.load(session, window.start, window.end, stages, keep=me, within=within)
+        work = reach.by_rep.get(me) or reach_rules.Work()
     wanted = _WANTED.get(kind, "")
     if kind == "responded":
         found = responded_lines(work)
+        if me is None:  # the team line counts the people it lists (the people list leaves out those at a deleted or merged account)
+            live = await live_accounts(session)
+            found = [event for event in found if event.contact_id in reach.people and ((account := reach.people[event.contact_id].account) is None or account in live)]
     else:
         found = [event for event in work.events if event.channel == wanted and (event.connected or not connected) and (event.accepted or kind != "linkedin_accepted")]
     if tone:
         found = [event for event in found if event.contact_id in reach.people and (reach.positive({event.contact_id}) if tone == "positive" else reach.negative({event.contact_id}))]
     return sorted(found, key=lambda event: event.at, reverse=True)
+
+
+def team_people(reach: Reach, which: Literal["reached", "responded"], live: set[uuid.UUID]) -> set[uuid.UUID]:
+    """The people anyone on the team reached, or heard back from (each once), leaving out those at a deleted or merged account: the team line's People reached and Responded."""
+    return {contact for contact in getattr(reach.everyone([]), which) if (account := reach.people[contact].account) is None or account in live}
+
+
+def team_work(reach: Reach) -> reach_rules.Work:
+    """Everyone's work in one: the counts and people sets as ``Reach.everyone`` adds them, and every held event. A person who wrote back to two reps has one reply line (the latest), as the team counts them once."""
+    total = reach.everyone([])
+    events = [event for work in reach.by_rep.values() for event in work.events]
+    latest: dict[tuple[str, uuid.UUID], reach_rules.Event] = {}
+    kept = []
+    for event in sorted(events, key=lambda event: event.at):
+        if event.channel in ("email_reply", "linkedin_reply") and event.contact_id is not None:
+            latest[(event.channel, event.contact_id)] = event
+        else:
+            kept.append(event)
+    total.events = [*kept, *latest.values()]
+    return total
 
 
 def responded_lines(work: reach_rules.Work) -> list[reach_rules.Event]:

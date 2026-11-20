@@ -29,6 +29,7 @@ vi.mock("@/features/tags/TagPicker", () => ({ TagPicker: (props: unknown) => { a
 vi.mock("@/features/analytics/campaigns/CampaignsTab", () => ({ CampaignsTab: () => <p>campaign funnel</p> }));
 vi.mock("@/shared/api/generated/analytics/analytics", () => ({
   useGetAnalyticsPartnersMine: () => ({ data: api.mine(), isLoading: false, error: null, isPlaceholderData: false }),
+  useGetAnalyticsTeamActivity: () => ({ data: undefined, isLoading: false, isError: false }),
   useGetAnalyticsMineActivity: () => ({ data: { total: 1, all_total: 1, offset: 0, limit: 200, items: [{ at: "2026-11-10T10:00:00", channel: "call", kind: "call", person: "Pat Lee", account: "Coupa", outcome: "connected" }] }, isLoading: false, isError: false }),
 }));
 

@@ -236,6 +236,17 @@ async def get_analytics_mine_activity(
     return await drill_links.activity_rows(session, actor, kind, user_id, s.window, connected=connected, tone=tone, q=q, channel=channel, offset=offset, limit=limit)
 
 
+@router.get("/activity/team-rows", response_model=QuotaActivityRows)
+async def get_analytics_team_activity(
+    session: DbSession, s: InScope, actor: CurrentActor, kind: Literal["calls", "emails", "email_replies", "email_bounced", "linkedin_connects", "linkedin_accepted", "linkedin_messages", "linkedin_replies", "responded"],
+    connected: bool = Query(False, description="Only calls that connected."), tone: Literal["positive", "negative"] | None = Query(None, description="Of the people who wrote back, those whose latest outcome is positive, or negative."),
+    q: str | None = Query(None, max_length=100, description="Search a person's name or company, a subject or the text."), channel: Literal["email", "linkedin", "call", "other"] | None = None,
+    offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=200),
+) -> QuotaActivityRows:  # fmt: skip
+    """The lines behind a number on the Activity tab's team line, newest first (``all_total`` is the line's number). Admins and the Head of Sales."""
+    return await drill_links.team_activity_rows(session, actor, kind, s.window, connected=connected, tone=tone, q=q, channel=channel, offset=offset, limit=limit)
+
+
 @router.get("/activity/unassigned-rows", response_model=QuotaActivityRows)
 async def get_analytics_unassigned_activity(
     session: DbSession, s: InScope, actor: CurrentActor, q: str | None = Query(None, max_length=100, description="Search a person's name or company, a subject or the text."),

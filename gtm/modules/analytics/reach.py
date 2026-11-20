@@ -122,6 +122,18 @@ class Reach:
         return total
 
 
+class _Anyone:
+    """``load(keep=ANYONE)``: hold the events of every rep, for the team line's lists (each rep's own list is the same pass, so the team's is their sum)."""
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    __hash__ = None  # type: ignore[assignment]  # never a cache key part: ``_key`` answers None for it, so the team's pass is built for its caller alone and kept by nobody
+
+
+ANYONE: uuid.UUID = _Anyone()  # type: ignore[assignment]
+
+
 # One pass per (workspace, period, filters) for a short while, shared by every card that builds from it (Activity, My numbers, Quota, the lists, the funnel), and one run for
 # requests that ask while it is being built (20 Nov: a first load repeated the same reads for each card and queued behind itself). A pass is the same for every viewer: who may
 # see whose figures is decided by each caller before it reads one. Never a failed pass: an error is raised to its caller and nothing is kept. Figures lag a write by up to CACHE_SECONDS.

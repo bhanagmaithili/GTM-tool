@@ -3472,6 +3472,16 @@
             },
             "title": "Sdrs",
             "type": "array"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamLine"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -105677,6 +105687,100 @@
         "title": "TeamCount",
         "type": "object"
       },
+      "TeamLine": {
+        "description": "The whole team's funnel in one line (R4.8): everyone on the plan, people who have left and the touches nobody's number holds. Each number opens the list it counts.",
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "email_negative": {
+            "title": "Email Negative",
+            "type": "integer"
+          },
+          "email_positive": {
+            "title": "Email Positive",
+            "type": "integer"
+          },
+          "email_replies": {
+            "title": "Email Replies",
+            "type": "integer"
+          },
+          "emails": {
+            "title": "Emails",
+            "type": "integer"
+          },
+          "linkedin_connects": {
+            "title": "Linkedin Connects",
+            "type": "integer"
+          },
+          "linkedin_messages": {
+            "title": "Linkedin Messages",
+            "type": "integer"
+          },
+          "linkedin_negative": {
+            "title": "Linkedin Negative",
+            "type": "integer"
+          },
+          "linkedin_positive": {
+            "title": "Linkedin Positive",
+            "type": "integer"
+          },
+          "linkedin_replies": {
+            "title": "Linkedin Replies",
+            "type": "integer"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          },
+          "responded": {
+            "title": "Responded",
+            "type": "integer"
+          },
+          "responded_negative": {
+            "title": "Responded Negative",
+            "type": "integer"
+          },
+          "responded_positive": {
+            "title": "Responded Positive",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reached",
+          "calls",
+          "connected",
+          "emails",
+          "email_replies",
+          "email_positive",
+          "email_negative",
+          "linkedin_connects",
+          "accepted",
+          "linkedin_messages",
+          "linkedin_replies",
+          "linkedin_positive",
+          "linkedin_negative",
+          "responded",
+          "responded_positive",
+          "responded_negative",
+          "meetings"
+        ],
+        "title": "TeamLine",
+        "type": "object"
+      },
       "TeamMailboxes": {
         "properties": {
           "attention": {
@@ -118308,6 +118412,237 @@
           }
         },
         "summary": "Get Analytics Activity",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/activity/team-rows": {
+      "get": {
+        "description": "The lines behind a number on the Activity tab's team line, newest first (``all_total`` is the line's number). Admins and the Head of Sales.",
+        "operationId": "get_analytics_team_activity",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "calls",
+                "emails",
+                "email_replies",
+                "email_bounced",
+                "linkedin_connects",
+                "linkedin_accepted",
+                "linkedin_messages",
+                "linkedin_replies",
+                "responded"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only calls that connected.",
+            "in": "query",
+            "name": "connected",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only calls that connected.",
+              "title": "Connected",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Of the people who wrote back, those whose latest outcome is positive, or negative.",
+            "in": "query",
+            "name": "tone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "positive",
+                    "negative"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Of the people who wrote back, those whose latest outcome is positive, or negative.",
+              "title": "Tone"
+            }
+          },
+          {
+            "description": "Search a person's name or company, a subject or the text.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search a person's name or company, a subject or the text.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "email",
+                    "linkedin",
+                    "call",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaActivityRows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Team Activity",
         "tags": [
           "analytics"
         ]

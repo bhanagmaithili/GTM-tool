@@ -16,6 +16,7 @@ import { CampaignCard } from "./CampaignCard";
 import { CardTitle } from "./CardTitle";
 import { NumberTable, type Column } from "./NumberTable";
 import { many, share } from "./share";
+import { TeamLine } from "./TeamLine";
 import { UnassignedTouchesSheet } from "./UnassignedTouchesSheet";
 
 const BY_HAND = "Touches the rep logged or marked sent themselves. By hand: nothing checks them, they have no target, and they are never added into calls, emails or LinkedIn.";
@@ -76,7 +77,7 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
   const [unassignedOpen, setUnassignedOpen] = useState(false);
   if (activity.isLoading) return <StillLoading onRetry={() => void activity.refetch()} />;
   if (activity.error || !activity.data) return <ErrorState title="Couldn't load activity" />;
-  const { sdrs, aes, others, no_rep: noRep, sdr_targets: targets, campaign } = activity.data;
+  const { sdrs, aes, others, no_rep: noRep, sdr_targets: targets, campaign, team } = activity.data;
   const unassignedTouches = (noRep.unassigned_calls ?? 0) + (noRep.unassigned_emails ?? 0) + (noRep.unassigned_linkedin ?? 0);
   const open: Open = (row, metric, title) => setDrill({ metric, repId: row.id, repName: row.name, title });
   const openKind: OpenKind = (row, found) => setKindDrill({ ...found, repId: row.id, repName: row.name });
@@ -88,6 +89,13 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
   return (
     <div data-tour="analytics-activity" className={cn("flex flex-col gap-5 transition-opacity", activity.isPlaceholderData && "opacity-60")}>
       <p className="text-xs text-fg-muted">Counting {[scopeLabel(scope), scopeRange(scope)].filter(Boolean).filter((part, i, all) => all.indexOf(part) === i).join(" · ")}. My numbers and Quota count the period they are set to: set them the same to compare.</p>
+      {team ? (
+        <TeamLine
+          line={team} scope={scope}
+          openKind={(found) => setKindDrill({ ...found, repId: "", repName: "Whole team", team: true })}
+          openMeetings={() => setDrill({ metric: "meetings", repId: "", repName: "Whole team", title: "Meetings" })}
+        />
+      ) : null}
       <Section icon={<Headset aria-hidden className="size-4 text-fg-muted" />} title="SDRs">
         <NumberTable rows={sdrs} columns={columns(open, openKind, false)} total rowKey={(r) => r.id} first={{ label: "SDR", value: (r) => r.name }} />
         {targetLine && scope.windowDays === 7 && !scope.from ? <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Weekly targets: {targetLine}.</p> : null}

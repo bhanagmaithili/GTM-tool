@@ -87,8 +87,8 @@ async def test_funnel_counts_each_account_once_and_each_step_by_its_own_rule(api
     assert steps["reached"]["trust"] == "solid" and steps["responded"]["trust"] == "partial" and steps["sourced"]["trust"] == "new"
     assert steps["meeting"]["now"] == "1 deal in Discovery or Demo scheduled"
     rows = {row["name"]: row for row in body["by_rep"]}
-    # By person it's deals, as the lists behind their numbers hold: both of these.
-    assert (rows["Sam SDR"]["reached"], rows["Sam SDR"]["meeting"]) == (1, 2)
+    # By person: people for Reached and Responded (the Activity tab's numbers), deals for the rest, as the lists behind their numbers hold.
+    assert (rows["Sam SDR"]["reached"], rows["Sam SDR"]["responded"], rows["Sam SDR"]["meeting"]) == (2, 2, 2)
     # The AE didn't reach anyone but owns the deals; the quiet SDR still has a row.
     assert (rows["Ada AE"]["reached"], rows["Ada AE"]["meeting"]) == (0, 2)
     assert rows["Quiet SDR"]["reached"] == 0

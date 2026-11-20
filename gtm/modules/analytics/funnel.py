@@ -113,6 +113,7 @@ async def funnel(session: AsyncSession, facts: list[DealFact], window: Window, s
     roster = await team.load(session, reach, stages)
     items = await steps.milestones(session, facts)
     wanted = [member for member in roster.everyone if member.id in reps]
+    live = await drill.live_accounts(session)
     sourced = None
     now: dict[str, str] = {}
     attention: list[Attention] = []
@@ -122,19 +123,19 @@ async def funnel(session: AsyncSession, facts: list[DealFact], window: Window, s
         now, attention = await _now(session, facts, stages, tz)
     rows = build_steps(
         counted=await _account_counts(session, window, reps, geographies), sourced=sourced, reach=reach, reps=reps, items=items, window=window,
-        credit=team.pairs(wanted), now=now,
+        credit=team.pairs(wanted), now=now, live=live,
     )  # fmt: skip
-    work = reach.everyone(reps)
 
     def line(member: team.Member) -> RepFunnel:
         mine = reach.by_rep.get(member.id) or reach_rules.Work()
         one = [(member.id, member.role)]
         return RepFunnel(
-            id=member.id, name=member.name, role=member.role, reached=len(reach.accounts_of(mine.reached)), responded=len(reach.accounts_of(mine.responded)),
+            id=member.id, name=member.name, role=member.role, reached=len(drill.people_ids(reach, member.id, "reached", live)), responded=len(drill.people_ids(reach, member.id, "responded", live)),
             meeting=steps.count(items, "meeting", window, one), demo_done=steps.count(items, "demo_done", window, one),
             qualified=steps.count(items, "qualified", window, one), won=steps.count(items, "won", window, one),
         )  # fmt: skip
 
-    people_line = PeopleReached(reached=len(work.reached), responded=len(work.responded), positive=reach.positive(work.responded), negative=reach.negative(work.responded))
+    reached_people, responded_people = drill.team_people(reach, "reached", live), drill.team_people(reach, "responded", live)
+    people_line = PeopleReached(reached=len(reached_people), responded=len(responded_people), positive=reach.positive(responded_people), negative=reach.negative(responded_people))
     by_rep = sorted((line(member) for member in (wanted or roster.everyone)), key=lambda row: (-row.reached, row.name))
     return FunnelAnswer(steps=rows, people=people_line, attention=attention, by_rep=by_rep)

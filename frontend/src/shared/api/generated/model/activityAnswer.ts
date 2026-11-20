@@ -8,6 +8,7 @@ import type { WeeklyTargets } from './weeklyTargets';
 import type { RepActivity } from './repActivity';
 import type { Campaigns } from './campaigns';
 import type { NoRep } from './noRep';
+import type { ActivityAnswerTeam } from './activityAnswerTeam';
 
 export interface ActivityAnswer {
   ae_targets: WeeklyTargets;
@@ -17,4 +18,5 @@ export interface ActivityAnswer {
   others: RepActivity[];
   sdr_targets: WeeklyTargets;
   sdrs: RepActivity[];
+  team?: ActivityAnswerTeam;
 }
