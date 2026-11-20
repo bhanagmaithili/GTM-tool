@@ -86,7 +86,7 @@ describe("Partner My numbers", () => {
   it("shows the activity tiles with LinkedIn, the outreach funnel, partner stages and what waits, with no target", () => {
     render(<MemoryRouter><TooltipProvider><PartnerMyNumbers /></TooltipProvider></MemoryRouter>);
     for (const label of ["People reached", "Calls", "Emails", "LinkedIn", "Responded", "Meetings booked", "Meetings held"]) expect(screen.getAllByText(label).length).toBeGreaterThan(0);
-    expect(screen.getByText("1 positive, 0 negative, 1 other")).toBeTruthy();
+    expect(screen.getByText("2 answered: 1 positive, 0 negative, 1 other")).toBeTruthy();
     expect(screen.getByText("campaign funnel")).toBeTruthy();
     expect(screen.getByText("Meeting scheduled")).toBeTruthy();
     expect(screen.getByText("Meeting done")).toBeTruthy();

@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { cn } from "@/shared/lib/cn";
@@ -46,7 +46,7 @@ export function StatTile({ label, value, hint, delta, previous, detail, tone = "
   if (splitLinks) {
     const figure = <span className={cn("mt-1 block text-2xl font-semibold tracking-tight", muted ? "text-fg-muted" : "text-fg")}>{value}</span>;
     const opened = to ? (
-      <Link to={to} className="block rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+      <Link to={to} className="block rounded-sm after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
         {figure}
       </Link>
     ) : onOpen ? (
@@ -56,15 +56,17 @@ export function StatTile({ label, value, hint, delta, previous, detail, tone = "
     ) : (
       figure
     );
+    // The whole card opens what the figure opens (a ">" on a card promises that): a click anywhere on it, except on a link or button of its own in the detail line. The figure stays the keyboard target.
+    const openCard = onOpen && !to ? (event: MouseEvent<HTMLDivElement>) => { if (!(event.target as HTMLElement).closest("button, a")) onOpen(); } : undefined;
     const split = (
-      <div className={cn("group rounded-lg border bg-surface px-3.5 py-3 text-left", TONES[tone], className)}>
+      <div onClick={openCard} className={cn("group relative rounded-lg border bg-surface px-3.5 py-3 text-left", openCard || to ? "cursor-pointer transition-colors hover:bg-surface-raised" : "", TONES[tone], className)}>
         <span className="flex items-center justify-between gap-2">
           <span className="truncate text-xs text-fg-muted">{label}</span>
           {delta ? <DeltaBadge delta={delta} previous={previous} /> : null}
           {onOpen || to ? <ChevronRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle group-hover:text-fg" /> : null}
         </span>
         {opened}
-        {detail ? <span className="mt-1 block text-xs text-fg-muted">{detail}</span> : null}
+        {detail ? <span className="relative mt-1 block text-xs text-fg-muted">{detail}</span> : null}
       </div>
     );
     return hint ? <Tooltip content={hint}>{split}</Tooltip> : split;

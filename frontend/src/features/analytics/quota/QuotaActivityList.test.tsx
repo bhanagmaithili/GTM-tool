@@ -91,4 +91,25 @@ describe("searching and paging an activity list", () => {
     await userEvent.click(screen.getByText("Thanks, signing Friday."));
     expect(screen.getByText("Show the whole message")).toBeInTheDocument();
   });
+
+  it("says the owner when it changes from the row above, not on every row, and offers the whole message without opening", async () => {
+    const owner = (name: string) => ({ account_owner: name, why: "Account's SDR" });
+    respond({
+      total: 3, all_total: 3, offset: 0, limit: 200,
+      items: [
+        { at: "2026-08-10T12:00:00", channel: "email", kind: "send", person: "A", account: "One", subject: "Re: MSA", text: "Signing Friday.\n\nBest regards,\nPat\nVP", outcome: null, ...owner("AE Ada") },
+        { at: "2026-08-09T12:00:00", channel: "email", kind: "send", person: "B", account: "Two", subject: "Hello", outcome: null, ...owner("AE Ada") },
+        { at: "2026-08-08T12:00:00", channel: "email", kind: "send", person: "C", account: "Three", subject: "Hi", outcome: null, ...owner("AE Bo") },
+      ],
+    });
+    wrap(<QuotaActivityList userId="u1" kind="emails" period="month" name="Sam" />);
+    expect(await screen.findByText("Account owner: AE Ada · Counts: Account's SDR")).toBeInTheDocument();
+    expect(screen.getAllByText(/Account owner: AE Ada/)).toHaveLength(1);
+    expect(screen.getAllByText(/Account owner: AE Bo/)).toHaveLength(1);
+    // Cut at the sign-off, with the link there from the start (no click needed).
+    expect(screen.getByText("Show the whole message")).toBeInTheDocument();
+    expect(screen.queryByText(/VP/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("Show the whole message"));
+    expect(screen.getByText(/VP/)).toBeInTheDocument();
+  });
 });

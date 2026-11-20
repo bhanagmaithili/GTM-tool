@@ -28,20 +28,21 @@ export function useActivityQuery(): { typed: string; setTyped: (value: string) =
   return { typed, setTyped, channel, setChannel, offset, setOffset, query: { q, channel, offset } };
 }
 
-/** What was written, one line until it is clicked, then in full without the quoted history; "Show the whole message" brings that back. */
+const LONG = 280;
+
+/** What was written: the words themselves (without the older mail quoted under them or the signature), four lines at most; "Show the whole message" is there whenever anything was cut or the text runs long, and brings everything back. */
 function TextLine({ item }: { item: QuotaActivityLine }) {
-  const [open, setOpen] = useState(false);
   const [whole, setWhole] = useState(false);
   const { shown, cut } = cutQuoted(item.text ?? "");
+  const words = shown || (item.text ?? "");
+  const more = cut || words.length > LONG;
   return (
     <div className="text-xs text-fg-muted">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="block w-full text-left hover:text-fg">
-        {item.subject ? <span className="font-medium text-fg-subtle">{item.subject}: </span> : null}
-        <span className={open ? "whitespace-pre-wrap" : "line-clamp-1"}>{open && whole ? item.text : shown || item.text}</span>
-      </button>
-      {open && cut ? (
-        <button type="button" className="mt-1 underline decoration-line underline-offset-2 hover:decoration-fg" onClick={() => setWhole(!whole)}>
-          {whole ? "Hide the quoted history" : "Show the whole message"}
+      {item.subject ? <span className="font-medium text-fg-subtle">{item.subject}: </span> : null}
+      <span className={whole ? "whitespace-pre-wrap" : "line-clamp-4 whitespace-pre-wrap"}>{whole ? item.text : words}</span>
+      {more ? (
+        <button type="button" aria-expanded={whole} className="mt-1 block underline decoration-line underline-offset-2 hover:decoration-fg" onClick={() => setWhole(!whole)}>
+          {whole ? "Show less" : "Show the whole message"}
         </button>
       ) : null}
     </div>
@@ -60,6 +61,8 @@ export function ActivityRowsList({ data, isLoading, isError, controls, channels 
   const owner = data?.items[0]?.account_owner ?? "";
   const why = data?.items[0]?.why ?? "";
   const sameOwner = Boolean(data && data.items.length > 1 && (owner || why) && data.items.every((item) => (item.account_owner ?? "") === owner && (item.why ?? "") === why));
+  // Otherwise said when it changes from the row above, not on every row.
+  const ownerLine = (item: { account_owner?: string | null; why?: string | null }) => [item.account_owner ? `Account owner: ${item.account_owner}` : "", item.why ? `Counts: ${item.why}` : ""].filter(Boolean).join(" · ");
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -93,7 +96,7 @@ export function ActivityRowsList({ data, isLoading, isError, controls, channels 
                   <div className="truncate text-fg">{[item.person, item.account].filter(Boolean).join(" · ") || "No person or account on file"}</div>
                   {item.text ? <TextLine item={item} /> : item.subject ? <div className="truncate text-xs text-fg-muted">{item.subject}</div> : null}
                   {item.outcome ? <div className="text-xs text-fg-subtle">{item.outcome.replace(/_/g, " ")}</div> : null}
-                  {!sameOwner && (item.account_owner || item.why) ? <div className="text-xs text-fg-subtle">{[item.account_owner ? `Account owner: ${item.account_owner}` : "", item.why ? `Counts: ${item.why}` : ""].filter(Boolean).join(" · ")}</div> : null}
+                  {!sameOwner && ownerLine(item) && (i === 0 || ownerLine(data?.items[i - 1] ?? {}) !== ownerLine(item)) ? <div className="text-xs text-fg-subtle">{ownerLine(item)}</div> : null}
                 </div>
               </li>
             ))}
