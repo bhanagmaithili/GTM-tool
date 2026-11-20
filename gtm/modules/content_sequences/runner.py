@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +31,9 @@ async def runner_on(session: AsyncSession) -> bool:
 
 async def _make_run(session: AsyncSession, seq: Sequence, period: date, now: datetime) -> bool:
     """Make the run for this period; False when it already exists (the unique key makes a second sweep a no-op)."""
+    last = await session.scalar(select(func.max(Run.period_start)).where(Run.sequence_id == seq.id))
+    if not service.period_is_new(await service.cadence(session, seq), last, period):  # S2: this period already has its run (the dates only differ because the start date or the channel's target changed)
+        return False
     steps = await service.steps_of(session, seq.id)
     run_id = uuid.uuid4()
     won = await session.execute(insert(Run).values(id=run_id, sequence_id=seq.id, period_start=period, created_at=now).on_conflict_do_nothing(constraint="uq_content_run_period").returning(Run.id))

@@ -51,7 +51,7 @@ export function Approvers({ sequence, team, onSaved }: Props) {
   return (
     <section aria-label="Approvers" className="flex flex-col gap-2">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Approved by" hint="A role is whoever holds it when you send the sequence for approval.">
+        <Field label="Approved by" hint="Approves the sequence to run. A role is whoever holds it when you send it for approval. Each piece is approved by the chain in Review & send > Approval settings, which the Sequences page shows.">
           <ApproverSelect value={a} onChange={setA} team={team} empty="Pick someone" />
         </Field>
         <Field label="Then approved by (optional)" hint="A second approval, after the first.">

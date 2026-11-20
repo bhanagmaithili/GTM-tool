@@ -3,14 +3,16 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ContentSequenceItem } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { MemoryRouter } from "react-router-dom";
 import { SequencesPage } from "./SequencesPage";
 
-const api = vi.hoisted(() => ({ create: vi.fn(), opened: vi.fn(), list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false, agent_on: false, agent_ready: false, author_reviews_on: false } }, me: { data: { is_admin: false } }, put: vi.fn(), putDays: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
+const api = vi.hoisted(() => ({ create: vi.fn(), opened: vi.fn(), list: { data: [] as unknown[], isLoading: false, error: null as unknown }, rows: { data: undefined as unknown, isLoading: false, error: null as unknown, refetch: vi.fn() }, pause: vi.fn(), settings: { data: { runner_on: false, agent_on: false, agent_ready: false, author_reviews_on: false } }, me: { data: { is_admin: false } }, put: vi.fn(), putDays: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useListContentSequences: () => api.list,
+  useListSequenceRows: () => api.rows,
+  getListSequenceRowsQueryKey: () => ["rows"],
+  usePauseContentSequence: () => ({ mutateAsync: api.pause, isPending: false }),
   useGetContentSequenceSettings: () => api.settings,
   getGetContentSequenceSettingsQueryKey: () => ["settings"],
   getGetContentSequenceQueryKey: () => ["one"],
@@ -35,7 +37,12 @@ vi.mock("@/shared/api/generated/tasks/tasks", () => ({ useListPrograms: () => ({
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Raghav" }] }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => api.me }));
 
-const SEQ = { id: "s1", name: "Weekly LinkedIn post", channel: "LinkedIn company page", program: null, piece_kind: "post", rhythm: "weekly", interval_days: null, start_date: "2026-11-16", status: "approved", owner: { id: "u1", name: "Harika" }, approver: { id: "u2", name: "Raghav" }, approved_at: null, steps: 4, next_due: "2026-11-23", last_run: "2026-11-16", can_edit: true, can_submit: false, can_approve: false } as ContentSequenceItem;
+const BASE = { channel: "Pillar pages", piece_kind: "page", owner: { id: "u1", name: "Harika Manukonda" }, period_start: "2026-11-18", how_often: "1 per week", how_often_from_channel: true, next_piece: "2026-11-25", approvals: { people: ["Vinay Appalla", "Raghav Kumar"], source: "approval_settings", note: null }, step_position: 1, step_total: 3, step_label: "Choose the theme", steps: [{ position: 1, label: "Choose the theme", state: "current" }, { position: 2, label: "Draft", state: "todo" }, { position: 3, label: "Approve", state: "todo" }], days_late: 0, can_edit: true, is_test: false, can_take_action: true };
+const LATE = { ...BASE, id: "s1", name: "Newsletter", state: "late", group: "needs_person", headline: "3 days late.", sentence: "Waiting for a theme. Harika picks one; the agent then drafts.", action: { target: "task", task_id: "t-9" } };
+const REVIEW = { ...BASE, id: "s2", name: "Case studies", state: "waiting", group: "needs_person", headline: "In review 2 days.", sentence: "Raghav to approve.", can_take_action: false, action: { target: "piece", piece_id: "p-4", focus: "approve" } };
+const TRACK = { ...BASE, id: "s3", name: "Blog articles", state: "on_track", group: "on_track", headline: "On track.", sentence: "Approved and packaged, waiting to be posted by 24 Nov.", can_take_action: false, action: { target: "piece", piece_id: "p-5", focus: "publish" } };
+const DRAFT = { ...BASE, id: "s4", name: "TEST-VERIFY", state: "draft", group: "hidden", headline: "Not running.", sentence: "Draft sequence.", action: null, is_test: true };
+const rows = (list: unknown[], hidden = 0) => ({ rows: list, late: list.filter((r) => (r as { state: string }).state === "late").length, waiting: 1, on_track: 1, hidden });
 
 function show(client = new QueryClient()) {
   return render(
@@ -51,117 +58,59 @@ function show(client = new QueryClient()) {
 
 describe("Marketing Sequences", () => {
   it("says so when there are none and offers a new one", async () => {
-    api.list.data = [];
+    api.rows.data = rows([]);
     show();
     expect(screen.getByText("No sequences yet")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /New sequence/ }));
     expect(screen.getByText("Start sequence")).toBeInTheDocument();
   });
 
-  it("lists a sequence with its status, rhythm, steps and next period; the runner switch is for admins only", () => {
-    api.list.data = [SEQ];
+  it("groups the rows into Needs a person first and On track, with the chip counts and the draft and test ones hidden", () => {
+    api.rows.data = rows([LATE, REVIEW, TRACK, DRAFT], 1);
     show();
-    expect(screen.getByText("Weekly LinkedIn post")).toBeInTheDocument();
-    expect(screen.getByText("Approved")).toBeInTheDocument();
-    expect(screen.getByText(/Every week · 4 steps · next/)).toBeInTheDocument();
-    expect(screen.queryByText("Daily runner")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Needs a person" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "On track" })).toBeInTheDocument();
+    expect(screen.getByText("1 late")).toBeInTheDocument();
+    expect(screen.queryByText("TEST-VERIFY")).toBeNull();
+    expect(screen.getByText(/1 draft and test sequence is hidden/)).toBeInTheDocument();
+    expect(screen.getByText("3 days late.")).toBeInTheDocument();
+    expect(screen.getAllByText("Vinay Appalla, then Raghav Kumar", { selector: "p" }).length).toBe(3);
   });
 
-  it("shows an admin the daily runner switch, off", () => {
-    api.me.data = { is_admin: true };
-    api.list.data = [SEQ];
+  it("Take action opens the exact task or piece, others see View the piece, and every row has a visible Edit", () => {
+    api.rows.data = rows([LATE, REVIEW, TRACK]);
     show();
-    expect(screen.getByText("Daily runner")).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Daily runner" })).not.toBeChecked();
+    expect(screen.getByRole("link", { name: "Take action" })).toHaveAttribute("href", "/marketing/my-day?task=t-9");
+    expect(screen.getAllByRole("link", { name: "View the piece" })[0]).toHaveAttribute("href", "/marketing/review-send?piece=p-4&focus=approve");
+    expect(screen.getAllByRole("link", { name: "View the piece" })[1]).toHaveAttribute("href", "/marketing/review-send?piece=p-5&focus=publish");
+    expect(screen.getAllByRole("button", { name: /^Edit / })).toHaveLength(3);
   });
 
-  it("shows an admin the Agent drafting switch, off, and says the Studio slots are not on yet", async () => {
-    api.me.data = { is_admin: true };
-    api.list.data = [SEQ];
+  it("All steps opens the step list; Pause asks first and then pauses that sequence", async () => {
+    api.rows.data = rows([LATE]);
+    api.pause.mockClear();
     show();
-    expect(screen.getByRole("switch", { name: "Agent drafting" })).not.toBeChecked();
-    expect(screen.getByText(/slots .* are not both on yet/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("switch", { name: "Agent drafting" }));
-    expect(api.put).toHaveBeenCalledWith({ data: { agent_on: true } });
+    await userEvent.click(screen.getByRole("button", { name: "All steps" }));
+    expect(screen.getByText(/2 · Draft/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(screen.getByText(/No new pieces are made until you resume/)).toBeInTheDocument();
+    expect(api.pause).not.toHaveBeenCalled();
+    await userEvent.click(screen.getAllByRole("button", { name: "Pause" })[0]);
+    expect(api.pause).toHaveBeenCalledWith({ sequenceId: "s1" });
   });
 
-  it("shows an admin the Author reads the agent's page draft first switch, off, and saves only that key", async () => {
-    api.me.data = { is_admin: true };
-    api.list.data = [SEQ];
+  it("shows a retry instead of a blank page when the sequences cannot be loaded", async () => {
+    api.rows.data = undefined;
+    api.rows.error = new Error("x");
     show();
-    expect(screen.getByRole("switch", { name: "Author reads the agent's page draft first" })).not.toBeChecked();
-    await userEvent.click(screen.getByRole("switch", { name: "Author reads the agent's page draft first" }));
-    expect(api.put).toHaveBeenCalledWith({ data: { author_reviews_on: true } });
-  });
-
-  it("shows an admin the Readable drafts switch, off; turning it on asks first, then saves only that key; non-admins do not see it", async () => {
-    api.me.data = { is_admin: true };
-    api.list.data = [SEQ];
-    api.put.mockClear();
-    show();
-    expect(screen.getByText("Readable drafts")).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Readable drafts" })).not.toBeChecked();
-    await userEvent.click(screen.getByRole("switch", { name: "Readable drafts" }));
-    expect(screen.getByText("Turn on readable drafts?")).toBeInTheDocument();
-    expect(api.put).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(api.put).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("switch", { name: "Readable drafts" }));
-    await userEvent.click(screen.getByRole("button", { name: "Turn it on" }));
-    expect(api.put).toHaveBeenCalledWith({ data: { readable_drafts_on: true } });
-  });
-
-  it("turns Readable drafts off without asking", async () => {
-    api.me.data = { is_admin: true };
-    api.list.data = [SEQ];
-    api.put.mockClear();
-    api.settings.data = { ...api.settings.data, readable_drafts_on: true } as typeof api.settings.data;
-    show();
-    await userEvent.click(screen.getByRole("switch", { name: "Readable drafts" }));
-    expect(api.put).toHaveBeenCalledWith({ data: { readable_drafts_on: false } });
-    api.settings.data = { ...api.settings.data, readable_drafts_on: false } as typeof api.settings.data;
-  });
-
-  it("does not show a non-admin the Readable drafts switch", () => {
-    api.me.data = { is_admin: false };
-    api.list.data = [SEQ];
-    show();
-    expect(screen.queryByText("Readable drafts")).not.toBeInTheDocument();
-  });
-
-  it("lets an admin change the Measure days for a kind and saves only what changed; non-admins do not see it", async () => {
-    api.me.data = { is_admin: true };
-    api.list.data = [SEQ];
-    show();
-    expect(screen.getByText("Measure task: days after posting")).toBeInTheDocument();
-    const post = screen.getByLabelText("Post");
-    await userEvent.clear(post);
-    await userEvent.type(post, "3");
-    await userEvent.click(screen.getByRole("button", { name: "Save days" }));
-    expect(api.putDays).toHaveBeenCalledWith({ data: { days: { post: 3 } } });
-  });
-
-  it("hides the Measure days from people who are not admins", () => {
-    api.me.data = { is_admin: false };
-    api.list.data = [SEQ];
-    show();
-    expect(screen.queryByText("Measure task: days after posting")).toBeNull();
-  });
-
-  it("lists the runs in progress with the step each is at and says when one is late", async () => {
-    api.list.data = [SEQ];
-    api.runs = [{ run_id: "r1", sequence_id: "s1", sequence_name: "Company post", period_start: "2026-11-16", step_position: 2, step_total: 4, step_kind: "review", step_label: null, due_on: "2026-11-17", overdue: true, days_late: 2, owner: { id: "u1", name: "Harika" }, channel: "LinkedIn posts", piece_status: "draft" }];
-    api.load = [{ program: "Be found", channel: "LinkedIn posts", sequences: 1, due_items: 2, overdue_items: 1, runs_in_progress: 1 }];
-    show();
-    expect(screen.getByText("Step 2 of 4")).toBeInTheDocument();
-    expect(screen.getByText("2 days late")).toBeInTheDocument();
-    expect(screen.getByText(/LinkedIn posts: 2 due, 1 late/)).toBeInTheDocument();
-    api.runs = [];
-    api.load = [];
+    expect(screen.getByText("Could not load the sequences")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(api.rows.refetch).toHaveBeenCalled();
+    api.rows.error = null;
   });
 
   it("after a template draft is made, refetches the list and then opens the drawer with the id the server answered with", async () => {
-    api.list.data = [];
+    api.rows.data = rows([]);
     api.create.mockResolvedValue({ id: "s77", piece_kind: "page", channel: "Pillar pages" });
     const client = new QueryClient();
     const refetch = vi.spyOn(client, "refetchQueries");
@@ -170,6 +119,65 @@ describe("Marketing Sequences", () => {
     await userEvent.click(screen.getByRole("button", { name: /Pillar pages/ }));
     await userEvent.click(screen.getByRole("button", { name: "Make the draft" }));
     await vi.waitFor(() => expect(api.opened).toHaveBeenCalledWith("s77"));
-    expect(refetch).toHaveBeenCalledWith({ queryKey: ["list"] });
+    expect(refetch).toHaveBeenCalledWith({ queryKey: ["rows"] });
+  });
+});
+
+describe("Sequences settings tab", () => {
+  const settingsTab = async () => {
+    api.rows.data = rows([TRACK]);
+    show();
+    await userEvent.click(screen.getByRole("tab", { name: "Settings" }));
+  };
+
+  it("says what is happening now on each line and lets an admin switch the runner and the agent, saving only that key", async () => {
+    api.me.data = { is_admin: true };
+    api.put.mockClear();
+    await settingsTab();
+    expect(screen.getByText(/Off now: nothing is made when a period starts/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: "Create each period's piece automatically" }));
+    expect(api.put).toHaveBeenCalledWith({ data: { runner_on: true } });
+    await userEvent.click(screen.getByRole("switch", { name: "Let the agent write first drafts" }));
+    expect(api.put).toHaveBeenCalledWith({ data: { agent_on: true } });
+  });
+
+  it("Readable drafts asks before turning on and then saves only that key; a non-admin only reads the state", async () => {
+    api.me.data = { is_admin: true };
+    api.put.mockClear();
+    await settingsTab();
+    await userEvent.click(screen.getByRole("switch", { name: "Readable drafts" }));
+    expect(screen.getByText("Turn on readable drafts?")).toBeInTheDocument();
+    expect(api.put).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Turn it on" }));
+    expect(api.put).toHaveBeenCalledWith({ data: { readable_drafts_on: true } });
+  });
+
+  it("does not let a non-admin change a switch or see the Measure days", async () => {
+    api.me.data = { is_admin: false };
+    await settingsTab();
+    expect(screen.getByRole("switch", { name: "Let the agent write first drafts" })).toBeDisabled();
+    expect(screen.queryByText("Measure task: days after posting")).toBeNull();
+    expect(screen.getByText(/Readable drafts: Off now/)).toBeInTheDocument();
+  });
+
+  it("lets an admin change the Measure days for a kind and saves only what changed", async () => {
+    api.me.data = { is_admin: true };
+    await settingsTab();
+    const post = screen.getByLabelText("Post");
+    await userEvent.clear(post);
+    await userEvent.type(post, "3");
+    await userEvent.click(screen.getByRole("button", { name: "Save days" }));
+    expect(api.putDays).toHaveBeenCalledWith({ data: { days: { post: 3 } } });
+  });
+
+  it("Show draft and test sequences is a view setting that lists them when on", async () => {
+    api.me.data = { is_admin: false };
+    api.rows.data = rows([TRACK, DRAFT], 1);
+    show();
+    await userEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    expect(screen.getByText(/Off now: 1 hidden/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: "Show draft and test sequences" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Sequences" }));
+    expect(screen.getByText("TEST-VERIFY")).toBeInTheDocument();
   });
 });

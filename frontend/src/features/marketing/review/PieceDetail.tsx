@@ -37,19 +37,21 @@ import { PostPanel } from "./PostPanel";
 import { StagingLink } from "./StagingLink";
 import { ToolPublishPanel } from "../toolpublish/ToolPublishPanel";
 import { ChainProgress } from "./ChainProgress";
+import { useFocusControl } from "./focusControl";
 import { EVENT_TEXT, kindLabel, STATUS } from "./pieces";
 
 /** One piece: its draft (editable while it is a draft or sent back), the buttons its status allows you, and its comments and history. */
-export function PieceDetail({ id, onClose }: { id: string; onClose: () => void }) {
+export function PieceDetail({ id, onClose, focus }: { id: string; onClose: () => void; focus?: string | null }) {
   const piece = useGetContentPiece(id);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} side="right" title={piece.data?.title ?? "Piece"} description={piece.data ? `${kindLabel(piece.data.kind)}${piece.data.channel ? ` · ${piece.data.channel}` : ""}` : undefined}>
-      {piece.isLoading ? <Skeleton className="h-64" /> : piece.error || !piece.data ? <ErrorState title="Couldn't open this piece" /> : <Body piece={piece.data} />}
+      {piece.isLoading ? <Skeleton className="h-64" /> : piece.error || !piece.data ? <ErrorState title="Couldn't open this piece" /> : <Body piece={piece.data} focus={focus} />}
     </Dialog>
   );
 }
 
-function Body({ piece }: { piece: ContentPieceDetail }) {
+function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | null }) {
+  useFocusControl(focus);
   const queryClient = useQueryClient();
   const [text, setText] = useState(piece.body);
   const [note, setNote] = useState("");
@@ -103,7 +105,9 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
       </div>
       <ChainProgress steps={piece.chain} />
       <StageNote piece={piece} />
-      <FinalFileLink piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
+      <div data-focus="final-file">
+  <FinalFileLink piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
+      </div>
       {webLink(piece.link) && !(piece.kind === "video" && (piece.stage ?? 1) >= 2) ? (
         <a className="text-sm text-brand underline" href={webLink(piece.link) as string} target="_blank" rel="noreferrer">
           Open the draft link
@@ -112,7 +116,9 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
       <PieceLinks piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceCompetitor piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceByline piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
-      <ResearchNotes piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
+      <div data-focus="research-notes">
+  <ResearchNotes piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
+      </div>
       <SearchEvidence piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceClaims piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <Field label="Draft">
@@ -142,7 +148,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
           <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
         </Field>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" data-focus="approve">
         {piece.can_review ? (
           <>
             <Button variant="primary" disabled={busy} onClick={() => void run(() => approve.mutateAsync({ pieceId: piece.id }), "Approved")}>
@@ -173,10 +179,12 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
         </p>
       ) : null}
       <FaqPanel piece={piece} />
-      <HandPost piece={piece} />
-      <PostPanel piece={piece} busy={busy} run={run} />
-      <StagingLink piece={piece} />
-      {piece.status === "approved" || piece.status === "posted" ? <ToolPublishPanel piece={piece} /> : null}
+      <div className="flex flex-col gap-3" data-focus="publish">
+        <HandPost piece={piece} />
+        <PostPanel piece={piece} busy={busy} run={run} />
+        <StagingLink piece={piece} />
+        {piece.status === "approved" || piece.status === "posted" ? <ToolPublishPanel piece={piece} /> : null}
+      </div>
       {piece.status === "posted" ? <MeasureCard pieceId={piece.id} /> : null}
       <section aria-label="History">
         <h3 className="mb-2 text-sm font-medium">History</h3>
