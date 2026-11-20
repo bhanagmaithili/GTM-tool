@@ -31,6 +31,7 @@ async def _answer(db_session, studio, **changes):
 
 async def _piece(api, mine, sid, theirs):
     run = await _the_run(api, mine, sid)
+    await api.post(f"/api/v2/content-pieces/{run['piece_id']}/submit", headers=mine)  # the agent's draft is the author's own now: they send it for review, then the approver sees it
     return (await api.get(f"/api/v2/content-pieces/{run['piece_id']}", headers=theirs)).json()
 
 

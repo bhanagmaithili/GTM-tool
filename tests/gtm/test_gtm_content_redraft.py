@@ -48,7 +48,8 @@ async def _history(db_session, piece_id):
 
 async def test_a_piece_in_review_is_never_redrafted_and_no_second_run_is_queued(api, db_session):
     run, piece, mine, _, admin, _ = await _drafted(api, db_session)
-    assert piece.status == "in_review"
+    assert piece.status == "draft"  # with its author first
+    assert (await api.post(f"/api/v2/content-pieces/{piece.id}/submit", headers=mine)).json()["status"] == "in_review"
     refused = await api.post(f"{BASE}/runs/{run['id']}/redraft", headers=mine)
     assert refused.status_code == 409 and "in review" in refused.text and "overwrite" in refused.text
     assert (await api.post(f"{BASE}/runs/{run['id']}/redraft", headers=admin)).status_code == 409  # an admin neither
@@ -57,6 +58,7 @@ async def test_a_piece_in_review_is_never_redrafted_and_no_second_run_is_queued(
 
 async def test_an_approved_piece_is_never_redrafted(api, db_session):
     run, piece, mine, theirs, _, _ = await _drafted(api, db_session)
+    await api.post(f"/api/v2/content-pieces/{piece.id}/submit", headers=mine)
     assert (await api.post(f"/api/v2/content-pieces/{piece.id}/approve", headers=theirs)).status_code == 200
     refused = await api.post(f"{BASE}/runs/{run['id']}/redraft", headers=mine)
     assert refused.status_code == 409 and "approved" in refused.text

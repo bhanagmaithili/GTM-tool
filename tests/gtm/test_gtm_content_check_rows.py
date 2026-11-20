@@ -66,6 +66,7 @@ async def test_the_piece_carries_the_rows_and_the_history_comment_drops_the_raw_
     out = json.dumps({"status": "succeeded", "draft": {"title": "Encore", "body": "We cut onboarding from 14 to only 6 weeks."}, "check": PILLAR_CHECK})
     await agent.finish(db_session, queued, status="succeeded", output=out, error=None, now=datetime(2026, 11, 18, 9))
     run = await _the_run(api, mine, sid)
+    await api.post(f"/api/v2/content-pieces/{run['piece_id']}/submit", headers=mine)  # the author sends the agent's draft for review
     piece = (await api.get(f"/api/v2/content-pieces/{run['piece_id']}", headers=theirs)).json()
     assert piece["check_verdict"] == "fail" and piece["check_summary"] == "Two things to fix before this goes out."
     assert [(r["id"], r["name"], r["result"]) for r in piece["check_rows"]] == [("C4", "Voice", "warn"), ("C5", "Sourcing", "fail"), ("C7", "Internal links", "fail"), ("C1", "Headline", "pass")]

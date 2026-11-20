@@ -13,6 +13,7 @@ from tests.gtm.test_gtm_content_sequence_agent import BASE, _the_run
 async def _failed_package(api, db_session):
     run, piece, mine, theirs, admin, sid = await _drafted(api, db_session)
     piece_id = piece.id
+    await api.post(f"/api/v2/content-pieces/{piece_id}/submit", headers=mine)  # the author sends the agent's draft for review first
     assert (await api.post(f"/api/v2/content-pieces/{piece_id}/approve", headers=theirs)).status_code == 200
     package = (await _studio_runs(db_session))[-1]
     assert package.request["stage"] == "package"

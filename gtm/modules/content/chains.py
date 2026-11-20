@@ -164,17 +164,19 @@ async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
 
 
 async def _without_sender(session: AsyncSession, actor: Actor, piece: Piece, chain: list[dict]) -> list[dict]:
-    """Nobody approves a step of their own sending: a step whose person is the one sending it for review is skipped, and the next step goes first. Works with any chain.
+    """Nobody is asked to approve a piece they sent for review themselves: the steps at the FRONT of the chain whose person is the sender are skipped, and the next step goes first. Works with any chain.
 
-    Only while someone else is left to approve. If the sender is the only person in the chain, the steps stay and the existing rule applies (a Head approval seat takes over, else an
-    admin has to send it). A step the author signs off on purpose (role "author") is never dropped. The skip is written on the piece's history."""
-    sender = str(actor.user_id)
-    kept = [c for c in chain if c["approver_id"] != sender or c.get("role") == "author"]
-    if len(kept) == len(chain) or not any(c["approver_id"] != sender for c in kept):
+    Only while someone else is left to approve (if the sender is the only person in the chain the steps stay and the existing rule applies: a Head approval seat takes over, else an admin
+    has to send it). A step the author signs off on purpose (role "author") stops the skipping and is never dropped. A step further along that is the sender's keeps its old rule (the Head
+    seat takes it, row 3), so a check is never lost from the middle of a chain. Each skipped step is written on the piece's history."""
+    sender, skipped = str(actor.user_id), 0
+    while skipped < len(chain) and chain[skipped]["approver_id"] == sender and chain[skipped].get("role") != "author":
+        skipped += 1
+    kept = chain[skipped:]
+    if not skipped or not any(c["approver_id"] != sender for c in kept):
         return chain
-    for c in chain:
-        if c not in kept:
-            session.add(Event(piece_id=piece.id, kind="comment", by_id=actor.user_id, body=f"Skipped: {c['label']}. You sent this piece for review yourself, so you are not asked to approve it as well.", created_at=utc_now_naive()))
+    for c in chain[:skipped]:
+        session.add(Event(piece_id=piece.id, kind="comment", by_id=actor.user_id, body=f"Skipped: {c['label']}. You sent this piece for review yourself, so you are not asked to approve it as well.", created_at=utc_now_naive()))
     return kept
 
 
