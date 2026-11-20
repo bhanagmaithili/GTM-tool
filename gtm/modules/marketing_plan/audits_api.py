@@ -14,7 +14,7 @@ from gtm.modules.marketing_plan.audits_callback import router as callback_router
 from gtm.modules.marketing_plan.audits_schemas import AssuranceReport, AssuranceRow, AuditEdit, AuditList, AuditRow, AuditRunView, AuditSwitch, FindingRow, RunAllItem, RunAllResult
 from gtm.modules.marketing_plan.models import MotionRecord
 from gtm.platform.db import DbSession
-from gtm.platform.errors import NotFound
+from gtm.platform.errors import Forbidden, NotFound
 
 router = APIRouter()
 router.include_router(callback_router)
@@ -116,6 +116,8 @@ async def edit_audit(key: str, body: AuditEdit, session: DbSession, actor: Marke
     """Set what an audit runs with: the Studio agent id, mode, channel, and whether this one audit is on."""
     audit = await _audit(session, key)
     sent = body.model_dump(exclude_unset=True)
+    if ("agent_id" in sent or "mode" in sent) and not actor.is_admin:  # the Studio agent id and the mode word are set up by an admin: the screen already hides them, and the server holds the same line
+        raise Forbidden("Only an admin sets which Studio agent runs an audit and its mode. You can still change the channel, when it runs, who gets the findings and whether it is on.")
     if "agent_id" in sent:
         audit.agent_id = (sent["agent_id"] or "").strip() or None
     if "mode" in sent:

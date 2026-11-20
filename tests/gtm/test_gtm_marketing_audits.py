@@ -926,3 +926,20 @@ async def test_the_same_finding_on_two_pages_makes_two_tasks_that_each_name_thei
     assert got["t:e"] == ("Website sanity check: An asset id", None)  # an asset id is not a page address
     shown = {f["title"] + f["asset_ref"]: f for f in (await api.get(f"{BASE}/audits/website_sanity/findings", headers=ceo)).json() if f["asset_ref"]}
     assert shown[same + "beacon.li/blog/a"]["asset_ref"] == "beacon.li/blog/a"
+
+
+async def test_only_an_admin_sets_an_audits_agent_id_and_mode_a_marketing_admin_still_saves_the_rest(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    _, raghav = await _person(db_session, "marketing_head", grant=True)  # a marketing admin by a personal grant: not a system admin
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    refused = await api.patch(f"{BASE}/audits/links", json={"agent_id": "abc123"}, headers=raghav)
+    assert refused.status_code == 403 and "Only an admin sets which Studio agent runs an audit" in refused.text
+    assert (await api.patch(f"{BASE}/audits/links", json={"mode": "AUDIT"}, headers=raghav)).status_code == 403
+    assert (await api.patch(f"{BASE}/audits/links", json={"agent_id": "abc123", "channel": "Site"}, headers=raghav)).status_code == 403  # nothing is half-saved
+    kept = next(r for r in (await api.get(f"{BASE}/audits", headers=raghav)).json()["audits"] if r["key"] == "links")
+    assert kept["agent_id"] != "abc123" and kept["channel"] != "Site"
+    saved = await api.patch(f"{BASE}/audits/links", json={"channel": "Site", "enabled": False, "schedule": "weekly", "schedule_day": 2}, headers=raghav)
+    assert saved.status_code == 200 and saved.json()["channel"] == "Site" and saved.json()["enabled"] is False and saved.json()["schedule"] == "weekly"
+    done = await api.patch(f"{BASE}/audits/links", json={"agent_id": "abc123", "mode": "AUDIT"}, headers=ceo)
+    assert done.status_code == 200 and done.json()["agent_id"] == "abc123" and done.json()["mode"] == "AUDIT"
