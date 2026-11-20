@@ -86,7 +86,7 @@ describe("searching and paging an activity list", () => {
     });
     wrap(<QuotaActivityList userId="u1" kind="emails" period="month" name="Sam" />);
     expect(await screen.findByText("Page 1 of 2: the pager below shows the rest")).toBeInTheDocument();
-    expect(screen.getAllByText("Account owner: AE Ada, SDR Sam · Counts: Account's SDR")).toHaveLength(1);
+    expect(screen.getAllByText("All rows: Account owner: AE Ada, SDR Sam · Counts: Account's SDR")).toHaveLength(1);
     // The reply is cut at its signature, with a way back to the whole message.
     await userEvent.click(screen.getByText("Thanks, signing Friday."));
     expect(screen.getByText("Show the whole message")).toBeInTheDocument();
@@ -105,11 +105,28 @@ describe("searching and paging an activity list", () => {
     wrap(<QuotaActivityList userId="u1" kind="emails" period="month" name="Sam" />);
     expect(await screen.findByText("Account owner: AE Ada · Counts: Account's SDR")).toBeInTheDocument();
     expect(screen.getAllByText(/Account owner: AE Ada/)).toHaveLength(1);
+    // The second row says it shares the owner shown above instead of staying silent.
+    expect(screen.getAllByText("Same owner as above")).toHaveLength(1);
     expect(screen.getAllByText(/Account owner: AE Bo/)).toHaveLength(1);
     // Cut at the sign-off, with the link there from the start (no click needed).
     expect(screen.getByText("Show the whole message")).toBeInTheDocument();
     expect(screen.queryByText(/VP/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByText("Show the whole message"));
     expect(screen.getByText(/VP/)).toBeInTheDocument();
+  });
+
+  it("says once in the header when every row shares the owner, and closes up blank lines in a short reply", async () => {
+    const shared = { account_owner: "AE Ada, SDR Sam", why: "Account's SDR" };
+    respond({
+      total: 2, all_total: 2, offset: 0, limit: 200,
+      items: [
+        { at: "2026-08-10T12:00:00", channel: "email", kind: "send", person: "A", account: "One", subject: "Re: x", text: "no thanks\n\n\nShehzad Humayun\nCEO", outcome: null, ...shared },
+        { at: "2026-08-09T12:00:00", channel: "email", kind: "send", person: "B", account: "Two", subject: "Hello", outcome: null, ...shared },
+      ],
+    });
+    wrap(<QuotaActivityList userId="u1" kind="emails" period="month" name="Sam" />);
+    expect(await screen.findByText("All rows: Account owner: AE Ada, SDR Sam · Counts: Account's SDR")).toBeInTheDocument();
+    expect(screen.getByText("no thanks Shehzad Humayun CEO".replace(/ /g, " "), { exact: false, normalizer: (t) => t.replace(/\s+/g, " ") })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/no thanks\n\s*\n/);
   });
 });
