@@ -29,7 +29,9 @@ const ORG = /\b(Inc|Ltd|LLC|Corp|Corporation|Limited|Holdings|Group|Company|GmbH
 const ADDRESS = /\b\d{1,6}\s+[A-Za-z0-9 .'-]*\b(Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Suite|Ste|Floor|Fl|Plaza|Square)\b/i;
 const PHONE = /\+?\d[\d\s().-]{7,}\d/;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
+const EMAIL_GLOBAL = new RegExp(EMAIL.source, "g");
 const URL = /https?:\/\/\S+|www\.\S+/i;
+const URL_GLOBAL = /https?:\/\/[^\s<>)\]]+|www\.[^\s<>)\]]+/gi;
 // What a mail client adds around a link or an image: <https://...>, <mailto:...>, <tel:...>, [cid:...], [https://...png].
 const LINK_NOISE = /<(?:https?:|mailto:|tel:)[^>\n]*>|\[(?:cid:|https?:|image)[^\]\n]*\]/gi;
 const PROSE = new Set("the a an and or but to of in on at for with from by is are was were be been it its this that these those we you i he she they our your their my his her not no can could will would should have has had do does did as if so than then there here which who what when where how about into over under after before".split(" "));
@@ -37,14 +39,18 @@ const PROSE = new Set("the a an and or but to of in on at for with from by is ar
 // Spaces of every kind (NBSP included), zero-width characters, soft hyphens and a carriage return: invisible, so ignored when a line is judged.
 const INVISIBLE = /[\s\u00A0\u00AD\u200B-\u200F\u2028\u2029\u202F\u2060\uFEFF]/g;
 
+// The marks a divider is drawn with: underscore, the low line and its block-element relatives, hyphen and every dash, equals, asterisk, tilde, hash, and box drawing. Not "?", "!", dots, bullets or emoji:
+// five of those typed by a person after their words are part of what they wrote.
+const RULE_MARKS = /^[_=*~#\-\u2010-\u2015\u2212\u2500-\u257F\u2580-\u259F]+$/;
+
 /**
- * A rule or decoration line: nothing on it but marks. Five or more visible characters and not a single letter or digit (any script): underscores, the low line U+2581, box drawing
- * U+2500 to U+257F, dashes (em, en, hyphen), bullets, tildes, equals signs, asterisks, hashes. Three or more of the plain ASCII rule characters (_ = * -) count too, as before.
+ * A rule or decoration line: nothing on it but divider marks (see RULE_MARKS), five or more of them, ignoring spaces, NBSP, zero-width characters and a carriage return; three or more of the plain
+ * ASCII ones (_ = * -) count too. Never a line with a letter or digit in it, and never a run of question marks, exclamation marks, dots, bullets or emoji.
  */
 export function isRuleLine(raw: string): boolean {
   const visible = raw.replace(INVISIBLE, "");
   if (/^[_=*-]{3,}$/.test(visible)) return true;
-  return [...visible].length >= 5 && !/[\p{L}\p{N}]/u.test(visible);
+  return [...visible].length >= 5 && RULE_MARKS.test(visible);
 }
 
 /** Where the first rule line starts after some real text, or -1: it starts a footer or a quoted block. A rule line before any text (a divider at the top) is only left out of the preview. */
@@ -172,7 +178,26 @@ export function cutQuoted(original: string, sender = ""): { shown: string; cut: 
   lines = kept.length > 0 ? kept : lines;
   const shown = lines.map((line) => line.replace(LINK_NOISE, "").replace(/[ \t]+$/g, "")).join("\n").replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
   if (shown !== text.trimEnd() && !cut) cut = true;
-  return { shown, cut };
+  const masked = maskInline(shown);
+  return { shown: masked, cut: cut || masked !== shown };
+}
+
+// What is masked in the preview, inside a sentence too: a phone number (international or national, 7 to 15 digits with spaces, dashes, dots, parentheses or an extension), an email address, a web
+// address, a street address. A date ("12 Nov", "2026-11-12", "12/11/2026"), a price ("$500K", "$1 200 000"), a percentage ("88%") and a year range ("2024-2026") are not phone numbers.
+const PHONE_INLINE = /(?<![\w$€£%.,/-])\+?\(?\d[\d\s().-]{5,}\d(?:\s?(?:x|ext\.?)\s?\d{1,5})?(?![\w%])/gi;
+const ADDRESS_INLINE = /\b\d{1,6}\s+[A-Za-z0-9 .'-]{2,40}?\b(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Suite|Ste|Floor|Fl|Plaza|Square)\b\.?(?:,\s*(?:(?:Suite|Ste|Floor|Fl|Unit|Apt|Room)\s*#?\w+|[A-Z]{2}\s*\d{4,6}(?:-\d{4})?|\d{4,6}(?:-\d{4})?|[A-Z][A-Za-z.'-]*(?: [A-Z][A-Za-z.'-]*)?)){0,4}/g;
+const NOT_A_PHONE = [/^\d{4}-\d{2}-\d{2}$/, /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/, /^\d{4}\s?-\s?\d{4}$/];
+
+/** The preview's text with phone numbers, email addresses, web addresses and street addresses replaced by [phone], [email], [link] and [address]. The whole message is still available unmasked. */
+export function maskInline(text: string): string {
+  return text
+    .replace(URL_GLOBAL, "[link]")
+    .replace(EMAIL_GLOBAL, "[email]")
+    .replace(ADDRESS_INLINE, "[address]")
+    .replace(PHONE_INLINE, (found) => {
+      const digits = found.replace(/\D/g, "").length;
+      return digits < 7 || digits > 15 || NOT_A_PHONE.some((pattern) => pattern.test(found.trim())) ? found : found.endsWith(" ") ? "[phone] " : "[phone]";
+    });
 }
 
 const CLIP = 600;

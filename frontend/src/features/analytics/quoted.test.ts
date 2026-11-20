@@ -121,8 +121,8 @@ describe("cutQuoted", () => {
   it("never shows a phone, email, web address or image line, or the link noise around a name, even when the cut did not trigger", () => {
     expect(cutQuoted("Please call me.\n+1 555 0100\n[https://cdn.sample.example/logo.png]\nalex@sample.example <mailto:alex@sample.example>").shown).toBe("Please call me.");
     expect(cutQuoted("Ask Alex Example<https://sample.example/pronouns> about it").shown).toBe("Ask Alex Example about it");
-    // a phone number inside a sentence is part of what they wrote and stays
-    expect(cutQuoted("You can reach me on +1 555 0100 after lunch").shown).toBe("You can reach me on +1 555 0100 after lunch");
+    // a phone number inside a sentence is masked in the preview (Sanity 79); the whole message still has it
+    expect(cutQuoted("You can reach me on +1 555 0100 after lunch")).toEqual({ shown: "You can reach me on [phone] after lunch", cut: true });
   });
 
   it("keeps a short 'Yes', 'Call Me Tomorrow' and a mid-message Thanks with sentences", () => {
@@ -183,7 +183,7 @@ describe("cutQuoted", () => {
     const NBSP = "\u00A0";
     const ZW = "\u200B";
     const lines = [
-      "_".repeat(40), "\u2581".repeat(40), "\u2500".repeat(40), "\u2014".repeat(40), "\u2013".repeat(12), "\u2022 \u2022 \u2022 \u2022 \u2022", "~".repeat(10), "#".repeat(8), "\u2550".repeat(20),
+      "_".repeat(40), "\u2581".repeat(40), "\u2500".repeat(40), "\u2014".repeat(40), "\u2013".repeat(12), "~".repeat(10), "#".repeat(8), "\u2550".repeat(20),
       `${NBSP}${"_".repeat(30)}${NBSP}${ZW}`, `${ZW}${"\u2581".repeat(30)}${NBSP}${NBSP}`, `${"\u2500".repeat(10)}${ZW}${"\u2500".repeat(10)}`, `${"\u2014".repeat(20)}\r`, "___", "---",
     ];
     for (const rule of lines) {
@@ -193,7 +193,7 @@ describe("cutQuoted", () => {
       expect(cutQuoted(`${rule}\nNo thanks.`).shown).toBe("No thanks.");
     }
     // not rule lines: letters or digits, too short, or an ordinary dash in a sentence
-    for (const text of ["Q3 ____", "-- ", "a ----- b", "....", "1-2-3-4-5", "\u00E9\u00E9\u00E9\u00E9\u00E9", "\u4E2D\u6587\u4E2D\u6587\u4E2D"]) expect(isRuleLine(text)).toBe(false);
+    for (const text of ["?????", "!!!!!", "?!?!?!", ".....", "\u2022\u2022\u2022\u2022\u2022", "\u2022 \u2022 \u2022 \u2022 \u2022", "\uD83D\uDC4D\uD83D\uDC4D\uD83D\uDC4D\uD83D\uDC4D\uD83D\uDC4D", ";;;;;;", "Q3 ____", "-- ", "a ----- b", "....", "1-2-3-4-5", "\u00E9\u00E9\u00E9\u00E9\u00E9", "\u4E2D\u6587\u4E2D\u6587\u4E2D"]) expect(isRuleLine(text)).toBe(false);
     expect(cutQuoted("OK \u2014 see you Tuesday\nFine").cut).toBe(false);
   });
 
@@ -226,5 +226,25 @@ describe("cutQuoted", () => {
     expect(shown).not.toMatch(/[_\r]/);
     // no upper limit on the rule's length
     expect(cutQuoted(`No thanks.\r\n${"_".repeat(5000)}\r\nSender`).shown).toBe("No thanks.");
+  });
+
+  it("masks phone numbers, emails, web addresses and street addresses inside a sentence, and nothing that only looks like them (Sanity 79)", () => {
+    expect(cutQuoted("Message me on WhatsApp at +44 7425 668029 or call (555) 010-0199 x116 after lunch.").shown).toBe("Message me on WhatsApp at [phone] or call [phone] after lunch.");
+    expect(cutQuoted("My national number is 07425 668029, thanks.").shown).toBe("My national number is [phone], thanks.");
+    expect(cutQuoted("Write to alex@sample.example or see https://sample.example/pricing and www.sample.example for details.").shown).toBe("Write to [email] or see [link] and [link] for details.");
+    expect(cutQuoted("We are at 100 Example Street, Suite 200, Sampletown if you want to drop by.").shown).toBe("We are at [address] if you want to drop by.");
+    // dates, prices, percentages, years and small numbers are not phone numbers
+    for (const text of ["Let us meet on 12 Nov or 2026-11-12 or 12/11/2026.", "The budget is $500K, maybe $1 200 000 or 88% of that.", "We grew 2024-2026 by 150% to 1,234,567 users.", "Call me at 4pm, room 12, floor 3, seat 4567."])
+      expect(cutQuoted(text)).toEqual({ shown: text, cut: false });
+  });
+
+  it("keeps a run of question marks, exclamation marks, dots, bullets or emoji a person typed after their words (it is not a rule line)", () => {
+    for (const typed of ["?????", "!!!!!", "\uD83D\uDC4D\uD83D\uDC4D\uD83D\uDC4D\uD83D\uDC4D\uD83D\uDC4D", ".....", "\u2022\u2022\u2022\u2022\u2022"]) {
+      expect(cutQuoted(`Sounds good\n${typed}\nSee you then`)).toEqual({ shown: `Sounds good\n${typed}\nSee you then`, cut: false });
+    }
+    // while a drawn divider still cuts
+    expect(cutQuoted("Sounds good\n\u2500\u2500\u2500\u2500\u2500\u2500\nSee you then").shown).toBe("Sounds good");
+    expect(cutQuoted("Sounds good\n~~~~~~\nSee you then").shown).toBe("Sounds good");
+    expect(cutQuoted("Sounds good\n######\nSee you then").shown).toBe("Sounds good");
   });
 });
