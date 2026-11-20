@@ -77,4 +77,17 @@ describe("every count on My numbers opens what it counts", () => {
     expect(screen.getByRole("heading", { name: /Your outreach/ })).toBeInTheDocument();
     expect(screen.getByText("Funnel here")).toBeInTheDocument();
   });
+
+  it.each(["ae", "sdr"])("opens the Calls list and the Responded panel from a click on the card's own '>' glyph, for an %s", async (role) => {
+    h.mine = { ...(h.mine as object), role, activity: { ...((h.mine as { activity: object }).activity), calls: 42, connected: 3, responded: 2, positive: 1, negative: 0 } };
+    show();
+    const card = (label: string) => screen.getByText(label, { selector: "span.truncate" }).closest("div") as HTMLElement;
+    const glyph = (label: string) => card(label).querySelector("svg") as SVGElement;
+    expect(glyph("Calls")).toBeTruthy();
+    await userEvent.click(glyph("Calls"));
+    expect(await screen.findByText("Calls · Last 7 days: 1")).toBeInTheDocument();
+    await userEvent.click(glyph("Responded"));
+    expect(await screen.findByText(/^Everyone who answered · You/)).toBeInTheDocument();
+    expect(screen.getByText(/2 answered: 1 positive, 0 negative, 1 other/)).toBeInTheDocument();
+  });
 });

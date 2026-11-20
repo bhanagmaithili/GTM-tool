@@ -10,9 +10,13 @@ export interface PartnerActivity {
   accepted: number;
   calls: number;
   connected: number;
+  /** Different people who emailed back: part of responded. */
+  email_replies?: number;
   emails: number;
   /** LinkedIn touches the rep logged or marked sent on people at partner accounts. */
   linkedin: number;
+  /** Different people who wrote back on LinkedIn: part of responded. */
+  linkedin_replies?: number;
   /** Partner meetings put on the calendar in the period for an account the rep is the partner AE or SDR of (or that they own). */
   meetings_booked: number;
   /** Partner meetings of the rep's in the period that happened: logged Held. */

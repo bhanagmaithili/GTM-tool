@@ -6,17 +6,24 @@ uses, so the page a click opens lists exactly what the number counts. Someone el
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics import drill
+from gtm.modules.analytics.partner_mine import partner_account_ids
 from gtm.modules.analytics import reach as reach_rules
 from gtm.modules.analytics.vocabulary import load_stages
 from gtm.modules.analytics.window import Window, analytics_settings, resolve, zone
 from gtm.modules.plan.activity_rows import CAP, QuotaActivityRows, page, raws_of
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, Unprocessable
+
+
+# Per workspace, the accounts its figures are limited to (Sales: none, the workspace filter does it). One entry to add for another workspace.
+WITHIN: dict[str, Callable[[AsyncSession], Awaitable[set[uuid.UUID]]]] = {workspace.PARTNER: partner_account_ids}
 
 
 def allowed(actor: Actor, user_id: uuid.UUID | None) -> uuid.UUID:
@@ -43,7 +50,9 @@ async def drilled_ids(session: AsyncSession, actor: Actor, key: str, kind: drill
 async def activity_rows(session: AsyncSession, actor: Actor, kind: drill.ActivityKind, user_id: uuid.UUID | None, window: Window, *, connected: bool = False, tone: drill.Tone | None = None, q: str | None = None,
                         channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:  # fmt: skip
     who = allowed(actor, user_id)
-    found = await drill.events(session, kind, window, await load_stages(session), me=who, connected=connected, tone=tone)
+    # Partnerships counts the work at its own partner accounts only (My numbers: ``partner_mine``): its lists read the same set, so a figure is its list there too.
+    visible = WITHIN.get(workspace.current(session))
+    found = await drill.events(session, kind, window, await load_stages(session), me=who, connected=connected, tone=tone, within=await visible(session) if visible else None)
     raws = await raws_of(session, found)
     return await page(session, raws, q=q, channel=channel, offset=offset, limit=limit)
 
