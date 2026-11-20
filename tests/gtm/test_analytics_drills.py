@@ -48,6 +48,20 @@ async def _world(db):
     return {"admin": token_for(admin, role="admin"), "sdr": token_for(sdr, role="sdr"), "ae": token_for(ae, role="ae"), "sdr_id": sdr, "ae_id": ae}
 
 
+async def _outreach(db, w):
+    """An email sent to, and one from, people at an account with no deal being worked: outreach, so they count."""
+    now = utc_now_naive()
+    account = await make_account(db, name="Mail Co", sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
+    tag = uuid.uuid4().hex[:6]
+    sam = await db.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+    sent_to = await make_prospect(db, account, sdr_id=w["sdr_id"], email=f"m1.{tag}@mailco.example")
+    replied = await make_prospect(db, account, sdr_id=w["sdr_id"], email=f"m2.{tag}@mailco.example")
+    await add_activity(db, type="email", medium="email", source="instantly", external_source="instantly", email_from=sam, email_to=f"m1.{tag}@mailco.example", email_message_id=f"out-{tag}", metadata={"event_type": "email_sent"}, created_by_id=w["sdr_id"], contact_id=sent_to, created_at=now - RECENT)
+    await add_activity(db, type="email", medium="email", source="personal_email_sync", contact_id=replied, email_from=f"m2.{tag}@mailco.example", email_to=sam, email_message_id=f"in-{tag}", created_by_id=w["sdr_id"], created_at=now - RECENT)
+    await db.commit()
+    return replied
+
+
 async def _get(api, path, who, **params):
     response = await api.get(path, params={"window_days": 7, **params}, headers=bearer(who))
     assert response.status_code == 200, response.text
@@ -82,13 +96,15 @@ async def test_every_count_on_my_numbers_is_the_length_of_the_list_it_opens(api,
             assert len(ids) == _count(body, key), (role, key)
             seen[(role, key)] = len(ids)
     # The world has something behind the interesting ones, so equal is not just zero equals zero.
-    assert seen[("sdr", "reached")] == 2 and seen[("sdr", "responded")] == 2 and seen[("sdr", "assigned")] == 1 and seen[("sdr", "prospected")] == 1
+    # The send and the reply in this world are with people at accounts whose deal is being worked: deal correspondence, in no number (20 Nov).
+    assert seen[("sdr", "reached")] == 2 and seen[("sdr", "responded")] == 1 and seen[("sdr", "assigned")] == 1 and seen[("sdr", "prospected")] == 1
     assert seen[("sdr", "meeting")] == 1 and seen[("sdr", "demo_done")] == 1 and seen[("ae", "new_meetings")] == 1
-    assert seen[("sdr", "people_reached")] == 3 and seen[("sdr", "people_responded")] == 2  # the deleted account's person is not listed or counted
+    assert seen[("sdr", "people_reached")] == 3 and seen[("sdr", "people_responded")] == 1  # the deleted account's person is not listed or counted
 
 
 async def test_the_calls_and_emails_tiles_are_the_length_of_their_lists(api, db_session):
     w = await _world(db_session)
+    await _outreach(db_session, w)
     body = await _get(api, "/api/v2/analytics/mine", w["sdr"])
     for kind, count in (("calls", body["activity"]["calls"]), ("emails", body["activity"]["emails"])):
         listed = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind=kind)
@@ -113,8 +129,9 @@ async def test_a_figure_that_is_nobody_elses_to_open_is_refused_without_the_scor
 async def test_the_lines_under_the_tiles_open_exactly_what_they_count(api, db_session):
     """Connected calls, positive and negative replies: the number under a tile is the length of the list behind it."""
     w = await _world(db_session)
+    await _outreach(db_session, w)
     await db_session.execute(text("UPDATE contacts SET history_outcome = 'replied_positive' WHERE email LIKE 'p0.%'"))
-    await db_session.execute(text("UPDATE contacts SET history_outcome = 'opted_out' WHERE email LIKE 'q.%'"))
+    await db_session.execute(text("UPDATE contacts SET history_outcome = 'opted_out' WHERE email LIKE 'm2.%'"))
     await db_session.commit()
     body = await _get(api, "/api/v2/analytics/mine", w["sdr"])
     activity = body["activity"]
@@ -235,3 +252,25 @@ async def test_responded_breaks_up_by_way_of_answering_and_every_line_carries_wh
     # Each person once in Responded, however many ways they answered: the loop above already holds its length to the number.
     everyone = await _get(api, path, w["admin"], kind="responded", tone="negative", **asked)
     assert everyone["total"] == len(everyone["items"]) <= row["responded"]
+
+
+async def test_mail_with_people_at_an_account_with_a_deal_being_worked_counts_as_neither_sent_nor_a_reply(api, db_session):
+    w = await _world(db_session)
+    first = await _get(api, "/api/v2/analytics/mine", w["sdr"])
+    # The world's send (to p0 at First Co, deal at Demo done) and reply (from q at Second Co, deal Qualified) are deal correspondence.
+    assert first["activity"]["emails"] == 0
+    await _outreach(db_session, w)
+    after = await _get(api, "/api/v2/analytics/mine", w["sdr"])
+    assert after["activity"]["emails"] == 1
+    row = next(r for r in (await _get(api, "/api/v2/analytics/activity", w["admin"]))["sdrs"] if r["id"] == str(w["sdr_id"]))
+    assert (row["emails"], row["email_replies"]) == (1, 1)
+    for kind, count in (("emails", 1), ("email_replies", 1)):
+        listed = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind=kind)
+        assert listed["total"] == len(listed["items"]) == count, kind
+    # The Marketing Lead stage is a lead waiting for a rep, not a deal being worked: mail there still counts.
+    await db_session.execute(text("UPDATE deals SET stage = 'reprospect' WHERE name IN ('First Co deal', 'Second Co deal')"))
+    await db_session.commit()
+    assert (await _get(api, "/api/v2/analytics/mine", w["sdr"]))["activity"]["emails"] == 2
+    await db_session.execute(text("UPDATE deals SET stage = 'new_stage_18' WHERE name = 'First Co deal'"))
+    await db_session.commit()
+    assert (await _get(api, "/api/v2/analytics/mine", w["sdr"]))["activity"]["emails"] == 2

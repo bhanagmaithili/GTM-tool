@@ -45,6 +45,15 @@ def open_deal_accounts(*also) -> Select:
     return select(deals.c.company_id).where(deals.c.deleted_at.is_(None), deals.c.stage.not_in(NOT_OPEN), deals.c.company_id.is_not(None), *also)
 
 
+# The Marketing Lead (MQL) stage is a lead waiting for a rep, not a deal anyone is working.
+MQL_STAGE = "new_stage_18"
+
+
+def worked_deal_accounts() -> Select:
+    """The accounts with a deal being worked right now (open, not reprospect, not still a Marketing Lead): mail with their people is deal correspondence, not outreach."""
+    return open_deal_accounts(deals.c.stage != MQL_STAGE)
+
+
 def late_deal_accounts() -> Select:
     """The accounts with a live deal at Demo scheduled or later."""
     return open_deal_accounts(deals.c.stage.not_in(EARLY_STAGES))
