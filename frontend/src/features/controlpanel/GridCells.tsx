@@ -18,7 +18,7 @@ function Why({ short, long }: { short: string; long: string }) {
 const Muted = ({ children }: { children: ReactNode }) => <span className="block text-xs text-fg-muted">{children}</span>;
 
 /** The live column first (read from the records), the stored plan text as the fallback, and what is missing when neither has anything. */
-function Sourced({ live, stored, label }: { live?: PlanLiveSource; stored?: string | null; label: string }) {
+function Sourced({ live, stored, none }: { live?: PlanLiveSource; stored?: string | null; none: string }) {
   if (live?.text) {
     return (
       <span>
@@ -31,13 +31,13 @@ function Sourced({ live, stored, label }: { live?: PlanLiveSource; stored?: stri
   return (
     <span>
       {stored ?? <span className="text-fg-subtle">—</span>}
-      {live?.missing ? <Why short={`${label}: nothing bound yet.`} long={live.missing} /> : null}
+      {live?.missing ? <Why short={none} long={live.missing} /> : null}
     </span>
   );
 }
 
-export const ToolCell = ({ r }: { r: PlanChannelRow }) => <Sourced live={lv(r).tool} stored={r.tool} label="Tool" />;
-export const MeasuredCell = ({ r }: { r: PlanChannelRow }) => <Sourced live={lv(r).measured_by} stored={r.measured_by} label="Measured by" />;
+export const ToolCell = ({ r }: { r: PlanChannelRow }) => <Sourced live={lv(r).tool} stored={r.tool} none="Not wired to a tool yet." />;
+export const MeasuredCell = ({ r }: { r: PlanChannelRow }) => <Sourced live={lv(r).measured_by} stored={r.measured_by} none="Not wired to a source yet." />;
 
 export function ResultCell({ r }: { r: PlanChannelRow }) {
   const live: PlanLiveSource = lv(r).result ?? {};
