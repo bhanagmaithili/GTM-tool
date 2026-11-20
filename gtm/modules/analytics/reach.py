@@ -126,9 +126,24 @@ class Reach:
 # requests that ask while it is being built (20 Nov: a first load repeated the same reads for each card and queued behind itself). A pass is the same for every viewer: who may
 # see whose figures is decided by each caller before it reads one. Never a failed pass: an error is raised to its caller and nothing is kept. Figures lag a write by up to CACHE_SECONDS.
 CACHE_SECONDS = 30.0
-_CACHE_MAX = 64
+# Memory: a pass is megabytes (Data, 21 Nov: a big rep's keep pass 2.2 MB at 7 days to 15 MB all time, the team's 1.5 to 5.4 MB), the pods have little to spare. So few entries, expired ones freed at
+# once, and the large ones never kept: a team pass only up to 90 days, a person's lines (keep) only up to 30, nothing for longer (all time).
+_CACHE_MAX = 8
+MAX_SHARED_DAYS = 90
+MAX_SHARED_KEEP_DAYS = 30
 _cache: dict[tuple, tuple[float, "Reach"]] = {}
 _inflight: dict[tuple, "asyncio.Future[Reach | None]"] = {}
+
+
+def _shareable(start: datetime, end: datetime, keep) -> bool:
+    days = (end - start).total_seconds() / 86400
+    return days <= (MAX_SHARED_KEEP_DAYS if keep is not None else MAX_SHARED_DAYS) + 1
+
+
+def _purge(now: float) -> None:
+    """Free every entry that has expired (on every read and every insert), so nothing old is held until it is bumped out."""
+    for key in [k for k, (expires, _) in _cache.items() if expires <= now]:
+        _cache.pop(key, None)
 
 
 def _within_key(within: set[uuid.UUID] | None) -> tuple | None:
@@ -175,7 +190,10 @@ async def load(
     key = _key(session, start, end, stages, geographies, keep, within, keep_unassigned)
     if key is None:  # something that is not a plain value was asked for: no sharing, no key
         return await _load(session, start, end, stages, geographies, keep, within, keep_unassigned)
+    if not _shareable(start, end, keep):  # too large to hold: built for this caller alone
+        return await _load(session, start, end, stages, geographies, keep, within, keep_unassigned)
     now = time.monotonic()
+    _purge(now)
     hit = _cache.get(key)
     if hit and hit[0] > now:
         return hit[1]
@@ -189,9 +207,9 @@ async def load(
     result: Reach | None = None
     try:
         result = await _load(session, start, end, stages, geographies, keep, within, keep_unassigned)
-        if len(_cache) >= _CACHE_MAX:
-            for old in sorted(_cache, key=lambda k: _cache[k][0])[: _CACHE_MAX // 4]:
-                _cache.pop(old, None)
+        _purge(time.monotonic())
+        while len(_cache) >= _CACHE_MAX:  # room for this one: the one expiring soonest goes
+            _cache.pop(min(_cache, key=lambda k: _cache[k][0]), None)
         _cache[key] = (time.monotonic() + CACHE_SECONDS, result)
         return result
     finally:

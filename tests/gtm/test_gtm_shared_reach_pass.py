@@ -278,3 +278,42 @@ async def test_every_analytics_route_answers_the_same_with_the_sharing_on_as_off
     second = await api.get(path, params=params, headers=headers)
     assert plain.status_code < 500 and first.status_code == plain.status_code == second.status_code, (side, path, first.text[:200])
     assert first.json() == plain.json() == second.json() if plain.status_code == 200 else True
+
+
+async def test_memory_is_bounded_expired_passes_are_freed_and_large_ones_are_never_kept(db_session, monkeypatch):
+    monkeypatch.setattr(reach, "CACHE_SECONDS", 30.0)
+    reach._cache.clear()
+    stages = await load_stages(db_session)
+    now = utc_now_naive()
+    # (1) At most eight entries: the ninth pushes the one expiring soonest out.
+    for days in range(1, 12):
+        await reach.load(db_session, now - timedelta(days=days), now, stages)
+    assert len(reach._cache) == reach._CACHE_MAX == 8
+    # (2) Expired entries are freed on a read and on an insert, not only when bumped.
+    for key in list(reach._cache):
+        expires, value = reach._cache[key]
+        reach._cache[key] = (time.monotonic() - 1, value)
+    await reach.load(db_session, now - timedelta(days=2), now, stages)  # a read of something else purges the expired
+    assert len(reach._cache) == 1
+    stale_key = next(iter(reach._cache))
+    reach._cache[stale_key] = (time.monotonic() - 1, reach._cache[stale_key][1])
+    await reach.load(db_session, now - timedelta(days=3), now, stages)  # an insert purges too
+    assert stale_key not in reach._cache and len(reach._cache) == 1
+    # (3) A person's lines (keep) are kept up to 30 days, never for longer; a team pass up to 90, never for longer; all time never.
+    reach._cache.clear()
+    who = uuid.uuid4()
+    await reach.load(db_session, now - timedelta(days=30), now, stages, keep=who)
+    assert len(reach._cache) == 1
+    await reach.load(db_session, now - timedelta(days=31 + 1), now, stages, keep=who)
+    await reach.load(db_session, now - timedelta(days=90), now, stages, keep=who)
+    assert len(reach._cache) == 1
+    await reach.load(db_session, now - timedelta(days=90), now, stages)
+    assert len(reach._cache) == 2
+    await reach.load(db_session, now - timedelta(days=92), now, stages)
+    await reach.load(db_session, now - timedelta(days=1095), now, stages)  # all time
+    await reach.load(db_session, now - timedelta(days=1095), now, stages, keep=who)
+    assert len(reach._cache) == 2
+    # What is not kept is still right: the same figures as the unshared pass.
+    big = await reach.load(db_session, now - timedelta(days=1095), now, stages)
+    plain = await reach._load(db_session, now - timedelta(days=1095), now, stages)
+    assert _same(big, plain)
