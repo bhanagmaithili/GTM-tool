@@ -18,27 +18,22 @@ describe("acceptedLine", () => {
 });
 
 describe("evidenceLinks", () => {
-  it("shows an address once", () => {
-    const e = [{ source: "article", ref: "https://a.com/x" }, { source: "article", ref: "https://a.com/x" }];
-    expect(evidenceLinks(e)).toEqual([{ href: "https://a.com/x", label: "a.com", title: undefined }]);
+  it("shows an address once, named by its site", () => {
+    const e = [{ source: "article", ref: "https://www.beacon.li/blog/x" }, { source: "article", ref: "https://www.beacon.li/blog/x" }];
+    expect(evidenceLinks(e)).toEqual([{ href: "https://www.beacon.li/blog/x", label: "beacon.li", title: undefined }]);
   });
-  it("never names a link by the raw type: two links of one type read differently", () => {
+  it("adds a real title after the site, and never a description snippet or the raw type", () => {
     const e = [
-      { source: "article", ref: "https://www.a.com/x", excerpt: "Why delivery teams lose margin on manual tasks" },
-      { source: "article", ref: "https://b.org/y" },
-      { source: "competitor_page", ref: "https://c.io/p", excerpt: "Rival's implementation page" },
+      { source: "article", ref: "https://www.a.com/x", excerpt: "A long description of the page that is only a note and must never become the label", title: "Why delivery teams lose margin" },
+      { source: "competitor_page", ref: "https://b.org/y", excerpt: "Rival's implementation page note" },
     ];
-    expect(evidenceLinks(e).map((l) => l.label)).toEqual(["Why delivery teams lose margin on manual tasks", "b.org", "Rival's implementation page"]);
+    const labels = evidenceLinks(e).map((l) => l.label);
+    expect(labels).toEqual(["a.com · Why delivery teams lose margin", "b.org"]);
+    expect(labels.join("")).not.toMatch(/…|\.\.\./);
   });
-  it("keeps a readable source name and numbers a repeated name", () => {
-    const e = [{ source: "Search Console", ref: "https://a.com/1" }, { source: "Search Console", ref: "https://a.com/2" }];
-    expect(evidenceLinks(e).map((l) => l.label)).toEqual(["Search Console", "Search Console (2)"]);
-  });
-  it("cuts a long note at a word end", () => {
-    const [l] = evidenceLinks([{ source: "article", ref: "https://a.com/x", excerpt: "A very long note about how teams cut configuration effort by automating the repeated tasks" }]);
-    expect(l.label.endsWith("…")).toBe(true);
-    expect(l.label.length).toBeLessThanOrEqual(49);
-    expect(l.label).not.toMatch(/\s…$/);
+  it("numbers a repeated name", () => {
+    const e = [{ ref: "https://a.com/1" }, { ref: "https://a.com/2" }];
+    expect(evidenceLinks(e).map((l) => l.label)).toEqual(["a.com", "a.com (2)"]);
   });
   it("skips entries without a web address", () => {
     expect(evidenceLinks([{ source: "secondary_queries", excerpt: "a; b" }, { source: "x", ref: "ai_answers" }])).toEqual([]);
