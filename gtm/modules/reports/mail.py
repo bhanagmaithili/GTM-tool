@@ -42,6 +42,12 @@ IMPORTED_HISTORY = "instantly_history"
 _ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}")
 # A calendar invitation's answer (Google, Outlook, iCal): it is mail from the invitee, but not a reply to anything we wrote.
 CALENDAR_ANSWER = r"^\s*(accepted|declined|tentative|tentatively accepted)\s*:"
+# Inbound mail that is not a person answering (Rakesh, 21 Nov): a meeting invitation or cancellation, and an automatic or out-of-office reply. By the SUBJECT only, and only at its START (after any
+# Re:/Fw: prefixes) followed by a colon: "Automatic reply:", "Auto-reply:", "Out of office:", "OOO:", "Invitation:", "Updated invitation:", "Canceled:". Never "contains" (an ordinary subject can hold these
+# words), never the body (a real reply can quote an invitation). It applies to mail that came to us ONLY (``drop_inbound_noise``): what our reps sent keeps the old rule exactly, because sent mail is Touches.
+INBOUND_NOT_AN_ANSWER = re.compile(
+    r"^\s*(?:(?:re|fw|fwd)\s*:\s*)*(?:automatic reply|auto[- ]?reply|autoreply|out of (?:the )?office(?: auto-?reply)?|ooo|(?:updated )?invitation|cancell?ed(?: event)?)\s*:", re.IGNORECASE,
+)
 _SUBJECT_PREFIX = re.compile(r"^\s*(?:re|fw|fwd)\s*:\s*", re.IGNORECASE)
 
 _activities = table(
@@ -230,7 +236,7 @@ async def load_rows(session: AsyncSession, start: datetime, end: datetime, outre
 
     slim = func.jsonb_build_object("event_type", meta("event_type"), "raw_email_from", meta("raw_email_from"),
                                    "synced_by_user_id", meta("synced_by_user_id"), "email_status", meta("email_status"), type_=JSONB)  # fmt: skip
-    return list((await session.execute(
+    found = list((await session.execute(
         select(*[c for c in a.c if c.name != "metadata"], slim.label("meta"))
         .where(or_(func.lower(a.c.type) == "email", func.lower(a.c.medium) == "email"),
                func.coalesce(a.c.external_source, "") != IMPORTED_HISTORY,
@@ -243,6 +249,15 @@ async def load_rows(session: AsyncSession, start: datetime, end: datetime, outre
                *([lifecycle.not_outreach_deal(a.c.deal_id)] if outreach_only else []))
         .order_by(a.c.created_at)
     )).all())  # fmt: skip
+    return await drop_inbound_noise(session, found) if outreach_only else found
+
+
+async def drop_inbound_noise(session: AsyncSession, rows: list) -> list:
+    """Leaves out the mail that came to us and is an invitation or an automatic reply by its subject; every email one of our people sent stays, whatever its subject."""
+    if not any(INBOUND_NOT_AN_ANSWER.match(row.email_subject or "") for row in rows):
+        return rows
+    index = await index_of(session)
+    return [row for row in rows if not (INBOUND_NOT_AN_ANSWER.match(row.email_subject or "") and not is_send(row, index))]
 
 
 async def index_of(session: AsyncSession) -> dict[str, uuid.UUID]:
