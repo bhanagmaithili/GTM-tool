@@ -17,6 +17,7 @@ from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
+from gtm.modules.marketing_backlog import theme as backlog_theme
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/content-sequences", tags=["content"])
@@ -96,6 +97,8 @@ async def change_content_run(run_id: uuid.UUID, body: ContentRunChange, session:
         raise NotFound("That run doesn't exist.")
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(run, field, (value or "").strip() or None)
+    if "theme" in body.model_dump(exclude_unset=True):
+        await backlog_theme.adopt(session, await service.get(session, run.sequence_id), run, utc_now_naive())  # a theme in the words of an Accepted idea uses that idea
     await session.commit()
     return service.run_item(run)
 

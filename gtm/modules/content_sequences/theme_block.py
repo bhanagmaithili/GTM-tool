@@ -119,6 +119,7 @@ async def _chosen(session: AsyncSession, seq: Sequence, run: Run, body: ThemeAnd
         await backlog_service.refresh_todo(session, channel.id, now)
     elif own:
         run.theme = own[:2000]
+        await backlog_theme.adopt(session, seq, run, now)  # in the words of an Accepted idea: that idea is the one used
     elif not (run.theme or "").strip():
         raise Unprocessable("Choose a theme first: pick an idea or write your own.")
 

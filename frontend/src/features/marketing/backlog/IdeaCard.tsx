@@ -2,7 +2,7 @@ import { Check, ChevronUp, Undo2, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button, Field, Input, Tag, Textarea, toast } from "@/shared/ui";
-import { STATUS } from "./backlog";
+import { evidenceLinks, STATUS } from "./backlog";
 import { type BacklogItem, useAcceptBacklogItem, useChangeBacklogItem, useReopenBacklogItem, useRejectBacklogItem } from "./backlogApi";
 import { useMoveUpBacklogItem } from "./ideaApi";
 
@@ -32,7 +32,7 @@ export function IdeaCard({ item, mode, canAct, first, onOpen }: { item: BacklogI
   const [phrase, setPhrase] = useState(item.target_phrase ?? "");
   const allowed = canAct && item.can_manage;
   const decide = allowed && mode === "review" && !item.awaiting_approval;
-  const links = item.evidence.filter((e) => e.ref && /^https?:\/\//.test(e.ref));
+  const links = evidenceLinks(item.evidence);
   const dirty = title !== item.title || angle !== (item.angle ?? "") || phrase !== (item.target_phrase ?? "");
 
   return (
@@ -80,9 +80,9 @@ export function IdeaCard({ item, mode, canAct, first, onOpen }: { item: BacklogI
           {mode === "used" && item.reject_reason ? <p className="text-sm break-words text-fg-muted">Rejected: {item.reject_reason}</p> : null}
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {item.target_phrase ? <Tag color="blue">{item.target_phrase}</Tag> : null}
-            {links.map((e, index) => (
-              <a key={index} href={e.ref ?? undefined} target="_blank" rel="noreferrer" className="max-w-full truncate rounded-md border border-line-subtle px-2 py-0.5 underline">
-                {e.source || e.excerpt || "Evidence"}
+            {links.map((link) => (
+              <a key={link.href} href={link.href} title={link.title} target="_blank" rel="noreferrer" className="max-w-full truncate rounded-md border border-line-subtle px-2 py-0.5 underline">
+                {link.label}
               </a>
             ))}
           </div>

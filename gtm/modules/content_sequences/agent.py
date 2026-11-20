@@ -23,6 +23,7 @@ from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.marketing_backlog import guidelines
+from gtm.modules.marketing_backlog import theme as backlog_theme
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.modules.tasks.repo import tasks
@@ -86,6 +87,8 @@ async def ensure_piece(session: AsyncSession, seq: Sequence, run: Run, drafter: 
     await session.flush()
     session.add(PieceEvent(piece_id=piece.id, kind="created", by_id=None, body=f"Started by the sequence {seq.name}", created_at=now))
     run.piece_id = piece.id
+    await backlog_theme.adopt(session, seq, run, now)  # a theme typed in the idea's own words still uses that idea
+    await backlog_theme.link_piece(session, run, now)  # the idea this run took now records its piece
     return piece
 
 
@@ -307,6 +310,8 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         run.notes = f"{run.notes}\n\n" if run.notes else ""
         run.notes += f"Research notes (agent): {notes}"
     run.agent_piece_ids = [str(p.id) for p in pieces]
+    await backlog_theme.adopt(session, seq, run, now)
+    await backlog_theme.link_piece(session, run, now)  # B3: the idea this run took records its piece now, not at the next daily sweep
     run.agent_state = "drafted"
     if step is not None:  # a retry after a failure: the Draft task the failure made for a person is no longer needed once the agent's draft has landed
         await session.execute(update(tasks).where(tasks.c.system_key == service.task_key(run.id, step.id), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
