@@ -41,7 +41,7 @@ _deals = workspace.both_table("deals", column("id", UUID), column("name", String
 _partner_rows = table("company_workspace", column("company_id", UUID), column("workspace", String), column("status", String))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("created_at"), column("status", String),
-                  column("is_internal", Boolean))  # fmt: skip
+                  column("is_internal", Boolean), column("workspace", String))  # fmt: skip
 _activities = table("activities", column("contact_id", UUID), column("created_by_id", UUID), column("created_at"), column("type", String))
 
 MEETING_DISPOSITIONS = {"demo_scheduled_booked", "meeting_confirmed"}
@@ -146,17 +146,17 @@ async def stop_now(session: AsyncSession, enrollment: EnrollmentRecord, settings
         return "account_disabled"
     since = enrollment.enrolled_at
     ends = {**settings, **((sequence.settings or {}) if sequence else {})}
-    whole_account = not outreach_settings(settings).get("pause_on_demo")  # R1.2, while on: a demo pauses only the people on the deal, Qualified lead ends the rest (outreach/deal_stage_rule.py)
-    if whole_account and ends.get("stop_on_meeting", True):
+    # R1.2: only what a pipeline's own stage rule covers gives way to it (stops.beyond_own_rule): a Sales campaign and a Sales deal or meeting, while Sales' rule is on.
+    if ends.get("stop_on_meeting", True):
         booked = await session.scalar(select(func.count()).where(
             _meetings.c.company_id == contact.company_id, _meetings.c.created_at > since, _meetings.c.is_internal.is_not(True),
-            func.coalesce(_meetings.c.status, "scheduled") != "cancelled",
+            func.coalesce(_meetings.c.status, "scheduled") != "cancelled", *stops.beyond_own_rule(settings, enrollment.workspace, _meetings.c.workspace),
         ))  # fmt: skip
         if booked:
             return "meeting_booked"
-    if whole_account and ends.get("stop_on_deal", True):
+    if ends.get("stop_on_deal", True):
         opened = await session.scalar(select(func.count()).where(
-            _deals.c.company_id == contact.company_id, _deals.c.created_at > since, _deals.c.deleted_at.is_(None)))  # fmt: skip
+            _deals.c.company_id == contact.company_id, _deals.c.created_at > since, _deals.c.deleted_at.is_(None), *stops.beyond_own_rule(settings, enrollment.workspace, _deals.c.workspace)))  # fmt: skip
         if opened:
             return "deal_opened"
     return None
