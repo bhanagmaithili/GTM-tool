@@ -44304,10 +44304,48 @@
             "title": "Contact Id",
             "type": "string"
           },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Designation"
+          },
           "enrollment_id": {
             "format": "uuid",
             "title": "Enrollment Id",
             "type": "string"
+          },
+          "meeting_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Meeting At"
+          },
+          "meeting_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Meeting Id"
           },
           "name": {
             "title": "Name",
@@ -44324,6 +44362,19 @@
             ],
             "title": "Outcome"
           },
+          "reply_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reply At"
+          },
           "rep": {
             "anyOf": [
               {
@@ -44334,6 +44385,18 @@
               }
             ],
             "title": "Rep"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
           },
           "step": {
             "anyOf": [

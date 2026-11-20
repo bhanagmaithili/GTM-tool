@@ -83,6 +83,11 @@ class FunnelPerson(BaseModel):
     step: str | None
     at: dt.datetime | None
     outcome: str | None
+    designation: str | None = None  # the person's job title (R4.7)
+    source: str | None = None  # Email, LinkedIn or Phone: the channel of the last touch before their reply (replies and meetings only)
+    reply_at: dt.datetime | None = None  # when they answered
+    meeting_id: uuid.UUID | None = None  # the meeting that followed the reply, derived (nothing stored)
+    meeting_at: dt.datetime | None = None
 
 
 class FunnelPeople(BaseModel):

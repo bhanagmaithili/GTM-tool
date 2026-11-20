@@ -16,9 +16,17 @@ export interface FunnelPerson {
   account_id: FunnelPersonAccountId;
   at: FunnelPersonAt;
   contact_id: string;
+  /** The person's job title. */
+  designation?: string | null;
   enrollment_id: string;
+  meeting_at?: string | null;
+  meeting_id?: string | null;
   name: string;
   outcome: FunnelPersonOutcome;
+  /** When they answered. */
+  reply_at?: string | null;
   rep: FunnelPersonRep;
+  /** Email, LinkedIn or Phone: the channel of the last touch before their reply. */
+  source?: string | null;
   step: FunnelPersonStep;
 }

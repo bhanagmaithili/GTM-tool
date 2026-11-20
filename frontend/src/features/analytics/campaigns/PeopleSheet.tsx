@@ -70,6 +70,7 @@ export function PeopleSheet({
               </p>
               <p className="text-xs text-fg-muted">
                 {[
+                  person.designation,
                   person.account,
                   person.rep,
                   person.step,
@@ -79,6 +80,27 @@ export function PeopleSheet({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {person.source || person.meeting_id ? (
+                <p className="text-xs text-fg-muted">
+                  {person.source ? `Came through ${person.source}` : null}
+                  {person.reply_at
+                    ? ` · replied ${formatDay(person.reply_at.slice(0, 10))}`
+                    : null}
+                  {person.meeting_id ? (
+                    <>
+                      {" · "}
+                      <Link
+                        to={`/meetings/${person.meeting_id}`}
+                        className="hover:underline"
+                      >
+                        {person.meeting_at
+                          ? `Meeting ${formatDay(person.meeting_at.slice(0, 10))}`
+                          : "Meeting"}
+                      </Link>
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
             </li>
           ))}
         </ul>
