@@ -107116,14 +107116,6 @@
             "title": "Counts",
             "type": "object"
           },
-          "notes": {
-            "description": "What the run found in plain sentences (lead forms).",
-            "items": {
-              "type": "string"
-            },
-            "title": "Notes",
-            "type": "array"
-          },
           "error": {
             "anyOf": [
               {
@@ -107143,6 +107135,14 @@
           "kind": {
             "title": "Kind",
             "type": "string"
+          },
+          "notes": {
+            "description": "What the run found in plain sentences (lead forms).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
           },
           "period": {
             "format": "date",
