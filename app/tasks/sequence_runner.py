@@ -152,6 +152,12 @@ async def _run() -> dict:
             resumed = await sequences.resume_due(session)
             paused = await sending.pause_bouncing_mailboxes(session)
             await session.commit()
+            # R1.2: what a deal's stage does to the campaigns at its account. Does nothing while the setting is off (the default).
+            from gtm.modules.outreach import deal_stage_rule
+            from gtm.platform.types import utc_now_naive
+
+            await deal_stage_rule.run(session, utc_now_naive())
+            await session.commit()
             jobs = await sending.claim_due(session)
             await session.commit()
         for job in jobs:

@@ -10,6 +10,7 @@ import type { SectionProps } from "@/features/settings/sectionProps";
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
+import { DealStageRuleCard } from "./DealStageRuleCard";
 import { EmailDomainCheckCard } from "./EmailDomainCheckCard";
 import { CARD_FIELDS, changedFields, type Field } from "./outreachFields";
 import { ReplyToneCard } from "./ReplyToneCard";
@@ -111,6 +112,7 @@ export function OutreachSection({ canEdit }: SectionProps) {
       <WritingRulesCard canEdit={canEdit} />
       <ReplyToneCard canEdit={canEdit} />
       <EmailDomainCheckCard canEdit={canEdit} />
+      <DealStageRuleCard />
     </div>
   );
 }

@@ -7,6 +7,8 @@ import { OutreachSection } from "./OutreachSection";
 const api = vi.hoisted(() => ({ data: null as unknown, save: vi.fn() }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: vi.fn() }) }));
+// The demo rule card (20 Nov 2026) is for admins only and has its own test: this section is read here as someone who isn't one.
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "u1", role: "ae", is_admin: false } }) }));
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({
   useGetOutreachSettings: () => ({ data: api.data, isLoading: false, error: null }),
   getGetOutreachSettingsQueryKey: () => ["outreach"],

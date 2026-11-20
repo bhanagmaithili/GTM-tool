@@ -146,14 +146,15 @@ async def stop_now(session: AsyncSession, enrollment: EnrollmentRecord, settings
         return "account_disabled"
     since = enrollment.enrolled_at
     ends = {**settings, **((sequence.settings or {}) if sequence else {})}
-    if ends.get("stop_on_meeting", True):
+    whole_account = not outreach_settings(settings).get("pause_on_demo")  # R1.2, while on: a demo pauses only the people on the deal, Qualified lead ends the rest (outreach/deal_stage_rule.py)
+    if whole_account and ends.get("stop_on_meeting", True):
         booked = await session.scalar(select(func.count()).where(
             _meetings.c.company_id == contact.company_id, _meetings.c.created_at > since, _meetings.c.is_internal.is_not(True),
             func.coalesce(_meetings.c.status, "scheduled") != "cancelled",
         ))  # fmt: skip
         if booked:
             return "meeting_booked"
-    if ends.get("stop_on_deal", True):
+    if whole_account and ends.get("stop_on_deal", True):
         opened = await session.scalar(select(func.count()).where(
             _deals.c.company_id == contact.company_id, _deals.c.created_at > since, _deals.c.deleted_at.is_(None)))  # fmt: skip
         if opened:

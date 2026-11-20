@@ -6,7 +6,7 @@ import uuid
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, status
 
-from gtm.modules.outreach import waiting_actions, actions, address_finder, campaign, draft_check, draft_now, from_choice, holds, linkedin_address, own_mailbox, page, replies, send_back, tone_read
+from gtm.modules.outreach import waiting_actions, actions, address_finder, campaign, draft_check, draft_now, from_choice, holds, linkedin_address, own_mailbox, page, replies, send_back, tone_read, deal_stage_rule
 from gtm.modules.outreach.address_schemas import AddressAnswer, AddressFinding
 from gtm.modules.outreach.alias_schemas import FromChange
 from gtm.modules.outreach.hold_schemas import AccountHoldView
@@ -19,6 +19,7 @@ from gtm.modules.outreach.schemas import (
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.auth import CurrentActor, CurrentActorMayWriteWhileViewingAs
 from gtm.platform.db import DbSession
+from gtm.platform.errors import Forbidden
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
@@ -212,6 +213,14 @@ async def decide_finished_campaign(task_id: uuid.UUID, body: FinishedChoice, ses
 @router.get("/settings", response_model=OutreachSettingsView)
 async def get_outreach_settings(session: DbSession, actor: CurrentActor) -> OutreachSettingsView:
     return await outreach_settings_module.view(session, actor)
+
+
+@router.get("/deal-stage-rule", response_model=deal_stage_rule.WouldAffect)
+async def get_deal_stage_rule(session: DbSession, actor: CurrentActor) -> deal_stage_rule.WouldAffect:
+    """Admins only: whether the demo and Qualified lead rule (R1.2) is on, and how many campaigns it would pause, end or ask about if it ran now. Read only: it changes nothing, and nothing here turns the rule on."""
+    if not actor.is_admin:
+        raise Forbidden("Only an admin sees this.")
+    return await deal_stage_rule.would_affect(session)
 
 
 @router.put("/settings", response_model=OutreachSettingsView)
