@@ -171,12 +171,17 @@ def credited_ae(deal_ae: uuid.UUID | None, account_ae: uuid.UUID | None) -> uuid
 @contextmanager
 def in_partner(session: AsyncSession) -> Iterator[None]:
     """Reads that follow the session's workspace (campaigns, the hidden-meetings rule) read Partnerships, whichever page asked."""
+    # Put back what the session itself held (nothing, usually), not the workspace it resolved to: restoring the resolved one pinned the session to it, so a session reused
+    # for a later request in another workspace (the tests share one) kept reading Partnerships.
+    held = session.info.get("workspace")
     before = workspace.current(session)
     workspace.scope(session, PARTNER)
     try:
         yield
     finally:
         workspace.scope(session, before)
+        if held is None:
+            session.info.pop("workspace", None)
 
 
 def _counts(values: Counter[str], labels: dict[str, str] | None = None) -> list[Count]:

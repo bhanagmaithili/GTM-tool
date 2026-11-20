@@ -85,15 +85,20 @@ IN_A_DEAL: dict[str, tuple[Callable[[], Select | CompoundSelect], Callable[[], S
 }
 
 
+def _rule() -> tuple[Callable[[], Select | CompoundSelect], Callable[[], Select]]:
+    """The request's workspace's rule. Marketing reads Sales data, and a workspace with no entry (or a job with none) takes the Sales rule: this never raises."""
+    return IN_A_DEAL.get(workspace.current(), IN_A_DEAL[workspace.SALES])
+
+
 def not_outreach_off(contact_column: ColumnElement) -> ColumnElement[bool]:
     """True for a touch on a person who is not at such an account (and for one on nobody): the one condition every outreach count and list shares, by the workspace the request is in (read when the query is built)."""
-    accounts = IN_A_DEAL[workspace.current()][0]()
+    accounts = _rule()[0]()
     return func.coalesce(contact_column.not_in(select(_contacts.c.id).where(_contacts.c.company_id.in_(accounts))), True)
 
 
 def not_outreach_deal(deal_column: ColumnElement) -> ColumnElement[bool]:
     """The same for a touch logged on a deal: not on a deal being worked (Sales) or at Partner fit confirmed or later (Partnerships)."""
-    return func.coalesce(deal_column.not_in(IN_A_DEAL[workspace.current()][1]()), True)
+    return func.coalesce(deal_column.not_in(_rule()[1]()), True)
 
 
 def late_deal_accounts() -> Select:
