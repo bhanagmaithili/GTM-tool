@@ -323,3 +323,36 @@ async def test_the_quota_card_shows_the_activity_tabs_numbers_and_each_opens_the
     await check(True)
     texts = await _get(api, f"/api/v2/plan/people/{w['sdr_id']}/activity-rows", w["admin"], kind="linkedin", period="month")
     assert "Hello there" in {item["text"] for item in texts["items"]}
+
+
+async def test_the_pay_gate_follows_the_new_counts_a_rep_just_over_the_line_falls_under_it(db_session, monkeypatch):
+    """Dyuthith's shape, scaled down: 11 dials against a target of 10, two of them at an account where a deal is being worked. Old rule 11 (met), new rule 9 (under)."""
+    from gtm.modules.plan import activity as plan_activity
+    from gtm.modules.plan.sdr import gate, measure
+
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sdr = w["sdr_id"]
+    before = await plan_activity.load(db_session, now - timedelta(days=3), now + timedelta(hours=1))
+    calls_before = before.calls[sdr]
+    account = await make_account(db_session, name="Open Gate Co", sdr_id=sdr)
+    worked = await make_account(db_session, name="Worked Gate Co", sdr_id=sdr)
+    await make_deal(db_session, worked, name="Worked", stage="demo_scheduled", assigned_to_id=w["ae_id"])
+    open_person = await make_prospect(db_session, account, sdr_id=sdr, email=f"g1.{uuid.uuid4().hex[:6]}@gate.example")
+    worked_person = await make_prospect(db_session, worked, sdr_id=sdr, email=f"g2.{uuid.uuid4().hex[:6]}@gate.example")
+    target = calls_before + 9
+    for person, n in ((open_person, 9), (worked_person, 2)):
+        for i in range(n):
+            await add_activity(db_session, type="call", medium="call", source="manual", created_by_id=sdr, created_at=now - timedelta(minutes=10 + i), contact_id=person, call_outcome="attempted")
+    await db_session.commit()
+    window = (now - timedelta(days=3), now + timedelta(hours=1))
+    assert plan_activity.PAY_GATE_USES_ACTIVITY_PASS is True  # the default
+    new = await plan_activity.load(db_session, *window)
+    assert new.calls[sdr] == target  # the two at the worked-deal account are out
+    assert gate([measure("dials", "Call dials", new.calls[sdr], target)], 100, "each") is True
+    assert gate([measure("dials", "Call dials", new.calls[sdr], target + 1)], 100, "each") is False
+    # The documented off-switch brings the old numbers back (all eleven).
+    monkeypatch.setattr(plan_activity, "PAY_GATE_USES_ACTIVITY_PASS", False)
+    old = await plan_activity.load(db_session, *window)
+    assert old.calls[sdr] == target + 2
+    assert gate([measure("dials", "Call dials", old.calls[sdr], target + 1)], 100, "each") is True

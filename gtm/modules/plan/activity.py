@@ -1,9 +1,9 @@
 """Activity the plan's gate counts, per person.
 
 The Quota card's Touches and Dials feed the SDR pay gate (``plan.sdr.card`` -> ``gate``: each touches/dials target at the gate line, or their average, by the plan's ``gate_rule``).
-They keep the rule they had before 20 Nov (the report loaders, with no outreach-only exclusion) while ``PAY_GATE_USES_ACTIVITY_PASS`` is False. Set it True and they take the
-Activity tab's own pass (``analytics.reach``), so Quota and Activity show the same number: calls on a deal past the demo, test prospects, calendar answers, and anything at a
-customer or at an account where a deal is being worked are then out. Rakesh decides when (a one-line change; nothing else moves).
+They take the Activity tab's own pass (``analytics.reach``) while ``PAY_GATE_USES_ACTIVITY_PASS`` is True (the default since 20 Nov, Rakesh's decision), so Quota and Activity show the
+same number: calls on a deal past the demo, test prospects, calendar answers, and anything at a customer or at an account where a deal is being worked (Partnerships: a partner deal
+at Partner fit confirmed or later) are out. False is a one-line off-switch back to the rule they had before (the report loaders, with no outreach-only exclusion).
 
 The figures beside them (emails, LinkedIn, people who answered) have no target, are outside the gate, and always come from the Activity pass.
 """
@@ -22,7 +22,8 @@ from gtm.modules.reports import activity_report, calls, mail
 
 # The social channels the plan counts; the activity report keeps its own WhatsApp column.
 PLAN_CHANNELS = ("linkedin",)
-PAY_GATE_USES_ACTIVITY_PASS = False
+# Rakesh, 20 Nov: new counts everywhere, the gate included. False is a documented off-switch back to the report loaders' numbers (no outreach-only exclusion).
+PAY_GATE_USES_ACTIVITY_PASS = True
 
 
 @dataclass(frozen=True)

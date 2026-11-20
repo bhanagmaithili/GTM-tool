@@ -60,10 +60,10 @@ export function drillQuery(filter: DrillFilter | null): { drill?: string; drill_
   return { drill: filter.key, ...(filter.user ? { drill_user: filter.user } : {}), ...(custom ? { drill_from: filter.from, drill_to: filter.to } : { drill_days: filter.days }) };
 }
 
-/** The link a figure on My numbers opens: its page, everyone's rows (the list is the figure's own, not the viewer's), and the figure's period. Nothing for a figure with no list or a zero. */
-export function drillLink(key: string, scope: Pick<AnalyticsScope, "windowDays" | "from" | "to">, count: number): string | undefined {
+/** The link a figure on My numbers opens: its page, everyone's rows (the list is the figure's own, not the viewer's), and the figure's period. Nothing for a figure with no list, or a zero unless ``always`` (the list then says it is empty). */
+export function drillLink(key: string, scope: Pick<AnalyticsScope, "windowDays" | "from" | "to">, count: number, always = false): string | undefined {
   const drill = DRILLS[key];
-  if (!drill || !(count > 0)) return undefined;
+  if (!drill || !(count > 0 || always)) return undefined;
   const filter: DrillFilter = { key, user: "", days: scope.windowDays, from: scope.from, to: scope.to };
   const base = new URLSearchParams({ mine: "0", ...(drill.page === "deals" ? { view: "table" } : {}) });
   return `/${drill.page}?${writeDrillFilter(base, filter).toString()}`;
