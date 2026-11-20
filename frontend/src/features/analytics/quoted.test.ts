@@ -59,4 +59,18 @@ describe("cutQuoted", () => {
     expect(clipped.endsWith("…") && !clipped.endsWith("……") && !clipped.endsWith("...")).toBe(true);
     expect(clipped.length).toBeLessThanOrEqual(601);
   });
+
+  it("cuts the exact shape of regression 69: message, name, title, address, phone, with no footer after it", () => {
+    const tail = "Jordan Example\nVice President of Operations at Sample Holdings Limited\nA 100 Example Street, Suite 200, Sampletown, ST 00000\nT +1 555 0100";
+    // name-only start, no sign-off, no quote or footer after the block
+    expect(cutQuoted(`no thanks\n${tail}`)).toEqual({ shown: "no thanks", cut: true });
+    expect(cutQuoted(`no thanks\n\n${tail}`)).toEqual({ shown: "no thanks", cut: true });
+    // sign-off start, same block to the end of the text
+    expect(cutQuoted(`no thanks\n\nRegards,\n${tail}`)).toEqual({ shown: "no thanks", cut: true });
+    // ten non-sentence lines to the end are one block
+    const ten = Array.from({ length: 10 }, (_, n) => `Sample Office ${n + 1}, 100 Example Street`).join("\n");
+    expect(cutQuoted(`no thanks\n${tail}\n${ten}`).shown).toBe("no thanks");
+    // and nothing of the block is in the preview
+    expect(cutQuoted(`no thanks\n${tail}`).shown).not.toMatch(/Example|555|Vice President/);
+  });
 });
