@@ -6,6 +6,7 @@ import { money } from "@/shared/lib/money";
 import { FigureLink } from "@/features/plan/FigureLink";
 import { FirstMeetingRows } from "@/features/plan/FirstMeetingRows";
 import { rowsBelowGate } from "@/features/plan/gateRows";
+import { quotaWindow } from "@/features/plan/quotaWindow";
 import { MeasureList } from "@/features/plan/MeasureList";
 import { Meter } from "@/features/plan/Meter";
 import { dealsLink, meetingsLink, type PlanPeriod } from "@/features/plan/planFilter";
@@ -131,6 +132,7 @@ export function AeQuota({ card, gateLine, userId }: { card: AeCard; gateLine: nu
         />
         <CardBody data-tour="quota-activity">
           <MeasureList measures={card.activity} line={gateLine} links={links} />
+          <p className="pt-2 text-xs text-fg-subtle">Counted {quotaWindow(card.window_start, card.window_end)}. The Activity tab counts the period it is set to: set it to these dates to compare.</p>
         </CardBody>
       </Card>
     </div>

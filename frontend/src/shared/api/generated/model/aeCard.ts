@@ -47,6 +47,10 @@ export interface AeCard {
   still_to_close: number;
   /** First meetings waiting on this AE's call. */
   waiting: FirstMeeting[];
+  /** The last day of that month or quarter (inclusive), even when it has not come yet. */
+  window_end: string;
+  /** The first day the card counts: its month's, or its quarter's. */
+  window_start: string;
   won: AeDeal[];
   /** Deals won in the quarter that carry no amount, so they count as nothing. */
   won_without_amount: number;

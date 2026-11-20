@@ -235,7 +235,7 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
     pipeline_met = all(m.percent is not None and m.percent >= 100 for m in pipe[:2] if m.tracked)
     gates = rules.ae.gates
     return AeCard(
-        period="month" if period == "month" else "quarter", quarter_label=quarter.label, year_label=year.label, month_label=month.label,
+        period="month" if period == "month" else "quarter", window_start=span.start, window_end=span.end, quarter_label=quarter.label, year_label=year.label, month_label=month.label,
         quarter_booked=round(quarter_booked, 2), quarter_quota=q_quota, quarter_attainment=round(100 * quarter_booked / q_quota, 1) if q_quota else None,
         year_booked=round(year_booked, 2), year_quota=year_quota, year_attainment=year_attainment, gate=max((g for g in gates if (year_attainment or 0) >= g), default=None),
         next_gate=min((g for g in gates if (year_attainment or 0) < g), default=None), activity=activity, pipeline=pipe,

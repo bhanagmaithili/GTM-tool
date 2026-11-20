@@ -4856,6 +4856,18 @@
             "title": "Waiting",
             "type": "array"
           },
+          "window_end": {
+            "description": "The last day of that month or quarter (inclusive), even when it has not come yet.",
+            "format": "date",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "description": "The first day the card counts: its month's, or its quarter's.",
+            "format": "date",
+            "title": "Window Start",
+            "type": "string"
+          },
           "won": {
             "items": {
               "$ref": "#/components/schemas/AeDeal"
@@ -4894,6 +4906,8 @@
         },
         "required": [
           "period",
+          "window_start",
+          "window_end",
           "quarter_label",
           "year_label",
           "month_label",
@@ -94262,10 +94276,24 @@
           "ramp": {
             "title": "Ramp",
             "type": "boolean"
+          },
+          "window_end": {
+            "description": "The last day of that month or quarter (inclusive), even when it has not come yet.",
+            "format": "date",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "description": "The first day the card counts: its month's, or its quarter's.",
+            "format": "date",
+            "title": "Window Start",
+            "type": "string"
           }
         },
         "required": [
           "period",
+          "window_start",
+          "window_end",
           "month_label",
           "points",
           "pending_points",

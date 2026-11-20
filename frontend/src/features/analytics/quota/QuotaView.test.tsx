@@ -26,7 +26,7 @@ describe("the quota view", () => {
         userId="u1"
         bands={[20, 70, 100]}
         gateLine={80}
-        card={{ period: "quarter", month_label: "November 2026", points: 9, pending_points: 3, quarter_pending_points: 7, pending_meetings: 1, quarter_pending_meetings: 2, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("dials", 470, 2400)], gate_met: false, ramp: false, meetings: [] }}
+        card={{ period: "quarter", window_start: "2026-11-01", window_end: "2026-11-30", month_label: "November 2026", points: 9, pending_points: 3, quarter_pending_points: 7, pending_meetings: 1, quarter_pending_meetings: 2, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("dials", 470, 2400)], gate_met: false, ramp: false, meetings: [] }}
       />,
     );
     expect(screen.getByText("24 of 45")).toBeInTheDocument();
@@ -44,10 +44,23 @@ describe("the quota view", () => {
         userId="u1"
         bands={[20, 70, 100]}
         gateLine={80}
-        card={{ period: "month", month_label: "November 2026", points: 9, pending_points: 3, quarter_pending_points: 7, pending_meetings: 1, quarter_pending_meetings: 2, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("dials", 470, 2400), measure("emails", 488, null)], gate_met: false, ramp: false, meetings: [] }}
+        card={{ period: "month", window_start: "2026-11-01", window_end: "2026-11-30", month_label: "November 2026", points: 9, pending_points: 3, quarter_pending_points: 7, pending_meetings: 1, quarter_pending_meetings: 2, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("dials", 470, 2400), measure("emails", 488, null)], gate_met: false, ramp: false, meetings: [] }}
       />,
     );
     expect(screen.getAllByText(/Counted 1 Nov – \d+ Nov\. The Activity tab counts the period it is set to/).length).toBeGreaterThan(0);
+  });
+
+  it("gives a past quarter its own range, never 'to date'", () => {
+    wrap(
+      <SdrQuota
+        userId="u1"
+        bands={[20, 70, 100]}
+        gateLine={80}
+        card={{ period: "quarter", window_start: "2026-07-01", window_end: "2026-09-30", month_label: "November 2026", points: 9, pending_points: 3, quarter_pending_points: 7, pending_meetings: 1, quarter_pending_meetings: 2, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("dials", 470, 2400), measure("emails", 488, null)], gate_met: false, ramp: false, meetings: [] }}
+      />,
+    );
+    expect(screen.getAllByText(/Counted 1 Jul – 30 Sep\./).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/to date/)).not.toBeInTheDocument();
   });
 
   it("tells an AE which won deals carry no amount and what next quarter needs", () => {
@@ -56,7 +69,7 @@ describe("the quota view", () => {
         userId="u1"
         gateLine={80}
         card={{
-          period: "quarter", quarter_label: "Q3 FY26", year_label: "FY26", month_label: "November 2026", quarter_booked: 0, quarter_quota: 250000, quarter_attainment: 0, year_booked: 0, year_quota: 1160000, year_attainment: 0, gate: null, next_gate: 40,
+          period: "quarter", window_start: "2026-11-01", window_end: "2026-11-30", quarter_label: "Q3 FY26", year_label: "FY26", month_label: "November 2026", quarter_booked: 0, quarter_quota: 250000, quarter_attainment: 0, year_booked: 0, year_quota: 1160000, year_attainment: 0, gate: null, next_gate: 40,
           activity: [measure("roi_reviews", 0, 9, false)], pipeline: [], gate_met: false, ramp: null, won: [], quarter_won: [], won_without_amount: 2, next_quarter_label: "Q4 FY26", next_quarter_quota: 280000, pipeline_needed: 840000, open_pipeline: 610000, still_to_close: 250000, pipeline_buckets: [], held: [], waiting: [],
         }}
       />,
@@ -72,7 +85,7 @@ describe("the quota view", () => {
         userId="u1"
         bands={[20, 70, 100]}
         gateLine={80}
-        card={{ period: "month", month_label: "November 2026", points: 9, pending_points: 0, quarter_pending_points: 0, pending_meetings: 0, quarter_pending_meetings: 0, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("touches", 1010, 1200), measure("dials", 0, 800), measure("qualified_meetings", 6, 10)], gate_met: false, ramp: false, meetings: [] }}
+        card={{ period: "month", window_start: "2026-11-01", window_end: "2026-11-30", month_label: "November 2026", points: 9, pending_points: 0, quarter_pending_points: 0, pending_meetings: 0, quarter_pending_meetings: 0, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("touches", 1010, 1200), measure("dials", 0, 800), measure("qualified_meetings", 6, 10)], gate_met: false, ramp: false, meetings: [] }}
       />,
     );
     const href = (name: RegExp) => screen.getByRole("link", { name }).getAttribute("href");
@@ -89,7 +102,7 @@ describe("the quota view", () => {
         userId="a1"
         gateLine={80}
         card={{
-          period: "quarter", quarter_label: "Q3 FY26", year_label: "FY26", month_label: "November 2026", quarter_booked: 90000, quarter_quota: 250000, quarter_attainment: 36, year_booked: 0, year_quota: 1160000, year_attainment: 0, gate: null, next_gate: 40,
+          period: "quarter", window_start: "2026-11-01", window_end: "2026-11-30", quarter_label: "Q3 FY26", year_label: "FY26", month_label: "November 2026", quarter_booked: 90000, quarter_quota: 250000, quarter_attainment: 36, year_booked: 0, year_quota: 1160000, year_attainment: 0, gate: null, next_gate: 40,
           activity: [measure("qualified_first_meetings", 2, 48), measure("roi_reviews", 0, 9)], pipeline: [{ ...measure("new_qualified", 60000, 1200000), unit: "usd" as const }], gate_met: false, ramp: null, won: [], quarter_won: [], won_without_amount: 1,
           next_quarter_label: "Q4 FY26", next_quarter_quota: 280000, pipeline_needed: 840000, open_pipeline: 260000, still_to_close: 160000, pipeline_buckets: [{ key: "this" as const, label: "Closing Q3 FY26", amount: 100000, deals: 2 }, { key: "next" as const, label: "Closing Q4 FY26", amount: 260000, deals: 3 }, { key: "unscheduled" as const, label: "No close date", amount: 0, deals: 0 }], held: [], waiting: [],
         }}

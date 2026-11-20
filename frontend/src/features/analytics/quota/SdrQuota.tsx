@@ -41,7 +41,7 @@ export function SdrQuota({ card, bands, gateLine, userId }: { card: SdrCard; ban
   const activityLink = (kind: string) => `/sales-analytics/quota?list=${kind}&person=${userId}&period=${period}`;
   const below = rowsBelowGate(card.activity, gateLine);
   // These three come from the Activity tab's own pass, over this card's dates; the Activity tab counts whatever period it is set to, so the two only match when set the same.
-  const counted = `Counted ${quotaWindow(card.period === "quarter" ? "quarter" : "month", card.month_label, card.quarter_label)}. The Activity tab counts the period it is set to: set it to these dates to compare.`;
+  const counted = `Counted ${quotaWindow(card.window_start, card.window_end)}. The Activity tab counts the period it is set to: set it to these dates to compare.`;
   const partNotes = { emails: counted, linkedin: counted, responded: counted };
   const links = { touches: activityLink("touches"), dials: activityLink("dials"), emails: activityLink("emails"), linkedin: activityLink("linkedin"), responded: activityLink("responded"), qualified_meetings: meetingsLink("counted", userId, period) };
   return (

@@ -71,7 +71,7 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
         measure("responded", "People who answered (call, email or LinkedIn)", activity.responded[user_id], None),
     ]
     return SdrCard(
-        period="quarter" if period == "quarter" else "month", month_label=month.label, points=points, pending_points=pending, pending_meetings=pending_meetings, quarter_pending_meetings=quarter_pending_meetings, quarter_pending_points=quarter_pending, quota=quota, attainment=attainment,
+        period="quarter" if period == "quarter" else "month", window_start=span.start, window_end=span.end, month_label=month.label, points=points, pending_points=pending, pending_meetings=pending_meetings, quarter_pending_meetings=quarter_pending_meetings, quarter_pending_points=quarter_pending, quota=quota, attainment=attainment,
         band=max((b for b in rules.sdr.bands if attainment >= b), default=None), expected_by_now=round(quota * elapsed / total_days, 1),
         quarter_label=quarter.label, quarter_points=quarter_points, quarter_quota=quarter_quota,
         quarter_attainment=round(100 * quarter_points / quarter_quota, 1) if quarter_quota else 0.0,

@@ -36,4 +36,8 @@ export interface SdrCard {
   quarter_quota: number;
   quota: number;
   ramp: boolean;
+  /** The last day of that month or quarter (inclusive), even when it has not come yet. */
+  window_end: string;
+  /** The first day the card counts: its month's, or its quarter's. */
+  window_start: string;
 }

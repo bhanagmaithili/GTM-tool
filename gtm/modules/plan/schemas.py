@@ -238,6 +238,8 @@ Period = Literal["month", "quarter"]
 
 class SdrCard(BaseModel):
     period: Period
+    window_start: date = Field(description="The first day the card counts: its month's, or its quarter's.")
+    window_end: date = Field(description="The last day of that month or quarter (inclusive), even when it has not come yet.")
     month_label: str
     points: int
     pending_points: int = Field(description="Points waiting on the AE's call this month, at the account's motion.")
@@ -288,6 +290,8 @@ class PipelineBucket(BaseModel):
 
 class AeCard(BaseModel):
     period: Period
+    window_start: date = Field(description="The first day the card counts: its month's, or its quarter's.")
+    window_end: date = Field(description="The last day of that month or quarter (inclusive), even when it has not come yet.")
     quarter_label: str
     year_label: str
     month_label: str
