@@ -5,6 +5,7 @@ import { formatNumber } from "@/shared/lib/format";
 import { FigureLink } from "@/features/plan/FigureLink";
 import { FirstMeetingRows } from "@/features/plan/FirstMeetingRows";
 import { rowsBelowGate } from "@/features/plan/gateRows";
+import { quotaWindow } from "@/features/plan/quotaWindow";
 import { MeasureList } from "@/features/plan/MeasureList";
 import { Meter } from "@/features/plan/Meter";
 import { meetingsLink } from "@/features/plan/planFilter";
@@ -39,6 +40,9 @@ export function SdrQuota({ card, bands, gateLine, userId }: { card: SdrCard; ban
   const pending = quarter ? card.quarter_pending_points : card.pending_points;
   const activityLink = (kind: string) => `/sales-analytics/quota?list=${kind}&person=${userId}&period=${period}`;
   const below = rowsBelowGate(card.activity, gateLine);
+  // These three come from the Activity tab's own pass, over this card's dates; the Activity tab counts whatever period it is set to, so the two only match when set the same.
+  const counted = `Counted ${quotaWindow(card.period === "quarter" ? "quarter" : "month", card.month_label, card.quarter_label)}. The Activity tab counts the period it is set to: set it to these dates to compare.`;
+  const partNotes = { emails: counted, linkedin: counted, responded: counted };
   const links = { touches: activityLink("touches"), dials: activityLink("dials"), emails: activityLink("emails"), linkedin: activityLink("linkedin"), responded: activityLink("responded"), qualified_meetings: meetingsLink("counted", userId, period) };
   return (
     <div className="flex flex-col gap-4">
@@ -98,7 +102,7 @@ export function SdrQuota({ card, bands, gateLine, userId }: { card: SdrCard; ban
           }
         />
         <CardBody data-tour="quota-activity">
-          <MeasureList measures={card.activity} line={gateLine} notes={NOTES} links={links} />
+          <MeasureList measures={card.activity} line={gateLine} notes={{ ...NOTES, ...partNotes }} links={links} />
         </CardBody>
       </Card>
 
