@@ -6,9 +6,9 @@ import { useGetAnalyticsActivity } from "@/shared/api/generated/analytics/analyt
 import type { RepActivity } from "@/shared/api/generated/model";
 import type { ActivityMetric } from "@/shared/api/legacyDrilldowns";
 import { cn } from "@/shared/lib/cn";
-import { formatNumber } from "@/shared/lib/format";
 import { Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
 import { ActivitySheet, type ActivityDrill } from "../ActivitySheet";
+import { ActivityKindSheet, type KindDrill } from "./ActivityKindSheet";
 import { v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 import { CampaignCard } from "./CampaignCard";
 import { CardTitle } from "./CardTitle";
@@ -18,20 +18,26 @@ import { UnassignedTouchesSheet } from "./UnassignedTouchesSheet";
 
 const BY_HAND = "Touches the rep logged or marked sent themselves. By hand: nothing checks them, they have no target, and they are never added into calls, emails or LinkedIn.";
 type Open = (row: RepActivity, metric: ActivityMetric, title: string) => void;
+type OpenKind = (row: RepActivity, drill: Omit<KindDrill, "repId" | "repName">) => void;
 
 /** Whose deals a person's number counts: an AE's own, an SDR's sourced, anyone else's either. */
 function dealList(row: RepActivity, ae: ActivityMetric, sdr: ActivityMetric, either: ActivityMetric): ActivityMetric {
   return row.role === "ae" ? ae : row.role === "sdr" ? sdr : either;
 }
 
-function columns(open: Open, ae: boolean, others = false): Column<RepActivity>[] {
+function columns(open: Open, openKind: OpenKind, ae: boolean, others = false): Column<RepActivity>[] {
   return [
     { key: "reached", label: "People reached", hint: "Different people they reached with any kind of touch: a call, an email, LinkedIn, WhatsApp, iMessage or a video pitch.", value: (r) => r.reached },
-    { key: "calls", label: "Calls", hint: "Calls logged, one per call, leaving out calls on deals past the demo. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => open(r, "calls", "Calls") },
-    { key: "emails", label: "Emails", hint: "Emails sent, each once. Imported history is left out.", value: (r) => r.emails, open: (r) => open(r, "emails", "Emails") },
-    { key: "connects", label: "LinkedIn connects", hint: "Connection requests sent: confirmed by Watchtower or marked sent by the rep. The same number My numbers shows.", value: (r) => r.linkedin_connects ?? 0 },
-    { key: "messages", label: "LinkedIn messages", hint: "LinkedIn messages sent, same sources. Replies that came in are not counted.", value: (r) => r.linkedin_messages ?? 0 },
-    { key: "linkedin", label: "LinkedIn", hint: "LinkedIn touches logged; accepted is what the rep logged.", value: (r) => r.linkedin, sub: (r) => (r.accepted ? `${formatNumber(r.accepted)} accepted` : ""), open: (r) => open(r, "linkedin_reachouts", "LinkedIn") },
+    { key: "calls", label: "Calls", hint: "Calls logged, one per call, leaving out calls on deals past the demo. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => openKind(r, { kind: "calls", title: "Calls" }) },
+    { key: "connected", label: "Calls connected", hint: "The calls above that connected.", value: (r) => r.connected, open: (r) => openKind(r, { kind: "calls", title: "Connected calls", connected: true }) },
+    { key: "emails", label: "Emails sent", hint: "Emails sent, each once. Imported history is left out.", value: (r) => r.emails, open: (r) => openKind(r, { kind: "emails", title: "Emails sent" }) },
+    { key: "email_bounced", label: "Emails bounced", hint: "Campaign emails of theirs that bounced in the period.", value: (r) => r.email_bounced ?? 0, open: (r) => openKind(r, { kind: "email_bounced", title: "Emails bounced" }) },
+    { key: "email_replies", label: "Email replies", hint: "Different people who emailed back.", value: (r) => r.email_replies ?? 0, open: (r) => openKind(r, { kind: "email_replies", title: "Email replies" }) },
+    { key: "email_positive", label: "Replies positive", hint: "Of the people who emailed back, those whose latest outcome is positive.", value: (r) => r.email_positive ?? 0, open: (r) => openKind(r, { kind: "email_replies", title: "Positive email replies", tone: "positive" }) },
+    { key: "email_negative", label: "Replies negative", hint: "Of the people who emailed back, those whose latest outcome is a no or an opt-out.", value: (r) => r.email_negative ?? 0, open: (r) => openKind(r, { kind: "email_replies", title: "Negative email replies", tone: "negative" }) },
+    { key: "connects", label: "LinkedIn connects", hint: "Connection requests sent: confirmed by Watchtower or marked sent by the rep. The same number My numbers shows.", value: (r) => r.linkedin_connects ?? 0, open: (r) => openKind(r, { kind: "linkedin_connects", title: "LinkedIn connection requests" }) },
+    { key: "accepted", label: "Connects accepted", hint: "Requests the person accepted, from Watchtower's view of the rep's link with them. The same rule as the campaign funnel.", value: (r) => r.accepted ?? 0, open: (r) => openKind(r, { kind: "linkedin_accepted", title: "Accepted connection requests" }) },
+    { key: "messages", label: "LinkedIn messages", hint: "LinkedIn messages sent, same sources. Replies that came in are not counted.", value: (r) => r.linkedin_messages ?? 0, open: (r) => openKind(r, { kind: "linkedin_messages", title: "LinkedIn messages" }) },
     { key: "voicemails", label: "Voicemails left", hint: "Calls logged with the outcome Left a voicemail. They are also counted in Calls.", value: (r) => r.voicemails ?? 0 },
     { key: "whatsapp", label: "WhatsApp", hint: BY_HAND, value: (r) => r.whatsapp ?? 0 },
     { key: "imessage", label: "iMessage", hint: BY_HAND, value: (r) => r.imessage ?? 0 },
@@ -61,12 +67,14 @@ function Section({ icon, title, hint, children }: { icon: ReactNode; title: stri
 export function ActivityView({ scope }: { scope: AnalyticsScope }) {
   const activity = useGetAnalyticsActivity(v2Params(scope), { query: { placeholderData: keepPreviousData } });
   const [drill, setDrill] = useState<ActivityDrill | null>(null);
+  const [kindDrill, setKindDrill] = useState<KindDrill | null>(null);
   const [unassignedOpen, setUnassignedOpen] = useState(false);
   if (activity.isLoading) return <Skeleton className="h-96" />;
   if (activity.error || !activity.data) return <ErrorState title="Couldn't load activity" />;
   const { sdrs, aes, others, no_rep: noRep, sdr_targets: targets, campaign } = activity.data;
   const unassignedTouches = (noRep.unassigned_calls ?? 0) + (noRep.unassigned_emails ?? 0) + (noRep.unassigned_linkedin ?? 0);
   const open: Open = (row, metric, title) => setDrill({ metric, repId: row.id, repName: row.name, title });
+  const openKind: OpenKind = (row, found) => setKindDrill({ ...found, repId: row.id, repName: row.name });
   const targetLine = [
     targets.emails_sent ? `${targets.emails_sent} emails` : "",
     targets.demos_booked ? `${targets.demos_booked} meetings booked` : "",
@@ -75,14 +83,14 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
   return (
     <div data-tour="analytics-activity" className={cn("flex flex-col gap-5 transition-opacity", activity.isPlaceholderData && "opacity-60")}>
       <Section icon={<Headset aria-hidden className="size-4 text-fg-muted" />} title="SDRs">
-        <NumberTable rows={sdrs} columns={columns(open, false)} total rowKey={(r) => r.id} first={{ label: "SDR", value: (r) => r.name }} />
+        <NumberTable rows={sdrs} columns={columns(open, openKind, false)} total rowKey={(r) => r.id} first={{ label: "SDR", value: (r) => r.name }} />
         {targetLine ? <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Weekly targets: {targetLine}.</p> : null}
       </Section>
       <Section icon={<Briefcase aria-hidden className="size-4 text-fg-muted" />} title="AEs">
-        <NumberTable rows={aes} columns={columns(open, true)} total rowKey={(r) => r.id} first={{ label: "AE", value: (r) => r.name }} />
+        <NumberTable rows={aes} columns={columns(open, openKind, true)} total rowKey={(r) => r.id} first={{ label: "AE", value: (r) => r.name }} />
       </Section>
       <Section icon={<UserRound aria-hidden className="size-4 text-fg-muted" />} title="Also selling" hint="They hold deals or reached out but aren't on the sales plan, so the plan's measures don't apply.">
-        <NumberTable rows={others} columns={columns(open, true, true)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />
+        <NumberTable rows={others} columns={columns(open, openKind, true, true)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />
         {noRep.emails || noRep.calls || noRep.linkedin ? (
           <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">
             No current rep: {many(noRep.emails, "email")}, {many(noRep.calls, "call")} and {many(noRep.linkedin, "LinkedIn touch", "LinkedIn touches")} from people who have left. They count in the team's work, not on anyone's row.
@@ -109,6 +117,7 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
       </Section>
       <CampaignCard campaign={campaign} />
       {drill ? <ActivitySheet drill={drill} scope={scope} onClose={() => setDrill(null)} /> : null}
+      {kindDrill ? <ActivityKindSheet drill={kindDrill} scope={scope} onClose={() => setKindDrill(null)} /> : null}
       {unassignedOpen ? <UnassignedTouchesSheet scope={scope} onClose={() => setUnassignedOpen(false)} /> : null}
     </div>
   );

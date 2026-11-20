@@ -36,9 +36,10 @@ enrollments = ws.table("enrollments",
     column("replied_at"), column("reply_tone", String), column("stop_reason", String), column("workspace", String),
 )  # fmt: skip
 step_runs = ws.table("sequence_step_runs", column("enrollment_id", UUID), column("kind", String), column("status", String), column("outcome", String), column("bounced_at"))
-drafts = ws.table("outreach_draft", column("enrollment_id", UUID), column("status", String), column("sent_at"), column("bounced_at"), column("workspace", String))
+drafts = ws.table("outreach_draft", column("enrollment_id", UUID), column("contact_id", UUID), column("channel", String), column("subject", String), column("status", String), column("sent_at"), column("bounced_at"), column("workspace", String))
 sequences = ws.table("sequences", column("id", UUID), column("name", String), column("reviewed", Boolean), column("workspace", String))
 inboxes = table("outreach_inbox", column("id", UUID))
+link = table("contact_linkedin_link", column("contact_id", UUID), column("user_id", UUID), column("status", String))
 linkedin_events = table("linkedin_send_event", column("rep_user_id", UUID), column("contact_id", UUID), column("type", String))
 tasks = ws.table("tasks", column("assigned_to_id", UUID), column("status", String), column("due_at"), column("workspace", String))
 users = table("users", column("id", UUID), column("name", String), column("email", String), column("role", String), column("is_active", Boolean))

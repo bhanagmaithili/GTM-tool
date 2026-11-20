@@ -125,7 +125,7 @@ async def test_activity_gives_everyone_on_the_plan_a_row_and_names_who_is_gone(a
     body = await _get(api, token, "activity", window_days=7)
 
     sdrs = {row["name"]: row for row in body["sdrs"]}
-    assert (sdrs["Sam SDR"]["calls"], sdrs["Sam SDR"]["connected"], sdrs["Sam SDR"]["linkedin"], sdrs["Sam SDR"]["accepted"], sdrs["Sam SDR"]["responded"]) == (1, 1, 1, 1, 1)
+    assert (sdrs["Sam SDR"]["calls"], sdrs["Sam SDR"]["connected"], sdrs["Sam SDR"]["linkedin"], sdrs["Sam SDR"]["accepted"], sdrs["Sam SDR"]["responded"]) == (1, 1, 1, 0, 1)  # the words in a rep's log no longer make an Accepted: only Watchtower's link does (D1, R4.3)
     assert sdrs["Quiet SDR"]["calls"] == 0
     assert next(row for row in body["aes"] if row["name"] == "Ada AE")["linkedin"] == 1
     assert "Also Sells" in {row["name"] for row in body["others"]}

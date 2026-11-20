@@ -25,8 +25,9 @@ from gtm.modules.analytics.vocabulary import Stages, geography_of
 from gtm.modules.analytics.window import Window
 
 Kind = Literal["accounts", "people", "deals"]
-ActivityKind = Literal["calls", "emails", "linkedin_connects", "linkedin_messages"]
-_WANTED = {"calls": "call", "emails": "email", "linkedin_connects": "linkedin_connect", "linkedin_messages": "linkedin_message"}
+ActivityKind = Literal["calls", "emails", "email_replies", "email_bounced", "linkedin_connects", "linkedin_accepted", "linkedin_messages"]
+_WANTED = {"calls": "call", "emails": "email", "email_replies": "email_reply", "email_bounced": "email_bounced", "linkedin_connects": "linkedin_connect", "linkedin_accepted": "linkedin_connect", "linkedin_messages": "linkedin_message"}
+Tone = Literal["positive", "negative"]
 DEAL_STEPS = ("meeting", "demo_done", "qualified", "poc", "commercial", "won")
 # Each linkable measure and the page it opens: the funnel's steps by their key, and the tiles that count something else.
 KINDS: dict[str, Kind] = {
@@ -105,8 +106,15 @@ async def ids_for(session: AsyncSession, key: str, window: Window, stages: Stage
     raise KeyError(key)
 
 
-async def events(session: AsyncSession, kind: ActivityKind, window: Window, stages: Stages, *, me: uuid.UUID, connected: bool = False) -> list[reach_rules.Event]:
-    """Every call, email or LinkedIn touch counted for this person in the period, newest first: the Calls and Emails tiles are this list's length."""
-    work = (await reach_rules.load(session, window.start, window.end, stages, keep=me)).by_rep.get(me) or reach_rules.Work()
+async def events(session: AsyncSession, kind: ActivityKind, window: Window, stages: Stages, *, me: uuid.UUID, connected: bool = False, tone: Tone | None = None) -> list[reach_rules.Event]:
+    """Every call, email or LinkedIn touch counted for this person in the period, newest first: each tile's number is this list's length.
+
+    ``tone``: of the people who wrote back, those whose latest outcome is positive, or negative (a no or an opt-out): the lines under Replies.
+    """
+    reach = await reach_rules.load(session, window.start, window.end, stages, keep=me)
+    work = reach.by_rep.get(me) or reach_rules.Work()
     wanted = _WANTED[kind]
-    return sorted((event for event in work.events if event.channel == wanted and (event.connected or not connected)), key=lambda event: event.at, reverse=True)
+    found = [event for event in work.events if event.channel == wanted and (event.connected or not connected) and (event.accepted or kind != "linkedin_accepted")]
+    if tone:
+        found = [event for event in found if event.contact_id in reach.people and (reach.positive({event.contact_id}) if tone == "positive" else reach.negative({event.contact_id}))]
+    return sorted(found, key=lambda event: event.at, reverse=True)

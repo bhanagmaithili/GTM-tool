@@ -49,6 +49,7 @@ def activity_row(member: team.Member, reach: Reach, items: list[steps.Milestone]
     return RepActivity(
         id=member.id, name=member.name, role=member.role, reached=len(work.reached), responded=len(work.responded), email_replies=len(work.email_replied), positive=reach.positive(work.responded),
         negative=reach.negative(work.responded), calls=work.calls, connected=work.connected, emails=work.emails, linkedin=work.linkedin, linkedin_connects=work.connects, linkedin_messages=work.messages, accepted=work.accepted,
+        email_bounced=work.bounced, email_positive=reach.positive(work.email_replied), email_negative=reach.negative(work.email_replied),
         # Sent by the rep by hand and taken on their word (Rakesh, 14 Nov): shown on their own, never added into calls, emails or LinkedIn, and with no target.
         voicemails=work.voicemails, **{kind: (by_hand or Counter())[(member.id, kind)] for kind in BY_HAND},
         meetings=meetings[member.id], new_meetings=steps.new_for(items, "meeting", window, member.id, member.role), booked=steps.count(items, "meeting", window, one), demos=steps.count(items, "demo_done", window, one),

@@ -1,8 +1,10 @@
 """Who did what to whom in a period: calls, emails and LinkedIn per person, and which people they reached and heard back from.
 
-Calls and emails are counted by the rules the reports use (gtm.modules.reports). Responded means a call connected or
-someone emailed back: inbox sync stores mail received with no event, so a reply is any synced mail from outside us on a
-known person. LinkedIn replies aren't recorded yet. Test prospects count for nobody.
+Calls and emails are counted by the rules the reports use (gtm.modules.reports). Responded means a call connected,
+someone emailed back (inbox sync stores mail received with no event, so a reply is any synced mail from outside us on a
+known person) or wrote back on LinkedIn (a ``reply_received`` touch, R20). A LinkedIn request is Accepted when the rep's
+link with the person says so (Watchtower, ``campaign_channels.ACCEPTED``): the one definition the campaign funnel uses too.
+Test prospects count for nobody.
 """
 from __future__ import annotations
 
@@ -14,7 +16,8 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.analytics.journey_tables import accounts, people, touches
+from gtm.modules.analytics.campaign_channels import ACCEPTED
+from gtm.modules.analytics.journey_tables import accounts, drafts, enrollments, link, people, touches
 from gtm.modules.analytics.tables import deals
 from gtm.modules.analytics.vocabulary import WON, Stages, geography_of
 from gtm.modules.reports import calls as call_rules
@@ -23,9 +26,6 @@ from gtm.modules.sequences import touch_kinds
 from gtm.modules.accounts import touch_owners
 from gtm.platform import ownership
 from gtm.platform.domains import is_test_prospect
-
-# What a rep's log of a LinkedIn touch says once the person has accepted, as the classic scorecard reads it.
-ACCEPTED_WORDS = ("meeting booked via linkedin", "follow-up", "follow_up", "accepted")
 
 
 # Every kind of touch a rep logs or marks sent by hand counts as reaching the person (sequences.touch_kinds). Calls and emails are read from their own records.
@@ -36,13 +36,15 @@ class Event:
     """One call or email behind a count, kept for the person ``load(keep=...)`` names, so a count and the list behind it are one pass."""
 
     at: datetime
-    channel: str  # "call", "email", "linkedin_connect" or "linkedin_message"
+    channel: str  # "call", "email", "email_reply", "email_bounced", "linkedin_connect" or "linkedin_message"
     contact_id: uuid.UUID | None
     deal_id: uuid.UUID | None
     person: str | None = None
     subject: str | None = None
     outcome: str | None = None
     connected: bool = False
+    # A LinkedIn connection request the person accepted (the rep's link with them says so).
+    accepted: bool = False
     # Why it is this rep's, and who owns the account now (the current-owner rule): shown on every activity list.
     why: str = ""
     account_owner: str = ""
@@ -59,7 +61,10 @@ class Work:
     # The same LinkedIn touches split: connection requests sent, and every other LinkedIn message. linkedin == connects + messages.
     connects: int = 0
     messages: int = 0
+    # Connection requests the person accepted, by the rep's Watchtower link: part of ``connects``.
     accepted: int = 0
+    # Emails of theirs that bounced in the period (a sent draft whose ``bounced_at`` fell in it).
+    bounced: int = 0
     reached: set[uuid.UUID] = field(default_factory=set)
     responded: set[uuid.UUID] = field(default_factory=set)
     email_replied: set[uuid.UUID] = field(default_factory=set)
@@ -97,6 +102,8 @@ class Reach:
             total.calls, total.connected = total.calls + work.calls, total.connected + work.connected
             total.emails, total.linkedin, total.accepted = total.emails + work.emails, total.linkedin + work.linkedin, total.accepted + work.accepted
             total.connects, total.messages = total.connects + work.connects, total.messages + work.messages
+            total.bounced += work.bounced
+            total.email_replied |= work.email_replied
             total.reached |= work.reached
             total.responded |= work.responded
         return total
@@ -132,6 +139,7 @@ async def load(
 
     by_rep: dict[uuid.UUID | None, Work] = defaultdict(Work)
     owners = await touch_owners.touch_owners(session)
+    accepted_links = {(row.contact_id, row.user_id) for row in (await session.execute(select(link.c.contact_id, link.c.user_id).where(link.c.status.in_(ACCEPTED)))).all()}
     for call in await call_rules.load(session, start, end, owners):
         if not counts(call.contact_id, call.deal_id) or call.deal_id in advanced:
             continue
@@ -147,6 +155,7 @@ async def load(
                 work.responded.add(call.contact_id)
 
     await _emails(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned)
+    await _bounces(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned)
 
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
     logged = await session.execute(
@@ -177,9 +186,10 @@ async def load(
         connect = row.event == "linkedin_connect"
         work.connects += connect
         work.messages += not connect
+        taken = connect and rep is not None and (row.contact_id, rep) in accepted_links
+        work.accepted += taken
         if (rep is not None and rep == keep) or (rep is None and keep_unassigned):
-            work.events.append(Event(row.at, "linkedin_connect" if connect else "linkedin_message", row.contact_id, row.deal_id, subject="Connection request" if connect else "Message", why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner))
-        work.accepted += any(word in (row.content or "").lower() for word in ACCEPTED_WORDS)
+            work.events.append(Event(row.at, "linkedin_connect" if connect else "linkedin_message", row.contact_id, row.deal_id, subject="Connection request" if connect else "Message", accepted=taken, why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner))
         if row.contact_id in known:
             work.reached.add(row.contact_id)
     return Reach(dict(by_rep), known)
@@ -221,5 +231,28 @@ async def _emails(session: AsyncSession, start: datetime, end: datetime, known: 
             if not credit.counts:
                 continue
             replier = by_rep[credit.rep]
+            first_reply = row.contact_id not in replier.email_replied
             replier.responded.add(row.contact_id)
             replier.email_replied.add(row.contact_id)
+            # One line per person who wrote back, so the list's length is the Replies count.
+            if first_reply and ((credit.rep is not None and credit.rep == keep) or (credit.rep is None and keep_unassigned)):
+                replier.events.append(Event(row.created_at, "email_reply", row.contact_id, row.deal_id, person=row.email_from, subject=row.email_subject, why=_with_doer(credit.why, credit.rep, None, owners), account_owner=credit.account_owner))
+
+
+async def _bounces(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None, owners: ownership.TouchOwners, keep_unassigned: bool = False) -> None:
+    """Campaign emails that bounced in the period, for the rep who sent them: one per email."""
+    rows = (await session.execute(
+        select(drafts.c.bounced_at, drafts.c.contact_id, drafts.c.subject, enrollments.c.sender_id)
+        .join(enrollments, enrollments.c.id == drafts.c.enrollment_id)
+        .where(drafts.c.channel == "email", drafts.c.bounced_at >= start, drafts.c.bounced_at < end)
+    )).all()  # fmt: skip
+    for row in rows:
+        if not counts(row.contact_id, None):
+            continue
+        credit = owners.credit(row.sender_id, row.contact_id, None)
+        if not credit.counts:
+            continue
+        rep = credit.rep
+        by_rep[rep].bounced += 1
+        if (rep is not None and rep == keep) or (rep is None and keep_unassigned):
+            by_rep[rep].events.append(Event(row.bounced_at, "email_bounced", row.contact_id, None, subject=row.subject, why=_with_doer(credit.why, rep, row.sender_id, owners), account_owner=credit.account_owner))

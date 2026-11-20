@@ -11,6 +11,10 @@ kind: GetAnalyticsMineActivityKind;
 user_id?: string | null;
 connected?: boolean;
 /**
+ * Of the people who wrote back, those whose latest outcome is positive, or negative.
+ */
+tone?: 'positive' | 'negative' | null;
+/**
  * Search a person's name or company.
  */
 q?: string | null;
