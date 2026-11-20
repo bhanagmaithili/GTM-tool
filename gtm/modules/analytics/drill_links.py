@@ -40,12 +40,21 @@ async def drilled_ids(session: AsyncSession, actor: Actor, key: str, kind: drill
     return frozenset(await drill.ids_for(session, key, window, await load_stages(session), me=who, role=person.role))
 
 
-async def activity_rows(session: AsyncSession, actor: Actor, kind: drill.ActivityKind, user_id: uuid.UUID | None, window: Window, *, connected: bool = False, q: str | None = None,
+async def activity_rows(session: AsyncSession, actor: Actor, kind: drill.ActivityKind, user_id: uuid.UUID | None, window: Window, *, connected: bool = False, tone: drill.Tone | None = None, q: str | None = None,
                         channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:  # fmt: skip
     who = allowed(actor, user_id)
-    found = await drill.events(session, kind, window, await load_stages(session), me=who, connected=connected)
-    raws = [_Raw(at=e.at, channel="linkedin" if e.channel.startswith("linkedin") else e.channel, kind="call" if e.channel == "call" else "send", contact_id=e.contact_id, deal_id=e.deal_id, person=_line(e.person, 80), subject=_line(e.subject), outcome=e.outcome, why=e.why, account_owner=e.account_owner) for e in found]
+    found = await drill.events(session, kind, window, await load_stages(session), me=who, connected=connected, tone=tone)
+    raws = [_Raw(at=e.at, channel=_channel(e.channel), kind="call" if e.channel == "call" else "send", contact_id=e.contact_id, deal_id=e.deal_id, person=_line(e.person, 80), subject=_line(e.subject), outcome=e.outcome, why=e.why, account_owner=e.account_owner) for e in found]
     return await page(session, raws, q=q, channel=channel, offset=offset, limit=limit)
+
+
+# The lines a rep's own touches are: replies and bounces are what came back, so they are no part of the Unassigned touches figure.
+_TOUCHES = frozenset({"call", "email", "linkedin_connect", "linkedin_message"})
+
+
+def _channel(name: str) -> str:
+    """The list's channel for an event: every LinkedIn touch is linkedin, every email line (sent, reply, bounce) is email."""
+    return "linkedin" if name.startswith("linkedin") else "email" if name.startswith("email") else name
 
 
 async def unassigned_rows(session: AsyncSession, actor: Actor, window: Window, geographies: set[str], *, q: str | None = None, channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:
@@ -53,8 +62,8 @@ async def unassigned_rows(session: AsyncSession, actor: Actor, window: Window, g
     if not actor.can("view_team_scorecards"):
         raise Forbidden("Only admins and the Head of Sales see the touches nobody owns.")
     work = (await drill_reach(session, window, geographies)).by_rep.get(None)
-    found = sorted(work.events if work else [], key=lambda event: event.at, reverse=True)
-    raws = [_Raw(at=e.at, channel="linkedin" if e.channel.startswith("linkedin") else e.channel, kind="call" if e.channel == "call" else "send", contact_id=e.contact_id, deal_id=e.deal_id, person=_line(e.person, 80), subject=_line(e.subject), outcome=e.outcome, why=e.why, account_owner=e.account_owner) for e in found]
+    found = sorted((event for event in (work.events if work else []) if event.channel in _TOUCHES), key=lambda event: event.at, reverse=True)
+    raws = [_Raw(at=e.at, channel=_channel(e.channel), kind="call" if e.channel == "call" else "send", contact_id=e.contact_id, deal_id=e.deal_id, person=_line(e.person, 80), subject=_line(e.subject), outcome=e.outcome, why=e.why, account_owner=e.account_owner) for e in found]
     return await page(session, raws, q=q, channel=channel, offset=offset, limit=limit)
 
 

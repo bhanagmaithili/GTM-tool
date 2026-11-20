@@ -175,3 +175,32 @@ async def test_linkedin_connects_and_messages_are_counted_apart_and_each_opens_i
     team = await _get(api, "/api/v2/analytics/activity", w["admin"])
     row = next(r for r in team["sdrs"] if r["id"] == str(w["sdr_id"]))
     assert (row["linkedin_connects"], row["linkedin_messages"]) == (2, 1)
+
+
+async def test_accepted_follows_the_watchtower_link_and_every_email_number_opens_its_list(api, db_session):
+    w = await _world(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Acc Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    people = [await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"ac{i}.{uuid.uuid4().hex[:6]}@acc.example") for i in range(3)]
+    sent = dict(type="linkedin", medium="linkedin", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT)
+    # The words a rep types never decide it: only the link Watchtower keeps for the rep and the person does.
+    await add_activity(db_session, **sent, contact_id=people[0], content="Hi", metadata={"event": "linkedin_connect"})
+    await add_activity(db_session, **sent, contact_id=people[1], content="accepted, follow-up booked", metadata={"event": "linkedin_connect"})
+    await insert_row(db_session, "contact_linkedin_link", contact_id=people[0], user_id=w["sdr_id"], status="connected", source="watchtower", updated_at=now)
+    # A bounced campaign email, for the rep who sent it.
+    sequence = await insert_row(db_session, "sequences", name="Cadence", shared=True, owner_id=w["sdr_id"], created_at=now, updated_at=now)
+    enrollment = await insert_row(db_session, "enrollments", contact_id=people[2], sequence_id=sequence, enrolled_by=w["sdr_id"], sender_id=w["sdr_id"], enrolled_at=now, current_step=1, status="active")
+    await insert_row(db_session, "outreach_draft", enrollment_id=enrollment, contact_id=people[2], workspace="sales", channel="email", subject="Hello", status="sent", sent_at=now - RECENT, bounced_at=now - RECENT)
+    await db_session.commit()
+
+    team = await _get(api, "/api/v2/analytics/activity", w["admin"])
+    row = next(r for r in team["sdrs"] if r["id"] == str(w["sdr_id"]))
+    assert (row["linkedin_connects"], row["accepted"], row["email_bounced"]) == (2, 1, 1)
+    for kind, key in (("linkedin_accepted", "accepted"), ("linkedin_connects", "linkedin_connects"), ("email_bounced", "email_bounced"), ("email_replies", "email_replies"), ("emails", "emails"), ("calls", "calls")):
+        listed = await _get(api, "/api/v2/analytics/mine/activity-rows", w["admin"], kind=kind, user_id=str(w["sdr_id"]))
+        assert listed["total"] == len(listed["items"]) == row[key], kind
+    for tone, key in (("positive", "email_positive"), ("negative", "email_negative")):
+        listed = await _get(api, "/api/v2/analytics/mine/activity-rows", w["admin"], kind="email_replies", user_id=str(w["sdr_id"]), tone=tone)
+        assert listed["total"] == len(listed["items"]) == row[key], tone
+    connected = await _get(api, "/api/v2/analytics/mine/activity-rows", w["admin"], kind="calls", user_id=str(w["sdr_id"]), connected=True)
+    assert connected["total"] == row["connected"]

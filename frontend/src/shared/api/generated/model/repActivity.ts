@@ -6,12 +6,19 @@
  */
 
 export interface RepActivity {
-  accepted: number;
+  /** Connection requests the person accepted, by the rep's Watchtower link with them: part of linkedin_connects. */
+  accepted?: number;
   booked: number;
   calls: number;
   connected: number;
   demos: number;
   drafts: number;
+  /** Campaign emails of theirs that bounced in the period. */
+  email_bounced?: number;
+  /** Of the people who emailed back, those whose latest outcome is a no or an opt-out. */
+  email_negative?: number;
+  /** Of the people who emailed back, those whose latest outcome is positive. */
+  email_positive?: number;
   email_replies?: number;
   emails: number;
   id: string;

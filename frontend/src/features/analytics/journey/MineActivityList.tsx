@@ -7,7 +7,7 @@ import { Button, Card, CardBody, CardHeader } from "@/shared/ui";
 import { ActivityRowsList, PAGE, useActivityQuery } from "../ActivityRowsList";
 import { scopeLabel, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 
-const KIND_LABEL: Record<GetAnalyticsMineActivityKind, string> = { calls: "Calls", emails: "Emails", linkedin_connects: "LinkedIn connection requests", linkedin_messages: "LinkedIn messages" };
+const KIND_LABEL: Record<GetAnalyticsMineActivityKind, string> = { calls: "Calls", emails: "Emails", email_replies: "Email replies", email_bounced: "Emails bounced", linkedin_connects: "LinkedIn connection requests", linkedin_accepted: "Accepted connection requests", linkedin_messages: "LinkedIn messages" };
 
 /** Exactly the calls or emails a My numbers tile counts: the list is the pass that counted them, so its total is the tile's number. */
 export function MineActivityList({ kind, scope, connected, onClose }: { kind: GetAnalyticsMineActivityKind; scope: AnalyticsScope; connected?: boolean; onClose: () => void }) {

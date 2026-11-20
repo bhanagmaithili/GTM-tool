@@ -87001,6 +87001,8 @@
       "RepActivity": {
         "properties": {
           "accepted": {
+            "default": 0,
+            "description": "Connection requests the person accepted, by the rep's Watchtower link with them: part of linkedin_connects.",
             "title": "Accepted",
             "type": "integer"
           },
@@ -87022,6 +87024,24 @@
           },
           "drafts": {
             "title": "Drafts",
+            "type": "integer"
+          },
+          "email_bounced": {
+            "default": 0,
+            "description": "Campaign emails of theirs that bounced in the period.",
+            "title": "Email Bounced",
+            "type": "integer"
+          },
+          "email_negative": {
+            "default": 0,
+            "description": "Of the people who emailed back, those whose latest outcome is a no or an opt-out.",
+            "title": "Email Negative",
+            "type": "integer"
+          },
+          "email_positive": {
+            "default": 0,
+            "description": "Of the people who emailed back, those whose latest outcome is positive.",
+            "title": "Email Positive",
             "type": "integer"
           },
           "email_replies": {
@@ -87131,7 +87151,6 @@
           "connected",
           "emails",
           "linkedin",
-          "accepted",
           "meetings",
           "new_meetings",
           "booked",
@@ -117937,7 +117956,10 @@
               "enum": [
                 "calls",
                 "emails",
+                "email_replies",
+                "email_bounced",
                 "linkedin_connects",
+                "linkedin_accepted",
                 "linkedin_messages"
               ],
               "title": "Kind",
@@ -117969,6 +117991,28 @@
               "default": false,
               "title": "Connected",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Of the people who wrote back, those whose latest outcome is positive, or negative.",
+            "in": "query",
+            "name": "tone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "positive",
+                    "negative"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Of the people who wrote back, those whose latest outcome is positive, or negative.",
+              "title": "Tone"
             }
           },
           {
