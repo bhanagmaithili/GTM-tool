@@ -9,6 +9,7 @@ import type { ToolConnectionViewLastError } from './toolConnectionViewLastError'
 import type { ToolConnectionViewLastPeriod } from './toolConnectionViewLastPeriod';
 import type { ToolConnectionViewLastStatus } from './toolConnectionViewLastStatus';
 import type { ToolConnectionViewLastSyncedAt } from './toolConnectionViewLastSyncedAt';
+import type { ToolConnectionViewPullSince } from './toolConnectionViewPullSince';
 import type { ToolRunView } from './toolRunView';
 
 export interface ToolConnectionView {
@@ -22,6 +23,7 @@ export interface ToolConnectionView {
   last_period?: ToolConnectionViewLastPeriod;
   last_status?: ToolConnectionViewLastStatus;
   last_synced_at?: ToolConnectionViewLastSyncedAt;
+  pull_since?: ToolConnectionViewPullSince;
   /** Every field is saved, so Test connection and the switch can be used. */
   ready: boolean;
   recent: ToolRunView[];

@@ -36,6 +36,7 @@ class ToolConnectionView(BaseModel):
     csv_fallback: str
     last_synced_at: datetime | None = None
     last_period: date | None = None
+    pull_since: datetime | None = Field(default=None, description="The start point of a tool that reads from now on (the lead forms): a real run only imports what was submitted after it. None until its first real run.")
     last_status: str | None = None
     last_error: str | None = None
     recent: list[ToolRunView]

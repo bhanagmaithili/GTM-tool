@@ -109,6 +109,20 @@ describe("ToolConnectionsCard", () => {
     state.dry = before.dry;
   });
 
+  it("lead forms: shows the start point rule up front, before and after it is set, and explains Refresh", () => {
+    const before = state.tool;
+    state.tool = { ...state.tool, tool: "linkedin_leads", label: "LinkedIn (lead forms)", ready: true, enabled: true, fields: [], pull_since: null };
+    const first = show();
+    expect(screen.getByText(/Start point: not set yet\. The first real run \(every day at 06:00 IST\) sets it and imports nothing\. Only responses submitted after the start point are ever imported; earlier ones are not \(the CSV upload still takes them\)\./)).toBeInTheDocument();
+    expect(screen.getByText(/Refresh reads new responses now, on the live path, and works like the daily 06:00 IST run/)).toBeInTheDocument();
+    expect(screen.getByText("On").tagName).toBe("SPAN"); // a badge of its own, not text run into the title
+    first.unmount();
+    state.tool = { ...state.tool, pull_since: "2026-11-20T19:30:00Z" };
+    show();
+    expect(screen.getByText(/Start point: 21 Nov 2026, 1:00 am IST\. Only responses submitted after it are imported\./i)).toBeInTheDocument();
+    state.tool = before;
+  });
+
   it("warns when the CRM has no encryption key and will not save a secret", () => {
     state.canSave = false;
     state.tool = { ...state.tool, ready: false, fields: [{ name: "api_key", label: "Brevo API key (v3)", secret: true, saved: false, value: null }] };

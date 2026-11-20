@@ -106961,6 +106961,19 @@
             ],
             "title": "Last Synced At"
           },
+          "pull_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The start point of a tool that reads from now on (the lead forms): a real run only imports what was submitted after it. None until its first real run.",
+            "title": "Pull Since"
+          },
           "ready": {
             "description": "Every field is saved, so Test connection and the switch can be used.",
             "title": "Ready",

@@ -66,10 +66,10 @@ export function LeadAutomationCard() {
       <SettingRow label="Post new website leads to chat" description="A chat post the moment a website lead arrives, before anyone is assigned: the Marketing leads space, or Partner Leads for a partnership form.">
         <Switch label="Post new website leads to chat" checked={Boolean(view.arrival_alert_on)} disabled={busy} onChange={(on) => void change({ arrival_alert_on: on })} />
       </SettingRow>
-      <SettingRow label="Also bring LinkedIn lead form leads into the inbox" description="A row the LinkedIn lead sheet posts also becomes a lead here, with its campaign, so it is qualified and followed up like any other. One lead per sheet row. The sheet's own handling (the prospect and the email) is unchanged.">
+      <SettingRow label="Relay LinkedIn lead sheet rows into the inbox (old sheet path)" description="The old sheet path, not the LinkedIn API pull below. A row the LinkedIn lead sheet posts also becomes a lead here, with its campaign, so it is qualified and followed up like any other. One lead per sheet row. The sheet's own handling (the prospect and the email) is unchanged.">
         <Switch label="Relay LinkedIn lead form leads" checked={Boolean(view.linkedin_relay_on)} disabled={busy} onChange={(on) => void change({ linkedin_relay_on: on })} />
       </SettingRow>
-      <SettingRow label="Pull LinkedIn lead form leads" description="Lead form leads are pulled from LinkedIn once its connection is set up, and added to the inbox with their campaign and form name. Nothing is sent.">
+      <SettingRow label="Pull LinkedIn lead form leads" description="The LinkedIn API path (the new one, separate from the sheet rows above). Lead form leads are read from LinkedIn every day at 06:00 IST once its connection is set up and on, and added to the inbox with their campaign and form name. Only responses submitted after the connection's start point are imported; nothing older. Nothing is sent.">
         <Switch label="Pull LinkedIn lead form leads" checked={Boolean(view.linkedin_pull_on)} disabled={busy} onChange={(on) => void change({ linkedin_pull_on: on })} />
       </SettingRow>
       <SettingRow label="Exa lookups a day" description={`${view.exa_today} used today. Past the cap, lookups use MoltSets only. You are told at the alert level.`}>

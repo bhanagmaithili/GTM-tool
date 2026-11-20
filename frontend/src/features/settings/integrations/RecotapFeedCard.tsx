@@ -7,7 +7,7 @@ import {
 } from "@/shared/api/generated/marketing-tool-connections/marketing-tool-connections";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber } from "@/shared/lib/format";
-import { Button, Skeleton, toast } from "@/shared/ui";
+import { Badge, Button, Skeleton, toast } from "@/shared/ui";
 import { SettingsCard } from "../ui/SettingsCard";
 
 /** Write Recotap's daily numbers and signals into the CRM. Off by default; marketing admins only. Reads only. */
@@ -21,7 +21,7 @@ export function RecotapFeedCard() {
   return (
     <SettingsCard
       title="Recotap: daily numbers and signals"
-      status={s.enabled ? "On" : "Off"}
+      status={s.enabled ? <Badge tone="success">On</Badge> : <Badge tone="neutral">Off</Badge>}
       description="After the daily Recotap pull the CRM already runs, write Recotap's numbers (accounts scored, Hot, Warm, engaged, average score) into the Control panel numbers, and, if marketing signals are on, one signal per account activity onto the account. Off by default: nothing is written. Nothing is ever sent to Recotap."
     >
       <div className="flex flex-col gap-3">
