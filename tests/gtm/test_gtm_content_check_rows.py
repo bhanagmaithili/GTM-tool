@@ -48,9 +48,9 @@ def test_a_cut_answer_still_keeps_its_rows_and_the_approver_summary():
 
 
 def test_the_history_line_is_short_and_plain():
-    assert checker.short_line({"check": PILLAR_CHECK}) == "The Checker said fail: 3 to look at."
-    assert checker.short_line({"check": {"verdict": "pass"}}) == "The Checker said pass."
-    assert checker.short_line({"check": "all good"}) == "The Checker answered without a pass, flag or fail."
+    assert checker.short_line({"check": PILLAR_CHECK}) == "Checker: 2 of 4 checks failed"
+    assert checker.short_line({"check": {"verdict": "pass"}}) == "Checker: passed"
+    assert checker.short_line({"check": "all good"}) == "Checker: not run yet"
     assert checker.short_line({"draft": {"body": "x"}}) == ""
 
 
@@ -73,7 +73,7 @@ async def test_the_piece_carries_the_rows_and_the_history_comment_drops_the_raw_
     assert piece["status"] == "in_review" and piece["can_review"] is True  # display only: the approver can still approve
     events = (await db_session.scalars(select(ContentPieceEventRecord.body).where(ContentPieceEventRecord.piece_id == uuid.UUID(piece["id"])))).all()
     said = next(e for e in events if "Drafted by" in (e or ""))
-    assert "The Checker said fail: 3 to look at." in said and '"checks"' not in said and "blocking_count" not in said
+    assert "Checker: 2 of 4 checks failed" in said and '"checks"' not in said and "blocking_count" not in said
 
 
 def test_a_c11_guidelines_warn_and_a_c4_hedging_flag_are_rows_like_any_other_with_no_list_of_known_ids():

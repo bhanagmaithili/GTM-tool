@@ -69,7 +69,7 @@ async def test_every_tab_count_equals_its_rows_for_author_approver_publisher_and
 
 async def test_next_step_words_for_the_viewer(api, db_session):
     pid, author, mine, approver, theirs = await _approved(api, db_session)
-    mine_row = (await api.get(PIECES, headers=mine, params={"scope": "authored"})).json()[0]
+    mine_row = next(r for r in (await api.get(PIECES, headers=mine, params={"scope": "all"})).json() if r["id"] == pid)  # in review: not a draft any more, so not in My drafts
     their_row = (await api.get(PIECES, headers=theirs, params={"scope": "approving"})).json()[0]
     assert mine_row["next_step"] == "waiting on Raghav: approval" and their_row["next_step"] == "waiting on you: approval"
     draft = await _make(api, mine, approver, title="Fresh", body="")
@@ -130,7 +130,7 @@ async def test_approving_a_failed_checker_needs_a_reason_and_keeps_it(api, db_se
     assert body == "Accepted with 1 Checker fail: The claim is in the contract"
     row = (await api.get(PIECES, headers=mine, params={"scope": "mine"})).json()
     assert row == [] or all(r["id"] != pid for r in row)  # approved: it left Waiting on me
-    ready = next(r for r in (await api.get(PIECES, headers=mine, params={"scope": "authored"})).json() if r["id"] == pid)
+    ready = next(r for r in (await api.get(PIECES, headers=mine, params={"scope": "ready"})).json() if r["id"] == pid)  # approved: Ready to make live (not My drafts)
     assert ready["next_step"].startswith("approved by Raghav, accepted with 1 Checker fail")
 
 

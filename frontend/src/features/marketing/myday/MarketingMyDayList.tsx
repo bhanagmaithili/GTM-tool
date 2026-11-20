@@ -4,6 +4,7 @@ import { useMe } from "@/shared/session/me";
 import { isAdminRole } from "@/shared/session/roles";
 import { cn } from "@/shared/lib/cn";
 import { Button, Card, ErrorState, Skeleton } from "@/shared/ui";
+import { useViewerZone } from "../review/useViewerZone";
 import { ReviewLoadCard } from "../ReviewLoadCard";
 import { DefaultApprover } from "./DefaultApprover";
 import { MyDayRow } from "./MyDayRow";
@@ -12,7 +13,6 @@ import { isOlder, OlderFold } from "./OlderFold";
 import type { MyDayGroup, MyDayTab, MyDayTag } from "./types";
 import { useMarketingMyDay } from "./useMarketingMyDay";
 
-const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const GROUPS: { key: MyDayGroup; label: string }[] = [
   { key: "overdue", label: "Overdue" },
   { key: "today", label: "Today" },
@@ -27,7 +27,8 @@ const GROUPS: { key: MyDayGroup; label: string }[] = [
  */
 export function MarketingMyDayList({ tab = "my_day" }: { tab?: Extract<MyDayTab, "my_day" | "upcoming"> }) {
   const [tag, setTag] = useState<MyDayTag | "">("");
-  const { data, isLoading, error, refetch } = useMarketingMyDay(tab, tag, TZ);
+  const zone = useViewerZone(); // the person's work zone, else their browser's, else IST: never a bare UTC
+  const { data, isLoading, error, refetch } = useMarketingMyDay(tab, tag, zone);
   const me = useMe().data;
   const mine = tab === "my_day";
   return (

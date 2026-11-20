@@ -2,6 +2,7 @@ import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { stamp } from "./utcTime";
 import { Tag, type TagColor } from "@/shared/ui";
 
+import { checkerLine } from "./checkerWords";
 import { CheckerRows, type CheckRowView } from "./CheckerRows";
 import { RecheckBar, type RecheckExtras } from "./RecheckBar";
 
@@ -14,10 +15,11 @@ export interface CheckerExtras {
   check_rows?: CheckRowView[];
 }
 
-export const CHECK_VERDICT: Record<string, { label: string; color: TagColor; text: string }> = {
-  pass: { label: "Checker: pass", color: "green", text: "The Checker found nothing to flag." },
-  flag: { label: "Checker: flag", color: "amber", text: "The Checker flagged something. Read it before you approve." },
-  fail: { label: "Checker: fail", color: "red", text: "The Checker says this draft fails. Read why before you approve." },
+/** The colour and the sentence under the tag per verdict; the tag's own words come from checkerLine (one wording and one count on every screen). */
+export const CHECK_VERDICT: Record<string, { color: TagColor; text: string }> = {
+  pass: { color: "green", text: "The Checker found nothing to flag." },
+  flag: { color: "amber", text: "The Checker flagged something. Read it before you approve." },
+  fail: { color: "red", text: "The Checker says this draft fails. Read why before you approve." },
 };
 
 /** What the pipeline's Checker said about the draft. It shows what was found and blocks nothing: approving stays a person's call. A fail is in red, placed above the Approve button. */
@@ -30,14 +32,16 @@ export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
   return (
     <section aria-label="Checker" className={`flex flex-col gap-2 rounded-lg border p-3 ${failed ? "border-danger" : "border-line"}`}>
       <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
-        Checker {state ? <Tag color={state.color}>{state.label}</Tag> : <Tag color="gray">No verdict</Tag>}
+        <Tag color={state ? state.color : "gray"}>{checkerLine(verdict, rows)}</Tag>
         {at ? <span className="text-xs font-normal text-fg-muted">{stamp(at)}</span> : null}
       </h3>
       <RecheckBar piece={piece} />
       {summary ? <p className="text-sm">{summary}</p> : null}
-      <p role={failed ? "alert" : undefined} className={`text-sm ${failed ? "text-danger" : "text-fg-muted"}`}>
-        {state?.text ?? "The Checker answered without a pass, flag or fail."}
-      </p>
+      {state ? (
+        <p role={failed ? "alert" : undefined} className={`text-sm ${failed ? "text-danger" : "text-fg-muted"}`}>
+          {state.text}
+        </p>
+      ) : null}
       {rows.length > 0 ? (
         <CheckerRows rows={rows} />
       ) : issues.length > 0 ? (
@@ -59,7 +63,7 @@ export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
 
 /** A small tag for the piece list: only for a flag or a fail. */
 export function CheckerTag({ piece }: { piece: object }) {
-  const verdict = (piece as CheckerExtras).check_verdict;
+  const { check_verdict: verdict, check_rows: rows = [] } = piece as CheckerExtras;
   if (verdict !== "flag" && verdict !== "fail") return null;
-  return <Tag color={CHECK_VERDICT[verdict].color}>{CHECK_VERDICT[verdict].label}</Tag>;
+  return <Tag color={CHECK_VERDICT[verdict].color}>{checkerLine(verdict, rows)}</Tag>;
 }

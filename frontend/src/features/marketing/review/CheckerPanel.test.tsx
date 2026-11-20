@@ -15,7 +15,7 @@ describe("CheckerPanel", () => {
 
   it("shows a fail in red as an alert, with each issue and its excerpt", () => {
     render(<CheckerPanel piece={piece({ check_verdict: "fail", check_at: "2026-11-17T05:00:00", check_issues: [{ rule: "Unsupported claim", excerpt: "cuts onboarding by 90%", severity: "high" }] })} />);
-    expect(screen.getByText("Checker: fail")).toBeInTheDocument();
+    expect(screen.getByText("Checker: failed")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/fails/);
     expect(screen.getByText("Unsupported claim")).toBeInTheDocument();
     expect(screen.getByText(/cuts onboarding by 90%/)).toBeInTheDocument();
@@ -30,13 +30,14 @@ describe("CheckerPanel", () => {
 
   it("shows a pass without an alert", () => {
     render(<CheckerPanel piece={piece({ check_verdict: "pass", check_issues: [] })} />);
-    expect(screen.getByText("Checker: pass")).toBeInTheDocument();
+    expect(screen.getByText("Checker: passed")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("says so when the Checker gave issues but no verdict", () => {
     render(<CheckerPanel piece={piece({ check_verdict: null, check_issues: [{ rule: "Tone", excerpt: "", severity: "" }] })} />);
-    expect(screen.getByText("No verdict")).toBeInTheDocument();
+    expect(screen.getByText("Checker: not run yet")).toBeInTheDocument();
+    expect(screen.queryByText(/answered without/)).not.toBeInTheDocument();
     expect(screen.getByText("Tone")).toBeInTheDocument();
   });
 
@@ -44,7 +45,7 @@ describe("CheckerPanel", () => {
     const { rerender } = render(<CheckerTag piece={{ check_verdict: "pass" }} />);
     expect(screen.queryByText(/Checker/)).not.toBeInTheDocument();
     rerender(<CheckerTag piece={{ check_verdict: "flag" }} />);
-    expect(screen.getByText("Checker: flag")).toBeInTheDocument();
+    expect(screen.getByText("Checker: flagged")).toBeInTheDocument();
   });
 });
 
@@ -68,6 +69,13 @@ describe("CheckerPanel in plain words", () => {
     expect(screen.getByText("Where: Intro")).toBeInTheDocument();
     expect(screen.getByText('Uses "only" without a source')).toBeInTheDocument();
     expect(screen.getByText("Fix: Add a source or drop the word")).toBeInTheDocument();
+  });
+
+  it("says the one Checker line with the count of failed checks out of all, the same as My day, the rows and History", () => {
+    render(<CheckerPanel piece={real()} />);
+    expect(screen.getByText("Checker: 2 of 5 checks failed")).toBeInTheDocument();
+    render(<CheckerTag piece={real()} />);
+    expect(screen.getAllByText("Checker: 2 of 5 checks failed")).toHaveLength(2);
   });
 
   it("highlights the flagged quote and shows no quote when there is none", () => {

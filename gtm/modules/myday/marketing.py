@@ -11,6 +11,8 @@ from fastapi import APIRouter, Query
 
 from gtm.modules.content import queues
 from gtm.modules.content.service import require_marketing
+from gtm.modules.events.checklist import TEAM_ZONE  # IST: what a person with no work time zone set sees (the team is in India); never bare UTC
+from gtm.modules.me import work_zone
 from gtm.modules.myday.marketing_decision import router as decision_router
 from gtm.modules.myday.marketing_items import done_items, my_items
 from gtm.modules.myday.marketing_team import stale_approvals, team_load
@@ -42,7 +44,7 @@ async def marketing_my_day(
     actor: CurrentActor,
     tab: Tab = "my_day",
     tag: Annotated[Tag | None, Query(description="Show only this kind of item.")] = None,
-    tz: Annotated[str, Query(max_length=64, description="Your time zone: 'today' and 'overdue' follow your clock.")] = "UTC",
+    tz: Annotated[str | None, Query(max_length=64, description="Your time zone: 'today' and 'overdue' follow your clock. Left out: your work time zone, else IST (the team's zone), never UTC.")] = None,
 ) -> MyDayAnswer:
     """What is on the person's plate: overdue, today, this week and later, deduped. Counts equal the list; tags are counted before the filter."""
     require_marketing(actor)
@@ -50,6 +52,7 @@ async def marketing_my_day(
         raise Forbidden("This page is in the Marketing workspace.")
     if tab == "team" and actor.role not in LEADER_ROLES:
         raise Forbidden("The Team tab is for the marketing head and admins.")
+    tz = tz or await work_zone.of_rep(session, actor.user_id) or TEAM_ZONE
     day = local_day(tz)
     everything = await my_items(session, actor.user_id, tz, day.now)
     if tab == "done":
