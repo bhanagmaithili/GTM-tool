@@ -32,6 +32,7 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "last_name": ("lastname", "last", "surname", "familyname"),
     "name": ("name", "fullname"),
     "company": ("company", "companyname", "organization", "organisation", "employer"),
+    "website": ("website", "companywebsite", "websiteurl", "companyurl", "companydomain", "domain", "weburl", "webaddress", "site", "companysite", "url"),
     "title": ("jobtitle", "title", "jobrole", "role", "designation"),
     "phone": ("phone", "phonenumber", "workphone", "mobile", "mobilenumber"),
     "country": ("country", "countryregion", "countryorregion", "location"),
@@ -122,7 +123,7 @@ async def ingest(session: AsyncSession, user_id: uuid.UUID | None, headers: list
         seen.add(rid)
         lead = LeadIn(
             email=email or None, first_name=fields.get("first_name") or None, last_name=fields.get("last_name") or None, name=fields.get("name") or None,
-            company=fields.get("company") or None, title=fields.get("title") or None, phone=fields.get("phone") or None, country=fields.get("country") or None,
+            company=fields.get("company") or None, website=fields.get("website") or None, title=fields.get("title") or None, phone=fields.get("phone") or None, country=fields.get("country") or None,
             linkedin_url=fields.get("linkedin_url") or None, form=form, channel=channel, lead_type="content_download", campaign=campaign or form,
             utm_source="linkedin", utm_medium="paid", sheet_row_id=rid,
             form_answers={h: row[h][:500] for h in answers if row.get(h)} or None, submitted_at=fields.get("date") or None,

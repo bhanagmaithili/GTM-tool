@@ -8,6 +8,7 @@ against a real response with answers other than those of the production forms.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 from typing import Any
 
 # predefinedField -> the column header the CSV reader recognises (its aliases are in linkedin_csv._ALIASES); the others keep the question's own text
@@ -34,6 +35,10 @@ def _text(value: Any) -> str:
     return str(value or "").strip()
 
 
+WEBSITE = "Company website"
+_WEBSITE_WORDS = re.compile(r"\b(web\s?site|domain|url|web\s?address|company\s+site)\b", re.I)  # LinkedIn has no predefined website field: a custom question whose label or text says so
+
+
 @dataclass
 class Question:
     header: str
@@ -50,6 +55,8 @@ def questions_of(form: dict[str, Any]) -> dict[str, Question]:
             continue
         qid = str(item["questionId"])
         header = STANDARD.get(str(item.get("predefinedField") or "")) or str(item.get("label") or "").strip() or _text(item.get("question")) or str(item.get("name") or "").strip() or f"Question {qid}"
+        if not item.get("predefinedField") and WEBSITE.lower() not in used and _WEBSITE_WORDS.search(" ".join((str(item.get("label") or ""), _text(item.get("question")), str(item.get("name") or "")))):
+            header = WEBSITE
         if header.lower() in used:
             header = f"{header} ({qid})"
         used.add(header.lower())
