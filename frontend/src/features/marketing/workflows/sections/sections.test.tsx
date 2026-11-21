@@ -57,7 +57,7 @@ describe("Channel template sections", () => {
     await userEvent.type(screen.getByLabelText("Persona"), "CTOs");
     await userEvent.selectOptions(screen.getByLabelText("Rhythm"), "custom");
     await userEvent.type(screen.getByLabelText("Days between periods"), "10");
-    await userEvent.click(screen.getByRole("button", { name: "Save people and sequence" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save people" }));
     expect(h.save.mock.calls[0][0].data).toMatchObject({ owner_id: "u1", persona: "CTOs", rhythm: "custom", interval_days: 10, steps });
   });
 

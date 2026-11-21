@@ -8,7 +8,7 @@ import { problem, useChannelTemplate } from "./useChannelTemplate";
 type Draft = Pick<ChannelTemplate, "owner_id" | "approver_ids" | "persona" | "motion" | "piece_kind" | "rhythm" | "interval_days" | "theme_request">;
 const pick = (t: ChannelTemplate): Draft => ({ owner_id: t.owner_id ?? null, approver_ids: t.approver_ids ?? [], persona: t.persona ?? null, motion: t.motion ?? null, piece_kind: t.piece_kind, rhythm: t.rhythm, interval_days: t.interval_days ?? null, theme_request: t.theme_request ?? null });
 
-/** People and what the channel's sequence starts with: author (owner), researcher, up to two approvers, persona, motion text, piece kind, rhythm and the theme request wording. Saves with the rest of the template. Starts nothing. */
+/** People and what each new piece of the channel starts with: author (owner), researcher, up to two approvers, persona, motion text, piece kind, rhythm and the theme request wording. Saves with the rest of the template. Starts nothing. */
 export function SectionPeople({ data, readOnly }: { data: WorkflowChannelDetail; readOnly: boolean }) {
   const { view, query, save, saving } = useChannelTemplate(data.channel.id);
   const saveSetup = useWorkflowSaveSetup();
@@ -32,13 +32,13 @@ export function SectionPeople({ data, readOnly }: { data: WorkflowChannelDetail;
     else template();
   };
   return (
-    <section className="flex flex-col gap-3" aria-label="People and sequence">
+    <section className="flex flex-col gap-3" aria-label="People">
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-      <Field label="Author (owner)" hint="Runs the channel's sequence; the channel's owner when left empty.">
-        <Select aria-label="Author" value={d.owner_id ?? ""} disabled={locked} onChange={(e) => set({ owner_id: e.target.value || null })}><option value="">The channel's owner</option>{people.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
+      <Field label="Author (owner)" hint="Writes the pieces for this channel; the channel's owner when left empty.">
+        <Select aria-label="Author" className="max-w-sm" value={d.owner_id ?? ""} disabled={locked} onChange={(e) => set({ owner_id: e.target.value || null })}><option value="">The channel's owner</option>{people.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
       </Field>
       <Field label="Researcher" hint="Reviews research. Needed only when a research step is used.">
-        <Select aria-label="Researcher" value={who} disabled={locked} onChange={(e) => setResearcher(e.target.value)}><option value="">Not set</option>{people.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
+        <Select aria-label="Researcher" className="max-w-sm" value={who} disabled={locked} onChange={(e) => setResearcher(e.target.value)}><option value="">Not set</option>{people.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
       </Field>
       <Field label="Approvers" hint="Up to two. The first approves, the second approves after.">
         {locked ? <p className="text-sm">{d.approver_ids.map((id) => people.find((p) => p.value === id)?.label).filter(Boolean).join(", ") || "The channel's approver"}</p>
@@ -53,7 +53,7 @@ export function SectionPeople({ data, readOnly }: { data: WorkflowChannelDetail;
       </div>
       <Field label="What the theme request asks for" hint="The first task's wording. Empty uses the standard wording."><Textarea aria-label="Theme request" rows={3} maxLength={2000} value={d.theme_request ?? ""} disabled={locked} onChange={(e) => set({ theme_request: e.target.value || null })} /></Field>
       {locked ? <p className="text-xs text-fg-muted">{view.editable ? "Only marketing admins change this." : "Phase 2/3: shown read-only."}</p> : (
-        <div><Button variant="primary" size="sm" disabled={draft === null && researcher === null} loading={saving || saveSetup.isPending} onClick={onSave}>Save people and sequence</Button></div>
+        <div className="flex flex-col gap-1"><p className="text-xs text-fg-muted">Save people saves this section only: the people, persona, motion, piece kind, rhythm and theme wording.</p><Button variant="primary" size="sm" className="self-start" disabled={draft === null && researcher === null} loading={saving || saveSetup.isPending} onClick={onSave}>Save people</Button></div>
       )}
     </section>
   );
