@@ -65,14 +65,18 @@ async def resolve(session: AsyncSession, seq: Sequence, run: Run) -> Binding | N
     return Binding(name=name, slot_key=None if name == STUB else f"{SLOT_PREFIX}{name}", setup=setup or {}, extra={"studio_agent": name, "contract_version": CONTRACT_VERSION})
 
 
-async def unavailable(session: AsyncSession, bound: Binding) -> str | None:
-    """Why the named agent can't start now, in plain words; None when it can."""
+async def why_not(session: AsyncSession, agent_name: str, bound: Binding | None) -> str | None:
+    """Why the agent can't start now, in plain words; None when it can. Today's agent: agent.unavailable, as before. A bound agent: the same switch, then its own slot (the stub needs none)."""
+    from gtm.modules.content_sequences import agent  # lazy: agent imports this module
+
+    if bound is None:
+        return await agent.unavailable(session, agent_name)
+    if not await agent.switch_on(session):
+        return "Agent drafting is switched off, so this Draft step is for a person to write."
     if bound.stub:
         return None
     slot = await session.get(StudioJobSlotRecord, bound.slot_key or "")
-    if slot is None or not slot.ready:
-        return f"The Studio agent '{bound.name}' chosen on this channel isn't set up yet, so this Draft step is for a person to write."
-    return None
+    return None if slot is not None and slot.ready else f"The Studio agent '{bound.name}' chosen on this channel isn't set up yet, so this Draft step is for a person to write."
 
 
 async def slot_of(session: AsyncSession, bound: Binding | None, default_key: str) -> Any:

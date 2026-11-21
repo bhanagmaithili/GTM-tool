@@ -9,7 +9,7 @@ from datetime import date, datetime
 from sqlalchemy import select
 
 from gtm.modules.content.models import ContentPieceRecord
-from gtm.modules.content_sequences import agent, agent_binding, agent_stub, run_steps, runner
+from gtm.modules.content_sequences import agent, agent_binding, agent_gate, agent_stub, run_steps, runner
 from gtm.modules.content_sequences.models import ContentRunRecord, ContentSequenceRecord
 from gtm.modules.marketing_plan import channel_template
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -107,16 +107,16 @@ async def test_the_stub_good_lands_a_draft_in_review_and_send_with_no_studio_cal
     assert piece.status == "draft" and "Encore recap" in piece.title and "no agent was called" in piece.body and piece.posted_url is None
 
 
-async def test_the_stub_in_each_failure_mode_leaves_the_step_for_a_person_with_the_reason(api, db_session, monkeypatch):
-    for mode, said in (("truncated", "partly"), ("malformed", "could not be read"), ("empty", "no text")):
+async def test_the_stub_in_each_failure_mode_shows_needs_attention_with_the_reason(api, db_session, monkeypatch):
+    for mode in ("truncated", "malformed", "empty"):
         _channel(monkeypatch, on=True, setup=_tpl("stub (test)"))
         queued, run = await _queue_one(api, db_session, notes=f"stub: {mode}")
-        assert queued[-1].status == "succeeded" and run["agent_state"] != "drafted", mode
-        assert said in (run["agent_message"] or ""), (mode, run["agent_message"])
+        assert queued[-1].status == "succeeded" and run["agent_state"] == agent_gate.STATE, (mode, run["agent_state"])  # S0b's one visible state; nothing retried or spent
+        assert (run["agent_message"] or "").startswith("Needs attention: ") and len(run["agent_message"]) > 30, (mode, run["agent_message"])
         await db_session.rollback()
 
 
 async def test_the_stub_mode_can_also_be_a_channel_setting(api, db_session, monkeypatch):
     _channel(monkeypatch, on=True, setup=_tpl("stub (test)", stub_mode="empty"))
     _, run = await _queue_one(api, db_session)
-    assert run["agent_state"] != "drafted" and "no text" in (run["agent_message"] or "")
+    assert run["agent_state"] == agent_gate.STATE and "no draft text" in (run["agent_message"] or "")
