@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarRange, Coins, Gauge, HeartHandshake, Megaphone, Repeat, ClipboardCheck, SlidersHorizontal, Sun, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
+import { CalendarDays, CalendarRange, Coins, FileText, Gauge, HeartHandshake, Megaphone, Repeat, ClipboardCheck, SlidersHorizontal, Sun, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 
@@ -66,6 +66,8 @@ export const MARKETING_HUBS: Hub[] = [
       { label: "Share kit", to: "/marketing/share-kit", page: "sharekit/ShareKitPage" },
     ],
   },
+  // Content > Research (Phase 1 track D): marketing admins only for now; the named researcher opens the page by its address until the menu can show it to a named person (the server decides who may use it).
+  { key: "content", label: "Content", icon: FileText, capability: "marketing_admin", tabs: [{ label: "Research", to: "/marketing/content/research", page: "contentplan/ResearchPage" }] },
   { key: "sequences", label: "Sequences", icon: Repeat, tabs: [{ label: "Sequences", to: "/marketing/sequences" }] },
   { key: "review", label: "Review & send", icon: ClipboardCheck, badge: "review", tabs: [{ label: "Review & send", to: "/marketing/review-send" }] },
   {
