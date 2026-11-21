@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
 import { getWorkflowChannelQueryKey, getWorkflowChannelsQueryKey, useWorkflowChannel, useWorkflowNewFlow, useWorkflowSaveSetup } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
+import { useListMarketingConnections } from "@/shared/api/generated/marketing-connections/marketing-connections";
 import type { WorkflowChannelDetail, WorkflowSection, WorkflowStep } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { useMe } from "@/shared/session/me";
@@ -11,6 +12,7 @@ import { PeopleMultiSelect } from "./detail/PeopleMultiSelect";
 import { When } from "./detail/When";
 import { ChannelGoalsCard } from "../goals/ChannelGoalsCard";
 import { FieldInput, shown, visible, type Values } from "./FieldInput";
+import { connectionWarnings } from "./detail/connectionWarnings";
 import { DetailShell } from "./detail/DetailShell";
 import { PersonSelect } from "./detail/PersonSelect";
 import { SectionFrame } from "./detail/SectionFrame";
@@ -26,7 +28,7 @@ import { LoadFailed } from "../NoAccess";
 
 const problem = (e: unknown) => (isApiError(e) ? e.message : "It didn't save. Try again.");
 
-function SectionForm({ section, values, onChange, people, readOnly }: { section: WorkflowSection; values: Values; onChange: (key: string, v: unknown) => void; people: WorkflowChannelDetail["people"]; readOnly: boolean }) {
+function SectionForm({ section, values, onChange, people, readOnly, warnings = [] }: { section: WorkflowSection; values: Values; onChange: (key: string, v: unknown) => void; people: WorkflowChannelDetail["people"]; readOnly: boolean; warnings?: string[] }) {
   return (
     <SectionFrame title={section.name} note={section.note && readOnly ? section.note : undefined} muted={readOnly}>
       {(section.fields ?? []).filter((f) => visible(f, values)).map((f) => (
@@ -34,6 +36,7 @@ function SectionForm({ section, values, onChange, people, readOnly }: { section:
           <FieldInput field={f} value={shown(f, values)} onChange={(v) => onChange(f.key, v)} people={people} readOnly={readOnly} />
         </Field>
       ))}
+      {warnings.map((w) => <p key={w} role="status" className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-fg">{w}</p>)}
     </SectionFrame>
   );
 }
@@ -56,6 +59,7 @@ export function ChannelSetupPage() {
   const [stepsPatch, setStepsPatch] = useState<TemplatePatch | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const template = useChannelTemplate(channelId ?? "");
+  const connections = useListMarketingConnections({ query: { retry: false } }); // for the "not connected yet" warnings; an error just hides them
   const patch = mergePatch(peoplePatch, stepsPatch);
   const [category, setCategory] = useState<string | null>(null);
   const [motions, setMotions] = useState<string[] | null>(null);
@@ -124,7 +128,7 @@ export function ChannelSetupPage() {
     },
     ...data.sections.filter((s) => !quiet.has(s.name)).map((s) => ({
       id: s.name, label: s.name,
-      node: <SectionForm section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={onField(s.name)} />,
+      node: <SectionForm section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={onField(s.name)} warnings={connectionWarnings(s.name, merged(s), connections.data?.items)} />,
     })),
     ...(data.sections.some((s) => s.name === "Result goals") ? [{ id: "Result goals", label: "Result goals", node: <SectionFrame title="Goals" muted={readOnly}><ChannelGoalsCard channelId={ch.id} people={data.people} /></SectionFrame> }] : []),
     {

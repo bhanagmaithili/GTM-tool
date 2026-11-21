@@ -3,11 +3,11 @@ import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 
 import { useListMarketingConnections } from "@/shared/api/generated/marketing-connections/marketing-connections";
-import { formatDateTime } from "@/shared/lib/format";
 import { meCan } from "@/shared/session/can";
 import { useMe } from "@/shared/session/me";
 import { Badge, EmptyState, IconMark, Page, PageHeader, Select, Skeleton, Toolbar } from "@/shared/ui";
 import { accountShown, KINDS, statusOf, visible } from "./connections";
+import { When } from "../workflows/detail/When";
 import { LoadFailed } from "../NoAccess";
 
 /** Workflows > Connections: where each research source, destination and ad platform stands. Status only (no keys here, no sign-in buttons); keys stay on Settings > Integrations. For marketing admins. */
@@ -87,7 +87,7 @@ export function ConnectionsPage() {
                             <Badge tone={s.tone}>{s.label}</Badge>
                             {row.note ? <p className="mt-1 text-xs text-fg-muted">{row.note}</p> : null}
                           </td>
-                          <td className="block py-0.5 text-fg-muted md:table-cell md:px-2 md:py-2 md:whitespace-nowrap"><span className="md:hidden">Last sync: </span>{row.last_sync ? formatDateTime(row.last_sync) : "Never"}</td>
+                          <td className="block py-0.5 text-fg-muted md:table-cell md:px-2 md:py-2 md:whitespace-nowrap"><span className="md:hidden">Last sync: </span>{row.last_sync ? <When value={row.last_sync} /> : "Never"}</td>
                           <td className="block py-0.5 text-fg-muted md:table-cell md:px-2 md:py-2"><span className="md:hidden">Used by: </span>{row.used_by?.length ? row.used_by.join(", ") : "No channel yet"}</td>
                           <td className="block py-0.5 md:table-cell md:px-4 md:py-2">
                             <ul className="flex flex-wrap gap-x-3 gap-y-0.5 md:flex-col md:gap-0.5" aria-label={`What ${row.tool} can do`}>

@@ -9,6 +9,7 @@ import { ChannelSetupPage } from "../ChannelSetupPage";
 const h = vi.hoisted(() => ({ setupSave: vi.fn(), templateSave: vi.fn(), resets: [] as number[] }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: "ceo" } }) }));
 vi.mock("../../goals/ChannelGoalsCard", () => ({ ChannelGoalsCard: () => <p>goals</p> }));
+vi.mock("@/shared/api/generated/marketing-connections/marketing-connections", () => ({ useListMarketingConnections: () => ({ data: { items: [] } }) }));
 vi.mock("../sections/ApproveSetupButton", () => ({ ApproveSetupButton: () => <button type="button">Approve setup</button> }));
 vi.mock("../sections/SectionSteps", () => ({ SectionSteps: ({ onPatch, resetKey }: { onPatch: (p: unknown) => void; resetKey: number }) => { h.resets.push(resetKey); return <button type="button" onClick={() => onPatch({ template: { steps: [{ kind: "agent" }] } })}>edit steps</button>; } }));
 vi.mock("../sections/SectionPeople", () => ({ SectionPeople: ({ onPatch }: { onPatch: (p: unknown) => void }) => <button type="button" onClick={() => onPatch({ template: { persona: "VP" }, researcher: "u1" })}>edit people</button> }));

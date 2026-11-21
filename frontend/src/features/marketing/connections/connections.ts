@@ -41,6 +41,9 @@ const LABEL: Record<string, string> = {
   g2: "G2 product",
 };
 
+/** A tool saved as a URL: say what it is, with the host small. */
+const URL_LABEL: Record<string, string> = { beacontrack: "BeaconTrack project", framer: "Framer project" };
+
 const SHORT_ID = 12;
 
 /** Label first, id second. No third-party lookups: the records hold only ids and URLs, so a URL shows its host and a bare id shows what it is ("Ad account") with the id small beside it. */
@@ -48,8 +51,10 @@ export function accountShown(row: Pick<ConnectionRow, "key" | "account">): Accou
   const value = row.account;
   if (!value) return { name: "—", id: null, full: null };
   if (/^https?:\/\//i.test(value)) {
+    const label = URL_LABEL[row.key];
     try {
-      return { name: new URL(value).host, id: null, full: value };
+      const host = new URL(value).host;
+      return label ? { name: label, id: host, full: value } : { name: host, id: null, full: value };
     } catch {
       return { name: value, id: null, full: value };
     }
