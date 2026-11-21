@@ -36,6 +36,8 @@ vi.mock("@/shared/api/generated/analytics/analytics", () => ({
     data: {
       campaigns: [row({ id: "c1", active: 5 })],
       total: row({ label: "All campaigns", key: "all" }),
+      no_campaign: row({ label: "No campaign", key: "no_campaign", sent: 0, replies: 0, positive: 0, negative: 0, other: 0, meetings: 3 }),
+      strip: { drafts_waiting: 12, drafts_by_rep: [{ id: "u1", name: "Ada", waiting: 12 }], inboxes: 4, manual_linkedin: 7 },
       note,
     },
     isLoading: false,
@@ -137,5 +139,19 @@ describe("Campaigns tab", () => {
     show("/?campaign=c1&window=30");
     expect(screen.queryByText("Campaigns")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Q4 CHRO" })).not.toBeInTheDocument();
+  });
+
+  it("shows the strip of what waits on people and a No campaign row for meetings no reply led to", () => {
+    render(
+      <TooltipProvider>
+        <MemoryRouter>
+          <CampaignsTab scope={scope} />
+        </MemoryRouter>
+      </TooltipProvider>,
+    );
+    expect(screen.getByTestId("campaign-strip")).toHaveTextContent("12 drafts waiting for approval");
+    expect(screen.getByTestId("campaign-strip")).toHaveTextContent("4 sending inboxes");
+    expect(screen.getByTestId("campaign-strip")).toHaveTextContent("7 LinkedIn steps by hand");
+    expect(screen.getByText("No campaign")).toBeInTheDocument();
   });
 });

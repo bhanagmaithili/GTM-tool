@@ -45,6 +45,8 @@ class Work:
     # Emails of theirs that bounced in the period (a sent draft whose ``bounced_at`` fell in it).
     bounced: int = 0
     reached: set[uuid.UUID] = field(default_factory=set)
+    # Accounts with any outbound touch of theirs (email sent, call dial, LinkedIn connect or message): not the same as ``reached`` (people, any touch).
+    touched: set[uuid.UUID] = field(default_factory=set)
     responded: set[uuid.UUID] = field(default_factory=set)
     email_replied: set[uuid.UUID] = field(default_factory=set)
     # Who wrote back on LinkedIn, and whose call connected: the other two parts of ``responded`` (a person can be in more than one).
@@ -116,5 +118,6 @@ class Reach:
             total.called_positive |= work.called_positive
             total.called_negative |= work.called_negative
             total.reached |= work.reached
+            total.touched |= work.touched
             total.responded |= work.responded
         return total

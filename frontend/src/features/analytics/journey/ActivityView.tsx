@@ -1,6 +1,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { Briefcase, Headset, UserRound } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { useGetAnalyticsActivity } from "@/shared/api/generated/analytics/analytics";
 import type { RepActivity } from "@/shared/api/generated/model";
@@ -13,6 +14,7 @@ import { answeredLabel } from "../answered";
 import { ActivityKindSheet, type KindDrill } from "./ActivityKindSheet";
 import { scopeLabel, scopeRange, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 import { CampaignCard } from "./CampaignCard";
+import { drillLinkFor } from "./drillFilter";
 import { CardTitle } from "./CardTitle";
 import { NumberTable, type Column } from "./NumberTable";
 import { many, share } from "./share";
@@ -28,22 +30,26 @@ function dealList(row: RepActivity, ae: ActivityMetric, sdr: ActivityMetric, eit
   return row.role === "ae" ? ae : row.role === "sdr" ? sdr : either;
 }
 
-function columns(open: Open, openKind: OpenKind, ae: boolean, others = false): Column<RepActivity>[] {
+function columns(open: Open, openKind: OpenKind, ae: boolean, others = false, accounts?: (row: RepActivity) => void): Column<RepActivity>[] {
   return [
+    { key: "accounts_touched", label: "Accounts touched", hint: "Different accounts they sent something to in the period: an email, a call dial, a LinkedIn connect or message. Replies don't count. Not People reached, which counts people.", value: (r) => r.accounts_touched ?? 0, open: accounts },
     { key: "reached", label: "People reached", hint: "Different people they reached with any kind of touch: a call, an email, LinkedIn, WhatsApp, iMessage or a video pitch.", value: (r) => r.reached },
-    { key: "calls", label: "Calls", hint: "Calls logged, one per call, leaving out calls on deals past the demo. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => openKind(r, { kind: "calls", title: "Calls" }) },
-    { key: "connected", label: "Calls connected", hint: "The calls above that connected.", value: (r) => r.connected, open: (r) => openKind(r, { kind: "calls", title: "Connected calls", connected: true }) },
-    { key: "emails", label: "Emails sent", hint: "Emails sent, each once. Imported history is left out.", value: (r) => r.emails, open: (r) => openKind(r, { kind: "emails", title: "Emails sent" }) },
-    { key: "email_bounced", label: "Emails bounced", hint: "Campaign emails of theirs that bounced in the period.", value: (r) => r.email_bounced ?? 0, open: (r) => openKind(r, { kind: "email_bounced", title: "Emails bounced" }) },
-    { key: "email_replies", label: "Email replies", hint: "Different people who emailed back.", value: (r) => r.email_replies ?? 0, open: (r) => openKind(r, { kind: "email_replies", title: "Email replies" }) },
-    { key: "email_positive", label: "Replies positive", hint: "Of the people who emailed back, those whose latest outcome is positive.", value: (r) => r.email_positive ?? 0, open: (r) => openKind(r, { kind: "email_replies", title: "Positive email replies", tone: "positive" }) },
-    { key: "email_negative", label: "Replies negative", hint: "Of the people who emailed back, those whose latest outcome is a no or an opt-out.", value: (r) => r.email_negative ?? 0, open: (r) => openKind(r, { kind: "email_replies", title: "Negative email replies", tone: "negative" }) },
-    { key: "connects", label: "LinkedIn connects", hint: "Connection requests sent: confirmed by Watchtower or marked sent by the rep. The same number My numbers shows.", value: (r) => r.linkedin_connects ?? 0, open: (r) => openKind(r, { kind: "linkedin_connects", title: "LinkedIn connection requests" }) },
-    { key: "accepted", label: "Connects accepted", hint: "Requests the person accepted, from Watchtower's view of the rep's link with them. The same rule as the campaign funnel.", value: (r) => r.accepted ?? 0, open: (r) => openKind(r, { kind: "linkedin_accepted", title: "Accepted connection requests" }) },
-    { key: "messages", label: "LinkedIn messages", hint: "LinkedIn messages sent, same sources. Click for the log with what was written. Replies that came in are not counted here: they are in LinkedIn replies.", value: (r) => r.linkedin_messages ?? 0, open: (r) => openKind(r, { kind: "linkedin_messages", title: "LinkedIn messages" }) },
-    { key: "linkedin_replies", label: "LinkedIn replies", hint: "Different people who wrote back on LinkedIn.", value: (r) => r.linkedin_replies ?? 0, open: (r) => openKind(r, { kind: "linkedin_replies", title: "LinkedIn replies" }) },
-    { key: "linkedin_positive", label: "LinkedIn positive", hint: "Of the people who wrote back on LinkedIn, those whose latest outcome is positive.", value: (r) => r.linkedin_positive ?? 0, open: (r) => openKind(r, { kind: "linkedin_replies", title: "Positive LinkedIn replies", tone: "positive" }) },
-    { key: "linkedin_negative", label: "LinkedIn negative", hint: "Of the people who wrote back on LinkedIn, those whose latest outcome is a no or an opt-out.", value: (r) => r.linkedin_negative ?? 0, open: (r) => openKind(r, { kind: "linkedin_replies", title: "Negative LinkedIn replies", tone: "negative" }) },
+    { key: "calls", channel: "call", label: "Calls", hint: "Calls logged, one per call, leaving out calls on deals past the demo. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => openKind(r, { kind: "calls", title: "Calls" }) },
+    { key: "connected", channel: "call", label: "Calls connected", hint: "The calls above that connected.", value: (r) => r.connected, open: (r) => openKind(r, { kind: "calls", title: "Connected calls", connected: true }) },
+    { key: "call_positive", channel: "call", label: "+ve Response", hint: "Of the people whose call connected, those whose latest connected call ended positive: demo booked, interested, meeting confirmed. By the call's own outcome.", value: (r) => r.call_positive ?? 0, open: (r) => openKind(r, { kind: "calls", title: "Positive connected calls", connected: true, tone: "positive" }) },
+    { key: "call_negative", channel: "call", label: "-ve Response", hint: "Of the people whose call connected, those whose latest connected call ended negative: not interested, poor fit, do not contact.", value: (r) => r.call_negative ?? 0, open: (r) => openKind(r, { kind: "calls", title: "Negative connected calls", connected: true, tone: "negative" }) },
+    { key: "call_other", channel: "call", label: "Other", hint: "The rest of the people whose call connected: callback, gatekeeper, referral, redirected.", value: (r) => Math.max((r.responded_calls ?? 0) - (r.call_positive ?? 0) - (r.call_negative ?? 0), 0) },
+    { key: "emails", channel: "email", label: "Emails sent", hint: "Emails sent, each once. Imported history is left out.", value: (r) => r.emails, open: (r) => openKind(r, { kind: "emails", title: "Emails sent" }) },
+    { key: "email_bounced", channel: "email", label: "Emails bounced", hint: "Campaign emails of theirs that bounced in the period.", value: (r) => r.email_bounced ?? 0, open: (r) => openKind(r, { kind: "email_bounced", title: "Emails bounced" }) },
+    { key: "email_replies", channel: "email", label: "Email replies", hint: "Different people who emailed back.", value: (r) => r.email_replies ?? 0, open: (r) => openKind(r, { kind: "email_replies", title: "Email replies" }) },
+    { key: "email_positive", channel: "email", label: "Replies positive", hint: "Of the people who emailed back, those whose latest outcome is positive.", value: (r) => r.email_positive ?? 0, open: (r) => openKind(r, { kind: "email_replies", title: "Positive email replies", tone: "positive" }) },
+    { key: "email_negative", channel: "email", label: "Replies negative", hint: "Of the people who emailed back, those whose latest outcome is a no or an opt-out.", value: (r) => r.email_negative ?? 0, open: (r) => openKind(r, { kind: "email_replies", title: "Negative email replies", tone: "negative" }) },
+    { key: "connects", channel: "linkedin", label: "LinkedIn connects", hint: "Connection requests sent: confirmed by Watchtower or marked sent by the rep. The same number My numbers shows.", value: (r) => r.linkedin_connects ?? 0, open: (r) => openKind(r, { kind: "linkedin_connects", title: "LinkedIn connection requests" }) },
+    { key: "accepted", channel: "linkedin", label: "Connects accepted", hint: "Requests the person accepted, from Watchtower's view of the rep's link with them. The same rule as the campaign funnel.", value: (r) => r.accepted ?? 0, open: (r) => openKind(r, { kind: "linkedin_accepted", title: "Accepted connection requests" }) },
+    { key: "messages", channel: "linkedin", label: "LinkedIn messages", hint: "LinkedIn messages sent, same sources. Click for the log with what was written. Replies that came in are not counted here: they are in LinkedIn replies.", value: (r) => r.linkedin_messages ?? 0, open: (r) => openKind(r, { kind: "linkedin_messages", title: "LinkedIn messages" }) },
+    { key: "linkedin_replies", channel: "linkedin", label: "LinkedIn replies", hint: "Different people who wrote back on LinkedIn.", value: (r) => r.linkedin_replies ?? 0, open: (r) => openKind(r, { kind: "linkedin_replies", title: "LinkedIn replies" }) },
+    { key: "linkedin_positive", channel: "linkedin", label: "LinkedIn positive", hint: "Of the people who wrote back on LinkedIn, those whose latest outcome is positive.", value: (r) => r.linkedin_positive ?? 0, open: (r) => openKind(r, { kind: "linkedin_replies", title: "Positive LinkedIn replies", tone: "positive" }) },
+    { key: "linkedin_negative", channel: "linkedin", label: "LinkedIn negative", hint: "Of the people who wrote back on LinkedIn, those whose latest outcome is a no or an opt-out.", value: (r) => r.linkedin_negative ?? 0, open: (r) => openKind(r, { kind: "linkedin_replies", title: "Negative LinkedIn replies", tone: "negative" }) },
     { key: "voicemails", label: "Voicemails left", hint: "Calls logged with the outcome Left a voicemail. They are also counted in Calls.", value: (r) => r.voicemails ?? 0 },
     { key: "whatsapp", label: "WhatsApp", hint: BY_HAND, value: (r) => r.whatsapp ?? 0 },
     { key: "imessage", label: "iMessage", hint: BY_HAND, value: (r) => r.imessage ?? 0 },
@@ -75,9 +81,14 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
   const [drill, setDrill] = useState<ActivityDrill | null>(null);
   const [kindDrill, setKindDrill] = useState<KindDrill | null>(null);
   const [unassignedOpen, setUnassignedOpen] = useState(false);
+  const navigate = useNavigate();
   if (activity.isLoading) return <StillLoading onRetry={() => void activity.refetch()} />;
   if (activity.error || !activity.data) return <ErrorState title="Couldn't load activity" />;
   const { sdrs, aes, others, no_rep: noRep, sdr_targets: targets, campaign, team } = activity.data;
+  const toAccounts = (row: RepActivity) => {
+    const to = drillLinkFor("touched", row.id, scope, row.accounts_touched ?? 0);
+    if (to) navigate(to);
+  };
   const unassignedTouches = (noRep.unassigned_calls ?? 0) + (noRep.unassigned_emails ?? 0) + (noRep.unassigned_linkedin ?? 0);
   const open: Open = (row, metric, title) => setDrill({ metric, repId: row.id, repName: row.name, title });
   const openKind: OpenKind = (row, found) => setKindDrill({ ...found, repId: row.id, repName: row.name });
@@ -97,14 +108,14 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
         />
       ) : null}
       <Section icon={<Headset aria-hidden className="size-4 text-fg-muted" />} title="SDRs">
-        <NumberTable rows={sdrs} columns={columns(open, openKind, false)} total rowKey={(r) => r.id} first={{ label: "SDR", value: (r) => r.name }} />
+        <NumberTable rows={sdrs} columns={columns(open, openKind, false, false, toAccounts)} total rowKey={(r) => r.id} first={{ label: "SDR", value: (r) => r.name }} />
         {targetLine && scope.windowDays === 7 && !scope.from ? <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Weekly targets: {targetLine}.</p> : null}
       </Section>
       <Section icon={<Briefcase aria-hidden className="size-4 text-fg-muted" />} title="AEs">
-        <NumberTable rows={aes} columns={columns(open, openKind, true)} total rowKey={(r) => r.id} first={{ label: "AE", value: (r) => r.name }} />
+        <NumberTable rows={aes} columns={columns(open, openKind, true, false, toAccounts)} total rowKey={(r) => r.id} first={{ label: "AE", value: (r) => r.name }} />
       </Section>
       <Section icon={<UserRound aria-hidden className="size-4 text-fg-muted" />} title="Also selling" hint="They hold deals or reached out but aren't on the sales plan, so the plan's measures don't apply.">
-        <NumberTable rows={others} columns={columns(open, openKind, true, true)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />
+        <NumberTable rows={others} columns={columns(open, openKind, true, true, toAccounts)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />
         {noRep.emails || noRep.calls || noRep.linkedin ? (
           <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">
             No current rep: {many(noRep.emails, "email")}, {many(noRep.calls, "call")} and {many(noRep.linkedin, "LinkedIn touch", "LinkedIn touches")} from people who have left. They count in the team's work, not on anyone's row.

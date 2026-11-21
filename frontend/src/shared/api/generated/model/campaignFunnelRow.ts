@@ -8,6 +8,8 @@ import type { CampaignFunnelRowDetail } from './campaignFunnelRowDetail';
 
 export interface CampaignFunnelRow {
   active: number;
+  /** Emails of the campaign that bounced in the period: a sub-label on the Email row, not part of sent. */
+  bounced?: number;
   connected: number;
   detail?: CampaignFunnelRowDetail;
   dials: number;
@@ -22,6 +24,8 @@ export interface CampaignFunnelRow {
   negative: number;
   other: number;
   positive: number;
+  /** Different people touched in the period (any email, call or LinkedIn touch of the campaign). */
+  reached?: number;
   replies: number;
   /** Every touch of the campaign in the period: emails, calls made, LinkedIn requests and messages, and by-hand touches. */
   sent: number;

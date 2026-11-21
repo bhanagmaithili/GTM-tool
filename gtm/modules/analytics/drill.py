@@ -31,7 +31,7 @@ Tone = Literal["positive", "negative"]
 DEAL_STEPS = ("meeting", "demo_done", "qualified", "poc", "commercial", "won")
 # Each linkable measure and the page it opens: the funnel's steps by their key, and the tiles that count something else.
 KINDS: dict[str, Kind] = {
-    "assigned": "accounts", "prospected": "accounts", "reached": "accounts", "responded": "accounts",
+    "assigned": "accounts", "prospected": "accounts", "reached": "accounts", "responded": "accounts", "touched": "accounts", "team_touched": "accounts",
     **dict.fromkeys(DEAL_STEPS, "deals"),
     "new_meetings": "deals", **{f"team_{key}": "accounts" for key in ("new_accounts", "assigned", "prospected", "reached", "responded")}, **{f"team_{key}": "deals" for key in DEAL_STEPS}, "team_people_reached": "people", "team_people_responded": "people", "team_people_positive": "people", "team_people_negative": "people", "people_reached": "people", "people_responded": "people", "people_positive": "people", "people_negative": "people",
 }  # fmt: skip
@@ -90,6 +90,8 @@ def outcome_of(reach: Reach, found: set[uuid.UUID], key: str) -> set[uuid.UUID]:
 async def ids_for(session: AsyncSession, key: str, window: Window, stages: Stages, *, me: uuid.UUID, role: str) -> set[uuid.UUID]:
     """The ids behind one measure on this person's page: accounts, people or deals, by ``KINDS[key]``."""
     one = [(me, role)]
+    if key in ("touched", "team_touched"):  # accounts with an outbound touch (S-1.1): the Activity count's own set
+        return set((await reach_rules.load(session, window.start, window.end, stages)).everyone([] if key == "team_touched" else [me]).touched)
     if key in ("assigned", "prospected"):
         return (await account_sets(session, window, [me], set()))[key]
     if key in ("reached", "responded"):
@@ -138,8 +140,17 @@ async def events(session: AsyncSession, kind: ActivityKind, window: Window, stag
     else:
         found = [event for event in work.events if event.channel == wanted and (event.connected or not connected) and (event.accepted or kind != "linkedin_accepted")]
     if tone:
-        found = [event for event in found if event.contact_id in reach.people and event.tone == tone]
+        found = by_tone(found, tone, reach.people)
     return sorted(found, key=lambda event: event.at, reverse=True)
+
+
+def by_tone(found: list[reach_rules.Event], tone: str, known) -> list[reach_rules.Event]:
+    """The lines of one tone, each person once by their LATEST answer on that channel (a person with two connected calls is one in the count, so one line here)."""
+    latest: dict[tuple[str, uuid.UUID], reach_rules.Event] = {}
+    for event in sorted(found, key=lambda event: event.at):
+        if event.contact_id in known and event.tone:
+            latest[(event.channel, event.contact_id)] = event
+    return [event for event in latest.values() if event.tone == tone]
 
 
 def team_people(reach: Reach, which: Literal["reached", "responded"], live: set[uuid.UUID]) -> set[uuid.UUID]:

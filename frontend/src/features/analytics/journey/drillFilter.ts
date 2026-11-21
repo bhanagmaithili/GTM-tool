@@ -18,6 +18,7 @@ const KEYS = ["drill", "drill_user", "drill_days", "drill_from", "drill_to"] as 
 export const DRILLS: Record<string, { page: DrillPage; label: string; noun: string }> = {
   assigned: { page: "accounts", label: "Given to an SDR", noun: "account" },
   prospected: { page: "accounts", label: "Prospected", noun: "account" },
+  touched: { page: "accounts", label: "Accounts touched", noun: "account" },
   reached: { page: "accounts", label: "Accounts reached", noun: "account" },
   responded: { page: "accounts", label: "Accounts that responded", noun: "account" },
   meeting: { page: "deals", label: "Meetings booked", noun: "deal" },
@@ -30,6 +31,7 @@ export const DRILLS: Record<string, { page: DrillPage; label: string; noun: stri
   team_new_accounts: { page: "accounts", label: "New accounts", noun: "account" },
   team_assigned: { page: "accounts", label: "Given to an SDR", noun: "account" },
   team_prospected: { page: "accounts", label: "Prospected", noun: "account" },
+  team_touched: { page: "accounts", label: "Accounts the team touched", noun: "account" },
   team_reached: { page: "accounts", label: "Accounts the team reached", noun: "account" },
   team_responded: { page: "accounts", label: "Accounts that responded to the team", noun: "account" },
   team_meeting: { page: "deals", label: "Meeting booked", noun: "deal" },

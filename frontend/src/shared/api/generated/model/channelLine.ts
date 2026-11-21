@@ -12,6 +12,8 @@ import type { ChannelLineNote } from './channelLineNote';
  * A row opened by channel, or a channel opened by rep. Same columns as the row above, and the lines add up to it.
  */
 export interface ChannelLine {
+  /** Emails of the campaign that bounced in the period: a sub-label on the Email row, not part of sent. */
+  bounced?: number;
   /** None is what has no channel recorded. */
   channel: ChannelLineChannel;
   connected: number;
@@ -29,6 +31,8 @@ export interface ChannelLine {
   note?: ChannelLineNote;
   other: number;
   positive: number;
+  /** Different people touched in the period (any email, call or LinkedIn touch of the campaign). */
+  reached?: number;
   replies: number;
   /** The channel by rep. Empty for a rep line, and for someone who only sees their own campaigns. */
   reps?: ChannelLine[];

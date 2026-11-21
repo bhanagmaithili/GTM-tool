@@ -262,7 +262,7 @@ def _line(key: str, label: str, sends: list, replies: list) -> OutreachLine:
 async def outreach_section(session: AsyncSession, window: Window) -> OutreachSection:
     """From the funnel facts of Partnerships' campaigns (campaign_funnel), so a number here is the one on the Campaigns funnel."""
     with in_partner(session):
-        found = await campaign_funnel.facts(session, window, [])
+        found = await campaign_funnel.facts(session, window, [], by_answers=False)  # Partnerships keeps its own rule: a reply is an enrolment's replied_at
     names = await _names(session, {x.rep_id for x in (*found.sends, *found.replies)})
     channels = sorted({x.kind for x in (*found.sends, *found.replies) if x.kind})
     reps = sorted({x.rep_id for x in (*found.sends, *found.replies)}, key=lambda r: (names.get(r, "~"), str(r)))

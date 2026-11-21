@@ -4,6 +4,8 @@ import type { Column } from "../journey/NumberTable";
 
 export type FunnelMeasure =
   | "sent"
+  | "reached"
+  | "active"
   | "replies"
   | "positive"
   | "negative"
@@ -14,6 +16,8 @@ export type FunnelMeasure =
 /** What the list of people behind each number is called. */
 export const TITLES: Record<FunnelMeasure, string> = {
   sent: "Sent to",
+  reached: "People reached",
+  active: "In the campaign now",
   replies: "Replied",
   positive: "Positive replies",
   negative: "Negative replies",
@@ -45,9 +49,23 @@ export function funnelColumns(
       open: to(() => "sent"),
     },
     {
+      key: "reached",
+      label: "Reached",
+      hint: "Different people touched in the period by any email, call or LinkedIn touch of the campaign.",
+      value: (r) => r.reached ?? 0,
+      open: to(() => "reached"),
+    },
+    {
+      key: "active",
+      label: "In it now",
+      hint: "People in the campaign right now (active or paused). Not a count for the period.",
+      value: (r) => ("active" in r ? (r.active as number) : null),
+      open: to(() => "active"),
+    },
+    {
       key: "replies",
       label: "Replies",
-      hint: "People who replied in the period, each once per campaign.",
+      hint: "People who answered in the period, each once per campaign: an email back, a LinkedIn reply or a connected call. The same answers as the Responded card. An accepted connection request is not a reply.",
       value: (r) => r.replies,
       sub: (r) => rate(r.replies, r.sent, min),
       open: to(() => "replies"),
@@ -55,7 +73,7 @@ export function funnelColumns(
     {
       key: "positive",
       label: "Positive",
-      hint: "Replies that read interested, or that a rep tagged positive, or that ended in a booked meeting.",
+      hint: "Answers that read interested (the reply's own read, or a call that booked or asked for a follow-up), or that a rep tagged positive, or that ended in a booked meeting.",
       value: (r) => r.positive,
       sub: (r) => rate(r.positive, r.replies, min),
       open: to(() => "positive"),

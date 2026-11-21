@@ -5,13 +5,12 @@
  * OpenAPI spec version: 2
  */
 import type { DraftsWaiting } from './draftsWaiting';
-import type { OlderCampaign } from './olderCampaign';
-import type { SequenceRow } from './sequenceRow';
 
+/**
+ * What waits on people, as the small strip on Activity (the campaigns table is on the Campaigns tab).
+ */
 export interface Campaigns {
   by_rep: DraftsWaiting[];
   inboxes: number;
   manual_linkedin: number;
-  older: OlderCampaign[];
-  sequences: SequenceRow[];
 }

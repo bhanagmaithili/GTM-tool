@@ -121,7 +121,7 @@ async def raw_rows(session: AsyncSession, user_id: uuid.UUID, kind: Kind, start:
     work = reach.by_rep.get(user_id) or reach_rules.Work()
     found = drill.responded_lines(work) if kind == "responded" else [event for event in work.events if event.channel in _WANTED[kind] and (event.connected or kind != "connected_calls")]
     if tone:
-        found = [event for event in found if event.contact_id in reach.people and event.tone == tone]
+        found = drill.by_tone(found, tone, reach.people)
     return await raws_of(session, sorted(found, key=lambda event: event.at, reverse=True))
 
 

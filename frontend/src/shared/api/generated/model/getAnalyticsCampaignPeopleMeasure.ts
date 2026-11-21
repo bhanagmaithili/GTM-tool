@@ -11,6 +11,8 @@ export type GetAnalyticsCampaignPeopleMeasure = typeof GetAnalyticsCampaignPeopl
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const GetAnalyticsCampaignPeopleMeasure = {
   sent: 'sent',
+  reached: 'reached',
+  active: 'active',
   replies: 'replies',
   positive: 'positive',
   negative: 'negative',

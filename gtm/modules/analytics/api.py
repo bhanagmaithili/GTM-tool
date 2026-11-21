@@ -14,8 +14,8 @@ from gtm.modules.analytics.accounts_view import accounts_view
 from gtm.modules.analytics.activity_view import activity_view
 from gtm.modules.analytics.deals_view import deals_view
 from gtm.modules.analytics.facts import DealFact, deal_facts
-from gtm.modules.analytics import campaign_breakup, campaign_funnel, drill_links
-from gtm.modules.analytics.funnel_schemas import CampaignBreakups, CampaignDetail, CampaignFunnel, FunnelPeople, Measure
+from gtm.modules.analytics import campaign_breakup, campaign_extras, campaign_funnel, drill_links
+from gtm.modules.analytics.funnel_schemas import CampaignBreakups, CampaignDetail, CampaignFunnel, FunnelPeople, Measure, NoCampaignMeetings
 from gtm.modules.analytics.forecast import forecast
 from gtm.modules.analytics.funnel import funnel
 from gtm.modules.analytics.journey_schemas import AccountsAnswer, ActivityAnswer, DealsAnswer, FunnelAnswer, MineAnswer, ProspectingAnswer, SourcingAnswer
@@ -159,6 +159,14 @@ def _only_own(actor: Actor) -> bool:
 async def get_analytics_campaign_funnel(session: DbSession, s: InScope, actor: CurrentActor) -> CampaignFunnel:
     """Every campaign side by side: sent, replies, positive, negative and the meetings booked from positive replies. No opens or clicks."""
     return await campaign_funnel.funnel(session, s.window, _own_or_all(actor, s))
+
+
+@router.get("/campaigns/no-campaign-meetings", response_model=NoCampaignMeetings)
+async def get_analytics_no_campaign_meetings(session: DbSession, s: InScope, actor: CurrentActor) -> NoCampaignMeetings:
+    """The meetings booked in the period that no campaign reply led to: the list behind the No campaign row."""
+    reps = _own_or_all(actor, s)
+    found = await campaign_funnel.facts(session, s.window, reps)
+    return await campaign_extras.no_campaign_list(session, s.window, {r.meeting_id for r in found.replies if r.meeting_id})
 
 
 @router.get("/campaigns/breakup", response_model=CampaignBreakups)

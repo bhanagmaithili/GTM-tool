@@ -590,3 +590,46 @@ async def test_the_linkedin_list_line_carries_the_latest_replys_tone_like_the_co
     assert (line["linkedin_replies"], line["linkedin_positive"]) == (1, 1)
     listed = await _get(api, "/api/v2/analytics/activity/team-rows", w["admin"], kind="linkedin_replies", tone="positive")
     assert listed["total"] == len(listed["items"]) == line["linkedin_positive"]
+
+
+async def test_a_person_with_two_connected_calls_is_one_in_the_call_tone_count_and_one_line_in_its_list(api, db_session):
+    """S-1.4/1.5: +ve Response counts people by their latest connected call, and its list has that many lines."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Calls Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"cc.{uuid.uuid4().hex[:6]}@calls.example")
+    for hours, disposition in ((30, "call_back_later_rescheduled"), (20, "demo_scheduled_booked")):
+        await add_activity(db_session, type="call", medium="call", source="manual", created_by_id=w["sdr_id"], created_at=now - timedelta(hours=hours), contact_id=person, call_outcome="connected", metadata={"call_disposition": disposition})
+    await db_session.commit()
+    row = next(r for r in (await _get(api, "/api/v2/analytics/activity", w["admin"]))["sdrs"] if r["id"] == str(w["sdr_id"]))
+    assert (row["call_positive"], row["call_negative"]) == (1, 0)
+    listed = await _get(api, "/api/v2/analytics/activity/team-rows", w["admin"], kind="calls", connected=True, tone="positive")
+    mine = [item for item in listed["items"] if item["account"] == "Calls Co"]
+    assert len(mine) == 1 and mine[0]["outcome"] == "demo_scheduled_booked"
+
+
+async def test_accounts_touched_counts_each_account_once_by_outbound_touches_only_and_opens_its_accounts(api, db_session):
+    """S-1.1: two touches at one account are one; a reply is not an outbound touch; the team counts each account once; the click opens the same accounts."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    one = await make_account(db_session, name="Touched One", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    two = await make_account(db_session, name="Touched Two", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    only_reply = await make_account(db_session, name="Only Replied", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    a1 = await make_prospect(db_session, one, sdr_id=w["sdr_id"], email=f"t1.{uuid.uuid4().hex[:6]}@one.example")
+    a2 = await make_prospect(db_session, one, sdr_id=w["sdr_id"], email=f"t2.{uuid.uuid4().hex[:6]}@one.example")
+    b = await make_prospect(db_session, two, sdr_id=w["sdr_id"], email=f"t.{uuid.uuid4().hex[:6]}@two.example")
+    c = await make_prospect(db_session, only_reply, sdr_id=w["sdr_id"], email=f"t.{uuid.uuid4().hex[:6]}@reply.example")
+    base = dict(created_by_id=w["sdr_id"], created_at=now - RECENT)
+    await add_activity(db_session, type="call", medium="call", source="manual", contact_id=a1, call_outcome="attempted", **base)
+    await add_activity(db_session, type="call", medium="call", source="manual", contact_id=a2, call_outcome="attempted", **base)
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="manual", contact_id=b, content="Hi", metadata={"event": "linkedin_connect"}, **base)
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", contact_id=c, content="Sounds good", metadata={"event": "reply_received"}, created_at=now - RECENT)
+    await db_session.commit()
+    body = await _get(api, "/api/v2/analytics/activity", w["admin"])
+    row = next(r for r in body["sdrs"] if r["id"] == str(w["sdr_id"]))
+    assert row["accounts_touched"] >= 2 and body["team"]["accounts_touched"] >= row["accounts_touched"]
+    mine = await _listed(api, "accounts", w["sdr"], "touched")
+    assert len(mine) == row["accounts_touched"]
+    names = {item["name"] for item in (await _get(api, PAGES["accounts"], w["sdr"], drill="touched", drill_days=7, limit=100))["items"]}
+    assert {"Touched One", "Touched Two"} <= names and "Only Replied" not in names
+    assert len(await _listed(api, "accounts", w["admin"], "team_touched")) == body["team"]["accounts_touched"]

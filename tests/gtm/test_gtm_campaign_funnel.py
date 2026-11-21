@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from gtm.modules.analytics.campaign_funnel import MEETING_WITHIN_DAYS, reply_outcome
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
@@ -222,3 +222,153 @@ async def test_a_meetings_card_names_the_channel_the_title_and_the_reply_that_le
             assert set(by_name) == {"Bob"} and by_name["Bob"]["source"] == "Email" and by_name["Bob"]["meeting_id"] == ids["Bob's team"] and by_name["Bob"]["designation"] is None
         else:
             assert {p["name"].split()[0]: p["source"] for p in listed} == {"Ann": "Phone", "Bob": "Email"}
+
+
+async def test_replies_are_the_answers_by_every_channel_with_their_own_tone_and_a_call_is_connected_by_its_record(api, db_session):
+    """S-1.3: connected calls, LinkedIn replies and email replies are the campaign's replies; the tone is the answer's own; an accepted connect is not a reply."""
+    from tests.gtm.factories import add_activity
+
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await sequence_with(db_session, rep, [email_step(0), call_step(0)], name=f"Answers {uuid.uuid4().hex[:4]}")
+    now = utc_now_naive()
+    people = {}
+    for first in ("Ann", "Bob", "Cy", "Di", "Eve"):
+        contact, _, enrollment = await contact_in(db_session, rep, sequence, first)
+        await sent(db_session, enrollment, 1, 30)
+        people[first] = (contact, enrollment)
+    await sent(db_session, people["Ann"][1], 2, 20, kind="call", status="done")  # the step's own outcome is empty, as in production
+    await sent(db_session, people["Bob"][1], 2, 20, kind="call", status="done")
+    stamp = dict(created_at=now - timedelta(hours=18), created_by_id=rep.user_id)
+    await add_activity(db_session, type="call", medium="call", source="manual", contact_id=people["Ann"][0], call_outcome="connected", metadata={"call_disposition": "demo_scheduled_booked"}, **stamp)
+    await add_activity(db_session, type="call", medium="call", source="manual", contact_id=people["Bob"][0], call_outcome="connected", metadata={"call_disposition": "connected_not_interested"}, **stamp)
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", contact_id=people["Cy"][0], content="Sounds good", metadata={"event": "reply_received", "reply_tone": "positive", "reply_tone_confidence": "high"}, **stamp)
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", contact_id=people["Di"][0], content="ok", metadata={"event": "linkedin_connect_accepted"}, **stamp)  # not an answer
+    await db_session.commit()
+    body = await get(api, rep.user_id, "/funnel")
+    row = next(r for r in body["campaigns"] if r["id"] == str(sequence))
+    assert (row["replies"], row["positive"], row["negative"], row["other"]) == (3, 2, 1, 0)
+    assert row["dials"] == 2 and row["connected"] == 2 and row["reached"] == 5
+
+
+async def test_one_meeting_counts_once_the_rest_are_a_no_campaign_row_bounces_and_the_strip_show_and_the_test_campaign_does_not(api, db_session):
+    """S-1.6: Meetings are distinct meetings tied to a reply (never above replies); a meeting no reply led to is in the No campaign row; Bounced is a sub-label on Email; Test is hidden."""
+    from app.models.contact import Contact
+    from sqlalchemy import text
+
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Strip")
+    hidden = await sequence_with(db_session, rep, [email_step(0)], name="Test")
+    company = await company_for(db_session, rep, name="Shared Co")
+    ann_contact, _, ann = await contact_in(db_session, rep, sequence, "Ann", company=company)
+    bob_contact, _, bob = await contact_in(db_session, rep, sequence, "Bob", company=company)
+    _, _, ghost = await contact_in(db_session, rep, hidden, "Ghost")
+    for enrollment in (ann, bob, ghost):
+        await sent(db_session, enrollment, 1, 30)
+    for enrollment in (ann, bob):
+        await replied(db_session, enrollment, 10, tone="positive")
+    await db_session.execute(text("UPDATE sequence_step_runs SET bounced_at = now() - interval '2 hours' WHERE enrollment_id = :e"), {"e": ann.id})
+    emails = [(await db_session.scalar(select(Contact.email).where(Contact.id == c))).lower() for c in (ann_contact, bob_contact)]
+    when = utc_now_naive() - timedelta(hours=5)
+    await meeting(db_session, "Both of them", company, rep, when, [{"email": emails[0]}, {"email": emails[1]}])  # one meeting, two people
+    await meeting(db_session, "Nobody replied", await company_for(db_session, rep, name="Other Co"), rep, when, [])
+    await db_session.commit()
+    body = await get(api, rep.user_id, "/funnel")
+    row = next(r for r in body["campaigns"] if r["id"] == str(sequence))
+    assert row["meetings"] == 1 and row["meetings"] <= row["replies"] == 2 and row["bounced"] == 1
+    assert body["no_campaign"]["meetings"] == 1 and "Test" not in [r["label"] for r in body["campaigns"]]
+    assert body["total"]["sent"] == row["sent"]  # the hidden campaign is not in the total either
+    assert body["strip"]["inboxes"] >= 0 and "manual_linkedin" in body["strip"]
+    lines = (await api.get(f"{BASE}/breakup", params={"window_days": 7, "parent": f"{sequence}~all"}, headers=bearer(token_for(ADMIN[0], "admin")))).json()["breakups"][0]["channels"]
+    assert next(line for line in lines if line["channel"] == "email")["note"] == "1 bounced"
+
+
+async def _answer_call(session, rep, contact, hours_ago: float, disposition: str = "demo_scheduled_booked"):
+    from tests.gtm.factories import add_activity
+
+    await add_activity(session, type="call", medium="call", source="manual", created_by_id=rep.user_id, created_at=utc_now_naive() - timedelta(hours=hours_ago), contact_id=contact, call_outcome="connected", metadata={"call_disposition": disposition})
+
+
+async def test_an_answer_counts_only_for_the_campaign_that_touched_the_person_first_once_and_replies_stay_within_reached(api, db_session):
+    """Build, 21 Nov: no step before the answer, an enrolment that never started, an answer before the step, and a person in three campaigns: one answer, one campaign."""
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    company = await company_for(db_session, rep, name="Triple Co")
+    first = await campaign(db_session, rep, "First")
+    second = await campaign(db_session, rep, "Second")
+    third = await campaign(db_session, rep, "Third")
+    quiet = await campaign(db_session, rep, "Quiet")
+    ann, _, in_first = await contact_in(db_session, rep, first, "Ann", company=company)
+    # The same person is in three more campaigns (the helper makes a person per call, so enrol Ann by hand).
+    others = []
+    for sequence in (second, third, quiet):
+        await db_session.execute(text("UPDATE enrollments SET status = 'ended', stop_reason = 'not_interested' WHERE contact_id = :c AND status NOT IN ('ended', 'completed')"), {"c": ann})
+        others.append(await enrolled(db_session, rep, sequence, ann))
+    await sent(db_session, in_first, 1, 24 * 20)  # First touched her 20 days ago
+    await sent(db_session, others[0], 1, 24 * 5)  # Second touched her 5 days ago: the latest step before the answer
+    await sent(db_session, others[1], 1, 2)  # Third touched her AFTER the answer
+    # Quiet never sent her anything (not started, or ended before sending).
+    await _answer_call(db_session, rep, ann, 10)
+    await db_session.commit()
+    body = await get(api, rep.user_id, "/funnel", window_days=30)
+    by_id = {r["id"]: r for r in body["campaigns"]}
+    assert by_id[str(second)]["replies"] == 1  # the campaign whose latest step came before the answer
+    assert str(first) not in by_id or by_id[str(first)]["replies"] == 0  # one answer, one campaign
+    assert by_id[str(third)]["replies"] == 0 and (str(quiet) not in by_id or by_id[str(quiet)]["replies"] == 0)
+    assert body["total"]["replies"] == 1  # each answer once in All campaigns
+    assert all(r["replies"] <= r["reached"] for r in (*body["campaigns"], body["total"]))
+
+
+async def test_an_answer_with_no_step_inside_sixty_days_counts_for_no_campaign(api, db_session):
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Old step")
+    ann, _, enrollment = await contact_in(db_session, rep, sequence, "Ann")
+    await sent(db_session, enrollment, 1, 24 * 61)  # last step 61 days before the answer
+    await _answer_call(db_session, rep, ann, 10)
+    await db_session.commit()
+    body = await get(api, rep.user_id, "/funnel", window_days=30)
+    row = next((r for r in body["campaigns"] if r["id"] == str(sequence)), None)
+    assert row is None or row["replies"] == 0
+    assert body["total"]["replies"] == 0
+
+
+async def test_partnerships_keeps_its_own_rule_for_a_reply(api, db_session):
+    from gtm.modules.analytics import campaign_funnel
+    from gtm.modules.analytics.window import Window
+    from gtm.platform import workspace
+
+    rep = await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Partner rule")
+    ann, _, enrollment = await contact_in(db_session, rep, sequence, "Ann")
+    await _answer_call(db_session, rep, ann, 10)  # a call answer with no step: Sales' new rule would not count it, either way
+    await replied(db_session, enrollment, 5, tone="positive")
+    await db_session.commit()
+    now = utc_now_naive()
+    found = await campaign_funnel.facts(db_session, Window(now - timedelta(days=30), now), [], by_answers=False)
+    mine = [r for r in found.replies if r.sequence_id == sequence]
+    assert len(mine) == 1 and mine[0].outcome == "positive"  # from replied_at alone, as before
+    assert workspace.SALES  # the default for Sales stays by-answers (see the tests above)
+
+
+async def test_reached_in_it_now_and_no_campaign_each_open_the_list_they_count(api, db_session):
+    """S-1.3: every number opens its list: Reached and In it now as people, No campaign as meetings."""
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Lists")
+    for first in ("Ann", "Bob"):
+        _, _, enrollment = await contact_in(db_session, rep, sequence, first)
+        await sent(db_session, enrollment, 1, 30)
+        if first == "Bob":
+            await sent(db_session, enrollment, 2, 20)  # two touches, still one person reached
+    await meeting(db_session, "Nobody replied", await company_for(db_session, rep, name="Lonely Co"), rep, utc_now_naive() - timedelta(hours=5), [])
+    await db_session.commit()
+    body = await get(api, rep.user_id, "/funnel")
+    row = next(r for r in body["campaigns"] if r["id"] == str(sequence))
+    for measure, count in (("reached", row["reached"]), ("active", row["active"])):
+        listed = await get(api, rep.user_id, f"/{sequence}/people", measure=measure, key="all")
+        assert count == 2 and listed["total"] == len(listed["people"]) == count, measure
+    meetings_list = await get(api, rep.user_id, "/no-campaign-meetings")
+    assert meetings_list["total"] == len(meetings_list["meetings"]) == body["no_campaign"]["meetings"] >= 1
+    assert "Lonely Co" in {m["account"] for m in meetings_list["meetings"]}
