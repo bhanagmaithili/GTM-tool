@@ -40,7 +40,7 @@ def _in(options: tuple[tuple[str, str], ...], value: str | None, what: str) -> s
     return value
 
 
-STUDIO_AGENTS: tuple[tuple[str, str], ...] = ()  # (value, label) of the Studio agents a step may use; empty today, the sample agents join later. Empty on a step = the existing agent.
+STUDIO_AGENTS: tuple[tuple[str, str], ...] = (("stub (test)", "Stub agent (test only: answers inside the CRM, no Studio, no cost)"),)  # (value, label) of the Studio agents a step may use; the sample agents join later. Empty on a step = the existing agent.
 
 
 class TemplateStep(BaseModel):

@@ -32,7 +32,7 @@ async def test_the_template_is_saved_beside_the_older_setup_and_read_back_typed(
     first = (await api.get(f"{url}/template", headers=raghav)).json()
     assert first["saved"] is False and first["new_flow"] is False and first["editable"] is True
     assert [s["kind"] for s in first["template"]["steps"]] == [s["kind"] for s in first["defaults"]["steps"]]
-    assert first["options"]["studio_agents"] == [] and {o["value"] for o in first["options"]["rhythms"]} == {"weekly", "monthly", "custom", "once"}
+    assert [o["value"] for o in first["options"]["studio_agents"]] == ["stub (test)"] and {o["value"] for o in first["options"]["rhythms"]} == {"weekly", "monthly", "custom", "once"}
     body = {"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": " VP Engineering ", "motion": "B - SI partner leads", "piece_kind": "article", "rhythm": "custom", "interval_days": 10, "theme_request": "Which topic?",
             "steps": [*STEPS[:3], {"kind": "approve", "approver_id": str(raghav_id), "offset_days": 4}, STEPS[4]]}
     done = await api.put(f"{url}/template", json=body, headers=raghav)
@@ -64,7 +64,7 @@ async def test_a_template_is_checked_and_only_marketing_admins_may_open_or_chang
         {"steps": []},  # no steps
         {"steps": [{"kind": "agent", "approver_id": str(uuid.uuid4())}]},  # an approver on a step that is not an approve step
         {"steps": [{"kind": "review", "studio_agent": "anything"}]},  # a Studio agent on a step that is not an agent step
-        {"steps": [{"kind": "agent", "studio_agent": "not-in-the-list"}]},  # not one of the listed agents (the list is empty today)
+        {"steps": [{"kind": "agent", "studio_agent": "not-in-the-list"}]},  # not one of the listed agents (the list is the stub only today)
         {"steps": [{"kind": "sending"}]},  # not a step kind
         {"steps": STEPS, "rhythm": "custom"},  # custom needs days
         {"steps": STEPS, "rhythm": "weekly", "interval_days": 5},
