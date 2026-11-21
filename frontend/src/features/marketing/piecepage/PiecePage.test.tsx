@@ -37,7 +37,7 @@ const open = (data: object, door = { open: true }) => {
 describe("PiecePage", () => {
   beforeEach(() => { for (const f of Object.values(api)) f.mockReset(); api.approve.mockResolvedValue({}); api.back.mockResolvedValue({}); });
 
-  it("has a prominent Back button to Review and send", async () => {
+  it("has a prominent Back to Pieces button", async () => {
     open(piece());
     const link = await screen.findByRole("link", { name: /Back to Pieces/ });
     expect(link.getAttribute("href")).toBe("/marketing/content/pieces");

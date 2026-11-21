@@ -240,6 +240,7 @@ export default function App() {
                     <Route path="marketing/campaigns" element={<WorkspacePage workspace="marketing"><CampaignsPage /></WorkspacePage>} />
                     <Route path="marketing/publish" element={<WorkspacePage workspace="marketing"><PublishPage /></WorkspacePage>} />
                     <Route path="marketing/content/pieces" element={<WorkspacePage workspace="marketing"><PiecesPage /></WorkspacePage>} />
+                    <Route path="marketing/pieces" element={<Navigate to="/marketing/content/pieces" replace />} />
                     <Route path="marketing/pieces/:id" element={<WorkspacePage workspace="marketing"><PiecePage /></WorkspacePage>} />
                     <Route path="marketing/publish-slots" element={<WorkspacePage workspace="marketing"><PublishSlotsPage /></WorkspacePage>} />
                     <Route path="marketing/sequences" element={<WorkspacePage workspace="marketing"><ContentSequencesPage /></WorkspacePage>} />

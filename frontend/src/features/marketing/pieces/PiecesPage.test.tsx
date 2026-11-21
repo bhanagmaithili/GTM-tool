@@ -46,4 +46,18 @@ describe("PiecesPage", () => {
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><PiecesPage /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText("Pieces isn't open to you yet")).toBeTruthy();
   });
+
+  it("says exactly this when there are no pieces, and has no Back button (it is a list page)", async () => {
+    show([]);
+    expect(await screen.findByText("No pieces yet. Pieces appear here when a channel on the new flow starts one.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Back/ })).toBeNull();
+  });
+
+  it("searches by title next to the dropdowns, on one line", async () => {
+    show([row(), row({ piece_id: "p2", title: "Other piece" })]);
+    await screen.findByText("Other piece");
+    await userEvent.type(screen.getByLabelText("Search pieces"), "encore");
+    expect(screen.queryByText("Other piece")).toBeNull();
+    expect(screen.getByText("1 of 2 pieces")).toBeTruthy();
+  });
 });
