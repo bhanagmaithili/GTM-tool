@@ -229,7 +229,7 @@ describe("the new Marketing menu (spec section 1), for everyone on the Marketing
     expect(raghav.slice(0, 5)).toEqual(["My day", "Content", "Workflows", "Events", "Leads"]);
     const content = navFor(everything, "marketing", "marketing_head", { new_menu: true, content: ["plan", "research", "publish"], workflows: true })[0].items.find((i) => i.label === "Content");
     expect(content?.to).toBe("/marketing/content/plan");
-    expect(content?.also).toEqual(["/marketing/content/research", "/marketing/publish"]); // Pieces stays hidden until a list page exists
+    expect(content?.also).toEqual(["/marketing/content/research", "/marketing/content/pieces", "/marketing/publish"]); // Pieces shows now that its list page exists
     expect(raghav.slice(5)).toEqual(expect.arrayContaining(["Plan", "Sequences", "Review & send", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]));
   });
 
