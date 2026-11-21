@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-Screen = Literal["piece", "plan", "research"]  # the screen the line's button opens: the piece page, Plan or Research
+Screen = Literal["piece", "piece_new", "plan", "research"]  # the screen the line's button opens: the piece in Review and send, the new piece page, Plan or Research
 
 
 class StepLine(BaseModel):

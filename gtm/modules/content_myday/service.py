@@ -27,7 +27,9 @@ async def lines(session: AsyncSession, viewer_id: uuid.UUID, today: date, access
     for channel in channels.values():  # the channel's own steps (its template or the type's default), switched-off ones left out
         steps_of[channel.id] = [s.name for s in (await workflows.detail(session, channel.id)).steps if s.on]
     names = {c.id: c.name for c in channels.values()}
-    found = [*await adapter.pieces_on(session, viewer_id, channels, steps_of, today), *await adapter.slots_on(session, viewer_id, channels, steps_of, today, access or {})]
+    attention = await adapter.attention_on(session, viewer_id, channels, steps_of, today)
+    mine = {a.target_id for a in attention}  # one line per piece: Needs attention replaces its normal current-step line
+    found = [*attention, *(p for p in await adapter.pieces_on(session, viewer_id, channels, steps_of, today) if p.target_id not in mine), *await adapter.slots_on(session, viewer_id, channels, steps_of, today, access or {})]
     found.sort(key=lambda s: (s.due_on is None, s.due_on or date.max, s.title.lower(), s.target_id))
     return StepLines(lines=[StepLine(key=f"{s.kind}:{s.id}{s.suffix}", kind=s.kind, title=s.title, channel=names[s.channel_id], channel_id=s.channel_id, step=s.step, due_on=s.due_on, state=s.state, sentence=s.sentence,
                                      screen=s.screen, target_id=s.target_id) for s in found])  # type: ignore[arg-type]

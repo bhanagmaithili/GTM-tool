@@ -66,6 +66,13 @@ describe("TriggeredSteps", () => {
     expect(screen.getAllByText("No date")).toHaveLength(2);
   });
 
+  it("shows a Needs attention line with its reason and opens the new piece page", async () => {
+    answer = { lines: [{ ...line, key: "piece:p9", title: "Pillar draft", step: "Needs attention", sentence: "Needs attention: the draft had no title. Open the piece to fix the brief or write it yourself.", due_on: null, screen: "piece_new", target_id: "p9" }] };
+    renderIt();
+    expect(await screen.findByText(/Needs attention: the draft had no title/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the piece" })).toHaveAttribute("href", "/marketing/pieces/p9");
+  });
+
   it("maps each screen to its path", () => {
     expect(triggeredTarget({ screen: "piece", target_id: "x" })).toBe("/marketing/review-send?piece=x");
   });

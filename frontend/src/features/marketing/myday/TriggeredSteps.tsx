@@ -5,6 +5,8 @@ import { useViewerZone } from "../review/useViewerZone";
 import { triggeredButton, triggeredTarget, type TriggeredLine } from "./triggeredTypes";
 import { useTriggeredSteps } from "./useTriggeredSteps";
 
+const ATTENTION = "Needs attention"; // the agent's answer broke its contract: one line, Studio's reason in the sentence
+
 function dueText(due: string | null): string {
   if (!due) return "No date";
   const [y, m, d] = due.split("-").map(Number);
@@ -16,10 +18,16 @@ export function TriggeredRow({ line }: { line: TriggeredLine }) {
     <li className="flex flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3">
       <span className="min-w-0 sm:flex-1">
         <span className="block font-medium">{line.title}</span>
-        <span className="block text-xs text-fg-muted">
-          {line.channel} · {line.step}
-          {line.sentence ? ` · ${line.sentence}` : ""}
-        </span>
+        {line.step === ATTENTION ? (
+          <span className="block text-xs font-medium text-danger">
+            {line.channel} · {line.sentence}
+          </span>
+        ) : (
+          <span className="block text-xs text-fg-muted">
+            {line.channel} · {line.step}
+            {line.sentence ? ` · ${line.sentence}` : ""}
+          </span>
+        )}
       </span>
       <span className={line.state === "late" ? "text-xs font-medium text-danger" : "text-xs text-fg-muted"}>{dueText(line.due_on)}</span>
       <Button asChild size="sm" variant="secondary">

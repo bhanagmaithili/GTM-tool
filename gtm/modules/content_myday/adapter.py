@@ -17,12 +17,16 @@ from gtm.modules.content_plan import access as content_plan_access
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_plan import research, slots
 from gtm.modules.content_sequences import piece_next
+from gtm.modules.content_sequences.agent_gate import STATE as NEEDS_ATTENTION
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.marketing_plan import program_match
+from gtm.modules.myday import marketing_words
 from gtm.modules.marketing_plan.models import ChannelRecord
 
 # The resolver's step kinds (and the piece status behind them) in the names the channel types give their steps.
+ATTENTION_STEP = "Needs attention"
+ATTENTION_TAIL = "Open the piece to fix the brief or write it yourself."
 STEP_NAMES = {"plan_slot": ("Topic and brief",), "research": ("Research",), "theme_request": ("Topic and brief",), "agent": ("Draft",), "draft": ("Draft",), "review": ("Author review",), "approve": ("Approval",), "publish": ("Publish",)}
 
 
@@ -110,4 +114,27 @@ async def slots_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[s
         researchers = {uuid.UUID(researcher)} if researcher else set(named)
         if access.get("research") and waits_research and viewer_id in researchers:
             out.append(StepOn("slot", run.id, title, channel.id, name_of("research", steps_of.get(channel.id, []), "Research"), due, late, "The keyword set is " + ("waiting for review." if state == "suggested" else "to be made."), "research", str(run.id), ":research"))
+    return out
+
+
+def reason_of(message: str | None) -> str:
+    """Studio's reason in plain words, from the run's message ("Needs attention: <why>. Nothing was retried or spent. ..."): the prefix and the sentences about the retry and the task dropped, codes taken out."""
+    said = (message or "").strip().split(". Nothing was retried", 1)[0].strip()
+    if said.lower().startswith(ATTENTION_STEP.lower()):
+        said = said[len(ATTENTION_STEP):].lstrip(" :")
+    return marketing_words.plain_text(said.rstrip("."), 1) or "the agent's answer could not be used"
+
+
+async def attention_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[str, ChannelRecord], steps_of: dict[uuid.UUID, list[str]], today: date) -> list[StepOn]:
+    """A new-flow run whose agent answer broke its contract (run.agent_state is Needs attention, Studio's reason in agent_message): ONE line for the piece's owner, opening the new piece page. The service drops the
+    piece's normal current-step line. A run with no piece yet has no page to open, so it gives no line. Read only."""
+    rows = (await session.execute(select(Run, Sequence, Piece).join(Sequence, Sequence.id == Run.sequence_id).join(Piece, Piece.id == Run.piece_id)
+                                  .where(Run.agent_state == NEEDS_ATTENTION, Piece.owner_id == viewer_id, queues.not_test()).order_by(Run.period_start, Run.id))).all()
+    out: list[StepOn] = []
+    for run, seq, piece in rows:
+        channel = channels.get(program_match.channel_key(piece.channel or seq.channel, loose=True))
+        if channel is None:
+            continue
+        out.append(StepOn("piece", piece.id, piece.title, channel.id, ATTENTION_STEP, run.period_start, "late" if run.period_start < today else "waiting",
+                          f"{ATTENTION_STEP}: {reason_of(run.agent_message)}. {ATTENTION_TAIL}", "piece_new", str(piece.id)))
     return out
