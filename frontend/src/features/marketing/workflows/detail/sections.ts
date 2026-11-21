@@ -7,9 +7,9 @@ export interface DetailSection {
   node: ReactNode;
 }
 
-/** The rail's fixed order, from the field spec. Sections of the channel type that are not named here sit after "Workflow steps", in the order the server sent them; the last three always close the list. */
-export const LEAD = ["Summary", "Output goal and schedule", "Result goals", "People and approval", "Workflow steps"] as const;
-export const TAIL = ["Notifications", "New flow", "Advanced"] as const;
+/** The rail's fixed order, from the field spec. Sections of the channel type that are not named here sit after "Workflow steps", in the order the server sent them; Notifications and New flow close the list. */
+export const LEAD = ["Summary", "Identity", "Output goal and schedule", "Result goals", "People", "Workflow steps"] as const;
+export const TAIL = ["Notifications", "New flow"] as const;
 
 const rank = (label: string, serverOrder: number): number => {
   const lead = (LEAD as readonly string[]).indexOf(label);

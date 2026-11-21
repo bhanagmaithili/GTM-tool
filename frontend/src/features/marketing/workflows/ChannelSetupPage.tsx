@@ -7,6 +7,7 @@ import type { WorkflowChannelDetail, WorkflowSection, WorkflowStep } from "@/sha
 import { isApiError } from "@/shared/api/http";
 import { useMe } from "@/shared/session/me";
 import { Button, Field, Page, Select, Skeleton, Switch, Tag, toast } from "@/shared/ui";
+import { PeopleMultiSelect } from "./detail/PeopleMultiSelect";
 import { ChannelGoalsCard } from "../goals/ChannelGoalsCard";
 import { FieldInput, shown, visible, type Values } from "./FieldInput";
 import { DetailShell } from "./detail/DetailShell";
@@ -53,6 +54,7 @@ export function ChannelSetupPage() {
   useEffect(() => {
     if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); }
   }, [data]);
+  const cancel = () => { if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); setError(null); } };
   const merged = (s: WorkflowSection): Values => ({ ...(s.values as Values), ...(edited[s.name] ?? {}) });
   const refresh = () => { void queryClient.invalidateQueries({ queryKey: getWorkflowChannelQueryKey(channelId) }); void queryClient.invalidateQueries({ queryKey: getWorkflowChannelsQueryKey() }); };
   const dirty = useMemo(() => Object.keys(edited).length > 0 || steps !== null || owner !== (data?.channel.owner?.id ?? "") || status !== (data?.channel.status ?? ""), [edited, steps, owner, status, data]);
@@ -70,16 +72,48 @@ export function ChannelSetupPage() {
   };
   const toggleFlow = (on: boolean) => flow.mutate({ channelId: ch.id, data: { on } }, { onSuccess: () => { toast.success(on ? "New flow switched on for this channel" : "New flow switched off"); refresh(); }, onError: (e) => toast.error(problem(e)) });
   const quiet = new Set(["Identity", "Result goals", "Workflow steps", "People"]);
+  const onField = (name: string) => (k: string, v: unknown) => setEdited((e) => ({ ...e, [name]: { ...(e[name] ?? {}), [k]: v } }));
+  const identity = data.sections.find((s) => s.name === "Identity");
+  const people = data.sections.find((s) => s.name === "People");
+  // The author, researcher and approvers are CP1's own section (saved with the template); the rest of the People fields (backup, escalation) come from the type's People section.
+  const peopleRest = people ? { ...people, fields: (people.fields ?? []).filter((f) => f.key !== "researcher" && f.key !== "approvers") } : null;
   const rail: DetailSection[] = [
     { id: "Summary", label: "Summary", node: <SummarySection data={data} /> },
+    {
+      id: "Identity", label: "Identity",
+      node: (
+        <SectionFrame title="Identity" muted={readOnly}>
+          <Field label="Channel name" hint="It comes from the channel list and cannot be renamed here."><span className="text-sm font-medium break-words">{ch.name}</span></Field>
+          <Field label="Category" hint="Set in the channel list; it cannot be changed from this page yet.">
+            <Select aria-label="Category" value={ch.category ?? ""} disabled onChange={() => undefined}><option value={ch.category ?? ""}>{ch.category ?? "No category"}</option></Select>
+          </Field>
+          <Field label="Channel type" hint="Decides the unit of work and which sections this page shows."><span className="text-sm">{ch.type_label ?? "—"}</span></Field>
+          <Field label="Motions it feeds" hint="Set in the channel list; it cannot be changed from this page yet."><PeopleMultiSelect label="Motions it feeds" people={ch.feeds.map((f) => ({ id: f, name: f }))} value={ch.feeds} onChange={() => undefined} readOnly /></Field>
+          {(identity?.fields ?? []).filter((f) => visible(f, merged(identity!))).map((f) => (
+            <Field key={f.key} label={f.label} hint={f.note || undefined}><FieldInput field={f} value={shown(f, merged(identity!))} onChange={(v) => onField("Identity")(f.key, v)} people={data.people} readOnly={readOnly || !identity!.editable} /></Field>
+          ))}
+          <Field label="Owner or author"><PersonSelect label="Owner or author" people={data.people} value={owner} readOnly={readOnly} onChange={setOwner} /></Field>
+          <Field label="Status" hint="Paused stops new slots; work already open continues.">
+            <Select aria-label="Status" value={status} disabled={readOnly} onChange={(e) => setStatus(e.target.value)}>{data.statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</Select>
+          </Field>
+          {status === "parked" && !readOnly ? <Field label="Why it is parked"><input aria-label="Why it is parked" className="h-8 w-full rounded-md border border-line bg-surface px-2 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} /></Field> : null}
+        </SectionFrame>
+      ),
+    },
     ...data.sections.filter((s) => !quiet.has(s.name)).map((s) => ({
       id: s.name, label: s.name,
-      node: <SectionForm section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={(k, v) => setEdited((e) => ({ ...e, [s.name]: { ...(e[s.name] ?? {}), [k]: v } }))} />,
+      node: <SectionForm section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={onField(s.name)} />,
     })),
     ...(data.sections.some((s) => s.name === "Result goals") ? [{ id: "Result goals", label: "Result goals", node: <SectionFrame title="Goals" muted={readOnly}><ChannelGoalsCard channelId={ch.id} people={data.people} /></SectionFrame> }] : []),
     {
-      id: "People and approval", label: "People and approval",
-      node: <div className="flex flex-col gap-3"><SectionFrame title="People and approval" muted={readOnly}><SectionPeople data={data} readOnly={readOnly} /></SectionFrame><SectionApproval data={data} readOnly={readOnly} /></div>,
+      id: "People", label: "People",
+      node: (
+        <div className="flex flex-col gap-3">
+          <SectionFrame title="People and approval" muted={readOnly}><SectionPeople data={data} readOnly={readOnly} /></SectionFrame>
+          {peopleRest && (peopleRest.fields ?? []).length ? <SectionForm section={{ ...peopleRest, name: "Backup and escalation" }} values={merged(people!)} readOnly={readOnly || !people!.editable} people={data.people} onChange={onField("People")} /> : null}
+          <SectionApproval data={data} readOnly={readOnly} />
+        </div>
+      ),
     },
     ...(data.sections.some((s) => s.name === "Workflow steps") ? [{ id: "Workflow steps", label: "Workflow steps", node: <SectionFrame title="Workflow steps" note={data.steps_note} muted={readOnly}><StepsBlock data={data} readOnly={readOnly} steps={steps} onSteps={setSteps} people={data.people} /></SectionFrame> }] : []),
     {
@@ -93,22 +127,6 @@ export function ChannelSetupPage() {
         </SectionFrame>
       ),
     },
-    {
-      id: "Advanced", label: "Advanced",
-      node: (
-        <SectionFrame title="Advanced" note="The channel's identity and status. Rarely changed.">
-          <Field label="Channel name" hint="It comes from the channel list and cannot be renamed here."><span className="text-sm font-medium">{ch.name}</span></Field>
-          <Field label="Category"><span className="text-sm">{ch.category ?? "—"}</span></Field>
-          <Field label="Channel type" hint="Decides the unit of work and which sections this page shows."><span className="text-sm">{ch.type_label ?? "—"}</span></Field>
-          <Field label="Motions it feeds"><span className="text-sm">{ch.feeds.join(", ") || "—"}</span></Field>
-          <Field label="Channel owner"><PersonSelect label="Owner or author" people={data.people} value={owner} readOnly={readOnly} onChange={setOwner} /></Field>
-          <Field label="Status" hint="Paused stops new slots; work already open continues.">
-            <Select aria-label="Status" value={status} disabled={readOnly} onChange={(e) => setStatus(e.target.value)}>{data.statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</Select>
-          </Field>
-          {status === "parked" && !readOnly ? <Field label="Why it is parked"><input aria-label="Why it is parked" className="h-8 w-full rounded-md border border-line bg-surface px-2 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} /></Field> : null}
-        </SectionFrame>
-      ),
-    },
   ];
   return (
     <DetailShell
@@ -117,7 +135,11 @@ export function ChannelSetupPage() {
         <p className="text-sm text-fg-muted">{ch.category ?? "No category"} · {ch.type_label ?? "No type"} · feeds {ch.feeds.join(", ") || "no motion"}</p>
         <div className="mt-1 flex flex-wrap items-center gap-2"><Tag color={ch.status === "active" ? "green" : "gray"}>{ch.status_label}</Tag><Tag color={ch.new_flow ? "green" : "gray"}>{ch.new_flow ? "New flow on" : "New flow off"}</Tag></div>
       </>}
-      actions={readOnly ? <Tag color="gray">Phase 2/3: read-only</Tag> : <Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={onSave}>Save setup</Button>}
+      actions={readOnly ? <Tag color="gray">Phase 2/3: read-only</Tag> : undefined}
+      footer={readOnly ? undefined : <>
+        <p className="min-w-0 text-xs text-fg-muted">Changes apply to slots created after you save.{dirty ? " You have unsaved changes." : ""}</p>
+        <div className="flex gap-2"><Button variant="secondary" disabled={!dirty} onClick={cancel}>Cancel</Button><Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={onSave}>Save setup</Button></div>
+      </>}
       banner={<>
         {ch.fit ? <p className="rounded-md border border-line-subtle bg-surface p-2 text-sm text-fg-muted">{ch.fit}</p> : null}
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}

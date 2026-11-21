@@ -80,7 +80,7 @@ describe("Workflows: a channel's setup", () => {
     expect(screen.getByText("Steps section")).toBeTruthy();
     await openSection("Result goals");
     expect(within(screen.getByLabelText("Goals")).getByText("Goals card for id1")).toBeTruthy();
-    await openSection("People and approval");
+    await openSection("People");
     expect(screen.getByText("People section")).toBeTruthy();
     expect(screen.getByText("Approval section")).toBeTruthy(); // the goals card replaces the old 'set on the Goals page' note
   });
@@ -151,6 +151,45 @@ describe("Workflows: the steps of a channel the template API does not take", () 
     await openSection("Workflow steps");
     expect(screen.getByText("Steps section")).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Workflow steps" })).toBeNull();
+  });
+});
+
+describe("Workflows: Identity, People and the footer", () => {
+  const withFields = () => detail({ sections: [
+    section("Identity", [{ key: "what_for", label: "What it is for", kind: "text", note: "Up to 200 characters.", when_in: [] }], { what_for: "Answers buyers' questions" }),
+    section("Output goal and schedule", []),
+    section("People", [{ key: "researcher", label: "Researcher", kind: "person", when_in: [] }, { key: "approvers", label: "Approver", kind: "people", when_in: [] }, { key: "backup", label: "Backup", kind: "person", when_in: [] }]),
+    section("Result goals", []), section("Workflow steps", [])] as never });
+  it("puts the sections in the spec's order, with Identity (what it is for) editable and Category a select", async () => {
+    h.detail = withFields();
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    const names = within(screen.getByRole("navigation", { name: "Sections" })).getAllByRole("button").map((b) => b.textContent);
+    expect(names).toEqual(["Summary", "Identity", "Output goal and schedule", "Result goals", "People", "Workflow steps", "New flow"]);
+    await openSection("Identity");
+    expect((screen.getByLabelText("What it is for") as HTMLInputElement).value).toBe("Answers buyers' questions");
+    expect(screen.getByLabelText("Category").tagName).toBe("SELECT");
+  });
+  it("People shows CP1's author/approvers once, plus backup and escalation from the type, with no checkbox list", async () => {
+    h.detail = withFields();
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    await openSection("People");
+    expect(screen.getByText("People section")).toBeTruthy();
+    expect(screen.getByLabelText("Backup")).toBeTruthy();
+    expect(screen.queryByLabelText("Researcher")).toBeNull(); // CP1's section carries researcher and approvers
+    expect(document.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+  it("has a sticky footer with Save and Cancel; Cancel puts back what was changed", async () => {
+    h.detail = detail();
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    expect(screen.getByText(/Changes apply to slots created after you save/)).toBeTruthy();
+    const cancel = screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement;
+    expect(cancel.disabled).toBe(true);
+    await openSection("Output goal and schedule");
+    await userEvent.selectOptions(screen.getByLabelText("Units per period"), "3");
+    expect(cancel.disabled).toBe(false);
+    await userEvent.click(cancel);
+    expect((screen.getByLabelText("Units per period") as HTMLSelectElement).value).toBe("2");
+    expect((screen.getByRole("button", { name: "Save setup" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
