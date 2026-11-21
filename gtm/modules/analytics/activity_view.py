@@ -49,7 +49,7 @@ def activity_row(member: team.Member, reach: Reach, items: list[steps.Milestone]
     one = [(member.id, member.role)]
     return RepActivity(
         id=member.id, name=member.name, role=member.role, accounts_touched=len(work.touched), reached=len(work.reached), responded=len(work.responded), email_replies=len(work.email_replied), positive=reach.positive(work.responded),
-        negative=reach.negative(work.responded), calls=work.calls, connected=work.connected, emails=work.emails, linkedin=work.linkedin, linkedin_connects=work.connects, linkedin_messages=work.messages, accepted=work.accepted,
+        negative=reach.negative(work.responded), other=reach.tone_count(work.responded, "other"), calls=work.calls, connected=work.connected, emails=work.emails, linkedin=work.linkedin, linkedin_connects=work.connects, linkedin_messages=work.messages, accepted=work.accepted,
         linkedin_replies=len(work.linkedin_replied), linkedin_positive=reach.positive(work.linkedin_replied, "linkedin"), linkedin_negative=reach.negative(work.linkedin_replied, "linkedin"), responded_calls=len(work.called), call_positive=len(work.called_positive), call_negative=len(work.called_negative),
         email_bounced=work.bounced, email_positive=reach.positive(work.email_replied, "email"), email_negative=reach.negative(work.email_replied, "email"),
         # Sent by the rep by hand and taken on their word (Rakesh, 14 Nov): shown on their own, never added into calls, emails or LinkedIn, and with no target.

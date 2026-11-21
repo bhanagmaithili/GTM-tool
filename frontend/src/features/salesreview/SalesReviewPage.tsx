@@ -24,10 +24,20 @@ import { ReviewActions } from "./ReviewActions";
 type Tab = "weekly" | "monthly";
 
 /** The weekly sales review for Rakesh and John: each rep's week, then the deals most likely to close and how fast the pipeline moves. */
+/** The browser's own time zone name, or nothing when it can't say (then the workspace's zone counts the days). */
+function browserZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export default function SalesReviewPage() {
   const [tab, setTab] = useState<Tab>("weekly");
   const [window, setWindow] = useState<string | undefined>(undefined);
-  const review = useGetReview(tab, window ? { window } : undefined);
+  const tz = browserZone();
+  const review = useGetReview(tab, { ...(window ? { window } : {}), ...(tz ? { tz } : {}) });
   const remember = useRememberWindow();
   const queryClient = useQueryClient();
   const data = review.data;
@@ -93,12 +103,14 @@ export default function SalesReviewPage() {
         <>
           <p className="text-sm text-fg-muted">
             {data.window.label}: {formatDay(data.window.start)} to{" "}
-            {formatDay(data.window.end)}. The numbers are the ones Analytics
-            shows for the same days, and each opens its list.
+            {formatDay(data.window.end)}, days counted in your time zone (
+            {data.window.tz}). The numbers are the ones Analytics shows for the
+            same days in that zone, and each opens its list.
           </p>
           <RepWeek
             from={data.window.start}
             to={data.window.end}
+            tz={data.window.tz}
             targets={data.targets}
           />
           <LikelyDeals deals={data.likely} />

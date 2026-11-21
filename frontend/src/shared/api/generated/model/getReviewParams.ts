@@ -10,4 +10,8 @@ export type GetReviewParams = {
  * One of the tab's windows; the one this person picked last when left out.
  */
 window?: string | null;
+/**
+ * The viewer's own time zone (the browser's); the days are counted in it. The workspace's when left out or unknown.
+ */
+tz?: string | null;
 };

@@ -15,7 +15,7 @@ from gtm.modules.analytics import drill
 from gtm.modules.analytics.partner_mine import partner_account_ids
 from gtm.modules.analytics import reach as reach_rules
 from gtm.modules.analytics.vocabulary import load_stages
-from gtm.modules.analytics.window import Window, analytics_settings, resolve, zone
+from gtm.modules.analytics.window import Window, analytics_settings, resolve, zone_for
 from gtm.modules.plan.activity_rows import CAP, QuotaActivityRows, page, raws_of
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
@@ -33,21 +33,21 @@ def allowed(actor: Actor, user_id: uuid.UUID | None) -> uuid.UUID:
     return user_id or actor.user_id
 
 
-async def window_of(session: AsyncSession, days: int, from_date: date | None, to_date: date | None) -> Window:
-    return resolve(days, from_date, to_date, zone(await analytics_settings(session)))
+async def window_of(session: AsyncSession, days: int, from_date: date | None, to_date: date | None, tz: str | None = None) -> Window:
+    return resolve(days, from_date, to_date, zone_for(await analytics_settings(session), tz))
 
 
-async def drilled_ids(session: AsyncSession, actor: Actor, key: str, kind: drill.Kind, user_id: uuid.UUID | None, days: int, from_date: date | None, to_date: date | None) -> frozenset[uuid.UUID]:
+async def drilled_ids(session: AsyncSession, actor: Actor, key: str, kind: drill.Kind, user_id: uuid.UUID | None, days: int, from_date: date | None, to_date: date | None, tz: str | None = None) -> frozenset[uuid.UUID]:
     """The ids of one measure of My numbers for a person, for the page of this kind (accounts, people or deals)."""
     if drill.KINDS.get(key) != kind:
         raise Unprocessable(f"{key} is not a list of {kind}.")
     if key.startswith("team_"):
         if not actor.can("view_team_scorecards"):
             raise Forbidden("Only admins and the Head of Sales see the whole team's scorecard.")
-        return frozenset(await drill.ids_for(session, key, await window_of(session, days, from_date, to_date), await load_stages(session), me=actor.user_id, role=""))
+        return frozenset(await drill.ids_for(session, key, await window_of(session, days, from_date, to_date, tz), await load_stages(session), me=actor.user_id, role=""))
     who = allowed(actor, user_id)
     person = await drill.who(session, who)
-    window = await window_of(session, days, from_date, to_date)
+    window = await window_of(session, days, from_date, to_date, tz)
     return frozenset(await drill.ids_for(session, key, window, await load_stages(session), me=who, role=person.role))
 
 
@@ -88,6 +88,6 @@ async def drill_reach(session: AsyncSession, window: Window, geographies: set[st
     return await reach_rules.load(session, window.start, window.end, await load_stages(session), geographies, keep_unassigned=True)
 
 
-async def optional_ids(session: AsyncSession, actor: Actor, kind: drill.Kind, key: str | None, user_id: uuid.UUID | None, days: int, from_date: date | None, to_date: date | None) -> frozenset[uuid.UUID] | None:
+async def optional_ids(session: AsyncSession, actor: Actor, kind: drill.Kind, key: str | None, user_id: uuid.UUID | None, days: int, from_date: date | None, to_date: date | None, tz: str | None = None) -> frozenset[uuid.UUID] | None:
     """For a list page's filters: None without a ``drill`` link, else the ids it names (an empty set lists nothing)."""
-    return await drilled_ids(session, actor, key, kind, user_id, days, from_date, to_date) if key else None
+    return await drilled_ids(session, actor, key, kind, user_id, days, from_date, to_date, tz) if key else None

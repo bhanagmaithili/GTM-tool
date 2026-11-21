@@ -11,6 +11,7 @@ from gtm.platform.schemas import PersonRef
 class ReviewWindow(BaseModel):
     kind: str
     label: str
+    tz: str = Field(description="The time zone the days are counted in: the viewer's own when the page sent one, else the workspace's.")
     start: date
     end: date
     options: list[tuple[str, str]] = Field(description="The windows this tab offers, as (kind, label).")

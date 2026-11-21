@@ -214,6 +214,7 @@ class RepActivity(BaseModel):
     email_replies: int = 0
     positive: int
     negative: int
+    other: int = Field(0, description="Of the people who answered, those whose latest outcome is neither positive nor negative, counted directly (not responded minus the two).")
     calls: int
     connected: int
     emails: int

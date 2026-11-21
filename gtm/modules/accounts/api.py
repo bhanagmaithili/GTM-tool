@@ -100,8 +100,9 @@ async def account_filters(
     drill_days: Annotated[int, Query(ge=1, le=36500, description="The last N days, today included, unless drill_from is set.")] = 7,
     drill_from: date | None = None,
     drill_to: date | None = None,
+    drill_tz: Annotated[str | None, Query(max_length=64, description="The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.")] = None,
 ) -> AccountFilters:
-    behind = await drill_links.optional_ids(session, actor, "accounts", drill, drill_user, drill_days, drill_from, drill_to)
+    behind = await drill_links.optional_ids(session, actor, "accounts", drill, drill_user, drill_days, drill_from, drill_to, drill_tz)
     return AccountFilters(
         ids=tuple(behind) or (_NOTHING,) if behind is not None else (),
         q=q,

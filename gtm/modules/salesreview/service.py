@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.analytics.facts import deal_facts
 from gtm.modules.analytics.journey_tables import users
 from gtm.modules.analytics.vocabulary import load_stages
-from gtm.modules.analytics.window import Window, analytics_settings, midnight, zone
+from gtm.modules.analytics.window import Window, analytics_settings, midnight, zone_for
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.plan import rules, weekly
 from gtm.modules.plan.service import context
@@ -57,11 +57,11 @@ async def targets(session: AsyncSession, days: windows.Days, tab: str) -> list[R
                       target=ctx.settings.ae.activity.qualified_first_meetings if person.plan_role == "ae" else ctx.settings.sdr.activity.qualified_meetings) for person in people.values()]  # fmt: skip
 
 
-async def review(session: AsyncSession, user_id, tab: str, kind: str | None) -> Review:
+async def review(session: AsyncSession, user_id, tab: str, kind: str | None, tz_name: str | None = None) -> Review:
     chosen = kind or await remembered(session, user_id, tab)
     if chosen not in options_for(tab):
         chosen = windows.DEFAULT_MONTHLY if tab == "monthly" else windows.DEFAULT_WEEKLY
-    tz = zone(await analytics_settings(session))
+    tz = zone_for(await analytics_settings(session), tz_name)
     now = utc_now_naive()
     days = windows.of(chosen, now.replace(tzinfo=timezone.utc).astimezone(tz).date())
     window = _window(days, tz, now)
@@ -69,10 +69,10 @@ async def review(session: AsyncSession, user_id, tab: str, kind: str | None) -> 
     settings = await pipeline_settings.load(session)
     facts = await deal_facts(session, stages, reps=[], geographies=set())
     names = dict((await session.execute(select(users.c.id, users.c.name))).all())
-    notes = ["LinkedIn replies are not recorded yet, so conversations leave them out for now.",
+    notes = [f"Days are counted in your time zone ({tz.key}), so Last 7 days ends today where you are. Analytics and the other screens count days in the workspace's zone.",
              "A stall limit set in business days is shown in calendar days (two more for every five); holidays are not treated specially."]
     return Review(
-        window=ReviewWindow(kind=chosen, label=days.label, start=days.start, end=days.end, options=[(option, windows.LABELS[option]) for option in options_for(tab)], remembered=chosen),
+        window=ReviewWindow(kind=chosen, label=days.label, tz=tz.key, start=days.start, end=days.end, options=[(option, windows.LABELS[option]) for option in options_for(tab)], remembered=chosen),
         targets=await targets(session, days, tab), likely=await likely.likely(session, facts, stages, now),
         pipeline=await pipeline.per_ae(session, facts, stages, settings.stall_threshold, window, now), speed=pipeline.speed(facts, window, names), notes=notes,
     )  # fmt: skip

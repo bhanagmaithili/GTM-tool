@@ -14,4 +14,6 @@ export interface ReviewWindow {
   /** What this person picked last (the default the first time). */
   remembered: string;
   start: string;
+  /** The time zone the days are counted in: the viewer's own when the page sent one, else the workspace's. */
+  tz: string;
 }

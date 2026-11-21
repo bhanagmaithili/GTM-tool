@@ -46,6 +46,16 @@ def zone(config: dict) -> ZoneInfo:
         return ZoneInfo("UTC")
 
 
+def zone_for(config: dict, tz: str | None) -> ZoneInfo:
+    """The viewer's own zone when one is named and real, else the workspace's. Only the Sales review asks for it (S-1.8): every other screen counts days in the workspace's zone."""
+    if tz:
+        try:
+            return ZoneInfo(tz)
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            pass
+    return zone(config)
+
+
 def midnight(day: date, tz: ZoneInfo) -> datetime:
     return datetime.combine(day, time.min, tzinfo=tz).astimezone(timezone.utc).replace(tzinfo=None)
 

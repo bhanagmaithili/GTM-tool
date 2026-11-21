@@ -30,6 +30,8 @@ export interface AnalyticsScope {
   to: string;
   reps: string[];
   geo: string[];
+  /** The viewer's own time zone, set only by the Sales review (S-1.8); every other screen counts days in the workspace's. */
+  tz?: string;
 }
 
 const list = (params: URLSearchParams, key: string) =>
@@ -127,5 +129,6 @@ export function v2Params(scope: AnalyticsScope) {
     ...(isCustom(scope) ? { from_date: scope.from, to_date: scope.to } : {}),
     ...(scope.reps.length ? { rep_id: scope.reps } : {}),
     ...(scope.geo.length ? { geography: scope.geo } : {}),
+    ...(scope.tz ? { tz: scope.tz } : {}),
   };
 }

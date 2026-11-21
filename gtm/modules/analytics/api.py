@@ -33,7 +33,7 @@ from gtm.modules.analytics.risks import risks
 from gtm.modules.analytics.schemas import Cohorts, Forecast, ForecastPeriod, Movement, Outcomes, Risks
 from gtm.modules.analytics.sourcing_view import sourcing_view
 from gtm.modules.analytics.vocabulary import Stages, load_stages, wanted_geographies
-from gtm.modules.analytics.window import Window, analytics_settings, resolve, zone
+from gtm.modules.analytics.window import Window, analytics_settings, resolve, zone, zone_for
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound
@@ -62,8 +62,9 @@ async def scope(
     to_date: date | None = None,
     rep_id: Annotated[list[uuid.UUID], Query(description="AEs: deals they own.")] = [],
     geography: Annotated[list[str], Query(description="America, Rest of the World or unassigned.")] = [],
+    tz: Annotated[str | None, Query(max_length=64, description="Count the days in this time zone instead of the workspace's. Only the Sales review sends it.")] = None,
 ) -> Scope:
-    tz = zone(await analytics_settings(session))
+    tz = zone_for(await analytics_settings(session), tz)
     return Scope(resolve(window_days, from_date, to_date, tz), rep_id, wanted_geographies(geography), tz.key, await load_stages(session))
 
 

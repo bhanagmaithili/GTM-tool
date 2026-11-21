@@ -8,11 +8,13 @@ export interface DrillFilter {
   days: number;
   from: string;
   to: string;
+  /** The zone the days were counted in, when not the workspace's (the Sales review). */
+  tz?: string;
 }
 
 export type DrillPage = "accounts" | "prospects" | "deals";
 
-const KEYS = ["drill", "drill_user", "drill_days", "drill_from", "drill_to"] as const;
+const KEYS = ["drill", "drill_user", "drill_days", "drill_from", "drill_to", "drill_tz"] as const;
 
 /** Every figure that opens a list, the page it opens and what the chip calls it. The server holds the same keys (gtm/modules/analytics/drill.py). */
 export const DRILLS: Record<string, { page: DrillPage; label: string; noun: string }> = {
@@ -54,7 +56,7 @@ export function readDrillFilter(params: URLSearchParams): DrillFilter | null {
   const key = params.get("drill");
   if (!key || !DRILLS[key]) return null;
   const days = Number(params.get("drill_days"));
-  return { key, user: params.get("drill_user") ?? "", days: Number.isFinite(days) && days > 0 ? Math.floor(days) : 7, from: params.get("drill_from") ?? "", to: params.get("drill_to") ?? "" };
+  return { key, user: params.get("drill_user") ?? "", days: Number.isFinite(days) && days > 0 ? Math.floor(days) : 7, from: params.get("drill_from") ?? "", to: params.get("drill_to") ?? "", ...(params.get("drill_tz") ? { tz: params.get("drill_tz") as string } : {}) };
 }
 
 export function writeDrillFilter(params: URLSearchParams, filter: DrillFilter | null): URLSearchParams {
@@ -66,15 +68,16 @@ export function writeDrillFilter(params: URLSearchParams, filter: DrillFilter | 
       params.set("drill_from", filter.from);
       params.set("drill_to", filter.to);
     } else params.set("drill_days", String(filter.days));
+    if (filter.tz) params.set("drill_tz", filter.tz);
   }
   return params;
 }
 
 /** The same filter as query parameters for the list endpoints. */
-export function drillQuery(filter: DrillFilter | null): { drill?: string; drill_user?: string; drill_days?: number; drill_from?: string; drill_to?: string } {
+export function drillQuery(filter: DrillFilter | null): { drill?: string; drill_user?: string; drill_days?: number; drill_from?: string; drill_to?: string; drill_tz?: string } {
   if (!filter) return {};
   const custom = filter.from && filter.to;
-  return { drill: filter.key, ...(filter.user ? { drill_user: filter.user } : {}), ...(custom ? { drill_from: filter.from, drill_to: filter.to } : { drill_days: filter.days }) };
+  return { drill: filter.key, ...(filter.user ? { drill_user: filter.user } : {}), ...(custom ? { drill_from: filter.from, drill_to: filter.to } : { drill_days: filter.days }), ...(filter.tz ? { drill_tz: filter.tz } : {}) };
 }
 
 /** The link a figure on My numbers opens: its page, everyone's rows (the list is the figure's own, not the viewer's), and the figure's period. Nothing for a figure with no list, or a zero unless ``always`` (the list then says it is empty). */
@@ -87,11 +90,11 @@ export function drillLink(key: string, scope: Pick<AnalyticsScope, "windowDays" 
 }
 
 /** The list one person's figure on the funnel opens: the same page and ids as their My numbers figure, for that person and the period. */
-export function drillLinkFor(key: string, userId: string, scope: Pick<AnalyticsScope, "windowDays" | "from" | "to">, count: number): string | undefined {
+export function drillLinkFor(key: string, userId: string, scope: Pick<AnalyticsScope, "windowDays" | "from" | "to" | "tz">, count: number): string | undefined {
   const drill = DRILLS[key];
   if (!drill || !(count > 0)) return undefined;
   const base = new URLSearchParams({ mine: "0", ...(drill.page === "deals" ? { view: "table" } : {}) });
-  return `/${drill.page}?${writeDrillFilter(base, { key, user: userId, days: scope.windowDays, from: scope.from, to: scope.to }).toString()}`;
+  return `/${drill.page}?${writeDrillFilter(base, { key, user: userId, days: scope.windowDays, from: scope.from, to: scope.to, tz: scope.tz }).toString()}`;
 }
 
 export function describeDrill(filter: DrillFilter): string {

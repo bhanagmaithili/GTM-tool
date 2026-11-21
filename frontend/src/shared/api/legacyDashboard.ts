@@ -15,6 +15,8 @@ export interface DashboardScope {
   to?: string;
   reps: string[];
   geo: string[];
+  /** The viewer's own time zone: only the Sales review sets it. */
+  tz?: string;
 }
 
 export function scopeQuery(scope: DashboardScope, extra: Record<string, string | number | boolean | undefined> = {}): string {
@@ -26,6 +28,7 @@ export function scopeQuery(scope: DashboardScope, extra: Record<string, string |
   query.set("window_days", String(scope.windowDays));
   scope.reps.forEach((id) => query.append("rep_id", id));
   scope.geo.forEach((geo) => query.append("geography", geo));
+  if (scope.tz) query.set("tz", scope.tz);
   for (const [key, value] of Object.entries(extra)) if (value !== undefined) query.set(key, String(value));
   return query.toString();
 }

@@ -33,9 +33,9 @@ class WindowChoice(BaseModel):
 
 
 @router.get("/{tab}", response_model=Review)
-async def get_review(tab: Tab, session: DbSession, actor: Reviewer, window: Annotated[str | None, Query(description="One of the tab's windows; the one this person picked last when left out.")] = None) -> Review:
+async def get_review(tab: Tab, session: DbSession, actor: Reviewer, window: Annotated[str | None, Query(description="One of the tab's windows; the one this person picked last when left out.")] = None, tz: Annotated[str | None, Query(max_length=64, description="The viewer's own time zone (the browser's); the days are counted in it. The workspace's when left out or unknown.")] = None) -> Review:
     """The review for a window: each rep's targets, the deals most likely to close, the rest of the pipeline per AE and the speed through it."""
-    return await service.review(session, actor.user_id, tab, window)
+    return await service.review(session, actor.user_id, tab, window, tz)
 
 
 @router.put("/{tab}/window", response_model=WindowChoice)
