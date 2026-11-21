@@ -266,6 +266,7 @@ async def test_g2_needs_both_fields_reads_weekly_on_tuesdays_and_counts_the_new_
     assert done["ready"] is True and [f["value"] for f in done["fields"]] == [
         None,
         "12345",
+        None,  # the optional name nobody typed
     ]  # the id shows, the token never does
     monkeypatch.setitem(registry.SPECS, "g2", replace(registry.SPECS["g2"], make_client=lambda values: FakeG2()))
     await api.put(f"{BASE}/g2/switch", json={"enabled": True}, headers=h)
