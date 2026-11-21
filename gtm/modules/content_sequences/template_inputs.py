@@ -5,6 +5,7 @@ agent that does not read a key simply ignores it, and a payload without them is 
 
 VOICE  ``voice_style`` (beacon | founder | customer_story) and ``voice_style_label`` ("Founder voice"), at the top level and in ``request``. It is NOT ``author_voice`` (that is whose words, a person); the live Studio Draft agent
 reads no voice_style key today, so it reaches the stub or a real agent only as input.
+PIECE TYPE  the channel's Piece type becomes the call's ``format`` and ``request.asset_type`` (the mapping, in one place: content.piece_types); a channel with no Piece type keeps the piece kind it always sent.
 """
 from __future__ import annotations
 
@@ -37,3 +38,9 @@ async def add_to(session: AsyncSession, payload: dict[str, Any], channel: str | 
     payload.update(extra)
     if isinstance(payload.get("request"), dict):
         payload["request"].update(extra)
+    from gtm.modules.content import piece_types  # lazy: the content package imports content_sequences
+
+    if word := piece_types.format_of(template.get("piece_type")):
+        payload["format"] = word
+        if isinstance(payload.get("request"), dict):
+            payload["request"]["asset_type"] = word

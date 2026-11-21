@@ -21,6 +21,7 @@ ORDERS = {
     "placeholders_first": ["gtm.modules.content.draft_placeholders", "gtm.modules.content.tool_publish_brevo", "gtm.modules.content.draft_text"],
     "template_inputs_first": ["gtm.modules.content_sequences.template_inputs", "gtm.modules.content_sequences.agent", "app.celery_app", "gtm.modules.content.service"],
     "agent_then_template_inputs": ["gtm.modules.content_sequences.agent", "gtm.modules.content_sequences.template_inputs", "gtm.modules.content.piece_fields"],
+    "piece_types_first": ["gtm.modules.content.piece_types", "gtm.modules.content.piece_fields", "gtm.modules.content_sequences.template_inputs", "app.celery_app"],
     "plan_first": ["gtm.modules.content_plan.slots", "gtm.modules.content.service", "gtm.modules.marketing_backlog.fill_waiting", "app.celery_app"],
 }
 

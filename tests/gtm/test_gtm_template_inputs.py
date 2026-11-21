@@ -76,3 +76,53 @@ def test_the_contract_does_not_require_the_new_inputs():
     assert agent_contract.missing_input(rule, {**base, "voice_style": "founder", "voice_style_label": "Founder voice"}) == []
     assert set(agent_contract.OPTIONAL_INPUTS) == {"voice_style", "voice_style_label"}
     assert not set(agent_contract.OPTIONAL_INPUTS) & set(rule.required)
+
+
+# ---- Piece type -> the call's format word and the editor it opens ----
+async def test_the_piece_type_becomes_the_calls_format_and_asset_type(db_session):
+    from gtm.modules.content import piece_types
+
+    for key, word in piece_types.FORMAT.items():
+        await _channel(db_session, flow=True, piece_type=key)
+        payload = _payload()
+        await template_inputs.add_to(db_session, payload, CHANNEL, "draft")
+        assert (payload["format"], payload["request"]["asset_type"]) == (word, word)
+
+
+async def test_no_piece_type_keeps_the_piece_kind_it_always_sent(db_session):
+    for template in ({}, {"piece_type": ""}, {"piece_type": "mystery"}):
+        await _channel(db_session, flow=True, **template)
+        payload = _payload()
+        await template_inputs.add_to(db_session, payload, CHANNEL, "draft")
+        assert (payload["format"], payload["request"]["asset_type"]) == ("page", "page")
+
+
+async def test_an_old_flow_channels_piece_type_changes_nothing(db_session):
+    await _channel(db_session, flow=False, piece_type="social_post")
+    payload = _payload()
+    await template_inputs.add_to(db_session, payload, CHANNEL, "draft")
+    assert (payload["format"], payload["request"]["asset_type"]) == ("page", "page")
+
+
+def test_every_piece_type_choice_has_a_format_word():
+    from gtm.modules.content import piece_types
+    from gtm.modules.marketing_plan import setup_spec
+
+    choices = {value for field in setup_spec.CONTENT if field.key == "piece_type" for value, _ in field.options}
+    assert choices and choices == set(piece_types.FORMAT)  # a new choice in the setup screen must be mapped here too
+
+
+def test_the_editor_follows_the_piece_type_when_nothing_else_says():
+    from types import SimpleNamespace
+
+    from gtm.modules.content import piece_fields
+
+    def opens(piece_type, editor=None, own=None):
+        record = SimpleNamespace(setup={"sections": {"Content template": {k: v for k, v in (("piece_type", piece_type), ("editor", editor)) if v}}})
+        return piece_fields.rich_editor(SimpleNamespace(editor=own), record)
+
+    assert [opens(t) for t in ("social_post", "short_answer", "video_script")] == [False, False, False]
+    assert [opens(t) for t in ("article", "page", "email_issue", "account_page", None)] == [True] * 5
+    assert opens("social_post", editor="rich") is True  # the channel's own Editor setting wins
+    assert opens("article", own="plain") is False  # so does the piece's own choice
+    assert piece_fields.rich_editor(SimpleNamespace(editor=None), None) is True  # an old channel reads as before
