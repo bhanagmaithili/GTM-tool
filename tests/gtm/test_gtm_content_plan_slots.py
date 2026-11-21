@@ -373,3 +373,28 @@ async def test_triggering_and_moving_the_publish_date_retime_the_runs_own_steps_
     db_session.expire_all()
     moved = [r.offset_days for r in (await run_steps.rows_of(db_session, [rid]))[rid]]
     assert moved != first and moved[0] == (date(2026, 12, 11) - opened).days  # the due dates moved with the publish date
+
+
+# ---- the channel's Default call to action fills the brief ----
+async def test_the_channels_default_cta_fills_an_empty_brief_cta_and_never_overwrites_a_typed_one(db_session):
+    from tests.gtm.test_gtm_content_plan_research import CHANNEL as CH
+    from tests.gtm.test_gtm_content_plan_research import _slot as make_slot
+
+    run = await make_slot(db_session, publish_on=date(2026, 12, 8))
+    channel = await channel_flow_row(db_session, CH)
+    channel.setup = {"sections": {"Content template": {"default_cta": "guide"}}}
+    await db_session.flush()
+    await slots.fill_default_cta(db_session, run, CH)
+    assert slots.brief_of(run).cta == "Read the guide"  # the channel's default fills the empty brief
+    run.brief = {**run.brief, "cta": "Subscribe"}
+    await slots.fill_default_cta(db_session, run, CH)
+    assert slots.brief_of(run).cta == "Subscribe"  # typed: never overwritten
+    other = await make_slot(db_session, channel="Webinars", publish_on=date(2026, 12, 9))
+    await slots.fill_default_cta(db_session, other, "Webinars")
+    assert slots.brief_of(other).cta == "Book a demo"  # no channel default: the brief's own default stays
+
+
+async def channel_flow_row(session, name):
+    from gtm.modules.content_plan import flag
+
+    return await flag.channel_of(session, name)

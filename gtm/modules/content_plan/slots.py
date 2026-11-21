@@ -74,6 +74,7 @@ async def _create_from_channel(session: AsyncSession, channel: str, template: li
             made_run = await session.get(Run, slot_id)
             await run_steps.snapshot(session, made_run, template)
             await retime(session, made_run, skip)
+            await fill_default_cta(session, made_run, channel)
     return {"channel": channel, "created": made, "note": None if made else "Already up to date."}
 
 
@@ -146,6 +147,7 @@ async def add_one(session: AsyncSession, channel: str, publish_on: date, today: 
         raise Unprocessable("Another slot of this channel is already on that day.") from exc
     await run_steps.snapshot(session, run, template)
     await retime(session, run, hols)
+    await fill_default_cta(session, run, name)
     brief = brief_of(run)
     item = SlotItem(run_id=run.id, channel=name, sequence_name=name, publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state="to_plan", brief=brief, missing=missing_of(brief, "none"), research_state="none", research_keywords=[])
     return (await _owned(session, [item]))[0]
@@ -262,6 +264,19 @@ async def move_date(session: AsyncSession, run_id: uuid.UUID, new_day: date) -> 
     await retime(session, run, hols)  # every step's due date is counted from the publish date, so it moves with it
     await session.flush()
     return (await _owned(session, [_item(run, seq, await research.get_set(session, run.id), await flag.shown_names(session))]))[0]
+
+
+CTA_OF = {"demo": "Book a demo", "guide": "Read the guide", "subscribe": "Subscribe", "none": "None"}  # the channel setup's Default call to action values -> the brief's labels
+
+
+async def fill_default_cta(session: AsyncSession, run: Run, channel: str) -> None:
+    """The channel's Default call to action (Content template section) fills the brief's CTA when the brief has none; a CTA the owner typed is never overwritten. No default set: the brief keeps its own default ("Book a demo")."""
+    row = await flag.channel_of(session, channel)
+    chosen = CTA_OF.get((((row.setup or {}).get("sections") or {}).get("Content template") or {}).get("default_cta")) if row is not None else None
+    brief = run.brief if isinstance(run.brief, dict) else {}
+    if chosen and not brief.get("cta"):
+        run.brief = {**brief, "cta": chosen}  # a new dict, so the JSONB change is saved
+        await session.flush()
 
 
 async def retime(session: AsyncSession, run: Run, hols: frozenset[date]) -> None:
