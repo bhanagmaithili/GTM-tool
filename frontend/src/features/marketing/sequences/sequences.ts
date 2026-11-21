@@ -38,6 +38,7 @@ export const AGENT_STATE: Record<string, { label: string; color: TagColor }> = {
   queued: { label: "Drafting in Studio", color: "blue" },
   drafted: { label: "Drafted", color: "green" },
   failed: { label: "Agent failed", color: "red" },
+  needs_attention: { label: "Needs attention", color: "amber" },
   package_queued: { label: "Packaging", color: "blue" },
   packaged: { label: "Packaged", color: "green" },
   package_failed: { label: "Packaging failed", color: "amber" },

@@ -14,7 +14,7 @@ export function RunCard({ run, onSaved, hasAgent = false, canStart = false }: { 
   const change = useChangeContentRun();
   const draft = useDraftContentRunNow();
   const agent = run.agent_state ? (AGENT_STATE[run.agent_state] ?? { label: run.agent_state, color: "gray" as const }) : null;
-  const canDraft = hasAgent && canStart && (!run.agent_state || run.agent_state === "waiting" || run.agent_state === "failed");
+  const canDraft = hasAgent && canStart && (!run.agent_state || run.agent_state === "waiting" || run.agent_state === "failed" || run.agent_state === "needs_attention");
   const [theme, setTheme] = useState(run.theme ?? "");
   const [notes, setNotes] = useState(run.notes ?? "");
   const [refs, setRefs] = useState(run.references ?? "");

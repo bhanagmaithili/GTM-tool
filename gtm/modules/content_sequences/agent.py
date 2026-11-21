@@ -110,7 +110,7 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
     step = agent_step(steps)
     if step is None:
         return "This sequence has no agent Draft step."
-    if run.agent_state not in (None, "waiting", "failed"):
+    if run.agent_state not in (None, "waiting", "failed", agent_gate.STATE):
         return "The agent already drafted this period."
     why = await unavailable(session, step.agent or "pipeline")
     if why:
@@ -277,6 +277,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
             checked["brief"] = parsed["brief"]  # kept with the check so a later re-check can send the brief
         if partial:
             found, notes, checked = [], None, None  # Studio's own callback said partial: never taken as a draft
+        found, notes, checked, error = await agent_gate.post_check(session, seq, parsed, found, notes, checked, error)  # Slice 0: a new-flow channel's answer must fit its contract
     else:
         found, notes = drafts_in(output) if status == "succeeded" else ([], None)
     from gtm.modules.content_sequences import redraft  # lazy: redraft.py builds on this module
@@ -289,6 +290,8 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         return
     if status != "succeeded" or not found:
         why = error or "The agent returned no text."
+        if await agent_gate.needs_attention(session, seq, run, steps, why, now):  # Slice 0: new-flow channels show one state, "Needs attention", with Studio's reason
+            return
         await _fallback(session, seq, run, steps, f"The agent couldn't draft this period ({why.rstrip('.')}). A Draft task was made for a person instead.", now)
         return
     step = agent_step(steps)

@@ -36,6 +36,14 @@ describe("RunCard agent step", () => {
     expect(screen.queryByRole("button", { name: "Draft it now" })).toBeNull();
   });
 
+  it("shows the one Needs attention state with Studio's reason and still offers Draft it now to a person", async () => {
+    show({ hasAgent: true, canStart: true, run: { ...RUN, agent_state: "needs_attention", agent_message: "Needs attention: Studio's answer was cut off. Nothing was retried or spent." } });
+    expect(screen.getByText("Needs attention")).toBeInTheDocument();
+    expect(screen.getByText(/was cut off/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Draft it now" }));
+    expect(api.draft).toHaveBeenCalled();
+  });
+
   it("hides the button once the agent has drafted", () => {
     show({ hasAgent: true, canStart: true, run: { ...RUN, agent_state: "drafted" } });
     expect(screen.queryByRole("button", { name: "Draft it now" })).toBeNull();

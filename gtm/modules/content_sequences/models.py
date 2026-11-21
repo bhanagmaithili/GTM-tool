@@ -74,7 +74,7 @@ class ContentRunRecord(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     references: Mapped[str | None] = mapped_column(Text)
     piece_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("content_pieces.id", ondelete="SET NULL"))
-    agent_state: Mapped[str | None] = mapped_column(String(20))  # waiting | queued | drafted | failed | package_queued | packaged | package_failed (empty = a person drafts it)
+    agent_state: Mapped[str | None] = mapped_column(String(20))  # waiting | queued | drafted | failed | needs_attention | package_queued | packaged | package_failed (empty = a person drafts it)
     agent_message: Mapped[str | None] = mapped_column(Text)  # what the agent is doing, or why it didn't, in plain words
     agent_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the Studio run that drafted it
     package: Mapped[dict | None] = mapped_column(JSONB)  # what the pipeline's package call returned, once the piece was approved

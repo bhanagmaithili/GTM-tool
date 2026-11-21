@@ -203,13 +203,16 @@ def _resolve(f: Facts) -> Resolved:
         return _timed(f, st, due, text, who, task_id=None, focus="publish", **keep)
     if task is not None:
         reason = re.search(r"\(([^)]{3,120})\)", plain_stored(run.agent_message or "")) if run.agent_state == "failed" else None
+        attention = run.agent_state == "needs_attention"  # Slice 0: a new-flow channel's draft that failed Studio's contract; the run's message carries Studio's own reason
+        said = plain_stored(run.agent_message or "").split(". Nothing was")[0].rstrip(".") if attention else ""
         why = reason.group(1).rstrip(".") if reason else None
         me = f.viewer_id is not None and who == f.viewer_id
         writer = "You" if me else name
         again = "press Draft now" if me else "presses Draft now"
         failed = f"{NO_TEXT}. {writer} {'write' if me else 'writes'} it, or {again}." if why == NO_TEXT else f"The agent could not write this draft{f' ({why})' if why else ''}. {writer} {'write' if me else 'writes'} it, or {again} again."
-        what = {"agent": failed if run.agent_state == "failed" else f"The agent couldn't draft this period. {writer} {'draft' if me else 'drafts'} it.", "approve": "{n} approves it."}.get(st.kind, "{n}: " + plain_step(st) + ".")
-        if st.kind == "agent" and run.agent_state == "failed" and piece is not None and piece.status in ("draft", "sent_back"):  # M-1.1: the failed agent draft left a piece (empty): Take action opens it to write in; the task stays beside it as a reminder
+        failed = f"{said}. {writer} {'write' if me else 'writes'} it, or {again} again." if attention else failed
+        what = {"agent": failed if run.agent_state in ("failed", "needs_attention") else f"The agent couldn't draft this period. {writer} {'draft' if me else 'drafts'} it.", "approve": "{n} approves it."}.get(st.kind, "{n}: " + plain_step(st) + ".")
+        if st.kind == "agent" and run.agent_state in ("failed", "needs_attention") and piece is not None and piece.status in ("draft", "sent_back"):  # M-1.1: the failed agent draft left a piece (empty): Take action opens it to write in; the task stays beside it as a reminder
             return _timed(f, st, task.due_on, what.format(n=name), who, piece_id=piece.id, focus="edit", states=states)
         return _timed(f, st, task.due_on, what.format(n=name), who, task_id=task.task_id, states=states, piece_id=piece.id if piece else None)
     return Resolved("on_track", "On track.", f"Next: {plain_step(st)}.", st.position, plain_step(st), who, **keep)
