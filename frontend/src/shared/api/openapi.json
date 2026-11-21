@@ -76810,6 +76810,12 @@
       },
       "PieceDoor": {
         "properties": {
+          "is_test": {
+            "default": false,
+            "description": "The title contains the word TEST: the piece page shows a Test tag.",
+            "title": "Is Test",
+            "type": "boolean"
+          },
           "needs_attention": {
             "anyOf": [
               {
