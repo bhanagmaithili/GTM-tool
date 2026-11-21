@@ -15,6 +15,7 @@ asyncio_mode = "auto"
 # Only collect from tests/. Stops pytest from wandering into app/, scripts/, or
 # alembic/ and importing modules with heavy import-time side effects.
 testpaths = ["tests"]
+markers = ["fresh_app: build a fresh FastAPI app for this test (it adds routes, state or middleware) instead of the process-wide shared one"]
 # Put the repo root on sys.path so `from app...` imports resolve. Without this
 # every test file fails at COLLECTION with "No module named 'app'" — which is
 # what CI had been doing on main: 202 passing tests reported as 24 errors, so

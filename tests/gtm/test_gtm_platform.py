@@ -1,6 +1,8 @@
 """gtm platform: authentication, capabilities, feature flags, errors and the audit trigger."""
 from __future__ import annotations
 
+import pytest
+
 import uuid
 from datetime import timedelta
 
@@ -117,6 +119,7 @@ async def test_view_as_can_read(api, db_session):
     assert response.json()["impersonated_by"] == str(admin)
 
 
+@pytest.mark.fresh_app
 async def test_view_as_is_read_only(gtm_app, db_session):
     admin = await make_user(db_session, role="admin")
     rep = await make_user(db_session, role="sdr")
@@ -144,6 +147,7 @@ async def test_view_as_ends_when_the_admin_is_no_longer_admin(api, db_session):
     assert response.status_code == 401
 
 
+@pytest.mark.fresh_app
 async def test_v2_validation_errors_are_problem_details(gtm_app):
     @gtm_app.get("/api/v2/_typed")
     async def typed(n: int = Query()) -> dict[str, int]:
