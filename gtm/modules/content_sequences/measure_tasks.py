@@ -17,9 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import measure
-from gtm.modules.content_sequences.run_seq import seq_of
+from gtm.modules.content_sequences.run_seq import owner_of
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
-from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.marketing_assets.models import AssetRecord
 from gtm.modules.marketing_plan.models import MotionRecord
@@ -78,17 +77,16 @@ def _card_text(piece: Piece, card: measure.MeasureCard) -> str:
     return "\n".join(lines)[:4900]
 
 
-async def _step_of(session: AsyncSession, piece: Piece) -> tuple[Step | None, Sequence | None]:
-    """The Measure step of the sequence run that started this piece, if it came from one."""
+async def _step_of(session: AsyncSession, piece: Piece) -> tuple[Step | None, uuid.UUID | None]:
+    """The Measure step of the sequence run that started this piece, if it came from one, and who owns that run (its sequence's owner, else its channel's setting for a run with no sequence)."""
     runs = (await session.scalars(select(Run).where(Run.piece_id == piece.id))).all()
     if not runs:
         runs = [r for r in (await session.scalars(select(Run).where(Run.created_at >= piece.created_at))).all() if str(piece.id) in [str(i) for i in r.agent_piece_ids or []]]
     for run in runs:
         step = (await session.scalars(select(Step).where(Step.sequence_id == run.sequence_id, Step.kind == "measure").order_by(Step.position).limit(1))).first()
         if step is not None:
-            return step, await seq_of(session, run)
-    seq = await seq_of(session, runs[0]) if runs else None
-    return None, seq
+            return step, await owner_of(session, run)
+    return None, await owner_of(session, runs[0]) if runs else None
 
 
 async def make_measure_tasks(session: AsyncSession, now: datetime) -> int:
@@ -97,7 +95,7 @@ async def make_measure_tasks(session: AsyncSession, now: datetime) -> int:
     made = 0
     posted = (await session.scalars(select(Piece).where(Piece.status == "posted", Piece.posted_at.is_not(None), Piece.posted_at >= now - timedelta(days=400)))).all()
     for piece in posted:
-        step, seq = await _step_of(session, piece)
+        step, owner_id = await _step_of(session, piece)
         n = step.offset_days if step is not None else days.get(piece.kind, 0)
         if step is None and not n:
             continue  # off for this kind (no step, default 0)
@@ -109,7 +107,7 @@ async def make_measure_tasks(session: AsyncSession, now: datetime) -> int:
             continue
         asset = await session.get(AssetRecord, piece.asset_id) if piece.asset_id else None
         who = None
-        for candidate in (step.user_id if step else None, piece.author_id, asset.owner_id if asset else None, seq.owner_id if seq else None):
+        for candidate in (step.user_id if step else None, piece.author_id, asset.owner_id if asset else None, owner_id):
             who = await _marketer(session, candidate)
             if who:
                 break
@@ -123,7 +121,7 @@ async def make_measure_tasks(session: AsyncSession, now: datetime) -> int:
         await session.execute(tasks.insert().values(
             id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=f"Measure: {piece.title} (posted {piece.posted_at.date().isoformat()})"[:500],
             description=_card_text(piece, await measure.measure_card(session, piece)) + ("" if who else "\n\nNobody active owns this piece: an admin hands this task to someone."), status="open", priority="medium",
-            source=TASK_SOURCE, system_key=key, due_at=due, assigned_to_id=who, created_by_id=seq.owner_id if seq else None, program=piece.program, channel=piece.channel, created_at=now, updated_at=now, action_payload=payload,
+            source=TASK_SOURCE, system_key=key, due_at=due, assigned_to_id=who, created_by_id=owner_id, program=piece.program, channel=piece.channel, created_at=now, updated_at=now, action_payload=payload,
             workspace=workspace.MARKETING))  # fmt: skip
         made += 1
     return made

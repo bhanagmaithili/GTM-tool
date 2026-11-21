@@ -5,6 +5,8 @@ Top-level import is safe: ``run_template`` imports its siblings lazily.
 """
 from __future__ import annotations
 
+import uuid
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_sequences import run_template
@@ -22,3 +24,11 @@ async def require_seq(session: AsyncSession, run: Run) -> Sequence:
     if seq is None:
         raise NotFound("That sequence doesn't exist.")
     return seq
+
+
+async def owner_of(session: AsyncSession, run: Run | None) -> uuid.UUID | None:
+    """Who owns the run: its sequence's owner, else (a run with no sequence) the owner in its channel's settings."""
+    if run is None:
+        return None
+    tpl = await run_template.of_run(session, run)
+    return tpl.seq.owner_id if tpl.seq is not None else (tpl.settings.owner_id if tpl.settings is not None else None)

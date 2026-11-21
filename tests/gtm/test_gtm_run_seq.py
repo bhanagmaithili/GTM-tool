@@ -10,7 +10,7 @@ from sqlalchemy.dialects import postgresql
 from gtm.modules.content_sequences import overview, recheck
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
-from gtm.modules.content_sequences.run_seq import require_seq, seq_of
+from gtm.modules.content_sequences.run_seq import owner_of, require_seq, seq_of
 from gtm.platform.errors import NotFound
 
 
@@ -36,3 +36,12 @@ def test_the_runs_in_progress_query_keeps_a_run_with_no_sequence():
 
 async def test_the_recheck_gate_answers_for_a_run_with_no_sequence_instead_of_failing(db_session):
     assert await recheck.why_not(db_session, piece=None, run=_no_sequence_run()) == recheck.NOT_PIPELINE
+
+
+async def test_the_owner_of_a_run_is_its_sequences_and_a_run_with_no_sequence_has_none_without_settings(db_session):
+    owner = uuid.uuid4()
+    seq = Sequence(id=uuid.uuid4(), name="s", rhythm="weekly", start_date=date(2026, 11, 2), status="approved", channel="LinkedIn company page", program="p", piece_kind="post", owner_id=None)
+    db_session.add(seq)
+    await db_session.flush()
+    assert await owner_of(db_session, Run(id=uuid.uuid4(), sequence_id=seq.id, period_start=date(2026, 11, 16))) is None
+    assert await owner_of(db_session, _no_sequence_run()) is None and await owner_of(db_session, None) is None and owner
