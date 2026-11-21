@@ -1,5 +1,5 @@
-import { GraduationCap, MessageSquarePlus, MessagesSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
-import { useLayoutEffect, type ReactNode } from "react";
+import { ChevronDown, GraduationCap, MessageSquarePlus, MessagesSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { NavLink, useLocation } from "react-router-dom";
 
@@ -113,6 +113,18 @@ interface SidebarProps {
   className?: string;
 }
 
+const PREVIOUS_KEY = "beacon_nav_previous_menu";
+const PREVIOUS = "Previous menu";
+/** What the person chose for the Previous menu (kept in this browser), or null when they have not chosen. */
+function savedPrevious(): boolean | null {
+  try {
+    const v = window.localStorage.getItem(PREVIOUS_KEY);
+    return v === "open" ? true : v === "closed" ? false : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, onGiveFeedback, onNavigate, className }: SidebarProps) {
   const { pathname } = useLocation();
   const zippy = useZippy();
@@ -129,6 +141,9 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   const home = asWorkspace(me?.home_workspace);
   const workspace = useWorkingIn(home);
   const marketingMenu = useMarketingMenu(workspace);
+  const [previousChoice, setPreviousChoice] = useState<boolean | null>(savedPrevious);
+  const tall = typeof window === "undefined" || window.innerHeight >= 1000; // under 1000 px the Previous menu starts collapsed so Finance and the footer stay in view
+  const togglePrevious = (open: boolean) => { setPreviousChoice(open); try { window.localStorage.setItem(PREVIOUS_KEY, open ? "open" : "closed"); } catch { /* no storage: the choice lasts until reload */ } };
   const dense = workspace === "marketing" && Boolean(marketingMenu?.new_menu); // tighter rows and gaps in the new Marketing layout only
   const queryClient = useQueryClient();
   // The bell and Inbox ask for the workspace shown here. On a fresh load of a shared page that's the person's home one, known once they load.
@@ -141,6 +156,9 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
     if (workspaceOfPath(pathname) === "sales" && !isMirrored(pathname)) setWorkingIn("sales");
   }, [pathname]);
   const due = useGetMyDayCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { refetchInterval: 60_000, refetchOnWindowFocus: true, staleTime: 30_000 } });
+
+  // The Previous menu is open when the person opened it, or when they have not chosen and the window is tall or one of its pages is on screen.
+  const previousShown = (items: NavItem[]) => previousChoice ?? (tall || items.some((item) => isActive(item, pathname)));
 
   return (
     <div className={cn("theme-sidebar flex h-full flex-col overflow-y-auto bg-sidebar font-ui text-sm text-fg", collapsed ? "w-14" : "w-60", className)}>
@@ -196,8 +214,12 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
       <nav aria-label="Main" className={cn("min-h-48 flex-1 overflow-y-auto px-3 pb-3", collapsed && "px-2")}>
         {navFor((capability) => meCan(me, capability), workspace, me?.role, marketingMenu).map((group, index) => (
           <div key={group.label ?? index} className={cn(index > 0 && (dense ? "mt-2.5" : "mt-4"))}>
-            {group.label && !collapsed ? <p className={cn("mb-1 px-2 text-2xs font-medium text-fg-subtle", group.header && "uppercase tracking-wide")}>{group.label}</p> : null}
-            <div className="flex flex-col gap-px">
+            {group.label === PREVIOUS && dense && !collapsed ? (
+              <button type="button" aria-expanded={previousShown(group.items)} onClick={() => togglePrevious(!previousShown(group.items))} className="mb-1 flex w-full items-center gap-1 rounded px-2 text-left text-2xs font-medium text-fg-subtle hover:text-fg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="flex-1">{group.label}</span><ChevronDown className={cn("size-3 transition-transform", !previousShown(group.items) && "-rotate-90")} />
+              </button>
+            ) : group.label && !collapsed ? <p className={cn("mb-1 px-2 text-2xs font-medium text-fg-subtle", group.header && "uppercase tracking-wide")}>{group.label}</p> : null}
+            <div className={cn("flex flex-col gap-px", group.label === PREVIOUS && dense && !collapsed && !previousShown(group.items) && "hidden")}>
               {group.items.map((item) => item.plain ? <PagesRow key={item.to} item={item} active={activePage(group.items, pathname)?.to === item.to} collapsed={collapsed} onNavigate={onNavigate} dense={dense} /> : (
                 <Row
                   key={item.to}
