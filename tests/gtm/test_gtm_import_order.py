@@ -14,6 +14,7 @@ ORDERS = {
     "content_first": ["gtm.modules.content.service", "gtm.modules.content.make_live", "gtm.modules.content_sequences.run_steps"],
     "sequences_first": ["gtm.modules.content_sequences.service", "gtm.modules.content_sequences.run_steps", "gtm.modules.content.service"],
     "run_steps_first": ["gtm.modules.content_sequences.run_steps", "gtm.modules.content.service", "gtm.modules.content_plan.slots"],
+    "placeholders_first": ["gtm.modules.content.draft_placeholders", "gtm.modules.content.tool_publish_brevo", "gtm.modules.content.draft_text"],
     "plan_first": ["gtm.modules.content_plan.slots", "gtm.modules.content.service", "gtm.modules.marketing_backlog.fill_waiting", "app.celery_app"],
 }
 
