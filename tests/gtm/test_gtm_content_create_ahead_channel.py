@@ -363,3 +363,72 @@ async def test_a_step_switched_off_in_the_template_is_not_copied_and_the_rest_ke
     row.setup = {"template": {"steps": [{"kind": "agent", "enabled": False}]}}
     await db_session.commit()
     assert await channel_flow.template_steps(db_session, CHANNEL) is None
+
+
+# ---- one-off project channels ("once") and a start date in the past ----
+
+
+def test_a_once_goal_is_one_slot_on_the_start_date_then_no_more():
+    from datetime import date
+
+    from gtm.modules.content_plan import output_goal, schedule
+
+    once = output_goal.OutputGoal(units=1, period="once", starts_on=date(2026, 12, 9), ahead_weeks=2)
+    assert schedule.slot_dates(once, date(2026, 12, 7)) == [date(2026, 12, 9)]
+    assert schedule.slot_dates(once, date(2026, 12, 7), frozenset({date(2026, 12, 9)})) == [
+        date(2026, 12, 10)
+    ]  # a holiday moves it
+    assert schedule.slot_dates(
+        output_goal.OutputGoal(units=1, period="once", starts_on=date(2026, 12, 12)), date(2026, 12, 7)
+    ) == [date(2026, 12, 14)]  # a Saturday moves to Monday
+    assert (
+        schedule.slot_dates(
+            output_goal.OutputGoal(units=1, period="once", starts_on=date(2027, 3, 1)), date(2026, 12, 7)
+        )
+        == []
+    )  # beyond the create-ahead window: not yet
+    assert schedule.slot_dates(
+        output_goal.OutputGoal(units=1, period="once", starts_on=date(2026, 11, 2)), date(2026, 12, 7)
+    ) == [date(2026, 12, 7)]  # start already passed and no slot yet: one, today
+    assert (
+        schedule.slot_dates(
+            output_goal.OutputGoal(units=1, period="once", starts_on=date(2026, 11, 2), ends_on=date(2026, 12, 1)),
+            date(2026, 12, 7),
+        )
+        == []
+    )
+
+
+def test_a_start_date_in_the_past_never_gives_a_slot_before_today():
+    from datetime import date
+
+    from gtm.modules.content_plan import output_goal, schedule
+
+    weekly = output_goal.OutputGoal(
+        units=2, period="week", publish_days=(1, 3), starts_on=date(2026, 11, 24), ahead_weeks=2
+    )
+    days = schedule.slot_dates(weekly, date(2026, 12, 7))
+    assert days and min(days) >= date(2026, 12, 7)
+
+
+async def test_a_once_channel_makes_exactly_one_slot_across_repeated_sweeps_and_a_hand_made_one_counts(
+    db_session, monkeypatch
+):
+    row = await switch_flow(db_session, "ROI calculator", True)
+    row.state, row.target_count, row.target_per = "on_track", None, "once"
+    row.setup = {"sections": {"Output goal and schedule": {"starts_on": MON.isoformat(), "create_ahead": "2"}}}
+    await db_session.commit()
+    _patch(monkeypatch, template=_steps(), ready=True)
+    first = await slots.create_ahead(db_session, MON, utc_now_naive())
+    assert first[0]["created"] == 1
+    for later in (MON.replace(day=8), MON.replace(day=15), MON.replace(day=29)):
+        assert (await slots.create_ahead(db_session, later, utc_now_naive()))[0]["created"] == 0
+    assert len(await _channel_slots_for(db_session, "roi calculator")) == 1
+
+
+async def _channel_slots_for(db_session, key):
+    return list(
+        (
+            await db_session.scalars(select(Run).where(Run.sequence_id.is_(None), Run.channel_key == flag.norm(key)))
+        ).all()
+    )

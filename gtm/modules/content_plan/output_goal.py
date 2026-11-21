@@ -17,6 +17,7 @@ UNITS = (1, 2, 3, 4, 5, 6, 8, 10)
 PERIOD_KEYS = tuple(p for p, _ in PERIODS)  # week, fortnight, month, quarter, year
 AHEAD_WEEKS = (1, 2, 3, 4, 8)
 DEFAULT_AHEAD = 2
+ONCE = "once"  # period of a one-off project channel (target_per "once")
 DAYS = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4}
 
 
@@ -49,8 +50,10 @@ def of_channel(channel: ChannelRecord) -> OutputGoal | None:
     """The goal of this channel, or None when it has no units and period yet."""
     saved = dict(((channel.setup or {}).get("sections") or {}).get(SECTION) or {})
     units = _int(saved.get("units")) or channel.target_count
-    period = saved.get("period") or (channel.target_per if channel.target_per in PERIOD_KEYS else None)
-    if units not in UNITS or period not in PERIOD_KEYS:
+    period = saved.get("period") or (channel.target_per if channel.target_per in (*PERIOD_KEYS, ONCE) else None)
+    if period == ONCE:  # a one-off project channel (ROI calculator, Benchmark report): one slot in all, whatever the units say
+        units = 1
+    if units not in UNITS or period not in (*PERIOD_KEYS, ONCE):
         return None
     days = tuple(sorted({DAYS[d] for d in saved.get("publish_days") or [] if d in DAYS}))
     ahead = _int(saved.get("create_ahead"))

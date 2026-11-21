@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from gtm.modules.content_plan.output_goal import OutputGoal
+from gtm.modules.content_plan.output_goal import ONCE, OutputGoal
 from gtm.modules.content_sequences.service import add_months
 
 LEAD_BUSINESS_DAYS = 3  # a slot starts this many working days before its publish date (the requirements: the step runs on the start day, 3 working days before publish); the flexible step list owns it later
@@ -62,6 +62,9 @@ def slot_dates(goal: OutputGoal, today: date, holidays: frozenset[date] = frozen
     if goal.ends_on is not None:
         upper = min(upper, goal.ends_on)
     skip = holidays if goal.skip_holidays else frozenset()
+    if goal.period == ONCE:  # one slot, on the start date (the next working day if it is not one); never before today; none when it is beyond the window or the end date
+        day = next_working(max(goal.starts_on, today), skip)
+        return [day] if day <= upper else []
     out: list[date] = []
     taken: set[date] = set()
     start = goal.starts_on

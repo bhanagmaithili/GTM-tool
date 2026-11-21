@@ -59,6 +59,8 @@ async def _create_from_channel(session: AsyncSession, channel: str, template: li
         return {"channel": channel, "created": 0, "note": "The channel's output goal (units, period and start date) is not set."}
     key = flag.norm(channel)
     have = set((await session.scalars(select(Run.publish_on).where(Run.sequence_id.is_(None), Run.channel_key == key, Run.slot_state.is_not(None)))).all())
+    if goal.period == output_goal.ONCE and have:  # a one-off project: its one slot exists (or was made by hand), so no more, ever
+        return {"channel": channel, "created": 0, "note": "Already up to date."}
     skip = hols if goal.skip_holidays else frozenset()
     made = 0
     for day in schedule.slot_dates(goal, today, skip):
