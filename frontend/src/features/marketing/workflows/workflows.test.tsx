@@ -60,6 +60,7 @@ const detail = (over: Partial<WorkflowChannelDetail> = {}, ch: Partial<WorkflowC
   sections: [section("Identity", []), section("Output goal and schedule", [{ key: "units", label: "Units per period", kind: "dropdown", options: [{ value: "2", label: "2" }, { value: "3", label: "3" }], default: "2", required: true, note: "", when_in: [] }]),
     section("Destination and publishing", [{ key: "publish_mode", label: "Publish mode", kind: "dropdown", options: [{ value: "draft", label: "Stage as a draft" }, { value: "auto", label: "Post automatically (needs the publishing API)", disabled: true }], required: true, note: "", when_in: [] }]),
     section("Result goals", []), section("Workflow steps", [])],
+  identity: { category: "Content", category_default: "Content", category_options: ["Content", "Events", "ABM"], motions: ["Be found"], motions_default: ["Be found"], motion_options: ["Be found", "Be there", "ABM", "Advocacy"], overridden: false }, last_changed_by: { id: "u1", name: "Harika" }, last_changed_at: "2026-11-14T10:00:00Z",
   steps: [{ name: "Research", on: true }, { name: "Draft", on: true }], steps_are_default: true, steps_note: "This is the template for the channel. A new sequence copies it when it is created.", missing_required: ["Output goal and schedule: Starts on"],
   people: [{ id: "u1", name: "Harika" }], statuses: [{ value: "active", label: "Active" }, { value: "paused", label: "Paused" }, { value: "draft", label: "Draft (not started)" }, { value: "parked", label: "Parked" }], ...over }) as unknown as WorkflowChannelDetail;
 
@@ -177,6 +178,20 @@ describe("Workflows: Identity, People and the footer", () => {
     expect(screen.getByLabelText("Backup")).toBeTruthy();
     expect(screen.queryByLabelText("Researcher")).toBeNull(); // CP1's section carries researcher and approvers
     expect(document.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+  it("enables Category and Motions, sends them as an identity override (default = empty), and says who last changed the setup", async () => {
+    h.detail = detail();
+    h.save.mockClear();
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    expect(screen.getByText(/Last changed by Harika, /)).toBeTruthy();
+    await openSection("Identity");
+    const category = screen.getByLabelText("Category") as HTMLSelectElement;
+    expect(category.disabled).toBe(false);
+    await userEvent.selectOptions(category, "Events");
+    await userEvent.click(screen.getByRole("button", { name: /Motions it feeds: add or remove people/ }));
+    await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Be there" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save setup" }));
+    expect(h.save.mock.calls[0][0].data.identity).toEqual({ category: "Events", motions: ["Be found", "Be there"] });
   });
   it("has a sticky footer with Save and Cancel; Cancel puts back what was changed", async () => {
     h.detail = detail();

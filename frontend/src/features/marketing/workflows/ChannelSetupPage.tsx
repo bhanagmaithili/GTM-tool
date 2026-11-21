@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { getWorkflowChannelQueryKey, getWorkflowChannelsQueryKey, useWorkflowChannel, useWorkflowNewFlow, useWorkflowSaveSetup } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
 import type { WorkflowChannelDetail, WorkflowSection, WorkflowStep } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
+import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Field, Page, Select, Skeleton, Switch, Tag, toast } from "@/shared/ui";
 import { PeopleMultiSelect } from "./detail/PeopleMultiSelect";
@@ -48,16 +49,18 @@ export function ChannelSetupPage() {
   const [status, setStatus] = useState("");
   const [reason, setReason] = useState("");
   const [edited, setEdited] = useState<Record<string, Values>>({});
+  const [category, setCategory] = useState<string | null>(null);
+  const [motions, setMotions] = useState<string[] | null>(null);
   const [steps, setSteps] = useState<WorkflowStep[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const data = query.data;
   useEffect(() => {
-    if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); }
+    if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); setCategory(null); setMotions(null); }
   }, [data]);
-  const cancel = () => { if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); setError(null); } };
+  const cancel = () => { if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); setCategory(null); setMotions(null); setError(null); } };
   const merged = (s: WorkflowSection): Values => ({ ...(s.values as Values), ...(edited[s.name] ?? {}) });
   const refresh = () => { void queryClient.invalidateQueries({ queryKey: getWorkflowChannelQueryKey(channelId) }); void queryClient.invalidateQueries({ queryKey: getWorkflowChannelsQueryKey() }); };
-  const dirty = useMemo(() => Object.keys(edited).length > 0 || steps !== null || owner !== (data?.channel.owner?.id ?? "") || status !== (data?.channel.status ?? ""), [edited, steps, owner, status, data]);
+  const dirty = useMemo(() => Object.keys(edited).length > 0 || steps !== null || category !== null || motions !== null || owner !== (data?.channel.owner?.id ?? "") || status !== (data?.channel.status ?? ""), [edited, steps, category, motions, owner, status, data]);
   if (query.isPending) return <Page><Skeleton className="m-6 h-64" /></Page>;
   if (query.isError || !data) return <Page><LoadFailed error={query.error} title="This channel could not load" /></Page>;
   const ch = data.channel;
@@ -66,7 +69,12 @@ export function ChannelSetupPage() {
     setError(null);
     const body = {
       ...(owner && owner !== (ch.owner?.id ?? "") ? { owner_user_id: owner } : {}), ...(status !== ch.status ? { status: status, status_reason: reason || undefined } : {}),
-      sections: edited, ...(steps !== null ? { steps: steps as unknown as Record<string, unknown>[] } : {}),
+      sections: edited,
+      ...(category !== null || motions !== null ? { identity: {
+        ...(category !== null ? { category: category === data.identity.category_default ? "" : category } : {}),
+        ...(motions !== null ? { motions: [...motions].sort().join("|") === [...data.identity.motions_default].sort().join("|") ? [] : motions } : {}),
+      } } : {}),
+      ...(steps !== null ? { steps: steps as unknown as Record<string, unknown>[] } : {}),
     };
     save.mutate({ channelId: ch.id, data: body }, { onSuccess: () => { toast.success("Setup saved. Nothing was sent or posted."); refresh(); }, onError: (e) => setError(problem(e)) });
   };
@@ -84,11 +92,16 @@ export function ChannelSetupPage() {
       node: (
         <SectionFrame title="Identity" muted={readOnly}>
           <Field label="Channel name" hint="It comes from the channel list and cannot be renamed here."><span className="text-sm font-medium break-words">{ch.name}</span></Field>
-          <Field label="Category" hint="Set in the channel list; it cannot be changed from this page yet.">
-            <Select aria-label="Category" value={ch.category ?? ""} disabled onChange={() => undefined}><option value={ch.category ?? ""}>{ch.category ?? "No category"}</option></Select>
+          <Field label="Category" hint={data.identity.category_default ? `Default for this channel: ${data.identity.category_default}.` : undefined}>
+            <Select aria-label="Category" value={category ?? data.identity.category ?? ""} disabled={readOnly} onChange={(e) => setCategory(e.target.value)}>
+              {data.identity.category ? null : <option value="">No category</option>}
+              {data.identity.category_options.map((c) => <option key={c} value={c}>{c}</option>)}
+            </Select>
           </Field>
           <Field label="Channel type" hint="Decides the unit of work and which sections this page shows."><span className="text-sm">{ch.type_label ?? "—"}</span></Field>
-          <Field label="Motions it feeds" hint="Set in the channel list; it cannot be changed from this page yet."><PeopleMultiSelect label="Motions it feeds" people={ch.feeds.map((f) => ({ id: f, name: f }))} value={ch.feeds} onChange={() => undefined} readOnly /></Field>
+          <Field label="Motions it feeds" hint={data.identity.motions_default.length ? `Default for this channel: ${data.identity.motions_default.join(", ")}.` : undefined}>
+            <PeopleMultiSelect label="Motions it feeds" placeholder="Choose motions" people={data.identity.motion_options.map((m) => ({ id: m, name: m }))} value={motions ?? data.identity.motions} onChange={setMotions} readOnly={readOnly} />
+          </Field>
           {(identity?.fields ?? []).filter((f) => visible(f, merged(identity!))).map((f) => (
             <Field key={f.key} label={f.label} hint={f.note || undefined}><FieldInput field={f} value={shown(f, merged(identity!))} onChange={(v) => onField("Identity")(f.key, v)} people={data.people} readOnly={readOnly || !identity!.editable} /></Field>
           ))}
@@ -137,7 +150,7 @@ export function ChannelSetupPage() {
       </>}
       actions={readOnly ? <Tag color="gray">Phase 2/3: read-only</Tag> : undefined}
       footer={readOnly ? undefined : <>
-        <p className="min-w-0 text-xs text-fg-muted">Changes apply to slots created after you save.{dirty ? " You have unsaved changes." : ""}</p>
+        <p className="min-w-0 text-xs text-fg-muted">Changes apply to slots created after you save.{data.last_changed_at ? ` Last changed by ${data.last_changed_by?.name ?? "someone"}, ${formatDateTime(data.last_changed_at)}.` : ""}{dirty ? " You have unsaved changes." : ""}</p>
         <div className="flex gap-2"><Button variant="secondary" disabled={!dirty} onClick={cancel}>Cancel</Button><Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={onSave}>Save setup</Button></div>
       </>}
       banner={<>
