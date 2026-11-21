@@ -7,7 +7,7 @@ import { formatDateTime } from "@/shared/lib/format";
 import { meCan } from "@/shared/session/can";
 import { useMe } from "@/shared/session/me";
 import { Badge, EmptyState, IconMark, Page, PageHeader, Select, Skeleton, Toolbar } from "@/shared/ui";
-import { accountText, KINDS, statusOf, visible } from "./connections";
+import { accountShown, KINDS, statusOf, visible } from "./connections";
 import { LoadFailed } from "../NoAccess";
 
 /** Workflows > Connections: where each research source, destination and ad platform stands. Status only (no keys here, no sign-in buttons); keys stay on Settings > Integrations. For marketing admins. */
@@ -79,7 +79,10 @@ export function ConnectionsPage() {
                       return (
                         <tr key={row.key} className="align-top">
                           <td className="px-4 py-2 font-medium">{row.tool}</td>
-                          <td className="px-2 py-2 break-all text-fg-muted">{accountText(row)}</td>
+                          <td className="px-2 py-2 break-all text-fg-muted" title={accountShown(row).full ?? undefined}>
+                            {accountShown(row).missing ? <span className="italic">{accountShown(row).name}</span> : accountShown(row).name}
+                            {accountShown(row).id ? <span className="ml-2 text-xs opacity-70">{accountShown(row).id}</span> : null}
+                          </td>
                           <td className="px-2 py-2">
                             <Badge tone={s.tone}>{s.label}</Badge>
                             {row.note ? <p className="mt-1 text-xs text-fg-muted">{row.note}</p> : null}

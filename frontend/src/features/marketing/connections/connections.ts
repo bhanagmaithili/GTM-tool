@@ -37,3 +37,35 @@ export function accountText(row: Pick<ConnectionRow, "key" | "account">): string
   const word = ACCOUNT_WORD[row.key];
   return word && /^[\w-]+$/.test(row.account) ? `${word} ${row.account}` : row.account;
 }
+
+export type AccountShown = {
+  /** The readable part: a site, a host, or "Name not stored" when only an id is held. */
+  name: string;
+  /** True when no name is held, so the page mutes the line. */
+  missing: boolean;
+  /** The small secondary part: the id (shortened when long) with what it is. Null when the name is the whole value. */
+  id: string | null;
+  /** The full value, for a tooltip. */
+  full: string | null;
+};
+
+const SHORT_ID = 12;
+
+/** Name first, id second. No third-party lookups: the records hold only ids and URLs, so a URL shows its host and a bare id shows "Name not stored" with the id small beside it. */
+export function accountShown(row: Pick<ConnectionRow, "key" | "account">): AccountShown {
+  const value = row.account;
+  if (!value) return { name: "—", missing: false, id: null, full: null };
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      return { name: new URL(value).host, missing: false, id: null, full: value };
+    } catch {
+      return { name: value, missing: false, id: null, full: value };
+    }
+  }
+  const word = ACCOUNT_WORD[row.key];
+  if (word && /^[\w-]+$/.test(value)) {
+    const shortId = value.length > SHORT_ID ? `${value.slice(0, 8)}…` : value;
+    return { name: "Name not stored", missing: true, id: `${word} ${shortId}`, full: `${word} ${value}` };
+  }
+  return { name: value, missing: false, id: null, full: value };
+}
