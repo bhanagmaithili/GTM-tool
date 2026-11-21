@@ -10,10 +10,11 @@ import { ApiError } from "@/shared/api/http";
 import { ChannelSetupPage } from "./ChannelSetupPage";
 import { WorkflowChannelsPage } from "./WorkflowChannelsPage";
 
-const h = vi.hoisted(() => ({ role: "ceo", detail: null as unknown, templateEditable: true, approvers: [] as string[], save: vi.fn(), flow: vi.fn(), rows: [] as unknown[], error: null as unknown }));
+const h = vi.hoisted(() => ({ role: "ceo", detail: null as unknown, connections: [] as { key: string; status: string }[], templateEditable: true, approvers: [] as string[], save: vi.fn(), flow: vi.fn(), rows: [] as unknown[], error: null as unknown }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role } }) }));
 vi.mock("./sections/SectionPeople", () => ({ SectionPeople: () => <p>People section</p> }));
 vi.mock("./sections/SectionSteps", () => ({ SectionSteps: () => <p>Steps section</p> }));
+vi.mock("@/shared/api/generated/marketing-connections/marketing-connections", () => ({ useListMarketingConnections: () => ({ data: { items: h.connections } }) }));
 vi.mock("./sections/ApproveSetupButton", () => ({ ApproveSetupButton: () => <button type="button">Approve setup</button> }));
 vi.mock("./sections/useChannelTemplate", () => ({ useChannelTemplate: () => ({ save: vi.fn(), saving: false, query: { isPending: false }, view: { editable: h.templateEditable, template: { approver_ids: h.approvers } } }) }));
 vi.mock("./sections/SectionApproval", () => ({ SectionApproval: () => <p>Approval section</p> }));

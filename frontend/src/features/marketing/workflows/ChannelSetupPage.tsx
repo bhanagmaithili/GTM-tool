@@ -59,6 +59,7 @@ export function ChannelSetupPage() {
   const [stepsPatch, setStepsPatch] = useState<TemplatePatch | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const template = useChannelTemplate(channelId ?? "");
+  const connections = useListMarketingConnections({ query: { retry: false } }); // for the "not connected yet" warnings; an error just hides them
   const patch = mergePatch(peoplePatch, stepsPatch);
   const [category, setCategory] = useState<string | null>(null);
   const [motions, setMotions] = useState<string[] | null>(null);
