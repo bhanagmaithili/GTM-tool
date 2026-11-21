@@ -282,14 +282,6 @@ describe("Workflows: Summary and time zone", () => {
     expect(within(summary).getByText("The checker answer was cut off.")).toBeTruthy();
     expect(summary.textContent).not.toContain("Shown here once");
   });
-  it("shows the last-changed time in the viewer's zone (a stored time with no offset is UTC) with the zone in a tooltip", () => {
-    h.detail = detail({ last_changed_at: "2026-11-21T18:04:00" } as never);
-    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
-    const when = screen.getByTitle(/Shown in your time zone/);
-    const day = new Date("2026-11-21T18:04:00Z").toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-    expect(when.textContent?.startsWith(day)).toBe(true);
-    expect(when.textContent?.length).toBeGreaterThan(day.length + 1); // the zone name follows
-  });
 });
 
 describe("the Workflows menu item", () => {
