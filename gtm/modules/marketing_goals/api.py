@@ -7,7 +7,9 @@ from fastapi import APIRouter, Query
 
 from gtm.modules.marketing_goals import service, vocabulary
 from gtm.modules.marketing_goals.schemas import ChannelGoals, GoalBody, GoalChange, GoalList, GoalOptions, GoalView, TargetChange
+from gtm.modules.marketing_goals.output import output_goal
 from gtm.modules.marketing_plan.access import MarketingAdmin
+from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.platform.db import DbSession
 
 router = APIRouter(prefix="/marketing/goals", tags=["marketing goals"])
@@ -39,7 +41,8 @@ async def add_goal(body: GoalBody, session: DbSession, actor: MarketingAdmin) ->
 @router.get("/by-channel/{channel_id}", response_model=ChannelGoals)
 async def channel_goals(channel_id: uuid.UUID, session: DbSession, actor: MarketingAdmin) -> ChannelGoals:
     own, higher = await service.for_channel(session, channel_id)
-    return ChannelGoals(channel_goals=own, counts_toward=higher)
+    channel = await session.get(ChannelRecord, channel_id)
+    return ChannelGoals(category=service.category_of(channel), output=output_goal(channel), channel_goals=own, counts_toward=higher)
 
 
 @router.get("/{goal_id}", response_model=GoalView)

@@ -10,6 +10,7 @@ import { ChannelSetupPage } from "./ChannelSetupPage";
 import { WorkflowChannelsPage } from "./WorkflowChannelsPage";
 
 const h = vi.hoisted(() => ({ detail: null as unknown, save: vi.fn(), flow: vi.fn(), rows: [] as unknown[] }));
+vi.mock("../goals/ChannelGoalsCard", () => ({ ChannelGoalsCard: ({ channelId }: { channelId: string }) => <p>Goals card for {channelId}</p> }));
 vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
   useWorkflowChannels: () => ({ isPending: false, isError: false, data: { channels: h.rows, categories: ["Content", "Events"], statuses: [{ value: "active", label: "Active" }, { value: "draft", label: "Draft (not started)" }] } }),
   useWorkflowChannelTypes: () => ({ isPending: false, isError: false, data: Array.from({ length: 13 }, (_, n) => ({ key: `t${n}`, label: `Type ${n}`, unit: "a piece", sections: ["Identity"], steps: ["Draft"], editable: n < 3, channels: n === 0 ? 40 : 1 })) }),
@@ -66,6 +67,7 @@ describe("Workflows: a channel's setup", () => {
     expect((screen.getByRole("switch", { name: "New flow for this channel" }) as HTMLElement).getAttribute("aria-checked")).toBe("false");
     expect(document.body.textContent).toContain("Still to fill in before it can be Active: Output goal and schedule: Starts on.");
     expect(document.body.textContent).toContain("A new sequence copies it");
+    expect(within(screen.getByLabelText("Goals")).getByText("Goals card for id1")).toBeTruthy(); // the goals card replaces the old 'set on the Goals page' note
   });
 
   it("saves only what changed, in the section it changed in", async () => {

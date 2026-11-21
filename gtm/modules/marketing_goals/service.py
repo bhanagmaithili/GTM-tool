@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
 from datetime import date
 
 from sqlalchemy import select
@@ -11,15 +10,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.marketing_goals import history, vocabulary
 from gtm.modules.marketing_goals.models import GoalRecord, GoalTargetRecord
 from gtm.modules.marketing_goals.schemas import GoalBody, GoalChange, GoalTarget, GoalView, TargetChange
+from gtm.modules.marketing_plan.channel_types import entry_of
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
-# A channel's category is computed by the channel registry (track A); until its contract lands there is no category to count a channel toward. A test or the registry sets this.
-CategoryOf = Callable[[ChannelRecord], str | None]
-category_of: CategoryOf = lambda channel: None  # noqa: E731
+def category_of(channel: ChannelRecord) -> str | None:
+    """The channel's category, worked out by the channel registry (track A: marketing_plan.channel_types), never stored."""
+    entry = entry_of(channel.name)
+    return entry.category if entry else None
 
 
 def _person(user: UserRecord | None) -> PersonRef | None:

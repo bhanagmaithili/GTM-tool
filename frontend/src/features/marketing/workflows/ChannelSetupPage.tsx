@@ -7,6 +7,7 @@ import { getWorkflowChannelQueryKey, getWorkflowChannelsQueryKey, useWorkflowCha
 import type { WorkflowChannelDetail, WorkflowSection, WorkflowStep } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { Button, ErrorState, Field, Page, PageHeader, Select, Skeleton, Switch, Tag, toast } from "@/shared/ui";
+import { ChannelGoalsCard } from "../goals/ChannelGoalsCard";
 import { FieldInput, shown, visible, type Values } from "./FieldInput";
 import { StepsEditor } from "./StepsEditor";
 
@@ -87,7 +88,7 @@ export function ChannelSetupPage() {
             onChange={(k, v) => setEdited((e) => ({ ...e, [s.name]: { ...(e[s.name] ?? {}), [k]: v } }))} />
         ))}
         {data.sections.some((s) => s.name === "Result goals") ? (
-          <section className="rounded-md border border-line-subtle p-3" aria-label="Result goals"><h2 className="text-sm font-semibold">Result goals</h2><p className="text-xs text-fg-muted">Result goals are set on the Goals page and shared with this channel.</p></section>
+          <section className="rounded-md border border-line-subtle" aria-label="Goals"><h2 className="px-4 pt-3 text-sm font-semibold">Goals</h2><ChannelGoalsCard channelId={ch.id} people={data.people} /></section>
         ) : null}
         {data.sections.some((s) => s.name === "Workflow steps") ? (
           <section className="flex flex-col gap-2 rounded-md border border-line-subtle p-3" aria-label="Workflow steps">
