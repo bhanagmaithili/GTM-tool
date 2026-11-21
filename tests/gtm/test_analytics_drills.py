@@ -600,3 +600,19 @@ async def test_a_read_reply_tone_beats_the_persons_old_label_and_a_reps_own_tag_
     await db_session.commit()
     line = (await _get(api, "/api/v2/analytics/activity", w["admin"]))["team"]
     assert (line["linkedin_replies"], line["linkedin_positive"], line["linkedin_negative"]) == (3, 1, 1)  # the unread one is other, not its old positive label
+
+
+async def test_the_linkedin_list_line_carries_the_latest_replys_tone_like_the_count(api, db_session):
+    """Someone who wrote twice (first unread, then read positive) is counted positive and is in the positive list."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Twice Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"tw.{uuid.uuid4().hex[:6]}@twice.example")
+    base = dict(type="linkedin", medium="linkedin", source="watchtower", contact_id=person, content="words")
+    await add_activity(db_session, **base, created_at=now - timedelta(days=2), metadata={"event": "reply_received"})
+    await add_activity(db_session, **base, created_at=now - timedelta(days=1), metadata={"event": "reply_received", "reply_tone": "positive", "reply_tone_confidence": "high", "reply_tone_by": "model"})
+    await db_session.commit()
+    line = (await _get(api, "/api/v2/analytics/activity", w["admin"]))["team"]
+    assert (line["linkedin_replies"], line["linkedin_positive"]) == (1, 1)
+    listed = await _get(api, "/api/v2/analytics/activity/team-rows", w["admin"], kind="linkedin_replies", tone="positive")
+    assert listed["total"] == len(listed["items"]) == line["linkedin_positive"]

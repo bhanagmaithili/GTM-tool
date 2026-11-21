@@ -183,6 +183,7 @@ async def _load(
     email_tones: dict[uuid.UUID, Tone] = {}
     linkedin_tones: dict[uuid.UUID, Tone] = {}
     call_tones: dict[uuid.UUID, Tone] = {}
+    li_lines: dict[tuple, int] = {}  # where each person's LinkedIn reply line sits in their rep's events
 
     def remember(tones: dict[uuid.UUID, Tone], contact_id: uuid.UUID, at: datetime, tone: str) -> None:
         if contact_id not in tones or tones[contact_id][0] <= at:
@@ -234,15 +235,20 @@ async def _load(
             continue
         if row.event == "reply_received":  # what they wrote back (R20): a response, once, and not a touch of ours
             if row.contact_id in known:
-                first_reply = row.contact_id not in work.linkedin_replied
                 work.reached.add(row.contact_id)
                 work.responded.add(row.contact_id)
                 work.linkedin_replied.add(row.contact_id)
                 said = reply_tone.outcome_of({"reply_tone": row.reply_tone, "reply_tone_confidence": row.reply_tone_confidence})
                 remember(linkedin_tones, row.contact_id, row.at, said)
-                # One line per person who wrote back, so the list's length is the LinkedIn replies count.
-                if first_reply and ((rep is not None and rep == keep) or (rep is None and keep_unassigned)):
-                    work.events.append(Event(row.at, "linkedin_reply", row.contact_id, row.deal_id, subject="Reply", ref=row.ref, tone=said, why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner))
+                # One line per person who wrote back, so the list's length is the LinkedIn replies count, and it is their LATEST reply with its tone, as the count reads it.
+                if (rep is not None and rep == keep) or (rep is None and keep_unassigned):
+                    line = Event(row.at, "linkedin_reply", row.contact_id, row.deal_id, subject="Reply", ref=row.ref, tone=said, why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner)
+                    slot = (rep, row.contact_id)
+                    if slot not in li_lines:
+                        li_lines[slot] = len(work.events)
+                        work.events.append(line)
+                    elif work.events[li_lines[slot]].at <= row.at:
+                        work.events[li_lines[slot]] = line
             continue
         work.linkedin += 1
         connect = row.event == "linkedin_connect"

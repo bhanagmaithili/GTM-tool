@@ -211,3 +211,43 @@ async def test_an_old_reply_with_no_campaign_is_not_read_even_with_the_backfill_
     await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", contact_id=contact, content="Old note", created_at=old, metadata={"event": "reply_received", "event_type": "reply_received"})
     await db_session.commit()
     assert await reply_tone.run(db_session, utc_now_naive()) == 0 and fake.calls == []
+
+
+async def test_a_row_stopped_by_the_hourly_cap_keeps_its_tries_and_is_read_when_the_hour_turns(db_session, monkeypatch):
+    """A cap-skipped row is not a failed try: it must not lose all three in three minutes (Build, 21 Nov)."""
+    fake = FakeAi()
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    contact, enrollment = await scene(db_session)
+    activity = await reply_to(db_session, contact, enrollment, "Sounds good, let's talk")
+    monkeypatch.setattr(reply_tone, "HOURLY_CAP", 0)
+    for _ in range(reply_tone.MAX_TRIES + 2):
+        assert await reply_tone.run(db_session, utc_now_naive()) == 0
+    tries = await db_session.scalar(text("SELECT COALESCE((metadata->>'reply_tone_tries')::int, 0) FROM activities WHERE id = :id"), {"id": activity})
+    assert tries == 0 and fake.calls == []
+    monkeypatch.setattr(reply_tone, "HOURLY_CAP", 200)
+    assert await reply_tone.run(db_session, utc_now_naive()) == 1
+
+
+async def test_a_linkedin_reply_the_agent_reads_leaves_the_campaign_open_when_the_rep_carries_on(db_session, monkeypatch):
+    """Only the rep ends a campaign: with the reply agent queued, the reply sets no replied_at, so Carry on resumes it."""
+    from gtm.modules.linkedin_send import events
+    from gtm.modules.outreach import replies
+    from gtm.modules.prospects.models import ProspectRecord
+    from gtm.modules.sequences import engine
+
+    async def queued(*args, **kwargs):
+        return True
+
+    monkeypatch.setattr(replies, "received_on_linkedin", queued)
+    contact, enrollment = await scene(db_session)
+    person = await db_session.get(ProspectRecord, contact)
+    now = utc_now_naive()
+    await engine.pause(db_session, enrollment, until=None, reason="replied_handling_personally")
+    await events._reply(db_session, person, enrollment.sender_id, "ext-1", "Let me think about it", now, now)
+    await db_session.commit()
+    await db_session.refresh(enrollment)
+    assert enrollment.replied_at is None and enrollment.status == "paused"
+    await engine.resume(db_session, enrollment, await engine.settings(db_session))
+    await db_session.commit()
+    await db_session.refresh(enrollment)
+    assert enrollment.status == "active"

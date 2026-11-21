@@ -114,6 +114,11 @@ async def _used_this_hour(session: AsyncSession) -> int:
     return await session.scalar(select(func.count()).select_from(ai.AiCall).where(ai.AiCall.feature == FEATURE, ai.AiCall.created_at >= func.now() - timedelta(hours=1))) or 0
 
 
+async def cannot_read_now(session: AsyncSession) -> bool:
+    """Whether a read would be refused for a reason that is not the reply's: no AI, over the workspace budget, or the hourly cap."""
+    return ai.claude_client() is None or await ai.workspace_blocked(session) or await _used_this_hour(session) >= HOURLY_CAP
+
+
 async def read(session: AsyncSession, words: str | None) -> Read | None:
     """The tone of one reply, or None when it can't be read now. Never raises. The caller commits, so each call's row in AI usage is kept."""
     own = own_words(words)
@@ -160,6 +165,8 @@ async def run(session: AsyncSession, now: datetime) -> int:
             # A booking, reminder or invitation notice is not an answer: never read, never retried (it is "other" on the tiles).
             await session.execute(text("UPDATE activities SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('reply_tone_tries', CAST(:tries AS int)) WHERE id = :id"), {"id": row.id, "tries": MAX_TRIES})
             continue
+        if await cannot_read_now(session):
+            break  # the hourly cap, the budget or the AI being off stops the read, not the reply: it keeps its tries and waits (it burned all three in three minutes before)
         found = await read(session, row.content)
         if found is None:
             await session.execute(text("UPDATE activities SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('reply_tone_tries', COALESCE((metadata->>'reply_tone_tries')::int, 0) + 1) WHERE id = :id"), {"id": row.id})

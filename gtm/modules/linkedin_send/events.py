@@ -75,9 +75,7 @@ async def _reply(session: AsyncSession, contact: ProspectRecord, rep_id: uuid.UU
     activity_id = await linkedin_touch.log(session, contact.id, None, words, {"event": "reply_received", "event_type": "reply_received", "channel": "linkedin", "via": via, "external_id": external_id, "rep_user_id": str(rep_id)}, at)
     last = await session.scalar(select(OutreachDraftRecord).where(OutreachDraftRecord.contact_id == contact.id, OutreachDraftRecord.sent_at.is_not(None)).order_by(OutreachDraftRecord.sent_at.desc()).limit(1))
     # With no agent to read it, a reply ends their campaign, as an email reply does.
-    if await replies.received_on_linkedin(session, contact, last, activity_id=activity_id, now=now):
-        await inbound.mark_replied(session, contact.id, at=now)  # S-1.2: the reply agent only pauses them, so say they replied
-    else:
+    if not await replies.received_on_linkedin(session, contact, last, activity_id=activity_id, now=now):
         await inbound.on_reply(session, contact.id, at=now)
 
 
