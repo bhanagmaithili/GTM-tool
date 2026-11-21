@@ -10,7 +10,8 @@ import { ChannelTypesView } from "./ChannelTypesView";
 import { LimitsBlock } from "./LimitsBlock";
 import { limitProblem } from "./limitsCheck";
 
-const h = vi.hoisted(() => ({ rows: [] as unknown[], error: false, save: vi.fn(), reset: vi.fn() }));
+const h = vi.hoisted(() => ({ rows: [] as unknown[], error: false, save: vi.fn(), reset: vi.fn(), success: vi.fn(() => "toast-1"), dismiss: vi.fn() }));
+vi.mock("sonner", async (importOriginal) => ({ ...(await importOriginal<typeof import("sonner")>()), toast: Object.assign(vi.fn(), { success: h.success, dismiss: h.dismiss, error: vi.fn() }) }));
 vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
   useWorkflowLimits: () => ({ isPending: false, isError: h.error, data: h.error ? undefined : h.rows }),
   useWorkflowSaveLimit: () => ({ mutate: h.save, isPending: false }),
@@ -20,7 +21,7 @@ vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => 
 
 const limit = (key: string, label: string, over: Record<string, unknown> = {}) => ({ type_key: key, label, min: 200, max: 120000, default_min: 200, default_max: 120000, overridden: false, ...over });
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>);
-const reset = () => { h.error = false; h.save.mockReset(); h.reset.mockReset(); h.rows = [limit("piece", "Piece"), limit("ai_answers", "AI answers", { max: 60000, default_max: 60000 }), limit("community_answer", "Community answer", { min: 20, max: 6000, default_min: 20, default_max: 6000 })]; };
+const reset = () => { h.success.mockClear(); h.dismiss.mockClear(); h.error = false; h.save.mockReset(); h.reset.mockReset(); h.rows = [limit("piece", "Piece"), limit("ai_answers", "AI answers", { max: 60000, default_max: 60000 }), limit("community_answer", "Community answer", { min: 20, max: 6000, default_min: 20, default_max: 6000 })]; };
 
 describe("limitsCheck", () => {
   it("tells the same reasons as the server", () => {
@@ -72,6 +73,28 @@ describe("Limits block", () => {
     await userEvent.type(max, "5000");
     await userEvent.click(screen.getByRole("button", { name: "Save limits" }));
     expect(screen.getByRole("alert").textContent).toBe("The maximum cannot be above 1,000,000 characters.");
+  });
+
+  it("takes the old saved note away when a new edit starts and when a save fails", async () => {
+    reset();
+    h.save.mockImplementationOnce((_vars: unknown, options: { onSuccess: () => void }) => options.onSuccess());
+    wrap(<LimitsBlock typeKey="piece" />);
+    const max = screen.getByLabelText("Maximum (characters)");
+    await userEvent.clear(max);
+    await userEvent.type(max, "90000");
+    await userEvent.click(screen.getByRole("button", { name: "Save limits" }));
+    expect(h.success).toHaveBeenCalledWith("Limits saved. Nothing was sent.");
+    expect(h.dismiss).not.toHaveBeenCalled();
+    await userEvent.type(max, "1"); // a new edit: the saved note goes
+    expect(h.dismiss).toHaveBeenCalledWith("toast-1");
+    h.save.mockImplementationOnce((_vars: unknown, options: { onSuccess: () => void }) => options.onSuccess());
+    await userEvent.click(screen.getByRole("button", { name: "Save limits" }));
+    expect(h.success).toHaveBeenCalledTimes(2); // saved again: a second note
+    h.dismiss.mockClear();
+    h.save.mockImplementationOnce((_vars: unknown, options: { onError: (e: unknown) => void }) => options.onError(new ApiError(422, "Unprocessable", "The minimum must be smaller than the maximum.")));
+    await userEvent.click(screen.getByRole("button", { name: "Save limits" })); // a failed save: the old saved note goes, the reason shows
+    expect(h.dismiss).toHaveBeenCalledWith("toast-1");
+    expect(screen.getByRole("alert").textContent).toBe("The minimum must be smaller than the maximum.");
   });
 
   it("resets a changed type to its default", async () => {
