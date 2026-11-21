@@ -17,6 +17,7 @@ from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import agent, checker, pipeline, plain_names
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
+from gtm.modules.content_sequences import run_template
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.platform.types import utc_now_naive
 
@@ -74,7 +75,7 @@ async def why_not(session: AsyncSession, piece: Piece, run: Run | None, now: dat
     """Why a check can't start now, in plain words; None when it can."""
     if run is None:
         return NOT_PIPELINE
-    step = agent.agent_step(await agent.run_steps.steps_for(session, run.sequence_id, run))
+    step = agent.agent_step((await run_template.of_run(session, run)).steps)  # a run with no sequence reads its own copy of the steps, never an error
     if step is None or step.agent != "pipeline":
         return NOT_PIPELINE
     if await agent.unavailable(session, "pipeline") is not None:

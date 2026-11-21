@@ -6,7 +6,6 @@ the switch is off, or a Studio call fails, the Draft step is an ordinary task fo
 """
 from __future__ import annotations
 
-import json
 import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -18,10 +17,12 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, service
+from gtm.modules.content_sequences import agent_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service
+from gtm.modules.content_sequences.agent_parts import MAX_DRAFTS, drafts_in  # noqa: F401 - drafts_in is re-exported (agent.drafts_in)
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
+from gtm.modules.content_sequences.run_seq import seq_of
 from gtm.modules.marketing_backlog import guidelines
 from gtm.modules.marketing_backlog import theme as backlog_theme
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -33,7 +34,6 @@ PIPELINE_SLOT, AGENT_SLOT = "marketing.content_pipeline", "marketing.content_seq
 SLOTS = {"pipeline": PIPELINE_SLOT, "sequence_run": AGENT_SLOT}
 RUN_TYPE = "content_sequence"
 SWITCH_KEY = "content_sequences_agent_on"  # beside the runner switch in the Marketing settings map: no migration
-MAX_DRAFTS = 5
 YOUTUBE_PAYLOAD_SPEC = {"youtube": {"title": "", "description": "", "chapters": [{"time": "", "title": ""}], "tags": [], "privacy": "private"}}
 LABEL = {"pipeline": "the Marketing content pipeline", "sequence_run": "the content sequence agent"}
 
@@ -143,7 +143,7 @@ async def start_due(session: AsyncSession, today: date, now: datetime) -> int:
     started = 0
     waiting = (await session.scalars(select(Run).where(Run.agent_state == "waiting").order_by(Run.period_start).limit(20))).all()
     for run in waiting:
-        seq = await session.get(Sequence, run.sequence_id)
+        seq = await seq_of(session, run)
         if seq is None or seq.status != "approved":
             continue
         steps = await run_steps.steps_for(session, seq.id, run)  # a run's own copy (an agent step switched off there never starts a paid run)
@@ -163,7 +163,7 @@ def _run_of(studio: StudioRunRecord) -> uuid.UUID | None:
 async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -> dict[str, Any]:
     """What Studio gets: the sequence, the period, the theme, notes and references; for the package call, the approved piece and who approved it."""
     run = await session.get(Run, _run_of(studio)) if _run_of(studio) else None
-    seq = await session.get(Sequence, run.sequence_id) if run else None
+    seq = await seq_of(session, run)
     if run is None or seq is None:
         raise StudioError("That sequence run has gone since this was queued.")
     request = studio.request or {}
@@ -235,26 +235,6 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     inner = payload.get("request")
     studio.request = {**(studio.request or {}), "payload_keys": sorted(payload), "request_keys": sorted(inner) if isinstance(inner, dict) else [], "client_labels": sorted(str(c.get("client")) for c in payload.get("client_permissions") or [] if isinstance(c, dict))}  # and which clients the permissions list names (the labels already sent to Studio: a stand-in for an anonymised customer, never its real name), so a refusal about a client can be read from the run  # what was sent, by KEY NAME only (never a value), so a field Studio drops can be seen in the run log
     return anonymise.scrub_deep(payload, names) if names else payload
-
-
-def drafts_in(output: Any) -> tuple[list[dict[str, str]], str | None]:
-    """The drafts (up to 5) and the research notes in what Studio answered; tolerant of the answer being plain text or a list."""
-    if isinstance(output, str):
-        try:
-            output = json.loads(output)
-        except ValueError:
-            output = {"body": output}
-    if not isinstance(output, dict):
-        return [], None
-    raw = output.get("drafts") if isinstance(output.get("drafts"), list) else [output] if (output.get("body") or output.get("draft")) else []
-    found = []
-    for item in raw[:MAX_DRAFTS]:
-        item = item if isinstance(item, dict) else {"body": str(item)}
-        body = str(item.get("body") or item.get("draft") or item.get("text") or "").strip()
-        if body:
-            found.append({"title": str(item.get("title") or "").strip()[:300], "body": body, "check": json.dumps(item["check"] if "check" in item else item.get("checks"), default=str) if (item.get("check") or item.get("checks")) else ""})
-    notes = output.get("research_notes") or output.get("notes") or output.get("brief")
-    return found, (str(notes).strip() if notes else None)
 
 
 async def _fallback(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step], message: str, now: datetime) -> None:
@@ -331,8 +311,8 @@ async def start_package(session: AsyncSession, piece: Piece, now: datetime) -> N
     run = await session.scalar(select(Run).where(Run.piece_id == piece.id, Run.agent_state == "drafted"))
     if run is None:
         return
-    seq = await session.get(Sequence, run.sequence_id)
-    step = agent_step(await run_steps.steps_for(session, run.sequence_id, run))
+    tpl = await run_template.of_run(session, run)
+    seq, step = tpl.seq, agent_step(tpl.steps)
     if seq is None or step is None or step.agent != "pipeline":
         return
     if (why := await unavailable(session, "pipeline")) is not None:
@@ -374,7 +354,7 @@ async def finish(session: AsyncSession, studio: StudioRunRecord, *, status: str,
         return
     studio.ingested_at = now
     run = await session.get(Run, _run_of(studio)) if _run_of(studio) else None
-    seq = await session.get(Sequence, run.sequence_id) if run else None
+    seq = await seq_of(session, run)
     if run is None or seq is None:
         return
     if (studio.request or {}).get("stage") == "recheck":

@@ -10,6 +10,7 @@ from sqlalchemy import delete, select
 from gtm.modules.content import competitor, readable
 from gtm.modules.content_sequences import agent, brief_inputs, measure_settings_api, overview, package_again, redraft, review_load, rows_api, run_steps, run_steps_api, runner, service, theme_block
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
+from gtm.modules.content_sequences.run_seq import require_seq
 from gtm.modules.content_sequences.models import ContentSequenceRecord as ContentSeq
 from gtm.modules.content_sequences.models import ContentStepRecord as ContentStep
 from gtm.modules.content_sequences.schemas import ContentRunChange, ContentRunItem, ContentSequenceApprove, ContentSequenceNote, ContentSeqStatus, ContentSequenceChange, ContentSequenceCreate, ContentSequenceDetail, ContentSequenceItem, ContentSequenceSettings, ContentSequenceSettingsChange, ContentStepIn
@@ -99,7 +100,7 @@ async def change_content_run(run_id: uuid.UUID, body: ContentRunChange, session:
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(run, field, (value or "").strip() or None)
     if "theme" in body.model_dump(exclude_unset=True):
-        await backlog_theme.adopt(session, await service.get(session, run.sequence_id), run, utc_now_naive())  # a theme in the words of an Accepted idea uses that idea
+        await backlog_theme.adopt(session, await require_seq(session, run), run, utc_now_naive())  # a theme in the words of an Accepted idea uses that idea
     await session.commit()
     return service.run_item(run)
 
@@ -111,7 +112,7 @@ async def draft_content_run_now(run_id: uuid.UUID, session: DbSession, actor: Cu
     run = await session.get(Run, run_id)
     if run is None:
         raise NotFound("That run doesn't exist.")
-    seq = await service.get(session, run.sequence_id)
+    seq = await require_seq(session, run)
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can start the agent.")
     service.need_status(seq, "approved")
     why = await agent.start_draft(session, seq, run, await run_steps.steps_for(session, seq.id, run), utc_now_naive())
@@ -129,7 +130,7 @@ async def redraft_content_run(run_id: uuid.UUID, session: DbSession, actor: Curr
     run = await session.get(Run, run_id, with_for_update=True)  # one press, one paid run: a second press waits here, then finds the run queued
     if run is None:
         raise NotFound("That run doesn't exist.")
-    seq = await service.get(session, run.sequence_id)
+    seq = await require_seq(session, run)
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can redraft it.")
     service.need_status(seq, "approved")
     why = await redraft.start(session, seq, run, await run_steps.steps_for(session, seq.id, run), utc_now_naive())
@@ -147,7 +148,7 @@ async def package_again_content_run(run_id: uuid.UUID, session: DbSession, actor
     run = await session.get(Run, run_id, with_for_update=True)  # one press, one paid run: a second press waits here, then finds the run queued
     if run is None:
         raise NotFound("That run doesn't exist.")
-    seq = await service.get(session, run.sequence_id)
+    seq = await require_seq(session, run)
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can package it again.")
     service.need_status(seq, "approved")
     why = await package_again.start(session, seq, run, await run_steps.steps_for(session, seq.id, run), utc_now_naive())
