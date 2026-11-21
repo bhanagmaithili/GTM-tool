@@ -1,4 +1,5 @@
 import { Button, Field, Input, Textarea } from "@/shared/ui";
+import { RichTextField } from "@/features/marketing/pieces/RichTextField";
 import { type Draft } from "./parseDraft";
 
 const TITLE_MAX = 60;
@@ -6,7 +7,7 @@ const DESC_MAX = 160;
 const FAQ_MAX = 5;
 
 /** Plain fields for the draft: change a field and the structured draft underneath changes with it. */
-export function DraftEditor({ draft, onChange }: { draft: Draft; onChange: (next: Draft) => void }) {
+export function DraftEditor({ draft, onChange, rich = false }: { draft: Draft; onChange: (next: Draft) => void; rich?: boolean }) {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => onChange({ ...draft, [key]: value });
   const move = (index: number, by: -1 | 1) => {
     const next = draft.sections.slice();
@@ -20,13 +21,17 @@ export function DraftEditor({ draft, onChange }: { draft: Draft; onChange: (next
         <Input value={draft.h1} onChange={(event) => set("h1", event.target.value)} />
       </Field>
       <Field label="Answer first">
-        <Textarea rows={3} value={draft.answerFirst} onChange={(event) => set("answerFirst", event.target.value)} />
+        {rich ? <RichTextField label="Answer first" value={draft.answerFirst} onChange={(text) => set("answerFirst", text)} /> : <Textarea rows={3} value={draft.answerFirst} onChange={(event) => set("answerFirst", event.target.value)} />}
       </Field>
       {draft.sections.map((section, index) => (
         <fieldset key={index} className="flex flex-col gap-2 rounded-md border border-border-subtle p-3">
           <legend className="px-1 text-xs text-fg-muted">Section {index + 1}</legend>
           <Input aria-label={`Section ${index + 1} heading`} value={section.heading} onChange={(event) => set("sections", draft.sections.map((s, i) => (i === index ? { ...s, heading: event.target.value } : s)))} />
-          <Textarea aria-label={`Section ${index + 1} text`} rows={5} value={section.body} onChange={(event) => set("sections", draft.sections.map((s, i) => (i === index ? { ...s, body: event.target.value } : s)))} />
+          {rich ? (
+            <RichTextField label={`Section ${index + 1} text`} value={section.body} onChange={(text) => set("sections", draft.sections.map((s, i) => (i === index ? { ...s, body: text } : s)))} />
+          ) : (
+            <Textarea aria-label={`Section ${index + 1} text`} rows={5} value={section.body} onChange={(event) => set("sections", draft.sections.map((s, i) => (i === index ? { ...s, body: event.target.value } : s)))} />
+          )}
           <div className="flex gap-2">
             <Button disabled={index === 0} onClick={() => move(index, -1)}>
               Move up
@@ -45,7 +50,11 @@ export function DraftEditor({ draft, onChange }: { draft: Draft; onChange: (next
         <fieldset key={index} className="flex flex-col gap-2 rounded-md border border-border-subtle p-3">
           <legend className="px-1 text-xs text-fg-muted">Question {index + 1}</legend>
           <Input aria-label={`Question ${index + 1}`} value={item.q} onChange={(event) => set("faq", draft.faq.map((f, i) => (i === index ? { ...f, q: event.target.value } : f)))} />
-          <Textarea aria-label={`Answer ${index + 1}`} rows={3} value={item.a} onChange={(event) => set("faq", draft.faq.map((f, i) => (i === index ? { ...f, a: event.target.value } : f)))} />
+          {rich ? (
+            <RichTextField label={`Answer ${index + 1}`} value={item.a} onChange={(text) => set("faq", draft.faq.map((f, i) => (i === index ? { ...f, a: text } : f)))} />
+          ) : (
+            <Textarea aria-label={`Answer ${index + 1}`} rows={3} value={item.a} onChange={(event) => set("faq", draft.faq.map((f, i) => (i === index ? { ...f, a: event.target.value } : f)))} />
+          )}
           <div>
             <Button onClick={() => set("faq", draft.faq.filter((_, i) => i !== index))}>Remove question</Button>
           </div>

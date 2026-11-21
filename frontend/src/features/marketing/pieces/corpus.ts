@@ -1,0 +1,41 @@
+/** Real-shaped bodies for the TipTap Markdown round-trip spike. Shapes come from gtm/modules/content/draft_text.py output (answer first, "##" sections, one "## FAQ", GFM tables, titled links, [S:fact:id] markers) and the piece kinds (LinkedIn posts are plain text with single line breaks). */
+export type Case = { id: string; why: string; md: string };
+
+const long = Array.from({ length: 40 }, (_, i) => `## Section ${i + 1}\n\nParagraph ${i + 1} with **bold**, *italic*, a [link](https://beacon.li/p${i}) and a number 1,234.5.\n\n- point a ${i}\n- point b ${i}`).join("\n\n");
+
+export const CORPUS: Case[] = [
+  { id: "headings-paragraphs", why: "answer first + ## / ### sections", md: "The answer in one paragraph.\n\n## What it is\n\nFirst paragraph.\n\nSecond paragraph.\n\n### A detail\n\nMore words." },
+  { id: "bullets", why: "flat bullet list", md: "## Benefits\n\n- Faster setup\n- Fewer errors\n- One source of truth" },
+  { id: "numbered", why: "numbered list starting at 1 and at 3", md: "## Steps\n\n1. Connect\n2. Map\n3. Go live\n\nThen:\n\n3. Third\n4. Fourth" },
+  { id: "nested-list", why: "nested bullets (Framer renderer is flat)", md: "## Plan\n\n- Phase one\n  - Scope\n  - Owners\n- Phase two" },
+  { id: "bold-italic", why: "inline marks", md: "This is **bold**, this is *italic*, this is ***both***, and `code`." },
+  { id: "underscore-emphasis", why: "_italic_ and __bold__ variants", md: "This is _italic_ and __bold__ text." },
+  { id: "link-titled", why: "links with and without titles, bare URL", md: "See [our guide](https://beacon.li/guide \"The guide\") and [pricing](https://beacon.li/pricing) or https://beacon.li/x." },
+  { id: "link-route-symbolic", why: "symbolic route link (rewritten later by draft_text)", md: "Ready? [Book a demo](demo_request) today." },
+  { id: "table-no-source", why: "comparison 'At a glance' table", md: "## At a glance\n\n| Criterion | Beacon | Rival |\n| --- | --- | --- |\n| Setup time | 2 weeks | 3 months |\n| Pricing | Fixed | Per seat |" },
+  { id: "table-source-col", why: "table with a Source column holding links", md: "| Criterion | Beacon | Rival | Source |\n| --- | --- | --- | --- |\n| Setup | 2 weeks | 3 months | [site](https://rival.com/docs) |\n| Agents | 65 | 12 | |" },
+  { id: "table-pipe-in-cell", why: "escaped pipe in a cell", md: "| A | B |\n| --- | --- |\n| x \\| y | z |" },
+  { id: "table-aligned", why: "GFM column alignment", md: "| Left | Center | Right |\n| :--- | :---: | ---: |\n| a | b | c |" },
+  { id: "faq", why: "one '## FAQ' with ### questions", md: "## FAQ\n\n### What is it?\n\nA platform.\n\n### How long does it take?\n\nTwo weeks." },
+  { id: "blockquote", why: "quote", md: "> Beacon cut our setup time in half.\n\nSomeone said that." },
+  { id: "code-block", why: "fenced code (Framer renderer has none)", md: "Run this:\n\n```\nnpm install beacon\n```\n\nDone." },
+  { id: "hr", why: "horizontal rule", md: "Part one.\n\n---\n\nPart two." },
+  { id: "hard-break", why: "two trailing spaces and backslash breaks", md: "Line one  \nline two\\\nline three" },
+  { id: "image", why: "image on its own line", md: "Intro.\n\n![Dashboard screenshot](https://beacon.li/img/dash.png)\n\nOutro." },
+  { id: "source-markers", why: "[S:fact:id] tags kept in the stored body", md: "Setup takes two weeks [S:fact:123]. We run 65 agents [S:fact:77][S:fact:78]." },
+  { id: "empty-sections", why: "heading with nothing under it", md: "## One\n\n## Two\n\nWords.\n\n## Three" },
+  { id: "empty", why: "empty body", md: "" },
+  { id: "html-ish", why: "angle brackets, ampersand, raw tag", md: "Use a < b && c > d.\n\n<div>raw block</div>\n\nA <b>tag</b> inline & more." },
+  { id: "plain-post-linebreaks", why: "LinkedIn/plain post: single newlines and emoji matter", md: "Big news today 🚀\nWe shipped X.\nWe shipped Y.\n\nWhy it matters:\n→ one\n→ two\n\n#SaaS #Implementation" },
+  { id: "special-chars", why: "characters Markdown serializers escape", md: "Price is $5 * 3 = 15, 100% sure_thing, file_name.txt, 1. not a list, #hashtag, a+b, [brackets], <3." },
+  { id: "ampersand-entities", why: "& in plain words (Q&A, AT&T) must stay & in stored text", md: "Our Q&A on AT&T and R&D, plus 5 < 6 and 7 > 3." },
+  { id: "loose-list", why: "list items separated by blank lines", md: "- First point\n\n- Second point\n\n- Third point" },
+  { id: "list-with-links-bold", why: "list items with bold lead-ins and links", md: "- **Speed**: [see docs](https://beacon.li/docs)\n- **Cost**: fixed" },
+  { id: "heading-with-link", why: "link inside a heading", md: "## Read the [guide](https://beacon.li/guide)\n\nWords." },
+  { id: "table-cell-marks", why: "bold, code and links inside table cells", md: "| Feature | Beacon |\n| --- | --- |\n| **Agents** | `65` [S:fact:9] |\n| Docs | [here](https://beacon.li) |" },
+  { id: "smart-quotes-unicode", why: "unicode quotes, dashes, non-ASCII", md: "\u201CQuoted\u201D \u2014 an en\u2013dash, caf\u00e9, \u20b91,00,000, \u4e2d\u6587." },
+  { id: "crlf", why: "Windows line endings in a stored body", md: "Line one.\r\n\r\n## Two\r\n\r\n- a\r\n- b" },
+  { id: "trailing-newline", why: "body ending with a newline", md: "Words.\n\n## Two\n\nMore.\n" },
+  { id: "placeholders", why: "{{placeholder}} text the Checker looks for must survive", md: "Hello {{customer_name}}, meet {{rep_name}} at {{event_date}}." },
+  { id: "long-body", why: "40 sections, ~10 KB", md: long },
+];

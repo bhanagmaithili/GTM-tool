@@ -17,6 +17,7 @@ import {
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
+import { isNewFlowPiece } from "@/features/marketing/pieces/newFlowFlag";
 import { DraftTabs } from "./draft/DraftTabs";
 import { originalOf } from "./draft/parseDraft";
 import { PieceByline } from "./PieceByline";
@@ -142,7 +143,7 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
       <div data-focus="edit">
       <Field label="Draft">
         {piece.readable ? (
-          <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit={piece.can_edit} original={originalOf(piece.events)} highlights={(piece.check_issues ?? []).map((issue) => issue.excerpt ?? "")} factNames={piece.fact_names} rival={piece.competitor} />
+          <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit={piece.can_edit} original={originalOf(piece.events)} highlights={(piece.check_issues ?? []).map((issue) => issue.excerpt ?? "")} factNames={piece.fact_names} rival={piece.competitor} rich={isNewFlowPiece(piece)} />
         ) : !piece.can_edit && isWords(text) ? (
           <PlainDraft text={text} />
         ) : (
