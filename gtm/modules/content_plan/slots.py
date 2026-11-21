@@ -213,6 +213,8 @@ def _lane(run: Run) -> tuple[str, str | None]:
         return (run.slot_state or "to_plan"), None
     if run.agent_state in ("needs_attention", "failed"):
         return "needs_attention", run.agent_message
+    if run.agent_state == "waiting" and run.agent_message and run.agent_message != WAITING_NOTE:
+        return "needs_attention", run.agent_message  # a start the agent refused (its input gap, a switch, a slot): shown in words, exactly as the agent said it
     if run.agent_state in ("drafted", "packaged") or run.piece_id is not None:
         return "done", None
     return "running", run.agent_message
@@ -249,7 +251,7 @@ async def one(session: AsyncSession, run_id: uuid.UUID) -> SlotItem:
 
 async def save_brief(session: AsyncSession, run_id: uuid.UUID, brief: SlotBrief, today: date | None = None) -> SlotItem:
     run, seq = await get(session, run_id)
-    if run.slot_state == "triggered":
+    if run.slot_state == "triggered" and (run.piece_id is not None or run.agent_state in ("queued", "drafted", "packaged")):
         raise Conflict("This slot has already started; its brief can't change here.")
     validate(brief)
     rset = await research.get_set(session, run.id)
@@ -258,6 +260,16 @@ async def save_brief(session: AsyncSession, run_id: uuid.UUID, brief: SlotBrief,
     data = brief.model_dump()
     data["hand_keywords"] = [" ".join(k.split()) for k in data["hand_keywords"] if k.strip()]
     run.brief = {**stored, **data}
+    if run.slot_state == "triggered":  # started, but its draft has not begun (waiting, Needs attention, nothing yet): saving again re-evaluates it, so a corrected template or brief restarts it
+        if not missing_of(brief, state):
+            run.theme, run.notes = (brief.topic or "").strip(), _notes(brief)
+        await repair_steps(session, run)
+        if run.sequence_id is None and agent.agent_step((await run_template.of_run(session, run)).steps) is not None:
+            run.agent_state, run.agent_message = "waiting", WAITING_NOTE
+            await session.flush()
+            await _begin_draft(session, run, today or utc_now_naive().date())
+        await session.flush()
+        return (await _owned(session, [_item(run, seq, rset, await flag.shown_names(session))]))[0]
     run.slot_state = "in_queue" if not missing_of(brief, state) else "to_plan"
     await session.flush()
     if run.slot_state == "in_queue":
@@ -429,8 +441,8 @@ async def _begin_draft(session: AsyncSession, run: Run, today: date) -> None:
         logger.exception("slot %s: the draft could not be started", run.id)
         await _attention(session, run, f"the draft could not be started ({type(exc).__name__}: {str(exc)[:160]})")
         return
-    if why and run.agent_state not in ("queued", "drafted", "packaged"):
-        await _attention(session, run, why)
+    if why and run.agent_state not in ("queued", "drafted", "packaged") and not (run.agent_state == "waiting" and run.agent_message == why):
+        await _attention(session, run, why)  # (a refusal the agent already stored on the run is shown as it said it)
 
 
 async def _try_draft(session: AsyncSession, run: Run, today: date) -> str | None:

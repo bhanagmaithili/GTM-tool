@@ -54,7 +54,7 @@ async def test_a_real_studio_agent_is_not_started_by_a_save_without_its_switch_a
     saved = await slots.save_brief(db_session, item.run_id, BRIEF, today=TODAY)
     run = await db_session.get(Run, item.run_id)
     await db_session.refresh(run)
-    assert saved.slot_state == "triggered" and run.piece_id is None and run.agent_state == "needs_attention" and run.agent_message.startswith("Needs attention: ")  # triggered, but no agent is bound: it says so, spends nothing
+    assert saved.slot_state == "triggered" and run.piece_id is None and run.agent_state == "waiting" and run.agent_message  # triggered, but no agent is bound: the refusal is stored on the run (and Plan shows it as Needs attention), nothing is spent
     assert (await db_session.scalars(select(StudioRunRecord))).all() == []
     assert flag.norm(CHANNEL)  # (the channel stays on the new flow)
 

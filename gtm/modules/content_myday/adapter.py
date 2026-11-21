@@ -131,7 +131,7 @@ def _slot_owner(channel: ChannelRecord) -> uuid.UUID | None:
 
 
 async def _slots_in_attention(session: AsyncSession, channels: dict[str, ChannelRecord]) -> list[tuple[Run, ChannelRecord]]:
-    rows = (await session.scalars(select(Run).where(Run.slot_state == "triggered", Run.sequence_id.is_(None), Run.piece_id.is_(None), Run.agent_state == NEEDS_ATTENTION).order_by(Run.period_start, Run.id))).all()
+    rows = (await session.scalars(select(Run).where(Run.slot_state == "triggered", Run.sequence_id.is_(None), Run.piece_id.is_(None), (Run.agent_state == NEEDS_ATTENTION) | ((Run.agent_state == "waiting") & Run.agent_message.is_not(None) & (Run.agent_message != slots.WAITING_NOTE))).order_by(Run.period_start, Run.id))).all()
     found = [(run, channels.get(program_match.channel_key(run.channel_key, loose=True))) for run in rows]
     return [(run, channel) for run, channel in found if channel is not None]
 

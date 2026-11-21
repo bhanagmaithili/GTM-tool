@@ -97,7 +97,7 @@ async def test_a_draft_that_cannot_start_puts_the_slot_in_needs_attention_with_t
     rid = run.id
     await slots.save_brief(db_session, rid, SlotBrief(**BRIEF.model_dump()), today=TODAY)
     lane, item = _lane_of(await slots.listing(db_session), rid)
-    assert lane == "started" and item.lane == "needs_attention" and item.note.startswith("Needs attention: "), (lane, item and item.note)
+    assert lane == "started" and item.lane == "needs_attention" and item.note, (lane, item and item.note)  # the agent's own refusal ("Pick the agent for this step first.") shown as it said it
     assert (await db_session.scalars(select(StudioRunRecord))).all() == []  # nothing was spent
     assert item.note and "agent" in item.note.lower()
     assert await db_session.scalar(select(ChannelRecord.id).limit(1)) is not None

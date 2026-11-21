@@ -205,7 +205,7 @@ async def test_a_complete_brief_puts_the_slot_in_the_queue_and_an_incomplete_one
     listed = (await api.get(f"{BASE}/slots", headers=harika[1])).json()
     assert listed["in_queue"] == [] and len(listed["to_plan"]) == 3 and listed["channels"] == [CHANNEL]
     assert [i["run_id"] for i in (await api.get(f"{BASE}/slots", headers=harika[1], params={"channel": "Other"})).json()["to_plan"]] == []
-    assert (await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json={**FULL, "topic": ""})).status_code == 409  # started: the brief is closed
+    assert (await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json={**FULL, "topic": ""})).status_code == 200  # started but its draft has not begun (the agent switch is off): saving again re-evaluates it
 
 
 async def test_lists_only_accept_values_from_the_spec_and_proof_points_only_the_approved_kinds(api, db_session):
@@ -272,7 +272,7 @@ async def test_a_complete_brief_starts_the_slot_at_once_with_its_brief_and_only_
     assert fresh.slot_state == "triggered" and fresh.theme == "PSA billing" and "Reader: CFO" in fresh.notes and "Angle: How-to" in fresh.notes and "Notes: Keep it short." in fresh.notes
     assert fresh.agent_state == "waiting" and fresh.piece_id is None and fresh.agent_run_id is None  # waiting only: the runner's switch, the agent switch and the pay gate decide
     assert before == [(await db_session.execute(text(f"SELECT count(*) FROM {t}"))).scalar() for t in ("studio_run_log", "content_pieces")]
-    assert (await api.put(f"{BASE}/slots/{rid}/brief", headers=harika[1], json=FULL)).status_code == 409  # started: the brief is closed
+    assert (await api.put(f"{BASE}/slots/{rid}/brief", headers=harika[1], json=FULL)).status_code == 200  # started but its draft has not begun (waiting on the switch): saving again re-evaluates it; once a piece exists the brief is closed (409)
     assert [i.run_id for i in (await slots.listing(db_session)).in_queue] == []
 
 

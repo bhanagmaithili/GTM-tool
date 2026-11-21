@@ -120,11 +120,12 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
         return run.agent_message
     await session.execute(update(tasks).where(tasks.c.system_key.in_([service.task_key(run.id, st.id) for st in steps if st.kind == "theme_request"]), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))  # the theme is in: its task is done (it was left open beside a theme the run already had)
     held = await session.get(Piece, run.piece_id) if run.piece_id else None
-    gap = await brief_inputs.gap_message(session, seq, held, " ".join(part for part in (run.theme, run.notes, held.title if held is not None else None) if part))
+    stub = bound is not None and bound.stub  # the in-CRM stub needs no motion, persona, tier or research: it never calls Studio and spends nothing
+    gap = None if stub else await brief_inputs.gap_message(session, seq, held, " ".join(part for part in (run.theme, run.notes, held.title if held is not None else None) if part))
     if gap:  # the Brief agent rejects a missing motion or persona: the run waits with the reason shown, no Studio call is made, and the daily check starts it once they are set
         run.agent_state, run.agent_message = "waiting", gap
         return gap
-    if (step.agent or "pipeline") == "pipeline" and (gap := await research_inputs.gap_message(session, run, held, seq.piece_kind)):  # Studio's article and comparison drafters refuse without research: the run waits and says "add research notes", no Studio call is made
+    if not stub and (step.agent or "pipeline") == "pipeline" and (gap := await research_inputs.gap_message(session, run, held, seq.piece_kind)):  # Studio's article and comparison drafters refuse without research: the run waits and says "add research notes", no Studio call is made
         run.agent_state, run.agent_message = "waiting", gap
         return gap
     if gap := await agent_gate.pre_send(session, seq, run, step):  # Slice 0: a new-flow channel's written contract names a missing input; the run waits, nothing is sent
