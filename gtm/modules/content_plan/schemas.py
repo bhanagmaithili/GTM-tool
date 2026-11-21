@@ -147,6 +147,11 @@ class SlotAddIn(BaseModel):
     topic: str | None = Field(None, max_length=300, description="Optional: saved as the slot's brief topic.")
 
 
+class SlotRunNowResult(BaseModel):
+    slot: SlotItem
+    message: str = Field(description="One plain line: started, or why the draft did not begin.")
+
+
 class CreateAheadResult(BaseModel):
     created: int
     channels: list[dict] = Field(description="Per channel on the new flow: how many slots were made, or why none were.")

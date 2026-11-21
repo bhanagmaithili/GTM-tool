@@ -6,8 +6,8 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.content_plan import access, research, slots
-from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, ResearchSuggestIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn
+from gtm.modules.content_plan import access, research, slot_run_now, slots
+from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, ResearchSuggestIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn, SlotRunNowResult
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -101,9 +101,17 @@ async def reject_research(run_id: uuid.UUID, session: DbSession, actor: access.R
 async def create_slots_ahead(session: DbSession, _: access.Admin) -> CreateAheadResult:
     """Make the empty slots now (the daily runner does it too). Makes run rows only: no piece, no task, no agent run."""
     now = utc_now_naive()
-    lines = await slots.create_ahead(session, now.date(), now)
+    lines = await slots.create_ahead(session, now.date(), now, first=True)  # a person asked: the first slots of a newly approved channel are made past the start-date / ahead limits (the sweep keeps them)
     await session.commit()
     return CreateAheadResult(created=sum(line["created"] for line in lines), channels=lines)
+
+
+@router.post("/slots/{run_id}/run-now", response_model=SlotRunNowResult)
+async def run_slot_now(run_id: uuid.UUID, session: DbSession, _: access.Admin) -> SlotRunNowResult:
+    """Admin only (a test): trigger one new-flow slot at once, whatever its dates, and start its draft the way saving a complete brief does. Every guard stays (agent named, the agent switch and the pay gate for a real agent)."""
+    slot, message = await slot_run_now.run_now(session, run_id, utc_now_naive().date())
+    await session.commit()
+    return SlotRunNowResult(slot=slot, message=message)
 
 
 @router.get("/slots/options", response_model=SlotOptions)
