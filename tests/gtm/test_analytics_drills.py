@@ -730,3 +730,31 @@ async def test_a_meeting_made_long_before_it_was_held_needs_no_second_pass_over_
     listed = await _get(api, "/api/v2/analytics/mine/outreach-meetings", w["admin"], kind="in_period_earlier", user_id=str(w["ae_id"]), window_days=7)
     assert [m["account"] for m in listed["meetings"]] == ["Old Booking"]
     assert max(seen, default=0) <= 8  # only the window's own pass (a 7-day period), never one stretched back to the booking
+
+
+async def test_a_reply_a_deal_opened_just_after_leaves_the_response_tiles_only(api, db_session):
+    """Basware: reply 13:36, deal made 13:38. The reply is not a response; the emails sent to that account still count (display-only, pay gate untouched)."""
+    from gtm.modules.analytics.reply_grace import REPLY_GRACE
+
+    assert timedelta(minutes=2) < REPLY_GRACE < timedelta(days=1)
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sam = await db_session.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+
+    async def row_for(name, deal_after_minutes):
+        account = await make_account(db_session, name=name, sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
+        replied_at = now - timedelta(days=2)
+        deal = await make_deal(db_session, account, name=f"{name} deal", stage="demo_scheduled", assigned_to_id=w["ae_id"])
+        await insert_row(db_session, "deal_stage_history", deal_id=deal, from_stage=None, to_stage="demo_scheduled", changed_at=replied_at + timedelta(minutes=deal_after_minutes))
+        address = f"b.{uuid.uuid4().hex[:8]}@{name.lower()}.example"
+        person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=address)
+        await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=person, email_from=address, email_to=sam, email_message_id=f"g-{uuid.uuid4().hex[:8]}", created_by_id=w["sdr_id"], created_at=replied_at)
+        await add_activity(db_session, type="email", medium="email", source="instantly", external_source="instantly", contact_id=person, email_from=sam, email_to=address, email_message_id=f"s-{uuid.uuid4().hex[:8]}", created_by_id=w["sdr_id"], created_at=replied_at - timedelta(days=1))
+        await db_session.commit()
+        body = await _get(api, "/api/v2/analytics/activity", w["admin"], window_days=30)
+        return next(r for r in body["sdrs"] if r["id"] == str(w["sdr_id"]))
+
+    start = await row_for("Warm", 60 * 24 * 3)  # a deal three days later: the reply counts
+    basware = await row_for("Basware", 2)  # two minutes later: not a response
+    assert basware["email_replies"] == start["email_replies"]
+    assert basware["emails"] == start["emails"] + 1  # but the email sent to Basware still counts as a sent email

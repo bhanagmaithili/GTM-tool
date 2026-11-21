@@ -37,6 +37,7 @@ from gtm.platform.domains import is_test_prospect
 # Every kind of touch a rep logs or marks sent by hand counts as reaching the person (sequences.touch_kinds). Calls and emails are read from their own records.
 _LOGGED = tuple(kind for kind in touch_kinds.kinds() if kind not in ("call", "email"))
 
+from gtm.modules.analytics import reply_grace
 from gtm.modules.analytics.reach_model import NOT_AN_OUTREACH_RESPONSE, Event, Person, Reach, Tone, Work, call_tone  # noqa: F401  (re-exported: the pass's callers import them from here)
 
 
@@ -186,6 +187,8 @@ async def _load(
         if account in live:
             work.touched.add(account)
 
+    # A reply a deal opened just after is worked at the reply: out of the response tiles only (reply_grace); sends, dials and touches keep lifecycle's rule.
+    opened = await reply_grace.load(session, start, end) if reply_grace.active() else reply_grace.Opened({})
     by_rep: dict[uuid.UUID | None, Work] = defaultdict(Work)
     owners = await touch_owners.touch_owners(session)
     accepted_links = {(row.contact_id, row.user_id) for row in (await session.execute(select(link.c.contact_id, link.c.user_id).where(link.c.status.in_(ACCEPTED)))).all()}
@@ -221,7 +224,7 @@ async def _load(
                 elif tone == "negative":
                     work.called_negative.add(call.contact_id)
 
-    await _emails(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned, lambda *a: remember(email_tones, *a), touch_account)
+    await _emails(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned, lambda *a: remember(email_tones, *a), touch_account, opened)
     await _bounces(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned)
 
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
@@ -245,7 +248,7 @@ async def _load(
                 work.reached.add(row.contact_id)
             continue
         if row.event == "reply_received":  # what they wrote back (R20): a response, once, and not a touch of ours
-            if row.contact_id in known:
+            if row.contact_id in known and not opened.after(known[row.contact_id].account, row.at):  # a deal made just after it: worked at the reply (display only)
                 work.reached.add(row.contact_id)
                 work.responded.add(row.contact_id)
                 work.linkedin_replied.add(row.contact_id)
@@ -292,7 +295,8 @@ def _with_doer(why: str, rep: uuid.UUID | None, doer: uuid.UUID | None, owners: 
     return f"{why} · made by {owners.names.get(doer, 'nobody on the team') if doer else 'nobody on the team'}"
 
 
-async def _emails(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None, owners: ownership.TouchOwners, keep_unassigned: bool = False, remember=lambda *a: None, touch=lambda *a: None) -> None:
+async def _emails(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None, owners: ownership.TouchOwners, keep_unassigned: bool = False, remember=lambda *a: None, touch=lambda *a: None, opened: reply_grace.Opened | None = None) -> None:
+    opened = opened or reply_grace.Opened({})
     rows = await mail.load_rows(session, start, end)
     if not rows:
         return
@@ -320,7 +324,7 @@ async def _emails(session: AsyncSession, start: datetime, end: datetime, known: 
         elif row.contact_id in known and (kind == "reply" or mail.received(row)):
             person = known[row.contact_id]
             credit = owners.credit(mail.reply_rep(row, index) or person.sdr or person.ae, row.contact_id, row.deal_id)
-            if not credit.counts:
+            if not credit.counts or opened.after(person.account, row.created_at):
                 continue
             replier = by_rep[credit.rep]
             replier.responded.add(row.contact_id)
