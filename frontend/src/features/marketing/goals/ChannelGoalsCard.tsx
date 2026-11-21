@@ -21,7 +21,7 @@ function OutputBlock({ output }: { output: NonNullable<ReturnType<typeof useChan
       <p className="text-sm text-fg">{parts.join(" · ")}</p>
       <p className="text-xs text-fg-muted">
         How much this channel makes. It is set in the setup's Output goal and schedule section and it plans the empty slots in Plan; it is not a result goal.
-        {output.new_flow ? " The new flow is on, so slots are made." : " The new flow is off for this channel, so no slots are made."}
+        {output.new_flow ? " Slots are made once this channel is set up and approved." : " The new flow is off for this channel, so no slots are made."}
       </p>
     </section>
   );
