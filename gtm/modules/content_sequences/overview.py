@@ -12,6 +12,7 @@ from sqlalchemy import select
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import next_action, run_steps, service
 from gtm.modules.events.checklist import local_due_date, zone_for
+from gtm.modules.content_sequences.run_seq import seq_of
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -35,14 +36,19 @@ async def _open_step_tasks(session: DbSession) -> dict[tuple[uuid.UUID, uuid.UUI
     return out
 
 
+def runs_stmt():
+    """The runs of approved sequences, newest first. OUTER join: a run with no sequence of its own is kept (the resolver names its template), not dropped."""
+    return select(Run).outerjoin(Sequence, Sequence.id == Run.sequence_id).where((Sequence.status == "approved") | Run.sequence_id.is_(None)).order_by(Run.period_start.desc()).limit(300)
+
+
 @router.get("/runs/in-progress", response_model=list[ContentRunProgress])
 async def list_runs_in_progress(session: DbSession, actor: CurrentActor) -> list[ContentRunProgress]:
     """Every period of an approved sequence that still has a step to do, overdue ones first. A run whose step has passed its day shows overdue here; the step's task is in its person's My day."""
     service.require_marketing(actor)
     now = utc_now_naive()
     open_tasks = await _open_step_tasks(session)
-    runs = list((await session.scalars(select(Run).join(Sequence, Sequence.id == Run.sequence_id).where(Sequence.status == "approved").order_by(Run.period_start.desc()).limit(300))).all())
-    seqs = {s.id: s for s in (await session.scalars(select(Sequence).where(Sequence.id.in_({r.sequence_id for r in runs})))).all()} if runs else {}
+    runs = list((await session.scalars(runs_stmt())).all())
+    seqs = {s.id: s for s in (await session.scalars(select(Sequence).where(Sequence.id.in_({r.sequence_id for r in runs if r.sequence_id})))).all()} if runs else {}
     steps: dict[uuid.UUID, list[Step]] = defaultdict(list)
     for st in (await session.scalars(select(Step).where(Step.sequence_id.in_(list(seqs)))
                                      .order_by(Step.sequence_id, Step.position))).all() if seqs else []:
@@ -52,7 +58,10 @@ async def list_runs_in_progress(session: DbSession, actor: CurrentActor) -> list
     who = await service.people(session, *[s.owner_id for s in seqs.values()])
     out: list[ContentRunProgress] = []
     for r in runs:
-        seq, mine = seqs[r.sequence_id], run_steps.effective(steps[r.sequence_id], own.get(r.id))
+        seq = seqs.get(r.sequence_id) or await seq_of(session, r)  # a run with no sequence of its own reads the template the resolver names
+        if seq is None:
+            continue
+        mine = run_steps.effective(steps[seq.id], own.get(r.id))
         current = next((st for st in mine if (r.id, st.id) in open_tasks and not next_action.pipeline_done(st.kind, r)), None)  # a step the pipeline already did is not a person's late task, even if its task row is still open
         due, assignee = (open_tasks[(r.id, current.id)][0], open_tasks[(r.id, current.id)][3]) if current and (r.id, current.id) in open_tasks else (None, None)
         if current is None and r.agent_state in AGENT_BUSY:

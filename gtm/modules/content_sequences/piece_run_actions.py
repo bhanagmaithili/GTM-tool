@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import PieceRunActions
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.content_sequences.run_seq import seq_of
 from gtm.platform.auth import Actor
 
 
@@ -19,7 +20,7 @@ async def block(session: AsyncSession, actor: Actor, piece: Piece, run) -> Piece
         return None
     from gtm.modules.content_sequences import agent, run_steps, service  # lazy: content.service imports this module, and content_sequences.service imports content.service
 
-    seq = await session.get(Sequence, run.sequence_id)
+    seq = await seq_of(session, run)
     if seq is None or seq.status != "approved" or not service.may_edit(actor, seq):
         return None
     step = agent.agent_step(await run_steps.steps_for(session, seq.id, run))

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import measure
+from gtm.modules.content_sequences.run_seq import seq_of
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -85,8 +86,8 @@ async def _step_of(session: AsyncSession, piece: Piece) -> tuple[Step | None, Se
     for run in runs:
         step = (await session.scalars(select(Step).where(Step.sequence_id == run.sequence_id, Step.kind == "measure").order_by(Step.position).limit(1))).first()
         if step is not None:
-            return step, await session.get(Sequence, run.sequence_id)
-    seq = await session.get(Sequence, runs[0].sequence_id) if runs else None
+            return step, await seq_of(session, run)
+    seq = await seq_of(session, runs[0]) if runs else None
     return None, seq
 
 

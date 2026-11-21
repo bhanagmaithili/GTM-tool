@@ -14,6 +14,7 @@ from sqlalchemy import select
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import next_action, run_steps, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
+from gtm.modules.content_sequences.run_seq import require_seq
 from gtm.modules.tasks.repo import tasks
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -54,7 +55,7 @@ async def _load(session: DbSession, actor: CurrentActor, run_id: uuid.UUID):
     run = await session.get(Run, run_id)
     if run is None:
         raise NotFound("That run doesn't exist.")
-    return run, await service.get(session, run.sequence_id)
+    return run, await require_seq(session, run)
 
 
 async def _done_ids(session: DbSession, seq, run: Run, rows) -> set[uuid.UUID]:

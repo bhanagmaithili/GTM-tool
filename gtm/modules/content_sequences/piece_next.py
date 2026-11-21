@@ -19,6 +19,7 @@ from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import next_action, run_steps
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.content_sequences.run_seq import seq_of
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.events.checklist import local_due_date, zone_for
 from gtm.modules.tasks.repo import tasks
@@ -31,7 +32,7 @@ STARTED = "Started by the sequence "  # the first line of the history of a piece
 async def resolved(session: AsyncSession, piece: Piece, today: date | None = None, viewer_id: uuid.UUID | None = None, surface: str = "review_send") -> next_action.Resolved | None:
     """The sequence's resolved next step for the run that made this piece (with ``kind`` = the step's kind), or None when no run made it."""
     run = await piece_extras.run_of(session, piece.id)
-    seq = await session.get(Sequence, run.sequence_id) if run else None
+    seq = await seq_of(session, run)
     if run is None or seq is None:
         return await _part_of(session, piece)
     steps = run_steps.effective(list((await session.scalars(select(Step).where(Step.sequence_id == seq.id).order_by(Step.position))).all()), (await run_steps.rows_of(session, [run.id])).get(run.id))  # a run with its own copy reads that
