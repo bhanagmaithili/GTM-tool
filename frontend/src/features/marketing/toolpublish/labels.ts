@@ -43,7 +43,7 @@ const FRAMER_CONFIRM = "Pages go to Framer as drafts only; a person makes them l
 export const SLOT_CONFIRM: Record<string, string> = Object.fromEntries(FRAMER_SLOTS.map((slot) => [slot, FRAMER_CONFIRM]));
 
 /** What the tool told us that is only for the program (ids, what was sent): never shown as a line of its own. */
-export const HIDDEN_DETAILS = new Set(["collection_id", "sent_title", "sent_slug", "framer", "faq", "faq_note", "staging_url", "staging_words", "live_seen_by_check", "campaign_url"]);
+export const HIDDEN_DETAILS = new Set(["collection_id", "sent_title", "sent_slug", "framer", "faq", "faq_note", "staging_url", "staging_words", "live_seen_by_check", "campaign_url", "updated_at", "research_notes", "crm_id", "external_id", "item_id"]);
 
 export const FRAMER_STATUS: Record<string, string> = {
   draft: "A draft in Framer: open it there.",
@@ -58,3 +58,6 @@ export function postedPlaceholder(piece: { kind?: string | null; channel?: strin
   if (/linkedin/i.test(piece.channel ?? "")) return "https://www.linkedin.com/posts/...";
   return "https://...";
 }
+
+/** Two lines that say the same thing, ignoring case, spaces and the closing full stop. */
+export const sameWords = (a: string, b: string) => !!a && !!b && a.trim().replace(/\.$/, "").toLowerCase() === b.trim().replace(/\.$/, "").toLowerCase();

@@ -1,4 +1,5 @@
-import { FRAMER_STATUS } from "./labels";
+import { stamp } from "@/features/marketing/review/utcTime";
+import { FRAMER_STATUS, sameWords } from "./labels";
 
 type Shown = Record<string, unknown>;
 const str = (value: unknown) => (typeof value === "string" ? value : "");
@@ -10,6 +11,7 @@ const str = (value: unknown) => (typeof value === "string" ? value : "");
 export function FramerNotes({ state, details }: { state: string; details: Shown }) {
   const link = str(details.staging_url);
   const status = FRAMER_STATUS[str(details.framer)];
+  const updated = str(details.updated_at);
   return (
     <>
       {state === "staged" ? (
@@ -22,7 +24,8 @@ export function FramerNotes({ state, details }: { state: string; details: Shown 
           {str(details.staging_words) || "Open it in Framer"}
         </a>
       ) : null}
-      {state === "staged" && status ? <p className="text-sm text-fg-muted">{status}</p> : null}
+      {state === "staged" && status && !(link && sameWords(status, str(details.staging_words))) ? <p className="text-sm text-fg-muted">{status}</p> : null}
+      {updated && stamp(updated) !== "—" ? <p className="text-sm text-fg-muted">Framer draft updated {stamp(updated)}</p> : null}
       {str(details.faq_note) ? <p className="text-sm text-fg-muted">{str(details.faq_note)}</p> : null}
       {state === "live" ? <p className="text-sm text-fg-muted">Live on the website. The time below is when the CRM's check first saw it live: Framer does not say when it was made live.</p> : null}
     </>

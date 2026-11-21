@@ -146,6 +146,19 @@ describe("ToolPublishPanel", () => {
     expect(screen.queryByRole("button", { name: /post|live/i })).toBeNull();
   });
 
+  it("shows a comparison page's Framer card without raw keys, with one human updated line and 'open it there' once", async () => {
+    api.view.mockReturnValue({
+      ...base, slot: "marketing.framer_comparison", tool: "Framer (website)", state: "staged", words: "Draft in Framer", detail_names: ["competitor"], note: "A draft in Framer: open it there.",
+      details: { framer: "draft", competitor: "Rocketlane", updated_at: "2026-11-18T08:17:35.123456", research_notes: "Sources: https://example.com/a", staging_url: "https://framer.com/projects/Beacon--abc", staging_words: "A draft in Framer: open it there" },
+    });
+    show();
+    expect(screen.queryByText(/updated_at|research_notes|Sources: https/)).toBeNull();
+    expect(screen.getAllByText(/open it there/i)).toHaveLength(1);
+    expect(screen.getByText(/Framer draft updated.*(18 Nov|Nov 18)/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Framer draft updated/)).toHaveLength(1);
+    expect(screen.getByText(/Competitor: Rocketlane/)).toBeInTheDocument();
+  });
+
   it("says a Framer page edited in Framer will be overwritten if sent again, and that Live is when the check first saw it", async () => {
     api.view.mockReturnValue({ ...base, slot: "marketing.framer_publish", tool: "Framer (website)", state: "staged", words: "Draft in Framer", details: { framer: "edited in Framer" } });
     const first = show();
