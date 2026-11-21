@@ -4,7 +4,7 @@ import { accountShown } from "./connections";
 
 describe("accountShown", () => {
   it("shows a friendly label first and the id small: a host for a URL, the label for a bare id, long ids shortened, never 'Name not stored'", () => {
-    expect(accountShown({ key: "beacontrack", account: "https://abcd.supabase.co" })).toMatchObject({ name: "abcd.supabase.co", id: null, full: "https://abcd.supabase.co" });
+    expect(accountShown({ key: "beacontrack", account: "https://abcd.supabase.co" })).toMatchObject({ name: "BeaconTrack project", id: "abcd.supabase.co", full: "https://abcd.supabase.co" });
     expect(accountShown({ key: "linkedin_ads", account: "515605957" })).toMatchObject({ name: "LinkedIn ad account", id: "515605957" });
     expect(accountShown({ key: "ga4", account: "485816560" })).toMatchObject({ name: "Google Analytics property", id: "485816560" });
     expect(accountShown({ key: "youtube", account: "UCJ0jPKDujGWEn00IoR2RG5g" })).toMatchObject({ name: "YouTube channel", id: "UCJ0jPKD…" });

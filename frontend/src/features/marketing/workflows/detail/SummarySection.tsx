@@ -40,6 +40,7 @@ export function SummarySection({ data }: { data: WorkflowChannelDetail }) {
           <dt className="w-40 shrink-0 text-fg-muted">Setup approval</dt>
           <dd className="min-w-0"><ApproveSetupButton data={data} /></dd>
         </div>
+        {row("Steps", view?.editable ? (view.saved ? `${view.template?.steps?.length ?? 0} saved` : "Steps not saved yet: save the steps to count them") : undefined, "Not used by this channel type")}
         {row("Still to fill in", gaps.length ? gaps.join("; ") : undefined, "Nothing")}
       </dl>
     </SectionFrame>
