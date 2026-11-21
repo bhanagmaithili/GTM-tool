@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 import logging
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any
 
@@ -48,7 +49,7 @@ def _planned(run: Run) -> date | None:
         return None
 
 
-async def _create_from_channel(session: AsyncSession, channel: str, template: list[Any], today: date, now: datetime, hols: frozenset[date], timing: list[dict] | None = None) -> dict[str, Any]:
+async def _create_from_channel(session: AsyncSession, channel: str, template: list[Any], today: date, now: datetime, hols: frozenset[date], timing: list[dict] | None = None, first: bool = False) -> dict[str, Any]:
     """New-flow path: slots hang on the channel (sequence_id NULL, channel_key set), steps snapshotted from the channel's template. Only when the channel is set up and approved, Active, and has an output goal with a start date."""
     row = await flag.channel_of(session, channel)
     if row is None:
@@ -66,6 +67,8 @@ async def _create_from_channel(session: AsyncSession, channel: str, template: li
     if goal.period == output_goal.ONCE and have:  # a one-off project: its one slot exists (or was made by hand), so no more, ever
         return {"channel": channel, "created": 0, "note": "Already up to date."}
     skip = hols if goal.skip_holidays else frozenset()
+    if first and not have and goal.starts_on is not None and goal.starts_on > today + timedelta(weeks=goal.ahead_weeks):  # a person asked: a channel with no slots yet gets its FIRST slots even beyond 'create slots ahead' (the sweep keeps its limit)
+        goal = replace(goal, ahead_weeks=(goal.starts_on - today).days // 7 + 1 + goal.ahead_weeks)
     made = 0
     for day in schedule.slot_dates(goal, today, skip):
         if day in have:
@@ -82,7 +85,7 @@ async def _create_from_channel(session: AsyncSession, channel: str, template: li
     return {"channel": channel, "created": made, "note": None if made else "Already up to date."}
 
 
-async def create_ahead(session: AsyncSession, today: date, now: datetime) -> list[dict[str, Any]]:
+async def create_ahead(session: AsyncSession, today: date, now: datetime, first: bool = False) -> list[dict[str, Any]]:
     """Make the empty slots each new-flow channel's output goal calls for over its 'create slots ahead' window. Idempotent per (channel, publish date); returns one line per channel.
     Clean flow: slots come only from the channel's own template. A new-flow channel with no template gets a note and no slots; no sequence is ever read."""
     out: list[dict[str, Any]] = []
@@ -93,7 +96,7 @@ async def create_ahead(session: AsyncSession, today: date, now: datetime) -> lis
         if template is None:
             out.append({"channel": channel, "created": 0, "note": NO_TEMPLATE.format(channel=channel)})
             continue
-        out.append(await _create_from_channel(session, channel, template, today, now, hols, await channel_flow.template_timing(session, channel)))
+        out.append(await _create_from_channel(session, channel, template, today, now, hols, await channel_flow.template_timing(session, channel), first))
     return out
 
 
@@ -340,12 +343,12 @@ async def trigger_due(session: AsyncSession, today: date, now: datetime) -> int:
     return started
 
 
-async def _start_slot(session: AsyncSession, run: Run, seq: Sequence | None, today: date) -> bool:
+async def _start_slot(session: AsyncSession, run: Run, seq: Sequence | None, today: date, *, force: bool = False) -> bool:
     """Trigger one In-queue slot: open it today, give the run its theme and notes from the brief, repair and retime its steps from the publish date and (when it has an agent Draft step) set the existing 'waiting' state.
     A slot with no sequence then starts its draft at once (_begin_draft); a slot that cannot start its draft says why (Needs attention), never silently. A brief that is no longer complete goes back to To plan. True when it started."""
     brief = brief_of(run)
     rset = await research.get_set(session, run.id)
-    if missing_of(brief, rset.state if rset is not None else "none"):
+    if not force and missing_of(brief, rset.state if rset is not None else "none"):  # force: an admin's Run now (slot_run_now) skips the brief-complete check only
         run.slot_state = "to_plan"  # the research set was withdrawn since it was queued: back to the owner
         return False
     run.slot_state, run.theme, run.notes, run.period_start = "triggered", (brief.topic or "").strip(), _notes(brief), today
@@ -359,7 +362,7 @@ async def _start_slot(session: AsyncSession, run: Run, seq: Sequence | None, tod
         if not has_agent:
             await _attention(session, run, "this slot has no agent Draft step, so nothing can draft it")
         elif run.agent_state == "waiting":
-            await _begin_draft(session, run, today)
+            await _begin_draft(session, run, today, force=force)
     return True
 
 

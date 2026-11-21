@@ -65,13 +65,13 @@ async def attention(session: AsyncSession, run: Run, reason: str) -> None:
     await session.flush()
 
 
-async def begin_draft(session: AsyncSession, run: Run, today: date) -> None:
+async def begin_draft(session: AsyncSession, run: Run, today: date, *, force: bool = False) -> None:
     """Start the draft of a triggered new-flow slot, by the same rules agent.start_due uses (its Starts gate, its theme), through agent.start_draft: the agent bound on the channel template drafts (the in-CRM stub needs no
     switch and spends nothing); a real Studio agent still needs the agent switch, its slot and the pay gate. Whatever stops it (no usable agent, no template, a refusal, ANY exception) puts the run in Needs attention
     with the reason: nothing is swallowed. Never touches an old sequence's run."""
     try:
         async with session.begin_nested():  # a failure rolls back its own partial writes, never the slot's trigger
-            why = await try_draft(session, run, today)
+            why = await try_draft(session, run, today, force)
     except Exception as exc:  # noqa: BLE001 - every failure must reach a person in words
         logger.exception("slot %s: the draft could not be started", run.id)
         await attention(session, run, f"the draft could not be started ({type(exc).__name__}: {str(exc)[:160]})")
@@ -80,7 +80,7 @@ async def begin_draft(session: AsyncSession, run: Run, today: date) -> None:
         await attention(session, run, why)  # (a refusal the agent already stored on the run is shown as it said it)
 
 
-async def try_draft(session: AsyncSession, run: Run, today: date) -> str | None:
+async def try_draft(session: AsyncSession, run: Run, today: date, force: bool = False) -> str | None:
     """None when the draft started or is not due yet; else why it cannot start."""
     from gtm.modules.content_sequences.run_seq import seq_of  # lazy: keeps the worker's import order
 
@@ -91,7 +91,7 @@ async def try_draft(session: AsyncSession, run: Run, today: date) -> str | None:
     step = agent.agent_step(steps)
     if step is None:
         return "this slot has no agent Draft step"
-    if run.period_start + timedelta(days=step.offset_days) > today or agent.theme_missing(steps, run):
+    if (not force and run.period_start + timedelta(days=step.offset_days) > today) or agent.theme_missing(steps, run):  # force (an admin's Run now) skips the step's own start day, nothing else
         return None  # its Starts day has not come, or the theme is not in: it waits, which is not a problem
     return await agent.start_draft(session, seq, run, steps, utc_now_naive())
 
