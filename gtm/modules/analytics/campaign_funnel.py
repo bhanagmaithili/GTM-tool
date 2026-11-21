@@ -175,6 +175,8 @@ async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID], by
                 chosen[best[1].id] = (answer, best[2])
     for row in people:
         answer, run = chosen.get(row.id, (None, None))
+        if answer is not None and row.replied_at in window and row.replied_at > answer.at:
+            answer, run = None, None  # the later of the two wins: the enrolment's own reply came after that answer, so it is the reply (on the last message step before it)
         if answer is None and row.replied_at not in window:
             continue
         when = answer.at if answer else row.replied_at

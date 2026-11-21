@@ -401,3 +401,27 @@ async def test_the_new_list_routes_follow_the_same_scope_as_the_row_they_open_fo
         assert {p["name"] for p in own["people"]} <= {p["name"] for p in everyone["people"]} and len(own["people"]) == 1
     # The strip's drafts by rep: own-only sees only themselves.
     assert {r["id"] for r in own_funnel["strip"]["drafts_by_rep"]} <= {str(rep.user_id)}
+
+
+async def test_the_later_of_the_enrolments_reply_and_an_answer_wins(api, db_session):
+    """Reply first, call after = the call; call first, reply after = the reply (on the last message step before it)."""
+    from gtm.modules.analytics import campaign_funnel
+    from gtm.modules.analytics.window import Window
+
+    rep = await rep_actor(db_session)
+    sequence = await sequence_with(db_session, rep, [email_step(0), call_step(0)], name=f"Later {uuid.uuid4().hex[:4]}")
+    ann, _, call_last = await contact_in(db_session, rep, sequence, "Ann")
+    bob, _, reply_last = await contact_in(db_session, rep, sequence, "Bob")
+    for enrollment in (call_last, reply_last):
+        await sent(db_session, enrollment, 1, 60)
+        await sent(db_session, enrollment, 2, 50, kind="call", status="done")
+    await replied(db_session, call_last, 40, tone="positive")  # replied 40 h ago, then a call 20 h ago
+    await _answer_call(db_session, rep, ann, 20)
+    await replied(db_session, reply_last, 10, tone="positive")  # call 40 h ago, then replied 10 h ago
+    await _answer_call(db_session, rep, bob, 40)
+    await db_session.commit()
+    now = utc_now_naive()
+    found = await campaign_funnel.facts(db_session, Window(now - timedelta(days=7), now), [])
+    by_enrollment = {r.enrollment_id: r for r in found.replies}
+    assert by_enrollment[call_last.id].source == "call" and by_enrollment[call_last.id].kind == "call"  # the call is later
+    assert by_enrollment[reply_last.id].kind == "email" and by_enrollment[reply_last.id].at > now - timedelta(hours=12)  # the reply (10 h ago) is later: at its own time, on the last message step before it
