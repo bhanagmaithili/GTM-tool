@@ -42,7 +42,8 @@ import type {
   SlotList,
   SlotOptions,
   SlotPublishIn,
-  SlotRunNowResult
+  SlotRunNowResult,
+  SlotStepDone
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -1381,6 +1382,79 @@ export const useRunSlotNow = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getRunSlotNowMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A PROJECT slot (people steps, no draft): mark its current step done. Only the person the step is on (the approver for an Approval) or a marketing admin; the Launch step needs a launch date. Starts nothing, spends nothing.
+ * @summary Post Project Step Done
+ */
+export const getPostProjectStepDoneUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-plan/slots/${runId}/steps/next/done`
+}
+
+export const postProjectStepDone = async (runId: string,
+    slotStepDone: SlotStepDone, options?: RequestInit): Promise<SlotItem> => {
+  
+  return apiFetch<SlotItem>(getPostProjectStepDoneUrl(runId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      slotStepDone,)
+  }
+);}
+
+
+
+
+export const getPostProjectStepDoneMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postProjectStepDone>>, TError,{runId: string;data: SlotStepDone}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postProjectStepDone>>, TError,{runId: string;data: SlotStepDone}, TContext> => {
+
+const mutationKey = ['postProjectStepDone'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postProjectStepDone>>, {runId: string;data: SlotStepDone}> = (props) => {
+          const {runId,data} = props ?? {};
+
+          return  postProjectStepDone(runId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostProjectStepDoneMutationResult = NonNullable<Awaited<ReturnType<typeof postProjectStepDone>>>
+    export type PostProjectStepDoneMutationBody = SlotStepDone
+    export type PostProjectStepDoneMutationError = HTTPValidationError
+
+    /**
+ * @summary Post Project Step Done
+ */
+export const usePostProjectStepDone = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postProjectStepDone>>, TError,{runId: string;data: SlotStepDone}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postProjectStepDone>>,
+        TError,
+        {runId: string;data: SlotStepDone},
+        TContext
+      > => {
+
+      const mutationOptions = getPostProjectStepDoneMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

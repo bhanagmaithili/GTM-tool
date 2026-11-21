@@ -101656,6 +101656,12 @@
             "description": "The date the channel schedule gave it; the owner may move it by up to 5 working days.",
             "title": "Planned On"
           },
+          "project": {
+            "default": false,
+            "description": "A project slot: people steps only, no draft and no piece.",
+            "title": "Project",
+            "type": "boolean"
+          },
           "publish_on": {
             "anyOf": [
               {
@@ -101709,6 +101715,43 @@
             "format": "date",
             "title": "Starts On",
             "type": "string"
+          },
+          "step_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The current step's kind (approve = Approval, publish = Launch).",
+            "title": "Step Kind"
+          },
+          "step_person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the project's current step is on.",
+            "title": "Step Person Id"
+          },
+          "step_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A project's progress in words: 'Step 2 of 5: Build', or 'Launched on <date>'.",
+            "title": "Step Text"
           }
         },
         "required": [
@@ -102012,6 +102055,25 @@
           "ready"
         ],
         "title": "SlotStatus",
+        "type": "object"
+      },
+      "SlotStepDone": {
+        "properties": {
+          "launch_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required when the current step is the Launch step.",
+            "title": "Launch On"
+          }
+        },
+        "title": "SlotStepDone",
         "type": "object"
       },
       "SnapshotConfirm": {
@@ -132912,6 +132974,60 @@
           }
         },
         "summary": "Run Slot Now",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/slots/{run_id}/steps/next/done": {
+      "post": {
+        "description": "A PROJECT slot (people steps, no draft): mark its current step done. Only the person the step is on (the approver for an Approval) or a marketing admin; the Launch step needs a launch date. Starts nothing, spends nothing.",
+        "operationId": "post_project_step_done",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlotStepDone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Project Step Done",
         "tags": [
           "content-plan"
         ]

@@ -17,6 +17,9 @@ import type { SlotItemPublishOn } from './slotItemPublishOn';
 import type { ResearchKeyword } from './researchKeyword';
 import type { SlotItemResearchState } from './slotItemResearchState';
 import type { SlotItemSlotState } from './slotItemSlotState';
+import type { SlotItemStepKind } from './slotItemStepKind';
+import type { SlotItemStepPersonId } from './slotItemStepPersonId';
+import type { SlotItemStepText } from './slotItemStepText';
 
 export interface SlotItem {
   brief: SlotBrief;
@@ -36,6 +39,8 @@ export interface SlotItem {
   piece_title?: SlotItemPieceTitle;
   /** The date the channel schedule gave it; the owner may move it by up to 5 working days. */
   planned_on?: SlotItemPlannedOn;
+  /** A project slot: people steps only, no draft and no piece. */
+  project?: boolean;
   publish_on: SlotItemPublishOn;
   research_keywords?: ResearchKeyword[];
   research_state?: SlotItemResearchState;
@@ -44,4 +49,10 @@ export interface SlotItem {
   slot_state: SlotItemSlotState;
   /** The day the slot triggers (its run's period start). */
   starts_on: string;
+  /** The current step's kind (approve = Approval, publish = Launch). */
+  step_kind?: SlotItemStepKind;
+  /** Who the project's current step is on. */
+  step_person_id?: SlotItemStepPersonId;
+  /** A project's progress in words: 'Step 2 of 5: Build', or 'Launched on <date>'. */
+  step_text?: SlotItemStepText;
 }
