@@ -10,11 +10,11 @@ import { ApiError } from "@/shared/api/http";
 import { ChannelSetupPage } from "./ChannelSetupPage";
 import { WorkflowChannelsPage } from "./WorkflowChannelsPage";
 
-const h = vi.hoisted(() => ({ role: "ceo", detail: null as unknown, templateEditable: true, save: vi.fn(), flow: vi.fn(), rows: [] as unknown[], error: null as unknown }));
+const h = vi.hoisted(() => ({ role: "ceo", detail: null as unknown, templateEditable: true, approvers: [] as string[], save: vi.fn(), flow: vi.fn(), rows: [] as unknown[], error: null as unknown }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role } }) }));
 vi.mock("./sections/SectionPeople", () => ({ SectionPeople: () => <p>People section</p> }));
 vi.mock("./sections/SectionSteps", () => ({ SectionSteps: () => <p>Steps section</p> }));
-vi.mock("./sections/useChannelTemplate", () => ({ useChannelTemplate: () => ({ query: { isPending: false }, view: { editable: h.templateEditable } }) }));
+vi.mock("./sections/useChannelTemplate", () => ({ useChannelTemplate: () => ({ query: { isPending: false }, view: { editable: h.templateEditable, template: { approver_ids: h.approvers } } }) }));
 vi.mock("./sections/SectionApproval", () => ({ SectionApproval: () => <p>Approval section</p> }));
 const openSection = async (name: string) => userEvent.click(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name }));
 vi.mock("../goals/ChannelGoalsCard", () => ({ ChannelGoalsCard: ({ channelId }: { channelId: string }) => <p>Goals card for {channelId}</p> }));
@@ -262,6 +262,15 @@ describe("Workflows: Identity, People and the footer", () => {
 });
 
 describe("Workflows: Summary and time zone", () => {
+  it("reads the Summary approvers from the template, not the older channel approver", () => {
+    h.detail = detail({ people: [{ id: "u1", name: "Harika" }, { id: "u2", name: "Raghav" }] } as never, { approver: { id: "u1", name: "Harika" } } as never);
+    h.approvers = ["u2"];
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    h.approvers = [];
+    const summary = screen.getByRole("region", { name: "Summary" });
+    expect(within(summary).getByText("Raghav")).toBeTruthy();
+    expect(summary.textContent).not.toMatch(/Approvers\s*Harika/);
+  });
   it("shows the next open slot and last problem, or says none", () => {
     h.detail = detail({ next_slot_on: "2026-12-01", last_problem: "The checker answer was cut off." } as never);
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
@@ -279,7 +288,7 @@ describe("Workflows: Summary and time zone", () => {
     h.detail = detail({ last_changed_at: "2026-11-21T18:04:00" } as never);
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
     const when = screen.getByTitle(/Shown in your time zone/);
-    const expected = new Date("2026-11-21T18:04:00Z").toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    const expected = new Date("2026-11-21T18:04:00Z").toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
     expect(when.textContent).toBe(expected);
   });
 });

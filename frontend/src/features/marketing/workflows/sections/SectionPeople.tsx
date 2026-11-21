@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useWorkflowSaveSetup } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
 import type { ChannelTemplate, WorkflowChannelDetail } from "@/shared/api/generated/model";
 import { Button, Field, Input, Select, Skeleton, Textarea, toast } from "@/shared/ui";
-import { PeopleChips } from "./PeopleChips";
+import { PeopleMultiSelect } from "../detail/PeopleMultiSelect";
 import { problem, useChannelTemplate } from "./useChannelTemplate";
 
 type Draft = Pick<ChannelTemplate, "owner_id" | "approver_ids" | "persona" | "motion" | "piece_kind" | "rhythm" | "interval_days" | "theme_request">;
@@ -45,7 +45,7 @@ export function SectionPeople({ data, readOnly, showAuthor = true }: { data: Wor
       </Field>
       <Field label="Approvers" hint="Up to two. The first approves, the second approves after.">
         {locked ? <p className="text-sm">{d.approver_ids.map((id) => people.find((p) => p.value === id)?.label).filter(Boolean).join(", ") || "The channel's approver"}</p>
-          : <PeopleChips label="Approvers" people={people} value={d.approver_ids} max={2} onChange={(ids) => set({ approver_ids: ids })} />}
+          : <PeopleMultiSelect label="Approvers" people={data.people} value={d.approver_ids} onChange={(ids) => set({ approver_ids: ids.slice(-2) })} />}
       </Field>
       <Field label="Persona" hint="Who the content is for, in words. Goes to the Brief agent."><Input aria-label="Persona" maxLength={300} value={d.persona ?? ""} disabled={locked} onChange={(e) => set({ persona: e.target.value || null })} /></Field>
       <Field label="Motion" hint="For example: B - SI partner leads."><Input aria-label="Motion" maxLength={120} value={d.motion ?? ""} disabled={locked} onChange={(e) => set({ motion: e.target.value || null })} /></Field>
