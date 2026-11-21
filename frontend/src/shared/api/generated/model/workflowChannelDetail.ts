@@ -28,6 +28,8 @@ export interface WorkflowChannelDetail {
   /** The publish date of the earliest slot of this channel that is not published yet (today or later); None when there is none. */
   next_slot_on?: WorkflowChannelDetailNextSlotOn;
   people: PersonRef[];
+  /** Required setup fields still empty that the Approve setup button and the slot gate do not ask for ('Section: Field'): recommended before the first piece publishes, never blocking Approve. */
+  recommended_gaps?: string[];
   sections: WorkflowSection[];
   statuses: WorkflowOption[];
   steps: WorkflowStep[];

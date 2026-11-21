@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import channel_ready, channel_template, channel_types, edit, setup_spec, target, trail
+from gtm.modules.marketing_plan import channel_ready, channel_template, channel_types, edit, setup_defaults, setup_spec, target, trail
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TrailRecord
 from gtm.modules.marketing_plan.vocabulary import group_of
 from gtm.modules.marketing_plan.workflows_schemas import (
@@ -66,6 +66,7 @@ def missing_of(channel: ChannelRecord) -> list[str]:
     if channel.target_per == "once":
         out.setdefault("units", "1")
     sections["Output goal and schedule"] = out
+    sections = setup_defaults.fill(channel.name, ctype.sections, sections)  # a default the page shows as picked counts as filled in
     return setup_spec.missing_required(ctype.sections, sections, bool(channel.owner_user_id or channel.owner_role), _has_approver(channel), ctype.key)
 
 
@@ -79,6 +80,16 @@ def identity_of(channel: ChannelRecord, motion: MotionRecord) -> WorkflowIdentit
     motions = [m for m in channel_types.FEEDS if m in (stored.get("motions") or [])] or default_motions
     return WorkflowIdentity(category=category, category_default=default_category, category_options=list(channel_types.CATEGORIES), motions=motions, motions_default=default_motions, motion_options=list(channel_types.FEEDS),
                             overridden=bool(stored.get("category") or stored.get("motions")))
+
+
+def recommended_of(channel: ChannelRecord) -> list[str]:
+    """The required setup fields not filled in yet that neither the Approve setup button nor the slot gate ask for (those are template_gaps): "Section: Field". Recommended before the first piece publishes;
+    it never greys Approve setup. The owner, approver and output goal belong to the gate's own list, so they are left out here."""
+    from gtm.modules.marketing_plan import channel_ready  # noqa: PLC0415 - channel_ready imports this module
+
+    needed = channel_ready.all_gaps(channel)
+    return [m for m in missing_of(channel)
+            if m not in ("People: Owner or author", "People: Approver") and m not in needed and not ("output goal" in needed and m.startswith(("Output goal and schedule: Units", "Output goal and schedule: Period")))]
 
 
 def _row(channel: ChannelRecord, motion: MotionRecord, users: dict[uuid.UUID, UserRecord]) -> WorkflowChannelRow:
@@ -113,8 +124,8 @@ def types() -> list[WorkflowTypeInfo]:
     return [WorkflowTypeInfo(key=t.key, label=t.label, unit=t.unit, sections=list(t.sections), steps=list(t.steps), editable=t.editable, channels=count.get(t.key, 0)) for t in channel_types.TYPES]
 
 
-def _field(f: setup_spec.Field, section: str = "") -> WorkflowField:
-    return WorkflowField(key=f.key, label=f.label, kind=f.kind, options=[WorkflowOption(value=v, label=label, disabled=v in f.disabled) for v, label in f.options], default=f.default if f.implied else None, required=f.required, note=f.note,
+def _field(f: setup_spec.Field, section: str = "", defaults: dict[str, Any] | None = None) -> WorkflowField:
+    return WorkflowField(key=f.key, label=f.label, kind=f.kind, options=[WorkflowOption(value=v, label=label, disabled=v in f.disabled) for v, label in f.options], default=(defaults or {}).get(f.key, f.default if f.implied else None), required=f.required, note=f.note,
                          when=f.when, when_in=list(f.when_in), inactive=(section, f.key) in setup_spec.INACTIVE)
 
 
@@ -138,7 +149,7 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     users = await _users(session, [channel])
     row = _row(channel, motion, users)
     _, ctype = _type_of(channel)
-    sections = [WorkflowSection(name=n, fields=[_field(f, n) for f in setup_spec.fields_for(n, ctype.key if ctype else None)], values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
+    sections = [WorkflowSection(name=n, fields=[_field(f, n, setup_defaults.for_section(channel.name, n)) for f in setup_spec.fields_for(n, ctype.key if ctype else None)], values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
                 for n in (ctype.sections if ctype else ())]
     raghav = await default_approver(session)
     for section in sections:
@@ -148,7 +159,7 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     default = [{"name": s, "on": True} for s in (ctype.steps if ctype else ())]
     people = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
     return WorkflowChannelDetail(channel=row, type=WorkflowTypeInfo(**types_by_key()[ctype.key].model_dump()) if ctype else None, sections=sections, steps=[WorkflowStep(**s) for s in (own if own is not None else default)],
-                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS, identity=identity_of(channel, motion), **await _last_changed(session, channel), **await _slot_facts(session, channel))
+                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS, identity=identity_of(channel, motion), **await _last_changed(session, channel), **await _slot_facts(session, channel), recommended_gaps=recommended_of(channel))
 
 
 async def _slot_facts(session: AsyncSession, channel: ChannelRecord) -> dict[str, Any]:
@@ -242,6 +253,7 @@ async def save_setup(session: AsyncSession, actor_id: uuid.UUID, channel_id: uui
         setup["steps"] = setup_spec.check_steps(body.steps)
         diffs["steps"] = ("template", f"{len(setup['steps'])} steps")
     sections = setup_spec.apply_defaults(ctype.sections, sections, ctype.key)  # what the page shows as picked is what Save stores
+    sections = setup_defaults.fill(channel.name, ctype.sections, sections)  # Voice, piece type and destination for this channel, never over a saved value
     out_goal = sections.get("Output goal and schedule") or {}
     if ctype.key == setup_spec.PROJECT_TYPE and out_goal.get("period") == "once" and channel.target_per != "once":
         before = (channel.target_count, channel.target_per)

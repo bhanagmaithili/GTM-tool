@@ -48,7 +48,7 @@ function SectionForm({ section, values, onChange, people, readOnly, warnings = [
 /** One channel's setup: Back, then who owns it, its status and the sections of its type. The three piece-based types are editable; the others read-only until their module is built. Nothing is sent or posted. */
 export function ChannelSetupPage() {
   const { channelId } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const query = useWorkflowChannel(channelId ?? "", { query: { enabled: Boolean(channelId) } });
   const queryClient = useQueryClient();
   const save = useWorkflowSaveSetup();
@@ -108,7 +108,7 @@ export function ChannelSetupPage() {
   // The author, researcher and approvers are CP1's own section (saved with the template); the rest of the People fields (backup, escalation) come from the type's People section.
   const peopleRest = people ? { ...people, fields: (people.fields ?? []).filter((f) => f.key !== "researcher" && f.key !== "approvers") } : null;
   const rail: DetailSection[] = [
-    { id: "Summary", label: "Summary", node: <SummarySection data={data} /> },
+    { id: "Summary", label: "Summary", node: <SummarySection data={data} onOpen={(id) => setParams({ open: id }, { replace: true })} /> },
     {
       id: "Identity", label: "Identity",
       node: (

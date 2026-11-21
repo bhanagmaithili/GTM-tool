@@ -115269,6 +115269,14 @@
             "title": "People",
             "type": "array"
           },
+          "recommended_gaps": {
+            "description": "Required setup fields still empty that the Approve setup button and the slot gate do not ask for ('Section: Field'): recommended before the first piece publishes, never blocking Approve.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommended Gaps",
+            "type": "array"
+          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/WorkflowSection"

@@ -168,7 +168,7 @@ async def test_the_status_is_the_channels_one_stored_state_and_paused_is_a_flagg
     url = f"{BASE}/channels/{channel.id}/setup"
     # Active needs the required fields: the refusal lists them in plain words
     refused = await api.put(url, json={"status": "active"}, headers=ceo)
-    assert refused.status_code == 422 and "Still to fill in" in refused.text and "Starts on" in refused.text and "Voice" in refused.text
+    assert refused.status_code == 422 and "Still to fill in" in refused.text and "Starts on" in refused.text and "Voice" not in refused.text  # the channel's defaults (voice, piece type, destination) count as filled in
     full = {"Output goal and schedule": {"units": "2", "period": "week", "starts_on": "2026-12-01"}, "People": {"approvers": [str(raghav)]},
             "Content template": {"piece_type": "article", "editor": "rich", "voice": "beacon"}, "Destination and publishing": {"destination": "Framer", "publish_mode": "draft"}}
     active = (await api.put(url, json={"status": "active", "owner_user_id": str(harika), "sections": full}, headers=ceo)).json()
@@ -333,3 +333,35 @@ async def test_tell_when_posted_shows_raghav_as_the_default_only_when_he_is_the_
     assert await tell() is None
     raghav_id, _ = await _person(db_session, "marketing_head", grant=True, name="Raghav Kumar")
     assert await tell() == [str(raghav_id)]
+
+
+async def test_channel_defaults_voice_piece_type_and_destination_are_shown_saved_with_the_first_save_and_never_over_a_saved_value(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+
+    async def detail(prefix):
+        channel = await _channel(db_session, prefix)
+        return channel, (await api.get(f"{BASE}/channels/{channel.id}", headers=ceo)).json()
+
+    def default(d, section, key):
+        return next(f for s in d["sections"] if s["name"] == section for f in s["fields"] if f["key"] == key)["default"]
+
+    blog, d = await detail("Blog articles")
+    assert [default(d, "Content template", k) for k in ("voice", "piece_type")] == ["beacon", "article"]
+    assert [default(d, "Destination and publishing", k) for k in ("destination", "publish_mode")] == ["Framer", "draft"]
+    gaps = " ".join(d["recommended_gaps"])
+    assert not any(w in gaps for w in ("Voice", "Piece type", "Destination", "Publish mode")) and "Starts on" in gaps  # filled in by the defaults; the output goal's own gap is the gate's, not listed here
+    assert not any(m.startswith(("People:", "Output goal and schedule: Units", "Output goal and schedule: Period")) for m in d["recommended_gaps"])
+    await api.put(f"{BASE}/channels/{blog.id}/setup", json={"sections": {"Content template": {"voice": "founder"}}}, headers=ceo)
+    await api.put(f"{BASE}/channels/{blog.id}/setup", json={"sections": {"Identity": {"what_for": "Articles"}}}, headers=ceo)  # a later save must not overwrite it
+    saved = (await api.get(f"{BASE}/channels/{blog.id}", headers=ceo)).json()
+    values = {s["name"]: s["values"] for s in saved["sections"]}
+    assert values["Content template"]["voice"] == "founder" and values["Content template"]["piece_type"] == "article"  # stored with the first save
+    assert values["Destination and publishing"]["destination"] == "Framer" and values["Destination and publishing"]["publish_mode"] == "draft"
+    _, kit = await detail("Employee share kit")
+    assert [default(kit, "Destination and publishing", k) for k in ("destination", "publish_mode")] == ["Internal chat space", "hand_off"]  # never an automatic mode
+    assert default(kit, "Content template", "piece_type") == "social_post"
+    _, demo = await detail("Prebuilt demo videos")
+    assert default(demo, "Destination and publishing", "destination") is None  # no default for a channel the spec does not decide: a person chooses
+    assert "Destination and publishing: Destination" in demo["recommended_gaps"]
+    assert "Destination and publishing: Destination" not in (await api.get(f"{BASE}/channels", headers=ceo)).text  # the list's template_gaps (what Approve needs) never carries it
