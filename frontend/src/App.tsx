@@ -71,6 +71,8 @@ const MarketingMyDayPage = lazy(() => import("@/features/marketing/myday/MyDayTa
 const MarketingTasksRedirect = lazy(() => import("@/features/marketing/myday/MarketingTasksRedirect"));
 const ControlPanelPage = lazy(() => import("@/features/controlpanel/ControlPanelPage"));
 const ConnectionsPage = lazy(() => import("@/features/marketing/connections/ConnectionsPage"));
+const WorkflowChannelsPage = lazy(() => import("@/features/marketing/workflows/WorkflowChannelsPage"));
+const ChannelSetupPage = lazy(() => import("@/features/marketing/workflows/ChannelSetupPage"));
 const ChannelReviewPage = lazy(() => import("@/features/marketing/channelreview/ChannelReviewPage"));
 const ContentReviewPage = lazy(() => import("@/features/marketing/review/ReviewSendPage"));
 const ContentApprovalLinkPage = lazy(() => import("@/features/contentApproval/ContentApprovalLinkPage"));
@@ -220,6 +222,8 @@ export default function App() {
                     <Route path="marketing" element={<WorkspacePage workspace="marketing"><MarketingPage /></WorkspacePage>} />
                     <Route path="marketing/my-day" element={<WorkspacePage workspace="marketing"><MarketingMyDayPage /></WorkspacePage>} />
                     <Route path="marketing/control" element={<Navigate to="/marketing/control/overview" replace />} />
+                    <Route path="marketing/workflows" element={<WorkspacePage workspace="marketing"><WorkflowChannelsPage /></WorkspacePage>} />
+                    <Route path="marketing/workflows/channels/:channelId" element={<WorkspacePage workspace="marketing"><ChannelSetupPage /></WorkspacePage>} />
                     <Route path="marketing/control/:tab" element={<WorkspacePage workspace="marketing"><ControlPanelPage /></WorkspacePage>} />
                     <Route path="marketing/workflows/connections" element={<WorkspacePage workspace="marketing"><ConnectionsPage /></WorkspacePage>} />
                     <Route path="marketing/review" element={<Navigate to="/marketing/review/weekly" replace />} />

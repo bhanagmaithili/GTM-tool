@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarRange, Coins, Gauge, HeartHandshake, Megaphone, Repeat, ClipboardCheck, SlidersHorizontal, Sun, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
+import { CalendarDays, CalendarRange, Coins, Gauge, HeartHandshake, Megaphone, Repeat, ClipboardCheck, SlidersHorizontal, Sun, Workflow, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 
@@ -103,6 +103,8 @@ export const MARKETING_HUBS: Hub[] = [
     ],
   },
   { key: "control", label: "Control panel", icon: SlidersHorizontal, capability: "marketing_admin", tabs: [{ label: "Control panel", to: "/marketing/control" }, { label: "Channel review", to: "/marketing/review", page: "channelreview/ChannelReviewPage", capability: "marketing_admin" }] },
+  // Workflows (Phase 1, T1): the channel registry and setup. Marketing admins only: Raghav by name and the CEO; the item is not listed for anyone else.
+  { key: "workflows", label: "Workflows", icon: Workflow, capability: "marketing_admin", tabs: [{ label: "Channels", to: "/marketing/workflows" }] },
   { key: "funnel", label: "Funnel & pipeline", icon: Gauge, tabs: [{ label: "Funnel & pipeline", to: "/marketing", exact: true }] },
 ];
 

@@ -1,0 +1,226 @@
+"""Workflows (Phase 1, T1): the Channels page and a channel's setup, read and written through the records the Control panel already holds.
+
+No second copy: the owner and approver stay on the channel, the output goal reuses its Target output, and the status is the channel's one stored state read in four words (Active, Paused, Draft, Parked; Paused is a
+parked channel flagged in its setup, which stops new slots and nothing else). The rest of the setup is a typed JSON on the channel. Category, channel type and the motions it feeds are worked out from
+channel_types, never stored. Nothing here posts, sends, schedules or starts a run.
+"""
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.marketing_plan import channel_types, edit, setup_spec, target, trail
+from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
+from gtm.modules.marketing_plan.vocabulary import group_of
+from gtm.modules.marketing_plan.workflows_schemas import (
+    WorkflowChannelDetail, WorkflowChannelList, WorkflowChannelRow, WorkflowField, WorkflowOption, WorkflowSection, WorkflowStep, WorkflowTypeInfo,
+)
+from gtm.platform.errors import NotFound, Unprocessable
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+
+STATUS_OPTIONS = [WorkflowOption(value=v, label=label) for v, label in setup_spec.STATUSES]
+MOTION_FEEDS = {"be-found": "Be found", "be-there": "Be there", "abm": "ABM", "advocacy": "Advocacy", "events": "Be there"}  # the Events motion feeds Be there (spec 3.1)
+PHASE_NOTE = "Phase 2/3: this type's module is not built yet, so its setup is shown here read-only."
+STEPS_NOTE = "This is the template for the channel. A new sequence copies it when it is created, and changes apply to new periods; a sequence already running keeps its own steps."
+
+
+def status_of(channel: ChannelRecord) -> tuple[str, str | None]:
+    """The channel's state in the spec's four words. Running = Active, planned = Draft, stopped = Parked, or Paused when the setup says it was a pause."""
+    group = group_of(channel.state)
+    if group == "parked":
+        return ("paused" if (channel.setup or {}).get("paused") else "parked"), channel.state_reason
+    return ("draft" if group == "planned" else "active"), channel.state_reason
+
+
+def _person(users: dict[uuid.UUID, UserRecord], user_id: uuid.UUID | None) -> PersonRef | None:
+    u = users.get(user_id) if user_id else None
+    return PersonRef(id=u.id, name=u.name) if u else None
+
+
+def _type_of(channel: ChannelRecord) -> tuple[channel_types.Entry | None, channel_types.ChannelType | None]:
+    entry = channel_types.entry_of(channel.name)
+    return entry, (channel_types.BY_KEY[entry.type] if entry else None)
+
+
+def _sections(setup: dict[str, Any]) -> dict[str, Any]:
+    return setup.get("sections") or {}
+
+
+def _has_approver(channel: ChannelRecord) -> bool:
+    return bool(channel.approver_user_id or channel.approver_role or (_sections(channel.setup or {}).get("People") or {}).get("approvers"))
+
+
+def missing_of(channel: ChannelRecord) -> list[str]:
+    _, ctype = _type_of(channel)
+    if ctype is None or not ctype.editable:
+        return []
+    sections = dict(_sections(channel.setup or {}))
+    out = dict(sections.get("Output goal and schedule") or {})
+    if channel.target_count and channel.target_per:  # the output goal lives on the channel's Target output
+        out.setdefault("units", str(channel.target_count))
+        out.setdefault("period", channel.target_per)
+    if channel.target_per == "once":
+        out.setdefault("units", "1")
+    sections["Output goal and schedule"] = out
+    return setup_spec.missing_required(ctype.sections, sections, bool(channel.owner_user_id or channel.owner_role), _has_approver(channel))
+
+
+def _row(channel: ChannelRecord, motion: MotionRecord, users: dict[uuid.UUID, UserRecord]) -> WorkflowChannelRow:
+    entry, ctype = _type_of(channel)
+    status, reason = status_of(channel)
+    labels = dict(setup_spec.STATUSES)
+    feeds = [entry.motion] if entry else ([MOTION_FEEDS[motion.key]] if motion.key in MOTION_FEEDS else [])
+    return WorkflowChannelRow(
+        id=channel.id, name=channel.name, category=entry.category if entry else None, type_key=ctype.key if ctype else None, type_label=ctype.label if ctype else None, motion_key=motion.key,
+        motion_name=motion.name, feeds=feeds, status=status, status_label=labels[status], status_reason=reason, owner=_person(users, channel.owner_user_id), approver=_person(users, channel.approver_user_id),
+        new_flow=bool(channel.new_flow), editable=bool(ctype and ctype.editable), setup_started=bool(_sections(channel.setup or {}) or (channel.setup or {}).get("steps")), missing=len(missing_of(channel)),
+        target_label=target.label(channel.target_count, channel.target_per), fit=entry.fit if entry else None)
+
+
+async def _users(session: AsyncSession, channels: list[ChannelRecord]) -> dict[uuid.UUID, UserRecord]:
+    ids = {i for c in channels for i in (c.owner_user_id, c.approver_user_id) if i}
+    return {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
+
+
+async def list_channels(session: AsyncSession) -> WorkflowChannelList:
+    rows = (await session.execute(select(ChannelRecord, MotionRecord).join(MotionRecord, MotionRecord.id == ChannelRecord.motion_id).order_by(MotionRecord.sort_order, ChannelRecord.sort_order, ChannelRecord.name))).all()
+    users = await _users(session, [c for c, _ in rows])
+    return WorkflowChannelList(channels=[_row(c, m, users) for c, m in rows], categories=list(channel_types.CATEGORIES), statuses=STATUS_OPTIONS)
+
+
+def types() -> list[WorkflowTypeInfo]:
+    count: dict[str, int] = {}
+    for e in channel_types.REGISTRY:
+        count[e.type] = count.get(e.type, 0) + 1
+    return [WorkflowTypeInfo(key=t.key, label=t.label, unit=t.unit, sections=list(t.sections), steps=list(t.steps), editable=t.editable, channels=count.get(t.key, 0)) for t in channel_types.TYPES]
+
+
+def _field(f: setup_spec.Field) -> WorkflowField:
+    return WorkflowField(key=f.key, label=f.label, kind=f.kind, options=[WorkflowOption(value=v, label=label, disabled=v in f.disabled) for v, label in f.options], default=f.default, required=f.required, note=f.note,
+                         when=f.when, when_in=list(f.when_in))
+
+
+def _values(channel: ChannelRecord, name: str) -> dict[str, Any]:
+    saved = dict(_sections(channel.setup or {}).get(name) or {})
+    if name == "Output goal and schedule":  # the output goal is the channel's Target output
+        if channel.target_count and channel.target_per not in (None, "once"):
+            saved["units"], saved["period"] = str(channel.target_count), channel.target_per
+    if name == "People":
+        saved["approvers"] = saved.get("approvers") or ([str(channel.approver_user_id)] if channel.approver_user_id else [])
+        if channel.owner_user_id:
+            saved["owner"] = str(channel.owner_user_id)
+    return saved
+
+
+async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChannelDetail:
+    channel = await session.get(ChannelRecord, channel_id)
+    if channel is None:
+        raise NotFound("That channel isn't in the plan.")
+    motion = await session.get(MotionRecord, channel.motion_id)
+    users = await _users(session, [channel])
+    row = _row(channel, motion, users)
+    _, ctype = _type_of(channel)
+    sections = [WorkflowSection(name=n, fields=[_field(f) for f in setup_spec.SECTIONS.get(n, ())], values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
+                for n in (ctype.sections if ctype else ())]
+    own = (channel.setup or {}).get("steps")
+    default = [{"name": s, "on": True} for s in (ctype.steps if ctype else ())]
+    people = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
+    return WorkflowChannelDetail(channel=row, type=WorkflowTypeInfo(**types_by_key()[ctype.key].model_dump()) if ctype else None, sections=sections, steps=[WorkflowStep(**s) for s in (own if own is not None else default)],
+                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS)
+
+
+def types_by_key() -> dict[str, WorkflowTypeInfo]:
+    return {t.key: t for t in types()}
+
+
+async def save_setup(session: AsyncSession, actor_id: uuid.UUID, channel_id: uuid.UUID, body: Any) -> None:
+    channel = await session.get(ChannelRecord, channel_id)
+    if channel is None:
+        raise NotFound("That channel isn't in the plan.")
+    motion = await session.get(MotionRecord, channel.motion_id)
+    _, ctype = _type_of(channel)
+    if ctype is None or not ctype.editable:
+        raise Unprocessable("Phase 2/3: the setup of this kind of channel is built with its module. It is shown here read-only for now.")
+    setup = dict(channel.setup or {})
+    sections = {k: dict(v) for k, v in _sections(setup).items()}
+    diffs: dict[str, tuple[Any, Any]] = {}
+    for name, sent in (body.sections or {}).items():
+        if name not in ctype.sections or name not in setup_spec.SECTIONS:
+            raise Unprocessable(f"{name}: this kind of channel has no such section.")
+        sections[name] = setup_spec.check_section(name, sent, sections.get(name))
+    # The output goal is the channel's Target output: units and period move together.
+    out = sections.get("Output goal and schedule") or {}
+    if "Output goal and schedule" in (body.sections or {}) and {"units", "period"} & set(body.sections["Output goal and schedule"]):
+        units, period = out.get("units"), out.get("period")
+        if units and period:
+            before = (channel.target_count, channel.target_per)
+            await target.set_target(session, motion, channel, actor_id, int(units), period)
+            diffs["output goal"] = (target.label(*before), target.label(channel.target_count, channel.target_per))
+    people = sections.get("People") or {}
+    if body.owner_user_id is not None:
+        await edit.require_users(session, body.owner_user_id)
+        diffs["owner"] = (channel.owner_user_id, body.owner_user_id)
+        channel.owner_user_id, channel.owner_role = body.owner_user_id, None
+    if "approvers" in people:
+        ids = [uuid.UUID(i) for i in people["approvers"]]
+        await edit.require_users(session, *ids, *(uuid.UUID(people[k]) for k in ("researcher", "backup", "escalate_to") if people.get(k)))
+        if ids and channel.approver_user_id != ids[0]:
+            diffs["approver"] = (channel.approver_user_id, ids[0])
+            channel.approver_user_id, channel.approver_role = ids[0], None
+    elif any(people.get(k) for k in ("researcher", "backup", "escalate_to")):
+        await edit.require_users(session, *(uuid.UUID(people[k]) for k in ("researcher", "backup", "escalate_to") if people.get(k)))
+    if body.steps is not None:
+        setup["steps"] = setup_spec.check_steps(body.steps)
+        diffs["steps"] = ("template", f"{len(setup['steps'])} steps")
+    setup["sections"] = sections
+    channel.setup = setup
+    if body.status is not None:
+        await _set_status(session, motion, channel, actor_id, body.status, body.status_reason)
+    if diffs:
+        trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs=diffs)
+        trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Changed the setup of {channel.name}: {', '.join(diffs)}.")
+    await session.flush()
+
+
+async def _set_status(session: AsyncSession, motion: MotionRecord, channel: ChannelRecord, actor_id: uuid.UUID, status: str, reason: str | None) -> None:
+    if status not in dict(setup_spec.STATUSES):
+        raise Unprocessable("Status: pick Active, Paused, Draft or Parked.")
+    setup = dict(channel.setup or {})
+    if status == "active":
+        gaps = missing_of(channel)
+        if gaps:
+            raise Unprocessable("A channel cannot be made Active yet. Still to fill in: " + "; ".join(gaps) + ".")
+        state = channel.state if group_of(channel.state) == "running" else "on_track"
+        setup.pop("paused", None)
+    elif status == "draft":
+        state = "not_started"
+        setup.pop("paused", None)
+    elif status == "paused":
+        state, reason = "parked", "Paused: no new slots until it is switched back on."
+        setup["paused"] = True
+    else:
+        if not (reason or "").strip():
+            raise Unprocessable("Say why: a parked channel needs a reason.")
+        state = "parked"
+        setup.pop("paused", None)
+    channel.setup = setup
+    await edit.set_channel_state(session, motion, channel, actor_id, state, reason)
+
+
+async def set_new_flow(session: AsyncSession, actor_id: uuid.UUID, channel_id: uuid.UUID, on: bool) -> None:
+    channel = await session.get(ChannelRecord, channel_id)
+    if channel is None:
+        raise NotFound("That channel isn't in the plan.")
+    _, ctype = _type_of(channel)
+    if on and (ctype is None or not ctype.editable):
+        raise Unprocessable("Phase 2/3: the new flow is for the piece-based channels first.")
+    if bool(channel.new_flow) != on:
+        motion = await session.get(MotionRecord, channel.motion_id)
+        channel.new_flow = on
+        trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"new flow": ("off" if not on else "on", "on" if on else "off")})
+        trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Switched the new flow {'on' if on else 'off'} for {channel.name}. Nothing else changed: the old screens work as before.")
+    await session.flush()

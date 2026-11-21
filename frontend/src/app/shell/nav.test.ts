@@ -107,9 +107,9 @@ describe("the Marketing menu (X-12)", () => {
   const items = (can: (c: string) => boolean = () => true) => navFor(can, "marketing").flatMap((group) => group.items);
   const has = (...caps: string[]) => (c: string) => caps.includes(c);
 
-  it("is ten items for someone who can open everything, then Finance", () => {
+  it("is eleven items for someone who can open everything (Workflows is the eleventh, for marketing admins), then Finance", () => {
     const groups = navFor(() => true, "marketing");
-    expect(groups[0].items.map((item) => item.label)).toEqual(["My day", "Plan", "Sequences", "Review & send", "Leads", "Events", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]);
+    expect(groups[0].items.map((item) => item.label)).toEqual(["My day", "Plan", "Sequences", "Review & send", "Leads", "Events", "ABM", "Customers & advocacy", "Control panel", "Workflows", "Funnel & pipeline"]);
     expect(groups[1]).toMatchObject({ label: "Finance" });
     expect(groups[1].items.map((item) => item.to)).toEqual(["/approvals", "/events/spend"]);
   });

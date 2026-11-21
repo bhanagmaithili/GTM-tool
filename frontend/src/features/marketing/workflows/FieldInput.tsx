@@ -1,0 +1,53 @@
+import type { PersonRef, WorkflowField } from "@/shared/api/generated/model";
+import { Input, Select, Switch } from "@/shared/ui";
+
+export type Values = Record<string, unknown>;
+
+/** Whether a field shows: a field that depends on another is shown only while that one holds one of its values. */
+export function visible(field: WorkflowField, values: Values): boolean {
+  if (!field.when) return true;
+  const current = values[field.when];
+  const as = Array.isArray(current) ? current.map(String) : [String(current ?? "")];
+  return as.some((v) => (field.when_in ?? []).includes(v));
+}
+
+/** The value a field shows: what is saved, else the page's default for an untouched field. */
+export const shown = (field: WorkflowField, values: Values): unknown => (field.key in values ? values[field.key] : field.default ?? (field.kind === "multi" || field.kind === "people" ? [] : ""));
+
+/** One field of a setup section, by its kind. A greyed option cannot be picked; a person list is the CRM's users, never pre-filled. */
+export function FieldInput({ field, value, onChange, people, readOnly }: { field: WorkflowField; value: unknown; onChange: (v: unknown) => void; people: PersonRef[]; readOnly?: boolean }) {
+  const label = field.label;
+  if (field.kind === "dropdown") {
+    return (
+      <Select aria-label={label} value={String(value ?? "")} disabled={readOnly} onChange={(e) => onChange(e.target.value)}>
+        {field.required ? null : <option value="">Not set</option>}
+        {field.required && !value ? <option value="">Choose…</option> : null}
+        {(field.options ?? []).map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}{o.disabled ? " (not available yet)" : ""}</option>)}
+      </Select>
+    );
+  }
+  if (field.kind === "multi" || field.kind === "people") {
+    const options = field.kind === "people" ? people.map((p) => ({ value: p.id, label: p.name })) : (field.options ?? []).map((o) => ({ value: o.value, label: o.label }));
+    const chosen = Array.isArray(value) ? (value as string[]) : [];
+    return (
+      <span role="group" aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1">
+        {options.map((o) => (
+          <label key={o.value} className="flex items-center gap-1.5 text-sm">
+            <input type="checkbox" disabled={readOnly} checked={chosen.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...chosen, o.value] : chosen.filter((v) => v !== o.value))} />
+            {o.label}
+          </label>
+        ))}
+      </span>
+    );
+  }
+  if (field.kind === "onoff") return <Switch label={label} checked={value === true} disabled={readOnly} onChange={onChange} />;
+  if (field.kind === "person") {
+    return (
+      <Select aria-label={label} value={String(value ?? "")} disabled={readOnly} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Not chosen</option>
+        {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </Select>
+    );
+  }
+  return <Input aria-label={label} type={field.kind === "number" ? "number" : field.kind === "date" ? "date" : "text"} min={field.kind === "number" ? 1 : undefined} value={String(value ?? "")} disabled={readOnly} onChange={(e) => onChange(e.target.value)} />;
+}

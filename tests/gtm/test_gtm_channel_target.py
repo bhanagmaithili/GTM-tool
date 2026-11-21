@@ -20,8 +20,9 @@ from tests.gtm.factories import bearer, make_user, token_for
 def test_a_target_reads_in_words_and_gives_the_days_between_runs():
     assert target.label(1, "fortnight") == "1 per fortnight" and target.label(3, "week") == "3 per week" and target.label(None, "once") == "Once" and target.label(None, None) is None
     assert target.days_between(1, "fortnight") == 14 and target.days_between(3, "week") == 2 and target.days_between(7, "week") == 1 and target.days_between(None, "once") is None
-    target.check(None, None), target.check(1, "once"), target.check(4, "month")
-    for bad in ((8, "week"), (0, "week"), (None, "week"), (2, "once"), (1, "year"), (15, "fortnight")):  # more than one a day, no number, or not a period
+    target.check(None, None), target.check(1, "once"), target.check(4, "month"), target.check(1, "quarter"), target.check(2, "year")
+    assert target.label(1, "quarter") == "1 per quarter" and target.days_between(1, "quarter") == 91 and target.days_between(2, "year") == 182  # Phase 1: the longer periods are real choices
+    for bad in ((8, "week"), (0, "week"), (None, "week"), (2, "once"), (1, "decade"), (15, "fortnight"), (92, "quarter"), (366, "year")):  # more than one a day, no number, or not a period
         with pytest.raises(Unprocessable):
             target.check(*bad)
 

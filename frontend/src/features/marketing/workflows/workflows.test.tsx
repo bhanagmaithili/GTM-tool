@@ -1,0 +1,110 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+
+import { navFor } from "@/app/shell/nav";
+import type { WorkflowChannelDetail, WorkflowChannelRow } from "@/shared/api/generated/model";
+import { ChannelSetupPage } from "./ChannelSetupPage";
+import { WorkflowChannelsPage } from "./WorkflowChannelsPage";
+
+const h = vi.hoisted(() => ({ detail: null as unknown, save: vi.fn(), flow: vi.fn(), rows: [] as unknown[] }));
+vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
+  useWorkflowChannels: () => ({ isPending: false, isError: false, data: { channels: h.rows, categories: ["Content", "Events"], statuses: [{ value: "active", label: "Active" }, { value: "draft", label: "Draft (not started)" }] } }),
+  useWorkflowChannelTypes: () => ({ isPending: false, isError: false, data: Array.from({ length: 13 }, (_, n) => ({ key: `t${n}`, label: `Type ${n}`, unit: "a piece", sections: ["Identity"], steps: ["Draft"], editable: n < 3, channels: n === 0 ? 40 : 1 })) }),
+  useWorkflowChannel: () => ({ isPending: false, isError: false, data: h.detail }),
+  useWorkflowSaveSetup: () => ({ mutate: h.save, isPending: false }),
+  useWorkflowNewFlow: () => ({ mutate: h.flow, isPending: false }),
+  getWorkflowChannelQueryKey: () => ["c"], getWorkflowChannelsQueryKey: () => ["cs"],
+}));
+
+const row = (n: number, over: Partial<WorkflowChannelRow> = {}) => ({ id: `id${n}`, name: `Channel ${n}`, category: n % 2 ? "Content" : "Events", type_key: "piece", type_label: "Piece", motion_key: "be-found", motion_name: "Be found", feeds: ["Be found"], status: n % 3 ? "active" : "draft",
+  status_label: n % 3 ? "Active" : "Draft (not started)", status_reason: null, owner: null, approver: null, new_flow: false, editable: true, setup_started: false, missing: 0, target_label: null, fit: null, ...over }) as unknown as WorkflowChannelRow;
+const wrap = (ui: React.ReactElement, path = "/") => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path="*" element={ui} /></Routes></MemoryRouter></QueryClientProvider>);
+
+describe("Workflows: Channels", () => {
+  it("lists all 52 channels as links to their setup pages and filters them with dropdowns", async () => {
+    h.rows = Array.from({ length: 52 }, (_, n) => row(n));
+    wrap(<WorkflowChannelsPage />);
+    const list = screen.getByRole("list", { name: "Channels" });
+    expect(within(list).getAllByRole("link")).toHaveLength(52);
+    expect(within(list).getByRole("link", { name: /Channel 7/ }).getAttribute("href")).toBe("/marketing/workflows/channels/id7");
+    await userEvent.selectOptions(screen.getByLabelText("Category"), "Events");
+    expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link")).toHaveLength(26);
+    await userEvent.selectOptions(screen.getByLabelText("Status"), "draft");
+    expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link").length).toBeLessThan(26);
+  });
+
+  it("has one two-way switch to the Channel types view, with 13 types", async () => {
+    h.rows = [row(1)];
+    wrap(<WorkflowChannelsPage />);
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("radio", { name: "Channel types" }));
+    expect(within(screen.getByRole("list", { name: "Channel types" })).getAllByRole("listitem")).toHaveLength(13);
+    expect(document.body.textContent).toContain("Phase 2/3");
+  });
+});
+
+const section = (name: string, fields: object[], values = {}, editable = true) => ({ name, fields, values, editable, note: editable ? null : "Phase 2/3: this type's module is not built yet, so its setup is shown here read-only." });
+const detail = (over: Partial<WorkflowChannelDetail> = {}, ch: Partial<WorkflowChannelRow> = {}) => ({
+  channel: row(1, { name: "Blog articles", ...ch }), type: { key: "piece", label: "Piece", unit: "a piece", sections: [], steps: [], editable: true, channels: 10 },
+  sections: [section("Identity", []), section("Output goal and schedule", [{ key: "units", label: "Units per period", kind: "dropdown", options: [{ value: "2", label: "2" }, { value: "3", label: "3" }], default: "2", required: true, note: "", when_in: [] }]),
+    section("Destination and publishing", [{ key: "publish_mode", label: "Publish mode", kind: "dropdown", options: [{ value: "draft", label: "Stage as a draft" }, { value: "auto", label: "Post automatically (needs the publishing API)", disabled: true }], required: true, note: "", when_in: [] }]),
+    section("Result goals", []), section("Workflow steps", [])],
+  steps: [{ name: "Research", on: true }, { name: "Draft", on: true }], steps_are_default: true, steps_note: "This is the template for the channel. A new sequence copies it when it is created.", missing_required: ["Output goal and schedule: Starts on"],
+  people: [{ id: "u1", name: "Harika" }], statuses: [{ value: "active", label: "Active" }, { value: "paused", label: "Paused" }, { value: "draft", label: "Draft (not started)" }, { value: "parked", label: "Parked" }], ...over }) as unknown as WorkflowChannelDetail;
+
+describe("Workflows: a channel's setup", () => {
+  it("has a Back button, shows the name instead of a box, greys the unavailable publish modes and keeps the new flow off", async () => {
+    h.detail = detail();
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    expect(screen.getByRole("link", { name: /Back to Channels/ }).getAttribute("href")).toBe("/marketing/workflows");
+    expect(screen.queryByRole("textbox", { name: "Channel name" })).toBeNull();
+    const option = screen.getByRole("option", { name: /Post automatically/ }) as HTMLOptionElement;
+    expect(option.disabled).toBe(true);
+    expect((screen.getByRole("switch", { name: "New flow for this channel" }) as HTMLElement).getAttribute("aria-checked")).toBe("false");
+    expect(document.body.textContent).toContain("Still to fill in before it can be Active: Output goal and schedule: Starts on.");
+    expect(document.body.textContent).toContain("A new sequence copies it");
+  });
+
+  it("saves only what changed, in the section it changed in", async () => {
+    h.detail = detail();
+    h.save.mockClear();
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    const save = screen.getByRole("button", { name: "Save setup" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);  // nothing changed yet
+    await userEvent.selectOptions(screen.getByLabelText("Units per period"), "3");
+    await userEvent.click(save);
+    expect(h.save).toHaveBeenCalledTimes(1);
+    expect(h.save.mock.calls[0][0]).toMatchObject({ channelId: "id1", data: { sections: { "Output goal and schedule": { units: "3" } } } });
+    expect(Object.keys(h.save.mock.calls[0][0].data.sections)).toEqual(["Output goal and schedule"]);
+  });
+
+  it("switches the new flow on for a piece channel with one call and says what it does not do", async () => {
+    h.detail = detail();
+    h.flow.mockClear();
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    await userEvent.click(screen.getByRole("switch", { name: "New flow for this channel" }));
+    expect(h.flow).toHaveBeenCalledWith({ channelId: "id1", data: { on: true } }, expect.anything());
+    expect(document.body.textContent).toContain("nothing is scheduled or sent");
+  });
+
+  it("shows another kind of channel read-only with its Phase 2/3 note and no Save button", () => {
+    h.detail = detail({ sections: [section("Identity", [], {}, false), section("Campaign", [], {}, false)] as never }, { name: "LinkedIn ads", editable: false, type_label: "Paid campaign" });
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id2");
+    expect(screen.queryByRole("button", { name: "Save setup" })).toBeNull();
+    expect(document.body.textContent).toContain("Phase 2/3");
+    expect((screen.getByRole("switch", { name: "New flow for this channel" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("the Workflows menu item", () => {
+  it("is listed only with the marketing_admin capability, so nobody else has a menu item", () => {
+    const labels = (can: (c: string) => boolean) => navFor(can, "marketing").flatMap((g) => g.items.map((i) => i.label));
+    expect(labels(() => true)).toContain("Workflows");
+    expect(labels((c) => c !== "marketing_admin")).not.toContain("Workflows");
+    expect(labels(() => true).filter((l) => l === "Workflows")).toHaveLength(1);
+    for (const workspace of ["sales", "partner"] as const) expect(navFor(() => true, workspace).flatMap((g) => g.items.map((i) => i.label))).not.toContain("Workflows");
+  });
+});

@@ -1,0 +1,246 @@
+"""The fields of a channel's setup page (Marketing field spec 4, 21 Nov), as data: one list per section, used both to show the form and to check what is saved.
+
+A field is a dropdown, tick boxes, on/off, short text, a number, a date or a person (or people). Options are stored as the plain values below; the page shows their labels. A value outside a field's
+options is refused with a plain sentence naming the field. Nothing here sends, posts or schedules: the two automatic publish modes exist as options only so the page can show them greyed out.
+Defaults that are PEOPLE (Raghav, Vinay, Harika) are never filled in: a person picker stays empty until someone chooses.
+"""
+from __future__ import annotations
+
+import re
+import uuid
+from dataclasses import dataclass
+from datetime import date
+from typing import Any
+
+from gtm.platform.errors import Unprocessable
+
+Opt = tuple[str, str]  # (stored value, label)
+
+
+@dataclass(frozen=True)
+class Field:
+    key: str
+    label: str
+    kind: str  # dropdown | multi | onoff | text | number | date | person | people
+    options: tuple[Opt, ...] = ()
+    default: Any = None
+    required: bool = False
+    note: str = ""
+    max_len: int = 200
+    disabled: tuple[str, ...] = ()  # option values shown greyed and refused (they need something that is not built)
+    when: str | None = None  # shown only when this other field of the section has a value in `when_in`
+    when_in: tuple[str, ...] = ()
+
+
+def _o(*pairs: str) -> tuple[Opt, ...]:
+    return tuple((p, p) for p in pairs)
+
+
+def _ov(*pairs: tuple[str, str]) -> tuple[Opt, ...]:
+    return tuple(pairs)
+
+
+PERIODS: tuple[Opt, ...] = (("week", "Week"), ("fortnight", "2 weeks"), ("month", "Month"), ("quarter", "Quarter"), ("year", "Year"))
+STATUSES: tuple[Opt, ...] = (("active", "Active"), ("paused", "Paused"), ("draft", "Draft (not started)"), ("parked", "Parked"))
+CHECK = {"checker": (("long", "Long-form checker"), ("social", "Social checker"), ("none", "None"))}
+
+OUTPUT = (
+    Field("units", "Units per period", "dropdown", _o("1", "2", "3", "4", "5", "6", "8", "10"), "2", True, "Pick from the list. The unit is a piece, a campaign, a play, an event, a listing or a run, depending on the channel type."),
+    Field("period", "Period", "dropdown", PERIODS, "week", True, "Together with the count: for example 2 per Week, or 1 per Quarter."),
+    Field("publish_days", "Publish days", "multi", _o("Mon", "Tue", "Wed", "Thu", "Fri"), None, False, "Slots are spread across these days. Leave empty to spread them evenly."),
+    Field("create_ahead", "Create slots ahead", "dropdown", _ov(("1", "1 week"), ("2", "2 weeks"), ("3", "3 weeks"), ("4", "4 weeks"), ("8", "8 weeks")), "2", False, "How far in advance Plan shows empty slots."),
+    Field("starts_on", "Starts on", "date", (), None, True, "No slots before this date."),
+    Field("ends", "Ends", "dropdown", _ov(("none", "No end date"), ("date", "Pick a date")), "none"),
+    Field("ends_on", "End date", "date", (), None, False, "", when="ends", when_in=("date",)),
+    Field("skip_holidays", "Skip company holidays", "onoff", (), True, False, "Slots that fall on a holiday move to the next working day."),
+)
+PEOPLE = (
+    Field("researcher", "Researcher", "person", (), None, False, "Reviews research. Needed only when a research step is used."),
+    Field("approvers", "Approver", "people", (), None, True, "The first one is the channel's approver. Events, ABM and paid add a reviewer for account lists or spend."),
+    Field("backup", "Backup", "person", (), None, False, "Takes over when the owner is away."),
+    Field("escalate_after", "Escalate when a step is late by", "dropdown", _ov(("1", "1 business day"), ("2", "2 business days"), ("3", "3 business days"), ("5", "5 business days")), "2"),
+    Field("escalate_to", "Escalate to", "person"),
+)
+CONTENT = (
+    Field("piece_type", "Piece type", "dropdown", _ov(("article", "Article"), ("page", "Page"), ("social_post", "Social post"), ("email_issue", "Email issue"), ("video_script", "Video script"), ("short_answer", "Short answer"), ("account_page", "Account page")), None, True),
+    Field("editor", "Editor", "dropdown", _ov(("rich", "Rich text"), ("plain", "Plain text")), "rich", True, "Rich text reuses the editor already in the CRM (TipTap)."),
+    Field("required_fields", "Required fields", "multi", _o("Title", "Body", "Meta description", "Slug", "Cover image", "Attachments", "Call to action", "Sources"), None, False, "A piece cannot be sent for review until each ticked field is filled."),
+    Field("allow_attachments", "Allow attachments", "onoff", (), False, False, "Shows the attach area in the editor."),
+    Field("attachment_types", "Attachment types", "multi", _o("Images", "PDF", "Video link"), None, False, "Only when attachments are allowed.", when="allow_attachments", when_in=("true",)),
+    Field("max_length", "Maximum length (characters)", "number", (), None, False, "The editor shows a live count and blocks sending when over."),
+    Field("voice", "Voice", "dropdown", _ov(("beacon", "Beacon voice"), ("founder", "Founder voice"), ("customer_story", "Customer-story voice")), None, True, "The agent writes in this voice."),
+    Field("checker", "Checker", "dropdown", CHECK["checker"], "long", False, "Runs before author review. Failures show in the piece page."),
+    Field("default_cta", "Default call to action", "dropdown", _ov(("demo", "Book a demo"), ("guide", "Read the guide"), ("subscribe", "Subscribe"), ("none", "None"))),
+    Field("internal_links", "Internal links at least", "dropdown", _o("0", "1", "2", "3", "5"), "2"),
+    Field("framer_collection", "Framer collection", "text", (), None, False, "Framer pieces only. Maps the piece to its collection in Framer."),
+    Field("byline", "Byline", "dropdown", _ov(("author", "The author"), ("founder", "A founder"), ("company", "The company")), "author"),
+    Field("cta_link", "Call-to-action link", "text", (), None, False, "Where the call to action points.", 500),
+    Field("sources_required", "Sources required", "onoff", (), True, False, "Every factual claim needs a source before approval."),
+)
+DESTINATION = (
+    Field("destination", "Destination", "dropdown", _o("Framer", "Brevo", "LinkedIn profile", "LinkedIn company page", "YouTube", "Reddit", "Internal chat space", "Other (manual)"), None, True),
+    Field("profiles", "Allowed profiles", "multi", _o("Rakesh's profile", "Co-founder's profile", "Company page"), None, False, "LinkedIn only. The author chooses one per post."),
+    Field("publish_mode", "Publish mode", "dropdown", _ov(("draft", "Stage as a draft; a person publishes"), ("hand_off", "Hand-off: copy the text and open the site"), ("schedule", "Schedule and post automatically (needs the publishing API)"),
+                                                          ("auto", "Post automatically when approved (needs the publishing API)")), None, True, "The last two stay greyed out until the publishing API is approved.", disabled=("schedule", "auto")),
+    Field("preferred_time", "Preferred time", "dropdown", _ov(("morning", "Morning (9 to 11)"), ("midday", "Midday (12 to 2)"), ("afternoon", "Afternoon (3 to 5)"), ("none", "No preference")), "morning"),
+    Field("time_zone", "Time zone", "dropdown", _o("Asia/Kolkata", "America/Los_Angeles", "America/New_York"), "Asia/Kolkata"),
+    Field("marked_posted", "Marked as posted", "dropdown", _ov(("detected", "Detected automatically (live-page check)"), ("person", "A person marks it posted")), "person", False, "Framer can be detected: the CRM checks hourly whether the page answers."),
+    Field("live_pattern", "Live address pattern", "text", (), None, False, "Framer only. Used by the live-page check.", 500),
+    Field("tell_posted", "Tell when posted", "people"),
+)
+RESEARCH = (
+    Field("sources", "Sources", "multi", _o("Search Console queries", "GA4 pages", "AI-answers data", "SEO ideas job", "Call themes", "FAQ suggestions", "G2 reviews", "Competitor claims", "Approved facts"),
+          ["Search Console queries", "AI-answers data", "SEO ideas job", "Call themes"], False, "Each source must be connected under Workflows, Connections."),
+    Field("min_impressions", "Minimum impressions for a query", "dropdown", _o("50", "100", "250", "500"), "100"),
+    Field("suggestions", "Suggestions per slot", "dropdown", _o("3", "5", "8", "10"), "5"),
+)
+NOTIFICATIONS = (
+    Field("send_by", "Send by", "multi", _ov(("crm", "In the CRM"), ("email", "Email"), ("chat", "Chat space")), ["crm"]),
+    Field("digest", "Digest", "dropdown", _ov(("none", "None"), ("daily", "Daily at 9:00"), ("weekly", "Weekly on Monday")), "none"),
+    Field("chat_space", "Chat space", "text", (), None, False, "Only when Chat space is ticked.", 200, when="send_by", when_in=("chat",)),
+)
+AI_TRACKING = (
+    Field("prompts", "Tracked prompts", "dropdown", _o("10", "20", "50", "100"), "20"),
+    Field("engines", "Engines", "multi", _o("ChatGPT", "Perplexity", "Gemini", "Claude", "Google AI Overviews"), ["ChatGPT", "Perplexity", "Gemini"]),
+    Field("check", "Check", "dropdown", _ov(("daily", "Daily"), ("weekly", "Weekly")), "daily"),
+    Field("competitors", "Competitors tracked", "text", (), None, False, "", 300),
+    Field("gap_is", "A gap is", "dropdown", _ov(("competitor_only", "Cited for a competitor and not for Beacon"), ("not_cited", "Not cited at all"), ("either", "Either")), "competitor_only", False, "Each gap becomes a suggestion in Plan."),
+)
+COMMUNITIES = (
+    Field("where", "Where", "multi", _o("Reddit", "LinkedIn groups", "Slack communities", "Other forums"), None, False, "Reddit access is blocked until our access request is approved."),
+    Field("finding", "Finding threads", "dropdown", _ov(("agent", "The agent suggests threads"), ("author", "The author finds threads")), "agent"),
+    Field("per_week", "At most per week", "dropdown", _o("2", "5", "10"), "5"),
+    Field("disclosure", "Disclosure", "dropdown", _ov(("always", "Always say we are Beacon"), ("asked", "Only when asked")), "always"),
+    Field("thread_link", "Link to the thread", "text", (), None, False, "Required when marking an answer posted.", 500),
+)
+IDENTITY = (Field("what_for", "What it is for", "text", (), None, False, "Up to 200 characters."),)
+
+# Section name (as the types list them) -> its fields. The sections that have no fields here (Result goals, Workflow steps) are built from other records.
+SECTIONS: dict[str, tuple[Field, ...]] = {
+    "Identity": IDENTITY, "Output goal and schedule": OUTPUT, "People": PEOPLE, "Content template": CONTENT, "Destination and publishing": DESTINATION, "Research inputs": RESEARCH,
+    "Notifications": NOTIFICATIONS, "AI-answers tracking": AI_TRACKING, "Communities": COMMUNITIES,
+}
+STEP_KINDS = _ov(("agent", "Agent step"), ("person", "Person step"), ("approval", "Approval (checker)"), ("outside", "Outside party (customer or vendor)"))
+STEP_WHO = _ov(("agent", "Agent"), ("agent_person", "Agent, then a person"), ("person", "A person"), ("outside", "Outside party"))
+STEP_AGENT = _ov(("research", "Gather research sources"), ("gap", "Find citation gaps"), ("draft", "Write a draft from the brief"), ("checker", "Run the checker"), ("package", "Package for the destination"), ("audit", "Run the audit"),
+                 ("live", "Check the page is live"), ("none", "None"))
+STEP_STARTS = _ov(("slot", "When the slot opens"), ("previous", "When the previous step is done"), ("fixed", "On a fixed day before the publish date"))
+STEP_DUE = _ov(("10", "10 business days before the publish date"), ("7", "7 business days before"), ("5", "5 business days before"), ("3", "3 business days before"), ("2", "2 business days before"), ("1", "1 business day before"), ("0", "On the publish date"))
+STEP_ROUNDS = _ov(("unlimited", "Unlimited"), ("2", "2"), ("3", "3"))
+STEP_RESUBMIT = _ov(("back", "Straight back to the person who sent it back"), ("through", "Through every later step again"))
+MAX_STEPS = 20
+
+
+def _values(options: tuple[Opt, ...]) -> set[str]:
+    return {v for v, _ in options}
+
+
+def _check_one(f: Field, value: Any) -> Any:
+    if value is None or value == "" or value == []:
+        return None
+    where = f"{f.label}: "
+    if f.kind == "dropdown":
+        if str(value) not in _values(f.options):
+            raise Unprocessable(where + "pick one of the choices on the list.")
+        if str(value) in f.disabled:
+            raise Unprocessable(where + "that choice needs the publishing API, which is not approved yet.")
+        return str(value)
+    if f.kind == "multi":
+        if not isinstance(value, list) or any(str(v) not in _values(f.options) for v in value):
+            raise Unprocessable(where + "tick only choices from the list.")
+        return [str(v) for v in dict.fromkeys(value)]
+    if f.kind == "onoff":
+        if not isinstance(value, bool):
+            raise Unprocessable(where + "it is on or off.")
+        return value
+    if f.kind == "text":
+        if not isinstance(value, str) or len(value.strip()) > f.max_len:
+            raise Unprocessable(where + f"text of at most {f.max_len} characters.")
+        return value.strip() or None
+    if f.kind == "number":
+        try:
+            n = int(value)
+        except (TypeError, ValueError):
+            raise Unprocessable(where + "a whole number.") from None
+        if n < 1 or n > 100000:
+            raise Unprocessable(where + "a number between 1 and 100000.")
+        return n
+    if f.kind == "date":
+        if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise Unprocessable(where + "a date like 2026-12-01.")
+        try:
+            date.fromisoformat(value)
+        except ValueError:
+            raise Unprocessable(where + "that date does not exist.") from None
+        return value
+    if f.kind == "person":
+        try:
+            return str(uuid.UUID(str(value)))
+        except ValueError:
+            raise Unprocessable(where + "pick a person from the list.") from None
+    if f.kind == "people":
+        if not isinstance(value, list):
+            raise Unprocessable(where + "pick people from the list.")
+        try:
+            return [str(uuid.UUID(str(v))) for v in dict.fromkeys(value)]
+        except ValueError:
+            raise Unprocessable(where + "pick people from the list.") from None
+    raise Unprocessable(where + "unknown kind of field.")  # pragma: no cover
+
+
+def check_section(name: str, sent: dict[str, Any], current: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The cleaned values of one section (only the fields sent, merged over what is stored). A field outside the section is refused."""
+    fields = {f.key: f for f in SECTIONS[name]}
+    out = dict(current or {})
+    for key, value in sent.items():
+        if key not in fields:
+            raise Unprocessable(f"{name}: there is no field called {key!r}.")
+        out[key] = _check_one(fields[key], value)
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def check_steps(steps: Any) -> list[dict[str, Any]]:
+    """The channel's step list (a template a new sequence copies). Each step has a name and its own settings; every choice is checked."""
+    if not isinstance(steps, list) or len(steps) > MAX_STEPS:
+        raise Unprocessable(f"Steps: a list of at most {MAX_STEPS} steps.")
+    out = []
+    for n, raw in enumerate(steps, 1):
+        if not isinstance(raw, dict) or not str(raw.get("name") or "").strip():
+            raise Unprocessable(f"Step {n}: give it a name.")
+        step: dict[str, Any] = {"name": str(raw["name"]).strip()[:80], "on": bool(raw.get("on", True))}
+        for key, options in (("kind", STEP_KINDS), ("who", STEP_WHO), ("agent", STEP_AGENT), ("starts", STEP_STARTS), ("due", STEP_DUE), ("rounds", STEP_ROUNDS), ("resubmitted", STEP_RESUBMIT)):
+            if raw.get(key) not in (None, ""):
+                if str(raw[key]) not in _values(options):
+                    raise Unprocessable(f"Step {n} ({step['name']}): pick one of the choices on the list for {key}.")
+                step[key] = str(raw[key])
+        if raw.get("person"):
+            step["person"] = _check_one(Field("person", f"Step {n} person", "person"), raw["person"])
+        if raw.get("tell"):
+            step["tell"] = _check_one(Field("tell", f"Step {n} tell when done", "people"), raw["tell"])
+        if raw.get("send_back_to") not in (None, ""):
+            target = int(raw["send_back_to"]) if str(raw["send_back_to"]).isdigit() else 0
+            if not 1 <= target < n:
+                raise Unprocessable(f"Step {n} ({step['name']}): a send-back goes to an earlier step.")
+            step["send_back_to"] = target
+        if raw.get("comment_required") is not None:
+            step["comment_required"] = bool(raw["comment_required"])
+        out.append(step)
+    return out
+
+
+def missing_required(type_sections: tuple[str, ...], setup: dict[str, Any], has_owner: bool, has_approver: bool) -> list[str]:
+    """The required fields still empty, in plain words: a channel can be saved half done, but cannot be made Active until these are filled."""
+    gaps = []
+    if not has_owner:
+        gaps.append("People: Owner or author")
+    for name in type_sections:
+        for f in SECTIONS.get(name, ()):
+            if not f.required:
+                continue
+            if f.key == "approvers":
+                if not has_approver:
+                    gaps.append(f"{name}: {f.label}")
+                continue
+            if (setup.get(name) or {}).get(f.key) in (None, "", []):
+                gaps.append(f"{name}: {f.label}")
+    return gaps
