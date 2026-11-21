@@ -30,6 +30,8 @@ import type {
   TemplateApprovalBody,
   WorkflowChannelDetail,
   WorkflowChannelList,
+  WorkflowLimit,
+  WorkflowLimitBody,
   WorkflowNewFlowBody,
   WorkflowSetupBody,
   WorkflowTypeInfo
@@ -735,6 +737,251 @@ export const useWorkflowApproveTemplate = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getWorkflowApproveTemplateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The effective length limits (in characters) for a piece, AI answers and a community answer, with the built-in defaults and whether an admin has changed each.
+ * @summary Workflow Limits
+ */
+export const getWorkflowLimitsUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/limits`
+}
+
+export const workflowLimits = async ( options?: RequestInit): Promise<WorkflowLimit[]> => {
+  
+  return apiFetch<WorkflowLimit[]>(getWorkflowLimitsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getWorkflowLimitsQueryKey = () => {
+    return [
+    `/api/v2/marketing/workflows/limits`
+    ] as const;
+    }
+
+    
+export const getWorkflowLimitsQueryOptions = <TData = Awaited<ReturnType<typeof workflowLimits>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowLimits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getWorkflowLimitsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof workflowLimits>>> = ({ signal }) => workflowLimits({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof workflowLimits>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type WorkflowLimitsQueryResult = NonNullable<Awaited<ReturnType<typeof workflowLimits>>>
+export type WorkflowLimitsQueryError = unknown
+
+
+export function useWorkflowLimits<TData = Awaited<ReturnType<typeof workflowLimits>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowLimits>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof workflowLimits>>,
+          TError,
+          Awaited<ReturnType<typeof workflowLimits>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWorkflowLimits<TData = Awaited<ReturnType<typeof workflowLimits>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowLimits>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof workflowLimits>>,
+          TError,
+          Awaited<ReturnType<typeof workflowLimits>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWorkflowLimits<TData = Awaited<ReturnType<typeof workflowLimits>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowLimits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Workflow Limits
+ */
+
+export function useWorkflowLimits<TData = Awaited<ReturnType<typeof workflowLimits>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowLimits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getWorkflowLimitsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Reset to default: remove this type's override.
+ * @summary Workflow Reset Limit
+ */
+export const getWorkflowResetLimitUrl = (typeKey: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/limits/${typeKey}`
+}
+
+export const workflowResetLimit = async (typeKey: string, options?: RequestInit): Promise<WorkflowLimit[]> => {
+  
+  return apiFetch<WorkflowLimit[]>(getWorkflowResetLimitUrl(typeKey),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getWorkflowResetLimitMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowResetLimit>>, TError,{typeKey: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof workflowResetLimit>>, TError,{typeKey: string}, TContext> => {
+
+const mutationKey = ['workflowResetLimit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof workflowResetLimit>>, {typeKey: string}> = (props) => {
+          const {typeKey} = props ?? {};
+
+          return  workflowResetLimit(typeKey,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WorkflowResetLimitMutationResult = NonNullable<Awaited<ReturnType<typeof workflowResetLimit>>>
+    
+    export type WorkflowResetLimitMutationError = HTTPValidationError
+
+    /**
+ * @summary Workflow Reset Limit
+ */
+export const useWorkflowResetLimit = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowResetLimit>>, TError,{typeKey: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof workflowResetLimit>>,
+        TError,
+        {typeKey: string},
+        TContext
+      > => {
+
+      const mutationOptions = getWorkflowResetLimitMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Set one type's limits. Whole numbers, 0 or more, the minimum below the maximum, the maximum at most 1,000,000; otherwise 422 with the reason. A length outside the limits shows a warning on the piece; it never blocks.
+ * @summary Workflow Save Limit
+ */
+export const getWorkflowSaveLimitUrl = (typeKey: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/limits/${typeKey}`
+}
+
+export const workflowSaveLimit = async (typeKey: string,
+    workflowLimitBody: WorkflowLimitBody, options?: RequestInit): Promise<WorkflowLimit[]> => {
+  
+  return apiFetch<WorkflowLimit[]>(getWorkflowSaveLimitUrl(typeKey),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      workflowLimitBody,)
+  }
+);}
+
+
+
+
+export const getWorkflowSaveLimitMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowSaveLimit>>, TError,{typeKey: string;data: WorkflowLimitBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof workflowSaveLimit>>, TError,{typeKey: string;data: WorkflowLimitBody}, TContext> => {
+
+const mutationKey = ['workflowSaveLimit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof workflowSaveLimit>>, {typeKey: string;data: WorkflowLimitBody}> = (props) => {
+          const {typeKey,data} = props ?? {};
+
+          return  workflowSaveLimit(typeKey,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WorkflowSaveLimitMutationResult = NonNullable<Awaited<ReturnType<typeof workflowSaveLimit>>>
+    export type WorkflowSaveLimitMutationBody = WorkflowLimitBody
+    export type WorkflowSaveLimitMutationError = HTTPValidationError
+
+    /**
+ * @summary Workflow Save Limit
+ */
+export const useWorkflowSaveLimit = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowSaveLimit>>, TError,{typeKey: string;data: WorkflowLimitBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof workflowSaveLimit>>,
+        TError,
+        {typeKey: string;data: WorkflowLimitBody},
+        TContext
+      > => {
+
+      const mutationOptions = getWorkflowSaveLimitMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

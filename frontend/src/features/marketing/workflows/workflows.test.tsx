@@ -26,6 +26,7 @@ vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => 
   useWorkflowChannel: () => ({ isPending: false, isError: !!h.error, error: h.error, data: h.error ? undefined : h.detail }),
   useWorkflowSaveSetup: () => ({ mutate: h.save, isPending: false }),
   useWorkflowNewFlow: () => ({ mutate: h.flow, isPending: false }),
+  useWorkflowLimits: () => ({ isPending: false, isError: true, data: undefined }), useWorkflowSaveLimit: () => ({ mutate: vi.fn(), isPending: false }), useWorkflowResetLimit: () => ({ mutate: vi.fn(), isPending: false }), getWorkflowLimitsQueryKey: () => ["limits"],
   getWorkflowChannelQueryKey: () => ["c"], getWorkflowChannelsQueryKey: () => ["cs"],
 }));
 

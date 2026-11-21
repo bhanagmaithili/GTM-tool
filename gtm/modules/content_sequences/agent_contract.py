@@ -129,6 +129,22 @@ def answer_problem(contract: Contract, parsed: dict[str, Any] | None, draft: dic
     return None
 
 
+LIMIT_MAX = 1_000_000  # a sane top for either number: no body is a million characters long
+
+
+def limit_problem(low: Any, high: Any) -> str | None:
+    """Why this (min, max) pair is not a valid limit, in plain words; None when it is. ONE check, used by the reader (``parse_limits``) and by the admin Limits route, so they can never disagree."""
+    if any(not isinstance(n, int) or isinstance(n, bool) for n in (low, high)):
+        return "Minimum and maximum must be whole numbers."
+    if low < 0:
+        return "The minimum cannot be below 0."
+    if high > LIMIT_MAX:
+        return f"The maximum cannot be above {LIMIT_MAX:,} characters."
+    if low >= high:
+        return "The minimum must be smaller than the maximum."
+    return None
+
+
 def parse_limits(raw: Any) -> dict[str, tuple[int, int]]:
     """The effective (min, max) per channel type: DEFAULT_LIMITS, with each valid entry of the stored ``content_contract_limits`` value laid over it. Never raises; anything invalid keeps its default."""
     if isinstance(raw, str):
@@ -139,7 +155,7 @@ def parse_limits(raw: Any) -> dict[str, tuple[int, int]]:
     out = dict(DEFAULT_LIMITS)
     for kind, item in (raw.items() if isinstance(raw, dict) else ()):
         low, high = (item.get("min"), item.get("max")) if isinstance(item, dict) else (None, None)
-        if kind in out and all(isinstance(n, int) and not isinstance(n, bool) for n in (low, high)) and 0 <= low < high:
+        if kind in out and limit_problem(low, high) is None:
             out[kind] = (low, high)
     return out
 

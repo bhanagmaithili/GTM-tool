@@ -115719,6 +115719,71 @@
         "title": "WorkflowIdentityIn",
         "type": "object"
       },
+      "WorkflowLimit": {
+        "properties": {
+          "default_max": {
+            "title": "Default Max",
+            "type": "integer"
+          },
+          "default_min": {
+            "title": "Default Min",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max": {
+            "description": "The longest body (in characters) that shows no warning.",
+            "title": "Max",
+            "type": "integer"
+          },
+          "min": {
+            "description": "The shortest body (in characters) that shows no warning.",
+            "title": "Min",
+            "type": "integer"
+          },
+          "overridden": {
+            "description": "True when an admin has set this pair; false when the built-in default is in force.",
+            "title": "Overridden",
+            "type": "boolean"
+          },
+          "type_key": {
+            "description": "piece, ai_answers or community_answer.",
+            "title": "Type Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type_key",
+          "label",
+          "min",
+          "max",
+          "default_min",
+          "default_max",
+          "overridden"
+        ],
+        "title": "WorkflowLimit",
+        "type": "object"
+      },
+      "WorkflowLimitBody": {
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "min": {
+            "title": "Min",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "WorkflowLimitBody",
+        "type": "object"
+      },
       "WorkflowNewFlowBody": {
         "properties": {
           "on": {
@@ -160990,6 +161055,134 @@
         "summary": "List Marketing Connections",
         "tags": [
           "marketing connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/limits": {
+      "get": {
+        "description": "The effective length limits (in characters) for a piece, AI answers and a community answer, with the built-in defaults and whether an admin has changed each.",
+        "operationId": "workflow_limits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowLimit"
+                  },
+                  "title": "Response Workflow Limits",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Workflow Limits",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/limits/{type_key}": {
+      "delete": {
+        "description": "Reset to default: remove this type's override.",
+        "operationId": "workflow_reset_limit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type_key",
+            "required": true,
+            "schema": {
+              "title": "Type Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowLimit"
+                  },
+                  "title": "Response Workflow Reset Limit",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Reset Limit",
+        "tags": [
+          "marketing workflows"
+        ]
+      },
+      "put": {
+        "description": "Set one type's limits. Whole numbers, 0 or more, the minimum below the maximum, the maximum at most 1,000,000; otherwise 422 with the reason. A length outside the limits shows a warning on the piece; it never blocks.",
+        "operationId": "workflow_save_limit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type_key",
+            "required": true,
+            "schema": {
+              "title": "Type Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowLimitBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowLimit"
+                  },
+                  "title": "Response Workflow Save Limit",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Save Limit",
+        "tags": [
+          "marketing workflows"
         ]
       }
     },
