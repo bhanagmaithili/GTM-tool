@@ -9,6 +9,10 @@ export interface RepActivity {
   /** Connection requests the person accepted, by the rep's Watchtower link with them: part of linkedin_connects. */
   accepted?: number;
   booked: number;
+  /** Of the people whose call connected, those whose latest connected call's own outcome is negative (not interested, poor fit, do not contact). The rest of responded_calls is other. */
+  call_negative?: number;
+  /** Of the people whose call connected, those whose latest connected call's own outcome is positive (demo booked, interested, meeting confirmed). */
+  call_positive?: number;
   calls: number;
   connected: number;
   demos: number;

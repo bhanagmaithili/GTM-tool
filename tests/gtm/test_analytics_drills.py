@@ -114,15 +114,17 @@ async def test_a_figure_that_is_nobody_elses_to_open_is_refused_without_the_scor
 async def test_the_lines_under_the_tiles_open_exactly_what_they_count(api, db_session):
     """Connected calls, positive and negative replies: the number under a tile is the length of the list behind it."""
     w = await _world(db_session)
-    await db_session.execute(text("UPDATE contacts SET history_outcome = 'replied_positive' WHERE email LIKE 'p0.%'"))
-    await db_session.execute(text("UPDATE contacts SET history_outcome = 'opted_out' WHERE email LIKE 'q.%'"))
+    # The tone is the call's own (its disposition's flags), not the person's old label (S-1.4).
+    await db_session.execute(text("UPDATE activities SET metadata = COALESCE(metadata, '{}'::jsonb) || CAST(:m AS jsonb) WHERE type = 'call' AND contact_id IN (SELECT id FROM contacts WHERE email LIKE 'p0.%')"), {"m": '{"call_disposition": "demo_scheduled_booked"}'})
+    # q.* answered by email: the tone is that reply's own read.
+    await db_session.execute(text("UPDATE activities SET metadata = COALESCE(metadata, '{}'::jsonb) || CAST(:m AS jsonb) WHERE type = 'email' AND contact_id IN (SELECT id FROM contacts WHERE email LIKE 'q.%')"), {"m": '{"reply_tone": "negative", "reply_tone_confidence": "high"}'})
     await db_session.commit()
     body = await _get(api, "/api/v2/analytics/mine", w["sdr"])
     activity = body["activity"]
     assert activity["connected"] == 2 and (activity["positive"], activity["negative"]) == (1, 1)
     connected = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind="calls", connected=True)
     assert connected["all_total"] == connected["total"] == len(connected["items"]) == activity["connected"]
-    assert {item["outcome"] for item in connected["items"]} == {"connected"}
+    assert {item["outcome"] for item in connected["items"]} == {"connected", "demo_scheduled_booked"}
     for key, count in (("people_positive", activity["positive"]), ("people_negative", activity["negative"])):
         assert len(await _listed(api, "people", w["sdr"], key)) == count, key
 
@@ -249,7 +251,7 @@ async def test_the_team_line_is_every_reps_work_in_one_and_each_number_opens_the
     await add_activity(db_session, **sent, contact_id=people[1], content="Hello there", metadata={"event": "linkedin_message"})
     await insert_row(db_session, "contact_linkedin_link", contact_id=people[0], user_id=w["sdr_id"], status="connected", source="watchtower", updated_at=now)
     await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", created_at=now - RECENT, contact_id=people[1], content="Sounds good", metadata={"event": "reply_received"})
-    await db_session.execute(text("UPDATE contacts SET history_outcome = 'replied_positive' WHERE id = :p"), {"p": people[1]})
+    await db_session.execute(text("UPDATE activities SET metadata = metadata || CAST(:m AS jsonb) WHERE contact_id = :p AND metadata->>'event' = 'reply_received'"), {"p": people[1], "m": '{"reply_tone": "positive", "reply_tone_confidence": "high"}'})
     await db_session.commit()
 
     body = await _get(api, "/api/v2/analytics/activity", w["admin"])

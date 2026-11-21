@@ -115,6 +115,7 @@ async def test_the_responded_and_reply_lists_show_a_persons_latest_counted_reply
     await db_session.execute(sql("UPDATE contacts SET history_outcome = 'replied_positive' WHERE id = :c"), {"c": person})
     for days, subject, body in ((25, "Re: Intro call", TEAMS), (14, "RE: Investment Options", REAL)):
         await add(db_session, type="email", medium="email", source="personal_email_sync", contact_id=person, email_from=address, email_to=sam, email_subject=subject, content=body, email_message_id=f"l-{days}-{uuid.uuid4().hex[:6]}", created_by_id=w["sdr_id"], created_at=now - timedelta(days=days))
+    await db_session.execute(sql("UPDATE activities SET metadata = COALESCE(metadata, '{}'::jsonb) || CAST(:m AS jsonb) WHERE contact_id = :c AND email_subject = 'RE: Investment Options'"), {"c": person, "m": '{"reply_tone": "positive", "reply_tone_confidence": "high"}'})
     await db_session.commit()
     before = await _counts(api, w)
     for kind in ("email_replies", "responded"):

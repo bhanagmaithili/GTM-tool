@@ -21,6 +21,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.outreach import settings as outreach_settings
+from gtm.modules.reports import mail
 from gtm.modules.outreach.message_check import own_words
 from gtm.platform import ai
 from gtm.platform.config import get_settings
@@ -64,14 +65,28 @@ _TOOL = {
     },
 }
 
+# Every reply row, with or without a campaign (S-1.2): a LinkedIn reply logged by Watchtower or a rep, an email reply, and mail the rep's own inbox sync stored from someone
+# outside us. The enrolment, when there is one, only gets the outcome for the campaign funnel. Booking and invite mail is not a reply and is never read.
 _WAITING = text("""
-SELECT a.id, a.content, a.created_at, a.type, e.id AS enrollment_id
+SELECT a.id, a.content, a.created_at, a.type, a.email_subject,
+       (SELECT id FROM enrollments WHERE contact_id = a.contact_id AND replied_at IS NOT NULL AND reply_outcome IS NULL ORDER BY replied_at DESC LIMIT 1) AS enrollment_id
 FROM activities a
-JOIN LATERAL (SELECT id FROM enrollments WHERE contact_id = a.contact_id AND replied_at IS NOT NULL AND reply_outcome IS NULL ORDER BY replied_at DESC LIMIT 1) e ON true
-WHERE a.metadata->>'event_type' = 'reply_received' AND a.created_at >= :since AND a.content IS NOT NULL
+WHERE a.created_at >= :since AND a.content IS NOT NULL AND a.contact_id IS NOT NULL
+  AND (a.metadata->>'event_type' = 'reply_received' OR a.source = 'email_reply'
+       OR (a.source IN ('personal_email_sync', 'gmail_sync') AND lower(COALESCE(a.metadata->>'raw_email_from', a.email_from, '')) !~ '@(beacon\\.li|beaconli\\.co|beaconli\\.com|beaconai\\.co)>?\\s*$'))
   AND a.metadata->>'reply_tone_by' IS NULL AND COALESCE((a.metadata->>'reply_tone_tries')::int, 0) < :tries
-ORDER BY a.created_at LIMIT :batch
+ORDER BY a.created_at DESC LIMIT :batch
 """)
+
+
+def outcome_of(metadata: Any) -> str:
+    """What one stored reply counts as on the Activity tiles: positive, negative, or other. A reply nobody has read yet, or one read with low confidence, is other, never positive."""
+    if not isinstance(metadata, dict):
+        return "other"
+    tone, confidence = metadata.get("reply_tone"), metadata.get("reply_tone_confidence")
+    if tone not in ("positive", "negative") or confidence == "low":
+        return "other"
+    return str(tone)
 
 
 @dataclass(frozen=True)
@@ -139,6 +154,10 @@ async def run(session: AsyncSession, now: datetime) -> int:
     rows = (await session.execute(_WAITING, {"since": now - timedelta(days=days), "tries": MAX_TRIES, "batch": BATCH})).all()
     done = 0
     for row in rows:
+        if mail.INBOUND_NOT_AN_ANSWER.match(row.email_subject or ""):
+            # A booking, reminder or invitation notice is not an answer: never read, never retried (it is "other" on the tiles).
+            await session.execute(text("UPDATE activities SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('reply_tone_tries', CAST(:tries AS int)) WHERE id = :id"), {"id": row.id, "tries": MAX_TRIES})
+            continue
         found = await read(session, row.content)
         if found is None:
             await session.execute(text("UPDATE activities SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('reply_tone_tries', COALESCE((metadata->>'reply_tone_tries')::int, 0) + 1) WHERE id = :id"), {"id": row.id})
@@ -149,13 +168,14 @@ async def run(session: AsyncSession, now: datetime) -> int:
     return done
 
 
-async def store(session: AsyncSession, activity_id: uuid.UUID, enrollment_id: uuid.UUID, found: Read, *, by: str = "model") -> None:
+async def store(session: AsyncSession, activity_id: uuid.UUID, enrollment_id: uuid.UUID | None, found: Read, *, by: str = "model") -> None:
     """The read goes on the reply (why, and how sure) and its outcome on the person's campaign, where the funnel reads it."""
     await session.execute(
         text("UPDATE activities SET metadata = COALESCE(metadata, '{}'::jsonb) || CAST(:meta AS jsonb) WHERE id = :id"),
         {"id": activity_id, "meta": _json({"reply_tone": found.tone, "reply_tone_confidence": found.confidence, "reply_tone_why": found.why, "reply_tone_by": by})},
     )
-    await session.execute(text("UPDATE enrollments SET reply_outcome = :outcome WHERE id = :id AND reply_outcome IS NULL"), {"id": enrollment_id, "outcome": found.outcome})
+    if enrollment_id is not None:
+        await session.execute(text("UPDATE enrollments SET reply_outcome = :outcome WHERE id = :id AND reply_outcome IS NULL"), {"id": enrollment_id, "outcome": found.outcome})
 
 
 def _json(value: dict[str, str]) -> str:

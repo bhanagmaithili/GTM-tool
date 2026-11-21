@@ -49,8 +49,8 @@ def activity_row(member: team.Member, reach: Reach, items: list[steps.Milestone]
     return RepActivity(
         id=member.id, name=member.name, role=member.role, reached=len(work.reached), responded=len(work.responded), email_replies=len(work.email_replied), positive=reach.positive(work.responded),
         negative=reach.negative(work.responded), calls=work.calls, connected=work.connected, emails=work.emails, linkedin=work.linkedin, linkedin_connects=work.connects, linkedin_messages=work.messages, accepted=work.accepted,
-        linkedin_replies=len(work.linkedin_replied), linkedin_positive=reach.positive(work.linkedin_replied), linkedin_negative=reach.negative(work.linkedin_replied), responded_calls=len(work.called),
-        email_bounced=work.bounced, email_positive=reach.positive(work.email_replied), email_negative=reach.negative(work.email_replied),
+        linkedin_replies=len(work.linkedin_replied), linkedin_positive=reach.positive(work.linkedin_replied, "linkedin"), linkedin_negative=reach.negative(work.linkedin_replied, "linkedin"), responded_calls=len(work.called), call_positive=len(work.called_positive), call_negative=len(work.called_negative),
+        email_bounced=work.bounced, email_positive=reach.positive(work.email_replied, "email"), email_negative=reach.negative(work.email_replied, "email"),
         # Sent by the rep by hand and taken on their word (Rakesh, 14 Nov): shown on their own, never added into calls, emails or LinkedIn, and with no target.
         voicemails=work.voicemails, **{kind: (by_hand or Counter())[(member.id, kind)] for kind in BY_HAND},
         meetings=meetings[member.id], new_meetings=steps.new_for(items, "meeting", window, member.id, member.role), booked=steps.count(items, "meeting", window, one), demos=steps.count(items, "demo_done", window, one),
@@ -64,9 +64,9 @@ async def team_line(session: AsyncSession, reach: Reach, meetings: Counter) -> T
     live = await drill.live_accounts(session)
     reached, responded = drill.team_people(reach, "reached", live), drill.team_people(reach, "responded", live)
     return TeamLine(
-        reached=len(reached), calls=total.calls, connected=total.connected, emails=total.emails, email_replies=len(total.email_replied), email_positive=reach.positive(total.email_replied), email_negative=reach.negative(total.email_replied),
-        linkedin_connects=total.connects, accepted=total.accepted, linkedin_messages=total.messages, linkedin_replies=len(total.linkedin_replied), linkedin_positive=reach.positive(total.linkedin_replied),
-        linkedin_negative=reach.negative(total.linkedin_replied), responded=len(responded), responded_positive=reach.positive(responded), responded_negative=reach.negative(responded), meetings=sum(meetings.values()),
+        reached=len(reached), calls=total.calls, connected=total.connected, emails=total.emails, email_replies=len(total.email_replied), email_positive=reach.positive(total.email_replied, "email"), email_negative=reach.negative(total.email_replied, "email"),
+        linkedin_connects=total.connects, accepted=total.accepted, linkedin_messages=total.messages, linkedin_replies=len(total.linkedin_replied), linkedin_positive=reach.positive(total.linkedin_replied, "linkedin"),
+        linkedin_negative=reach.negative(total.linkedin_replied, "linkedin"), responded=len(responded), responded_positive=reach.positive(responded), responded_negative=reach.negative(responded), meetings=sum(meetings.values()),
     )  # fmt: skip
 
 

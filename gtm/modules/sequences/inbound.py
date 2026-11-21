@@ -88,6 +88,12 @@ async def _open(session: AsyncSession, contact_ids: list[uuid.UUID]) -> list[Enr
         EnrollmentRecord.contact_id.in_(contact_ids), EnrollmentRecord.status.in_(OPEN_ENROLLMENT)))).all())  # fmt: skip
 
 
+async def mark_replied(session: AsyncSession, contact_id: uuid.UUID, *, at: datetime) -> None:
+    """They wrote back and a reply agent is reading it, so the sequence only pauses: the reply is still on its enrolment (the tone read finds it there)."""
+    for enrollment in await _open(session, [contact_id]):
+        enrollment.replied_at = enrollment.replied_at or at
+
+
 async def on_reply(session: AsyncSession, contact_id: uuid.UUID, *, at: datetime | None = None) -> int:
     """They replied: their sequence ends. People enrolled with them as one account pause; with "everyone at their company
     stops", their colleagues' sequences end too."""

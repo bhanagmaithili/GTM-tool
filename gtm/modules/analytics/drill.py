@@ -83,8 +83,8 @@ def people_ids(reach: Reach, me: uuid.UUID, which: Literal["reached", "responded
 
 def outcome_of(reach: Reach, found: set[uuid.UUID], key: str) -> set[uuid.UUID]:
     """Of the people who answered, those whose reply was positive, or negative (a no or an opt-out): the lines under the Responded tile."""
-    wanted = ("replied_positive",) if key == "people_positive" else ("replied_negative", "opted_out")
-    return {contact for contact in found if reach.people[contact].outcome in wanted}
+    wanted = "positive" if key == "people_positive" else "negative"
+    return {contact for contact in found if reach.tone_of(contact) == wanted}
 
 
 async def ids_for(session: AsyncSession, key: str, window: Window, stages: Stages, *, me: uuid.UUID, role: str) -> set[uuid.UUID]:
@@ -138,7 +138,7 @@ async def events(session: AsyncSession, kind: ActivityKind, window: Window, stag
     else:
         found = [event for event in work.events if event.channel == wanted and (event.connected or not connected) and (event.accepted or kind != "linkedin_accepted")]
     if tone:
-        found = [event for event in found if event.contact_id in reach.people and (reach.positive({event.contact_id}) if tone == "positive" else reach.negative({event.contact_id}))]
+        found = [event for event in found if event.contact_id in reach.people and event.tone == tone]
     return sorted(found, key=lambda event: event.at, reverse=True)
 
 

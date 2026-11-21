@@ -1,10 +1,8 @@
 """What the sourcing-to-won views answer with."""
 from __future__ import annotations
-
 import uuid
 from datetime import date
 from typing import Literal
-
 from pydantic import BaseModel, Field
 
 from gtm.modules.analytics.schemas import Rate
@@ -224,6 +222,8 @@ class RepActivity(BaseModel):
     linkedin_positive: int = Field(0, description="Of the people who wrote back on LinkedIn, those whose latest outcome is positive.")
     linkedin_negative: int = Field(0, description="Of the people who wrote back on LinkedIn, those whose latest outcome is a no or an opt-out.")
     responded_calls: int = Field(0, description="Different people whose call connected: the calls part of responded. A person who answered two ways is in each part, once in responded.")
+    call_positive: int = Field(0, description="Of the people whose call connected, those whose latest connected call's own outcome is positive (demo booked, interested, meeting confirmed).")
+    call_negative: int = Field(0, description="Of the people whose call connected, those whose latest connected call's own outcome is negative (not interested, poor fit, do not contact). The rest of responded_calls is other.")
     email_bounced: int = Field(0, description="Campaign emails of theirs that bounced in the period.")
     email_positive: int = Field(0, description="Of the people who emailed back, those whose latest outcome is positive.")
     email_negative: int = Field(0, description="Of the people who emailed back, those whose latest outcome is a no or an opt-out.")

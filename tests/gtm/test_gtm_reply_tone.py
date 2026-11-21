@@ -175,3 +175,21 @@ async def test_the_backfill_dry_run_writes_a_sheet_and_stores_nothing_then_apply
     assert await tool.apply(db_session, path) >= 1
     assert await outcome_id(db_session, mine_id) == "positive" and await outcome_id(db_session, tagged_id) is None
     assert await tool.apply(db_session, path) == 0  # the second run does nothing
+
+
+async def test_a_reply_with_no_campaign_is_read_and_booking_mail_is_not(db_session, monkeypatch):
+    """S-1.2: every reply row is read, enrolment or not (LinkedIn by hand, inbox mail); an Appointment booked notice is never read."""
+    from tests.gtm.factories import add_activity
+
+    fake = FakeAi("positive", "high", "Asks for the invite")
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    contact, _ = await scene(db_session)  # a person in a campaign, but the replies below have no replied_at on it
+    await reply_tone.set_on(db_session, True)
+    now = utc_now_naive()
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", contact_id=contact, content="Please send the invite", created_at=now, metadata={"event": "reply_received", "event_type": "reply_received"})
+    await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=contact, content="You are booked", email_subject="Appointment booked: intro", email_from="noreply@acme.example", created_at=now, metadata={"raw_email_from": "noreply@acme.example"})
+    await db_session.commit()
+    assert await reply_tone.run(db_session, utc_now_naive()) == 1 and len(fake.calls) == 1
+    tones = (await db_session.execute(text("SELECT metadata->>'reply_tone' FROM activities WHERE type = 'linkedin'"))).scalars().all()
+    assert tones == ["positive"]
+    assert await reply_tone.run(db_session, utc_now_naive()) == 0 and len(fake.calls) == 1
