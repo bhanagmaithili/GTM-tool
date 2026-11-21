@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta
 
 from gtm.modules.analytics.meeting_schemas import OutreachMeetingCounts
-from gtm.modules.analytics.outreach_meetings import Found, counts, in_kind, mine
+from gtm.modules.analytics.outreach_meetings import Found, counts, in_kind, mine, team
 from gtm.modules.analytics.window import Window
 
 START = datetime(2026, 11, 9)
@@ -49,3 +49,16 @@ def test_goal_percent_scales_with_the_weeks_in_the_period_and_differs_by_role():
     assert goal(1, month, "sdr")[1:] == (12.0, 8.3)
     assert goal(5, week, "admin") == (None, None, None)
     assert goal(1, Window(START, START + timedelta(hours=5)), "ae")[1] == 0.57  # a part day counts as a day over seven
+
+
+def test_the_team_line_counts_a_meeting_credited_to_an_ae_and_an_sdr_once_and_its_list_is_the_same_set():
+    both = found(START + timedelta(days=1), START + timedelta(days=2))  # AE and SDR both hold it
+    ae_only = found(START + timedelta(days=1), START + timedelta(days=3), sdr=None)
+    other_sdr = uuid.uuid4()
+    third = found(START + timedelta(days=2), START + timedelta(days=4), ae=AE, sdr=other_sdr)
+    rows = [both, ae_only, third, both]  # the same meeting reached twice must not count twice either
+    ae_row, sdr_row = counts(rows, WINDOW, AE, "ae").booked, counts(rows, WINDOW, SDR, "sdr").booked
+    assert ae_row + sdr_row > len(team(rows, WINDOW))  # summing the rows would double-count `both`
+    assert {f.meeting_id for f in team(rows, WINDOW)} == {both.meeting_id, ae_only.meeting_id, third.meeting_id}
+    assert len(team(rows, WINDOW)) == 3
+    assert [f.meeting_id for f in team(rows, WINDOW, "held")] == []

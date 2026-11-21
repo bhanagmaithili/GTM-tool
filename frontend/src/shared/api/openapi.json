@@ -121129,6 +121129,18 @@
             }
           },
           {
+            "description": "Every meeting of the whole team, each once (admins and the Head of Sales).",
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Every meeting of the whole team, each once (admins and the Head of Sales).",
+              "title": "Team",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "The last N days, today included, in the workspace's time zone.",
             "in": "query",
             "name": "window_days",

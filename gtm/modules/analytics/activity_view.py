@@ -59,7 +59,7 @@ def activity_row(member: team.Member, reach: Reach, items: list[steps.Milestone]
     )  # fmt: skip
 
 
-async def team_line(session: AsyncSession, reach: Reach, meetings: Counter) -> TeamLine:
+async def team_line(session: AsyncSession, reach: Reach, meetings: int) -> TeamLine:
     """The whole team's numbers by the same rules as a row: sums of the reps' counts, and the people each reached or answered, once. The lists behind them are ``drill.events(me=None)`` and ``drill.team_people``."""
     total = drill.team_work(reach)
     live = await drill.live_accounts(session)
@@ -67,7 +67,7 @@ async def team_line(session: AsyncSession, reach: Reach, meetings: Counter) -> T
     return TeamLine(
         accounts_touched=len(total.touched), reached=len(reached), calls=total.calls, connected=total.connected, emails=total.emails, email_replies=len(total.email_replied), email_positive=reach.positive(total.email_replied, "email"), email_negative=reach.negative(total.email_replied, "email"),
         linkedin_connects=total.connects, accepted=total.accepted, linkedin_messages=total.messages, linkedin_replies=len(total.linkedin_replied), linkedin_positive=reach.positive(total.linkedin_replied, "linkedin"),
-        linkedin_negative=reach.negative(total.linkedin_replied, "linkedin"), responded=len(responded), responded_positive=reach.positive(responded), responded_negative=reach.negative(responded), meetings=sum(meetings.values()),
+        linkedin_negative=reach.negative(total.linkedin_replied, "linkedin"), responded=len(responded), responded_positive=reach.positive(responded), responded_negative=reach.negative(responded), meetings=meetings,
     )  # fmt: skip
 
 
@@ -103,5 +103,5 @@ async def activity_view(session: AsyncSession, facts: list[DealFact], window: Wi
                       unassigned_calls=nobody.calls, unassigned_emails=nobody.emails, unassigned_linkedin=nobody.linkedin),
         sdr_targets=targets["sdr"], ae_targets=targets["ae"],
         campaign=await _strip(session, reps),
-        team=None if geographies else await team_line(session, reach, meetings),
+        team=None if geographies else await team_line(session, reach, len(outreach_meetings.team(first_meetings, window)) if workspace.current() == workspace.SALES else sum(meetings.values())),  # Sales: each first meeting from outreach once; Partnerships keeps its own count
     )  # fmt: skip

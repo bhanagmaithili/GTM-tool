@@ -671,6 +671,12 @@ async def test_meetings_booked_counts_only_first_meetings_from_outreach_credited
     listed = await _get(api, "/api/v2/analytics/mine/outreach-meetings", w["admin"], kind="booked", user_id=str(w["ae_id"]), window_days=7)
     assert listed["total"] == len(listed["meetings"]) == 1 and listed["meetings"][0]["account"] == "Alpha Meet"
     assert "Email" in listed["meetings"][0]["touch"] and listed["meetings"][0]["status"] == "scheduled"
+    # The AE and the SDR both hold this one meeting: the team line counts it once and its list holds it once.
+    team = await _get(api, "/api/v2/analytics/mine/outreach-meetings", w["admin"], kind="booked", team="true", window_days=7)
+    assert body["team"]["meetings"] == team["total"] == len(team["meetings"]) == 1
+    assert ae["outreach"]["booked"] + sdr["outreach"]["booked"] == 2
+    own_only = await api.get("/api/v2/analytics/mine/outreach-meetings", params={"kind": "booked", "team": "true", "window_days": 7}, headers=bearer(w["sdr"]))
+    assert own_only.status_code == 403
 
 
 async def test_the_meeting_lists_of_others_are_not_open_to_an_own_only_role(api, db_session):

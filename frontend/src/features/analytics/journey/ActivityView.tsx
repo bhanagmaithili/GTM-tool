@@ -88,6 +88,7 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
   if (activity.isLoading) return <StillLoading onRetry={() => void activity.refetch()} />;
   if (activity.error || !activity.data) return <ErrorState title="Couldn't load activity" />;
   const { sdrs, aes, others, no_rep: noRep, sdr_targets: targets, campaign, team } = activity.data;
+  const sales = [...sdrs, ...aes, ...others].some((r) => r.outreach);  // Partnerships keeps its own meeting list
   const toMeetings = (row: RepActivity, column: MeetingDrill["column"]) => setMeetingDrill({ repId: row.id, repName: row.name, column, counts: row.outreach ?? NO_MEETINGS });
   const toAccounts = (row: RepActivity) => {
     const to = drillLinkFor("touched", row.id, scope, row.accounts_touched ?? 0);
@@ -108,7 +109,7 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
         <TeamLine
           line={team} scope={scope}
           openKind={(found) => setKindDrill({ ...found, repId: "", repName: "Whole team", team: true })}
-          openMeetings={() => setDrill({ metric: "meetings", repId: "", repName: "Whole team", title: "Meetings" })}
+          openMeetings={() => (sales ? setMeetingDrill({ repId: "", repName: "Whole team", column: "booked", counts: NO_MEETINGS, team: true }) : setDrill({ metric: "meetings", repId: "", repName: "Whole team", title: "Meetings" }))}
         />
       ) : null}
       <Section icon={<Headset aria-hidden className="size-4 text-fg-muted" />} title="SDRs">

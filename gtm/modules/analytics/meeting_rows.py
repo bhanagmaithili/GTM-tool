@@ -15,17 +15,24 @@ from gtm.modules.analytics.vocabulary import load_stages
 from gtm.modules.analytics.window import Window
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
+from gtm.platform.errors import Forbidden
 
 
-async def rows(session: AsyncSession, actor: Actor, user_id: uuid.UUID | None, window: Window, kind: str) -> OutreachMeetings:
+async def rows(session: AsyncSession, actor: Actor, user_id: uuid.UUID | None, window: Window, kind: str, whole_team: bool = False) -> OutreachMeetings:
     """Own-only roles get their own meetings only (``allowed``); Partnerships has no such list (it keeps its own meeting rule)."""
-    who = allowed(actor, user_id)
+    if whole_team and not actor.can("view_team_scorecards"):
+        raise Forbidden("Only admins and the Head of Sales see the whole team's scorecard.")
+    who = actor.user_id if whole_team else allowed(actor, user_id)
     if workspace.current() != workspace.SALES:
         return OutreachMeetings(total=0, meetings=[])
     stages = await load_stages(session)
     facts = await deal_facts(session, stages, reps=[], geographies=set())
-    person = await drill.who(session, who)
-    found = [f for f in outreach_meetings.mine(await outreach_meetings.load(session, window, facts, stages), window, who, person.role) if outreach_meetings.in_kind(f, window, kind)]
+    loaded = await outreach_meetings.load(session, window, facts, stages)
+    if whole_team:
+        found = outreach_meetings.team(loaded, window, kind)
+    else:
+        person = await drill.who(session, who)
+        found = [f for f in outreach_meetings.mine(loaded, window, who, person.role) if outreach_meetings.in_kind(f, window, kind)]
     names = dict((await session.execute(select(users.c.id, users.c.name))).all())
     companies = dict((await session.execute(select(accounts.c.id, accounts.c.name).where(accounts.c.id.in_({f.company_id for f in found})))).all()) if found else {}
     deal_name = {fact.id: fact.name for fact in facts}
