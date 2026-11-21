@@ -13,7 +13,7 @@ from gtm.modules.content_plan import slots
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import SlotBrief
 from gtm.modules.content_publish import service as publish_service
-from gtm.modules.content_sequences import agent, agent_binding
+from gtm.modules.content_sequences import agent, agent_binding, run_template
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentRunStepRecord as RunStep
 from gtm.modules.marketing_plan.models import ChannelRecord
@@ -74,8 +74,13 @@ async def test_be_there_motion_with_the_stub_starts_the_draft_makes_a_piece_and_
 
 
 async def test_a_real_agents_input_gap_refusal_shows_as_needs_attention_with_its_exact_message(db_session, monkeypatch):
-    await _production_channel(db_session)
+    from tests.gtm.spend_cap_helpers import allow_real_agents
+
+    _, _, channel = await _production_channel(db_session)
+    await allow_real_agents(db_session)  # the spend cap defaults to 0 (no real agent call); this test is about the input gap, so a cap is set first
     run = await _create_slots_now(db_session)
+    channel.setup = {**channel.setup, "template": {**channel.setup["template"], "motion": None, "persona": None}}  # the setup is edited after the slots exist: no motion, no persona (a saved non-empty motion now defaults to M1 Enterprise, so only an empty one is refused)
+    await db_session.flush()
     rid = run.id
     await _approve_keywords(db_session, rid)
     settings = await agent.load_settings(db_session)
@@ -111,3 +116,22 @@ async def test_saving_the_brief_again_restarts_a_started_slot_whose_draft_has_no
     assert again.piece_id is not None and again.agent_state == "drafted", (again.agent_state, again.agent_message)
     row = await db_session.scalar(select(ChannelRecord.id).limit(1))
     assert row is not None
+
+
+async def test_with_the_spend_cap_at_its_default_of_zero_a_real_agents_studio_run_is_refused_with_the_cap_text_and_the_stub_is_not(db_session):
+    from types import SimpleNamespace
+
+    from gtm.modules.content_sequences import agent_spend
+    from tests.gtm.spend_cap_helpers import allow_real_agents
+
+    await _production_channel(db_session)
+    run = await _create_slots_now(db_session)
+    seq = (await run_template.of_run(db_session, run)).seq
+    real = agent._queue(db_session, run, agent="pipeline", stage="draft", now=NOW, slot=SimpleNamespace(key=f"{agent_binding.SLOT_PREFIX}social-drafter", studio_id="x"))  # type: ignore[arg-type]
+    stub = agent._queue(db_session, run, agent="pipeline", stage="draft", now=NOW, slot=SimpleNamespace(key=f"{agent_binding.SLOT_PREFIX}stub", studio_id=None))  # type: ignore[arg-type]
+    why = await agent_spend.refuse(db_session, real, run, seq, NOW)
+    assert why is not None and agent_spend.REFUSED in why  # the default cap of 0: the real agent is refused with the cap's own text
+    assert await agent_spend.refuse(db_session, stub, run, seq, NOW) is None  # the stub is free
+    await allow_real_agents(db_session)
+    again = agent._queue(db_session, run, agent="pipeline", stage="draft", now=NOW, slot=SimpleNamespace(key=f"{agent_binding.SLOT_PREFIX}social-drafter", studio_id="x"))  # type: ignore[arg-type]
+    assert await agent_spend.refuse(db_session, again, run, seq, NOW) is None  # with a cap set it is let through
