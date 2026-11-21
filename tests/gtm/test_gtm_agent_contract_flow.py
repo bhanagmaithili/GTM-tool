@@ -31,7 +31,7 @@ async def _queued(api, db_session, monkeypatch, new_flow: bool):
     return sid, mine, studio
 
 
-@pytest.mark.parametrize("answer, reason", [(fx.TRUNCATED_NO_STATUS_CHANGE, "cut off"), (fx.TRUNCATED, "output was cut off"), (fx.EMPTY_BODY, "no draft text"), (fx.NO_TITLE, "no title"), (fx.TOO_SHORT, "too short"), (fx.FAILED_MISSING, "brief: topic"), (fx.MALFORMED, "could not be read")])
+@pytest.mark.parametrize("answer, reason", [(fx.TRUNCATED_NO_STATUS_CHANGE, "cut off"), (fx.TRUNCATED, "output was cut off"), (fx.EMPTY_BODY, "no draft text"), (fx.NO_TITLE, "no title"), (fx.FAILED_MISSING, "brief: topic"), (fx.MALFORMED, "could not be read")])
 async def test_a_bad_answer_on_a_new_flow_channel_is_needs_attention_with_studios_reason(api, db_session, monkeypatch, answer, reason):
     sid, mine, studio = await _queued(api, db_session, monkeypatch, True)
     await agent.finish(db_session, studio, status="succeeded", output=fx.as_string(answer) if isinstance(answer, dict) else answer, error=None, now=NOW)
@@ -61,3 +61,14 @@ async def test_an_old_channel_keeps_todays_failed_message(api, db_session, monke
     await agent.finish(db_session, studio, status="succeeded", output=fx.as_string(fx.EMPTY_BODY), error=None, now=NOW)
     run = await _the_run(api, mine, sid)
     assert run["agent_state"] == "failed" and "Needs attention" not in run["agent_message"] and "task was made for a person" in run["agent_message"]
+
+
+async def test_a_too_short_draft_lands_normally_with_the_length_warning_on_the_piece(api, db_session, monkeypatch):
+    sid, mine, studio = await _queued(api, db_session, monkeypatch, True)
+    await agent.finish(db_session, studio, status="succeeded", output=fx.as_string(fx.TOO_SHORT), error=None, now=NOW)
+    run = await _the_run(api, mine, sid)
+    assert run["agent_state"] == "drafted"  # a warning, not Needs attention
+    piece = await db_session.get(ContentPieceRecord, __import__("uuid").UUID(run["piece_id"]))
+    assert piece.body == "Too short."
+    comments = (await db_session.scalars(select(ContentPieceEventRecord).where(ContentPieceEventRecord.piece_id == piece.id))).all()
+    assert any("Warning: Length 10 is below the 200 minimum for Piece." in c.body for c in comments)

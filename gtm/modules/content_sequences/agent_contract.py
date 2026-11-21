@@ -6,6 +6,12 @@ flow (mp_channel.new_flow); every other channel keeps today's behaviour byte for
 
 The shared envelope (contract_version "1.0", the Studio agent family plan): {workflow, crm_run_id, status succeeded|partial|failed, errors[], contract_version, result{}, usage}. A new agent's answer is read
 through ``normalise`` into the shape the CRM already takes in (draft{title, body}, check, package); the v9/v10 Content Pipeline answers are valid as they are and pass through unchanged.
+
+LENGTH RANGES (the body, in characters; Rakesh's decision 21 Nov: they stand, as WARNINGS first): Piece 200 to 120,000; AI answers 200 to 60,000; Community answer 20 to 6,000. They live in ONE constants block, ``DEFAULT_LIMITS``,
+and can be overridden WITHOUT a deploy by one JSON value under the existing workspace settings key ``content_contract_limits`` (the same event_sweeps map as the other Marketing switches; no table, no migration):
+{"piece": {"min": 200, "max": 120000}, "ai_answers": {"min": 200, "max": 60000}, "community_answer": {"min": 20, "max": 6000}}. ``parse_limits`` validates it (whole numbers, 0 <= min < max, known types only) and
+falls back to the default for anything invalid. A length outside the range is a WARNING on the piece ("Length 130,000 is above the 120,000 limit for Piece"): the draft still lands. Only an unreadable answer,
+status failed or partial, an empty body, no title or a cut-off answer is "Needs attention".
 """
 from __future__ import annotations
 
@@ -21,6 +27,11 @@ AGENT_FIELD = "studio_agent"  # the step field CP1's channel template (marketing
 NEEDS_ATTENTION = "Needs attention"  # the one visible state a bad answer gives a piece and its My day row
 
 
+LIMITS_KEY = "content_contract_limits"
+DEFAULT_LIMITS: dict[str, tuple[int, int]] = {"piece": (200, 120_000), "ai_answers": (200, 60_000), "community_answer": (20, 6_000)}  # (min, max) characters of the body
+TYPE_LABEL = {"piece": "Piece", "ai_answers": "AI answers", "community_answer": "Community answer"}
+
+
 @dataclass(frozen=True)
 class Contract:
     action: str  # draft (the only action checked in Slice 0)
@@ -28,16 +39,16 @@ class Contract:
     required: tuple[str, ...]  # dotted input paths that must be non-empty before the call: "request.channel", "format"
     any_of: tuple[tuple[str, ...], ...]  # at least one of each group must be non-empty ("theme", "notes", "cluster")
     needs_title: bool  # the answer must carry a title (or an h1)
-    min_chars: int  # the body's length range, in characters (a structured page draft is counted as its JSON)
+    min_chars: int  # the body's default length range, in characters (a structured page draft is counted as its JSON); a warning, never a block
     max_chars: int
 
 
 _COMMON = ("request.asset_type", "request.channel", "format")
 _TOPIC = (("request.theme", "request.notes"),)  # the program alone is not a topic
 CONTRACTS: dict[tuple[str, str], Contract] = {
-    ("draft", "piece"): Contract("draft", "piece", _COMMON, _TOPIC, True, 200, 120_000),
-    ("draft", "ai_answers"): Contract("draft", "ai_answers", _COMMON, _TOPIC, True, 200, 60_000),
-    ("draft", "community_answer"): Contract("draft", "community_answer", _COMMON, _TOPIC, False, 20, 6_000),
+    ("draft", "piece"): Contract("draft", "piece", _COMMON, _TOPIC, True, *DEFAULT_LIMITS["piece"]),
+    ("draft", "ai_answers"): Contract("draft", "ai_answers", _COMMON, _TOPIC, True, *DEFAULT_LIMITS["ai_answers"]),
+    ("draft", "community_answer"): Contract("draft", "community_answer", _COMMON, _TOPIC, False, *DEFAULT_LIMITS["community_answer"]),
 }
 
 
@@ -102,7 +113,7 @@ def _title_of(parsed: dict[str, Any], draft: dict[str, str] | None) -> str:
 def answer_problem(contract: Contract, parsed: dict[str, Any] | None, draft: dict[str, str] | None, saying: str | None) -> str | None:
     """Why this answer is no draft, as one plain sentence; None when it fits the contract. ``saying`` is the CRM's own reading of a failed or partial status (Studio's reason inside it); ``draft`` is the draft the CRM took out of it, if any.
 
-    The order is: unreadable, Studio said failed or partial, cut off, empty, no title, outside the length range."""
+    The order is: unreadable, Studio said failed or partial, cut off, empty, no title. A length outside the range is NOT a problem here (see ``length_warning``)."""
     if parsed is None:
         return "Studio's answer could not be read"
     if saying:
@@ -114,8 +125,28 @@ def answer_problem(contract: Contract, parsed: dict[str, Any] | None, draft: dic
         return "Studio sent back no draft text"
     if contract.needs_title and not _title_of(parsed, draft):
         return "Studio's draft has no title"
-    if len(body) < contract.min_chars:
-        return f"Studio's draft is too short ({len(body)} characters; at least {contract.min_chars})"
-    if len(body) > contract.max_chars:
-        return f"Studio's draft is too long ({len(body)} characters; at most {contract.max_chars})"
     return None
+
+
+def parse_limits(raw: Any) -> dict[str, tuple[int, int]]:
+    """The effective (min, max) per channel type: DEFAULT_LIMITS, with each valid entry of the stored ``content_contract_limits`` value laid over it. Never raises; anything invalid keeps its default."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            raw = None
+    out = dict(DEFAULT_LIMITS)
+    for kind, item in (raw.items() if isinstance(raw, dict) else ()):
+        low, high = (item.get("min"), item.get("max")) if isinstance(item, dict) else (None, None)
+        if kind in out and all(isinstance(n, int) and not isinstance(n, bool) for n in (low, high)) and 0 <= low < high:
+            out[kind] = (low, high)
+    return out
+
+
+def length_warning(contract: Contract, body: str, limits: dict[str, tuple[int, int]] | None = None) -> str | None:
+    """One plain warning when the body is outside the range for its channel type, else None. It never blocks the draft."""
+    low, high = (limits or DEFAULT_LIMITS).get(contract.channel_type, (contract.min_chars, contract.max_chars))
+    label, size = TYPE_LABEL.get(contract.channel_type, contract.channel_type), len((body or "").strip())
+    if size > high:
+        return f"Length {size:,} is above the {high:,} limit for {label}"
+    return f"Length {size:,} is below the {low:,} minimum for {label}" if size < low else None

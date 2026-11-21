@@ -16,6 +16,7 @@ from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.marketing_plan import channel_types
+from gtm.modules.sourcing.settings import load as load_settings
 
 STATE = "needs_attention"
 
@@ -47,10 +48,14 @@ async def build_gap(session: AsyncSession, seq: Sequence, payload: dict[str, Any
 
 
 async def post_check(session: AsyncSession, seq: Sequence, parsed: dict[str, Any] | None, found: list[dict[str, str]], notes: str | None, checked: Any, error: str | None) -> tuple[list[dict[str, str]], str | None, Any, str | None]:
-    """After Studio's answer is read: (found, notes, checked, error) unchanged when it fits the contract; no draft and the reason in ``error`` when it does not."""
+    """After Studio's answer is read: (found, notes, checked, error). A real problem (unreadable, failed or partial, cut off, empty, no title) gives no draft and the reason in ``error``. A length outside the range is only a WARNING: the draft lands and carries it in ``found[0]["warning"]``, which the piece's first comment shows."""
     rule = await _contract_for(session, seq)
     problem = contract.answer_problem(rule, parsed, found[0] if found else None, error) if rule is not None else None
-    return ([], None, None, problem) if problem else (found, notes, checked, error)
+    if problem:
+        return [], None, None, problem
+    if rule is not None and found and (warning := contract.length_warning(rule, found[0]["body"], contract.parse_limits(((await load_settings(session)).event_sweeps or {}).get(contract.LIMITS_KEY)))):
+        found = [{**found[0], "warning": warning}, *found[1:]]
+    return found, notes, checked, error
 
 
 async def needs_attention(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step], why: str, now: datetime) -> bool:
