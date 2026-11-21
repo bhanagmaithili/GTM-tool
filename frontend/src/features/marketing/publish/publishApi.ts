@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/shared/api/http";
 
 /** The Publish page's calls (gtm/modules/content_publish/api.py), hand-typed until the generated client is regenerated on the assembled tip. None of them posts, sends or schedules. */
-export type Destination = "framer" | "linkedin" | "brevo";
+export type Destination = "framer" | "linkedin" | "brevo" | "chat" | "other";
 
 export interface ProfileChoice {
   key: string;
@@ -50,5 +50,14 @@ export const useMarkLinkedinPosted = () => {
   return useMutation({
     mutationFn: ({ pieceId, url }: { pieceId: string; url: string }) => apiFetch(`/api/v2/content-publish/${pieceId}/linkedin-posted`, { method: "POST", body: JSON.stringify({ url }) }),
     onSuccess: () => client.invalidateQueries({ queryKey: KEY }),
+  });
+};
+
+/** Hand-posting, any destination: after posting it where it goes, say where (an address is required; a test address is fine). The CRM posts and sends nothing. */
+export const useMarkPosted = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ pieceId, url }: { pieceId: string; url: string }) => apiFetch(`/api/v2/content-publish/${pieceId}/mark-posted`, { method: "POST", body: JSON.stringify({ url }) }),
+    onSuccess: () => client.invalidateQueries(),
   });
 };

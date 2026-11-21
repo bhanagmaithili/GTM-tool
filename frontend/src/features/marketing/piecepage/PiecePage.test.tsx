@@ -109,3 +109,27 @@ describe("stepsOf", () => {
     expect(stepsOf(piece({ status: "posted" }) as never).map((s) => s.state)).toEqual(["done", "done", "done", "done"]);
   });
 });
+
+describe("the channel's own steps", () => {
+  const flow = [{ label: "Brief", kind: "theme_request", person: "Owner" }, { label: "Draft", kind: "agent", person: "Owner" }, { label: "Author review", kind: "review", person: "Harika" }, { label: "Approval", kind: "approve", person: "Raghav" }, { label: "Publish", kind: "publish", person: "Harika" }, { label: "Check it is live", kind: "publish", person: null }];
+  it("steps follow the run's own steps and move with the status", () => {
+    const states = (status: string) => stepsOf(piece({ status }) as never, null, flow).map((s) => s.state);
+    expect(states("draft")).toEqual(["done", "done", "current", "waiting", "waiting", "waiting"]);
+    expect(states("in_review")).toEqual(["done", "done", "done", "current", "waiting", "waiting"]);
+    expect(states("approved")).toEqual(["done", "done", "done", "done", "current", "waiting"]);
+    expect(states("posted")).toEqual(["done", "done", "done", "done", "done", "done"]);
+    expect(stepsOf(piece({ status: "in_review" }) as never, null, flow).map((s) => s.label)).toEqual(flow.map((s) => s.label));
+  });
+  it("names the current step's person, and the approver sees Approve while another admin sees Approving as admin", async () => {
+    open(piece({ status: "in_review" }), { open: true, steps: flow } as never);
+    expect(await screen.findByText("Waiting on Raghav")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+  });
+  it("offers Mark as posted with a required address on an approved piece", async () => {
+    open(piece({ status: "approved", can_post: true, can_review: false }));
+    const button = (await screen.findByRole("button", { name: "Mark as posted" })) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    await userEvent.type(screen.getByPlaceholderText("https://…"), "https://chat.example.com/test");
+    expect(button.disabled).toBe(false);
+  });
+});

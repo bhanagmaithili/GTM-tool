@@ -66,3 +66,13 @@ async def test_mark_as_posted_needs_an_address_sets_posted_and_posts_nothing(db_
     row = (await api.get(URL, headers=h)).json()["rows"][0]
     assert (row["state"], row["post_address"], row["can_mark_posted"]) == ("posted", "https://chat.example.com/test-post", False) and row["posted_at"]
     assert (await api.post(mark, headers=h, json={"url": "https://chat.example.com/again"})).status_code == 409  # only once
+
+
+async def test_the_door_gives_the_runs_own_steps_and_they_do_not_change_when_the_template_does(db_session, api):
+    piece, h = await _landed(db_session)
+    door = f"{URL}/{piece.id}/page"
+    first = (await api.get(door, headers=h)).json()["steps"]
+    assert [s["kind"] for s in first] == ["theme_request", "agent", "review"] and first[0]["label"] == "Brief" and first[1]["label"] == "Draft" and first[1]["person"] == "Owner"
+    await db_session.execute(text("UPDATE mp_channel SET setup = jsonb_set(setup, '{template,steps}', '[{\"kind\": \"agent\"}]'::jsonb) WHERE new_flow"))
+    await db_session.commit()
+    assert (await api.get(door, headers=h)).json()["steps"] == first  # the run's own copy: editing the template later changes nothing for this piece

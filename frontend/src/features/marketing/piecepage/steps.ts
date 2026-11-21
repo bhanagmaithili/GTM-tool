@@ -1,4 +1,5 @@
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
+import type { FlowStep } from "./piecePageApi";
 
 export type StepState = "done" | "current" | "waiting" | "attention";
 export interface Step {
@@ -9,7 +10,32 @@ export interface Step {
 }
 
 /** The vertical stepper's lines: Draft, the channel's approval steps (the piece's own chain, or one Approval), Ready to publish, Posted. Read from the piece; nothing here decides who approves. */
-export function stepsOf(piece: ContentPieceDetail, attention?: string | null): Step[] {
+/** Where the piece is among the run's own steps: the first step that is still to do. A draft or sent-back piece waits at the author's review (else the approval); in review at the approval; approved at the publish step; posted is past them all. */
+function pointerOf(status: string, flow: { kind: string }[]): number {
+  const at = (...kinds: string[]) => flow.findIndex((step) => kinds.includes(step.kind));
+  const found = status === "posted" ? flow.length : status === "approved" ? at("publish") : status === "in_review" ? at("approve") : at("review", "approve", "publish");
+  return found < 0 ? flow.length : found;
+}
+
+/** The channel's own steps (the run's copy, so they never change after Send for review), each with who does it and where the piece is. */
+function flowSteps(piece: ContentPieceDetail, flow: FlowStep[], attention?: string | null): Step[] {
+  const pointer = pointerOf(piece.status, flow);
+  const rounds = piece.events.filter((event) => event.kind === "sent_back").length;
+  const steps: Step[] = flow.map((step, i) => ({ label: step.label, who: step.person, state: i < pointer ? "done" : i === pointer ? "current" : "waiting" }));
+  const first = steps.find((step) => step.state === "current") ?? steps[steps.length - 1];
+  if (first && rounds && (piece.status === "draft" || piece.status === "sent_back")) first.note = `Sent back ${rounds} time${rounds === 1 ? "" : "s"}`;
+  const now = steps.find((step) => step.state === "current");
+  if (attention && now) Object.assign(now, { state: "attention", note: attention });
+  return steps;
+}
+
+/** Who the piece is waiting on now: the person of its current step, else the one the piece itself names. */
+export function currentPerson(steps: Step[]): string | null {
+  return steps.find((step) => step.state === "current" || step.state === "attention")?.who ?? null;
+}
+
+export function stepsOf(piece: ContentPieceDetail, attention?: string | null, flow?: FlowStep[]): Step[] {
+  if (flow && flow.length > 0) return flowSteps(piece, flow, attention);
   const status = piece.status;
   const drafting = status === "draft" || status === "sent_back";
   const rounds = piece.events.filter((event) => event.kind === "sent_back").length;

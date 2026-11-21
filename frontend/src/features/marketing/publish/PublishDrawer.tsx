@@ -3,16 +3,16 @@ import { useState } from "react";
 import { formatDateTime } from "@/shared/lib/format";
 import { Button, Field, Input, Select, Tag, toast } from "@/shared/ui";
 import { copyText, plainText } from "../toolpublish/copyText";
-import { type PublishRow, useChooseProfile, useMarkLinkedinPosted } from "./publishApi";
+import { type PublishRow, useChooseProfile, useMarkPosted } from "./publishApi";
 
 const LINKEDIN = "https://www.linkedin.com/";
-const DESTINATION = { framer: "Framer", linkedin: "LinkedIn", brevo: "Brevo" } as const;
+const DESTINATION = { framer: "Framer", linkedin: "LinkedIn", brevo: "Brevo", chat: "Internal chat space", other: "Other (manual)" } as const;
 const say = (error: unknown) => toast.error(error instanceof Error ? error.message : "That didn't go through. Nothing was posted.");
 
 /** One piece on its way out, in a right-hand drawer. Framer and Brevo are only shown (a person publishes or sends there). LinkedIn is by hand: copy, open, post, then say where. The CRM posts, sends and schedules nothing. */
 export function PublishDrawer({ row, onClose }: { row: PublishRow; onClose: () => void }) {
   const choose = useChooseProfile();
-  const mark = useMarkLinkedinPosted();
+  const mark = useMarkPosted();
   const [address, setAddress] = useState("");
   const linkedin = row.destination === "linkedin";
   const chosen = row.profiles.find((p) => p.key === row.profile) ?? null;
@@ -71,10 +71,10 @@ export function PublishDrawer({ row, onClose }: { row: PublishRow; onClose: () =
         <Button onClick={() => void copy()}>Copy text</Button>
         {linkedin && row.state !== "posted" ? <Button onClick={open}>Open LinkedIn</Button> : null}
       </div>
-      {linkedin && row.can_mark_posted ? (
+      {row.can_mark_posted ? (
         <div className="flex flex-col gap-2">
-          <Field label="Post address" hint="Required. The address of the post on LinkedIn.">
-            <Input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="https://www.linkedin.com/posts/..." />
+          <Field label="Post address" hint={linkedin ? "Required. The address of the post on LinkedIn." : "Required. Where you posted it. A test address is fine."}>
+            <Input value={address} onChange={(event) => setAddress(event.target.value)} placeholder={linkedin ? "https://www.linkedin.com/posts/..." : "https://… (a test address is fine)"} />
           </Field>
           <div>
             <Button variant="primary" disabled={!address.trim() || mark.isPending} onClick={() => void posted()}>Mark as posted</Button>

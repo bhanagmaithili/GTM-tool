@@ -54,7 +54,7 @@ describe("PublishPage", () => {
     expect((mark as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(/Post address/), { target: { value: "https://www.linkedin.com/posts/x" } });
     fireEvent.click(mark);
-    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/p1/linkedin-posted", { method: "POST", body: JSON.stringify({ url: "https://www.linkedin.com/posts/x" }) }));
+    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/p1/mark-posted", { method: "POST", body: JSON.stringify({ url: "https://www.linkedin.com/posts/x" }) }));
   });
 
   it("shows a Framer piece with no Mark as posted and no Open LinkedIn", async () => {
@@ -71,5 +71,16 @@ describe("PublishPage", () => {
     expect(screen.getByText("https://www.linkedin.com/posts/x")).toBeTruthy();
     expect(screen.getByText(/by Harika/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Mark as posted" })).toBeNull();
+  });
+
+  it("lets a share kit for the internal chat space be marked posted by hand, with an address", async () => {
+    show([row({ piece_id: "p1", destination: "chat", can_mark_posted: true, profiles: [], note: "By hand: post it in the internal chat space." })]);
+    fireEvent.click(await screen.findByText("Encore launch post"));
+    expect(screen.getByText("Internal chat space", { selector: "dd" })).toBeTruthy();
+    const button = screen.getByRole("button", { name: "Mark as posted" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByPlaceholderText(/test address is fine/), { target: { value: "https://chat.example.com/test" } });
+    fireEvent.click(button);
+    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/p1/mark-posted", { method: "POST", body: JSON.stringify({ url: "https://chat.example.com/test" }) }));
   });
 });

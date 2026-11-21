@@ -14,12 +14,17 @@ import {
   useSubmitContentPiece,
 } from "@/shared/api/generated/content/content";
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
-import { Button, EmptyState, ErrorState, Field, Page, PageHeader, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
+import { formatDateTime } from "@/shared/lib/format";
+import { useMe } from "@/shared/session/me";
+import { Button, EmptyState, ErrorState, Field, Input, Page, PageHeader, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { AcceptFail } from "../review/AcceptFail";
 import { CheckerPanel } from "../review/CheckerPanel";
 import { PieceHistory } from "../review/PieceHistory";
 import { kindLabel, STATUS } from "../review/pieces";
+import { useMarkPosted } from "../publish/publishApi";
 import { PieceStepper } from "./PieceStepper";
+import { currentPerson, stepsOf } from "./steps";
+import type { FlowStep } from "./piecePageApi";
 import { usePieceDoor } from "./piecePageApi";
 
 const BACK = "/marketing/content/pieces";
@@ -38,12 +43,12 @@ export default function PiecePage() {
         <div className="p-4 md:px-6"><EmptyState title="This piece opens in Review and send" description="Its channel isn't on the new piece page yet." /></div>
       ) : piece.isError || !piece.data ? (
         <div className="p-4 md:px-6"><ErrorState title="Couldn't open this piece" /></div>
-      ) : <Body piece={piece.data} attention={door.data?.needs_attention ?? null} />}
+      ) : <Body piece={piece.data} attention={door.data?.needs_attention ?? null} flow={door.data?.steps ?? []} />}
     </Page>
   );
 }
 
-function Body({ piece, attention }: { piece: ContentPieceDetail; attention: string | null }) {
+function Body({ piece, attention, flow }: { piece: ContentPieceDetail; attention: string | null; flow: FlowStep[] }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState(piece.body);
   const [note, setNote] = useState("");
@@ -60,6 +65,11 @@ function Body({ piece, attention }: { piece: ContentPieceDetail; attention: stri
   const checkerPending = !!piece.checker_applies && !piece.check_at && !piece.check_verdict;
   const failed = piece.check_verdict === "fail";
   const noNote = !note.trim();
+  const me = useMe();
+  const waitingOn = currentPerson(stepsOf(piece, attention, flow)) ?? piece.owner?.name ?? null;
+  const asAdmin = piece.can_review && !!me.data?.id && piece.approver?.id !== me.data.id; // the Approve button is only for the approver; an admin who is not the approver sees it labelled
+  const markPosted = useMarkPosted();
+  const [address, setAddress] = useState("");
 
   const run = async (action: () => Promise<unknown>, done: string, clear = false) => {
     try {
@@ -84,7 +94,7 @@ function Body({ piece, attention }: { piece: ContentPieceDetail; attention: stri
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
             <Tag color={status.color}>{status.label}</Tag>
             <span>Drafted by {piece.author?.name ?? "someone"}</span>
-            {piece.owner ? <span>Waiting on {piece.owner.name}</span> : null}
+            {waitingOn && piece.status !== "posted" ? <span>Waiting on {waitingOn}</span> : null}
           </div>
           {piece.accepted_fail ? <p className="text-sm text-fg-muted">Accepted with {piece.accepted_fail.count} Checker fail{piece.accepted_fail.count === 1 ? "" : "s"}: {piece.accepted_fail.reason}</p> : null}
           <Field label="Draft">
@@ -107,7 +117,7 @@ function Body({ piece, attention }: { piece: ContentPieceDetail; attention: stri
           <div className="flex flex-wrap gap-2">
             {piece.can_review ? (
               <>
-                <Button variant="primary" disabled={busy} onClick={() => (failed ? setAsking(true) : void run(() => approve.mutateAsync({ pieceId: piece.id, data: {} }), "Approved"))}>Approve</Button>
+                <Button variant="primary" disabled={busy} onClick={() => (failed ? setAsking(true) : void run(() => approve.mutateAsync({ pieceId: piece.id, data: {} }), "Approved"))}>{asAdmin ? "Approving as admin" : "Approve"}</Button>
                 <Button disabled={busy || noNote} onClick={() => void run(() => back.mutateAsync({ pieceId: piece.id, data: { body: note.trim() } }), "Sent back to the author", true)}>Send back</Button>
               </>
             ) : null}
@@ -115,6 +125,13 @@ function Body({ piece, attention }: { piece: ContentPieceDetail; attention: stri
               <Button disabled={busy || noNote} onClick={() => void run(() => comment.mutateAsync({ pieceId: piece.id, data: { body: note.trim() } }), "Comment added", true)}>Comment</Button>
             ) : null}
           </div>
+          {piece.status === "approved" && piece.can_post ? (
+            <section aria-label="Mark as posted" className="flex flex-col gap-2 rounded-md border border-line-subtle p-3">
+              <Field label="Post address" hint="Required. Where you posted it by hand. A test address is fine. Nothing is posted or sent from here."><Input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="https://…" /></Field>
+              <div><Button variant="primary" disabled={busy || markPosted.isPending || !address.trim()} onClick={() => void run(() => markPosted.mutateAsync({ pieceId: piece.id, url: address.trim() }), "Marked as posted")}>Mark as posted</Button></div>
+            </section>
+          ) : null}
+          {piece.status === "posted" ? <p className="text-sm text-fg-muted">Posted{piece.posted_at ? ` ${formatDateTime(piece.posted_at)}` : ""}{piece.posted_url ? ` at ${piece.posted_url}` : ""}.</p> : null}
           {asking ? (
             <AcceptFail busy={busy} onCancel={() => setAsking(false)} onApprove={(reason) => { setAsking(false); void run(() => approve.mutateAsync({ pieceId: piece.id, data: { reason } }), "Approved"); }} />
           ) : null}
@@ -122,7 +139,7 @@ function Body({ piece, attention }: { piece: ContentPieceDetail; attention: stri
           <PieceHistory events={piece.events} />
         </div>
         <aside aria-label="Steps" className="lg:pt-1">
-          <PieceStepper piece={piece} attention={attention} />
+          <PieceStepper piece={piece} attention={attention} flow={flow} />
         </aside>
       </div>
     </>

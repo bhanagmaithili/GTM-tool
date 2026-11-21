@@ -16,7 +16,7 @@ from gtm.modules.content_sequences import agent_gate
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.modules.marketing_plan import channel_types
-from gtm.modules.content_publish.schemas import Destination, PieceListRow, ProfileChoice, PublishRow
+from gtm.modules.content_publish.schemas import Destination, FlowStep, PieceListRow, ProfileChoice, PublishRow
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -154,3 +154,19 @@ async def attention_of(session: DbSession, piece_id: uuid.UUID) -> str | None:
         return None
     said = re.sub(r"[;,]?\s*Draft now tries again\.?", "", (run.agent_message or "").removeprefix("Needs attention:")).strip()  # the new flow has no Draft now and nothing retries: only Studio's reason and what was done
     return (said if not said or said.endswith(".") else said + ".") or "The agent's answer could not be used."
+
+
+LABELS = {"theme_request": "Brief", "agent": "Draft", "review": "Author review", "approve": "Approval", "publish": "Publish"}
+
+
+async def flow_steps(session: DbSession, piece_id: uuid.UUID) -> list[FlowStep]:
+    """The steps of the run that made the piece, from the run's own copy (stable: taken when the run was made), with who does each. Switched-off steps are already left out."""
+    from gtm.modules.content_sequences import run_template
+
+    run = await session.scalar(select(Run).where(Run.piece_id == piece_id).order_by(Run.period_start.desc()).limit(1))
+    if run is None:
+        return []
+    steps = (await run_template.of_run(session, run)).steps
+    ids = {i for s in steps for i in (s.approver_id if s.kind == "approve" and s.approver_id else s.user_id,) if i}
+    names = {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
+    return [FlowStep(label=(s.label or LABELS.get(s.kind, s.kind)), kind=s.kind, person=names.get(s.approver_id if s.kind == "approve" and s.approver_id else s.user_id)) for s in steps]

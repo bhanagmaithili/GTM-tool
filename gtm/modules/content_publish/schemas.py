@@ -52,8 +52,15 @@ class LinkedinPosted(BaseModel):
     url: str = Field(max_length=2000, description="The post address on LinkedIn. Required.")
 
 
+class FlowStep(BaseModel):
+    label: str
+    kind: str = Field(description="theme_request, agent, review, approve or publish.")
+    person: str | None = Field(None, description="Who does the step, by name.")
+
+
 class PieceDoor(BaseModel):
     open: bool = Field(description="True when this piece's channel is on the new flow and you may use the piece page. The page opens only then; otherwise the piece stays in Review and send.")
+    steps: list[FlowStep] = Field(default_factory=list, description="The steps of the run that made this piece (its own copy, taken when the run was made, so it never changes after Send for review). Empty for a piece with no run.")
     needs_attention: str | None = Field(None, description="When the agent's answer for this piece failed its contract (the run's state is Needs attention): Studio's reason in plain words. Nothing was retried or spent; a person writes the draft or presses Draft now.")
 
 
