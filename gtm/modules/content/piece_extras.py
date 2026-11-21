@@ -17,6 +17,7 @@ from gtm.modules.content.schemas import AcceptedFail
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
+from gtm.modules.marketing_backlog import run_context
 from gtm.modules.tasks.repo import tasks
 from gtm.platform.errors import Unprocessable
 from gtm.platform.identity import UserRecord
@@ -80,7 +81,11 @@ async def theme_task_id(session: AsyncSession, piece: Piece) -> uuid.UUID | None
     run = await run_of(session, piece.id)
     if run is None:
         return None
-    step_ids = [str(s) for s in (await session.scalars(select(Step.id).where(Step.sequence_id == run.sequence_id, Step.kind == "theme_request"))).all()]
+    if run.sequence_id is not None:
+        step_ids = [str(s) for s in (await session.scalars(select(Step.id).where(Step.sequence_id == run.sequence_id, Step.kind == "theme_request"))).all()]
+    else:  # a run with no sequence (a new-flow channel's): its steps come from the run's own copy / M4's resolver
+        ctx = await run_context.context_of(session, run)
+        step_ids = [str(s.id) for s in (ctx.steps if ctx else []) if s.kind == "theme_request"]
     if not step_ids:
         return None
     return await session.scalar(select(tasks.c.id).where(tasks.c.system_key.in_([f"content_run:{run.id}:{s}" for s in step_ids]), tasks.c.status != "done").order_by(tasks.c.created_at.desc()).limit(1))
@@ -91,7 +96,7 @@ async def system_names(session: AsyncSession, piece_ids: list[uuid.UUID]) -> dic
     out: dict[uuid.UUID, str] = {}
     for pid in piece_ids:
         run = await run_of(session, pid)
-        seq = await session.get(Sequence, run.sequence_id) if run else None
+        seq = await session.get(Sequence, run.sequence_id) if run and run.sequence_id is not None else None
         out[pid] = f"The {seq.name} sequence" if seq else "The CRM"
     return out
 
