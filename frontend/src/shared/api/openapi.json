@@ -17152,6 +17152,20 @@
       },
       "ChannelTemplateOptions": {
         "properties": {
+          "agent_actions": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Agent Actions",
+            "type": "array"
+          },
+          "dues": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Dues",
+            "type": "array"
+          },
           "piece_kinds": {
             "items": {
               "$ref": "#/components/schemas/ChannelTemplateOption"
@@ -17159,11 +17173,32 @@
             "title": "Piece Kinds",
             "type": "array"
           },
+          "resubmits": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Resubmits",
+            "type": "array"
+          },
           "rhythms": {
             "items": {
               "$ref": "#/components/schemas/ChannelTemplateOption"
             },
             "title": "Rhythms",
+            "type": "array"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "starts": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Starts",
             "type": "array"
           },
           "step_kinds": {
@@ -17180,13 +17215,26 @@
             },
             "title": "Studio Agents",
             "type": "array"
+          },
+          "who": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Who",
+            "type": "array"
           }
         },
         "required": [
           "step_kinds",
           "rhythms",
           "piece_kinds",
-          "studio_agents"
+          "studio_agents",
+          "who",
+          "agent_actions",
+          "starts",
+          "dues",
+          "rounds",
+          "resubmits"
         ],
         "title": "ChannelTemplateOptions",
         "type": "object"
@@ -109187,6 +109235,18 @@
       },
       "TemplateStep": {
         "properties": {
+          "agent_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the agent does: research | gap | draft | checker | package | audit | live | none.",
+            "title": "Agent Action"
+          },
           "approver_id": {
             "anyOf": [
               {
@@ -109199,6 +109259,36 @@
             ],
             "description": "An approve step only: who approves; the template's first approver when left out.",
             "title": "Approver Id"
+          },
+          "comment_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An approve step only: a comment is required when sending back.",
+            "title": "Comment Required"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Business days before the publish date: 10, 7, 5, 3, 2, 1 or 0 (the publish date).",
+            "title": "Due"
+          },
+          "enabled": {
+            "default": true,
+            "description": "Use this step. A switched-off step stays in the list and is skipped.",
+            "title": "Enabled",
+            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -109244,6 +109334,56 @@
             "description": "Who does the step; the channel's owner when left out.",
             "title": "Person Id"
           },
+          "resubmitted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An approve step only: back (straight back to who sent it back) | through (through every later step again).",
+            "title": "Resubmitted"
+          },
+          "rounds": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An approve step only: unlimited | 2 | 3. After the last round it escalates to Rakesh.",
+            "title": "Rounds"
+          },
+          "send_back_to": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An approve step only: the position (from 1) of the earlier step that work is sent back to.",
+            "title": "Send Back To"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "slot | previous | fixed: when the step starts.",
+            "title": "Starts"
+          },
           "studio_agent": {
             "anyOf": [
               {
@@ -109256,6 +109396,28 @@
             ],
             "description": "An agent step only: one of the Studio agents the options list. Empty: the existing pipeline / sequence agent.",
             "title": "Studio Agent"
+          },
+          "tell_ids": {
+            "description": "People told when the step is done.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Tell Ids",
+            "type": "array"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "agent | agent_person | person | outside: who does it.",
+            "title": "Who"
           }
         },
         "required": [
@@ -114799,6 +114961,32 @@
           "channel": {
             "$ref": "#/components/schemas/WorkflowChannelRow"
           },
+          "identity": {
+            "$ref": "#/components/schemas/WorkflowIdentity"
+          },
+          "last_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Changed At"
+          },
+          "last_changed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who made the newest change recorded for this channel (None when it was a data load or nothing is recorded)."
+          },
           "missing_required": {
             "items": {
               "type": "string"
@@ -114863,7 +115051,8 @@
           "steps_note",
           "missing_required",
           "people",
-          "statuses"
+          "statuses",
+          "identity"
         ],
         "title": "WorkflowChannelDetail",
         "type": "object"
@@ -115129,6 +115318,113 @@
         "title": "WorkflowField",
         "type": "object"
       },
+      "WorkflowIdentity": {
+        "description": "The channel's category and motions: worked out from the registry (the default), with an optional stored override.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The category in effect: the override, or the default.",
+            "title": "Category"
+          },
+          "category_default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the channel list (the registry).",
+            "title": "Category Default"
+          },
+          "category_options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Category Options",
+            "type": "array"
+          },
+          "motion_options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Motion Options",
+            "type": "array"
+          },
+          "motions": {
+            "description": "The motions it feeds, in effect: the override, or the default.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
+          "motions_default": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Motions Default",
+            "type": "array"
+          },
+          "overridden": {
+            "description": "True when the category or motions were set on this channel's setup.",
+            "title": "Overridden",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "category",
+          "category_default",
+          "category_options",
+          "motions",
+          "motions_default",
+          "motion_options",
+          "overridden"
+        ],
+        "title": "WorkflowIdentity",
+        "type": "object"
+      },
+      "WorkflowIdentityIn": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the seven categories; an empty string goes back to the default from the channel list.",
+            "title": "Category"
+          },
+          "motions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One or more of Be found, Be there, ABM, Advocacy; an empty list goes back to the default.",
+            "title": "Motions"
+          }
+        },
+        "title": "WorkflowIdentityIn",
+        "type": "object"
+      },
       "WorkflowNewFlowBody": {
         "properties": {
           "on": {
@@ -115212,6 +115508,17 @@
       "WorkflowSetupBody": {
         "description": "What the setup page saves. Every part is optional: only what is sent changes. Sections map a section name to the fields sent for it.",
         "properties": {
+          "identity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowIdentityIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Category and motions override (spec 4.1). Only what is sent changes."
+          },
           "owner_user_id": {
             "anyOf": [
               {

@@ -16,7 +16,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from gtm.modules.content.schemas import Kind as PieceKind
-from gtm.modules.marketing_plan import channel_types
+from gtm.modules.marketing_plan import channel_types, setup_spec
 from gtm.platform.schemas import PersonRef
 
 TemplateStepKind = Literal["theme_request", "agent", "review", "approve", "publish"]
@@ -31,6 +31,14 @@ PIECE_KIND_OPTIONS: tuple[tuple[str, str], ...] = (
     ("post", "Social post"), ("article", "Article"), ("page", "Page"), ("comparison_page", "Comparison page"), ("case_study", "Case study"), ("newsletter", "Newsletter issue"),
     ("founder_post", "Founder post"), ("video", "Video"), ("other", "Other"),
 )
+def _in(options: tuple[tuple[str, str], ...], value: str | None, what: str) -> str | None:
+    if value in (None, ""):
+        return None
+    if value not in {v for v, _ in options}:
+        raise ValueError(f"Pick one of the choices on the list for {what}.")
+    return value
+
+
 STUDIO_AGENTS: tuple[tuple[str, str], ...] = ()  # (value, label) of the Studio agents a step may use; empty today, the sample agents join later. Empty on a step = the existing agent.
 
 
@@ -41,6 +49,17 @@ class TemplateStep(BaseModel):
     offset_days: int = Field(0, ge=0, le=365, description="Days after the period starts.")
     approver_id: uuid.UUID | None = Field(None, description="An approve step only: who approves; the template's first approver when left out.")
     studio_agent: str | None = Field(None, max_length=80, description="An agent step only: one of the Studio agents the options list. Empty: the existing pipeline / sequence agent.")
+    # The rest of the spec's step fields (spec 5). All optional with defaults, so a template saved before they existed stays valid; the runtime may carry them later.
+    enabled: bool = Field(True, description="Use this step. A switched-off step stays in the list and is skipped.")
+    who: str | None = Field(None, description="agent | agent_person | person | outside: who does it.")
+    agent_action: str | None = Field(None, description="What the agent does: research | gap | draft | checker | package | audit | live | none.")
+    starts: str | None = Field(None, description="slot | previous | fixed: when the step starts.")
+    due: str | None = Field(None, description="Business days before the publish date: 10, 7, 5, 3, 2, 1 or 0 (the publish date).")
+    send_back_to: int | None = Field(None, ge=1, le=20, description="An approve step only: the position (from 1) of the earlier step that work is sent back to.")
+    rounds: str | None = Field(None, description="An approve step only: unlimited | 2 | 3. After the last round it escalates to Rakesh.")
+    resubmitted: str | None = Field(None, description="An approve step only: back (straight back to who sent it back) | through (through every later step again).")
+    comment_required: bool | None = Field(None, description="An approve step only: a comment is required when sending back.")
+    tell_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10, description="People told when the step is done.")
 
     @model_validator(mode="after")
     def _only_where_it_applies(self) -> TemplateStep:
@@ -50,6 +69,16 @@ class TemplateStep(BaseModel):
             raise ValueError("A Studio agent belongs to an agent step only.")
         if self.studio_agent and self.studio_agent not in {v for v, _ in STUDIO_AGENTS}:
             raise ValueError("Pick a Studio agent from the list, or leave it empty for the existing agent.")
+        _in(setup_spec.STEP_WHO, self.who, "who does it")
+        _in(setup_spec.STEP_AGENT, self.agent_action, "what the agent does")
+        _in(setup_spec.STEP_STARTS, self.starts, "starts")
+        _in(setup_spec.STEP_DUE, self.due, "due")
+        _in(setup_spec.STEP_ROUNDS, self.rounds, "rounds allowed")
+        _in(setup_spec.STEP_RESUBMIT, self.resubmitted, "when resubmitted")
+        if self.kind != "approve" and (self.send_back_to is not None or self.rounds or self.resubmitted or self.comment_required is not None):
+            raise ValueError("Only an approve step can send the work back, so send-back, rounds, resubmit and comment belong to approve steps.")
+        if len(set(self.tell_ids)) != len(self.tell_ids):
+            raise ValueError("Tell each person once.")
         return self
 
 
@@ -79,6 +108,9 @@ class ChannelTemplate(BaseModel):
             raise ValueError("Days between periods is for the custom rhythm only.")
         if len(set(self.approver_ids)) != len(self.approver_ids):
             raise ValueError("The two approvers must be different people.")
+        for n, step in enumerate(self.steps, 1):
+            if step.send_back_to is not None and step.send_back_to >= n:
+                raise ValueError(f"Step {n}: a send-back goes to an earlier step.")
         return self
 
 
@@ -92,6 +124,12 @@ class ChannelTemplateOptions(BaseModel):
     rhythms: list[ChannelTemplateOption]
     piece_kinds: list[ChannelTemplateOption]
     studio_agents: list[ChannelTemplateOption] = Field(description="The Studio agents an agent step may use. Empty today; a step with none chosen uses the existing agent.")
+    who: list[ChannelTemplateOption]
+    agent_actions: list[ChannelTemplateOption]
+    starts: list[ChannelTemplateOption]
+    dues: list[ChannelTemplateOption]
+    rounds: list[ChannelTemplateOption]
+    resubmits: list[ChannelTemplateOption]
 
 
 APPROVAL_KEY = "template_approval"
@@ -128,7 +166,7 @@ def _opts(pairs: tuple[tuple[str, str], ...]) -> list[ChannelTemplateOption]:
 
 
 def options() -> ChannelTemplateOptions:
-    return ChannelTemplateOptions(step_kinds=_opts(STEP_KIND_OPTIONS), rhythms=_opts(RHYTHM_OPTIONS), piece_kinds=_opts(PIECE_KIND_OPTIONS), studio_agents=_opts(STUDIO_AGENTS))
+    return ChannelTemplateOptions(step_kinds=_opts(STEP_KIND_OPTIONS), rhythms=_opts(RHYTHM_OPTIONS), piece_kinds=_opts(PIECE_KIND_OPTIONS), studio_agents=_opts(STUDIO_AGENTS), who=_opts(setup_spec.STEP_WHO), agent_actions=_opts(setup_spec.STEP_AGENT), starts=_opts(setup_spec.STEP_STARTS), dues=_opts(setup_spec.STEP_DUE), rounds=_opts(setup_spec.STEP_ROUNDS), resubmits=_opts(setup_spec.STEP_RESUBMIT))
 
 
 def kind_of_step(name: str) -> TemplateStepKind:

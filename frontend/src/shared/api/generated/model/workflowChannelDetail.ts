@@ -5,6 +5,9 @@
  * OpenAPI spec version: 2
  */
 import type { WorkflowChannelRow } from './workflowChannelRow';
+import type { WorkflowIdentity } from './workflowIdentity';
+import type { WorkflowChannelDetailLastChangedAt } from './workflowChannelDetailLastChangedAt';
+import type { WorkflowChannelDetailLastChangedBy } from './workflowChannelDetailLastChangedBy';
 import type { PersonRef } from './personRef';
 import type { WorkflowSection } from './workflowSection';
 import type { WorkflowOption } from './workflowOption';
@@ -13,6 +16,10 @@ import type { WorkflowChannelDetailType } from './workflowChannelDetailType';
 
 export interface WorkflowChannelDetail {
   channel: WorkflowChannelRow;
+  identity: WorkflowIdentity;
+  last_changed_at?: WorkflowChannelDetailLastChangedAt;
+  /** Who made the newest change recorded for this channel (None when it was a data load or nothing is recorded). */
+  last_changed_by?: WorkflowChannelDetailLastChangedBy;
   missing_required: string[];
   people: PersonRef[];
   sections: WorkflowSection[];

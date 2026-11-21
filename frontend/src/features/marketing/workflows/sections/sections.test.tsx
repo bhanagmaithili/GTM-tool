@@ -19,7 +19,7 @@ vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => 
 
 const steps = [{ kind: "theme_request", label: "Topic", offset_days: 0 }, { kind: "agent", label: "Draft", offset_days: 1 }, { kind: "approve", label: "Approval", offset_days: 3 }];
 const options = { step_kinds: [{ value: "theme_request", label: "Ask for the theme" }, { value: "agent", label: "Agent step" }, { value: "review", label: "Review" }, { value: "approve", label: "Approve" }, { value: "publish", label: "Publish" }],
-  rhythms: [{ value: "weekly", label: "Every week" }, { value: "custom", label: "Every N days" }], piece_kinds: [{ value: "post", label: "Social post" }], studio_agents: [] };
+  rhythms: [{ value: "weekly", label: "Every week" }, { value: "custom", label: "Every N days" }], piece_kinds: [{ value: "post", label: "Social post" }], studio_agents: [], who: [{ value: "agent", label: "Agent" }, { value: "person", label: "A person" }], agent_actions: [{ value: "draft", label: "Write a draft from the brief" }], starts: [{ value: "slot", label: "When the slot opens" }], dues: [{ value: "3", label: "3 business days before" }], rounds: [{ value: "2", label: "2" }, { value: "3", label: "3" }], resubmits: [{ value: "back", label: "Straight back" }] };
 const view = (over = {}) => ({ channel_id: "c1", channel_name: "Blog", new_flow: false, editable: true, saved: true, template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps }, defaults: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps: steps.slice(0, 1) }, options, approval: { status: "not_approved" }, ...over });
 const data = { channel: { id: "c1" }, people: [{ id: "u1", name: "Harika" }, { id: "u2", name: "Raghav" }], sections: [] } as unknown as WorkflowChannelDetail;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
@@ -42,6 +42,28 @@ describe("Channel template sections", () => {
     expect(sent.steps[2]).toMatchObject({ kind: "review", approver_id: null });
   });
 
+  it("steps: offers every spec field, the send-back fields only on an approve step, and keeps send-backs pointing at the right step when one is removed", async () => {
+    h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps: [{ kind: "agent", label: "Draft" }, { kind: "review", label: "Review" }, { kind: "approve", label: "Approval", send_back_to: 2 }] } });
+    h.save.mockClear();
+    wrap(<SectionSteps data={data} readOnly={false} />);
+    expect(screen.getByLabelText("Step 3 person")).toBeTruthy();
+    expect(screen.queryByLabelText("Step 3 starts")).toBeNull(); // the advanced controls are under More, closed by default
+    await userEvent.click(screen.getByRole("button", { name: "Step 3 more" }));
+    for (const field of ["who does it", "what the agent does", "starts", "due"]) expect(screen.getByLabelText(`Step 3 ${field}`)).toBeTruthy();
+    expect(screen.getByLabelText("Add to step 3 tell when done")).toBeTruthy();
+    expect(screen.getByLabelText("Step 3 send back to")).toBeTruthy();
+    expect(screen.getByLabelText("Step 3 rounds allowed")).toBeTruthy();
+    expect(screen.getByLabelText("Step 3 when resubmitted")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Step 1 more" }));
+    await userEvent.selectOptions(screen.getByLabelText("Step 1 who does it"), "agent");
+    await userEvent.selectOptions(screen.getByLabelText("Step 3 rounds allowed"), "3");
+    await userEvent.click(screen.getByRole("button", { name: "Remove step 1" })); // the send-back to step 2 now points at step 1
+    await userEvent.click(screen.getByRole("button", { name: "Save steps" }));
+    const sent = h.save.mock.calls[0][0].data.steps;
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({ kind: "approve", send_back_to: 1, rounds: "3" });
+  });
+
   it("steps: read-only for someone who may not edit, with no buttons", () => {
     h.view = view();
     wrap(<SectionSteps data={data} readOnly />);
@@ -57,7 +79,7 @@ describe("Channel template sections", () => {
     await userEvent.type(screen.getByLabelText("Persona"), "CTOs");
     await userEvent.selectOptions(screen.getByLabelText("Rhythm"), "custom");
     await userEvent.type(screen.getByLabelText("Days between periods"), "10");
-    await userEvent.click(screen.getByRole("button", { name: "Save people and sequence" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save people" }));
     expect(h.save.mock.calls[0][0].data).toMatchObject({ owner_id: "u1", persona: "CTOs", rhythm: "custom", interval_days: 10, steps });
   });
 
