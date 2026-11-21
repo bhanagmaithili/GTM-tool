@@ -34,6 +34,8 @@ import { FinalFileLink } from "./FinalFileLink";
 import { HandPost } from "../toolpublish/HandPost";
 import { PostPanel } from "./PostPanel";
 import { StagingLink } from "./StagingLink";
+import { DraftItNow } from "./DraftItNow";
+import { PackageAgainButton } from "../sequences/PackageAgainButton";
 import { ToolPublishPanel } from "../toolpublish/ToolPublishPanel";
 import { ChainProgress } from "./ChainProgress";
 import { useFocusControl } from "./focusControl";
@@ -131,6 +133,12 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
       <SearchEvidence piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceClaims piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       {empty ? <EmptyDraft taskId={piece.theme_task_id} note={piece.empty_note} /> : null}
+      {empty && piece.run_actions?.can_draft_now ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <DraftItNow runId={piece.run_actions.run_id} pieceId={piece.id} />
+          <span className="text-fg-muted">Or write it yourself below.</span>
+        </div>
+      ) : null}
       <div data-focus="edit">
       <Field label="Draft">
         {piece.readable ? (
@@ -206,6 +214,12 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
       ) : null}
       <FaqPanel piece={piece} />
       <div className="flex flex-col gap-3" data-focus="publish">
+        {piece.run_actions?.can_package_again ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-fg-muted">Packaging failed.</span>
+            <PackageAgainButton run={{ id: piece.run_actions.run_id, piece_status: piece.status }} onSaved={refresh} />
+          </div>
+        ) : null}
         <HandPost piece={piece} />
         <PostPanel piece={piece} busy={busy} run={run} />
         <StagingLink piece={piece} />

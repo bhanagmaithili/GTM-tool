@@ -25,6 +25,7 @@ PART_OF = "part_of"  # the kind of a piece's resolved step when only its sequenc
 NO_TEXT = "The agent returned no text"
 STORED_WORDS = {"Studio finished but sent back no draft text": NO_TEXT}  # stored agent errors shown in plain words at display time (the record keeps its text)
 DRAFT_NOW_WHERE = " in Sequences (Edit, Periods)"  # the Draft now button lives on the Sequences page: any other screen says where
+PACKAGE_AGAIN_WHERE = "The button is in the piece's publish box (Take action opens it), or in Sequences (Edit, Periods)."  # M-1.2: where Package again is, so the row never names a button nobody can see
 RIVAL = "Needs a named rival and research. A comparison cannot be drafted without them."
 
 
@@ -197,7 +198,7 @@ def _resolve(f: Facts) -> Resolved:
     if st.kind == "publish" and piece is not None and piece.status == "approved":
         staged = piece.publish_state in ("staged", "edited")
         packed = "Approved and packaged. " if run.agent_state == "packaged" else "Approved. "
-        text = "Packaging failed: press Package again." if run.agent_state == "package_failed" else f"On staging in Framer. {name} deploys it; it is marked posted when the website shows it live." if staged else f"{packed}{name} makes it live, then marks it posted."
+        text = f"Packaging failed: press Package again. {PACKAGE_AGAIN_WHERE}" if run.agent_state == "package_failed" else f"On staging in Framer. {name} deploys it; it is marked posted when the website shows it live." if staged else f"{packed}{name} makes it live, then marks it posted."
         due = task.due_on if task else date.fromordinal(run.period_start.toordinal() + st.offset_days)
         return _timed(f, st, due, text, who, task_id=None, focus="publish", **keep)
     if task is not None:
@@ -208,5 +209,7 @@ def _resolve(f: Facts) -> Resolved:
         again = "press Draft now" if me else "presses Draft now"
         failed = f"{NO_TEXT}. {writer} {'write' if me else 'writes'} it, or {again}." if why == NO_TEXT else f"The agent could not write this draft{f' ({why})' if why else ''}. {writer} {'write' if me else 'writes'} it, or {again} again."
         what = {"agent": failed if run.agent_state == "failed" else f"The agent couldn't draft this period. {writer} {'draft' if me else 'drafts'} it.", "approve": "{n} approves it."}.get(st.kind, "{n}: " + plain_step(st) + ".")
+        if st.kind == "agent" and run.agent_state == "failed" and piece is not None and piece.status in ("draft", "sent_back"):  # M-1.1: the failed agent draft left a piece (empty): Take action opens it to write in; the task stays beside it as a reminder
+            return _timed(f, st, task.due_on, what.format(n=name), who, piece_id=piece.id, focus="edit", states=states)
         return _timed(f, st, task.due_on, what.format(n=name), who, task_id=task.task_id, states=states, piece_id=piece.id if piece else None)
     return Resolved("on_track", "On track.", f"Next: {plain_step(st)}.", st.position, plain_step(st), who, **keep)

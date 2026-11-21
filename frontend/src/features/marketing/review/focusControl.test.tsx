@@ -8,18 +8,21 @@ vi.mock("@/shared/ui", () => ({ toast }));
 
 function Probe({ focus, present }: { focus: string | null; present: boolean }) {
   useFocusControl(focus);
-  return present ? <div data-focus="approve"><button type="button">Approve</button></div> : <div />;
+  return <div ref={(el) => { if (el) el.style.overflowY = "auto"; }}>{present ? <div data-focus="approve"><button type="button">Approve</button></div> : <div />}</div>;
 }
 
 describe("Take action focus", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("scrolls to the named control, highlights it and moves focus into it", () => {
+  it("keeps the drawer at the top, highlights the named control and moves focus into it", () => {
     vi.useFakeTimers();
     Element.prototype.scrollIntoView = vi.fn();
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo;
     const view = render(<Probe focus="approve" present />);
     vi.advanceTimersByTime(200);
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled(); // never scrolled into the middle
     expect(view.container.querySelector("[data-focus]")).toHaveClass("ring-2");
     expect(document.activeElement).toBe(view.getByRole("button", { name: "Approve" }));
     vi.advanceTimersByTime(3000);

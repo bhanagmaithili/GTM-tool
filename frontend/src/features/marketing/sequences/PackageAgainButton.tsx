@@ -5,7 +5,7 @@ import type { ContentRunItem } from "@/shared/api/generated/model";
 import { Button, Dialog, toast } from "@/shared/ui";
 
 /** Package again: one paid Studio package run for a run whose packaging failed, on the approved piece. Owner, creator or admin; asks first; the approved piece is not changed; nothing is posted or sent. */
-export function PackageAgainButton({ run, onSaved }: { run: ContentRunItem; onSaved: () => void }) {
+export function PackageAgainButton({ run, onSaved }: { run: Pick<ContentRunItem, "id" | "piece_status">; onSaved: () => void }) {
   const [asking, setAsking] = useState(false);
   const again = usePackageAgainContentRun();
   const hint = run.piece_status && run.piece_status !== "approved" ? "Only an approved piece is packaged. This piece is not approved." : null;

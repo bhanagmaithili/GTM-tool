@@ -23161,6 +23161,17 @@
             "description": "The research notes an author pasted for an article or a comparison page (what the content pipeline's drafter reads as research); empty for every other kind or until set.",
             "title": "Research Notes"
           },
+          "run_actions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PieceRunActions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Draft it now / Package again for the run that made this piece, only for someone who may press them; empty otherwise."
+          },
           "stage": {
             "default": 1,
             "description": "Which approval stage it is in. Only a video has a second one: the script first, then the final file.",
@@ -74999,6 +75010,33 @@
           "answer"
         ],
         "title": "PieceFaqItem",
+        "type": "object"
+      },
+      "PieceRunActions": {
+        "description": "The paid-run buttons the drawer shows for the sequence run that made this piece. Each calls the run's own endpoint, asks first, and only runs on the click.",
+        "properties": {
+          "can_draft_now": {
+            "default": false,
+            "description": "An empty agent draft (not drafted, still waiting, or failed): Draft it now (POST /content-sequences/runs/{run_id}/draft).",
+            "title": "Can Draft Now",
+            "type": "boolean"
+          },
+          "can_package_again": {
+            "default": false,
+            "description": "The approved piece's package failed: Package again (POST /content-sequences/runs/{run_id}/package-again).",
+            "title": "Can Package Again",
+            "type": "boolean"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "PieceRunActions",
         "type": "object"
       },
       "PipelineBucket": {
