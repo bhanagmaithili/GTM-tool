@@ -9,14 +9,14 @@ type Opt = { value: string; label: string };
 const choices = (opts: Opt[], blank: string) => <><option value="">{blank}</option>{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</>;
 
 /** One step of the channel's template with every field of the spec: use, kind, who, person, agent action and Studio agent, starts, due, send-back, rounds, resubmit, comment and who is told. Starts nothing. */
-export function StepRow({ step, index, count, steps, people, options, locked, onChange, onMove, onRemove }: {
-  step: TemplateStep; index: number; count: number; steps: TemplateStep[]; people: PersonRef[]; options: ChannelTemplateOptions; locked: boolean;
+export function StepRow({ step, index, count, steps, people, options, locked, allowAgent = true, onChange, onMove, onRemove }: {
+  allowAgent?: boolean; step: TemplateStep; index: number; count: number; steps: TemplateStep[]; people: PersonRef[]; options: ChannelTemplateOptions; locked: boolean;
   onChange: (patch: Partial<TemplateStep>) => void; onMove: (by: number) => void; onRemove: () => void;
 }) {
   const [more, setMore] = useState(false);
   const n = index + 1;
   const approve = step.kind === "approve";
-  const kinds = options.step_kinds;
+  const kinds = options.step_kinds.filter((k) => allowAgent || k.value !== "agent"); // a project's steps are all done by people
   const names = people.map((p) => ({ value: p.id, label: p.name }));
   const onKind = (kind: TemplateStep["kind"]) => onChange({ kind, ...(kind !== "approve" ? { approver_id: null, send_back_to: null, rounds: null, resubmitted: null, comment_required: null } : {}), ...(kind !== "agent" ? { studio_agent: null } : {}) });
   return (
@@ -36,14 +36,14 @@ export function StepRow({ step, index, count, steps, people, options, locked, on
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 pl-7 text-xs text-fg-muted">
         <Select aria-label={`Step ${n} person`} className="w-44" value={step.person_id ?? ""} disabled={locked} onChange={(e) => onChange({ person_id: e.target.value || null })}>{choices(names, "Person: owner")}</Select>
-        {step.kind === "agent" ? <Select aria-label={`Step ${n} Studio agent`} className="w-52" value={step.studio_agent ?? ""} disabled={locked} onChange={(e) => onChange({ studio_agent: e.target.value || null })}>{choices(options.studio_agents, "Studio agent: existing")}</Select> : null}
+        {allowAgent && step.kind === "agent" ? <Select aria-label={`Step ${n} Studio agent`} className="w-52" value={step.studio_agent ?? ""} disabled={locked} onChange={(e) => onChange({ studio_agent: e.target.value || null })}>{choices(options.studio_agents, "Studio agent: existing")}</Select> : null}
         {approve ? <Select aria-label={`Step ${n} approver`} className="w-52" value={step.approver_id ?? ""} disabled={locked} onChange={(e) => onChange({ approver_id: e.target.value || null })}>{choices(names, "Approver: the channel's")}</Select> : null}
         <button type="button" aria-expanded={more} aria-label={`Step ${n} more`} className="ml-auto inline-flex items-center gap-1 text-fg-muted hover:text-fg" onClick={() => setMore(!more)}>More <ChevronDown className={`size-3.5 transition-transform ${more ? "rotate-180" : ""}`} /></button>
       </div>
       {more ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 pl-7 text-xs text-fg-muted">
           <Select aria-label={`Step ${n} who does it`} className="w-48" value={step.who ?? ""} disabled={locked} onChange={(e) => onChange({ who: e.target.value || null })}>{choices(options.who, "Who: not set")}</Select>
-          <Select aria-label={`Step ${n} what the agent does`} className="w-56" value={step.agent_action ?? ""} disabled={locked} onChange={(e) => onChange({ agent_action: e.target.value || null })}>{choices(options.agent_actions, "Agent does: not set")}</Select>
+          {allowAgent ? <Select aria-label={`Step ${n} what the agent does`} className="w-56" value={step.agent_action ?? ""} disabled={locked} onChange={(e) => onChange({ agent_action: e.target.value || null })}>{choices(options.agent_actions, "Agent does: not set")}</Select> : null}
           <Select aria-label={`Step ${n} starts`} className="w-56" value={step.starts ?? ""} disabled={locked} onChange={(e) => onChange({ starts: e.target.value || null })}>{choices(options.starts, "Starts: not set")}</Select>
           <Select aria-label={`Step ${n} due`} className="w-60" value={step.due ?? ""} disabled={locked} onChange={(e) => onChange({ due: e.target.value || null })}>{choices(options.dues, "Due: not set")}</Select>
           <label className="flex items-center gap-1.5">Day <Input aria-label={`Step ${n} days after the period starts`} type="number" min={0} max={365} className="w-20" value={step.offset_days ?? 0} disabled={locked} onChange={(e) => onChange({ offset_days: Math.min(365, Math.max(0, Number(e.target.value) || 0)) })} /></label>

@@ -13,4 +13,5 @@ export const ChannelTemplateRhythm = {
   weekly: 'weekly',
   monthly: 'monthly',
   custom: 'custom',
+  once: 'once',
 } as const;

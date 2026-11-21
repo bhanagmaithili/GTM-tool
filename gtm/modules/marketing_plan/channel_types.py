@@ -42,7 +42,7 @@ TYPES: tuple[ChannelType, ...] = (
     _t("event_stage", "Stage of an event", "a stage every event goes through", ["Identity", "Result goals", "People", "Notifications"], []),
     _t("customer_program", "Customer program", "a customer ask", [*_HEAD, "Customer program", "Notifications"], ["Ask the customer", "Customer sign-off", "Record the permission", "Use it"]),
     _t("target_list", "Target list", "a target contacted", [*_HEAD, "Target list", "Notifications"], ["Choose targets", "Draft the pitch", "Approval", "Send", "Follow up"]),
-    _t("project", "Project", "a one-off build", ["Identity", "Result goals", "People", "Workflow steps", "Project", "Notifications"], ["Specify", "Build", "Test", "Approval", "Launch"]),
+    _t("project", "Project", "a one-off build", ["Identity", "Output goal and schedule", "Result goals", "People", "Workflow steps", "Project", "Notifications"], ["Specify", "Build", "Test", "Approval", "Launch"], True),
     _t("signal_feed", "Signal feed", "a feed", ["Identity", "Result goals", "People", "Signal feed", "Notifications"], []),
 )
 BY_KEY = {t.key: t for t in TYPES}

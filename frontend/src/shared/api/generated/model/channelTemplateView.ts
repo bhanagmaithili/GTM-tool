@@ -9,6 +9,8 @@ import type { ChannelTemplate } from './channelTemplate';
 import type { ChannelTemplateOptions } from './channelTemplateOptions';
 
 export interface ChannelTemplateView {
+  /** False for a type whose steps are done by people only (a project): the page hides agent steps, the Studio agent and the agent action. */
+  allow_agent?: boolean;
   /** Whether Raghav or the CEO has approved this channel setup. */
   approval?: TemplateApproval;
   channel_id: string;

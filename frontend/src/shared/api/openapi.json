@@ -17102,7 +17102,8 @@
             "enum": [
               "weekly",
               "monthly",
-              "custom"
+              "custom",
+              "once"
             ],
             "title": "Rhythm",
             "type": "string"
@@ -17241,6 +17242,12 @@
       },
       "ChannelTemplateView": {
         "properties": {
+          "allow_agent": {
+            "default": true,
+            "description": "False for a type whose steps are done by people only (a project): the page hides agent steps, the Studio agent and the agent action.",
+            "title": "Allow Agent",
+            "type": "boolean"
+          },
           "approval": {
             "$ref": "#/components/schemas/TemplateApproval",
             "description": "Whether Raghav or the CEO has approved this channel setup."

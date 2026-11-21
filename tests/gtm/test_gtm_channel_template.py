@@ -32,7 +32,7 @@ async def test_the_template_is_saved_beside_the_older_setup_and_read_back_typed(
     first = (await api.get(f"{url}/template", headers=raghav)).json()
     assert first["saved"] is False and first["new_flow"] is False and first["editable"] is True
     assert [s["kind"] for s in first["template"]["steps"]] == [s["kind"] for s in first["defaults"]["steps"]]
-    assert first["options"]["studio_agents"] == [] and {o["value"] for o in first["options"]["rhythms"]} == {"weekly", "monthly", "custom"}
+    assert first["options"]["studio_agents"] == [] and {o["value"] for o in first["options"]["rhythms"]} == {"weekly", "monthly", "custom", "once"}
     body = {"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": " VP Engineering ", "motion": "B - SI partner leads", "piece_kind": "article", "rhythm": "custom", "interval_days": 10, "theme_request": "Which topic?",
             "steps": [*STEPS[:3], {"kind": "approve", "approver_id": str(raghav_id), "offset_days": 4}, STEPS[4]]}
     done = await api.put(f"{url}/template", json=body, headers=raghav)
@@ -144,3 +144,27 @@ async def test_template_ready_is_computed_by_the_server_from_owner_approver_pers
     other = await _channel(db_session, "LinkedIn ads")
     listed = (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"]
     assert next(c for c in listed if c["id"] == str(other.id))["template_ready"] is False  # a type whose module is not built is never ready
+
+
+async def test_a_project_channel_runs_the_template_with_people_steps_only_and_a_one_time_goal(api, db_session):
+    await _loaded(db_session)
+    raghav_id, raghav = await _person(db_session, "marketing_head", grant=True)
+    channel = await _channel(db_session, "ROI calculator")
+    url = f"{BASE}/channels/{channel.id}"
+    view = (await api.get(f"{url}/template", headers=raghav)).json()
+    assert view["editable"] is True and view["allow_agent"] is False and view["saved"] is False
+    d = view["defaults"]
+    assert [s["label"] for s in d["steps"]] == ["Specify", "Build", "Test", "Approval", "Launch"]
+    assert [s["kind"] for s in d["steps"]] == ["theme_request", "review", "review", "approve", "publish"] and all(s["who"] == "person" for s in d["steps"])
+    assert d["rhythm"] == "once" and any(o["value"] == "once" for o in view["options"]["rhythms"])
+    agent = {"steps": [{"kind": "agent", "label": "Build"}], "rhythm": "once"}
+    refused = await api.put(f"{url}/template", json=agent, headers=raghav)
+    assert refused.status_code == 422 and "people only" in refused.text
+    assert (await api.put(f"{url}/template", json={"steps": [{"kind": "review", "agent_action": "draft"}], "rhythm": "once"}, headers=raghav)).status_code == 422
+    body = {"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "Buyers sizing the cost", "motion": "A - Be found", "rhythm": "once", "steps": d["steps"]}
+    assert (await api.put(f"{url}/template", json=body, headers=raghav)).status_code == 200
+    detail = await api.put(f"{url}/setup", json={"sections": {"Output goal and schedule": {"period": "once", "starts_on": "2026-12-15"}}}, headers=raghav)
+    assert detail.status_code == 200, detail.text
+    row = next(c for c in (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"] if c["id"] == str(channel.id))
+    assert row["target_label"] == "Once" and row["template_ready"] is True and row["template_gaps"] == []  # the one-off goal counts as an output goal
+    assert (await api.put(f"{BASE}/channels/{channel.id}/new-flow", json={"on": True}, headers=raghav)).status_code == 403  # still the CEO's act

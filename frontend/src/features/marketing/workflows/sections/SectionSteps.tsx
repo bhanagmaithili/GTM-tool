@@ -30,12 +30,12 @@ export function SectionSteps({ data, readOnly }: { data: WorkflowChannelDetail; 
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <ol className="flex flex-col gap-2" aria-label="Template steps">
         {list.map((s, i) => (
-          <StepRow key={i} step={s} index={i} count={list.length} steps={list} people={people} options={view.options} locked={locked} onChange={(patch) => set(i, patch)} onMove={(by) => move(i, by)} onRemove={() => setSteps(removeAt(list, i))} />
+          <StepRow key={i} step={s} index={i} count={list.length} steps={list} people={people} options={view.options} locked={locked} allowAgent={view.allow_agent !== false} onChange={(patch) => set(i, patch)} onMove={(by) => move(i, by)} onRemove={() => setSteps(removeAt(list, i))} />
         ))}
       </ol>
       {locked ? <p className="text-xs text-fg-muted">{view.editable ? "Only marketing admins change the steps." : "Phase 2/3: this type's steps are shown read-only."}</p> : (
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" disabled={list.length >= 20} onClick={() => setSteps([...list, { kind: "agent", offset_days: 0 }])}><Plus className="size-3.5" /> Add a step</Button>
+          <Button variant="secondary" size="sm" disabled={list.length >= 20} onClick={() => setSteps([...list, { kind: view.allow_agent === false ? "review" : "agent", offset_days: 0 }])}><Plus className="size-3.5" /> Add a step</Button>
           <Button variant="ghost" size="sm" onClick={reset}>Use the type's default steps</Button>
           <span className="ml-auto self-center text-xs text-fg-muted">Save steps saves this section only.</span>
           <Button variant="primary" size="sm" disabled={steps === null || list.length === 0} loading={saving} onClick={onSave}>Save steps</Button>

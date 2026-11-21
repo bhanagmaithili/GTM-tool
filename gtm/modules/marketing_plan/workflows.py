@@ -198,6 +198,8 @@ async def save_setup(session: AsyncSession, actor_id: uuid.UUID, channel_id: uui
     out = sections.get("Output goal and schedule") or {}
     if "Output goal and schedule" in (body.sections or {}) and {"units", "period"} & set(body.sections["Output goal and schedule"]):
         units, period = out.get("units"), out.get("period")
+        if period == "once":
+            units = "1"  # a one-off goal has no number: one slot
         if units and period:
             before = (channel.target_count, channel.target_per)
             await target.set_target(session, motion, channel, actor_id, int(units), period)
@@ -291,7 +293,7 @@ def _template_view(channel: ChannelRecord, names: dict[uuid.UUID, str] | None = 
     defaults = channel_template.defaults_for(ctype.key if ctype else None)
     saved = channel_template.template_of(channel.setup)
     return channel_template.ChannelTemplateView(channel_id=channel.id, channel_name=channel.name, new_flow=bool(channel.new_flow), editable=bool(ctype and ctype.editable), saved=saved is not None,
-                                                template=saved or defaults, defaults=defaults, options=channel_template.options(), approval=channel_template.approval_of(channel.setup, names))
+                                                allow_agent=not (ctype and ctype.key in channel_template.NO_AGENT_TYPES), template=saved or defaults, defaults=defaults, options=channel_template.options(), approval=channel_template.approval_of(channel.setup, names))
 
 
 async def template_detail(session: AsyncSession, channel_id: uuid.UUID) -> channel_template.ChannelTemplateView:
@@ -319,6 +321,8 @@ async def save_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: 
         raise Unprocessable("Phase 2/3: the template of this kind of channel is built with its module. It is shown here read-only for now.")
     if not template.steps:
         raise Unprocessable("Steps: add at least one step.")
+    if ctype.key in channel_template.NO_AGENT_TYPES and any(step.kind == "agent" or step.studio_agent or step.agent_action not in (None, "none") for step in template.steps):
+        raise Unprocessable("A project has steps done by people only: no agent step, Studio agent or agent action.")
     people = [template.owner_id, *template.approver_ids, *(s.person_id for s in template.steps), *(s.approver_id for s in template.steps), *(t for s in template.steps for t in s.tell_ids)]
     await edit.require_users(session, *people)
     setup = dict(channel.setup or {})

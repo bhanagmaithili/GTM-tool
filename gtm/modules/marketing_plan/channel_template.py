@@ -20,13 +20,14 @@ from gtm.modules.marketing_plan import channel_types, setup_spec
 from gtm.platform.schemas import PersonRef
 
 TemplateStepKind = Literal["theme_request", "agent", "review", "approve", "publish"]
-Rhythm = Literal["weekly", "monthly", "custom"]
+Rhythm = Literal["weekly", "monthly", "custom", "once"]
 KEY = "template"
 MAX_STEPS = 20
+NO_AGENT_TYPES = ("project",)  # types whose steps are all done by people: no agent step, Studio agent or agent action
 MAX_APPROVERS = 2  # the first approves, the second (optional) approves after the first
 
 STEP_KIND_OPTIONS: tuple[tuple[str, str], ...] = (("theme_request", "Ask for the theme"), ("agent", "Agent step"), ("review", "Review"), ("approve", "Approve"), ("publish", "Publish"))
-RHYTHM_OPTIONS: tuple[tuple[str, str], ...] = (("weekly", "Every week"), ("monthly", "Every month"), ("custom", "Every N days"))
+RHYTHM_OPTIONS: tuple[tuple[str, str], ...] = (("weekly", "Every week"), ("monthly", "Every month"), ("custom", "Every N days"), ("once", "One time only"))
 PIECE_KIND_OPTIONS: tuple[tuple[str, str], ...] = (
     ("post", "Social post"), ("article", "Article"), ("page", "Page"), ("comparison_page", "Comparison page"), ("case_study", "Case study"), ("newsletter", "Newsletter issue"),
     ("founder_post", "Founder post"), ("video", "Video"), ("other", "Other"),
@@ -158,6 +159,7 @@ class ChannelTemplateView(BaseModel):
     template: ChannelTemplate = Field(description="What is saved, or the defaults while nothing is saved.")
     defaults: ChannelTemplate = Field(description="The type's defaults: steps from the registry's default steps, weekly rhythm, post kind.")
     options: ChannelTemplateOptions
+    allow_agent: bool = Field(True, description="False for a type whose steps are done by people only (a project): the page hides agent steps, the Studio agent and the agent action.")
     approval: TemplateApproval = Field(default_factory=TemplateApproval, description="Whether Raghav or the CEO has approved this channel setup.")
 
 
@@ -178,16 +180,21 @@ def kind_of_step(name: str) -> TemplateStepKind:
         return "review"
     if "publish" in n or "post" in n:
         return "publish"
-    if "topic" in n or "brief" in n or "theme" in n:
+    if "topic" in n or "brief" in n or "theme" in n or "specify" in n:
         return "theme_request"
+    if n in ("build", "test"):
+        return "review"  # a project's build and test are done by a person
+    if "launch" in n:
+        return "publish"
     return "agent"
 
 
 def defaults_for(type_key: str | None) -> ChannelTemplate:
     """A type's default template: its registry default steps as typed steps, spaced one day apart, weekly, post."""
     ctype = channel_types.BY_KEY.get(type_key or "")
-    steps = [TemplateStep(kind=kind_of_step(name), label=name, offset_days=min(n, 365)) for n, name in enumerate(ctype.steps if ctype else ())]
-    return ChannelTemplate(steps=steps)
+    people_only = bool(ctype and ctype.key in NO_AGENT_TYPES)
+    steps = [TemplateStep(kind=kind_of_step(name), label=name, offset_days=min(n, 365), **({"who": "person"} if people_only else {})) for n, name in enumerate(ctype.steps if ctype else ())]
+    return ChannelTemplate(steps=steps, rhythm="once" if people_only else "weekly")
 
 
 def template_of(setup: dict[str, Any] | None) -> ChannelTemplate | None:

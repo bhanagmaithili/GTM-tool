@@ -41,7 +41,7 @@ def _ov(*pairs: tuple[str, str]) -> tuple[Opt, ...]:
     return tuple(pairs)
 
 
-PERIODS: tuple[Opt, ...] = (("week", "Week"), ("fortnight", "2 weeks"), ("month", "Month"), ("quarter", "Quarter"), ("year", "Year"))
+PERIODS: tuple[Opt, ...] = (("week", "Week"), ("fortnight", "2 weeks"), ("month", "Month"), ("quarter", "Quarter"), ("year", "Year"), ("once", "Once (one slot)"))
 STATUSES: tuple[Opt, ...] = (("active", "Active"), ("paused", "Paused"), ("draft", "Draft (not started)"), ("parked", "Parked"))
 CHECK = {"checker": (("long", "Long-form checker"), ("social", "Social checker"), ("none", "None"))}
 
@@ -114,12 +114,17 @@ COMMUNITIES = (
     Field("disclosure", "Disclosure", "dropdown", _ov(("always", "Always say we are Beacon"), ("asked", "Only when asked")), "always"),
     Field("thread_link", "Link to the thread", "text", (), None, False, "Required when marking an answer posted.", 500),
 )
+PROJECT = (
+    Field("deliverable", "What is being made", "text", (), None, False, "The one-off deliverable, for example a calculator page or a report.", 300),
+    Field("launch_on", "Launch date", "date", (), None, False, "When it goes live."),
+    Field("work_link", "Link to the work", "text", (), None, False, "Where the work is tracked or drafted.", 500),
+)
 IDENTITY = (Field("what_for", "What it is for", "text", (), None, False, "Up to 200 characters."),)
 
 # Section name (as the types list them) -> its fields. The sections that have no fields here (Result goals, Workflow steps) are built from other records.
 SECTIONS: dict[str, tuple[Field, ...]] = {
     "Identity": IDENTITY, "Output goal and schedule": OUTPUT, "People": PEOPLE, "Content template": CONTENT, "Destination and publishing": DESTINATION, "Research inputs": RESEARCH,
-    "Notifications": NOTIFICATIONS, "AI-answers tracking": AI_TRACKING, "Communities": COMMUNITIES,
+    "Notifications": NOTIFICATIONS, "AI-answers tracking": AI_TRACKING, "Communities": COMMUNITIES, "Project": PROJECT,
 }
 STEP_KINDS = _ov(("agent", "Agent step"), ("person", "Person step"), ("approval", "Approval (checker)"), ("outside", "Outside party (customer or vendor)"))
 STEP_WHO = _ov(("agent", "Agent"), ("agent_person", "Agent, then a person"), ("person", "A person"), ("outside", "Outside party"))

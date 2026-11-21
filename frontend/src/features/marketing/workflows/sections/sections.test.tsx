@@ -102,3 +102,18 @@ describe("Channel template sections", () => {
     h.view = view({ saved: false });
   });
 });
+
+describe("Channel template sections: a project", () => {
+  it("steps: offers no agent kind, Studio agent or agent action when the type has people steps only", async () => {
+    h.view = view({ allow_agent: false, template: { piece_kind: "post", rhythm: "once", approver_ids: [], steps: [{ kind: "theme_request", label: "Specify" }, { kind: "review", label: "Build" }, { kind: "approve", label: "Approval" }] } });
+    wrap(<SectionSteps data={data} readOnly={false} />);
+    const kinds = Array.from((screen.getByLabelText("Step 2 kind") as HTMLSelectElement).options).map((o) => o.value);
+    expect(kinds).not.toContain("agent");
+    expect(screen.queryByLabelText("Step 2 Studio agent")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Step 2 more" }));
+    expect(screen.queryByLabelText("Step 2 what the agent does")).toBeNull();
+    expect(screen.getByLabelText("Step 2 who does it")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Add a step" }));
+    expect((screen.getByLabelText("Step 4 kind") as HTMLSelectElement).value).toBe("review"); // a new step is a person step
+  });
+});

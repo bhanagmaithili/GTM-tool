@@ -41,7 +41,7 @@ def test_the_registry_covers_all_52_plan_channels_once_with_a_known_category_and
 
 def test_every_types_sections_have_fields_or_are_built_from_other_records_and_the_defaults_come_from_the_spec():
     editable = [t.key for t in channel_types.TYPES if t.editable]
-    assert editable == ["piece", "ai_answers", "community_answer"]
+    assert editable == ["piece", "ai_answers", "community_answer", "project"]  # a project runs the template with people steps (Rakesh: all 14 Content channels run through the new flow)
     for t in channel_types.TYPES:
         assert all(s in {"Identity", "Result goals", "People", "Notifications", "Workflow steps", "Output goal and schedule", "Content template", "Destination and publishing", "Research inputs", "AI-answers tracking", "Communities",
                          "Listing", "Audit", "Campaign", "Account play", "Event lane", "Customer program", "Target list", "Project", "Signal feed"} for s in t.sections)
