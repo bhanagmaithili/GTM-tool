@@ -10,7 +10,7 @@ type Draft = Pick<ChannelTemplate, "owner_id" | "approver_ids" | "persona" | "mo
 const pick = (t: ChannelTemplate): Draft => ({ owner_id: t.owner_id ?? null, approver_ids: t.approver_ids ?? [], persona: t.persona ?? null, motion: t.motion ?? null, piece_kind: t.piece_kind, rhythm: t.rhythm, interval_days: t.interval_days ?? null, theme_request: t.theme_request ?? null });
 
 /** People and what each new piece of the channel starts with: author (owner), researcher, up to two approvers, persona, motion text, piece kind, rhythm and the theme request wording. Saves with the rest of the template. Starts nothing. */
-export function SectionPeople({ data, readOnly }: { data: WorkflowChannelDetail; readOnly: boolean }) {
+export function SectionPeople({ data, readOnly, showAuthor = true }: { data: WorkflowChannelDetail; readOnly: boolean; showAuthor?: boolean }) {
   const { view, query, save, saving } = useChannelTemplate(data.channel.id);
   const saveSetup = useWorkflowSaveSetup();
   const savedResearcher = ((data.sections.find((s) => s.name === "People")?.values ?? {}) as Record<string, unknown>).researcher as string | undefined;
@@ -35,9 +35,11 @@ export function SectionPeople({ data, readOnly }: { data: WorkflowChannelDetail;
   return (
     <section className="flex flex-col gap-3" aria-label="People">
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      {showAuthor ? (
       <Field label="Author (owner)" hint="Writes the pieces for this channel; the channel's owner when left empty.">
         <Select aria-label="Author" className="max-w-sm" value={d.owner_id ?? ""} disabled={locked} onChange={(e) => set({ owner_id: e.target.value || null })}><option value="">The channel's owner</option>{people.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
       </Field>
+      ) : null}
       <Field label="Researcher" hint="Reviews research. Needed only when a research step is used.">
         <Select aria-label="Researcher" className="max-w-sm" value={who} disabled={locked} onChange={(e) => setResearcher(e.target.value)}><option value="">Not set</option>{people.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
       </Field>

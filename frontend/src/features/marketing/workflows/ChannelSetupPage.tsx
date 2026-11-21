@@ -117,7 +117,10 @@ export function ChannelSetupPage() {
       id: "People and approval", label: "People and approval",
       node: (
         <div className="flex flex-col gap-3">
-          <SectionFrame title="People and approval" muted={readOnly}><SectionPeople data={data} readOnly={readOnly} /></SectionFrame>
+          <SectionFrame title="People and approval" muted={readOnly}>
+            <Field label="Owner or author" hint="Owns the channel and writes its pieces. Shown in the channel list."><PersonSelect label="Owner or author" people={data.people} value={owner} readOnly={readOnly} onChange={setOwner} /></Field>
+            <SectionPeople data={data} readOnly={readOnly} showAuthor={false} />
+          </SectionFrame>
           {peopleRest && (peopleRest.fields ?? []).length ? <SectionForm section={{ ...peopleRest, name: "Backup and escalation" }} values={merged(people!)} readOnly={readOnly || !people!.editable} people={data.people} onChange={onField("People")} /> : null}
           <SectionApproval data={data} readOnly={readOnly} />
         </div>
@@ -139,7 +142,6 @@ export function ChannelSetupPage() {
       id: "Advanced", label: "Advanced",
       node: (
         <SectionFrame title="Advanced" note="Rarely changed." muted={readOnly}>
-          <Field label="Owner or author"><PersonSelect label="Owner or author" people={data.people} value={owner} readOnly={readOnly} onChange={setOwner} /></Field>
           <Field label="Status" hint="Paused stops new slots; work already open continues.">
             <Select aria-label="Status" value={status} disabled={readOnly} onChange={(e) => setStatus(e.target.value)}>{data.statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</Select>
           </Field>

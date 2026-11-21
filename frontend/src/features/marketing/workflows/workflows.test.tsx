@@ -169,12 +169,14 @@ describe("Workflows: Identity, People and the footer", () => {
     await openSection("Identity");
     expect((screen.getByLabelText("What it is for") as HTMLInputElement).value).toBe("Answers buyers' questions");
     expect(screen.getByLabelText("Category").tagName).toBe("SELECT");
+    expect(screen.queryByLabelText("Owner or author")).toBeNull();
   });
   it("People shows CP1's author/approvers once, plus backup and escalation from the type, with no checkbox list", async () => {
     h.detail = withFields();
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
     await openSection("People and approval");
     expect(screen.getByText("People section")).toBeTruthy();
+    expect(screen.getAllByLabelText("Owner or author")).toHaveLength(1); // one select, in People, not in Identity or Advanced
     expect(screen.getByLabelText("Backup")).toBeTruthy();
     expect(screen.queryByLabelText("Researcher")).toBeNull(); // CP1's section carries researcher and approvers
     expect(document.querySelector('input[type="checkbox"]')).toBeNull();
