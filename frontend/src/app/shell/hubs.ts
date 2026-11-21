@@ -115,7 +115,7 @@ export const MARKETING_HUBS: Hub[] = [
 ];
 
 /**
- * The new Marketing menu (spec section 1), for the named people only (Raghav, Harika, Vinay): My day; Content = Plan, Research, Pieces, Publish; Workflows = Channels, Goals, Connections; Events; Leads.
+ * The new Marketing menu (spec section 1), for everyone who has the Marketing menu (the server's answer says which Content pages and whether Workflows each person may open): My day; Content = Plan, Research, Pieces, Publish; Workflows = Channels, Goals, Connections; Events; Leads.
  * It reuses the hubs above, so no route changes and no old page is retired. Only pages that exist today are listed (Pieces joins when its list page does); the server's answer (`menu`) says which
  * Content pages and whether Workflows this person sees. The stand-alone old Content and Workflows hubs are replaced here and nowhere else; every other old hub stays below the new groups, so no one's daily work leaves the menu.
  */

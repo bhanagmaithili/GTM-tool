@@ -85,16 +85,16 @@ async def my_access(session: AsyncSession, actor: Actor) -> dict[str, bool]:
 
 
 async def my_menu(session: AsyncSession, actor: Actor) -> dict:
-    """Which Marketing menu groups this person sees (the layout in spec section 1). The new layout is only for the named people: Raghav (a marketing admin who is not the CEO),
-    the named planner (Harika) and the named researcher (Vinay). Everyone else, the CEO included, keeps today's menu, so ``new_menu`` is False and nothing else is set."""
+    """Which Marketing menu groups this person sees (the layout in spec section 1). The new layout is for everyone who has the Marketing menu, the CEO included; each entry is still
+    hidden where the person lacks the right to open its page (the same checks as the pages: marketing admin, named planner, named researcher, the publish door). Workflows is for marketing admins.
+    ``new_menu`` is False for people outside Marketing, who keep their own menus."""
     from gtm.modules.content_publish import access as publish_access  # late: content_publish imports from content, which this module must not pull in at load
 
-    named = await people(session)
-    boss = is_marketing_admin(actor) and actor.role != "ceo"
-    plan, research = actor.user_id in named["planners"], actor.user_id in named["researchers"]
-    new_menu = actor.can("marketing_workspace") and (boss or plan or research)
-    if not new_menu:
+    boss = is_marketing_admin(actor)  # the CEO by role, Raghav by name
+    if not (boss or actor.can("marketing_workspace")):
         return {"new_menu": False, "content": [], "workflows": False}
+    named = await people(session)
+    plan, research = actor.user_id in named["planners"], actor.user_id in named["researchers"]
     publish = publish_access.may_see(actor, await publish_access.stored(session))
     content = [name for name, on in (("plan", boss or plan), ("research", boss or research), ("publish", boss or plan or publish)) if on]
     return {"new_menu": True, "content": content, "workflows": boss}
