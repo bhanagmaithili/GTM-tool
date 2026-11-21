@@ -145,3 +145,33 @@ describe("the Test tag", () => {
     expect(screen.queryByText("Test")).toBeNull();
   });
 });
+
+describe("the customer account picker (a case study goes to the account owner)", () => {
+  const accounts = [{ id: "ac1", name: "Encore Health", owner: "Olive Owner" }, { id: "ac2", name: "Zenith Corp", owner: "Olive Owner" }];
+  const owner = { kind: "case_study", status: "draft", can_edit: true, can_review: false, can_submit: true, account: null };
+  const show = (data: Record<string, unknown>) => {
+    open(piece(data));
+    api.fetch.mockImplementation(async (url: string) => (url.includes("/content-publish/accounts") ? accounts : { open: true }));
+  };
+
+  it("shows for a case study, says why, and blocks Send for review until an account is picked", async () => {
+    show(owner);
+    expect(await screen.findByText(/goes to the account owner for approval/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Send for review" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Send for review needs the customer account: pick one above.")).toBeTruthy();
+    await userEvent.selectOptions(await screen.findByLabelText("Account"), "ac1");
+    await waitFor(() => expect(api.change).toHaveBeenCalledWith({ pieceId: "p1", data: { account_id: "ac1" } }));
+  });
+
+  it("is not shown for a piece that does not go to the account owner, and not to a reader", async () => {
+    show({ ...owner, kind: "article" });
+    await screen.findByRole("button", { name: "Send for review" });
+    expect(screen.queryByText(/goes to the account owner/)).toBeNull();
+  });
+
+  it("lets Send for review through once the account is named", async () => {
+    show({ ...owner, account: { id: "ac1", name: "Encore Health" } });
+    await screen.findByLabelText("Account");
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send for review" }) as HTMLButtonElement).disabled).toBe(false));
+  });
+});

@@ -82,3 +82,9 @@ class PieceListRow(BaseModel):
 class PieceList(BaseModel):
     rows: list[PieceListRow]
     channels: list[str] = Field(description="The channels on the new flow that have pieces, for the Channel filter.")
+
+
+class AccountRef(BaseModel):
+    id: uuid.UUID
+    name: str
+    owner: str | None = Field(None, description="The account's owner: who a piece about it goes to for approval.")
