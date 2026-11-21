@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content_plan import flag, output_goal, research, schedule
+from gtm.modules.content_plan import channel_flow, flag, output_goal, research, schedule
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions
 from gtm.modules.content_sequences import agent, run_steps, service
@@ -48,11 +48,45 @@ def _planned(run: Run) -> date | None:
         return None
 
 
+async def _create_from_channel(session: AsyncSession, channel: str, template: list[Any], today: date, now: datetime, hols: frozenset[date]) -> dict[str, Any]:
+    """New-flow path: slots hang on the channel (sequence_id NULL, channel_key set), steps snapshotted from the channel's template. Only when the channel is set up and approved, Active, and has an output goal with a start date."""
+    row = await flag.channel_of(session, channel)
+    if row is None:
+        return {"channel": channel, "created": 0, "note": "The channel record was not found, so no slots are made."}
+    ok, reason = await channel_flow.is_ready(session, row)
+    if not ok:
+        return {"channel": channel, "created": 0, "note": f"The channel is not set up and approved yet, so no slots are made. {reason}".strip()}
+    if output_goal.status_of(row) != "active":
+        return {"channel": channel, "created": 0, "note": "The channel is not Active (Paused, Draft or Parked), so no new slots are made."}
+    goal = output_goal.of_channel(row)
+    if goal is None or goal.starts_on is None:
+        return {"channel": channel, "created": 0, "note": "The channel's output goal (units, period and start date) is not set."}
+    key = flag.norm(channel)
+    have = set((await session.scalars(select(Run.publish_on).where(Run.sequence_id.is_(None), Run.channel_key == key, Run.slot_state.is_not(None)))).all())
+    skip = hols if goal.skip_holidays else frozenset()
+    made = 0
+    for day in schedule.slot_dates(goal, today, skip):
+        if day in have:
+            continue
+        start = schedule.shift_working(day, -schedule.LEAD_BUSINESS_DAYS, skip)
+        won = await session.execute(insert(Run).values(id=uuid.uuid4(), sequence_id=None, channel_key=key, period_start=start, slot_state="to_plan", publish_on=day, brief={"planned_on": day.isoformat()}, created_at=now)
+                                    .on_conflict_do_nothing(index_elements=["channel_key", "publish_on"], index_where=Run.sequence_id.is_(None)).returning(Run.id))  # fmt: skip
+        slot_id = won.scalar_one_or_none()
+        if slot_id is not None:
+            made += 1
+            await run_steps.snapshot(session, await session.get(Run, slot_id), template)
+    return {"channel": channel, "created": made, "note": None if made else "Already up to date."}
+
+
 async def create_ahead(session: AsyncSession, today: date, now: datetime) -> list[dict[str, Any]]:
     """Make the empty slots each new-flow channel's output goal calls for over its 'create slots ahead' window. Idempotent per (sequence, publish date); returns one line per channel."""
     out: list[dict[str, Any]] = []
     hols = await holidays(session)
     for channel in sorted(await flag.channels_on(session)):
+        template = await channel_flow.template_steps(session, channel)
+        if template is not None:  # the channel has its own template: slots come from its setup, never from a sequence
+            out.append(await _create_from_channel(session, channel, template, today, now, hols))
+            continue
         seq = await sequence_for(session, channel)
         if seq is None:
             out.append({"channel": channel, "created": 0, "note": NO_APPROVED.format(channel=channel)})
