@@ -16552,6 +16552,31 @@
         "title": "ChannelChange",
         "type": "object"
       },
+      "ChannelGoals": {
+        "properties": {
+          "channel_goals": {
+            "items": {
+              "$ref": "#/components/schemas/GoalView"
+            },
+            "title": "Channel Goals",
+            "type": "array"
+          },
+          "counts_toward": {
+            "description": "Higher-level goals (its motion, its category) that count this channel, read only. Each is its own target, not a sum of the channels'.",
+            "items": {
+              "$ref": "#/components/schemas/GoalView"
+            },
+            "title": "Counts Toward",
+            "type": "array"
+          }
+        },
+        "required": [
+          "channel_goals",
+          "counts_toward"
+        ],
+        "title": "ChannelGoals",
+        "type": "object"
+      },
       "ChannelLine": {
         "description": "A row opened by channel, or a channel opened by rep. Same columns as the row above, and the lines add up to it.",
         "properties": {
@@ -45334,6 +45359,139 @@
         "title": "GateDelivery",
         "type": "object"
       },
+      "GoalBody": {
+        "properties": {
+          "applies_to": {
+            "description": "A motion (its name or key), a category, or a channel id, by the level.",
+            "title": "Applies To",
+            "type": "string"
+          },
+          "by_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Date"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "effective_from": {
+            "default": "period_start",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "orange_below": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orange Below"
+          },
+          "owner_user_id": {
+            "format": "uuid",
+            "title": "Owner User Id",
+            "type": "string"
+          },
+          "red_below": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Red Below"
+          },
+          "target": {
+            "minimum": 0.0,
+            "title": "Target",
+            "type": "number"
+          }
+        },
+        "required": [
+          "level",
+          "applies_to",
+          "metric",
+          "target",
+          "measured",
+          "owner_user_id"
+        ],
+        "title": "GoalBody",
+        "type": "object"
+      },
+      "GoalChange": {
+        "description": "What may change on a goal besides its target: who owns it and its colour thresholds. Its level, metric and measure never change (make a new goal).",
+        "properties": {
+          "orange_below": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orange Below"
+          },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
+          },
+          "red_below": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Red Below"
+          }
+        },
+        "title": "GoalChange",
+        "type": "object"
+      },
       "GoalHistoryItem": {
         "properties": {
           "at": {
@@ -45367,6 +45525,81 @@
           "at"
         ],
         "title": "GoalHistoryItem",
+        "type": "object"
+      },
+      "GoalList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GoalView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "GoalList",
+        "type": "object"
+      },
+      "GoalOptions": {
+        "description": "The dropdowns of the Add a goal form.",
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "effective_from": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Effective From",
+            "type": "object"
+          },
+          "levels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "measured": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Measured",
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "orange_below": {
+            "title": "Orange Below",
+            "type": "number"
+          },
+          "red_below": {
+            "title": "Red Below",
+            "type": "number"
+          }
+        },
+        "required": [
+          "levels",
+          "categories",
+          "metrics",
+          "measured",
+          "effective_from",
+          "red_below",
+          "orange_below"
+        ],
+        "title": "GoalOptions",
         "type": "object"
       },
       "GoalProgress": {
@@ -45403,6 +45636,186 @@
           "actual"
         ],
         "title": "GoalProgress",
+        "type": "object"
+      },
+      "GoalTarget": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effective_from": {
+            "format": "date",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "target": {
+            "title": "Target",
+            "type": "number"
+          }
+        },
+        "required": [
+          "target",
+          "effective_from",
+          "at"
+        ],
+        "title": "GoalTarget",
+        "type": "object"
+      },
+      "GoalView": {
+        "properties": {
+          "applies_to": {
+            "description": "The motion's name, the category, or the channel's name.",
+            "title": "Applies To",
+            "type": "string"
+          },
+          "archived": {
+            "default": false,
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "by_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Date"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "channel_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
+          "history": {
+            "description": "Every target the goal has had, oldest first. Earlier periods are judged against the one that applied then.",
+            "items": {
+              "$ref": "#/components/schemas/GoalTarget"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "level": {
+            "description": "motion, category or channel.",
+            "title": "Level",
+            "type": "string"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "string"
+          },
+          "measured_label": {
+            "title": "Measured Label",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "metric_label": {
+            "title": "Metric Label",
+            "type": "string"
+          },
+          "motion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion Id"
+          },
+          "orange_below": {
+            "title": "Orange Below",
+            "type": "number"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "red_below": {
+            "title": "Red Below",
+            "type": "number"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The target in effect today (None before the first one applies).",
+            "title": "Target"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "applies_to",
+          "metric",
+          "metric_label",
+          "measured",
+          "measured_label",
+          "owner",
+          "red_below",
+          "orange_below",
+          "target",
+          "history"
+        ],
+        "title": "GoalView",
         "type": "object"
       },
       "Goals": {
@@ -105511,6 +105924,48 @@
         "title": "TargetBody",
         "type": "object"
       },
+      "TargetChange": {
+        "properties": {
+          "effective_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "effective_from": {
+            "default": "period_start",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "target": {
+            "minimum": 0.0,
+            "title": "Target",
+            "type": "number"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "title": "TargetChange",
+        "type": "object"
+      },
       "TargetProgress": {
         "properties": {
           "attained_arr": {
@@ -154219,6 +154674,392 @@
         "summary": "Upload Search Console Rows",
         "tags": [
           "marketing-gaps"
+        ]
+      }
+    },
+    "/api/v2/marketing/goals": {
+      "get": {
+        "operationId": "list_goals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applies_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Applies To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Goals",
+        "tags": [
+          "marketing goals"
+        ]
+      },
+      "post": {
+        "operationId": "add_goal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Goal",
+        "tags": [
+          "marketing goals"
+        ]
+      }
+    },
+    "/api/v2/marketing/goals/by-channel/{channel_id}": {
+      "get": {
+        "operationId": "channel_goals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelGoals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Channel Goals",
+        "tags": [
+          "marketing goals"
+        ]
+      }
+    },
+    "/api/v2/marketing/goals/options": {
+      "get": {
+        "operationId": "goal_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Goal Options",
+        "tags": [
+          "marketing goals"
+        ]
+      }
+    },
+    "/api/v2/marketing/goals/{goal_id}": {
+      "delete": {
+        "description": "Archives the goal (it keeps its history); a goal is never deleted.",
+        "operationId": "archive_goal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Goal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Goal",
+        "tags": [
+          "marketing goals"
+        ]
+      },
+      "get": {
+        "operationId": "get_goal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Goal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Goal",
+        "tags": [
+          "marketing goals"
+        ]
+      },
+      "put": {
+        "description": "Owner and colour thresholds. The target is changed with POST .../targets; the level, metric and measure never change.",
+        "operationId": "change_goal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Goal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Goal",
+        "tags": [
+          "marketing goals"
+        ]
+      }
+    },
+    "/api/v2/marketing/goals/{goal_id}/targets": {
+      "post": {
+        "description": "Add a new target from an effective date. Earlier periods keep the target that applied then.",
+        "operationId": "change_target",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Goal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Target",
+        "tags": [
+          "marketing goals"
         ]
       }
     },
