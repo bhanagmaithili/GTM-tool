@@ -27,6 +27,7 @@ export interface SlotItem {
   missing: string[];
   research_state: "none" | "suggested" | "approved" | "rejected";
   research_keywords: ResearchKeyword[];
+  owner: { id: string; name: string } | null; // the channel's owner (the Owner filter)
 }
 export interface SlotList {
   to_plan: SlotItem[];
@@ -66,6 +67,21 @@ export function useMoveDate() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ runId, publishOn }: { runId: string; publishOn: string }) => apiFetch<SlotItem>(`${BASE}/slots/${runId}/publish-on`, { method: "PUT", body: JSON.stringify({ publish_on: publishOn }), headers: json }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
+  });
+}
+
+export interface NewSlot {
+  channel: string;
+  publish_on: string;
+  topic?: string; // saved as the slot's topic
+}
+
+/** Add an unplanned piece: a slot made by hand for a channel. Starts nothing; it lands in To plan. */
+export function useAddSlot() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: NewSlot) => apiFetch<SlotItem>(`${BASE}/slots`, { method: "POST", body: JSON.stringify(body), headers: json }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
   });
 }
