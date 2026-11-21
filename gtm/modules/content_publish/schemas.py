@@ -50,3 +50,20 @@ class LinkedinPosted(BaseModel):
 
 class PieceDoor(BaseModel):
     open: bool = Field(description="True when this piece's channel is on the new flow and you may use the piece page. The page opens only then; otherwise the piece stays in Review and send.")
+
+
+class PieceListRow(BaseModel):
+    piece_id: uuid.UUID
+    title: str
+    kind: str
+    channel: str | None
+    status: Literal["draft", "in_review", "sent_back", "approved", "posted"]
+    waiting_on: str | None = Field(description="Who it is waiting on now.")
+    waiting_on_id: uuid.UUID | None
+    author: str | None
+    updated_at: datetime
+
+
+class PieceList(BaseModel):
+    rows: list[PieceListRow]
+    channels: list[str] = Field(description="The channels on the new flow that have pieces, for the Channel filter.")

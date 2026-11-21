@@ -8,9 +8,9 @@ from fastapi import APIRouter
 
 from gtm.modules.content import posting, service as content
 from gtm.modules.content.models import ContentPieceEventRecord as Event
-from gtm.modules.content.schemas import ContentPieceDetail, MarkPosted
+from gtm.modules.content.schemas import ContentPieceDetail, MarkPosted, Status
 from gtm.modules.content_publish import access, service
-from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, NewFlowSettings, PieceDoor, PublishProfileIn, PublishList
+from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, NewFlowSettings, PieceDoor, PieceList, PublishProfileIn, PublishList
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound, Unprocessable
@@ -23,6 +23,14 @@ async def list_publish_rows(session: DbSession, actor: CurrentActor, destination
     """Approved and posted pieces of the channels on the new flow, by destination."""
     on = await access.need_access(session, actor)
     return PublishList(rows=await service.rows(session, on, destination))
+
+
+@router.get("/pieces", response_model=PieceList)
+async def list_pieces(session: DbSession, actor: CurrentActor, status: Status | None = None, channel: str | None = None) -> PieceList:
+    """Content > Pieces: every piece of the channels on the new flow, by where it is. Read only; each row opens the piece page. Same door as the page: Raghav's role or named people."""
+    on = await access.need_access(session, actor)
+    rows, channels = await service.piece_rows(session, on, status, channel)
+    return PieceList(rows=rows, channels=channels)
 
 
 @router.get("/settings", response_model=NewFlowSettings)
