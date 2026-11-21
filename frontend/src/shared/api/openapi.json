@@ -101620,6 +101620,29 @@
             "description": "The piece the draft made, once it exists.",
             "title": "Piece Id"
           },
+          "piece_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Status"
+          },
+          "piece_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its title, read from the piece itself: a Done slot always shows the piece it claims.",
+            "title": "Piece Title"
+          },
           "planned_on": {
             "anyOf": [
               {

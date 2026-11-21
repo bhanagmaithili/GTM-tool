@@ -10,6 +10,8 @@ import type { SlotItemLane } from './slotItemLane';
 import type { SlotItemNote } from './slotItemNote';
 import type { SlotItemOwner } from './slotItemOwner';
 import type { SlotItemPieceId } from './slotItemPieceId';
+import type { SlotItemPieceStatus } from './slotItemPieceStatus';
+import type { SlotItemPieceTitle } from './slotItemPieceTitle';
 import type { SlotItemPlannedOn } from './slotItemPlannedOn';
 import type { SlotItemPublishOn } from './slotItemPublishOn';
 import type { ResearchKeyword } from './researchKeyword';
@@ -29,6 +31,9 @@ export interface SlotItem {
   owner?: SlotItemOwner;
   /** The piece the draft made, once it exists. */
   piece_id?: SlotItemPieceId;
+  piece_status?: SlotItemPieceStatus;
+  /** Its title, read from the piece itself: a Done slot always shows the piece it claims. */
+  piece_title?: SlotItemPieceTitle;
   /** The date the channel schedule gave it; the owner may move it by up to 5 working days. */
   planned_on?: SlotItemPlannedOn;
   publish_on: SlotItemPublishOn;

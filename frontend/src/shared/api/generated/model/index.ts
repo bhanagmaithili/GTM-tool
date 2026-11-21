@@ -6473,6 +6473,8 @@ export * from './slotItemLane';
 export * from './slotItemNote';
 export * from './slotItemOwner';
 export * from './slotItemPieceId';
+export * from './slotItemPieceStatus';
+export * from './slotItemPieceTitle';
 export * from './slotItemPlannedOn';
 export * from './slotItemPublishOn';
 export * from './slotItemResearchState';
