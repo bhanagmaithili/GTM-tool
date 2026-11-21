@@ -379,6 +379,8 @@ async def save_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: 
         raise Unprocessable("Motion: choose one of the sales motions M1 to M5.")
     if ctype.key in channel_template.NO_AGENT_TYPES and any(step.kind == "agent" or step.studio_agent or step.agent_action not in (None, "none") for step in template.steps):
         raise Unprocessable("A project has steps done by people only: no agent step, Studio agent or agent action.")
+    stored_agents = {st.studio_agent for st in (channel_template.template_of(channel.setup).steps if channel_template.template_of(channel.setup) else []) if st.studio_agent}
+    await agent_defaults.check_names(session, [st.studio_agent for st in template.steps if st.studio_agent], stored_agents)  # an agent must be the stub or an existing marketing.agent.* slot
     saved_mode = channel_template.template_of(channel.setup)
     template = template.model_copy(update={"agent_mode": saved_mode.agent_mode if saved_mode else "test"})  # the mode changes only through the admin switch, never through a plain save
     people = [template.owner_id, *template.approver_ids, *(s.person_id for s in template.steps), *(s.approver_id for s in template.steps), *(t for s in template.steps for t in s.tell_ids)]
@@ -420,8 +422,8 @@ async def set_agent_mode(session: AsyncSession, actor_id: uuid.UUID, channel_id:
     if template is None:
         raise Unprocessable("Save the people and steps first: the agent mode applies to the saved steps.")
     if mode == "live":
-        plan = agent_defaults.BY_CHANNEL.get(entry.name) if entry else None
-        why = await agent_defaults.live_refusal(session, plan)
+        plan = await agent_defaults.plan_for(session, entry.name if entry else None)
+        why = await agent_defaults.live_refusal(session, plan, template.motion)
         if why:
             raise Unprocessable(why)
         steps = agent_defaults.go_live(list(template.steps), plan)

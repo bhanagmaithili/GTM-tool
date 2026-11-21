@@ -24,7 +24,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AgentDefaultsResetParams,
+  AgentDefaultsView,
   AgentModeBody,
+  AgentRoles,
   ChannelTemplate,
   ChannelTemplateView,
   HTTPValidationError,
@@ -48,6 +51,258 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * Reset to the seed: one channel (?channel=), or all of them.
+ * @summary Agent Defaults Reset
+ */
+export const getAgentDefaultsResetUrl = (params?: AgentDefaultsResetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/workflows/agent-defaults?${stringifiedParams}` : `/api/v2/marketing/workflows/agent-defaults`
+}
+
+export const agentDefaultsReset = async (params?: AgentDefaultsResetParams, options?: RequestInit): Promise<AgentDefaultsView> => {
+  
+  return apiFetch<AgentDefaultsView>(getAgentDefaultsResetUrl(params),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getAgentDefaultsResetMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agentDefaultsReset>>, TError,{params?: AgentDefaultsResetParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof agentDefaultsReset>>, TError,{params?: AgentDefaultsResetParams}, TContext> => {
+
+const mutationKey = ['agentDefaultsReset'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof agentDefaultsReset>>, {params?: AgentDefaultsResetParams}> = (props) => {
+          const {params} = props ?? {};
+
+          return  agentDefaultsReset(params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AgentDefaultsResetMutationResult = NonNullable<Awaited<ReturnType<typeof agentDefaultsReset>>>
+    
+    export type AgentDefaultsResetMutationError = HTTPValidationError
+
+    /**
+ * @summary Agent Defaults Reset
+ */
+export const useAgentDefaultsReset = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agentDefaultsReset>>, TError,{params?: AgentDefaultsResetParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof agentDefaultsReset>>,
+        TError,
+        {params?: AgentDefaultsResetParams},
+        TContext
+      > => {
+
+      const mutationOptions = getAgentDefaultsResetMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Which agent each channel uses when its Agent mode is Live, and the agents that can be picked.
+ * @summary Agent Defaults Read
+ */
+export const getAgentDefaultsReadUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/agent-defaults`
+}
+
+export const agentDefaultsRead = async ( options?: RequestInit): Promise<AgentDefaultsView> => {
+  
+  return apiFetch<AgentDefaultsView>(getAgentDefaultsReadUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getAgentDefaultsReadQueryKey = () => {
+    return [
+    `/api/v2/marketing/workflows/agent-defaults`
+    ] as const;
+    }
+
+    
+export const getAgentDefaultsReadQueryOptions = <TData = Awaited<ReturnType<typeof agentDefaultsRead>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentDefaultsRead>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAgentDefaultsReadQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof agentDefaultsRead>>> = ({ signal }) => agentDefaultsRead({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof agentDefaultsRead>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AgentDefaultsReadQueryResult = NonNullable<Awaited<ReturnType<typeof agentDefaultsRead>>>
+export type AgentDefaultsReadQueryError = unknown
+
+
+export function useAgentDefaultsRead<TData = Awaited<ReturnType<typeof agentDefaultsRead>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentDefaultsRead>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof agentDefaultsRead>>,
+          TError,
+          Awaited<ReturnType<typeof agentDefaultsRead>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAgentDefaultsRead<TData = Awaited<ReturnType<typeof agentDefaultsRead>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentDefaultsRead>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof agentDefaultsRead>>,
+          TError,
+          Awaited<ReturnType<typeof agentDefaultsRead>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAgentDefaultsRead<TData = Awaited<ReturnType<typeof agentDefaultsRead>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentDefaultsRead>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Agent Defaults Read
+ */
+
+export function useAgentDefaultsRead<TData = Awaited<ReturnType<typeof agentDefaultsRead>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentDefaultsRead>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAgentDefaultsReadQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Set one channel's agents: each must be an enabled marketing.agent.* slot, otherwise 422 with the reason and nothing is saved.
+ * @summary Agent Defaults Save
+ */
+export const getAgentDefaultsSaveUrl = (channel: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/agent-defaults/${channel}`
+}
+
+export const agentDefaultsSave = async (channel: string,
+    agentRoles: AgentRoles, options?: RequestInit): Promise<AgentDefaultsView> => {
+  
+  return apiFetch<AgentDefaultsView>(getAgentDefaultsSaveUrl(channel),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      agentRoles,)
+  }
+);}
+
+
+
+
+export const getAgentDefaultsSaveMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agentDefaultsSave>>, TError,{channel: string;data: AgentRoles}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof agentDefaultsSave>>, TError,{channel: string;data: AgentRoles}, TContext> => {
+
+const mutationKey = ['agentDefaultsSave'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof agentDefaultsSave>>, {channel: string;data: AgentRoles}> = (props) => {
+          const {channel,data} = props ?? {};
+
+          return  agentDefaultsSave(channel,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AgentDefaultsSaveMutationResult = NonNullable<Awaited<ReturnType<typeof agentDefaultsSave>>>
+    export type AgentDefaultsSaveMutationBody = AgentRoles
+    export type AgentDefaultsSaveMutationError = HTTPValidationError
+
+    /**
+ * @summary Agent Defaults Save
+ */
+export const useAgentDefaultsSave = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agentDefaultsSave>>, TError,{channel: string;data: AgentRoles}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof agentDefaultsSave>>,
+        TError,
+        {channel: string;data: AgentRoles},
+        TContext
+      > => {
+
+      const mutationOptions = getAgentDefaultsSaveMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The 13 channel types: the unit of work, the sections of the setup page and the default steps.
  * @summary Workflow Channel Types
  */

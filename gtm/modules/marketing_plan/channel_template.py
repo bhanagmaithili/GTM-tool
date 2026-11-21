@@ -17,7 +17,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from gtm.modules.content.schemas import Kind as PieceKind
-from gtm.modules.marketing_plan import agent_defaults, channel_types, setup_spec
+from gtm.modules.marketing_plan import channel_types, setup_spec
 from gtm.platform.schemas import PersonRef
 
 TemplateStepKind = Literal["theme_request", "agent", "review", "approve", "publish"]
@@ -93,8 +93,7 @@ class TemplateStep(BaseModel):
             raise ValueError("An approver belongs to an approve step only.")
         if self.studio_agent and self.kind != "agent" and self.agent_action not in ("checker", "package"):
             raise ValueError("A Studio agent belongs to an agent step, or to the checker on a review step and the packager on a publish step.")
-        if self.studio_agent and self.studio_agent not in {v for v, _ in STUDIO_AGENTS} | agent_defaults.NAMES:
-            raise ValueError("Pick a Studio agent from the list, or leave it empty for the existing agent.")
+        # Which agent names exist is the CRM's own list of Studio slots (checked when the template is saved, workflows.save_template), not a list in code.
         _in(setup_spec.STEP_WHO, self.who, "who does it")
         _in(setup_spec.STEP_AGENT, self.agent_action, "what the agent does")
         _in(setup_spec.STEP_STARTS, self.starts, "starts")

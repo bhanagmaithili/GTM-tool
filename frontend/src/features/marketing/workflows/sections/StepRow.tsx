@@ -40,7 +40,8 @@ export function StepRow({ step, index, count, steps, people, options, locked, al
         {allowAgent && step.kind === "agent" ? (
           <span className="flex flex-col gap-0.5">
             <Select aria-label={`Step ${n} Studio agent`} className="w-52" value={step.studio_agent ?? ""} disabled={locked} onChange={(e) => onChange({ studio_agent: e.target.value || null })}><option value="">Choose an agent</option>
-              {(options.agents?.length ? options.agents : options.studio_agents.map((a) => ({ ...a, selectable: true, reason: null }))).map((a) => <option key={a.value} value={a.value} disabled={!a.selectable}>{a.label}{a.selectable ? "" : ` (${a.reason ?? "not ready"})`}</option>)}</Select>
+              {(options.agents?.length ? options.agents : options.studio_agents.map((a) => ({ ...a, selectable: true, reason: null }))).map((a) => <option key={a.value} value={a.value} disabled={!a.selectable}>{a.label}{a.selectable ? "" : ` (${a.reason ?? "not ready"})`}</option>)}
+              {step.studio_agent && !(options.agents ?? []).some((a) => a.value === step.studio_agent) && !options.studio_agents.some((a) => a.value === step.studio_agent) ? <option value={step.studio_agent} disabled>{step.studio_agent} (Slot not set up)</option> : null}</Select>
             {!step.studio_agent && step.enabled !== false ? <span className="text-2xs text-danger">Required before drafting</span> : null}
           </span>
         ) : null}

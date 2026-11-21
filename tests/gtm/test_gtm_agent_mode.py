@@ -31,6 +31,11 @@ async def test_live_is_refused_until_every_agent_has_a_ready_slot_and_the_cap_is
     url = await _ready_template(api, ceo, owner, channel)
     mode = f"{url}/agent-mode"
     assert (await api.put(mode, json={"mode": "live"}, headers=harika)).status_code == 403  # admins only
+    bare = {**(await api.get(url, headers=ceo)).json()["template"], "motion": None}
+    await api.put(url, json=bare, headers=ceo)  # no sales motion chosen
+    nomotion = await api.put(mode, json={"mode": "live"}, headers=ceo)
+    assert nomotion.status_code == 422 and "sales motion" in nomotion.text and (await api.get(url, headers=ceo)).json()["template"]["agent_mode"] == "test"
+    await api.put(url, json={**bare, "motion": "M1 Enterprise"}, headers=ceo)
     first = await api.put(mode, json={"mode": "live"}, headers=ceo)
     assert first.status_code == 422 and "not set up" in first.text and "longform" in first.text  # no slots
     assert (await api.get(url, headers=ceo)).json()["template"]["agent_mode"] == "test"  # nothing changed
@@ -50,7 +55,7 @@ async def test_live_is_refused_until_every_agent_has_a_ready_slot_and_the_cap_is
     assert steps["Author review"]["studio_agent"] == "checker" and steps["Author review"]["agent_action"] == "checker"
     assert steps["Publish"]["studio_agent"] == "framer-packager" and steps["Publish"]["agent_action"] == "package"
     assert live["approval"]["status"] == "not_approved" and live["approval"]["changed_since"] is True  # a mode change re-opens approval
-    assert {o["value"]: o["selectable"] for o in live["options"]["agents"]}["longform"] is True
+    assert {o["value"]: o["selectable"] for o in live["options"]["agents"]}["longform"] is True  # offered from the CRM slots, labelled in Title Case
     again = (await api.put(url, json={**live["template"], "agent_mode": "test"}, headers=ceo)).json()
     assert again["template"]["agent_mode"] == "live"  # a plain save never changes the mode
     test = (await api.put(mode, json={"mode": "test"}, headers=ceo)).json()
@@ -59,21 +64,47 @@ async def test_live_is_refused_until_every_agent_has_a_ready_slot_and_the_cap_is
     assert steps["Author review"]["studio_agent"] is None and steps["Publish"]["studio_agent"] is None and steps["Publish"]["agent_action"] is None
 
 
-async def test_the_defaults_by_channel_type_and_what_has_no_switch(api, db_session):
-    assert agent_defaults.names_of(agent_defaults.BY_CHANNEL["Employee share kit"]) == ["social-drafter", "checker-short-formats", "internal-chat-packager"]
-    assert agent_defaults.names_of(agent_defaults.BY_CHANNEL["Newsletter"]) == ["email-drafter", "checker-short-formats", "brevo-packager"]
-    assert agent_defaults.names_of(agent_defaults.BY_CHANNEL["YouTube"]) == ["script-drafter", "checker-short-formats"]
-    assert agent_defaults.names_of(agent_defaults.BY_CHANNEL["Reddit and communities"]) == ["research", "community-answer", "checker-short-formats"]
+async def test_the_agents_are_the_crm_slots_and_the_defaults_are_an_admin_setting_that_live_reads(api, db_session):
     await _loaded(db_session)
     owner, ceo = await _person(db_session, "ceo")
+    _, harika = await _person(db_session, "marketing")
+    base = f"{BASE}/agent-defaults"
+    assert (await api.get(base, headers=harika)).status_code == 403
+    view = (await api.get(base, headers=ceo)).json()
+    rows = {c["channel"]: c for c in view["channels"]}
+    assert rows["Blog articles"]["roles"] == {"research": "research", "draft": "longform", "checker": "checker", "package": "framer-packager"} and rows["Blog articles"]["overridden"] is False  # the seed
+    assert rows["Newsletter"]["roles"]["draft"] == "email-drafter" and rows["Employee share kit"]["roles"]["package"] == "internal-chat-packager"
+    assert rows["Reddit and communities"]["roles"] == {"research": "research", "draft": "community-answer", "checker": "checker-short-formats", "package": None}
+    assert "ROI calculator" not in rows and all(c["type_key"] != "project" for c in view["channels"])  # a project has no agents
+    assert [a["value"] for a in view["agents"]] == ["stub (test)"]  # no slots yet: only the stub
+    await _slots(db_session, ["longform", "social-drafter"])
+    db_session.add(StudioJobSlotRecord(key=f"{agent_defaults.SLOT_PREFIX}old-agent", kind="agent", studio_id="x", enabled=False))
+    await db_session.flush()
+    agents = {a["value"]: a for a in (await api.get(base, headers=ceo)).json()["agents"]}
+    assert set(agents) == {"stub (test)", "longform", "social-drafter"}  # a disabled slot is not offered
+    assert agents["social-drafter"]["label"] == "Social Drafter" and agents["longform"]["selectable"] is True
+    bad = await api.put(f"{base}/Blog articles", json={"draft": "old-agent"}, headers=ceo)
+    assert bad.status_code == 422 and "not enabled Studio slots" in bad.text
+    assert (await api.put(f"{base}/ROI calculator", json={"draft": "longform"}, headers=ceo)).status_code == 422
+    saved = (await api.put(f"{base}/Blog articles", json={"draft": "social-drafter"}, headers=ceo)).json()
+    blog = next(c for c in saved["channels"] if c["channel"] == "Blog articles")
+    assert blog["roles"] == {"research": None, "draft": "social-drafter", "checker": None, "package": None} and blog["overridden"] is True
+    channel = await _channel(db_session, "Blog articles")
+    url = await _ready_template(api, ceo, owner, channel)
+    await _slots(db_session, [])  # nothing more
+    assert (await api.put(f"{url}/agent-mode", json={"mode": "live"}, headers=ceo)).status_code == 422  # the spend cap is still 0
+    await api.put(f"{BASE}/spend-cap", json={"cap_usd": 5}, headers=ceo)
+    live = (await api.put(f"{url}/agent-mode", json={"mode": "live"}, headers=ceo)).json()
+    steps = {s["label"]: s for s in live["template"]["steps"]}
+    assert steps["Draft"]["studio_agent"] == "social-drafter" and steps["Research"]["studio_agent"] is None and steps["Publish"]["studio_agent"] is None  # Live reads the setting
+    unknown = {**live["template"], "steps": [{**live["template"]["steps"][0], "studio_agent": "made-up"}, *live["template"]["steps"][1:]]}
+    refused = await api.put(url, json=unknown, headers=ceo)
+    assert refused.status_code == 422 and "made-up" in refused.text  # a name that is not a slot is refused at save time
+    reset = (await api.delete(base, headers=ceo)).json()
+    assert next(c for c in reset["channels"] if c["channel"] == "Blog articles")["roles"]["draft"] == "longform"
     roi = await _channel(db_session, "ROI calculator")
     refused = await api.put(f"{BASE}/channels/{roi.id}/template/agent-mode", json={"mode": "test"}, headers=ceo)
     assert refused.status_code == 422 and "no agent steps" in refused.text  # a project has no agents and no switch
-    blog = await _channel(db_session, "Blog articles")
-    unsaved = await api.put(f"{BASE}/channels/{blog.id}/template/agent-mode", json={"mode": "test"}, headers=ceo)
+    blog2 = await _channel(db_session, "Prebuilt demo videos")
+    unsaved = await api.put(f"{BASE}/channels/{blog2.id}/template/agent-mode", json={"mode": "test"}, headers=ceo)
     assert unsaved.status_code == 422 and "Save the people and steps first" in unsaved.text
-    other = await _channel(db_session, "AI answers")
-    assert (await api.put(f"{BASE}/channels/{other.id}/template/agent-mode", json={"mode": "live"}, headers=ceo)).status_code in (422, 404)
-    view = (await api.get(f"{BASE}/channels/{blog.id}/template", headers=ceo)).json()
-    agents = {o["value"]: o for o in view["options"]["agents"]}
-    assert agents["stub (test)"]["selectable"] is True and agents["longform"]["selectable"] is False and agents["longform"]["reason"] == "Slot not set up"
