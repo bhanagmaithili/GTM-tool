@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content_plan import flag
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
+from gtm.modules.content_sequences.run_template import ChannelSettings
 from gtm.modules.marketing_plan.models import ChannelRecord
 
 
@@ -27,3 +29,16 @@ async def is_ready(session: AsyncSession, channel: ChannelRecord) -> tuple[bool,
         return False, "The channel approval gate is not available yet, so no slots are made."
     ok, reason = await channel_ready(session, channel)
     return bool(ok), reason or ""
+
+
+async def settings_of(session: AsyncSession, channel_key: str) -> ChannelSettings | None:
+    """Owner, approvers, persona, motion, piece kind and rhythm from the channel's saved template (CP1's ``channel_template.template_of``), or None while the channel has none. Reads the channel record only; never the Sequence table."""
+    try:
+        from gtm.modules.marketing_plan.channel_template import template_of  # noqa: PLC0415
+    except ImportError:  # CP1's module is not on this base yet
+        return None
+    row = await flag.channel_of(session, channel_key)
+    t = template_of(row.setup) if row is not None else None
+    if t is None:
+        return None
+    return ChannelSettings(owner_id=t.owner_id, approver_ids=tuple(t.approver_ids), persona=t.persona, motion=t.motion, piece_kind=t.piece_kind, rhythm=t.rhythm, interval_days=t.interval_days)
