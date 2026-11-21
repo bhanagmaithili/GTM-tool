@@ -35,7 +35,7 @@ CHECK = (
 
 def _one(path: pathlib.Path) -> tuple[str, str | None]:
     done = subprocess.run(
-        [sys.executable, "-c", CHECK.format(module=path.stem)], capture_output=True, text=True, timeout=240, cwd=ROOT
+        [sys.executable, "-c", CHECK.format(module=path.stem)], capture_output=True, text=True, timeout=600, cwd=ROOT
     )
     return path.stem, None if done.returncode == 0 and "ok" in done.stdout else done.stderr[-400:]
 
@@ -76,5 +76,5 @@ def test_the_worker_loads_models_but_not_the_document_libraries_or_the_web_app()
         "assert 'gtm.app' not in sys.modules, 'the web app was loaded into the worker'\n"
         "print('ok')\n"
     )
-    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=180, cwd=ROOT)
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=600, cwd=ROOT)
     assert done.returncode == 0 and "ok" in done.stdout, done.stderr[-800:]

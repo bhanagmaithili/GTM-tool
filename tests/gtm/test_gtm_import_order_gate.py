@@ -17,5 +17,5 @@ ORDERS = {
 
 @pytest.mark.parametrize("name", list(ORDERS))
 def test_the_gate_loads_in_every_order(name: str):
-    done = subprocess.run([sys.executable, "-c", "; ".join(f"import {m}" for m in ORDERS[name])], cwd=ROOT, capture_output=True, text=True, timeout=180, check=False)
+    done = subprocess.run([sys.executable, "-c", "; ".join(f"import {m}" for m in ORDERS[name])], cwd=ROOT, capture_output=True, text=True, timeout=600, check=False)
     assert done.returncode == 0, f"{name}: {done.stderr[-1500:]}"

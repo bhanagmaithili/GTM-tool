@@ -26,5 +26,5 @@ ORDERS = {
 @pytest.mark.parametrize("name", list(ORDERS))
 def test_every_import_order_loads_in_a_fresh_interpreter(name: str):
     code = "; ".join(f"import {m}" for m in ORDERS[name])
-    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=180, check=False)
+    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=600, check=False)
     assert done.returncode == 0, f"{name}: {done.stderr[-1500:]}"

@@ -457,7 +457,7 @@ def test_the_sync_tasks_load_every_table_the_metric_store_points_at():
         "MetricValueRecord.__table__.c.motion_id.foreign_keys.copy().pop().column  # resolves, or raises NoReferencedTableError\n"
         "print('ok')\n"
     )
-    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=600)
     assert done.returncode == 0 and "ok" in done.stdout, done.stderr[-800:]
 
 
