@@ -104,6 +104,8 @@ async def restart_stuck(session: AsyncSession, today: date, on: set[str]) -> int
     for run in rows:
         if flag.norm(run_template.channel_name(run, None)) not in on:
             continue
+        if (run.brief or {}).get("project"):
+            continue  # a project has no draft to restart
         seen += 1
         logger.info("slot sweep: restarting the draft of slot %s (state %s)", run.id, run.agent_state)
         await repair_steps(session, run)

@@ -29,7 +29,7 @@ async def lines(session: AsyncSession, viewer_id: uuid.UUID, today: date, access
     names = {c.id: c.name for c in channels.values()}
     attention = await adapter.attention_on(session, viewer_id, channels, steps_of, today)
     mine = {a.target_id for a in attention}  # one line per piece: Needs attention replaces its normal current-step line
-    found = [*attention, *(p for p in await adapter.pieces_on(session, viewer_id, channels, steps_of, today) if p.target_id not in mine), *await adapter.slots_on(session, viewer_id, channels, steps_of, today, access or {})]
+    found = [*attention, *(p for p in await adapter.pieces_on(session, viewer_id, channels, steps_of, today) if p.target_id not in mine), *await adapter.slots_on(session, viewer_id, channels, steps_of, today, access or {}), *await adapter.projects_on(session, viewer_id, channels, today)]
     found.sort(key=lambda s: (s.due_on is None, s.due_on or date.max, s.title.lower(), s.target_id))
     return StepLines(lines=[StepLine(key=f"{s.kind}:{s.id}{s.suffix}", kind=s.kind, title=s.title, channel=names[s.channel_id], channel_id=s.channel_id, step=s.step, due_on=s.due_on, state=s.state, sentence=s.sentence,
                                      screen=s.screen, target_id=s.target_id, is_test=s.is_test) for s in found])  # type: ignore[arg-type]

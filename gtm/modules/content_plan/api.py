@@ -6,8 +6,8 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.content_plan import access, research, slot_run_now, slots
-from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, ResearchSuggestIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn, SlotRunNowResult
+from gtm.modules.content_plan import access, project, research, slot_run_now, slots
+from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, SlotStepDone, ResearchSuggestIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn, SlotRunNowResult
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -144,5 +144,17 @@ async def put_slot_brief(run_id: uuid.UUID, body: SlotBrief, session: DbSession,
 @router.put("/slots/{run_id}/publish-on", response_model=SlotItem)
 async def put_slot_publish_on(run_id: uuid.UUID, body: SlotPublishIn, session: DbSession, _: access.Planner) -> SlotItem:
     item = await slots.move_date(session, run_id, body.publish_on)
+    await session.commit()
+    return item
+
+
+@router.post("/slots/{run_id}/steps/next/done", response_model=SlotItem)
+async def post_project_step_done(run_id: uuid.UUID, body: SlotStepDone, session: DbSession, actor: access.PlanReader) -> SlotItem:
+    """A PROJECT slot (people steps, no draft): mark its current step done. Only the person the step is on (the approver for an Approval) or a marketing admin; the Launch step needs a launch date. Starts nothing, spends nothing."""
+    run, _seq = await slots.get(session, run_id)
+    if not project.is_project(run):
+        raise Unprocessable("This slot is not a project: it has an agent Draft step.")
+    await project.complete(session, run, actor, body.launch_on)
+    item = await slots.one(session, run_id)
     await session.commit()
     return item

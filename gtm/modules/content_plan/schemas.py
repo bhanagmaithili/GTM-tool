@@ -118,6 +118,10 @@ class SlotItem(BaseModel):
     lane: Literal["to_plan", "in_queue", "running", "needs_attention", "done"] = Field("to_plan", description="Where the slot is, in words: To plan, In queue, Running (started, the draft is on its way), Needs attention (the reason is in note) or Done (its piece exists).")
     note: str | None = Field(None, description="The reason a started slot waits or needs attention, in plain words.")
     piece_id: uuid.UUID | None = Field(None, description="The piece the draft made, once it exists.")
+    project: bool = Field(False, description="A project slot: people steps only, no draft and no piece.")
+    step_text: str | None = Field(None, description="A project's progress in words: 'Step 2 of 5: Build', or 'Launched on <date>'.")
+    step_person_id: uuid.UUID | None = Field(None, description="Who the project's current step is on.")
+    step_kind: str | None = Field(None, description="The current step's kind (approve = Approval, publish = Launch).")
     piece_title: str | None = Field(None, description="Its title, read from the piece itself: a Done slot always shows the piece it claims.")
     piece_status: str | None = None
     owner: SlotOwner | None = Field(None, description="Who runs the slot's channel (the template's owner, else the channel's own owner); null when no person is named.")
@@ -137,6 +141,10 @@ class SlotOptions(BaseModel):
     ctas: list[str]
     proof_points: list[str]
     max_move_days: int = MAX_MOVE_DAYS
+
+
+class SlotStepDone(BaseModel):
+    launch_on: date | None = Field(None, description="Required when the current step is the Launch step.")
 
 
 class SlotPublishIn(BaseModel):

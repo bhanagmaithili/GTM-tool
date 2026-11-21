@@ -173,3 +173,24 @@ async def attention_on(session: AsyncSession, viewer_id: uuid.UUID, channels: di
         out.append(StepOn("piece", piece.id, piece.title, channel.id, ATTENTION_STEP, run.period_start, "late" if run.period_start < today else "waiting",
                           f"{ATTENTION_STEP}: {reason_of(run.agent_message)}. {ATTENTION_TAIL}", "piece_new", str(piece.id)))
     return out
+
+
+async def projects_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[str, ChannelRecord], today: date) -> list[StepOn]:
+    """A PROJECT slot (people steps, no draft, no piece): ONE line for the person its CURRENT step is on, opening Plan. Read only."""
+    from gtm.modules.content_plan import project  # lazy: keeps the worker's import order
+
+    rows = (await session.scalars(select(Run).where(Run.slot_state == "triggered", Run.sequence_id.is_(None), Run.brief["project"].as_boolean().is_(True)).order_by(Run.period_start, Run.id))).all()
+    out: list[StepOn] = []
+    for run in rows:
+        channel = channels.get(program_match.channel_key(run.channel_key, loose=True))
+        if channel is None:
+            continue
+        steps = await project.steps_of(session, run)
+        _, row = project.current(steps, run)
+        if row is None or project.who_of(row) != viewer_id:
+            continue
+        brief = slots.brief_of(run)
+        due = run.period_start + timedelta(days=row.offset_days)
+        title = f"{(brief.topic or '').strip() or 'New project'}" + (f" ({run.publish_on.strftime('%-d %b')})" if run.publish_on else "")
+        out.append(StepOn("slot", run.id, title, channel.id, project.label_of(row), due, "late" if due < today else "on_track", project.sentence(steps, run) + ".", "plan", str(run.id), ":project"))
+    return out

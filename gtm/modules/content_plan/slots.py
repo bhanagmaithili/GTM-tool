@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_plan.slot_repair import WAITING_NOTE, attention as _attention, begin_draft as _begin_draft, fill_default_cta, repair_steps, restart_stuck, retime  # noqa: F401 (re-exported: callers use slots.retime etc.)
-from gtm.modules.content_plan import channel_flow, flag, output_goal, research, schedule
+from gtm.modules.content_plan import channel_flow, flag, output_goal, project, research, schedule
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions, SlotOwner
 from gtm.modules.content_sequences import agent, run_steps, run_template
@@ -117,13 +117,14 @@ async def _with_pieces(session: AsyncSession, items: list[SlotItem]) -> None:
     """A slot says Done only with a piece that really exists, shown by its title and status; a missing piece is Needs attention."""
     from gtm.modules.content.models import ContentPieceRecord as Piece  # lazy: keeps the worker's import order
 
+    await project.annotate(session, items)
     ids = [i.piece_id for i in items if i.piece_id]
     found = {p.id: p for p in (await session.scalars(select(Piece).where(Piece.id.in_(ids)))).all()} if ids else {}
     for item in items:
         piece = found.get(item.piece_id) if item.piece_id else None
         if piece is not None:
             item.piece_title, item.piece_status = piece.title, piece.status
-        elif item.lane == "done":
+        elif item.lane == "done" and not item.project:
             item.lane, item.note = "needs_attention", "The draft finished but its piece could not be found."
 
 
@@ -229,6 +230,8 @@ def _lane(run: Run) -> tuple[str, str | None]:
     """The named state of a slot: To plan, In queue, then once started Running, Needs attention (with the reason) or Done."""
     if run.slot_state != "triggered":
         return (run.slot_state or "to_plan"), None
+    if project.is_project(run):
+        return ("done" if (run.brief or {}).get("launch_on") else "running"), None
     if run.agent_state in ("needs_attention", "failed"):
         return "needs_attention", run.agent_message
     if run.agent_state == "waiting" and run.agent_message and run.agent_message != WAITING_NOTE:
@@ -242,7 +245,7 @@ def _item(run: Run, seq: Sequence | None, rset: ResearchSet | None, shown: dict[
     brief = brief_of(run)
     state = rset.state if rset is not None else "none"
     lane, note = _lane(run)
-    return SlotItem(lane=lane, note=note, piece_id=run.piece_id, run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else (shown or {}).get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state=run.slot_state,  # type: ignore[arg-type]
+    return SlotItem(project=project.is_project(run), lane=lane, note=note, piece_id=run.piece_id, run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else (shown or {}).get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state=run.slot_state,  # type: ignore[arg-type]
                     brief=brief, missing=missing_of(brief, state), research_state=state, research_keywords=[ResearchKeyword(**k) for k in (rset.keywords if rset is not None else [])])  # fmt: skip
 
 
@@ -375,7 +378,7 @@ async def _start_slot(session: AsyncSession, run: Run, seq: Sequence | None, tod
     await session.flush()
     if run.sequence_id is None:  # a new-flow slot does not wait for the daily job
         if not has_agent:
-            await _attention(session, run, "this slot has no agent Draft step, so nothing can draft it")
+            project.start(run)  # no agent step: a project (people steps), not a failed draft
         elif run.agent_state == "waiting":
             await _begin_draft(session, run, today, force=force)
     return True
