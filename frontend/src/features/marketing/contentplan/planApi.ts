@@ -1,0 +1,70 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { apiFetch } from "@/shared/api/http";
+import type { ResearchKeyword } from "./researchApi";
+
+const BASE = "/api/v2/content-plan";
+
+export interface SlotBrief {
+  topic: string | null;
+  keyword_source: "approved_set" | "hand" | null;
+  hand_keywords: string[];
+  reader: string | null;
+  angle: string | null;
+  cta: string | null;
+  proof_points: string[];
+  notes: string | null;
+}
+export interface SlotItem {
+  run_id: string;
+  channel: string | null;
+  sequence_name: string;
+  publish_on: string | null;
+  planned_on: string | null;
+  starts_on: string;
+  slot_state: "to_plan" | "in_queue" | "triggered";
+  brief: SlotBrief;
+  missing: string[];
+  research_state: "none" | "suggested" | "approved" | "rejected";
+  research_keywords: ResearchKeyword[];
+}
+export interface SlotList {
+  to_plan: SlotItem[];
+  in_queue: SlotItem[];
+  channels: string[];
+}
+export interface SlotOptions {
+  readers: string[];
+  angles: string[];
+  ctas: string[];
+  proof_points: string[];
+  max_move_days: number;
+}
+
+const KEY = ["content-plan", "slots"];
+const json = { "Content-Type": "application/json" };
+
+export function useSlots(channel: string) {
+  const query = channel ? `?channel=${encodeURIComponent(channel)}` : "";
+  return useQuery({ queryKey: [...KEY, channel], queryFn: () => apiFetch<SlotList>(`${BASE}/slots${query}`, { method: "GET" }), staleTime: 30_000 });
+}
+
+export function useSlotOptions() {
+  return useQuery({ queryKey: ["content-plan", "slot-options"], queryFn: () => apiFetch<SlotOptions>(`${BASE}/slots/options`, { method: "GET" }), staleTime: 600_000 });
+}
+
+export function useSaveBrief() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, body }: { runId: string; body: SlotBrief }) => apiFetch<SlotItem>(`${BASE}/slots/${runId}/brief`, { method: "PUT", body: JSON.stringify(body), headers: json }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
+  });
+}
+
+export function useMoveDate() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, publishOn }: { runId: string; publishOn: string }) => apiFetch<SlotItem>(`${BASE}/slots/${runId}/publish-on`, { method: "PUT", body: JSON.stringify({ publish_on: publishOn }), headers: json }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
+  });
+}

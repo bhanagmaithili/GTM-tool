@@ -1,0 +1,75 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { TooltipProvider } from "@/shared/ui";
+import { PlanPage } from "./PlanPage";
+
+const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn() }));
+vi.mock("./planApi", async (original) => ({
+  ...(await original<typeof import("./planApi")>()),
+  useSlots: (channel: string) => ({ data: api.list(channel), isLoading: false, error: null }),
+  useSlotOptions: () => ({ data: { readers: ["CFO", "Delivery director"], angles: ["How-to", "Opinion"], ctas: ["Book a demo", "None"], proof_points: ["Case study", "Approved customer numbers"], max_move_days: 5 } }),
+  useSaveBrief: () => ({ mutateAsync: api.save, isPending: false }),
+  useMoveDate: () => ({ mutateAsync: api.move, isPending: false }),
+}));
+
+const brief = (over = {}) => ({ topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null, ...over });
+const slot = (over = {}) => ({ run_id: "r1", channel: "Blog articles", sequence_name: "Blog", publish_on: "2026-12-09", planned_on: "2026-12-09", starts_on: "2026-12-02", slot_state: "to_plan", brief: brief(), missing: ["A topic", "A keyword set"], research_state: "none", research_keywords: [], ...over });
+
+function show() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TooltipProvider>
+        <MemoryRouter>
+          <PlanPage />
+        </MemoryRouter>
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("PlanPage", () => {
+  beforeEach(() => {
+    cleanup();
+    api.list.mockReset().mockReturnValue({ to_plan: [slot()], in_queue: [slot({ run_id: "r2", slot_state: "in_queue", missing: [], brief: brief({ topic: "Invoices" }) })], channels: ["Blog articles"] });
+    api.save.mockReset().mockResolvedValue({});
+    api.move.mockReset().mockResolvedValue({});
+  });
+
+  it("has To plan and In queue as two sections, a Back button, a dropdown filter, no tabs and no review, approve or publish button", () => {
+    show();
+    expect(screen.getByRole("region", { name: "To plan" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "In queue" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /back/i })).toBeTruthy();
+    expect(screen.getAllByRole("combobox").length).toBe(1);
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByRole("button", { name: /approve|publish|send/i })).toBeNull();
+    expect(screen.getByText("2 to fill in")).toBeTruthy();
+  });
+
+  it("opens the brief in a drawer, only offers the approved set when Research approved one, and saves the brief", async () => {
+    show();
+    await userEvent.click(screen.getByText("No topic yet"));
+    const set = screen.getByRole("option", { name: /approved set for this slot/i }) as HTMLOptionElement;
+    expect(set.disabled).toBe(true);
+    expect(screen.getByText(/research has not approved a set/i)).toBeTruthy();
+    await userEvent.type(screen.getByRole("textbox", { name: "Topic" }), "PSA billing");
+    await userEvent.click(screen.getByRole("button", { name: "Save brief" }));
+    expect(api.save).toHaveBeenCalledWith({ runId: "r1", body: expect.objectContaining({ topic: "PSA billing", cta: "Book a demo" }) });
+  });
+
+  it("moves the publish date from the drawer", async () => {
+    api.list.mockReturnValue({ to_plan: [slot({ research_state: "approved", research_keywords: [{ keyword: "psa billing", impressions: 300, clicks: 9, source: "search_console" }] })], in_queue: [], channels: [] });
+    show();
+    await userEvent.click(screen.getByText("No topic yet"));
+    expect((screen.getByRole("option", { name: /approved set for this slot/i }) as HTMLOptionElement).disabled).toBe(false);
+    const input = screen.getByLabelText("Move the publish date") as HTMLInputElement;
+    await userEvent.clear(input);
+    await userEvent.type(input, "2026-12-11");
+    await userEvent.click(screen.getByRole("button", { name: "Move date" }));
+    expect(api.move).toHaveBeenCalledWith({ runId: "r1", publishOn: "2026-12-11" });
+  });
+});

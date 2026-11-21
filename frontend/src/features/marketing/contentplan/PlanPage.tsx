@@ -1,0 +1,201 @@
+import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { formatDate } from "@/shared/lib/format";
+import { Button, Dialog, EmptyState, ErrorState, Field, Input, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
+import { type SlotBrief, type SlotItem, useMoveDate, useSaveBrief, useSlotOptions, useSlots } from "./planApi";
+
+const EMPTY: SlotBrief = { topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null };
+
+/** Content > Plan: what gets written, and the brief that tells the agent what to write. To plan (the brief is not complete) and In queue (planned, waiting for its day). No review, approval or publish buttons.
+ * Saving a brief starts nothing: a slot starts on its day through the existing runner, whose switch and pay gate still decide. */
+export function PlanPage() {
+  const navigate = useNavigate();
+  const [channel, setChannel] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const list = useSlots(channel);
+  const open = [...(list.data?.to_plan ?? []), ...(list.data?.in_queue ?? [])].find((i) => i.run_id === openId) ?? null;
+
+  return (
+    <Page>
+      <PageHeader
+        title="Plan"
+        description="Slots come from each channel's output goal. Write the brief for each one: the agent writes the draft from it, and nothing starts until the slot's day."
+        eyebrow={
+          <Button variant="ghost" size="sm" onClick={() => navigate("/marketing")} aria-label="Back">
+            <ArrowLeft className="size-4" /> Back
+          </Button>
+        }
+      />
+      <div className="flex flex-wrap items-end gap-3 px-4 py-3 md:px-6">
+        <Field label="Channel">
+          <Select value={channel} onChange={(e) => setChannel(e.target.value)}>
+            <option value="">All channels</option>
+            {(list.data?.channels ?? []).map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <div className="flex flex-col gap-8 px-4 pb-6 md:px-6">
+        {list.isLoading ? (
+          <Spinner />
+        ) : list.error ? (
+          <ErrorState title="Plan didn't load" />
+        ) : (
+          <>
+            <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={list.data?.to_plan ?? []} onOpen={setOpenId} showMissing />
+            <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={list.data?.in_queue ?? []} onOpen={setOpenId} />
+          </>
+        )}
+      </div>
+      {open ? <BriefDrawer key={open.run_id + open.slot_state + (open.publish_on ?? "")} item={open} onClose={() => setOpenId(null)} /> : null}
+    </Page>
+  );
+}
+
+function SlotTable({ title, empty, items, onOpen, showMissing }: { title: string; empty: string; items: SlotItem[]; onOpen: (id: string) => void; showMissing?: boolean }) {
+  return (
+    <section aria-label={title}>
+      <h2 className="mb-2 text-sm font-semibold">
+        {title} <span className="font-normal text-fg-muted">({items.length})</span>
+      </h2>
+      {!items.length ? (
+        <EmptyState title={empty} />
+      ) : (
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs text-fg-muted">
+            <tr>
+              <th className="py-2 pr-3 font-medium">Publish date</th>
+              <th className="py-2 pr-3 font-medium">Channel</th>
+              <th className="py-2 pr-3 font-medium">Topic</th>
+              <th className="py-2 pr-3 font-medium">{showMissing ? "Still needed" : "Starts"}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.run_id} className="cursor-pointer border-t border-line hover:bg-surface-muted" onClick={() => onOpen(item.run_id)}>
+                <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}</td>
+                <td className="py-2 pr-3">{item.channel ?? item.sequence_name}</td>
+                <td className="py-2 pr-3 text-fg-muted">{item.brief.topic || "No topic yet"}</td>
+                <td className="py-2 pr-3">{showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void }) {
+  const options = useSlotOptions();
+  const save = useSaveBrief();
+  const move = useMoveDate();
+  const [brief, setBrief] = useState<SlotBrief>({ ...EMPTY, ...item.brief });
+  const [date, setDate] = useState(item.publish_on ?? "");
+  const [hand, setHand] = useState(item.brief.hand_keywords.join("\n"));
+  const set = (patch: Partial<SlotBrief>) => setBrief((b) => ({ ...b, ...patch }));
+  const approved = item.research_state === "approved";
+  const busy = save.isPending || move.isPending;
+
+  const run = async (work: () => Promise<unknown>, done: string) => {
+    try {
+      await work();
+      toast.success(done);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "That didn't work");
+    }
+  };
+  const toggle = (point: string) => set({ proof_points: brief.proof_points.includes(point) ? brief.proof_points.filter((p) => p !== point) : [...brief.proof_points, point] });
+  const body = (): SlotBrief => ({ ...brief, hand_keywords: brief.keyword_source === "hand" ? hand.split("\n").map((k) => k.trim()).filter(Boolean) : [] });
+  const choices = (values: string[] | undefined, value: string | null, pick: (v: string | null) => void, label: string) => (
+    <Field label={label}>
+      <Select value={value ?? ""} onChange={(e) => pick(e.target.value || null)}>
+        <option value="">Choose…</option>
+        {(values ?? []).map((v) => (
+          <option key={v} value={v}>
+            {v}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} side="right" title={`Brief: ${item.channel ?? item.sequence_name}`}>
+      <div className="flex flex-col gap-4">
+        <div className="text-sm text-fg-muted">
+          <p>Channel: {item.channel ?? item.sequence_name}</p>
+          <p>
+            Publish date: {item.publish_on ? formatDate(item.publish_on) : "none"}
+            {item.planned_on && item.planned_on !== item.publish_on ? ` (planned for ${formatDate(item.planned_on)})` : ""} · starts {formatDate(item.starts_on)}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Move the publish date" hint={`By up to ${options.data?.max_move_days ?? 5} working days from the planned date.`}>
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <Button variant="secondary" disabled={busy || !date || date === item.publish_on} onClick={() => run(() => move.mutateAsync({ runId: item.run_id, publishOn: date }), "Publish date moved.")}>
+            Move date
+          </Button>
+        </div>
+        <Field label="Topic">
+          <Input value={brief.topic ?? ""} onChange={(e) => set({ topic: e.target.value })} />
+        </Field>
+        <Field label="Keyword set" hint={approved ? undefined : "Research has not approved a set for this slot yet."}>
+          <Select value={brief.keyword_source ?? ""} onChange={(e) => set({ keyword_source: (e.target.value || null) as SlotBrief["keyword_source"] })}>
+            <option value="">Choose…</option>
+            <option value="approved_set" disabled={!approved}>
+              Approved set for this slot ({item.research_keywords.length} keywords)
+            </option>
+            <option value="hand">Add keywords by hand</option>
+          </Select>
+        </Field>
+        {brief.keyword_source === "approved_set" && approved ? (
+          <ul className="text-sm text-fg-muted">
+            {item.research_keywords.map((k) => (
+              <li key={k.keyword}>
+                {k.keyword} · {k.impressions} impressions
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {brief.keyword_source === "hand" ? (
+          <Field label="Keywords, one per line">
+            <Textarea rows={4} value={hand} onChange={(e) => setHand(e.target.value)} />
+          </Field>
+        ) : null}
+        {choices(options.data?.readers, brief.reader, (reader) => set({ reader }), "Reader")}
+        {choices(options.data?.angles, brief.angle, (angle) => set({ angle }), "Angle")}
+        {choices(options.data?.ctas, brief.cta, (cta) => set({ cta }), "Call to action")}
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-1 text-sm font-medium">Proof points to use</legend>
+          {(options.data?.proof_points ?? []).map((point) => (
+            <label key={point} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={brief.proof_points.includes(point)} onChange={() => toggle(point)} />
+              {point}
+            </label>
+          ))}
+          <p className="text-xs text-fg-muted">Only approved facts are used.</p>
+        </fieldset>
+        <Field label="Notes to the agent">
+          <Textarea rows={4} value={brief.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} />
+        </Field>
+        {item.missing.length ? <p className="text-sm text-fg-muted">Still needed: {item.missing.join("; ")}.</p> : <p className="text-sm text-fg-muted">The brief is complete.</p>}
+        <div className="flex gap-2">
+          <Button disabled={busy} onClick={() => run(() => save.mutateAsync({ runId: item.run_id, body: body() }), "Brief saved.")}>
+            Save brief
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+export default PlanPage;
