@@ -169,6 +169,8 @@ describe("ApproveSetupButton", () => {
     wrap(<ApproveSetupButton data={data} />);
     h.role = "ceo";
     expect(screen.queryByRole("button", { name: "Approve setup" })).toBeNull();
+  });
+});
 
 describe("Saved, not active yet", () => {
   it("steps: the controls nothing reads yet carry the muted tag, the working ones do not", async () => {
