@@ -76,4 +76,10 @@ describe("TriggeredSteps", () => {
   it("maps each screen to its path", () => {
     expect(triggeredTarget({ screen: "piece", target_id: "x" })).toBe("/marketing/review-send?piece=x");
   });
+
+  it("opens a new-flow piece's hand-over line on the new piece page, whoever holds it", () => {
+    for (const step of ["Author review", "Approval", "Publish"]) {
+      expect(triggeredTarget({ screen: "piece_new", target_id: "p9" }), step).toBe("/marketing/pieces/p9");
+    }
+  });
 });

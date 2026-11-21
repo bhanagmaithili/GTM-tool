@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import queues
+from gtm.modules.content import piece_extras, queues
 from gtm.modules.content_plan import access as content_plan_access
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_plan import research, slots
@@ -64,6 +64,18 @@ def _kind_of(piece: Piece) -> str:
     return "draft" if not (piece.body or "").strip() else "review"
 
 
+HAND_OVER = {  # a NEW-FLOW piece (a run with no sequence) says what the person holding it does now, from the piece's own status, so each hand-over reads the same for author, approver and publisher
+    "review": "Draft ready. Read it, edit it, then send it for review.",
+    "approve": "In review. Read it, then approve it or send it back.",
+    "publish": "Approved. Make it live, then mark it posted.",
+    "sent_back": "Sent back with changes. Fix them, then send it for review again.",
+}
+
+
+def hand_over_of(piece: Piece, kind: str) -> str | None:
+    return HAND_OVER["sent_back"] if piece.status == "sent_back" else HAND_OVER.get(kind)
+
+
 def _fallback(kind: str) -> str:
     return {"approve": "Approval", "publish": "Publish", "draft": "Draft", "review": "Author review"}.get(kind, "Draft")
 
@@ -74,7 +86,9 @@ async def pieces_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[
     mine = or_(writing, queues.where_for("to_approve", viewer_id), queues.where_for("ready_to_make_live", viewer_id))  # in review: the current approver; approved: whoever makes it live
     out: list[StepOn] = []
     for piece in (await session.scalars(select(Piece).where(mine).order_by(Piece.updated_at.desc(), Piece.id))).all():
-        channel = channels.get(program_match.channel_key(piece.channel, loose=True))
+        run = await piece_extras.run_of(session, piece.id)
+        new_flow = run is not None and run.sequence_id is None  # a slot's piece: no sequence anywhere
+        channel = channels.get(program_match.channel_key(piece.channel, loose=True)) or (channels.get(program_match.channel_key(run.channel_key, loose=True)) if new_flow and run.channel_key else None)  # the run's own channel when the piece's text names it differently
         if channel is None:
             continue
         resolved = await piece_next.resolved(session, piece, today, viewer_id, "my_day")
@@ -83,9 +97,11 @@ async def pieces_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[
         if piece_next.waits_for_theme(resolved) and resolved is not None and resolved.who not in (None, viewer_id):
             continue  # someone else chooses the theme
         kind = _kind_of(piece)
-        step = name_of(resolved.kind if resolved is not None and resolved.kind in STEP_NAMES else kind, steps_of.get(channel.id, []), (resolved.label if resolved is not None and resolved.label else _fallback(kind)))
+        by_status = new_flow and piece.status in ("in_review", "approved")  # the piece's status wins over the resolver's step: the approver's step is Approval, the publisher's is Publish, never the author's "Author review"
+        step = name_of(kind if by_status else (resolved.kind if resolved is not None and resolved.kind in STEP_NAMES else kind), steps_of.get(channel.id, []), (resolved.label if resolved is not None and resolved.label and not by_status else _fallback(kind)))
+        said = hand_over_of(piece, kind) if new_flow and kind != "draft" else None
         out.append(StepOn("piece", piece.id, piece.title, channel.id, step, resolved.due_on if resolved is not None else None, resolved.state if resolved is not None else "on_track",
-                          piece_next.one_line(resolved) if resolved is not None and resolved.kind != "part_of" else None, "piece", str(piece.id)))
+                          said or (piece_next.one_line(resolved) if resolved is not None and resolved.kind != "part_of" else None), "piece_new" if new_flow else "piece", str(piece.id)))
     return out
 
 
