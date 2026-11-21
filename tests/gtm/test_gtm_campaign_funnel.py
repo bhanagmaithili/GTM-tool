@@ -425,3 +425,25 @@ async def test_the_later_of_the_enrolments_reply_and_an_answer_wins(api, db_sess
     by_enrollment = {r.enrollment_id: r for r in found.replies}
     assert by_enrollment[call_last.id].source == "call" and by_enrollment[call_last.id].kind == "call"  # the call is later
     assert by_enrollment[reply_last.id].kind == "email" and by_enrollment[reply_last.id].at > now - timedelta(hours=12)  # the reply (10 h ago) is later: at its own time, on the last message step before it
+
+
+async def test_a_call_answer_to_a_person_reached_by_email_reads_reached_by_email_answered_by_call_and_the_numbers_do_not_move(api, db_session):
+    """S-1.12: the channel line says how the reply ANSWERED when that is not how the campaign REACHED the person; same channel says nothing extra; no figure changes."""
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await sequence_with(db_session, rep, [email_step(0)], name=f"Split {uuid.uuid4().hex[:4]}")
+    people = {}
+    for first in ("Gus", "Hal"):
+        contact, _, enrollment = await contact_in(db_session, rep, sequence, first)
+        await sent(db_session, enrollment, 1, 30)
+        people[first] = contact
+        if first == "Hal":
+            await replied(db_session, enrollment, 10)  # emailed, answered by email
+    await _answer_call(db_session, rep, people["Gus"], 18, "connected_not_interested")  # emailed, answered by a connected call
+    await db_session.commit()
+    body = await get(api, rep.user_id, "/funnel")
+    row = next(r for r in body["campaigns"] if r["id"] == str(sequence))
+    lines = (await api.get(f"{BASE}/breakup", params={"window_days": 7, "parent": f"{sequence}~all"}, headers=bearer(token_for(ADMIN[0], "admin")))).json()["breakups"][0]["channels"]
+    email = next(line for line in lines if line["channel"] == "email")
+    assert email["answered"] == ["1 · reached by email / answered by call"]
+    assert email["replies"] == row["replies"] == 2  # the line adds up to its row as before

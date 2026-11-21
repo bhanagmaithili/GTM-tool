@@ -89,6 +89,7 @@ class ChannelLine(FunnelRow):
 
     channel: str | None = Field(description="None is what has no channel recorded.")
     note: str | None = Field(None, description="Calls: how many connected. LinkedIn connect: how many were accepted and how many still wait.")
+    answered: list[str] = Field(default_factory=list, description="How replies answered when that is not how the campaign reached the person, e.g. '2 · reached by email / answered by call'. Labels only: the line's numbers are unchanged.")
     reps: list[ChannelLine] = Field(default_factory=list, description="The channel by rep. Empty for a rep line, and for someone who only sees their own campaigns.")
 
 

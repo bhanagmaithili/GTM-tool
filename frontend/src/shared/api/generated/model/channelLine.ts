@@ -12,6 +12,8 @@ import type { ChannelLineNote } from './channelLineNote';
  * A row opened by channel, or a channel opened by rep. Same columns as the row above, and the lines add up to it.
  */
 export interface ChannelLine {
+  /** How replies answered when that is not how the campaign reached the person, e.g. '2 · reached by email / answered by call'. Labels only: the line's numbers are unchanged. */
+  answered?: string[];
   /** Emails of the campaign that bounced in the period: a sub-label on the Email row, not part of sent. */
   bounced?: number;
   /** None is what has no channel recorded. */

@@ -16555,6 +16555,14 @@
       "ChannelLine": {
         "description": "A row opened by channel, or a channel opened by rep. Same columns as the row above, and the lines add up to it.",
         "properties": {
+          "answered": {
+            "description": "How replies answered when that is not how the campaign reached the person, e.g. '2 \u00b7 reached by email / answered by call'. Labels only: the line's numbers are unchanged.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Answered",
+            "type": "array"
+          },
           "bounced": {
             "default": 0,
             "description": "Emails of the campaign that bounced in the period: a sub-label on the Email row, not part of sent.",
