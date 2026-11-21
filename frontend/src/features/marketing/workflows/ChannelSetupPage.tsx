@@ -5,10 +5,10 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { getWorkflowChannelQueryKey, getWorkflowChannelsQueryKey, useWorkflowChannel, useWorkflowNewFlow, useWorkflowSaveSetup } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
 import type { WorkflowChannelDetail, WorkflowSection, WorkflowStep } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
-import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Field, Page, Select, Skeleton, Switch, Tag, toast } from "@/shared/ui";
 import { PeopleMultiSelect } from "./detail/PeopleMultiSelect";
+import { When } from "./detail/When";
 import { ChannelGoalsCard } from "../goals/ChannelGoalsCard";
 import { FieldInput, shown, visible, type Values } from "./FieldInput";
 import { DetailShell } from "./detail/DetailShell";
@@ -159,7 +159,7 @@ export function ChannelSetupPage() {
       </>}
       actions={readOnly ? <Tag color="gray">Phase 2/3: read-only</Tag> : undefined}
       footer={readOnly ? undefined : <>
-        <p className="min-w-0 text-xs text-fg-muted">Changes apply to slots created after you save.{data.last_changed_at ? ` Last changed by ${data.last_changed_by?.name ?? "someone"}, ${formatDateTime(data.last_changed_at)}.` : ""}{dirty ? " You have unsaved changes." : ""}</p>
+        <p className="min-w-0 text-xs text-fg-muted">Changes apply to slots created after you save.{data.last_changed_at ? <> Last changed by {data.last_changed_by?.name ?? "someone"}, <When value={data.last_changed_at} />.</> : null}{dirty ? " You have unsaved changes." : ""}</p>
         <div className="flex gap-2"><Button variant="secondary" disabled={!dirty} onClick={cancel}>Cancel</Button><Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={onSave}>Save setup</Button></div>
       </>}
       banner={<>

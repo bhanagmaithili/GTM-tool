@@ -34,7 +34,7 @@ export function DetailShell({ backTo = "/marketing/workflows", header, actions, 
             ))}
           </ul>
         </nav>
-        <div className="flex min-w-0 max-w-5xl flex-1 flex-col gap-3">
+        <div className="flex min-w-0 max-w-[1280px] flex-1 flex-col gap-3">
           {banner}
           {current?.node}
         </div>

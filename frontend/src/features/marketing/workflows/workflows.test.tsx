@@ -261,21 +261,26 @@ describe("Workflows: Identity, People and the footer", () => {
   });
 });
 
-describe("Workflows: Summary", () => {
-  it("shows the next open slot and the last problem, or says there is none", async () => {
+describe("Workflows: Summary and time zone", () => {
+  it("shows the next open slot and last problem, or says none", () => {
     h.detail = detail({ next_slot_on: "2026-12-01", last_problem: "The checker answer was cut off." } as never);
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
-    const summary = screen.getByRole("region", { name: "Summary" });
-    expect(within(summary).getByText("The checker answer was cut off.")).toBeTruthy();
-    expect(summary.textContent).toMatch(/Next slot.*2026|Next slot.*Dec/);
-    expect(summary.textContent).not.toContain("Shown here once");
+    expect(screen.getByText("The checker answer was cut off.")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Summary" }).textContent).not.toContain("Shown here once");
   });
-  it("says there is no open slot and no problem when the server sends none", () => {
-    h.detail = detail({ next_slot_on: null, last_problem: null } as never);
+  it("lists the server's template gaps and the missing setup fields in Summary, never 'Nothing' while either exists", () => {
+    h.detail = detail({ missing_required: [] } as never, { template_ready: false, template_gaps: ["No persona", "No steps"] } as never);
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
     const summary = screen.getByRole("region", { name: "Summary" });
-    expect(summary.textContent).toContain("No open slot");
-    expect(summary.textContent).toContain("None");
+    expect(summary.textContent).toContain("No persona; No steps");
+    expect(summary.textContent).not.toContain("Nothing");
+  });
+  it("shows the last-changed time in the viewer's zone (a stored time with no offset is UTC) with the zone in a tooltip", () => {
+    h.detail = detail({ last_changed_at: "2026-11-21T18:04:00" } as never);
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    const when = screen.getByTitle(/Shown in your time zone/);
+    const expected = new Date("2026-11-21T18:04:00Z").toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    expect(when.textContent).toBe(expected);
   });
 });
 

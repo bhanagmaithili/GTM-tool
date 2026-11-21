@@ -7,6 +7,8 @@ import { SectionFrame } from "./SectionFrame";
 export function SummarySection({ data }: { data: WorkflowChannelDetail }) {
   const ch = data.channel;
   const approver = ch.approver?.name;
+  // What the server says the new flow still needs (template_gaps) plus the setup fields not yet filled in; never "Nothing" while the list says "Needs setup".
+  const gaps = [...new Set([...(ch.template_gaps ?? []), ...data.missing_required])];
   const row = (label: string, value: string | undefined, hint?: string) => (
     <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
       <dt className="w-40 shrink-0 text-fg-muted">{label}</dt>
@@ -29,7 +31,7 @@ export function SummarySection({ data }: { data: WorkflowChannelDetail }) {
         </div>
         {row("Next slot", data.next_slot_on ? formatDay(data.next_slot_on) : undefined, "No open slot")}
         {row("Last problem", data.last_problem ?? undefined, "None")}
-        {row("Still to fill in", data.missing_required.length ? data.missing_required.join("; ") : undefined, "Nothing")}
+        {row("Still to fill in", gaps.length ? gaps.join("; ") : undefined, "Nothing")}
       </dl>
     </SectionFrame>
   );
