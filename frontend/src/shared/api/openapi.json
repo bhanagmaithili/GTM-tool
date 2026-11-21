@@ -114987,12 +114987,37 @@
             ],
             "description": "Who made the newest change recorded for this channel (None when it was a data load or nothing is recorded)."
           },
+          "last_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the newest run of this channel that needs attention needs it; None when none does.",
+            "title": "Last Problem"
+          },
           "missing_required": {
             "items": {
               "type": "string"
             },
             "title": "Missing Required",
             "type": "array"
+          },
+          "next_slot_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The publish date of the earliest slot of this channel that is not published yet (today or later); None when there is none.",
+            "title": "Next Slot On"
           },
           "people": {
             "items": {
@@ -115113,6 +115138,11 @@
             "description": "Worked out by rule from the channel list, never stored.",
             "title": "Category"
           },
+          "display_name": {
+            "description": "The spec name from the registry (the plan's own wording can carry extra words such as '(6 sequences)'). Show this one.",
+            "title": "Display Name",
+            "type": "string"
+          },
           "editable": {
             "description": "True for the piece-based types, whose full setup Phase 1 builds.",
             "title": "Editable",
@@ -115208,6 +115238,20 @@
             ],
             "title": "Target Label"
           },
+          "template_gaps": {
+            "description": "What is still missing for template_ready, in plain words.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Template Gaps",
+            "type": "array"
+          },
+          "template_ready": {
+            "default": false,
+            "description": "The channel template is complete: owner, approver, persona, motion, at least one step in use and an output goal. Drives the 'Configured today' pill and the Open setup button.",
+            "title": "Template Ready",
+            "type": "boolean"
+          },
           "type_key": {
             "anyOf": [
               {
@@ -115234,6 +115278,7 @@
         "required": [
           "id",
           "name",
+          "display_name",
           "category",
           "type_key",
           "type_label",

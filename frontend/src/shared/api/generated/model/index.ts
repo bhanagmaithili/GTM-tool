@@ -7290,6 +7290,8 @@ export * from './workZoneWriteWorkTimezone';
 export * from './workflowChannelDetail';
 export * from './workflowChannelDetailLastChangedAt';
 export * from './workflowChannelDetailLastChangedBy';
+export * from './workflowChannelDetailLastProblem';
+export * from './workflowChannelDetailNextSlotOn';
 export * from './workflowChannelDetailType';
 export * from './workflowChannelList';
 export * from './workflowChannelRow';

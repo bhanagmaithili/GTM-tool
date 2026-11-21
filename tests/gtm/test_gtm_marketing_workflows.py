@@ -272,3 +272,37 @@ async def test_category_and_motions_default_from_the_registry_can_be_overridden_
         assert (await api.put(f"{url}/setup", json={"identity": bad}, headers=raghav)).status_code == 422, bad
     back = (await api.put(f"{url}/setup", json={"identity": {"category": "", "motions": []}}, headers=raghav)).json()["identity"]
     assert back["category"] == "Content" and back["motions"] == ["Be found"] and back["overridden"] is False
+
+
+async def test_the_rows_carry_the_spec_name_and_the_detail_the_next_slot_and_the_last_problem(api, db_session):
+    import uuid as _uuid
+    from datetime import timedelta
+
+    from gtm.modules.content_sequences.models import ContentRunRecord as Run
+    from gtm.modules.content_sequences.models import ContentSequenceRecord as Seq
+    from gtm.platform.types import utc_now_naive
+
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    channel = await _channel(db_session, "Blog articles")
+    channel.name = "Blog articles (6 sequences)"  # the plan's own wording
+    await db_session.flush()
+    listed = (await api.get(f"{BASE}/channels", headers=ceo)).json()["channels"]
+    row = next(c for c in listed if c["id"] == str(channel.id))
+    assert row["name"] == "Blog articles (6 sequences)" and row["display_name"] == "Blog articles"
+    url = f"{BASE}/channels/{channel.id}"
+    empty = (await api.get(url, headers=ceo)).json()
+    assert empty["next_slot_on"] is None and empty["last_problem"] is None
+    today = utc_now_naive().date()
+    seq = Seq(id=_uuid.uuid4(), name="Blog", channel="Blog articles", piece_kind="article", rhythm="weekly", start_date=today, status="approved")
+    other = Seq(id=_uuid.uuid4(), name="Other", channel="Newsletter", piece_kind="article", rhythm="weekly", start_date=today, status="approved")
+    db_session.add_all([seq, other])
+    await db_session.flush()
+    db_session.add_all([Run(sequence_id=seq.id, period_start=today, slot_state="in_queue", publish_on=today + timedelta(days=9)), Run(sequence_id=seq.id, period_start=today - timedelta(days=7), slot_state="to_plan", publish_on=today + timedelta(days=3)),
+                        Run(sequence_id=seq.id, period_start=today - timedelta(days=14), slot_state="to_plan", publish_on=today - timedelta(days=2)),  # already past
+                        Run(sequence_id=seq.id, period_start=today - timedelta(days=21), agent_state="needs_attention", agent_message="The answer was cut off at 3,000 characters."),
+                        Run(sequence_id=other.id, period_start=today, slot_state="to_plan", publish_on=today + timedelta(days=1), agent_state="needs_attention", agent_message="Another channel's problem.")])
+    await db_session.flush()
+    got = (await api.get(url, headers=ceo)).json()
+    assert got["next_slot_on"] == str(today + timedelta(days=3))  # the earliest upcoming slot of THIS channel
+    assert got["last_problem"] == "The answer was cut off at 3,000 characters."
