@@ -19,6 +19,7 @@ import { AccountMenu } from "./AccountMenu";
 import { BeaconWordmark } from "./BeaconWordmark";
 import { useZippy } from "@/features/zippy/context";
 import { isActive, navFor } from "./nav";
+import { useMarketingMenu } from "./useMarketingMenu";
 import { PageHelp } from "@/features/training/TrainingPrompts";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
@@ -114,6 +115,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   const cycle = useGetDealCycleCount({ query: { refetchInterval: 60_000 } });
   const home = asWorkspace(me?.home_workspace);
   const workspace = useWorkingIn(home);
+  const marketingMenu = useMarketingMenu(workspace);
   const queryClient = useQueryClient();
   // The bell and Inbox ask for the workspace shown here. On a fresh load of a shared page that's the person's home one, known once they load.
   useLayoutEffect(() => {
@@ -178,7 +180,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
       </div>
 
       <nav aria-label="Main" className={cn("min-h-0 flex-1 overflow-y-auto px-3 pb-3", collapsed && "px-2")}>
-        {navFor((capability) => meCan(me, capability), workspace, me?.role).map((group, index) => (
+        {navFor((capability) => meCan(me, capability), workspace, me?.role, marketingMenu).map((group, index) => (
           <div key={group.label ?? index} className={cn(index > 0 && "mt-4")}>
             {group.label && !collapsed ? <p className="mb-1 px-2 text-2xs font-medium text-fg-subtle">{group.label}</p> : null}
             <div className="flex flex-col gap-px">

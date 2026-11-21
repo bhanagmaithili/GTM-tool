@@ -1,5 +1,6 @@
 import { CalendarDays, CalendarRange, Coins, FileText, Gauge, HeartHandshake, Megaphone, Repeat, ClipboardCheck, SlidersHorizontal, Sun, Workflow, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
 
+import type { ContentPlanMenu } from "@/shared/api/generated/model";
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 
 /**
@@ -112,6 +113,31 @@ export const MARKETING_HUBS: Hub[] = [
   { key: "workflows", label: "Workflows", icon: Workflow, capability: "marketing_admin", tabs: [{ label: "Channels", to: "/marketing/workflows" }, { label: "Goals", to: "/marketing/workflows/goals", page: "goals/GoalsPage" }, { label: "Connections", to: "/marketing/workflows/connections", page: "connections/ConnectionsPage" }] },
   { key: "funnel", label: "Funnel & pipeline", icon: Gauge, tabs: [{ label: "Funnel & pipeline", to: "/marketing", exact: true }] },
 ];
+
+/**
+ * The new Marketing menu (spec section 1), for the named people only (Raghav, Harika, Vinay): My day; Content = Plan, Research, Pieces, Publish; Workflows = Channels, Goals, Connections; Events; Leads.
+ * It reuses the hubs above, so no route changes and no old page is retired. Only pages that exist today are listed (Pieces joins when its list page does); the server's answer (`menu`) says which
+ * Content pages and whether Workflows this person sees. The stand-alone old Content and Workflows hubs are replaced here and nowhere else; every other old hub stays below the new groups, so no one's daily work leaves the menu.
+ */
+export function newMarketingHubs(menu: ContentPlanMenu): Hub[] {
+  const old = (key: string) => MARKETING_HUBS.find((hub) => hub.key === key) as Hub;
+  const content = [
+    { key: "plan", tab: { label: "Plan", to: "/marketing/content/plan", page: "contentplan/PlanPage" } },
+    { key: "research", tab: { label: "Research", to: "/marketing/content/research", page: "contentplan/ResearchPage" } },
+    { key: "pieces", tab: { label: "Pieces", to: "/marketing/content/pieces", page: "pieces/PiecesPage" } },  // hidden until a list page exists
+    { key: "publish", tab: { label: "Publish", to: "/marketing/publish", page: "publish/PublishPage" } },
+  ].filter((entry) => menu.content.includes(entry.key) || (entry.key === "pieces" && menu.content.some((key) => key === "plan" || key === "research"))).map((entry) => entry.tab);
+  const workflows = old("workflows");
+  return [
+    old("my-day"),
+    ...(content.length ? [{ key: "content", label: "Content", icon: FileText, tabs: content }] : []),
+    ...(menu.workflows ? [{ ...workflows, capability: undefined }] : []),
+    old("events"),
+    old("leads"),
+    // Everything else stays below, untouched (same keys and gates), until the cutover drops it: Plan, Sequences, Review & send, ABM, Customers, Control panel, Funnel & pipeline.
+    ...MARKETING_HUBS.filter((hub) => !["my-day", "content", "workflows", "events", "leads"].includes(hub.key)),
+  ];
+}
 
 /** The Finance group: Finance and admins (the Finance role's own menu is FINANCE_NAV and is untouched). */
 export const FINANCE_HUB: Hub = {

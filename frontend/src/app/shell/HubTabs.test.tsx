@@ -6,6 +6,7 @@ import { HubTabs } from "./HubTabs";
 
 let role = "marketing";
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role, capabilities: [] } }) }));
+vi.mock("./useMarketingMenu", () => ({ useMarketingMenu: () => null }));
 vi.mock("@/shared/session/can", () => ({ meCan: () => true }));
 vi.mock("@/shared/api/generated/community/community", () => ({ useListCommunityCards: () => ({ data: [] }) }));
 vi.mock("@/shared/api/generated/intent/intent", () => ({ useListMarketingSignals: () => ({ data: [] }) }));

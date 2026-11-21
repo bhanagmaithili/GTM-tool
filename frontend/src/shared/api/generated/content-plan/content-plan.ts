@@ -25,6 +25,7 @@ import type {
 
 import type {
   ContentPlanAccess,
+  ContentPlanMenu,
   ContentPlanPeople,
   ContentPlanPeopleIn,
   CreateAheadResult,
@@ -139,6 +140,107 @@ export function useMyAccess<TData = Awaited<ReturnType<typeof myAccess>>, TError
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getMyAccessQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Which Marketing menu groups this person sees: read only. new_menu is False for everyone but Raghav, the named planner and the named researcher.
+ * @summary My Menu
+ */
+export const getMyMenuUrl = () => {
+
+
+  
+
+  return `/api/v2/content-plan/menu`
+}
+
+export const myMenu = async ( options?: RequestInit): Promise<ContentPlanMenu> => {
+  
+  return apiFetch<ContentPlanMenu>(getMyMenuUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getMyMenuQueryKey = () => {
+    return [
+    `/api/v2/content-plan/menu`
+    ] as const;
+    }
+
+    
+export const getMyMenuQueryOptions = <TData = Awaited<ReturnType<typeof myMenu>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myMenu>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMyMenuQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof myMenu>>> = ({ signal }) => myMenu({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof myMenu>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MyMenuQueryResult = NonNullable<Awaited<ReturnType<typeof myMenu>>>
+export type MyMenuQueryError = unknown
+
+
+export function useMyMenu<TData = Awaited<ReturnType<typeof myMenu>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof myMenu>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myMenu>>,
+          TError,
+          Awaited<ReturnType<typeof myMenu>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMyMenu<TData = Awaited<ReturnType<typeof myMenu>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myMenu>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myMenu>>,
+          TError,
+          Awaited<ReturnType<typeof myMenu>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMyMenu<TData = Awaited<ReturnType<typeof myMenu>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myMenu>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary My Menu
+ */
+
+export function useMyMenu<TData = Awaited<ReturnType<typeof myMenu>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myMenu>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMyMenuQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

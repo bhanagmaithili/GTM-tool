@@ -1500,6 +1500,7 @@ export * from './contentPieceRecheckNote';
 export * from './contentPieceResearchNotes';
 export * from './contentPieceStatus';
 export * from './contentPlanAccess';
+export * from './contentPlanMenu';
 export * from './contentPlanPeople';
 export * from './contentPlanPeopleIn';
 export * from './contentPlanPeopleInPlanners';

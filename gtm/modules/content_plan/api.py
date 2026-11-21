@@ -7,7 +7,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import select
 
 from gtm.modules.content_plan import access, research, slots
-from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, ResearchSuggestIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn
+from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, ResearchSuggestIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -26,6 +26,12 @@ async def _item(session: DbSession, run_id: uuid.UUID) -> ResearchItem:
 async def my_access(session: DbSession, actor: CurrentActor) -> ContentPlanAccess:
     """What this person may open in Content. Anyone signed in may ask; everyone but the named people gets all False."""
     return ContentPlanAccess(**await access.my_access(session, actor))
+
+
+@router.get("/menu", response_model=ContentPlanMenu)
+async def my_menu(session: DbSession, actor: CurrentActor) -> ContentPlanMenu:
+    """Which Marketing menu groups this person sees: read only. new_menu is False for everyone but Raghav, the named planner and the named researcher."""
+    return ContentPlanMenu(**await access.my_menu(session, actor))
 
 
 @router.get("/people", response_model=ContentPlanPeople)
