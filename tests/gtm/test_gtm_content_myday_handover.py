@@ -118,8 +118,23 @@ async def test_a_test_titled_new_flow_piece_shows_with_the_test_tag_for_author_a
     assert await _tests_shown(api, raghav) == [("Approval", True)]
     assert (await api.post(f"/api/v2/content-pieces/{piece.id}/approve", headers=raghav[1])).status_code == 200
     assert await _tests_shown(api, publisher) == [("Publish", True)]
-    assert (await db_session.execute(text("SELECT count(*) FROM notifications WHERE type LIKE 'piece_%'"))).scalar() == 0  # a test piece never rings the bell (unchanged)
+    # Bell D5: a TEST piece on a NEW-FLOW channel rings each hand-over once, for exactly the right person (we test in production on purpose). Exactly these two rows for THIS piece, nobody else, nothing for the author.
+    mine = (await db_session.execute(text("SELECT user_id, type FROM notifications WHERE dedup_key LIKE :k ORDER BY type"), {"k": f"%:{piece.id}:%"})).all()
+    assert [(r.user_id, r.type) for r in mine] == [(publisher[0], "piece_approved_make_live"), (raghav[0], "piece_to_review")]
+    assert all(r.user_id != author[0] for r in mine)
+    assert (await db_session.execute(text("SELECT count(*) FROM notifications WHERE type LIKE 'piece_%'"))).scalar() == 2  # and no other piece_ row was written
     old = ContentPieceRecord(id=uuid.uuid4(), kind="post", title="TEST old flow", status="draft", owner_id=author[0], author_id=author[0], channel=CHANNEL, body="Some text.", created_at=OLD_NOW, updated_at=OLD_NOW)
     db_session.add(old)  # no run behind it: not a new-flow piece
     await db_session.commit()
     assert all(str(old.id) != l["target_id"] for l in (await api.get(URL, headers=author[1])).json()["lines"])
+    # An OLD-flow TEST piece (its channel is not on the new flow) rings nobody through every hand-over: 0 rows.
+    from gtm.modules.content import bell
+
+    off = ContentPieceRecord(id=uuid.uuid4(), kind="post", title="TEST old flow bell", status="in_review", owner_id=author[0], author_id=author[0], approver_id=raghav[0], channel="LinkedIn company page", body="Some text.", created_at=OLD_NOW, updated_at=OLD_NOW)
+    db_session.add(off)
+    await db_session.commit()
+    await bell.notify_to_review(db_session, off)
+    off.status = "approved"
+    await bell.notify_approved_make_live(db_session, off)
+    assert (await db_session.execute(text("SELECT count(*) FROM notifications WHERE dedup_key LIKE :k"), {"k": f"%:{off.id}:%"})).scalar() == 0
+    assert (await db_session.execute(text("SELECT count(*) FROM notifications WHERE type LIKE 'piece_%'"))).scalar() == 2  # still only the new-flow piece's two rows
