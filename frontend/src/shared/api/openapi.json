@@ -101481,6 +101481,19 @@
             ],
             "title": "Channel"
           },
+          "lane": {
+            "default": "to_plan",
+            "description": "Where the slot is, in words: To plan, In queue, Running (started, the draft is on its way), Needs attention (the reason is in note) or Done (its piece exists).",
+            "enum": [
+              "to_plan",
+              "in_queue",
+              "running",
+              "needs_attention",
+              "done"
+            ],
+            "title": "Lane",
+            "type": "string"
+          },
           "missing": {
             "description": "What the brief still needs before the slot can go in the queue, in plain words.",
             "items": {
@@ -101488,6 +101501,18 @@
             },
             "title": "Missing",
             "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reason a started slot waits or needs attention, in plain words.",
+            "title": "Note"
           },
           "owner": {
             "anyOf": [
@@ -101499,6 +101524,19 @@
               }
             ],
             "description": "Who runs the slot's channel (the template's owner, else the channel's own owner); null when no person is named."
+          },
+          "piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The piece the draft made, once it exists.",
+            "title": "Piece Id"
           },
           "planned_on": {
             "anyOf": [
@@ -101603,6 +101641,14 @@
               "type": "string"
             },
             "title": "Notes",
+            "type": "array"
+          },
+          "started": {
+            "description": "Slots that have started (Running, Needs attention, Done), newest first: a started slot never leaves Plan.",
+            "items": {
+              "$ref": "#/components/schemas/SlotItem"
+            },
+            "title": "Started",
             "type": "array"
           },
           "to_plan": {

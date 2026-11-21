@@ -11,5 +11,7 @@ export interface SlotList {
   in_queue: SlotItem[];
   /** Channels on the new flow that make no slots, and why (for example the channel is not set up and approved yet). */
   notes?: string[];
+  /** Slots that have started (Running, Needs attention, Done), newest first: a started slot never leaves Plan. */
+  started?: SlotItem[];
   to_plan: SlotItem[];
 }

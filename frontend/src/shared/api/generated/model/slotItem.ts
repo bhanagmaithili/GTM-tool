@@ -6,7 +6,10 @@
  */
 import type { SlotBrief } from './slotBrief';
 import type { SlotItemChannel } from './slotItemChannel';
+import type { SlotItemLane } from './slotItemLane';
+import type { SlotItemNote } from './slotItemNote';
 import type { SlotItemOwner } from './slotItemOwner';
+import type { SlotItemPieceId } from './slotItemPieceId';
 import type { SlotItemPlannedOn } from './slotItemPlannedOn';
 import type { SlotItemPublishOn } from './slotItemPublishOn';
 import type { ResearchKeyword } from './researchKeyword';
@@ -16,10 +19,16 @@ import type { SlotItemSlotState } from './slotItemSlotState';
 export interface SlotItem {
   brief: SlotBrief;
   channel: SlotItemChannel;
+  /** Where the slot is, in words: To plan, In queue, Running (started, the draft is on its way), Needs attention (the reason is in note) or Done (its piece exists). */
+  lane?: SlotItemLane;
   /** What the brief still needs before the slot can go in the queue, in plain words. */
   missing: string[];
+  /** The reason a started slot waits or needs attention, in plain words. */
+  note?: SlotItemNote;
   /** Who runs the slot's channel (the template's owner, else the channel's own owner); null when no person is named. */
   owner?: SlotItemOwner;
+  /** The piece the draft made, once it exists. */
+  piece_id?: SlotItemPieceId;
   /** The date the channel schedule gave it; the owner may move it by up to 5 working days. */
   planned_on?: SlotItemPlannedOn;
   publish_on: SlotItemPublishOn;
