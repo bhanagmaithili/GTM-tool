@@ -210,6 +210,24 @@ describe("Workflows: Identity, People and the footer", () => {
   });
 });
 
+describe("Workflows: Summary", () => {
+  it("shows the next open slot and the last problem, or says there is none", async () => {
+    h.detail = detail({ next_slot_on: "2026-12-01", last_problem: "The checker answer was cut off." } as never);
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    const summary = screen.getByRole("region", { name: "Summary" });
+    expect(within(summary).getByText("The checker answer was cut off.")).toBeTruthy();
+    expect(summary.textContent).toMatch(/Next slot.*2026|Next slot.*Dec/);
+    expect(summary.textContent).not.toContain("Shown here once");
+  });
+  it("says there is no open slot and no problem when the server sends none", () => {
+    h.detail = detail({ next_slot_on: null, last_problem: null } as never);
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    const summary = screen.getByRole("region", { name: "Summary" });
+    expect(summary.textContent).toContain("No open slot");
+    expect(summary.textContent).toContain("None");
+  });
+});
+
 describe("Workflows: a link straight to one section", () => {
   it("opens the section named in ?open=", () => {
     h.detail = detail();
