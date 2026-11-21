@@ -21702,6 +21702,18 @@
             "description": "The connected account, from saved non-secret values only (a site, a page or an ad account id).",
             "title": "Account"
           },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name typed once on the tool's Settings card (no lookup is made). Null when none was typed.",
+            "title": "Account Name"
+          },
           "capabilities": {
             "items": {
               "$ref": "#/components/schemas/ConnectionCapability"

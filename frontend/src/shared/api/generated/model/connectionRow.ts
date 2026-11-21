@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ConnectionRowAccount } from './connectionRowAccount';
+import type { ConnectionRowAccountName } from './connectionRowAccountName';
 import type { ConnectionCapability } from './connectionCapability';
 import type { ConnectionRowLastSync } from './connectionRowLastSync';
 import type { ConnectionRowNote } from './connectionRowNote';
@@ -12,6 +13,8 @@ import type { ConnectionRowNote } from './connectionRowNote';
 export interface ConnectionRow {
   /** The connected account, from saved non-secret values only (a site, a page or an ad account id). */
   account?: ConnectionRowAccount;
+  /** The name typed once on the tool's Settings card (no lookup is made). Null when none was typed. */
+  account_name?: ConnectionRowAccountName;
   capabilities: ConnectionCapability[];
   key: string;
   /** source, destination or ads. */

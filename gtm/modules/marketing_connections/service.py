@@ -78,7 +78,7 @@ async def _tool_row(session: AsyncSession, entry: catalog.Entry, channels: list[
     if entry.account_field and entry.account_field not in spec.secret_names:
         account = _short(values.get(entry.account_field))
     return ConnectionRow(
-        key=entry.key, tool=entry.name, kind=entry.kind, account=account, status=status, note=note, last_sync=row.last_synced_at,
+        key=entry.key, tool=entry.name, kind=entry.kind, account=account, account_name=_short(values.get("display_name")), status=status, note=note, last_sync=row.last_synced_at,
         used_by=_used_by(entry, channels), capabilities=_capabilities(entry),
     )  # fmt: skip
 

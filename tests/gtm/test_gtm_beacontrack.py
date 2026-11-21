@@ -90,7 +90,7 @@ async def test_it_is_ready_with_the_url_and_key_alone_and_the_tables_are_optiona
     h = await _admin(db_session)
     saved = (await api.put(f"{BASE}/beacontrack/values", json={"values": {"project_url": URL, "anon_key": ANON}}, headers=h)).json()
     assert saved["ready"] is True and saved["enabled"] is False
-    assert ANON not in json.dumps(saved) and {f["name"]: f["saved"] for f in saved["fields"]} == {"project_url": True, "anon_key": True, "prompts_table": False, "answers_table": False}
+    assert ANON not in json.dumps(saved) and {f["name"]: f["saved"] for f in saved["fields"]} == {"project_url": True, "anon_key": True, "prompts_table": False, "answers_table": False, "display_name": False}
     assert (await api.put(f"{BASE}/beacontrack/values", json={"values": {"answers_table": "Answers; drop"}}, headers=h)).status_code == 422
 
 
@@ -188,7 +188,7 @@ async def test_an_answers_table_without_the_columns_names_what_is_missing_and_wr
 
 
 def test_tools_without_optional_fields_behave_exactly_as_before():
-    assert [s.tool for s in registry.SPECS.values() if any(f.optional for f in s.fields)] == ["linkedin_page", "linkedin_ads", "linkedin_leads", "beacontrack", "reddit_api"]
+    assert [s.tool for s in registry.SPECS.values() if any(f.optional and f.name != "display_name" for f in s.fields)] == ["linkedin_page", "linkedin_ads", "linkedin_leads", "beacontrack", "reddit_api"]  # the optional name every card carries is not one of them
     assert [s.tool for s in registry.SPECS.values() if s.check is not None] == ["linkedin_page", "linkedin_ads", "linkedin_leads", "beacontrack"]
     brevo = registry.SPECS["brevo"]
     row = ToolConnection(tool="brevo", enabled=False, settings={})

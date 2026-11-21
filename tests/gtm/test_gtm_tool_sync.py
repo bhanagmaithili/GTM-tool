@@ -258,7 +258,7 @@ async def test_g2_needs_both_fields_reads_weekly_on_tuesdays_and_counts_the_new_
 ):
     h = await _admin(db_session)
     g2 = next(t for t in (await api.get(BASE, headers=h)).json()["items"] if t["tool"] == "g2")
-    assert [f["name"] for f in g2["fields"]] == ["api_token", "product_id"] and g2["cadence"] == "weekly"
+    assert [f["name"] for f in g2["fields"]] == ["api_token", "product_id", "display_name"] and g2["cadence"] == "weekly"  # display_name: the optional name every card carries
     saved = (await api.put(f"{BASE}/g2/values", json={"values": {"api_token": "g2-SECRET"}}, headers=h)).json()
     assert saved["ready"] is False and "g2-SECRET" not in str(saved)  # the id is still missing
     assert (await api.put(f"{BASE}/g2/switch", json={"enabled": True}, headers=h)).status_code == 422
@@ -266,6 +266,7 @@ async def test_g2_needs_both_fields_reads_weekly_on_tuesdays_and_counts_the_new_
     assert done["ready"] is True and [f["value"] for f in done["fields"]] == [
         None,
         "12345",
+        None,  # the optional name nobody typed
     ]  # the id shows, the token never does
     monkeypatch.setitem(registry.SPECS, "g2", replace(registry.SPECS["g2"], make_client=lambda values: FakeG2()))
     await api.put(f"{BASE}/g2/switch", json={"enabled": True}, headers=h)
@@ -483,7 +484,7 @@ async def test_the_video_tool_card_keeps_a_key_contacts_nothing_and_says_no_tool
     h = await _admin(db_session)
     video = next(t for t in (await api.get(BASE, headers=h)).json()["items"] if t["tool"] == "video")
     assert video["label"] == "Video tool (not chosen yet)" and video["enabled"] is False and video["ready"] is False
-    assert [f["name"] for f in video["fields"]] == ["api_key"] and video["fields"][0]["secret"] is True
+    assert [f["name"] for f in video["fields"]] == ["api_key", "display_name"] and video["fields"][0]["secret"] is True
     saved = (await api.put(f"{BASE}/video/values", json={"values": {"api_key": "VID-SECRET"}}, headers=h)).json()
     assert saved["ready"] is True and "VID-SECRET" not in str(saved)  # write-only
     tested = (await api.post(f"{BASE}/video/test", headers=h)).json()

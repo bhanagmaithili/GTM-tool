@@ -1365,6 +1365,7 @@ export * from './connectionCapability';
 export * from './connectionList';
 export * from './connectionRow';
 export * from './connectionRowAccount';
+export * from './connectionRowAccountName';
 export * from './connectionRowLastSync';
 export * from './connectionRowNote';
 export * from './connectionTest';

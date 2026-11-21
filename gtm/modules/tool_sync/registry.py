@@ -12,11 +12,21 @@ from gtm.modules.tool_sync.linkedin_leads_spec import SPEC as LINKEDIN_LEADS
 from gtm.modules.tool_sync.linkedin_page_spec import SPEC as LINKEDIN_PAGE
 from gtm.modules.tool_sync.reddit_ads_spec import SPEC as REDDIT_ADS
 from gtm.modules.tool_sync.reddit_api_spec import SPEC as REDDIT_API
-from gtm.modules.tool_sync.spec import ToolSpec
+from dataclasses import replace
+
+from gtm.modules.tool_sync.spec import Field, ToolSpec
 from gtm.modules.tool_sync.video_spec import SPEC as VIDEO
 from gtm.modules.tool_sync.youtube_spec import SPEC as YOUTUBE
 from gtm.modules.tool_sync.zoom_spec import SPEC as ZOOM
 
+# The one optional, non-secret field every tool carries: a name typed once on the Settings card, shown on Workflows > Connections beside the id. No lookup is made to find it; the tool is 'ready' without it.
+NAME_FIELD = Field("display_name", "Name (shown on Workflows > Connections)", optional=True)
+
+
+def _named(spec: ToolSpec) -> ToolSpec:
+    return spec if any(f.name == NAME_FIELD.name for f in spec.fields) else replace(spec, fields=(*spec.fields, NAME_FIELD))
+
+
 SPECS: dict[str, ToolSpec] = {
-    s.tool: s for s in (BREVO, G2, LINKEDIN_PAGE, LINKEDIN_ADS, LINKEDIN_LEADS, REDDIT_ADS, GOOGLE_ADS, YOUTUBE, BEACONTRACK, VIDEO, ZOOM, FRAMER, REDDIT_API)
+    s.tool: _named(s) for s in (BREVO, G2, LINKEDIN_PAGE, LINKEDIN_ADS, LINKEDIN_LEADS, REDDIT_ADS, GOOGLE_ADS, YOUTUBE, BEACONTRACK, VIDEO, ZOOM, FRAMER, REDDIT_API)
 }
