@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import draft_text, piece_files
+from gtm.modules.content import draft_text, piece_files, piece_types
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import ContentPiece, MissingField
 from gtm.modules.marketing_plan import channel_types
@@ -63,8 +63,9 @@ def _template(record: ChannelRecord) -> dict[str, Any]:
 
 
 def rich_editor(piece: Piece, record: ChannelRecord | None) -> bool:
-    """The piece's own choice wins, then the channel's Editor setting; rich text when neither says."""
-    chosen = piece.editor or (_template(record).get("editor") if record else None) or "rich"
+    """The piece's own choice wins, then the channel's Editor setting, then what its Piece type opens (a social post, short answer or video script: plain); rich text when none says."""
+    tpl = _template(record) if record else {}
+    chosen = piece.editor or tpl.get("editor") or piece_types.default_editor(tpl.get("piece_type"))
     return chosen != "plain"
 
 

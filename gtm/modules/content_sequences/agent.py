@@ -17,7 +17,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent_binding, agent_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service
+from gtm.modules.content_sequences import agent_binding, agent_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs
 from gtm.modules.content_sequences.agent_parts import MAX_DRAFTS, drafts_in  # noqa: F401 - drafts_in is re-exported (agent.drafts_in)
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -195,6 +195,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
             raise StudioError(f"Not sent to Studio: {gap.removeprefix('Not started: ')}")
         if request.get("stage") == "draft" and (gap := await agent_gate.build_gap(session, seq, payload)):  # Slice 0: the same contract check on the payload itself
             raise StudioError(gap)
+        await template_inputs.add_to(session, payload, seq.channel, request.get("stage"))  # a new-flow channel's Content template (voice): optional extra input, nothing else changes
         payload.update(await research_inputs.for_run(session, run, piece, seq.piece_kind, payload.get("source_library")))  # research / competitor_research: the drafters refuse to write without them
         if refresh := await refresh_inputs.for_run(session, run, await research_inputs.idea_of(session, run), seq.piece_kind):  # a (refresh) theme: the page it replaces, so the Brief does not ask for it
             payload.update(refresh)
