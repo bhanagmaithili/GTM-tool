@@ -278,21 +278,18 @@ describe("Workflows: Summary and time zone", () => {
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
     const summary = screen.getByRole("region", { name: "Summary" });
     const needed = within(summary).getByText("Needed to approve").parentElement as HTMLElement;
-    expect(needed.textContent).toContain("persona");
-    expect(needed.textContent).toContain("at least one step");
+    expect(needed.textContent).toContain("persona"); expect(needed.textContent).toContain("at least one step");
     const recommended = within(summary).getByText("Recommended before the first piece publishes").parentElement as HTMLElement;
     expect(recommended.textContent).toContain("Destination and publishing: Destination");
     expect(within(summary).getByText("The checker answer was cut off.")).toBeTruthy();
     expect(summary.textContent).not.toContain("Shown here once");
-    await userEvent.click(within(needed).getByRole("button", { name: "at least one step" })); // the item opens its section
-    expect(screen.getByRole("region", { name: "Workflow steps" })).toBeTruthy();
+    await userEvent.click(within(needed).getByRole("button", { name: "at least one step" })); expect(screen.getByRole("region", { name: "Workflow steps" })).toBeTruthy(); // the item opens its section
   });
   it("says Nothing: ready to approve when the server has no gaps, and still lists the recommended ones", () => {
     h.detail = detail({ missing_required: [], recommended_gaps: ["Content template: Voice"] } as never, { template_ready: true, template_gaps: [] } as never);
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
     const summary = screen.getByRole("region", { name: "Summary" });
-    expect(summary.textContent).toContain("Nothing: ready to approve");
-    expect(summary.textContent).toContain("Content template: Voice");
+    expect(summary.textContent).toContain("Nothing: ready to approve"); expect(summary.textContent).toContain("Content template: Voice");
   });
 });
 
