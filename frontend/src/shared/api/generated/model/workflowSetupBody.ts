@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { WorkflowSetupBodyIdentity } from './workflowSetupBodyIdentity';
 import type { WorkflowSetupBodyOwnerUserId } from './workflowSetupBodyOwnerUserId';
 import type { WorkflowSetupBodySections } from './workflowSetupBodySections';
 import type { WorkflowSetupBodyStatus } from './workflowSetupBodyStatus';
@@ -14,6 +15,8 @@ import type { WorkflowSetupBodySteps } from './workflowSetupBodySteps';
  * What the setup page saves. Every part is optional: only what is sent changes. Sections map a section name to the fields sent for it.
  */
 export interface WorkflowSetupBody {
+  /** Category and motions override (spec 4.1). Only what is sent changes. */
+  identity?: WorkflowSetupBodyIdentity;
   owner_user_id?: WorkflowSetupBodyOwnerUserId;
   sections?: WorkflowSetupBodySections;
   /** active, paused, draft or parked. */

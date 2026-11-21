@@ -12,11 +12,11 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import channel_types, edit, setup_spec, target, trail
-from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
+from gtm.modules.marketing_plan import channel_template, channel_types, edit, setup_spec, target, trail
+from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TrailRecord
 from gtm.modules.marketing_plan.vocabulary import group_of
 from gtm.modules.marketing_plan.workflows_schemas import (
-    WorkflowChannelDetail, WorkflowChannelList, WorkflowChannelRow, WorkflowField, WorkflowOption, WorkflowSection, WorkflowStep, WorkflowTypeInfo,
+    WorkflowChannelDetail, WorkflowChannelList, WorkflowIdentity, WorkflowChannelRow, WorkflowField, WorkflowOption, WorkflowSection, WorkflowStep, WorkflowTypeInfo,
 )
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -69,15 +69,29 @@ def missing_of(channel: ChannelRecord) -> list[str]:
     return setup_spec.missing_required(ctype.sections, sections, bool(channel.owner_user_id or channel.owner_role), _has_approver(channel))
 
 
+def identity_of(channel: ChannelRecord, motion: MotionRecord) -> WorkflowIdentity:
+    """Category and motions in effect for a channel: the stored override (setup["identity"]) over the registry's default."""
+    entry, _ = _type_of(channel)
+    stored = (channel.setup or {}).get("identity") or {}
+    default_motions = [entry.motion] if entry else ([MOTION_FEEDS[motion.key]] if motion.key in MOTION_FEEDS else [])
+    default_category = entry.category if entry else None
+    category = stored.get("category") or default_category
+    motions = [m for m in channel_types.FEEDS if m in (stored.get("motions") or [])] or default_motions
+    return WorkflowIdentity(category=category, category_default=default_category, category_options=list(channel_types.CATEGORIES), motions=motions, motions_default=default_motions, motion_options=list(channel_types.FEEDS),
+                            overridden=bool(stored.get("category") or stored.get("motions")))
+
+
 def _row(channel: ChannelRecord, motion: MotionRecord, users: dict[uuid.UUID, UserRecord]) -> WorkflowChannelRow:
     entry, ctype = _type_of(channel)
     status, reason = status_of(channel)
     labels = dict(setup_spec.STATUSES)
-    feeds = [entry.motion] if entry else ([MOTION_FEEDS[motion.key]] if motion.key in MOTION_FEEDS else [])
+    identity = identity_of(channel, motion)
+    gaps = channel_template.ready_gaps(channel.setup, has_owner=bool(channel.owner_user_id or channel.owner_role), has_approver=_has_approver(channel), has_output_goal=bool(channel.target_count and channel.target_per))
+    feeds = identity.motions
     return WorkflowChannelRow(
-        id=channel.id, name=channel.name, category=entry.category if entry else None, type_key=ctype.key if ctype else None, type_label=ctype.label if ctype else None, motion_key=motion.key,
+        id=channel.id, name=channel.name, display_name=entry.name if entry else channel.name, category=identity.category, type_key=ctype.key if ctype else None, type_label=ctype.label if ctype else None, motion_key=motion.key,
         motion_name=motion.name, feeds=feeds, status=status, status_label=labels[status], status_reason=reason, owner=_person(users, channel.owner_user_id), approver=_person(users, channel.approver_user_id),
-        new_flow=bool(channel.new_flow), editable=bool(ctype and ctype.editable), setup_started=bool(_sections(channel.setup or {}) or (channel.setup or {}).get("steps")), missing=len(missing_of(channel)),
+        new_flow=bool(channel.new_flow), editable=bool(ctype and ctype.editable), setup_started=bool(_sections(channel.setup or {}) or (channel.setup or {}).get("steps")), missing=len(missing_of(channel)), template_ready=not gaps and bool(ctype and ctype.editable), template_gaps=gaps,
         target_label=target.label(channel.target_count, channel.target_per), fit=entry.fit if entry else None)
 
 
@@ -100,7 +114,7 @@ def types() -> list[WorkflowTypeInfo]:
 
 
 def _field(f: setup_spec.Field) -> WorkflowField:
-    return WorkflowField(key=f.key, label=f.label, kind=f.kind, options=[WorkflowOption(value=v, label=label, disabled=v in f.disabled) for v, label in f.options], default=f.default, required=f.required, note=f.note,
+    return WorkflowField(key=f.key, label=f.label, kind=f.kind, options=[WorkflowOption(value=v, label=label, disabled=v in f.disabled) for v, label in f.options], default=f.default if f.implied else None, required=f.required, note=f.note,
                          when=f.when, when_in=list(f.when_in))
 
 
@@ -130,7 +144,35 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     default = [{"name": s, "on": True} for s in (ctype.steps if ctype else ())]
     people = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
     return WorkflowChannelDetail(channel=row, type=WorkflowTypeInfo(**types_by_key()[ctype.key].model_dump()) if ctype else None, sections=sections, steps=[WorkflowStep(**s) for s in (own if own is not None else default)],
-                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS)
+                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS, identity=identity_of(channel, motion), **await _last_changed(session, channel), **await _slot_facts(session, channel))
+
+
+async def _slot_facts(session: AsyncSession, channel: ChannelRecord) -> dict[str, Any]:
+    """Read only, for the Summary: the next slot not yet published and the newest run that needs attention, both worked out from the channel's runs.
+    A run belongs to the channel by its own channel_key (slots of the new flow; read defensively until that column exists) or by its sequence's channel name."""
+    from gtm.modules.content.models import ContentPieceRecord as Piece
+    from gtm.modules.content_sequences.models import ContentRunRecord as Run, ContentSequenceRecord as Seq
+    from gtm.modules.marketing_plan import program_match
+    from gtm.platform.types import utc_now_naive
+
+    key = program_match.channel_key(channel.name, loose=True)
+    own_key = getattr(Run, "channel_key", None)
+    rows = (await session.execute(select(Run, Seq.channel, Piece.status).outerjoin(Seq, Seq.id == Run.sequence_id).outerjoin(Piece, Piece.id == Run.piece_id)
+                                  .where((Run.slot_state.is_not(None)) | (Run.agent_state == "needs_attention")))).all()
+    mine = [(run, status) for run, seq_channel, status in rows if (program_match.channel_key(seq_channel, loose=True) if run.sequence_id else (getattr(run, "channel_key", None) if own_key is not None else None)) == key]
+    today = utc_now_naive().date()
+    upcoming = [r.publish_on for r, status in mine if r.slot_state is not None and r.publish_on and r.publish_on >= today and status != "posted"]
+    problems = sorted((r for r, _ in mine if r.agent_state == "needs_attention" and r.agent_message), key=lambda r: r.created_at, reverse=True)
+    return {"next_slot_on": min(upcoming) if upcoming else None, "last_problem": problems[0].agent_message if problems else None}
+
+
+async def _last_changed(session: AsyncSession, channel: ChannelRecord) -> dict[str, Any]:
+    """The newest recorded change to this channel: who and when (a data load has no person)."""
+    row = (await session.execute(select(TrailRecord.at, TrailRecord.by_user_id).where(TrailRecord.record_kind == "channel", TrailRecord.record_id == channel.id).order_by(TrailRecord.at.desc()).limit(1))).first()
+    if row is None:
+        return {"last_changed_by": None, "last_changed_at": None}
+    user = await session.get(UserRecord, row.by_user_id) if row.by_user_id else None
+    return {"last_changed_by": PersonRef(id=user.id, name=user.name) if user else None, "last_changed_at": row.at}
 
 
 def types_by_key() -> dict[str, WorkflowTypeInfo]:
@@ -173,9 +215,27 @@ async def save_setup(session: AsyncSession, actor_id: uuid.UUID, channel_id: uui
             channel.approver_user_id, channel.approver_role = ids[0], None
     elif any(people.get(k) for k in ("researcher", "backup", "escalate_to")):
         await edit.require_users(session, *(uuid.UUID(people[k]) for k in ("researcher", "backup", "escalate_to") if people.get(k)))
+    if body.identity is not None:
+        before = identity_of(channel, motion)
+        stored = dict(setup.get("identity") or {})
+        if body.identity.category is not None:
+            if body.identity.category and body.identity.category not in channel_types.CATEGORIES:
+                raise Unprocessable("Category: pick one of the seven categories.")
+            stored["category"] = body.identity.category or None
+        if body.identity.motions is not None:
+            bad = [m for m in body.identity.motions if m not in channel_types.FEEDS]
+            if bad:
+                raise Unprocessable("Motions: tick only Be found, Be there, ABM or Advocacy.")
+            stored["motions"] = [m for m in channel_types.FEEDS if m in body.identity.motions] or None
+        setup["identity"] = {k: v for k, v in stored.items() if v}
+        channel.setup = {**setup}
+        after = identity_of(channel, motion)
+        diffs["category"] = (before.category, after.category)
+        diffs["motions"] = (", ".join(before.motions), ", ".join(after.motions))
     if body.steps is not None:
         setup["steps"] = setup_spec.check_steps(body.steps)
         diffs["steps"] = ("template", f"{len(setup['steps'])} steps")
+    sections = setup_spec.apply_defaults(ctype.sections, sections)  # what the page shows as picked is what Save stores
     setup["sections"] = sections
     channel.setup = setup
     if body.status is not None:
@@ -223,4 +283,73 @@ async def set_new_flow(session: AsyncSession, actor_id: uuid.UUID, channel_id: u
         channel.new_flow = on
         trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"new flow": ("off" if not on else "on", "on" if on else "off")})
         trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Switched the new flow {'on' if on else 'off'} for {channel.name}. Nothing else changed: the old screens work as before.")
+    await session.flush()
+
+
+def _template_view(channel: ChannelRecord, names: dict[uuid.UUID, str] | None = None) -> channel_template.ChannelTemplateView:
+    entry, ctype = _type_of(channel)
+    defaults = channel_template.defaults_for(ctype.key if ctype else None)
+    saved = channel_template.template_of(channel.setup)
+    return channel_template.ChannelTemplateView(channel_id=channel.id, channel_name=channel.name, new_flow=bool(channel.new_flow), editable=bool(ctype and ctype.editable), saved=saved is not None,
+                                                template=saved or defaults, defaults=defaults, options=channel_template.options(), approval=channel_template.approval_of(channel.setup, names))
+
+
+async def template_detail(session: AsyncSession, channel_id: uuid.UUID) -> channel_template.ChannelTemplateView:
+    channel = await session.get(ChannelRecord, channel_id)
+    if channel is None:
+        raise NotFound("That channel isn't in the plan.")
+    return _template_view(channel, await _approver_names(session, channel))
+
+
+async def _approver_names(session: AsyncSession, channel: ChannelRecord) -> dict[uuid.UUID, str]:
+    raw = ((channel.setup or {}).get(channel_template.APPROVAL_KEY) or {}).get("by")
+    if not raw:
+        return {}
+    user = await session.get(UserRecord, uuid.UUID(raw))
+    return {user.id: user.name} if user else {}
+
+
+async def save_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: uuid.UUID, template: channel_template.ChannelTemplate) -> None:
+    """Store the typed template in the channel's setup JSON, beside (never over) its sections and steps. Piece-based types only; every person must be an active user. Starts nothing."""
+    channel = await session.get(ChannelRecord, channel_id)
+    if channel is None:
+        raise NotFound("That channel isn't in the plan.")
+    _, ctype = _type_of(channel)
+    if ctype is None or not ctype.editable:
+        raise Unprocessable("Phase 2/3: the template of this kind of channel is built with its module. It is shown here read-only for now.")
+    if not template.steps:
+        raise Unprocessable("Steps: add at least one step.")
+    people = [template.owner_id, *template.approver_ids, *(s.person_id for s in template.steps), *(s.approver_id for s in template.steps), *(t for s in template.steps for t in s.tell_ids)]
+    await edit.require_users(session, *people)
+    setup = dict(channel.setup or {})
+    before = setup.get(channel_template.KEY)
+    reset = False
+    setup[channel_template.KEY] = channel_template.stored(template)
+    if before != setup[channel_template.KEY] and (setup.get(channel_template.APPROVAL_KEY) or {}).get("status") == "approved":
+        setup[channel_template.APPROVAL_KEY] = {**setup[channel_template.APPROVAL_KEY], "status": "not_approved", "changed_since": True}  # edited after sign-off: it needs approving again
+        reset = True
+    channel.setup = setup
+    if before != setup[channel_template.KEY]:
+        motion = await session.get(MotionRecord, channel.motion_id)
+        trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"template": ("saved" if before else "defaults", f"{len(template.steps)} steps"), **({"setup approval": ("approved", "not_approved")} if reset else {})})
+        trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Changed the sequence template of {channel.name}: {len(template.steps)} steps. Nothing was started.")
+    await session.flush()
+
+
+async def approve_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: uuid.UUID, approved: bool) -> None:
+    """Raghav or the CEO signs off (or withdraws the sign-off of) the channel's saved template. Only a saved template can be approved. Starts nothing."""
+    channel = await session.get(ChannelRecord, channel_id)
+    if channel is None:
+        raise NotFound("That channel isn't in the plan.")
+    if channel_template.template_of(channel.setup) is None:
+        raise Unprocessable("Save the template first: only a saved setup can be approved.")
+    from gtm.platform.types import utc_now_naive
+
+    setup = dict(channel.setup or {})
+    before = (setup.get(channel_template.APPROVAL_KEY) or {}).get("status", "not_approved")
+    setup[channel_template.APPROVAL_KEY] = {"status": "approved", "by": str(actor_id), "at": utc_now_naive().isoformat(), "changed_since": False} if approved else {"status": "not_approved", "changed_since": False}
+    channel.setup = setup
+    motion = await session.get(MotionRecord, channel.motion_id)
+    trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"setup approval": (before, "approved" if approved else "not_approved")})
+    trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"{'Approved' if approved else 'Withdrew the approval of'} the setup of {channel.name}. Nothing was sent or started.")
     await session.flush()

@@ -1,5 +1,6 @@
 import type { PersonRef, WorkflowField } from "@/shared/api/generated/model";
 import { Input, Select, Switch } from "@/shared/ui";
+import { PeopleMultiSelect } from "./detail/PeopleMultiSelect";
 
 export type Values = Record<string, unknown>;
 
@@ -26,8 +27,11 @@ export function FieldInput({ field, value, onChange, people, readOnly }: { field
       </Select>
     );
   }
-  if (field.kind === "multi" || field.kind === "people") {
-    const options = field.kind === "people" ? people.map((p) => ({ value: p.id, label: p.name })) : (field.options ?? []).map((o) => ({ value: o.value, label: o.label }));
+  if (field.kind === "people") {
+    return <PeopleMultiSelect label={label} people={people} value={Array.isArray(value) ? (value as string[]) : []} onChange={onChange} readOnly={readOnly} />;
+  }
+  if (field.kind === "multi") {
+    const options = (field.options ?? []).map((o) => ({ value: o.value, label: o.label }));
     const chosen = Array.isArray(value) ? (value as string[]) : [];
     return (
       <span role="group" aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1">

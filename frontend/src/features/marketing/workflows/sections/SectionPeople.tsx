@@ -1,0 +1,63 @@
+import { useEffect, useState } from "react";
+
+import { useWorkflowSaveSetup } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
+import type { ChannelTemplate, WorkflowChannelDetail } from "@/shared/api/generated/model";
+import { Button, Field, Input, Select, Skeleton, Textarea, toast } from "@/shared/ui";
+import { PeopleChips } from "./PeopleChips";
+import { problem, useChannelTemplate } from "./useChannelTemplate";
+
+type Draft = Pick<ChannelTemplate, "owner_id" | "approver_ids" | "persona" | "motion" | "piece_kind" | "rhythm" | "interval_days" | "theme_request">;
+const pick = (t: ChannelTemplate): Draft => ({ owner_id: t.owner_id ?? null, approver_ids: t.approver_ids ?? [], persona: t.persona ?? null, motion: t.motion ?? null, piece_kind: t.piece_kind, rhythm: t.rhythm, interval_days: t.interval_days ?? null, theme_request: t.theme_request ?? null });
+
+/** People and what each new piece of the channel starts with: author (owner), researcher, up to two approvers, persona, motion text, piece kind, rhythm and the theme request wording. Saves with the rest of the template. Starts nothing. */
+export function SectionPeople({ data, readOnly, showAuthor = true }: { data: WorkflowChannelDetail; readOnly: boolean; showAuthor?: boolean }) {
+  const { view, query, save, saving } = useChannelTemplate(data.channel.id);
+  const saveSetup = useWorkflowSaveSetup();
+  const savedResearcher = ((data.sections.find((s) => s.name === "People")?.values ?? {}) as Record<string, unknown>).researcher as string | undefined;
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [researcher, setResearcher] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { setDraft(null); setResearcher(null); }, [view]);
+  if (query.isPending) return <Skeleton className="h-48 w-full" />;
+  if (query.isError || !view) return <p role="alert" className="text-sm text-danger">{problem(query.error)}</p>;
+  const locked = readOnly || !view.editable;
+  const d = { ...(draft ?? pick(view.template)), approver_ids: (draft ?? pick(view.template)).approver_ids ?? [] };
+  const set = (patch: Partial<Draft>) => setDraft({ ...d, ...patch });
+  const who = researcher ?? savedResearcher ?? "";
+  const people = data.people.map((p) => ({ value: p.id, label: p.name }));
+  const onSave = () => {
+    setError(null);
+    const done = () => toast.success("Saved. Nothing was started.");
+    const template = () => save({ ...d, interval_days: d.rhythm === "custom" ? d.interval_days : null }, { onSuccess: done, onError: setError });
+    if (researcher !== null && researcher !== (savedResearcher ?? "")) saveSetup.mutate({ channelId: data.channel.id, data: { sections: { People: { researcher: researcher || null } } } }, { onSuccess: template, onError: (e) => setError(problem(e)) });
+    else template();
+  };
+  return (
+    <section className="flex flex-col gap-3" aria-label="People">
+      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      {showAuthor ? (
+      <Field label="Author (owner)" hint="Writes the pieces for this channel; the channel's owner when left empty.">
+        <Select aria-label="Author" className="max-w-sm" value={d.owner_id ?? ""} disabled={locked} onChange={(e) => set({ owner_id: e.target.value || null })}><option value="">The channel's owner</option>{people.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
+      </Field>
+      ) : null}
+      <Field label="Researcher" hint="Reviews research. Needed only when a research step is used.">
+        <Select aria-label="Researcher" className="max-w-sm" value={who} disabled={locked} onChange={(e) => setResearcher(e.target.value)}><option value="">Not set</option>{people.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
+      </Field>
+      <Field label="Approvers" hint="Up to two. The first approves, the second approves after.">
+        {locked ? <p className="text-sm">{d.approver_ids.map((id) => people.find((p) => p.value === id)?.label).filter(Boolean).join(", ") || "The channel's approver"}</p>
+          : <PeopleChips label="Approvers" people={people} value={d.approver_ids} max={2} onChange={(ids) => set({ approver_ids: ids })} />}
+      </Field>
+      <Field label="Persona" hint="Who the content is for, in words. Goes to the Brief agent."><Input aria-label="Persona" maxLength={300} value={d.persona ?? ""} disabled={locked} onChange={(e) => set({ persona: e.target.value || null })} /></Field>
+      <Field label="Motion" hint="For example: B - SI partner leads."><Input aria-label="Motion" maxLength={120} value={d.motion ?? ""} disabled={locked} onChange={(e) => set({ motion: e.target.value || null })} /></Field>
+      <div className="flex flex-wrap gap-3">
+        <Field label="Piece kind"><Select aria-label="Piece kind" value={d.piece_kind} disabled={locked} onChange={(e) => set({ piece_kind: e.target.value as Draft["piece_kind"] })}>{view.options.piece_kinds.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
+        <Field label="Rhythm"><Select aria-label="Rhythm" value={d.rhythm} disabled={locked} onChange={(e) => set({ rhythm: e.target.value as Draft["rhythm"] })}>{view.options.rhythms.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
+        {d.rhythm === "custom" ? <Field label="Days between periods"><Input aria-label="Days between periods" type="number" min={1} max={366} className="w-24" value={d.interval_days ?? ""} disabled={locked} onChange={(e) => set({ interval_days: Number(e.target.value) || null })} /></Field> : null}
+      </div>
+      <Field label="What the theme request asks for" hint="The first task's wording. Empty uses the standard wording."><Textarea aria-label="Theme request" rows={3} maxLength={2000} value={d.theme_request ?? ""} disabled={locked} onChange={(e) => set({ theme_request: e.target.value || null })} /></Field>
+      {locked ? <p className="text-xs text-fg-muted">{view.editable ? "Only marketing admins change this." : "Phase 2/3: shown read-only."}</p> : (
+        <div className="flex flex-col gap-1"><p className="text-xs text-fg-muted">Save people saves this section only: the people, persona, motion, piece kind, rhythm and theme wording.</p><Button variant="primary" size="sm" className="self-start" disabled={draft === null && researcher === null} loading={saving || saveSetup.isPending} onClick={onSave}>Save people</Button></div>
+      )}
+    </section>
+  );
+}

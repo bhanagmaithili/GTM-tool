@@ -231,3 +231,78 @@ async def test_an_unknown_person_is_refused_and_nobody_is_pre_filled(api, db_ses
 
     assert (await api.put(f"{BASE}/channels/{channel.id}/setup", json={"sections": {"People": {"approvers": [str(uuid.uuid4())]}}}, headers=ceo)).status_code == 404
     assert (await api.put(f"{BASE}/channels/{channel.id}/setup", json={"sections": {"People": {"researcher": "not-a-person"}}}, headers=ceo)).status_code == 422
+
+
+async def test_a_default_the_page_shows_is_stored_on_save_and_never_listed_as_still_to_fill_in(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}"
+    before = (await api.get(url, headers=ceo)).json()
+    fields = {f["key"]: f for s in before["sections"] for f in s["fields"]}
+    assert fields["editor"]["default"] == "rich"  # the page shows the Editor as Rich text
+    assert fields["units"]["default"] is None and fields["period"]["default"] is None  # the output goal is never shown as picked: it starts real slots
+    missing = " ".join(before["missing_required"])
+    assert "Editor" not in missing and "Units per period" in missing and "Period" in missing  # the list matches what Save stores
+    await api.put(f"{url}/setup", json={"sections": {"Identity": {"what_for": "Articles"}}}, headers=ceo)  # an untouched save
+    after = (await api.get(url, headers=ceo)).json()
+    content = next(s for s in after["sections"] if s["name"] == "Content template")
+    assert content["values"]["editor"] == "rich"  # the default was stored
+    assert "Units per period" in " ".join(after["missing_required"])  # still to be chosen by a person
+
+
+async def test_category_and_motions_default_from_the_registry_can_be_overridden_and_are_audited_and_the_detail_says_who_changed_it_last(api, db_session):
+    await _loaded(db_session)
+    raghav_id, raghav = await _person(db_session, "marketing_head", grant=True)
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}"
+    first = (await api.get(url, headers=raghav)).json()
+    ident = first["identity"]
+    assert ident["category"] == "Content" and ident["category_default"] == "Content" and ident["overridden"] is False and ident["motions"] == ident["motions_default"] == ["Be found"]
+    assert len(ident["category_options"]) == 7 and ident["motion_options"] == ["Be found", "Be there", "ABM", "Advocacy"]
+    assert first["last_changed_by"] is None and first["last_changed_at"] is None  # nothing recorded yet
+    done = (await api.put(f"{url}/setup", json={"identity": {"category": "Organic and AEO", "motions": ["Advocacy", "Be found"]}}, headers=raghav))
+    assert done.status_code == 200, done.text
+    after = done.json()
+    assert after["identity"]["category"] == "Organic and AEO" and after["identity"]["category_default"] == "Content" and after["identity"]["motions"] == ["Be found", "Advocacy"] and after["identity"]["overridden"] is True
+    assert after["channel"]["category"] == "Organic and AEO" and after["channel"]["feeds"] == ["Be found", "Advocacy"]  # the list and the Channel types page follow the override
+    assert after["last_changed_by"]["id"] == str(raghav_id) and after["last_changed_at"]
+    assert await db_session.scalar(text("SELECT count(*) FROM mp_trail WHERE field IN ('category', 'motions')")) == 2
+    for bad in ({"category": "Not a category"}, {"motions": ["Be found", "Nonsense"]}):
+        assert (await api.put(f"{url}/setup", json={"identity": bad}, headers=raghav)).status_code == 422, bad
+    back = (await api.put(f"{url}/setup", json={"identity": {"category": "", "motions": []}}, headers=raghav)).json()["identity"]
+    assert back["category"] == "Content" and back["motions"] == ["Be found"] and back["overridden"] is False
+
+
+async def test_the_rows_carry_the_spec_name_and_the_detail_the_next_slot_and_the_last_problem(api, db_session):
+    import uuid as _uuid
+    from datetime import timedelta
+
+    from gtm.modules.content_sequences.models import ContentRunRecord as Run
+    from gtm.modules.content_sequences.models import ContentSequenceRecord as Seq
+    from gtm.platform.types import utc_now_naive
+
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    channel = await _channel(db_session, "Blog articles")
+    channel.name = "Blog articles (6 sequences)"  # the plan's own wording
+    await db_session.flush()
+    listed = (await api.get(f"{BASE}/channels", headers=ceo)).json()["channels"]
+    row = next(c for c in listed if c["id"] == str(channel.id))
+    assert row["name"] == "Blog articles (6 sequences)" and row["display_name"] == "Blog articles"
+    url = f"{BASE}/channels/{channel.id}"
+    empty = (await api.get(url, headers=ceo)).json()
+    assert empty["next_slot_on"] is None and empty["last_problem"] is None
+    today = utc_now_naive().date()
+    seq = Seq(id=_uuid.uuid4(), name="Blog", channel="Blog articles", piece_kind="article", rhythm="weekly", start_date=today, status="approved")
+    other = Seq(id=_uuid.uuid4(), name="Other", channel="Newsletter", piece_kind="article", rhythm="weekly", start_date=today, status="approved")
+    db_session.add_all([seq, other])
+    await db_session.flush()
+    db_session.add_all([Run(sequence_id=seq.id, period_start=today, slot_state="in_queue", publish_on=today + timedelta(days=9)), Run(sequence_id=seq.id, period_start=today - timedelta(days=7), slot_state="to_plan", publish_on=today + timedelta(days=3)),
+                        Run(sequence_id=seq.id, period_start=today - timedelta(days=14), slot_state="to_plan", publish_on=today - timedelta(days=2)),  # already past
+                        Run(sequence_id=seq.id, period_start=today - timedelta(days=21), agent_state="needs_attention", agent_message="The answer was cut off at 3,000 characters."),
+                        Run(sequence_id=other.id, period_start=today, slot_state="to_plan", publish_on=today + timedelta(days=1), agent_state="needs_attention", agent_message="Another channel's problem.")])
+    await db_session.flush()
+    got = (await api.get(url, headers=ceo)).json()
+    assert got["next_slot_on"] == str(today + timedelta(days=3))  # the earliest upcoming slot of THIS channel
+    assert got["last_problem"] == "The answer was cut off at 3,000 characters."

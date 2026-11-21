@@ -7,6 +7,7 @@ import uuid
 from fastapi import APIRouter
 
 from gtm.modules.marketing_plan import workflows
+from gtm.modules.marketing_plan.channel_template import ChannelTemplate, ChannelTemplateView, TemplateApprovalBody
 from gtm.modules.marketing_plan.access import MarketingAdmin, MarketingCeo
 from gtm.modules.marketing_plan.workflows_schemas import WorkflowChannelDetail, WorkflowChannelList, WorkflowNewFlowBody, WorkflowSetupBody, WorkflowTypeInfo
 from gtm.platform.db import DbSession
@@ -46,3 +47,25 @@ async def workflow_new_flow(channel_id: uuid.UUID, body: WorkflowNewFlowBody, se
     await workflows.set_new_flow(session, actor.user_id, channel_id, body.on)
     await session.commit()
     return await workflows.detail(session, channel_id)
+
+
+@router.get("/channels/{channel_id}/template", response_model=ChannelTemplateView)
+async def workflow_template(channel_id: uuid.UUID, session: DbSession, actor: MarketingAdmin) -> ChannelTemplateView:
+    """The channel's sequence template: what is saved (or the type's defaults), the defaults and the choices for each list. Read only."""
+    return await workflows.template_detail(session, channel_id)
+
+
+@router.put("/channels/{channel_id}/template", response_model=ChannelTemplateView)
+async def workflow_save_template(channel_id: uuid.UUID, body: ChannelTemplate, session: DbSession, actor: MarketingAdmin) -> ChannelTemplateView:
+    """Save the channel's sequence template (owner, approvers, persona, motion, piece kind, rhythm, theme wording and the workflow steps) in its setup JSON. Piece-based types only. Starts nothing; the new flow reads it."""
+    await workflows.save_template(session, actor.user_id, channel_id, body)
+    await session.commit()
+    return await workflows.template_detail(session, channel_id)
+
+
+@router.put("/channels/{channel_id}/template/approval", response_model=ChannelTemplateView)
+async def workflow_approve_template(channel_id: uuid.UUID, body: TemplateApprovalBody, session: DbSession, actor: MarketingAdmin) -> ChannelTemplateView:
+    """Approve (or withdraw the approval of) this channel's saved setup. Raghav and the CEO. It records who and when; nothing is started."""
+    await workflows.approve_template(session, actor.user_id, channel_id, body.approved)
+    await session.commit()
+    return await workflows.template_detail(session, channel_id)

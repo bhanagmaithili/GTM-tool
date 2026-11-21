@@ -17,6 +17,8 @@ export interface WorkflowChannelRow {
   approver: WorkflowChannelRowApprover;
   /** Worked out by rule from the channel list, never stored. */
   category: WorkflowChannelRowCategory;
+  /** The spec name from the registry (the plan's own wording can carry extra words such as '(6 sequences)'). Show this one. */
+  display_name: string;
   /** True for the piece-based types, whose full setup Phase 1 builds. */
   editable: boolean;
   /** The motions it feeds, worked out from the primary motion. */
@@ -36,6 +38,10 @@ export interface WorkflowChannelRow {
   status_label: string;
   status_reason: WorkflowChannelRowStatusReason;
   target_label: WorkflowChannelRowTargetLabel;
+  /** What is still missing for template_ready, in plain words. */
+  template_gaps?: string[];
+  /** The channel template is complete: owner, approver, persona, motion, at least one step in use and an output goal. Drives the 'Configured today' pill and the Open setup button. */
+  template_ready?: boolean;
   type_key: WorkflowChannelRowTypeKey;
   type_label: WorkflowChannelRowTypeLabel;
 }

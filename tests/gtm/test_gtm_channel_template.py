@@ -1,0 +1,146 @@
+"""Phase 1 slice 1: the channel template (what a sequence stores) kept in the channel's setup JSON. Typed, checked, beside the older setup keys, and only Raghav and the CEO edit it. Starts nothing."""
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy import select, text
+
+from gtm.modules.marketing_plan import channel_template
+from gtm.modules.marketing_plan.models import ChannelRecord
+from tests.gtm.test_gtm_marketing_control import _person
+from tests.gtm.test_gtm_marketing_workflows import BASE, _channel, _loaded
+
+STEPS = [{"kind": "theme_request", "label": "Topic"}, {"kind": "agent", "label": "Draft", "offset_days": 1}, {"kind": "review", "offset_days": 3}, {"kind": "approve", "offset_days": 4}, {"kind": "publish", "offset_days": 5}]
+
+
+def test_the_defaults_of_a_type_come_from_the_registry_default_steps():
+    d = channel_template.defaults_for("piece")
+    assert [s.label for s in d.steps] == ["Research", "Topic and brief", "Draft", "Author review", "Approval", "Publish"]
+    assert [s.kind for s in d.steps] == ["agent", "theme_request", "agent", "review", "approve", "publish"]
+    assert d.rhythm == "weekly" and d.piece_kind == "post"
+    assert channel_template.defaults_for("signal_feed").steps == []
+    assert channel_template.template_of(None) is None and channel_template.template_of({"template": {"rhythm": "nonsense"}}) is None  # a stored shape that no longer fits reads as nothing
+
+
+async def test_the_template_is_saved_beside_the_older_setup_and_read_back_typed(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    raghav_id, raghav = await _person(db_session, "marketing_head", grant=True)
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}"
+    await api.put(f"{url}/setup", json={"sections": {"Identity": {"what_for": "Articles"}}}, headers=ceo)
+    first = (await api.get(f"{url}/template", headers=raghav)).json()
+    assert first["saved"] is False and first["new_flow"] is False and first["editable"] is True
+    assert [s["kind"] for s in first["template"]["steps"]] == [s["kind"] for s in first["defaults"]["steps"]]
+    assert first["options"]["studio_agents"] == [] and {o["value"] for o in first["options"]["rhythms"]} == {"weekly", "monthly", "custom"}
+    body = {"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": " VP Engineering ", "motion": "B - SI partner leads", "piece_kind": "article", "rhythm": "custom", "interval_days": 10, "theme_request": "Which topic?",
+            "steps": [*STEPS[:3], {"kind": "approve", "approver_id": str(raghav_id), "offset_days": 4}, STEPS[4]]}
+    done = await api.put(f"{url}/template", json=body, headers=raghav)
+    assert done.status_code == 200, done.text
+    saved = done.json()
+    assert saved["saved"] is True and saved["template"]["persona"] == "VP Engineering" and saved["template"]["rhythm"] == "custom" and saved["template"]["steps"][3]["approver_id"] == str(raghav_id)
+    row = (await db_session.execute(select(ChannelRecord.setup).where(ChannelRecord.id == channel.id))).scalar_one()
+    assert row["sections"]["Identity"]["what_for"] == "Articles"  # what was already saved is untouched
+    assert channel_template.template_of(row).piece_kind == "article"  # the reader side's call
+    assert (await api.get(f"{url}", headers=raghav)).status_code == 200  # the channel's own setup page still reads
+    log = (await db_session.execute(text("SELECT text FROM mp_log WHERE text LIKE '%sequence template%'"))).scalars().all()
+    assert len(log) == 1 and "Nothing was started" in log[0]
+    assert await db_session.scalar(text("SELECT count(*) FROM content_sequences")) == 0 and await db_session.scalar(text("SELECT count(*) FROM content_sequence_runs")) == 0
+
+
+async def test_a_template_is_checked_and_only_marketing_admins_may_open_or_change_it(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    _, harika = await _person(db_session, "marketing")
+    _, head = await _person(db_session, "marketing_head")
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}/template"
+    ok = {"steps": STEPS}
+    assert (await api.put(url, json=ok, headers=ceo)).status_code == 200
+    for who in (harika, head):
+        assert (await api.get(url, headers=who)).status_code == 403
+        assert (await api.put(url, json=ok, headers=who)).status_code == 403
+    bad = [
+        {"steps": []},  # no steps
+        {"steps": [{"kind": "agent", "approver_id": str(uuid.uuid4())}]},  # an approver on a step that is not an approve step
+        {"steps": [{"kind": "review", "studio_agent": "anything"}]},  # a Studio agent on a step that is not an agent step
+        {"steps": [{"kind": "agent", "studio_agent": "not-in-the-list"}]},  # not one of the listed agents (the list is empty today)
+        {"steps": [{"kind": "sending"}]},  # not a step kind
+        {"steps": STEPS, "rhythm": "custom"},  # custom needs days
+        {"steps": STEPS, "rhythm": "weekly", "interval_days": 5},
+        {"steps": STEPS, "approver_ids": [str(uuid.uuid4())] * 2},  # the same person twice
+        {"steps": STEPS, "persona": "x" * 301},
+        {"steps": [{"kind": "agent"}] * 21},
+    ]
+    for body in bad:
+        assert (await api.put(url, json=body, headers=ceo)).status_code == 422, body
+    assert (await api.put(url, json={"steps": STEPS, "owner_id": str(uuid.uuid4())}, headers=ceo)).status_code == 404  # not a person in the CRM
+    other = await _channel(db_session, "LinkedIn ads")
+    refused = await api.put(f"{BASE}/channels/{other.id}/template", json=ok, headers=ceo)  # a type whose module is not built
+    assert refused.status_code == 422 and "Phase 2/3" in refused.text
+    view = (await api.get(f"{BASE}/channels/{other.id}/template", headers=ceo)).json()
+    assert view["editable"] is False and view["saved"] is False
+
+
+async def test_the_template_approval_records_who_and_when_and_resets_when_the_template_changes(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    raghav_id, raghav = await _person(db_session, "marketing_head", grant=True)
+    _, harika = await _person(db_session, "marketing")
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}/template"
+    assert (await api.put(f"{url}/approval", json={"approved": True}, headers=raghav)).status_code == 422  # nothing saved yet
+    await api.put(url, json={"steps": STEPS}, headers=raghav)
+    assert (await api.put(f"{url}/approval", json={"approved": True}, headers=harika)).status_code == 403
+    done = (await api.put(f"{url}/approval", json={"approved": True}, headers=raghav)).json()["approval"]
+    assert done["status"] == "approved" and done["approved_by"]["id"] == str(raghav_id) and done["approved_at"] and done["changed_since"] is False
+    again = (await api.put(url, json={"steps": STEPS, "persona": "Someone new"}, headers=ceo)).json()["approval"]
+    assert again["status"] == "not_approved" and again["changed_since"] is True
+    assert (await api.put(f"{url}/approval", json={"approved": False}, headers=ceo)).json()["approval"]["status"] == "not_approved"
+
+    trail_rows = (await db_session.execute(text("SELECT text FROM mp_log WHERE text LIKE '%setup of Blog%'"))).scalars().all()
+    assert any(t.startswith("Approved the setup of Blog") and "Nothing was sent or started" in t for t in trail_rows)
+    assert await db_session.scalar(text("SELECT count(*) FROM mp_trail WHERE field = 'setup approval'")) >= 2  # approved, then reset by the edit
+
+
+async def test_the_spec_step_fields_are_optional_checked_and_kept(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    raghav_id, _ = await _person(db_session, "marketing_head", grant=True)
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}/template"
+    assert (await api.put(url, json={"steps": STEPS}, headers=ceo)).status_code == 200  # a template saved the old way stays valid
+    full = [{"kind": "agent", "label": "Research", "who": "agent_person", "agent_action": "research", "starts": "slot", "due": "10", "enabled": False},
+            {"kind": "review", "label": "Review", "who": "person", "starts": "previous", "due": "3", "tell_ids": [str(raghav_id)]},
+            {"kind": "approve", "label": "Approval", "who": "person", "due": "1", "send_back_to": 2, "rounds": "3", "resubmitted": "back", "comment_required": True}]
+    done = (await api.put(url, json={"steps": full}, headers=ceo)).json()["template"]["steps"]
+    assert done[0]["enabled"] is False and done[0]["agent_action"] == "research" and done[1]["tell_ids"] == [str(raghav_id)] and done[2]["send_back_to"] == 2 and done[2]["comment_required"] is True
+    for bad in ([{"kind": "agent", "who": "nobody"}], [{"kind": "agent", "due": "4"}], [{"kind": "review", "send_back_to": 1}], [{"kind": "review", "rounds": "2"}],
+                [{"kind": "agent"}, {"kind": "approve", "send_back_to": 2}], [{"kind": "agent"}, {"kind": "approve", "send_back_to": 5}], [{"kind": "agent", "tell_ids": [str(raghav_id)] * 2}]):
+        assert (await api.put(url, json={"steps": bad}, headers=ceo)).status_code == 422, bad
+    assert (await api.put(url, json={"steps": [{"kind": "agent", "tell_ids": [str(uuid.uuid4())]}]}, headers=ceo)).status_code == 404  # not a person in the CRM
+
+
+async def test_template_ready_is_computed_by_the_server_from_owner_approver_persona_motion_steps_and_an_output_goal(api, db_session):
+    await _loaded(db_session)
+    raghav_id, raghav = await _person(db_session, "marketing_head", grant=True)
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}"
+
+    async def row():
+        listed = (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"]
+        return next(c for c in listed if c["id"] == str(channel.id))
+
+    first = await row()
+    assert first["template_ready"] is False and set(first["template_gaps"]) == {"owner", "approver", "persona", "motion", "at least one step", "output goal"}
+    await api.put(f"{url}/template", json={"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "CTOs", "motion": "A - Be found", "steps": STEPS}, headers=raghav)
+    partial = await row()
+    assert partial["template_ready"] is False and partial["template_gaps"] == ["output goal"]
+    await api.put(f"{url}/setup", json={"sections": {"Output goal and schedule": {"units": "2", "period": "week"}}}, headers=raghav)
+    done = await row()
+    assert done["template_ready"] is True and done["template_gaps"] == []
+    await api.put(f"{url}/template", json={"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "CTOs", "motion": "A - Be found", "steps": [{"kind": "agent", "enabled": False}]}, headers=raghav)
+    assert (await row())["template_gaps"] == ["at least one step"]  # a switched-off step does not count
+    other = await _channel(db_session, "LinkedIn ads")
+    listed = (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"]
+    assert next(c for c in listed if c["id"] == str(other.id))["template_ready"] is False  # a type whose module is not built is never ready

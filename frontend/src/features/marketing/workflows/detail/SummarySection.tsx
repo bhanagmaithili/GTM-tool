@@ -1,0 +1,36 @@
+import type { WorkflowChannelDetail } from "@/shared/api/generated/model";
+import { formatDay } from "@/shared/lib/format";
+import { Badge, Tag } from "@/shared/ui";
+import { SectionFrame } from "./SectionFrame";
+
+/** The landing section: the essentials only. Who is on it, where it stands, whether the new flow is on, what is still missing. Reads what the channel detail already holds, including the next open slot and the latest needs-attention reason; no extra calls. */
+export function SummarySection({ data }: { data: WorkflowChannelDetail }) {
+  const ch = data.channel;
+  const approver = ch.approver?.name;
+  const row = (label: string, value: string | undefined, hint?: string) => (
+    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+      <dt className="w-40 shrink-0 text-fg-muted">{label}</dt>
+      <dd className="min-w-0 break-words">{value || <span className="text-fg-muted">{hint ?? "Not set"}</span>}</dd>
+    </div>
+  );
+  return (
+    <SectionFrame title="Summary">
+      <dl className="flex flex-col gap-2">
+        {row("Goal", ch.target_label ?? undefined, "No output goal set")}
+        {row("Owner or author", ch.owner?.name)}
+        {row("Approver", approver)}
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+          <dt className="w-40 shrink-0 text-fg-muted">Status</dt>
+          <dd className="flex min-w-0 flex-wrap items-center gap-2"><Badge tone={ch.status === "active" ? "success" : "neutral"}>{ch.status_label}</Badge>{ch.status_reason ? <span className="text-fg-muted">{ch.status_reason}</span> : null}</dd>
+        </div>
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+          <dt className="w-40 shrink-0 text-fg-muted">New flow</dt>
+          <dd>{ch.new_flow ? <Tag color="green">On</Tag> : <Tag color="gray">Off</Tag>}</dd>
+        </div>
+        {row("Next slot", data.next_slot_on ? formatDay(data.next_slot_on) : undefined, "No open slot")}
+        {row("Last problem", data.last_problem ?? undefined, "None")}
+        {row("Still to fill in", data.missing_required.length ? data.missing_required.join("; ") : undefined, "Nothing")}
+      </dl>
+    </SectionFrame>
+  );
+}

@@ -30,6 +30,7 @@ class Field:
     disabled: tuple[str, ...] = ()  # option values shown greyed and refused (they need something that is not built)
     when: str | None = None  # shown only when this other field of the section has a value in `when_in`
     when_in: tuple[str, ...] = ()
+    implied: bool = True  # a default the page shows as picked counts as filled and is stored on the first save; False = the person must choose (the output goal: it starts real slots)
 
 
 def _o(*pairs: str) -> tuple[Opt, ...]:
@@ -45,8 +46,8 @@ STATUSES: tuple[Opt, ...] = (("active", "Active"), ("paused", "Paused"), ("draft
 CHECK = {"checker": (("long", "Long-form checker"), ("social", "Social checker"), ("none", "None"))}
 
 OUTPUT = (
-    Field("units", "Units per period", "dropdown", _o("1", "2", "3", "4", "5", "6", "8", "10"), "2", True, "Pick from the list. The unit is a piece, a campaign, a play, an event, a listing or a run, depending on the channel type."),
-    Field("period", "Period", "dropdown", PERIODS, "week", True, "Together with the count: for example 2 per Week, or 1 per Quarter."),
+    Field("units", "Units per period", "dropdown", _o("1", "2", "3", "4", "5", "6", "8", "10"), "2", True, "Pick from the list. The unit is a piece, a campaign, a play, an event, a listing or a run, depending on the channel type.", implied=False),
+    Field("period", "Period", "dropdown", PERIODS, "week", True, "Together with the count: for example 2 per Week, or 1 per Quarter.", implied=False),
     Field("publish_days", "Publish days", "multi", _o("Mon", "Tue", "Wed", "Thu", "Fri"), None, False, "Slots are spread across these days. Leave empty to spread them evenly."),
     Field("create_ahead", "Create slots ahead", "dropdown", _ov(("1", "1 week"), ("2", "2 weeks"), ("3", "3 weeks"), ("4", "4 weeks"), ("8", "8 weeks")), "2", False, "How far in advance Plan shows empty slots."),
     Field("starts_on", "Starts on", "date", (), None, True, "No slots before this date."),
@@ -241,6 +242,30 @@ def missing_required(type_sections: tuple[str, ...], setup: dict[str, Any], has_
                 if not has_approver:
                     gaps.append(f"{name}: {f.label}")
                 continue
+            if f.implied and f.default not in (None, "", []):
+                continue  # the page shows this default as picked and Save stores it, so it is not "still to fill in"
             if (setup.get(name) or {}).get(f.key) in (None, "", []):
                 gaps.append(f"{name}: {f.label}")
     return gaps
+
+
+def apply_defaults(section_names: tuple[str, ...], sections: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Store the defaults the page shows as picked: for every section of the type, a field with an implied default and no value gets it (a dependent field only when its controlling value holds)."""
+    out = {k: dict(v) for k, v in sections.items()}
+    for name in section_names:
+        fields = SECTIONS.get(name)
+        if not fields:
+            continue
+        values = out.setdefault(name, {})
+        for f in fields:
+            if not f.implied or f.default in (None, "", []) or f.key in values or f.kind in ("person", "people"):
+                continue
+            if f.when:
+                controlling = values.get(f.when)
+                held = [str(x).lower() for x in controlling] if isinstance(controlling, list) else [str(controlling).lower()]
+                if not any(x in f.when_in for x in held):
+                    continue
+            values[f.key] = f.default if not isinstance(f.default, list) else list(f.default)
+        if not values:
+            out.pop(name)
+    return out
