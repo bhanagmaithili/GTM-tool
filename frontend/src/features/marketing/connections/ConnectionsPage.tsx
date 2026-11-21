@@ -62,8 +62,8 @@ export function ConnectionsPage() {
             <section key={k.value} aria-label={k.label} className="flex flex-col gap-2">
               <h2 className="text-sm font-medium">{k.label}</h2>
               <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-                <table className="w-full min-w-[44rem] text-sm">
-                  <thead>
+                <table className="block w-full text-sm md:table md:min-w-[44rem]">
+                  <thead className="hidden md:table-header-group">
                     <tr className="text-left text-xs text-fg-muted">
                       <th className="px-4 py-2 font-normal">Tool</th>
                       <th className="px-2 py-2 font-normal">Connected account</th>
@@ -73,24 +73,24 @@ export function ConnectionsPage() {
                       <th className="px-4 py-2 font-normal">What it can do</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line-subtle">
+                  <tbody className="block divide-y divide-line-subtle md:table-row-group">
                     {rows.filter((r) => r.kind === k.value).map((row) => {
                       const s = statusOf(row.status);
                       return (
-                        <tr key={row.key} className="align-top">
-                          <td className="px-4 py-2 font-medium">{row.tool}</td>
-                          <td className="px-2 py-2 break-all text-fg-muted" title={accountShown(row).full ?? undefined}>
-                            {accountShown(row).missing ? <span className="italic">{accountShown(row).name}</span> : accountShown(row).name}
-                            {accountShown(row).id ? <span className="ml-2 text-xs opacity-70">{accountShown(row).id}</span> : null}
+                        <tr key={row.key} className="block px-4 py-3 align-top md:table-row md:p-0">
+                          <td className="block py-0.5 font-medium md:table-cell md:px-4 md:py-2">{row.tool}</td>
+                          <td className="block py-0.5 text-fg-muted md:table-cell md:px-2 md:py-2" title={accountShown(row).full ?? undefined}>
+                            {accountShown(row).name}
+                            {accountShown(row).id ? <span className="ml-2 text-xs whitespace-nowrap opacity-70">{accountShown(row).id}</span> : null}
                           </td>
-                          <td className="px-2 py-2">
+                          <td className="block py-0.5 md:table-cell md:px-2 md:py-2">
                             <Badge tone={s.tone}>{s.label}</Badge>
                             {row.note ? <p className="mt-1 text-xs text-fg-muted">{row.note}</p> : null}
                           </td>
-                          <td className="px-2 py-2 whitespace-nowrap text-fg-muted">{row.last_sync ? formatDateTime(row.last_sync) : "Never"}</td>
-                          <td className="px-2 py-2 text-fg-muted">{row.used_by?.length ? row.used_by.join(", ") : "No channel yet"}</td>
-                          <td className="px-4 py-2">
-                            <ul className="flex flex-col gap-0.5" aria-label={`What ${row.tool} can do`}>
+                          <td className="block py-0.5 text-fg-muted md:table-cell md:px-2 md:py-2 md:whitespace-nowrap"><span className="md:hidden">Last sync: </span>{row.last_sync ? formatDateTime(row.last_sync) : "Never"}</td>
+                          <td className="block py-0.5 text-fg-muted md:table-cell md:px-2 md:py-2"><span className="md:hidden">Used by: </span>{row.used_by?.length ? row.used_by.join(", ") : "No channel yet"}</td>
+                          <td className="block py-0.5 md:table-cell md:px-4 md:py-2">
+                            <ul className="flex flex-wrap gap-x-3 gap-y-0.5 md:flex-col md:gap-0.5" aria-label={`What ${row.tool} can do`}>
                               {row.capabilities.map((c) => (
                                 <li key={c.key} className={c.available ? "flex items-center gap-1.5" : "flex items-center gap-1.5 text-fg-subtle"} aria-disabled={!c.available}>
                                   {c.available ? <Check className="size-3.5 text-success" aria-hidden /> : <span className="inline-block size-3.5" aria-hidden />}

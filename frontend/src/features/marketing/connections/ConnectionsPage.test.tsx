@@ -31,7 +31,8 @@ describe("ConnectionsPage", () => {
     expect(screen.getByText("Framer refused the key (401).")).toBeInTheDocument();
     expect(screen.getByText("sc-domain:beacon.li")).toBeInTheDocument();
     expect(screen.getByText("Blog articles")).toBeInTheDocument();
-    expect(screen.getByText("Customer 1234567890")).toBeInTheDocument(); // a bare id says what it is
+    expect(screen.getByText("Google Ads customer")).toBeInTheDocument();
+    expect(screen.getByText("1234567890")).toBeInTheDocument(); // a bare id says what it is
     const framer = within(screen.getByRole("list", { name: "What Framer (website) can do" }));
     expect(framer.getByText("Schedule").closest("li")).toHaveAttribute("aria-disabled", "true");
     expect(framer.getByText("Create a draft").closest("li")).toHaveAttribute("aria-disabled", "false");
