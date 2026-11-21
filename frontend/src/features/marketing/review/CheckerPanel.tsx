@@ -13,6 +13,8 @@ export interface CheckerExtras {
   check_summary?: string | null;
   check_at?: string | null;
   check_rows?: CheckRowView[];
+  /** New flow only: the checker the channel names ("Long-form checker"); empty for None, so no line is shown. */
+  checker_label?: string | null;
 }
 
 /** The colour and the sentence under the tag per verdict; the tag's own words come from checkerLine (one wording and one count on every screen). */
@@ -24,7 +26,7 @@ export const CHECK_VERDICT: Record<string, { color: TagColor; text: string }> = 
 
 /** What the pipeline's Checker said about the draft. It shows what was found and blocks nothing: approving stays a person's call. A fail is in red, placed above the Approve button. */
 export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
-  const { check_verdict: verdict, check_issues: issues = [], check_summary: summary, check_at: at, check_rows: rows = [] } = piece as ContentPieceDetail & CheckerExtras;
+  const { check_verdict: verdict, check_issues: issues = [], check_summary: summary, check_at: at, check_rows: rows = [], checker_label: checker } = piece as ContentPieceDetail & CheckerExtras;
   const again = piece as ContentPieceDetail & RecheckExtras;
   if (!verdict && issues.length === 0 && rows.length === 0 && !again.can_recheck && !again.rechecking && !again.recheck_note) return null;
   const state = verdict ? CHECK_VERDICT[verdict] : null;
@@ -35,6 +37,7 @@ export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
         <Tag color={state ? state.color : "gray"}>{checkerLine(verdict, rows)}</Tag>
         {at ? <span className="text-xs font-normal text-fg-muted">{stamp(at)}</span> : null}
       </h3>
+      {checker ? <p className="text-xs text-fg-muted">Checked by: {checker} (set on the channel).</p> : null}
       <RecheckBar piece={piece} />
       {summary ? <p className="text-sm">{summary}</p> : null}
       {state ? (

@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import draft_text, piece_files, piece_types
+from gtm.modules.content import checkers, draft_text, piece_files, piece_types
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import ContentPiece, MissingField
 from gtm.modules.marketing_plan import channel_types
@@ -115,6 +115,7 @@ async def decorate(session: AsyncSession, pieces: list[Piece], items: list[Conte
         if record is not None:  # an old channel reads exactly as before: no call to action or editor choice of its own
             item.cta_text, item.cta_route, item.editor = piece.cta_text, piece.cta_route, piece.editor
         item.new_flow = record is not None
+        item.checker_label = checkers.label_of(_template(record).get("checker")) if record else None  # which checker the channel names; none for None, unset or a checker that does not exist
         item.rich_editor = rich_editor(piece, record)
         item.cover_file_id, item.attachment_count = (piece.cover_file_id, n_files.get(piece.id, 0)) if record else (None, 0)
         item.required_missing = [MissingField(field=f, reason=r) for f, r in missing(piece, record, n_files.get(piece.id, 0))] if record else []

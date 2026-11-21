@@ -30,6 +30,7 @@ class Field:
     disabled: tuple[str, ...] = ()  # option values shown greyed and refused (they need something that is not built)
     when: str | None = None  # shown only when this other field of the section has a value in `when_in`
     when_in: tuple[str, ...] = ()
+    disabled_note: str = ""  # why the greyed choices are refused, in words (default: they need the publishing API)
     implied: bool = True  # a default the page shows as picked counts as filled and is stored on the first save; False = the person must choose (the output goal: it starts real slots)
 
 
@@ -43,7 +44,7 @@ def _ov(*pairs: tuple[str, str]) -> tuple[Opt, ...]:
 
 PERIODS: tuple[Opt, ...] = (("week", "Week"), ("fortnight", "2 weeks"), ("month", "Month"), ("quarter", "Quarter"), ("year", "Year"), ("once", "Once (one slot)"))
 STATUSES: tuple[Opt, ...] = (("active", "Active"), ("paused", "Paused"), ("draft", "Draft (not started)"), ("parked", "Parked"))
-CHECK = {"checker": (("long", "Long-form checker"), ("social", "Social checker"), ("none", "None"))}
+CHECK = {"checker": (("long", "Long-form checker"), ("social", "Social checker (not built yet)"), ("none", "None"))}  # only the long-form checker exists (content.checkers); the social one is shown greyed and refused
 
 OUTPUT = (
     Field("units", "Units per period", "dropdown", _o("1", "2", "3", "4", "5", "6", "8", "10"), "2", True, "Pick from the list. The unit is a piece, a campaign, a play, an event, a listing or a run, depending on the channel type.", implied=False),
@@ -78,7 +79,7 @@ CONTENT = (
     Field("attachment_types", "Attachment types", "multi", _o("Images", "PDF", "Video link"), None, False, "Only when attachments are allowed.", when="allow_attachments", when_in=("true",)),
     Field("max_length", "Maximum length (characters)", "number", (), None, False, "The editor shows a live count and blocks sending when over."),
     Field("voice", "Voice", "dropdown", _ov(("beacon", "Beacon voice"), ("founder", "Founder voice"), ("customer_story", "Customer-story voice")), None, True, "The agent writes in this voice."),
-    Field("checker", "Checker", "dropdown", CHECK["checker"], "long", False, "Runs before author review. Failures show in the piece page."),
+    Field("checker", "Checker", "dropdown", CHECK["checker"], "long", False, "Runs before author review. Failures show in the piece page.", disabled=("social",), disabled_note="the social checker is not built yet."),
     Field("default_cta", "Default call to action", "dropdown", _ov(("demo", "Book a demo"), ("guide", "Read the guide"), ("subscribe", "Subscribe"), ("none", "None"))),
     Field("internal_links", "Internal links at least", "dropdown", _o("0", "1", "2", "3", "5"), "2"),
     Field("framer_collection", "Framer collection", "text", (), None, False, "Framer pieces only. Maps the piece to its collection in Framer."),
@@ -169,7 +170,7 @@ def _check_one(f: Field, value: Any) -> Any:
         if str(value) not in _values(f.options):
             raise Unprocessable(where + "pick one of the choices on the list.")
         if str(value) in f.disabled:
-            raise Unprocessable(where + "that choice needs the publishing API, which is not approved yet.")
+            raise Unprocessable(where + (f.disabled_note or "that choice needs the publishing API, which is not approved yet."))
         return str(value)
     if f.kind == "multi":
         if not isinstance(value, list) or any(str(v) not in _values(f.options) for v in value):

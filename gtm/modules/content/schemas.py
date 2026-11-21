@@ -247,6 +247,7 @@ class ContentPiece(BaseModel):
     cover_file_id: uuid.UUID | None = Field(None, description="The piece's cover image: one of its own image files (new flow).")
     attachment_count: int = Field(0, description="How many files are attached (new flow).")
     required_missing: list[MissingField] = Field(default_factory=list, description="New flow only: the channel's ticked required fields that are still empty, with what to do. Empty on any other channel.")
+    checker_label: str | None = Field(None, description="New flow only: the checker the channel's Content template names (\"Long-form checker\"); empty for None, an unset choice, a checker that does not exist and any other channel. The check's own verdict is check_verdict.")
     accepted_fail: AcceptedFail | None = Field(None, description="An approved piece whose Checker failed: how many fails were accepted, why, and by whom.")
 
 
