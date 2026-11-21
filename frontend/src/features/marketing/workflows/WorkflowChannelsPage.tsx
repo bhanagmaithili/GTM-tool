@@ -11,6 +11,9 @@ import { orderCategories } from "./categories";
 
 type View = "overview" | "types";
 
+/** The name people see: the registry (spec) name the server sends as display_name, never the plan's own wording with extra words such as "(6 sequences)". The generated model gains the field when Build regenerates the client. */
+const nameOf = (r: WorkflowChannelRow) => (r as WorkflowChannelRow & { display_name?: string }).display_name || r.name;
+
 function Overview() {
   const query = useWorkflowChannels();
   const [category, setCategory] = useState("");
@@ -24,7 +27,7 @@ function Overview() {
   const counts = Object.fromEntries(categories.map((c) => [c, all.filter((r) => r.category === c).length]));
   const owners = [...new Map(all.filter((r) => r.owner).map((r) => [r.owner!.id, r.owner!.name])).entries()];
   const q = search.trim().toLowerCase();
-  const rows = all.filter((r) => (!category || r.category === category) && (!q || r.name.toLowerCase().includes(q)) && (!flow || (flow === "on") === r.new_flow) && (!owner || r.owner?.id === owner));
+  const rows = all.filter((r) => (!category || r.category === category) && (!q || nameOf(r).toLowerCase().includes(q)) && (!flow || (flow === "on") === r.new_flow) && (!owner || r.owner?.id === owner));
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <CategoryTabs categories={categories} counts={counts} total={all.length} value={category} onChange={setCategory} />
@@ -57,7 +60,7 @@ function ChannelRow({ r }: { r: WorkflowChannelRow }) {
   const pill = setupPill(r);
   return (
     <li className="grid min-w-0 shrink-0 items-center gap-x-3 gap-y-1 overflow-hidden break-words rounded-lg border border-line-subtle bg-surface px-3 py-2.5 transition-colors hover:border-accent hover:bg-accent/5 has-[:focus-visible]:border-accent has-[:focus-visible]:bg-accent/5 md:grid-cols-[minmax(0,2fr)_5.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_7rem]">
-      <Link to={to} className="min-w-0 hover:underline"><span className="font-medium">{r.name}</span><span className="block text-xs text-fg-muted">{r.category ?? "No category"} · {r.motion_name} · feeds {r.feeds.join(", ") || "none"}</span></Link>
+      <Link to={to} className="min-w-0 hover:underline"><span className="font-medium">{nameOf(r)}</span><span className="block text-xs text-fg-muted">{r.category ?? "No category"} · {r.motion_name} · feeds {r.feeds.join(", ") || "none"}</span></Link>
       <span className="text-xs"><span className="text-fg-subtle md:hidden">Phase: </span>{PHASE_OF[r.category ?? ""] ?? "Phase 1"}</span>
       <span className="text-xs text-fg-muted">{r.type_label ?? "No type"}</span>
       <span className="text-xs"><span className="text-fg-subtle md:hidden">Owner: </span>{r.owner?.name ?? <span className="text-fg-subtle">No owner</span>}</span>

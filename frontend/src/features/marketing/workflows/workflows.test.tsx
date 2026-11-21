@@ -65,6 +65,13 @@ describe("Workflows: Channels", () => {
     for (const li of [done, todo, gone]) expect(li.textContent).not.toMatch(/Active|Draft|Paused/);
   });
 
+  it("shows each channel by its display name (the registry name), never the plan's extra words", () => {
+    h.rows = [row(1, { name: "Pre-event outreach (6 sequences)", display_name: "Pre-event outreach" } as never)];
+    wrap(<WorkflowChannelsPage />);
+    const li = within(screen.getByRole("list", { name: "Channels" })).getAllByRole("listitem")[0];
+    expect(within(li).getByRole("link", { name: /Pre-event outreach/ }).textContent).not.toContain("sequences");
+  });
+
   it("has one two-way switch to the Channel types view, with 13 types and the editable ones named in one line", async () => {
     h.rows = [row(1)];
     wrap(<WorkflowChannelsPage />);
