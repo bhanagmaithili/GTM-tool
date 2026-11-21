@@ -11,6 +11,7 @@ longer approved, and a theme alert once its task is no longer open (the tasks mo
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Any
 
@@ -25,6 +26,7 @@ from gtm.platform import workspace
 from gtm.platform.identity import UserRecord, capabilities_for
 from gtm.platform.types import utc_now_naive
 
+log = logging.getLogger(__name__)
 TO_REVIEW, SENT_BACK, MAKE_LIVE, THEME = "piece_to_review", "piece_sent_back", "piece_approved_make_live", "theme_needed"
 _bell = table(
     "notifications", column("id", UUID(as_uuid=True)), column("user_id", UUID(as_uuid=True)), column("type", String), column("title", String), column("body", Text),
@@ -42,6 +44,7 @@ async def _marketing_person(session: AsyncSession, user_id: uuid.UUID | None) ->
 async def _put(session: AsyncSession, user_id: uuid.UUID | None, kind: str, ref: uuid.UUID, title: str, body: str, payload: dict[str, Any]) -> bool:
     """Write (or reopen) the one alert for this person and thing. True when something new is on their bell."""
     if not await _marketing_person(session, user_id):
+        log.info("bell %s for %s %s skipped: %s", kind, "piece/task", ref, "no one named" if user_id is None else f"{user_id} is not an active person with the Marketing workspace capability")  # a skipped bell says why
         return False
     now, key = utc_now_naive(), f"{kind}:{ref}:{user_id}"
     row = (await session.execute(select(_bell.c.id, _bell.c.dismissed_at).where(_bell.c.user_id == user_id, _bell.c.dedup_key == key).limit(1))).first()
@@ -69,7 +72,10 @@ async def _silent(session: AsyncSession, piece: Piece) -> bool:
         return False
     from gtm.modules.content import piece_fields
 
-    return piece_fields.record_of(await piece_fields.records(session), piece.channel) is None
+    silent = piece_fields.record_of(await piece_fields.records(session), piece.channel) is None
+    if silent:
+        log.info("bell for test piece %s skipped: its channel %r is not on the new flow", piece.id, piece.channel)
+    return silent
 
 
 async def clear_make_live(session: AsyncSession, piece: Piece) -> None:
