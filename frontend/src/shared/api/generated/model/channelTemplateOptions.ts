@@ -9,6 +9,8 @@ import type { ChannelTemplateOption } from './channelTemplateOption';
 export interface ChannelTemplateOptions {
   agent_actions: ChannelTemplateOption[];
   dues: ChannelTemplateOption[];
+  /** The five sales motions (M1 to M5) with their labels: the template's Motion is one of these. */
+  motions?: ChannelTemplateOption[];
   piece_kinds: ChannelTemplateOption[];
   resubmits: ChannelTemplateOption[];
   rhythms: ChannelTemplateOption[];

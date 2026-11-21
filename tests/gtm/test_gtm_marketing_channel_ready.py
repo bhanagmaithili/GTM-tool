@@ -16,7 +16,7 @@ async def _blog(db_session):
 
 
 def _template(owner, **over):
-    body = {"owner_id": str(owner), "approver_ids": [str(owner)], "persona": "Head of Implementation", "motion": "B - SI partner leads", "piece_kind": "article", "rhythm": "weekly",
+    body = {"owner_id": str(owner), "approver_ids": [str(owner)], "persona": "Head of Implementation", "motion": "M3 SI Partner Suite", "piece_kind": "article", "rhythm": "weekly",
             "steps": [{"kind": "theme_request"}, {"kind": "agent"}, {"kind": "approve"}, {"kind": "publish"}]}
     return {**body, **over}
 
@@ -82,7 +82,7 @@ async def test_a_project_channel_with_a_once_goal_and_no_start_date_is_not_ready
     channel = (await db_session.scalars(select(ChannelRecord).where(ChannelRecord.name.like("ROI calculator%")))).first()
     channel.new_flow, channel.target_per, channel.target_count = True, "once", 1
     await db_session.commit()
-    body = {"owner_id": str(owner), "approver_ids": [str(owner)], "persona": "Buyers sizing the cost", "motion": "A - Be found", "rhythm": "once", "steps": [{"kind": "review"}, {"kind": "approve"}, {"kind": "publish"}]}
+    body = {"owner_id": str(owner), "approver_ids": [str(owner)], "persona": "Buyers sizing the cost", "motion": "M1 Enterprise", "rhythm": "once", "steps": [{"kind": "review"}, {"kind": "approve"}, {"kind": "publish"}]}
     assert (await api.put(f"{BASE}/{channel.id}/template", json=body, headers=ceo)).status_code == 200
     await db_session.refresh(channel)
     ready, reason = await channel_ready.channel_ready(db_session, channel)

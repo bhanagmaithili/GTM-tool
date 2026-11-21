@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -42,12 +43,34 @@ describe("CheckerPanel", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("says so when the Checker gave issues but no verdict", () => {
-    render(<CheckerPanel piece={piece({ check_verdict: null, check_issues: [{ rule: "Tone", excerpt: "", severity: "" }] })} />);
+  it("says one thing when the Checker gave issues but no verdict: not run yet, no result beside it", () => {
+    render(<CheckerPanel piece={piece({ check_verdict: null, check_summary: "Two problems.", check_at: "2026-11-17T05:00:00", checker_label: "Long-form checker", check_issues: [{ rule: "Tone", excerpt: "", severity: "" }], check_rows: [{ result: "fail" }] })} />);
     expect(screen.getByText("Checker: not run yet")).toBeInTheDocument();
-    expect(screen.queryByText(/answered without/)).not.toBeInTheDocument();
-    expect(screen.getByText("Tone")).toBeInTheDocument();
+    expect(screen.queryByText("Tone")).not.toBeInTheDocument();
+    expect(screen.queryByText("Two problems.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Checked by/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/The Checker (found|flagged|says)/)).not.toBeInTheDocument();
   });
+
+  it("never shows 'not run yet' next to a result", () => {
+    for (const verdict of ["pass", "flag", "fail"]) {
+      const { unmount } = render(<CheckerPanel piece={piece({ check_verdict: verdict, check_issues: [], checker_label: "Long-form checker" })} />);
+      expect(screen.queryByText("Checker: not run yet")).not.toBeInTheDocument();
+      expect(screen.getByText(/^Checker: /)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("a piece that can be re-checked but was never checked says only 'not run yet' (plus the Re-check button)", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CheckerPanel piece={piece({ check_verdict: null, can_recheck: true, checker_label: "Long-form checker" })} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Checker: not run yet")).toBeInTheDocument();
+    expect(screen.queryByText(/Checked by/)).not.toBeInTheDocument();
+  });
+
 
   it("tags only a flag or a fail in the list", () => {
     const { rerender } = render(<CheckerTag piece={{ check_verdict: "pass" }} />);

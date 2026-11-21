@@ -19,6 +19,8 @@ export interface ChannelTemplateView {
   defaults: ChannelTemplate;
   /** False for a type whose module is not built (Phase 2/3). */
   editable: boolean;
+  /** True when the saved motion names no sales motion: the template shows the default M1 Enterprise, and the next Save stores it. */
+  motion_defaulted?: boolean;
   /** The template is read by the new flow only; a channel on the old flow keeps its Sequences page. */
   new_flow: boolean;
   options: ChannelTemplateOptions;
