@@ -55,6 +55,7 @@ from gtm.modules.marketing_briefs.budget_api import router as marketing_budget_r
 from gtm.modules.marketing_briefs.campaign_api import router as marketing_campaigns_router
 from gtm.modules.marketing_gaps.api import router as marketing_gaps_router
 from gtm.modules.google_sync.api import router as google_sync_router
+from gtm.modules.marketing_connections.api import router as marketing_connections_router
 from gtm.modules.tool_sync.api import router as tool_sync_router
 from gtm.modules.tool_sync.oauth_api import router as tool_oauth_router
 from gtm.modules.me.api import router as me_router
@@ -211,6 +212,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     marketing_gaps_router,
     google_sync_router,
     tool_sync_router,
+    marketing_connections_router,
     tool_oauth_router,
     analytics_router,
     partner_close_date_router,
