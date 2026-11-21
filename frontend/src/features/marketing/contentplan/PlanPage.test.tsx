@@ -5,12 +5,13 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/shared/ui";
+import { ApiError } from "@/shared/api/http";
 import { PlanPage } from "./PlanPage";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn(), error: null as unknown }));
 vi.mock("./planApi", async (original) => ({
   ...(await original<typeof import("./planApi")>()),
-  useSlots: (channel: string) => ({ data: api.list(channel), isLoading: false, error: null }),
+  useSlots: (channel: string) => ({ data: api.error ? undefined : api.list(channel), isLoading: false, error: api.error }),
   useSlotOptions: () => ({ data: { readers: ["CFO", "Delivery director"], angles: ["How-to", "Opinion"], ctas: ["Book a demo", "None"], proof_points: ["Case study", "Approved customer numbers"], max_move_days: 5 } }),
   useSaveBrief: () => ({ mutateAsync: api.save, isPending: false }),
   useMoveDate: () => ({ mutateAsync: api.move, isPending: false }),
@@ -90,5 +91,16 @@ describe("PlanPage", () => {
     cleanup();
     show("/?slot=nope");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says there is no access when the server answers 403, and a plain line for any other failure", () => {
+    api.error = new ApiError(403, "Forbidden");
+    show();
+    expect(screen.getByText("You do not have access to this page")).toBeInTheDocument();
+    cleanup();
+    api.error = new ApiError(500, "Oops");
+    show();
+    expect(screen.getByText("Plan didn't load")).toBeInTheDocument();
+    api.error = null;
   });
 });

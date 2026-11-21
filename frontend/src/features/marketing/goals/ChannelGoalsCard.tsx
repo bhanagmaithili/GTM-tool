@@ -1,10 +1,11 @@
 import { useState } from "react";
 
-import { Button, ErrorState, Skeleton } from "@/shared/ui";
+import { Button, Skeleton } from "@/shared/ui";
 import { AddGoalForm } from "./AddGoalForm";
 import { day } from "./goalFormat";
 import { GoalRow } from "./GoalParts";
 import { type Person, useChannelGoals } from "./goalsApi";
+import { LoadFailed } from "../NoAccess";
 
 function OutputBlock({ output }: { output: NonNullable<ReturnType<typeof useChannelGoals>["data"]>["output"] }) {
   const parts = [
@@ -31,7 +32,7 @@ export function ChannelGoalsCard({ channelId, people, canEdit = true }: { channe
   const goals = useChannelGoals(channelId);
   const [adding, setAdding] = useState(false);
   if (goals.isPending) return <Skeleton className="h-24 w-full" />;
-  if (goals.isError || !goals.data) return <ErrorState title="Couldn't load the goals." />;
+  if (goals.isError || !goals.data) return <LoadFailed error={goals.error} title="Couldn't load the goals." />;
   const { output, channel_goals: own, counts_toward: higher } = goals.data;
   return (
     <div className="flex flex-col gap-3 px-4 py-3">

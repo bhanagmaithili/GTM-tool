@@ -3,8 +3,9 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { formatDate } from "@/shared/lib/format";
-import { Button, Dialog, EmptyState, ErrorState, Field, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
+import { Button, Dialog, EmptyState, Field, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
 import { MIN_IMPRESSIONS, SUGGESTIONS, type ResearchItem, useApprove, useReject, useResearchList, useSaveKeywords, useSuggest } from "./researchApi";
+import { LoadFailed } from "../NoAccess";
 
 const STATE_LABEL: Record<string, string> = { none: "No set yet", suggested: "To review", approved: "Approved", rejected: "Rejected" };
 const TAG: Record<string, "gray" | "amber" | "green" | "red"> = { none: "gray", suggested: "amber", approved: "green", rejected: "red" };
@@ -58,7 +59,7 @@ export function ResearchPage() {
         {list.isLoading ? (
           <Spinner />
         ) : list.error ? (
-          <ErrorState title="Research didn't load" />
+          <LoadFailed error={list.error} title="Research didn't load" />
         ) : !list.data?.items.length ? (
           <EmptyState title="No slots to research" description="Slots appear here once a channel is on the new flow and Plan has made them." />
         ) : (

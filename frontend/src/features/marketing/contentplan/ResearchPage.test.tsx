@@ -5,12 +5,13 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/shared/ui";
+import { ApiError } from "@/shared/api/http";
 import { ResearchPage } from "./ResearchPage";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), suggest: vi.fn(), approve: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), suggest: vi.fn(), approve: vi.fn(), error: null as unknown }));
 vi.mock("./researchApi", async (original) => ({
   ...(await original<typeof import("./researchApi")>()),
-  useResearchList: (channel: string, state: string) => ({ data: api.list(channel, state), isLoading: false, error: null }),
+  useResearchList: (channel: string, state: string) => ({ data: api.error ? undefined : api.list(channel, state), isLoading: false, error: api.error }),
   useSuggest: () => ({ mutateAsync: api.suggest, isPending: false }),
   useSaveKeywords: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useApprove: () => ({ mutateAsync: api.approve, isPending: false }),
@@ -84,5 +85,16 @@ describe("ResearchPage", () => {
     cleanup();
     show("/?slot=nope");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says there is no access when the server answers 403, and a plain line for any other failure", () => {
+    api.error = new ApiError(403, "Forbidden");
+    show();
+    expect(screen.getByText("You do not have access to this page")).toBeInTheDocument();
+    cleanup();
+    api.error = new ApiError(500, "Oops");
+    show();
+    expect(screen.getByText("Research didn't load")).toBeInTheDocument();
+    api.error = null;
   });
 });

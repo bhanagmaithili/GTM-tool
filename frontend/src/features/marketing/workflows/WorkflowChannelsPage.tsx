@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 
 import { useWorkflowChannels, useWorkflowChannelTypes } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
 import type { WorkflowChannelRow } from "@/shared/api/generated/model";
-import { EmptyState, ErrorState, Page, PageHeader, Segmented, Select, Skeleton, Tag, type TagColor } from "@/shared/ui";
+import { EmptyState, Page, PageHeader, Segmented, Select, Skeleton, Tag, type TagColor } from "@/shared/ui";
+import { LoadFailed } from "../NoAccess";
 
 type View = "overview" | "types";
 const STATUS_COLOR: Record<string, TagColor> = { active: "green", paused: "amber", draft: "gray", parked: "gray" };
@@ -14,7 +15,7 @@ function Overview() {
   const [status, setStatus] = useState("");
   const [type, setType] = useState("");
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
-  if (query.isError || !query.data) return <ErrorState title="The channels could not load" />;
+  if (query.isError || !query.data) return <LoadFailed error={query.error} title="The channels could not load" />;
   const rows = query.data.channels.filter((r) => (!category || r.category === category) && (!status || r.status === status) && (!type || r.type_key === type));
   const typeLabels = [...new Map(query.data.channels.map((r) => [r.type_key, r.type_label])).entries()].filter(([k]) => k) as [string, string][];
   return (
@@ -52,7 +53,7 @@ function ChannelRow({ r }: { r: WorkflowChannelRow }) {
 function Types() {
   const query = useWorkflowChannelTypes();
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
-  if (query.isError || !query.data) return <ErrorState title="The channel types could not load" />;
+  if (query.isError || !query.data) return <LoadFailed error={query.error} title="The channel types could not load" />;
   return (
     <ul className="grid gap-3 md:grid-cols-2" aria-label="Channel types">
       {query.data.map((t) => (
