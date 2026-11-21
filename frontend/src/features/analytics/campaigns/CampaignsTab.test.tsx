@@ -154,4 +154,20 @@ describe("Campaigns tab", () => {
     expect(screen.getByTestId("campaign-strip")).toHaveTextContent("7 LinkedIn steps by hand");
     expect(screen.getByText("No campaign")).toBeInTheDocument();
   });
+
+  it("reads the No campaign row's sends, reach and replies as a dash and says why under the table", () => {
+    render(
+      <TooltipProvider>
+        <MemoryRouter>
+          <CampaignsTab scope={scope} />
+        </MemoryRouter>
+      </TooltipProvider>,
+    );
+    const cells = screen.getByText("No campaign").closest("tr")!.querySelectorAll("td");
+    const text = Array.from(cells).map((c) => c.textContent);
+    expect(text.filter((t) => t === "—").length).toBeGreaterThanOrEqual(6);
+    expect(
+      screen.getByText(/meetings no campaign reply led to; they have no replies by definition/),
+    ).toBeInTheDocument();
+  });
 });

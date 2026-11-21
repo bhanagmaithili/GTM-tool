@@ -135,6 +135,11 @@ export function CampaignsTab({ scope }: { scope: AnalyticsScope }) {
             tour: "funnel-breakup",
           }}
         />
+        {data.no_campaign ? (
+          <p className="px-4 pt-2 text-xs text-fg-muted">
+            No campaign: meetings no campaign reply led to; they have no replies by definition.
+          </p>
+        ) : null}
         <Honest note={data.note} />
       </Card>
       {sheet}
