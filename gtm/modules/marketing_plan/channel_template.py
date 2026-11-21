@@ -1,0 +1,176 @@
+"""The channel template (Phase 1, slice 1): what a content sequence stores today, kept on a NEW-FLOW channel in its existing ``mp_channel.setup`` JSON under ``setup["template"]``. No migration.
+
+One typed shape, ``ChannelTemplate``, is the contract: the setup page writes it, and the reader side (a sequence made from a channel) reads it with ``template_of``. It holds the owner, the approvers, the persona,
+the motion text, the piece kind, the rhythm, the theme request wording and the workflow STEPS (kind, label, person, offset_days, approver, and a Studio agent on an agent step). It lives beside the older
+``sections`` and ``steps`` keys of the setup and never touches them, so what is already saved for the 52 channels is unchanged. Nothing here sends, posts, schedules or starts a run.
+
+Defaults per channel type come from the registry's default steps (``defaults_for``). The Studio agent is a free choice from ``STUDIO_AGENTS``; empty means the existing agent of the sequence
+(the Marketing Content Pipeline, or the sequence agent). ``STUDIO_AGENTS`` is empty today: the new sample agents are added to it later.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+
+from gtm.modules.content.schemas import Kind as PieceKind
+from gtm.modules.marketing_plan import channel_types
+from gtm.platform.schemas import PersonRef
+
+TemplateStepKind = Literal["theme_request", "agent", "review", "approve", "publish"]
+Rhythm = Literal["weekly", "monthly", "custom"]
+KEY = "template"
+MAX_STEPS = 20
+MAX_APPROVERS = 2  # the first approves, the second (optional) approves after the first
+
+STEP_KIND_OPTIONS: tuple[tuple[str, str], ...] = (("theme_request", "Ask for the theme"), ("agent", "Agent step"), ("review", "Review"), ("approve", "Approve"), ("publish", "Publish"))
+RHYTHM_OPTIONS: tuple[tuple[str, str], ...] = (("weekly", "Every week"), ("monthly", "Every month"), ("custom", "Every N days"))
+PIECE_KIND_OPTIONS: tuple[tuple[str, str], ...] = (
+    ("post", "Social post"), ("article", "Article"), ("page", "Page"), ("comparison_page", "Comparison page"), ("case_study", "Case study"), ("newsletter", "Newsletter issue"),
+    ("founder_post", "Founder post"), ("video", "Video"), ("other", "Other"),
+)
+STUDIO_AGENTS: tuple[tuple[str, str], ...] = ()  # (value, label) of the Studio agents a step may use; empty today, the sample agents join later. Empty on a step = the existing agent.
+
+
+class TemplateStep(BaseModel):
+    kind: TemplateStepKind
+    label: str | None = Field(None, max_length=200)
+    person_id: uuid.UUID | None = Field(None, description="Who does the step; the channel's owner when left out.")
+    offset_days: int = Field(0, ge=0, le=365, description="Days after the period starts.")
+    approver_id: uuid.UUID | None = Field(None, description="An approve step only: who approves; the template's first approver when left out.")
+    studio_agent: str | None = Field(None, max_length=80, description="An agent step only: one of the Studio agents the options list. Empty: the existing pipeline / sequence agent.")
+
+    @model_validator(mode="after")
+    def _only_where_it_applies(self) -> TemplateStep:
+        if self.approver_id is not None and self.kind != "approve":
+            raise ValueError("An approver belongs to an approve step only.")
+        if self.studio_agent and self.kind != "agent":
+            raise ValueError("A Studio agent belongs to an agent step only.")
+        if self.studio_agent and self.studio_agent not in {v for v, _ in STUDIO_AGENTS}:
+            raise ValueError("Pick a Studio agent from the list, or leave it empty for the existing agent.")
+        return self
+
+
+class ChannelTemplate(BaseModel):
+    """What a sequence made from this channel starts with. Every part is optional: an empty part falls back to the channel's own owner and approver, or to the type's defaults."""
+
+    owner_id: uuid.UUID | None = Field(None, description="Who runs the channel's sequence; the channel's owner when left out.")
+    approver_ids: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_APPROVERS, description="The first approves, the second (optional) after; the channel's approver when empty.")
+    persona: str | None = Field(None, max_length=300, description="Who the content is for, in words; goes to the Brief agent.")
+    motion: str | None = Field(None, max_length=120, description="The motion letter and audience, for example 'B - SI partner leads'; goes to the Brief agent.")
+    piece_kind: PieceKind = "post"
+    rhythm: Rhythm = "weekly"
+    interval_days: int | None = Field(None, ge=1, le=366, description="Rhythm 'custom' only: days between periods.")
+    theme_request: str | None = Field(None, max_length=2000, description="What the first (theme) task asks the person for; the standard wording when empty.")
+    steps: list[TemplateStep] = Field(default_factory=list, max_length=MAX_STEPS)
+
+    @field_validator("persona", "motion", "theme_request")
+    @classmethod
+    def _trim(cls, v: str | None) -> str | None:
+        return (v or "").strip() or None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> ChannelTemplate:
+        if self.rhythm == "custom" and not self.interval_days:
+            raise ValueError("A custom rhythm needs the number of days between periods.")
+        if self.rhythm != "custom" and self.interval_days is not None:
+            raise ValueError("Days between periods is for the custom rhythm only.")
+        if len(set(self.approver_ids)) != len(self.approver_ids):
+            raise ValueError("The two approvers must be different people.")
+        return self
+
+
+class ChannelTemplateOption(BaseModel):
+    value: str
+    label: str
+
+
+class ChannelTemplateOptions(BaseModel):
+    step_kinds: list[ChannelTemplateOption]
+    rhythms: list[ChannelTemplateOption]
+    piece_kinds: list[ChannelTemplateOption]
+    studio_agents: list[ChannelTemplateOption] = Field(description="The Studio agents an agent step may use. Empty today; a step with none chosen uses the existing agent.")
+
+
+APPROVAL_KEY = "template_approval"
+ApprovalStatus = Literal["not_approved", "approved"]
+
+
+class TemplateApproval(BaseModel):
+    """Sign-off of the channel's template (slice 4): stored in the setup JSON under ``template_approval``. Saving a changed template puts it back to not_approved. The server-side gate that reads it is built elsewhere."""
+
+    status: ApprovalStatus = "not_approved"
+    approved_by: PersonRef | None = None
+    approved_at: datetime | None = None
+    changed_since: bool = Field(False, description="True when the template was edited after it was approved (status is then not_approved).")
+
+
+class TemplateApprovalBody(BaseModel):
+    approved: bool
+
+
+class ChannelTemplateView(BaseModel):
+    channel_id: uuid.UUID
+    channel_name: str
+    new_flow: bool = Field(description="The template is read by the new flow only; a channel on the old flow keeps its Sequences page.")
+    editable: bool = Field(description="False for a type whose module is not built (Phase 2/3).")
+    saved: bool = Field(description="False until someone saves a template: the shown template is then the defaults.")
+    template: ChannelTemplate = Field(description="What is saved, or the defaults while nothing is saved.")
+    defaults: ChannelTemplate = Field(description="The type's defaults: steps from the registry's default steps, weekly rhythm, post kind.")
+    options: ChannelTemplateOptions
+    approval: TemplateApproval = Field(default_factory=TemplateApproval, description="Whether Raghav or the CEO has approved this channel setup.")
+
+
+def _opts(pairs: tuple[tuple[str, str], ...]) -> list[ChannelTemplateOption]:
+    return [ChannelTemplateOption(value=v, label=label) for v, label in pairs]
+
+
+def options() -> ChannelTemplateOptions:
+    return ChannelTemplateOptions(step_kinds=_opts(STEP_KIND_OPTIONS), rhythms=_opts(RHYTHM_OPTIONS), piece_kinds=_opts(PIECE_KIND_OPTIONS), studio_agents=_opts(STUDIO_AGENTS))
+
+
+def kind_of_step(name: str) -> TemplateStepKind:
+    """The template step kind a registry default step name stands for: 'Author review' is a review, 'Approval' an approve, 'Publish' a publish, a theme or brief step asks for the theme, the rest are agent steps."""
+    n = name.lower()
+    if "approv" in n:
+        return "approve"
+    if "review" in n:
+        return "review"
+    if "publish" in n or "post" in n:
+        return "publish"
+    if "topic" in n or "brief" in n or "theme" in n:
+        return "theme_request"
+    return "agent"
+
+
+def defaults_for(type_key: str | None) -> ChannelTemplate:
+    """A type's default template: its registry default steps as typed steps, spaced one day apart, weekly, post."""
+    ctype = channel_types.BY_KEY.get(type_key or "")
+    steps = [TemplateStep(kind=kind_of_step(name), label=name, offset_days=min(n, 365)) for n, name in enumerate(ctype.steps if ctype else ())]
+    return ChannelTemplate(steps=steps)
+
+
+def template_of(setup: dict[str, Any] | None) -> ChannelTemplate | None:
+    """The saved template of a channel's setup JSON, or None when nothing is saved (or what is stored no longer fits the shape). The reader side calls this with ``channel.setup``."""
+    raw = (setup or {}).get(KEY)
+    if not raw:
+        return None
+    try:
+        return ChannelTemplate.model_validate(raw)
+    except ValidationError:
+        return None
+
+
+def stored(template: ChannelTemplate) -> dict[str, Any]:
+    """The JSON that goes into ``setup["template"]``: the typed shape, ids as strings."""
+    return template.model_dump(mode="json")
+
+
+def approval_of(setup: dict[str, Any] | None, people: dict[uuid.UUID, str] | None = None) -> TemplateApproval:
+    """The sign-off stored in the setup JSON (the reader side's call too); ``people`` maps user ids to names for the approved_by block."""
+    raw = (setup or {}).get(APPROVAL_KEY) or {}
+    by = uuid.UUID(raw["by"]) if raw.get("by") else None
+    return TemplateApproval(status="approved" if raw.get("status") == "approved" else "not_approved", approved_by=PersonRef(id=by, name=(people or {}).get(by, "")) if by else None,
+                            approved_at=datetime.fromisoformat(raw["at"]) if raw.get("at") else None, changed_since=bool(raw.get("changed_since")))

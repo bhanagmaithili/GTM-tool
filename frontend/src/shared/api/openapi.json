@@ -17002,6 +17002,250 @@
         "title": "ChannelStateResult",
         "type": "object"
       },
+      "ChannelTemplate": {
+        "description": "What a sequence made from this channel starts with. Every part is optional: an empty part falls back to the channel's own owner and approver, or to the type's defaults.",
+        "properties": {
+          "approver_ids": {
+            "description": "The first approves, the second (optional) after; the channel's approver when empty.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Approver Ids",
+            "type": "array"
+          },
+          "interval_days": {
+            "anyOf": [
+              {
+                "maximum": 366.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rhythm 'custom' only: days between periods.",
+            "title": "Interval Days"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The motion letter and audience, for example 'B - SI partner leads'; goes to the Brief agent.",
+            "title": "Motion"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who runs the channel's sequence; the channel's owner when left out.",
+            "title": "Owner Id"
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the content is for, in words; goes to the Brief agent.",
+            "title": "Persona"
+          },
+          "piece_kind": {
+            "default": "post",
+            "enum": [
+              "post",
+              "newsletter",
+              "page",
+              "article",
+              "case_study",
+              "ad_copy",
+              "budget_move",
+              "video",
+              "webinar",
+              "share_kit",
+              "pitch",
+              "message",
+              "listing",
+              "site_fix",
+              "account_page",
+              "email_template",
+              "review_ask",
+              "advocacy_ask",
+              "briefing",
+              "comparison_page",
+              "founder_post",
+              "other"
+            ],
+            "title": "Piece Kind",
+            "type": "string"
+          },
+          "rhythm": {
+            "default": "weekly",
+            "enum": [
+              "weekly",
+              "monthly",
+              "custom"
+            ],
+            "title": "Rhythm",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateStep"
+            },
+            "maxItems": 20,
+            "title": "Steps",
+            "type": "array"
+          },
+          "theme_request": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the first (theme) task asks the person for; the standard wording when empty.",
+            "title": "Theme Request"
+          }
+        },
+        "title": "ChannelTemplate",
+        "type": "object"
+      },
+      "ChannelTemplateOption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "ChannelTemplateOption",
+        "type": "object"
+      },
+      "ChannelTemplateOptions": {
+        "properties": {
+          "piece_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Piece Kinds",
+            "type": "array"
+          },
+          "rhythms": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Rhythms",
+            "type": "array"
+          },
+          "step_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Step Kinds",
+            "type": "array"
+          },
+          "studio_agents": {
+            "description": "The Studio agents an agent step may use. Empty today; a step with none chosen uses the existing agent.",
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Studio Agents",
+            "type": "array"
+          }
+        },
+        "required": [
+          "step_kinds",
+          "rhythms",
+          "piece_kinds",
+          "studio_agents"
+        ],
+        "title": "ChannelTemplateOptions",
+        "type": "object"
+      },
+      "ChannelTemplateView": {
+        "properties": {
+          "approval": {
+            "$ref": "#/components/schemas/TemplateApproval",
+            "description": "Whether Raghav or the CEO has approved this channel setup."
+          },
+          "channel_id": {
+            "format": "uuid",
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "channel_name": {
+            "title": "Channel Name",
+            "type": "string"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/ChannelTemplate",
+            "description": "The type's defaults: steps from the registry's default steps, weekly rhythm, post kind."
+          },
+          "editable": {
+            "description": "False for a type whose module is not built (Phase 2/3).",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "new_flow": {
+            "description": "The template is read by the new flow only; a channel on the old flow keeps its Sequences page.",
+            "title": "New Flow",
+            "type": "boolean"
+          },
+          "options": {
+            "$ref": "#/components/schemas/ChannelTemplateOptions"
+          },
+          "saved": {
+            "description": "False until someone saves a template: the shown template is then the defaults.",
+            "title": "Saved",
+            "type": "boolean"
+          },
+          "template": {
+            "$ref": "#/components/schemas/ChannelTemplate",
+            "description": "What is saved, or the defaults while nothing is saved."
+          }
+        },
+        "required": [
+          "channel_id",
+          "channel_name",
+          "new_flow",
+          "editable",
+          "saved",
+          "template",
+          "defaults",
+          "options"
+        ],
+        "title": "ChannelTemplateView",
+        "type": "object"
+      },
       "ChatPostBody": {
         "properties": {
           "again": {
@@ -108730,6 +108974,63 @@
         "title": "Template",
         "type": "object"
       },
+      "TemplateApproval": {
+        "description": "Sign-off of the channel's template (slice 4): stored in the setup JSON under ``template_approval``. Saving a changed template puts it back to not_approved. The server-side gate that reads it is built elsewhere.",
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed_since": {
+            "default": false,
+            "description": "True when the template was edited after it was approved (status is then not_approved).",
+            "title": "Changed Since",
+            "type": "boolean"
+          },
+          "status": {
+            "default": "not_approved",
+            "enum": [
+              "not_approved",
+              "approved"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "TemplateApproval",
+        "type": "object"
+      },
+      "TemplateApprovalBody": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approved"
+        ],
+        "title": "TemplateApprovalBody",
+        "type": "object"
+      },
       "TemplateAsk": {
         "properties": {
           "channel": {
@@ -108882,6 +109183,85 @@
           "name"
         ],
         "title": "TemplateOption",
+        "type": "object"
+      },
+      "TemplateStep": {
+        "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An approve step only: who approves; the template's first approver when left out.",
+            "title": "Approver Id"
+          },
+          "kind": {
+            "enum": [
+              "theme_request",
+              "agent",
+              "review",
+              "approve",
+              "publish"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "offset_days": {
+            "default": 0,
+            "description": "Days after the period starts.",
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Offset Days",
+            "type": "integer"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who does the step; the channel's owner when left out.",
+            "title": "Person Id"
+          },
+          "studio_agent": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An agent step only: one of the Studio agents the options list. Empty: the existing pipeline / sequence agent.",
+            "title": "Studio Agent"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "TemplateStep",
         "type": "object"
       },
       "TemplateVariable": {
@@ -159700,6 +160080,156 @@
           }
         },
         "summary": "Workflow Save Setup",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels/{channel_id}/template": {
+      "get": {
+        "description": "The channel's sequence template: what is saved (or the type's defaults), the defaults and the choices for each list. Read only.",
+        "operationId": "workflow_template",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Template",
+        "tags": [
+          "marketing workflows"
+        ]
+      },
+      "put": {
+        "description": "Save the channel's sequence template (owner, approvers, persona, motion, piece kind, rhythm, theme wording and the workflow steps) in its setup JSON. Piece-based types only. Starts nothing; the new flow reads it.",
+        "operationId": "workflow_save_template",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelTemplate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Save Template",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels/{channel_id}/template/approval": {
+      "put": {
+        "description": "Approve (or withdraw the approval of) this channel's saved setup. Raghav and the CEO. It records who and when; nothing is started.",
+        "operationId": "workflow_approve_template",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateApprovalBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Approve Template",
         "tags": [
           "marketing workflows"
         ]

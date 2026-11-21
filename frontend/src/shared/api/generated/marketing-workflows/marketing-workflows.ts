@@ -24,7 +24,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ChannelTemplate,
+  ChannelTemplateView,
   HTTPValidationError,
+  TemplateApprovalBody,
   WorkflowChannelDetail,
   WorkflowChannelList,
   WorkflowNewFlowBody,
@@ -485,6 +488,253 @@ export const useWorkflowSaveSetup = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getWorkflowSaveSetupMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The channel's sequence template: what is saved (or the type's defaults), the defaults and the choices for each list. Read only.
+ * @summary Workflow Template
+ */
+export const getWorkflowTemplateUrl = (channelId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/channels/${channelId}/template`
+}
+
+export const workflowTemplate = async (channelId: string, options?: RequestInit): Promise<ChannelTemplateView> => {
+  
+  return apiFetch<ChannelTemplateView>(getWorkflowTemplateUrl(channelId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getWorkflowTemplateQueryKey = (channelId?: string,) => {
+    return [
+    `/api/v2/marketing/workflows/channels/${channelId}/template`
+    ] as const;
+    }
+
+    
+export const getWorkflowTemplateQueryOptions = <TData = Awaited<ReturnType<typeof workflowTemplate>>, TError = HTTPValidationError>(channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getWorkflowTemplateQueryKey(channelId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof workflowTemplate>>> = ({ signal }) => workflowTemplate(channelId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(channelId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof workflowTemplate>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type WorkflowTemplateQueryResult = NonNullable<Awaited<ReturnType<typeof workflowTemplate>>>
+export type WorkflowTemplateQueryError = HTTPValidationError
+
+
+export function useWorkflowTemplate<TData = Awaited<ReturnType<typeof workflowTemplate>>, TError = HTTPValidationError>(
+ channelId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowTemplate>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof workflowTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof workflowTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWorkflowTemplate<TData = Awaited<ReturnType<typeof workflowTemplate>>, TError = HTTPValidationError>(
+ channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowTemplate>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof workflowTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof workflowTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWorkflowTemplate<TData = Awaited<ReturnType<typeof workflowTemplate>>, TError = HTTPValidationError>(
+ channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Workflow Template
+ */
+
+export function useWorkflowTemplate<TData = Awaited<ReturnType<typeof workflowTemplate>>, TError = HTTPValidationError>(
+ channelId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getWorkflowTemplateQueryOptions(channelId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Save the channel's sequence template (owner, approvers, persona, motion, piece kind, rhythm, theme wording and the workflow steps) in its setup JSON. Piece-based types only. Starts nothing; the new flow reads it.
+ * @summary Workflow Save Template
+ */
+export const getWorkflowSaveTemplateUrl = (channelId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/channels/${channelId}/template`
+}
+
+export const workflowSaveTemplate = async (channelId: string,
+    channelTemplate: ChannelTemplate, options?: RequestInit): Promise<ChannelTemplateView> => {
+  
+  return apiFetch<ChannelTemplateView>(getWorkflowSaveTemplateUrl(channelId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      channelTemplate,)
+  }
+);}
+
+
+
+
+export const getWorkflowSaveTemplateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowSaveTemplate>>, TError,{channelId: string;data: ChannelTemplate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof workflowSaveTemplate>>, TError,{channelId: string;data: ChannelTemplate}, TContext> => {
+
+const mutationKey = ['workflowSaveTemplate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof workflowSaveTemplate>>, {channelId: string;data: ChannelTemplate}> = (props) => {
+          const {channelId,data} = props ?? {};
+
+          return  workflowSaveTemplate(channelId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WorkflowSaveTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof workflowSaveTemplate>>>
+    export type WorkflowSaveTemplateMutationBody = ChannelTemplate
+    export type WorkflowSaveTemplateMutationError = HTTPValidationError
+
+    /**
+ * @summary Workflow Save Template
+ */
+export const useWorkflowSaveTemplate = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowSaveTemplate>>, TError,{channelId: string;data: ChannelTemplate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof workflowSaveTemplate>>,
+        TError,
+        {channelId: string;data: ChannelTemplate},
+        TContext
+      > => {
+
+      const mutationOptions = getWorkflowSaveTemplateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Approve (or withdraw the approval of) this channel's saved setup. Raghav and the CEO. It records who and when; nothing is started.
+ * @summary Workflow Approve Template
+ */
+export const getWorkflowApproveTemplateUrl = (channelId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/channels/${channelId}/template/approval`
+}
+
+export const workflowApproveTemplate = async (channelId: string,
+    templateApprovalBody: TemplateApprovalBody, options?: RequestInit): Promise<ChannelTemplateView> => {
+  
+  return apiFetch<ChannelTemplateView>(getWorkflowApproveTemplateUrl(channelId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      templateApprovalBody,)
+  }
+);}
+
+
+
+
+export const getWorkflowApproveTemplateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowApproveTemplate>>, TError,{channelId: string;data: TemplateApprovalBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof workflowApproveTemplate>>, TError,{channelId: string;data: TemplateApprovalBody}, TContext> => {
+
+const mutationKey = ['workflowApproveTemplate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof workflowApproveTemplate>>, {channelId: string;data: TemplateApprovalBody}> = (props) => {
+          const {channelId,data} = props ?? {};
+
+          return  workflowApproveTemplate(channelId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WorkflowApproveTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof workflowApproveTemplate>>>
+    export type WorkflowApproveTemplateMutationBody = TemplateApprovalBody
+    export type WorkflowApproveTemplateMutationError = HTTPValidationError
+
+    /**
+ * @summary Workflow Approve Template
+ */
+export const useWorkflowApproveTemplate = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowApproveTemplate>>, TError,{channelId: string;data: TemplateApprovalBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof workflowApproveTemplate>>,
+        TError,
+        {channelId: string;data: TemplateApprovalBody},
+        TContext
+      > => {
+
+      const mutationOptions = getWorkflowApproveTemplateMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

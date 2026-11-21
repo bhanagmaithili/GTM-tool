@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import channel_types, edit, setup_spec, target, trail
+from gtm.modules.marketing_plan import channel_template, channel_types, edit, setup_spec, target, trail
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.marketing_plan.vocabulary import group_of
 from gtm.modules.marketing_plan.workflows_schemas import (
@@ -223,4 +223,69 @@ async def set_new_flow(session: AsyncSession, actor_id: uuid.UUID, channel_id: u
         channel.new_flow = on
         trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"new flow": ("off" if not on else "on", "on" if on else "off")})
         trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Switched the new flow {'on' if on else 'off'} for {channel.name}. Nothing else changed: the old screens work as before.")
+    await session.flush()
+
+
+def _template_view(channel: ChannelRecord, names: dict[uuid.UUID, str] | None = None) -> channel_template.ChannelTemplateView:
+    entry, ctype = _type_of(channel)
+    defaults = channel_template.defaults_for(ctype.key if ctype else None)
+    saved = channel_template.template_of(channel.setup)
+    return channel_template.ChannelTemplateView(channel_id=channel.id, channel_name=channel.name, new_flow=bool(channel.new_flow), editable=bool(ctype and ctype.editable), saved=saved is not None,
+                                                template=saved or defaults, defaults=defaults, options=channel_template.options(), approval=channel_template.approval_of(channel.setup, names))
+
+
+async def template_detail(session: AsyncSession, channel_id: uuid.UUID) -> channel_template.ChannelTemplateView:
+    channel = await session.get(ChannelRecord, channel_id)
+    if channel is None:
+        raise NotFound("That channel isn't in the plan.")
+    return _template_view(channel, await _approver_names(session, channel))
+
+
+async def _approver_names(session: AsyncSession, channel: ChannelRecord) -> dict[uuid.UUID, str]:
+    raw = ((channel.setup or {}).get(channel_template.APPROVAL_KEY) or {}).get("by")
+    if not raw:
+        return {}
+    user = await session.get(UserRecord, uuid.UUID(raw))
+    return {user.id: user.name} if user else {}
+
+
+async def save_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: uuid.UUID, template: channel_template.ChannelTemplate) -> None:
+    """Store the typed template in the channel's setup JSON, beside (never over) its sections and steps. Piece-based types only; every person must be an active user. Starts nothing."""
+    channel = await session.get(ChannelRecord, channel_id)
+    if channel is None:
+        raise NotFound("That channel isn't in the plan.")
+    _, ctype = _type_of(channel)
+    if ctype is None or not ctype.editable:
+        raise Unprocessable("Phase 2/3: the template of this kind of channel is built with its module. It is shown here read-only for now.")
+    if not template.steps:
+        raise Unprocessable("Steps: add at least one step.")
+    people = [template.owner_id, *template.approver_ids, *(s.person_id for s in template.steps), *(s.approver_id for s in template.steps)]
+    await edit.require_users(session, *people)
+    setup = dict(channel.setup or {})
+    before = setup.get(channel_template.KEY)
+    setup[channel_template.KEY] = channel_template.stored(template)
+    if before != setup[channel_template.KEY] and (setup.get(channel_template.APPROVAL_KEY) or {}).get("status") == "approved":
+        setup[channel_template.APPROVAL_KEY] = {**setup[channel_template.APPROVAL_KEY], "status": "not_approved", "changed_since": True}  # edited after sign-off: it needs approving again
+    channel.setup = setup
+    if before != setup[channel_template.KEY]:
+        motion = await session.get(MotionRecord, channel.motion_id)
+        trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"template": ("saved" if before else "defaults", f"{len(template.steps)} steps")})
+        trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Changed the sequence template of {channel.name}: {len(template.steps)} steps. Nothing was started.")
+    await session.flush()
+
+
+async def approve_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: uuid.UUID, approved: bool) -> None:
+    """Raghav or the CEO signs off (or withdraws the sign-off of) the channel's saved template. Only a saved template can be approved. Starts nothing."""
+    channel = await session.get(ChannelRecord, channel_id)
+    if channel is None:
+        raise NotFound("That channel isn't in the plan.")
+    if channel_template.template_of(channel.setup) is None:
+        raise Unprocessable("Save the template first: only a saved setup can be approved.")
+    from gtm.platform.types import utc_now_naive
+
+    setup = dict(channel.setup or {})
+    setup[channel_template.APPROVAL_KEY] = {"status": "approved", "by": str(actor_id), "at": utc_now_naive().isoformat(), "changed_since": False} if approved else {"status": "not_approved", "changed_since": False}
+    channel.setup = setup
+    motion = await session.get(MotionRecord, channel.motion_id)
+    trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"{'Approved' if approved else 'Withdrew the approval of'} the channel setup of {channel.name}. Nothing was started.")
     await session.flush()
