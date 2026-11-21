@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content_plan import channel_flow, flag, output_goal, research, schedule
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions
-from gtm.modules.content_sequences import agent, run_steps, run_template, service
+from gtm.modules.content_sequences import agent, run_steps, run_template
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
