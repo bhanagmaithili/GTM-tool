@@ -193,7 +193,7 @@ async def test_the_step_template_is_checked_and_a_send_back_goes_to_an_earlier_s
     url = f"{BASE}/channels/{channel.id}/setup"
     default = (await api.get(f"{BASE}/channels/{channel.id}", headers=ceo)).json()
     assert default["steps_are_default"] is True and [s["name"] for s in default["steps"]] == ["Research", "Topic and brief", "Draft", "Author review", "Approval", "Publish"]
-    assert "new sequence copies it" in default["steps_note"]
+    assert "template for the channel's steps" in default["steps_note"]
     steps = [{"name": "Research", "kind": "agent", "who": "agent_person", "agent": "research"}, {"name": "Draft", "kind": "agent", "who": "agent", "agent": "draft", "on": True},
              {"name": "Approval", "kind": "approval", "who": "person", "send_back_to": 2, "rounds": "3", "resubmitted": "back", "comment_required": True}, {"name": "Share with employees", "kind": "person", "on": False}]
     saved = (await api.put(url, json={"steps": steps}, headers=ceo)).json()

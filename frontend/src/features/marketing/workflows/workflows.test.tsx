@@ -88,7 +88,7 @@ const detail = (over: Partial<WorkflowChannelDetail> = {}, ch: Partial<WorkflowC
     section("Destination and publishing", [{ key: "publish_mode", label: "Publish mode", kind: "dropdown", options: [{ value: "draft", label: "Stage as a draft" }, { value: "auto", label: "Post automatically (needs the publishing API)", disabled: true }], required: true, note: "", when_in: [] }]),
     section("Result goals", []), section("Workflow steps", [])],
   identity: { category: "Content", category_default: "Content", category_options: ["Content", "Events", "ABM"], motions: ["Be found"], motions_default: ["Be found"], motion_options: ["Be found", "Be there", "ABM", "Advocacy"], overridden: false }, last_changed_by: { id: "u1", name: "Harika" }, last_changed_at: "2026-11-14T10:00:00Z",
-  steps: [{ name: "Research", on: true }, { name: "Draft", on: true }], steps_are_default: true, steps_note: "This is the template for the channel. A new sequence copies it when it is created.", missing_required: ["Output goal and schedule: Starts on"],
+  steps: [{ name: "Research", on: true }, { name: "Draft", on: true }], steps_are_default: true, steps_note: "This is the template for the channel's steps. Changes apply to new work; work already in progress keeps its own steps.", missing_required: ["Output goal and schedule: Starts on"],
   people: [{ id: "u1", name: "Harika" }], statuses: [{ value: "active", label: "Active" }, { value: "paused", label: "Paused" }, { value: "draft", label: "Draft (not started)" }, { value: "parked", label: "Parked" }], ...over }) as unknown as WorkflowChannelDetail;
 
 describe("Workflows: a channel's setup", () => {
@@ -104,7 +104,7 @@ describe("Workflows: a channel's setup", () => {
     expect((screen.getByRole("switch", { name: "New flow for this channel" }) as HTMLElement).getAttribute("aria-checked")).toBe("false");
     expect(document.body.textContent).toContain("Still to fill in before it can be Active: Output goal and schedule: Starts on.");
     await openSection("Workflow steps");
-    expect(document.body.textContent).toContain("A new sequence copies it");
+    expect(document.body.textContent).toContain("template for the channel's steps");
     expect(screen.getByText("Steps section")).toBeTruthy();
     await openSection("Result goals");
     expect(within(screen.getByLabelText("Goals")).getByText("Goals card for id1")).toBeTruthy();
