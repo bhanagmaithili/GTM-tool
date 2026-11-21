@@ -10,6 +10,7 @@ import { inRailOrder, type DetailSection } from "./sections";
 export function DetailShell({ backTo = "/marketing/workflows", header, actions, banner, footer, sections, initial }: { backTo?: string; header: ReactNode; actions?: ReactNode; banner?: ReactNode; footer?: ReactNode; sections: DetailSection[]; initial?: string }) {
   const ordered = inRailOrder(sections);
   const [open, setOpen] = useState(initial ?? ordered[0]?.id ?? "");
+  useEffect(() => { if (initial) setOpen(initial); }, [initial]); // a link elsewhere on the page (the Summary's lists) can open a section
   useEffect(() => { if (!ordered.some((s) => s.id === open) && ordered[0]) setOpen(ordered[0].id); }, [ordered, open]);
   const current = ordered.find((s) => s.id === open) ?? ordered[0];
   return (
