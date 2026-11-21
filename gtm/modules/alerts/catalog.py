@@ -58,7 +58,7 @@ RULES: list[RuleDef] = [
             "An event approval (qualification, commercial, finance or a small request like booth, shipping, gifts or travel) that the person whose turn it is hasn't answered"
             " this long after it was asked, or after it came back to them. Each one is told once. Off until switched on.",
             "Whoever's turn it is in the order set in Events settings (any admin when no order is set), and the people below.",
-            [SettingField("after_hours", "Tell them after", "number", 24, unit="hours", min=1, max=336), _people("notify", "Also tell")]),
+            [SettingField("after_hours", "Tell them after", "number", 24, unit="hours", min=1, max=336), _people("notify", "Also tell")], push=False),
     RuleDef("checklist_overdue", "An event checklist item is overdue",
             "An open event checklist item past its due date. The item's owner hears first; if it stays open the first escalation hears, and later the last. Each is told once per item."
             " Who is in each step is yours to choose; nobody is named by default. Off until switched on.",

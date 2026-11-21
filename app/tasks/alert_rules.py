@@ -86,17 +86,17 @@ async def _approvals_on_the_bell(session) -> tuple[int, int]:  # noqa: ANN001
 
     told = 0
     wanted = await approval_mine.to_tell(session)
-    for user, w, key in wanted:
+    for user, w, key, space in wanted:
         row = w.approval
-        before = (await session.execute(_select(N.c.id).where(N.c.user_id == user, N.c.dedup_key == key).limit(1))).first()
-        if before:
+        known = [key] + ([approval_mine.OLD_RULE_KEY.format(id=row.id, step=row.step)] if space != approval_mine.MARKETING else [])
+        if (await session.execute(_select(N.c.id).where(N.c.user_id == user, N.c.dedup_key.in_(known)).limit(1))).first():
             continue
         what = f"{row.kind} approval" + (f" for {row.description}" if row.description else "")
         await create_notification(session, user_id=user, type="approval_waiting", title=f"Approval waiting: {w.event_name}", body=f"A {what} is waiting for your answer.",
                                   action_payload={"url": f"/approvals/{row.id}", "approval_id": str(row.id), approval_mine.MARK: True}, dedup_key=key, commit=False, push=False,
-                                  workspace=row.workspace if row.workspace in workspace.WORKSPACES else None)
+                                  workspace=space if space in workspace.WORKSPACES else approval_mine.MARKETING)
         told += 1
-    live = {(u, k) for u, _, k in wanted}
+    live = {(u, k) for u, _, k, _ in wanted}
     open_rows = (await session.execute(_select(N.c.id, N.c.user_id, N.c.dedup_key).where(N.c.type == "approval_waiting", N.c.accepted_at.is_(None), N.c.dismissed_at.is_(None),
                                                                                        N.c.action_payload["pending_approval"].astext == "true"))).all()  # fmt: skip
     gone = [i for i, user, key in open_rows if (user, key) not in live]
