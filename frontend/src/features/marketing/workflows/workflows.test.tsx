@@ -248,11 +248,10 @@ describe("Workflows: Identity, People and the footer", () => {
   });
   it("has a sticky footer with Save and Cancel; Cancel puts back what was changed", async () => {
     h.detail = detail();
-    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1?open=Output%20goal%20and%20schedule"); // also checks the ?open= deep link
     expect(screen.getByText(/Changes apply to slots created after you save/)).toBeTruthy();
     const cancel = screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement;
     expect(cancel.disabled).toBe(true);
-    await openSection("Output goal and schedule");
     await userEvent.selectOptions(screen.getByLabelText("Units per period"), "3");
     expect(cancel.disabled).toBe(false);
     await userEvent.click(cancel);
@@ -271,18 +270,14 @@ describe("Workflows: Summary and time zone", () => {
     expect(within(summary).getByText("Raghav")).toBeTruthy();
     expect(summary.textContent).not.toMatch(/Approvers\s*Harika/);
   });
-  it("shows the next open slot and last problem, or says none", () => {
-    h.detail = detail({ next_slot_on: "2026-12-01", last_problem: "The checker answer was cut off." } as never);
-    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
-    expect(screen.getByText("The checker answer was cut off.")).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Summary" }).textContent).not.toContain("Shown here once");
-  });
   it("lists the server's template gaps and the missing setup fields in Summary, never 'Nothing' while either exists", () => {
-    h.detail = detail({ missing_required: [] } as never, { template_ready: false, template_gaps: ["No persona", "No steps"] } as never);
+    h.detail = detail({ missing_required: [], next_slot_on: "2026-12-01", last_problem: "The checker answer was cut off." } as never, { template_ready: false, template_gaps: ["No persona", "No steps"] } as never);
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
     const summary = screen.getByRole("region", { name: "Summary" });
     expect(summary.textContent).toContain("No persona; No steps");
     expect(summary.textContent).not.toContain("Nothing");
+    expect(within(summary).getByText("The checker answer was cut off.")).toBeTruthy();
+    expect(summary.textContent).not.toContain("Shown here once");
   });
   it("shows the last-changed time in the viewer's zone (a stored time with no offset is UTC) with the zone in a tooltip", () => {
     h.detail = detail({ last_changed_at: "2026-11-21T18:04:00" } as never);
@@ -290,14 +285,6 @@ describe("Workflows: Summary and time zone", () => {
     const when = screen.getByTitle(/Shown in your time zone/);
     const expected = new Date("2026-11-21T18:04:00Z").toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
     expect(when.textContent).toBe(expected);
-  });
-});
-
-describe("Workflows: a link straight to one section", () => {
-  it("opens the section named in ?open=", () => {
-    h.detail = detail();
-    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1?open=New%20flow");
-    expect(screen.getByRole("switch", { name: "New flow for this channel" })).toBeTruthy();
   });
 });
 
