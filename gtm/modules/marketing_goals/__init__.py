@@ -1,0 +1,1 @@
+"""Marketing goals (Phase 1 track B, M-2.5): result goals at motion, category or channel level, each one record with an append-only target history; output goals stay on the channel and plan the slots."""
