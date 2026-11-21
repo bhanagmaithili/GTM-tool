@@ -87869,6 +87869,18 @@
             "title": "Booked",
             "type": "integer"
           },
+          "call_negative": {
+            "default": 0,
+            "description": "Of the people whose call connected, those whose latest connected call's own outcome is negative (not interested, poor fit, do not contact). The rest of responded_calls is other.",
+            "title": "Call Negative",
+            "type": "integer"
+          },
+          "call_positive": {
+            "default": 0,
+            "description": "Of the people whose call connected, those whose latest connected call's own outcome is positive (demo booked, interested, meeting confirmed).",
+            "title": "Call Positive",
+            "type": "integer"
+          },
           "calls": {
             "title": "Calls",
             "type": "integer"

@@ -15,7 +15,6 @@ import time
 import uuid
 from types import MappingProxyType
 from collections import defaultdict
-from dataclasses import dataclass, field
 from datetime import datetime
 
 from sqlalchemy import func, select
@@ -27,6 +26,7 @@ from gtm.modules.analytics.journey_tables import accounts, drafts, enrollments, 
 from gtm.modules.analytics.tables import deals
 from gtm.modules.analytics.vocabulary import WON, Stages, geography_of
 from gtm.modules.reports import calls as call_rules
+from gtm.modules.outreach import reply_tone
 from gtm.modules.reports import mail
 from gtm.modules.sequences import touch_kinds
 from gtm.modules.accounts import touch_owners
@@ -37,89 +37,7 @@ from gtm.platform.domains import is_test_prospect
 # Every kind of touch a rep logs or marks sent by hand counts as reaching the person (sequences.touch_kinds). Calls and emails are read from their own records.
 _LOGGED = tuple(kind for kind in touch_kinds.kinds() if kind not in ("call", "email"))
 
-@dataclass(frozen=True)
-class Event:
-    """One call or email behind a count, kept for the person ``load(keep=...)`` names, so a count and the list behind it are one pass."""
-
-    at: datetime
-    channel: str  # "call", "email", "email_reply", "email_bounced", "linkedin_connect" or "linkedin_message"
-    contact_id: uuid.UUID | None
-    deal_id: uuid.UUID | None
-    person: str | None = None
-    subject: str | None = None
-    outcome: str | None = None
-    connected: bool = False
-    # A LinkedIn connection request the person accepted (the rep's link with them says so).
-    accepted: bool = False
-    # The activity behind the line, so the list can show its text (what was written): fetched for the lines a list shows, not carried here.
-    ref: uuid.UUID | None = None
-    # Why it is this rep's, and who owns the account now (the current-owner rule): shown on every activity list.
-    why: str = ""
-    account_owner: str = ""
-
-
-@dataclass
-class Work:
-    calls: int = 0
-    connected: int = 0
-    # Calls whose outcome is "Left a voicemail": still calls, counted in ``calls`` too.
-    voicemails: int = 0
-    emails: int = 0
-    linkedin: int = 0
-    # The same LinkedIn touches split: connection requests sent, and every other LinkedIn message. linkedin == connects + messages.
-    connects: int = 0
-    messages: int = 0
-    # Connection requests the person accepted, by the rep's Watchtower link: part of ``connects``.
-    accepted: int = 0
-    # Emails of theirs that bounced in the period (a sent draft whose ``bounced_at`` fell in it).
-    bounced: int = 0
-    reached: set[uuid.UUID] = field(default_factory=set)
-    responded: set[uuid.UUID] = field(default_factory=set)
-    email_replied: set[uuid.UUID] = field(default_factory=set)
-    # Who wrote back on LinkedIn, and whose call connected: the other two parts of ``responded`` (a person can be in more than one).
-    linkedin_replied: set[uuid.UUID] = field(default_factory=set)
-    called: set[uuid.UUID] = field(default_factory=set)
-    events: list[Event] = field(default_factory=list)
-
-
-@dataclass(frozen=True)
-class Person:
-    account: uuid.UUID | None
-    sdr: uuid.UUID | None
-    ae: uuid.UUID | None
-    outcome: str | None
-
-
-@dataclass
-class Reach:
-    by_rep: dict[uuid.UUID | None, Work]
-    people: dict[uuid.UUID, Person]
-
-    def accounts_of(self, contact_ids: set[uuid.UUID]) -> set[uuid.UUID]:
-        return {account for contact in contact_ids if (account := self.people[contact].account)}
-
-    def positive(self, contact_ids: set[uuid.UUID]) -> int:
-        return sum(self.people[contact].outcome == "replied_positive" for contact in contact_ids)
-
-    def negative(self, contact_ids: set[uuid.UUID]) -> int:
-        return sum(self.people[contact].outcome in ("replied_negative", "opted_out") for contact in contact_ids)
-
-    def everyone(self, reps: list[uuid.UUID]) -> Work:
-        """The work of these reps, or the whole team's. A person two reps reached counts once."""
-        total = Work()
-        for rep, work in self.by_rep.items():
-            if reps and rep not in reps:
-                continue
-            total.calls, total.connected = total.calls + work.calls, total.connected + work.connected
-            total.emails, total.linkedin, total.accepted = total.emails + work.emails, total.linkedin + work.linkedin, total.accepted + work.accepted
-            total.connects, total.messages = total.connects + work.connects, total.messages + work.messages
-            total.bounced += work.bounced
-            total.email_replied |= work.email_replied
-            total.linkedin_replied |= work.linkedin_replied
-            total.called |= work.called
-            total.reached |= work.reached
-            total.responded |= work.responded
-        return total
+from gtm.modules.analytics.reach_model import NOT_AN_OUTREACH_RESPONSE, Event, Person, Reach, Tone, Work, call_tone  # noqa: F401  (re-exported: the pass's callers import them from here)
 
 
 class _Anyone:
@@ -261,6 +179,16 @@ async def _load(
     by_rep: dict[uuid.UUID | None, Work] = defaultdict(Work)
     owners = await touch_owners.touch_owners(session)
     accepted_links = {(row.contact_id, row.user_id) for row in (await session.execute(select(link.c.contact_id, link.c.user_id).where(link.c.status.in_(ACCEPTED)))).all()}
+    kinds = await call_rules.dispositions(session)
+    email_tones: dict[uuid.UUID, Tone] = {}
+    linkedin_tones: dict[uuid.UUID, Tone] = {}
+    call_tones: dict[uuid.UUID, Tone] = {}
+    li_lines: dict[tuple, int] = {}  # where each person's LinkedIn reply line sits in their rep's events
+
+    def remember(tones: dict[uuid.UUID, Tone], contact_id: uuid.UUID, at: datetime, tone: str) -> None:
+        if contact_id not in tones or tones[contact_id][0] <= at:
+            tones[contact_id] = (at, tone)
+
     for call in await call_rules.load(session, start, end, owners):
         if not counts(call.contact_id, call.deal_id) or call.deal_id in advanced:
             continue
@@ -268,20 +196,26 @@ async def _load(
         work.calls += 1
         work.connected += call.connected
         work.voicemails += bool(call.voicemail)
+        tone = call_tone(kinds.flags.get(call.disposition or "")) if call.connected else ""
         if (call.rep_id is not None and call.rep_id == keep) or (call.rep_id is None and keep_unassigned):
-            work.events.append(Event(call.at, "call", call.contact_id, call.deal_id, outcome=call.disposition or call.outcome, connected=bool(call.connected), why=_with_doer(call.why, call.rep_id, call.done_by, owners), account_owner=call.account_owner))
+            work.events.append(Event(call.at, "call", call.contact_id, call.deal_id, outcome=call.disposition or call.outcome, connected=bool(call.connected), tone=tone, why=_with_doer(call.why, call.rep_id, call.done_by, owners), account_owner=call.account_owner))
         if call.contact_id in known:
             work.reached.add(call.contact_id)
             if call.connected:
                 work.responded.add(call.contact_id)
                 work.called.add(call.contact_id)
+                remember(call_tones, call.contact_id, call.at, tone)
+                if tone == "positive":
+                    work.called_positive.add(call.contact_id)
+                elif tone == "negative":
+                    work.called_negative.add(call.contact_id)
 
-    await _emails(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned)
+    await _emails(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned, lambda *a: remember(email_tones, *a))
     await _bounces(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned)
 
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
     logged = await session.execute(
-        select(touches.c.id.label("ref"), touches.c.created_at.label("at"), touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content, touches.c.metadata["event"].astext.label("event"), channel.label("channel"))
+        select(touches.c.id.label("ref"), touches.c.created_at.label("at"), touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content, touches.c.metadata["event"].astext.label("event"), touches.c.metadata["reply_tone"].astext.label("reply_tone"), touches.c.metadata["reply_tone_confidence"].astext.label("reply_tone_confidence"), channel.label("channel"))
         .where(channel.in_(_LOGGED), touches.c.created_at >= start, touches.c.created_at < end, lifecycle.not_outreach_off(touches.c.contact_id, touches.c.deal_id, touches.c.created_at))
     )  # fmt: skip
     for row in logged.all():
@@ -301,13 +235,20 @@ async def _load(
             continue
         if row.event == "reply_received":  # what they wrote back (R20): a response, once, and not a touch of ours
             if row.contact_id in known:
-                first_reply = row.contact_id not in work.linkedin_replied
                 work.reached.add(row.contact_id)
                 work.responded.add(row.contact_id)
                 work.linkedin_replied.add(row.contact_id)
-                # One line per person who wrote back, so the list's length is the LinkedIn replies count.
-                if first_reply and ((rep is not None and rep == keep) or (rep is None and keep_unassigned)):
-                    work.events.append(Event(row.at, "linkedin_reply", row.contact_id, row.deal_id, subject="Reply", ref=row.ref, why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner))
+                said = reply_tone.outcome_of({"reply_tone": row.reply_tone, "reply_tone_confidence": row.reply_tone_confidence})
+                remember(linkedin_tones, row.contact_id, row.at, said)
+                # One line per person who wrote back, so the list's length is the LinkedIn replies count, and it is their LATEST reply with its tone, as the count reads it.
+                if (rep is not None and rep == keep) or (rep is None and keep_unassigned):
+                    line = Event(row.at, "linkedin_reply", row.contact_id, row.deal_id, subject="Reply", ref=row.ref, tone=said, why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner)
+                    slot = (rep, row.contact_id)
+                    if slot not in li_lines:
+                        li_lines[slot] = len(work.events)
+                        work.events.append(line)
+                    elif work.events[li_lines[slot]].at <= row.at:
+                        work.events[li_lines[slot]] = line
             continue
         work.linkedin += 1
         connect = row.event == "linkedin_connect"
@@ -319,7 +260,7 @@ async def _load(
             work.events.append(Event(row.at, "linkedin_connect" if connect else "linkedin_message", row.contact_id, row.deal_id, subject="Connection request" if connect else "Message", accepted=taken, ref=row.ref, why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner))
         if row.contact_id in known:
             work.reached.add(row.contact_id)
-    return _frozen(Reach(dict(by_rep), known))
+    return _frozen(Reach(dict(by_rep), known, email_tones, linkedin_tones, call_tones))
 
 
 def _frozen(reach: Reach) -> Reach:
@@ -327,8 +268,9 @@ def _frozen(reach: Reach) -> Reach:
     for work in reach.by_rep.values():
         work.reached, work.responded, work.email_replied = frozenset(work.reached), frozenset(work.responded), frozenset(work.email_replied)
         work.linkedin_replied, work.called = frozenset(work.linkedin_replied), frozenset(work.called)
+        work.called_positive, work.called_negative = frozenset(work.called_positive), frozenset(work.called_negative)
         work.events = tuple(work.events)  # type: ignore[assignment]
-    return Reach(MappingProxyType(reach.by_rep), MappingProxyType(reach.people))  # type: ignore[arg-type]
+    return Reach(MappingProxyType(reach.by_rep), MappingProxyType(reach.people), MappingProxyType(reach.email_tones), MappingProxyType(reach.linkedin_tones), MappingProxyType(reach.call_tones))  # type: ignore[arg-type]
 
 
 def _with_doer(why: str, rep: uuid.UUID | None, doer: uuid.UUID | None, owners: ownership.TouchOwners) -> str:
@@ -338,7 +280,7 @@ def _with_doer(why: str, rep: uuid.UUID | None, doer: uuid.UUID | None, owners: 
     return f"{why} · made by {owners.names.get(doer, 'nobody on the team') if doer else 'nobody on the team'}"
 
 
-async def _emails(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None, owners: ownership.TouchOwners, keep_unassigned: bool = False) -> None:
+async def _emails(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None, owners: ownership.TouchOwners, keep_unassigned: bool = False, remember=lambda *a: None) -> None:
     rows = await mail.load_rows(session, start, end)
     if not rows:
         return
@@ -370,9 +312,11 @@ async def _emails(session: AsyncSession, start: datetime, end: datetime, known: 
             replier = by_rep[credit.rep]
             replier.responded.add(row.contact_id)
             replier.email_replied.add(row.contact_id)
+            said = reply_tone.outcome_of(mail.meta_of(row))
+            remember(row.contact_id, row.created_at, said)
             # One line per person who wrote back, so the list's length is the Replies count, and it is their LATEST counted reply: the rows come oldest first, so a later one takes the line's place.
             if (credit.rep is not None and credit.rep == keep) or (credit.rep is None and keep_unassigned):
-                line = Event(row.created_at, "email_reply", row.contact_id, row.deal_id, person=row.email_from, subject=row.email_subject, ref=row.id, why=_with_doer(credit.why, credit.rep, None, owners), account_owner=credit.account_owner)
+                line = Event(row.created_at, "email_reply", row.contact_id, row.deal_id, person=row.email_from, subject=row.email_subject, ref=row.id, tone=said, why=_with_doer(credit.why, credit.rep, None, owners), account_owner=credit.account_owner)
                 slot = (credit.rep, row.contact_id)
                 if slot in reply_line:
                     replier.events[reply_line[slot]] = line

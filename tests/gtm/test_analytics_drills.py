@@ -114,15 +114,17 @@ async def test_a_figure_that_is_nobody_elses_to_open_is_refused_without_the_scor
 async def test_the_lines_under_the_tiles_open_exactly_what_they_count(api, db_session):
     """Connected calls, positive and negative replies: the number under a tile is the length of the list behind it."""
     w = await _world(db_session)
-    await db_session.execute(text("UPDATE contacts SET history_outcome = 'replied_positive' WHERE email LIKE 'p0.%'"))
-    await db_session.execute(text("UPDATE contacts SET history_outcome = 'opted_out' WHERE email LIKE 'q.%'"))
+    # The tone is the call's own (its disposition's flags), not the person's old label (S-1.4).
+    await db_session.execute(text("UPDATE activities SET metadata = COALESCE(metadata, '{}'::jsonb) || CAST(:m AS jsonb) WHERE type = 'call' AND contact_id IN (SELECT id FROM contacts WHERE email LIKE 'p0.%')"), {"m": '{"call_disposition": "demo_scheduled_booked"}'})
+    # q.* answered by email: the tone is that reply's own read.
+    await db_session.execute(text("UPDATE activities SET metadata = COALESCE(metadata, '{}'::jsonb) || CAST(:m AS jsonb) WHERE type = 'email' AND contact_id IN (SELECT id FROM contacts WHERE email LIKE 'q.%')"), {"m": '{"reply_tone": "negative", "reply_tone_confidence": "high"}'})
     await db_session.commit()
     body = await _get(api, "/api/v2/analytics/mine", w["sdr"])
     activity = body["activity"]
     assert activity["connected"] == 2 and (activity["positive"], activity["negative"]) == (1, 1)
     connected = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind="calls", connected=True)
     assert connected["all_total"] == connected["total"] == len(connected["items"]) == activity["connected"]
-    assert {item["outcome"] for item in connected["items"]} == {"connected"}
+    assert {item["outcome"] for item in connected["items"]} == {"connected", "demo_scheduled_booked"}
     for key, count in (("people_positive", activity["positive"]), ("people_negative", activity["negative"])):
         assert len(await _listed(api, "people", w["sdr"], key)) == count, key
 
@@ -249,7 +251,7 @@ async def test_the_team_line_is_every_reps_work_in_one_and_each_number_opens_the
     await add_activity(db_session, **sent, contact_id=people[1], content="Hello there", metadata={"event": "linkedin_message"})
     await insert_row(db_session, "contact_linkedin_link", contact_id=people[0], user_id=w["sdr_id"], status="connected", source="watchtower", updated_at=now)
     await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", created_at=now - RECENT, contact_id=people[1], content="Sounds good", metadata={"event": "reply_received"})
-    await db_session.execute(text("UPDATE contacts SET history_outcome = 'replied_positive' WHERE id = :p"), {"p": people[1]})
+    await db_session.execute(text("UPDATE activities SET metadata = metadata || CAST(:m AS jsonb) WHERE contact_id = :p AND metadata->>'event' = 'reply_received'"), {"p": people[1], "m": '{"reply_tone": "positive", "reply_tone_confidence": "high"}'})
     await db_session.commit()
 
     body = await _get(api, "/api/v2/analytics/activity", w["admin"])
@@ -552,3 +554,39 @@ async def test_the_team_lists_work_with_the_shared_reach_pass_on(api, db_session
             assert not any(isinstance(part, reach._Anyone) for part in key)  # the equals-everything marker never sits in a key
     finally:
         reach._cache.clear()
+
+
+async def test_a_read_reply_tone_beats_the_persons_old_label_and_a_reps_own_tag_is_kept(api, db_session):
+    """S-1.2: for replies after 1 Nov the stored person label (history_outcome) never overrides the read tone; a tone stored by a rep is the reply's tone."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Label Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    people = [await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"lb{i}.{uuid.uuid4().hex[:6]}@label.example") for i in range(3)]
+    base = dict(type="linkedin", medium="linkedin", source="watchtower", created_at=now - RECENT)
+    metas = [{"event": "reply_received", "reply_tone": "positive", "reply_tone_confidence": "high", "reply_tone_by": "model"},
+             {"event": "reply_received", "reply_tone": "negative", "reply_tone_confidence": "high", "reply_tone_by": "rep"},
+             {"event": "reply_received"}]
+    for person, meta in zip(people, metas):
+        await add_activity(db_session, **base, contact_id=person, content="words", metadata=meta)
+    # Old 1 Nov labels say the opposite of every read.
+    for person, label in zip(people, ("replied_negative", "replied_positive", "replied_positive")):
+        await db_session.execute(text("UPDATE contacts SET history_outcome = :l WHERE id = :p"), {"l": label, "p": person})
+    await db_session.commit()
+    line = (await _get(api, "/api/v2/analytics/activity", w["admin"]))["team"]
+    assert (line["linkedin_replies"], line["linkedin_positive"], line["linkedin_negative"]) == (3, 1, 1)  # the unread one is other, not its old positive label
+
+
+async def test_the_linkedin_list_line_carries_the_latest_replys_tone_like_the_count(api, db_session):
+    """Someone who wrote twice (first unread, then read positive) is counted positive and is in the positive list."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Twice Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"tw.{uuid.uuid4().hex[:6]}@twice.example")
+    base = dict(type="linkedin", medium="linkedin", source="watchtower", contact_id=person, content="words")
+    await add_activity(db_session, **base, created_at=now - timedelta(days=2), metadata={"event": "reply_received"})
+    await add_activity(db_session, **base, created_at=now - timedelta(days=1), metadata={"event": "reply_received", "reply_tone": "positive", "reply_tone_confidence": "high", "reply_tone_by": "model"})
+    await db_session.commit()
+    line = (await _get(api, "/api/v2/analytics/activity", w["admin"]))["team"]
+    assert (line["linkedin_replies"], line["linkedin_positive"]) == (1, 1)
+    listed = await _get(api, "/api/v2/analytics/activity/team-rows", w["admin"], kind="linkedin_replies", tone="positive")
+    assert listed["total"] == len(listed["items"]) == line["linkedin_positive"]

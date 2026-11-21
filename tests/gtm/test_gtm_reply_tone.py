@@ -175,3 +175,79 @@ async def test_the_backfill_dry_run_writes_a_sheet_and_stores_nothing_then_apply
     assert await tool.apply(db_session, path) >= 1
     assert await outcome_id(db_session, mine_id) == "positive" and await outcome_id(db_session, tagged_id) is None
     assert await tool.apply(db_session, path) == 0  # the second run does nothing
+
+
+async def test_a_reply_with_no_campaign_is_read_and_booking_mail_is_not(db_session, monkeypatch):
+    """S-1.2: every reply row is read, enrolment or not (LinkedIn by hand, inbox mail); an Appointment booked notice is never read."""
+    from tests.gtm.factories import add_activity
+
+    fake = FakeAi("positive", "high", "Asks for the invite")
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    contact, _ = await scene(db_session)  # a person in a campaign, but the replies below have no replied_at on it
+    await reply_tone.set_on(db_session, True)
+    now = utc_now_naive()
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", contact_id=contact, content="Please send the invite", created_at=now, metadata={"event": "reply_received", "event_type": "reply_received"})
+    await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=contact, content="You are booked", email_subject="Appointment booked: intro", email_from="noreply@acme.example", created_at=now, metadata={"raw_email_from": "noreply@acme.example"})
+    await db_session.commit()
+    assert await reply_tone.run(db_session, utc_now_naive()) == 1 and len(fake.calls) == 1
+    tones = (await db_session.execute(text("SELECT metadata->>'reply_tone' FROM activities WHERE type = 'linkedin'"))).scalars().all()
+    assert tones == ["positive"]
+    assert await reply_tone.run(db_session, utc_now_naive()) == 0 and len(fake.calls) == 1
+
+
+async def test_an_old_reply_with_no_campaign_is_not_read_even_with_the_backfill_on(db_session, monkeypatch):
+    """No new backfill (CRM Agent, 21 Nov): the backfill window still covers campaign replies, but a reply with no campaign is read only while new."""
+    from datetime import timedelta
+    from tests.gtm.factories import add_activity
+
+    fake = FakeAi()
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    contact, enrollment = await scene(db_session)
+    await db_session.execute(text("UPDATE enrollments SET replied_at = NULL WHERE id = :id"), {"id": enrollment.id})
+    await reply_tone.set_on(db_session, True)
+    from gtm.modules.outreach import settings as outreach_settings
+    await outreach_settings.save_state(db_session, {reply_tone.BACKFILL: True})
+    old = utc_now_naive() - timedelta(days=20)
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", contact_id=contact, content="Old note", created_at=old, metadata={"event": "reply_received", "event_type": "reply_received"})
+    await db_session.commit()
+    assert await reply_tone.run(db_session, utc_now_naive()) == 0 and fake.calls == []
+
+
+async def test_a_row_stopped_by_the_hourly_cap_keeps_its_tries_and_is_read_when_the_hour_turns(db_session, monkeypatch):
+    """A cap-skipped row is not a failed try: it must not lose all three in three minutes (Build, 21 Nov)."""
+    fake = FakeAi()
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    contact, enrollment = await scene(db_session)
+    activity = await reply_to(db_session, contact, enrollment, "Sounds good, let's talk")
+    monkeypatch.setattr(reply_tone, "HOURLY_CAP", 0)
+    for _ in range(reply_tone.MAX_TRIES + 2):
+        assert await reply_tone.run(db_session, utc_now_naive()) == 0
+    tries = await db_session.scalar(text("SELECT COALESCE((metadata->>'reply_tone_tries')::int, 0) FROM activities WHERE id = :id"), {"id": activity})
+    assert tries == 0 and fake.calls == []
+    monkeypatch.setattr(reply_tone, "HOURLY_CAP", 200)
+    assert await reply_tone.run(db_session, utc_now_naive()) == 1
+
+
+async def test_a_linkedin_reply_the_agent_reads_leaves_the_campaign_open_when_the_rep_carries_on(db_session, monkeypatch):
+    """Only the rep ends a campaign: with the reply agent queued, the reply sets no replied_at, so Carry on resumes it."""
+    from gtm.modules.linkedin_send import events
+    from gtm.modules.outreach import replies
+    from gtm.modules.prospects.models import ProspectRecord
+    from gtm.modules.sequences import engine
+
+    async def queued(*args, **kwargs):
+        return True
+
+    monkeypatch.setattr(replies, "received_on_linkedin", queued)
+    contact, enrollment = await scene(db_session)
+    person = await db_session.get(ProspectRecord, contact)
+    now = utc_now_naive()
+    await engine.pause(db_session, enrollment, until=None, reason="replied_handling_personally")
+    await events._reply(db_session, person, enrollment.sender_id, "ext-1", "Let me think about it", now, now)
+    await db_session.commit()
+    await db_session.refresh(enrollment)
+    assert enrollment.replied_at is None and enrollment.status == "paused"
+    await engine.resume(db_session, enrollment, await engine.settings(db_session))
+    await db_session.commit()
+    await db_session.refresh(enrollment)
+    assert enrollment.status == "active"

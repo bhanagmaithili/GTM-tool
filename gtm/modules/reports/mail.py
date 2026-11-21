@@ -49,7 +49,7 @@ INBOUND_NOT_AN_ANSWER = re.compile(
     # An automatic reply may be "Re:"/"Fw:" prefixed (mail systems answer a thread); an invitation or a cancellation is the mail itself, so it starts the subject directly: a person's own
     # "Re: Invitation: ..." with real words is a reply and counts.
     # "I'm out of the office ..." is a mail system's own subject and needs no colon.
-    r"^\s*(?:(?:(?:(?:re|fw|fwd)\s*:\s*)*(?:automatic reply|auto[- ]?reply|autoreply|out of (?:the )?office(?: auto-?reply)?|ooo)|(?:updated )?invitation|cancell?ed(?: event)?)\s*:|(?:i['\u2019]m|i am) out of (?:the )?office\b)", re.IGNORECASE,
+    r"^\s*(?:(?:(?:(?:re|fw|fwd)\s*:\s*)*(?:automatic reply|auto[- ]?reply|autoreply|out of (?:the )?office(?: auto-?reply)?|ooo)|(?:updated )?invitation|cancell?ed(?: event)?|reminder|hold|(?:microsoft )?teams meeting)\s*:|(?:i['\u2019]m|i am) out of (?:the )?office\b|(?:appointment|meeting|booking) (?:booked|confirmed|scheduled|reminder)\b)", re.IGNORECASE,
 )
 _SUBJECT_PREFIX = re.compile(r"^\s*(?:re|fw|fwd)\s*:\s*", re.IGNORECASE)
 
@@ -82,6 +82,10 @@ def _meta(row) -> dict:
 
 def _low(value: object) -> str:
     return str(value or "").strip().lower()
+
+
+def meta_of(row) -> dict:
+    return _meta(row)
 
 
 def sender(row) -> str:
@@ -238,7 +242,8 @@ async def load_rows(session: AsyncSession, start: datetime, end: datetime, outre
         return func.jsonb_extract_path_text(a.c.metadata, name)
 
     slim = func.jsonb_build_object("event_type", meta("event_type"), "raw_email_from", meta("raw_email_from"),
-                                   "synced_by_user_id", meta("synced_by_user_id"), "email_status", meta("email_status"), type_=JSONB)  # fmt: skip
+                                   "synced_by_user_id", meta("synced_by_user_id"), "email_status", meta("email_status"),
+                                   "reply_tone", meta("reply_tone"), "reply_tone_confidence", meta("reply_tone_confidence"), type_=JSONB)  # fmt: skip
     found = list((await session.execute(
         select(*[c for c in a.c if c.name != "metadata"], slim.label("meta"))
         .where(or_(func.lower(a.c.type) == "email", func.lower(a.c.medium) == "email"),

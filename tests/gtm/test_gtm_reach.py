@@ -228,3 +228,15 @@ async def test_a_send_from_the_email_window_goes_as_a_person_and_the_timeline_re
     assert gmail.sent[0]["as_person"] is True and gmail.sent[0]["body"] == "Hi Ana, **worth** a look"
     row = (await db_session.scalars(select(Activity).where(Activity.contact_id == ana))).one()
     assert row.content == "Hi Ana, worth a look"
+
+
+def test_a_connected_calls_tone_is_its_dispositions_own_flag_and_an_unread_reply_is_other():
+    from gtm.modules.analytics.reach_model import call_tone
+    from gtm.modules.outreach.reply_tone import outcome_of
+
+    assert call_tone({"positive": True, "spoke": True}) == "positive" and call_tone({"negative": True}) == "negative"
+    assert call_tone({"callback": True}) == "other" and call_tone(None) == "other"
+    assert outcome_of({"reply_tone": "positive", "reply_tone_confidence": "high"}) == "positive"
+    assert outcome_of({"reply_tone": "negative", "reply_tone_confidence": "medium"}) == "negative"
+    assert outcome_of({"reply_tone": "positive", "reply_tone_confidence": "low"}) == "other"  # not sure: never positive
+    assert outcome_of({}) == "other" and outcome_of(None) == "other"  # not read yet: other, not positive
