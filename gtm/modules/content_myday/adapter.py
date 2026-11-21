@@ -7,19 +7,23 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content import queues
+from gtm.modules.content_plan import access as content_plan_access
 from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content_plan import research, slots
 from gtm.modules.content_sequences import piece_next
+from gtm.modules.content_sequences.models import ContentRunRecord as Run
+from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.marketing_plan import program_match
 from gtm.modules.marketing_plan.models import ChannelRecord
 
 # The resolver's step kinds (and the piece status behind them) in the names the channel types give their steps.
-STEP_NAMES = {"theme_request": ("Topic and brief",), "agent": ("Draft",), "draft": ("Draft",), "review": ("Author review",), "approve": ("Approval",), "publish": ("Publish",)}
+STEP_NAMES = {"plan_slot": ("Topic and brief",), "research": ("Research",), "theme_request": ("Topic and brief",), "agent": ("Draft",), "draft": ("Draft",), "review": ("Author review",), "approve": ("Approval",), "publish": ("Publish",)}
 
 
 @dataclass(frozen=True)
@@ -36,6 +40,7 @@ class StepOn:
     sentence: str | None
     screen: str  # piece | plan | research
     target_id: str
+    suffix: str = ""  # a slot can be on two people at once (brief with the planner, keyword set with the researcher): one line per step
 
 
 def name_of(kind: str | None, on_steps: list[str], fallback: str) -> str:
@@ -80,6 +85,29 @@ async def pieces_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[
     return out
 
 
-async def slots_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[str, ChannelRecord], steps_of: dict[uuid.UUID, list[str]], today: date) -> list[StepOn]:
-    """Plan slots (To plan and Research) on the viewer. Slots do not exist until track D (content_plan) lands: none yet."""
-    return []
+async def slots_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[str, ChannelRecord], steps_of: dict[uuid.UUID, list[str]], today: date, access: dict[str, bool]) -> list[StepOn]:
+    """Plan slots still To plan, on the viewer: the brief is on the slot's owner (Plan), the keyword set is on the channel's researcher (Research). Only for a viewer who may open that page, only channels with the
+    new flow on. In-queue slots wait for their day (nobody's step) and triggered ones are the piece's. Read only: it reads the rows Plan and Research already keep."""
+    rows = (await session.execute(select(Run, Sequence).join(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state == "to_plan").order_by(Run.publish_on, Run.period_start))).all()
+    named = (await content_plan_access.people(session))["researchers"]
+    out: list[StepOn] = []
+    for run, seq in rows:
+        channel = channels.get(program_match.channel_key(seq.channel, loose=True))
+        if channel is None:
+            continue
+        brief = slots.brief_of(run)
+        rset = await research.get_set(session, run.id)
+        state = rset.state if rset is not None else "none"
+        missing = slots.missing_of(brief, state)
+        waits_research = brief.keyword_source == "approved_set" and state != "approved"
+        due = run.period_start
+        late = "late" if due < today else "due_soon" if due - today <= timedelta(days=3) else "on_track"
+        title = f"{(brief.topic or '').strip() or 'New slot'}" + (f" ({run.publish_on.strftime('%-d %b')})" if run.publish_on else "")
+        owner = seq.owner_id or channel.owner_user_id
+        if access.get("plan") and viewer_id == owner and [m for m in missing if not m.startswith("An approved keyword set")]:
+            out.append(StepOn("slot", run.id, title, channel.id, name_of("plan_slot", steps_of.get(channel.id, []), "Topic and brief"), due, late, "To fill in: " + "; ".join(m for m in missing if not m.startswith("An approved keyword set")) + ".", "plan", str(run.id), ":plan"))
+        researcher = ((channel.setup or {}).get("sections") or {}).get("People", {}).get("researcher")
+        researchers = {uuid.UUID(researcher)} if researcher else set(named)
+        if access.get("research") and waits_research and viewer_id in researchers:
+            out.append(StepOn("slot", run.id, title, channel.id, name_of("research", steps_of.get(channel.id, []), "Research"), due, late, "The keyword set is " + ("waiting for review." if state == "suggested" else "to be made."), "research", str(run.id), ":research"))
+    return out

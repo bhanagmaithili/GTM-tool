@@ -1,6 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, EmptyState, ErrorState, Field, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
@@ -16,7 +16,8 @@ export function ResearchPage() {
   const navigate = useNavigate();
   const [channel, setChannel] = useState("");
   const [state, setState] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(params.get("slot")); // My day opens a slot's own drawer: /marketing/content/...?slot=<run id>
   const list = useResearchList(channel, state);
   const open = list.data?.items.find((i) => i.run_id === openId) ?? null;
 
