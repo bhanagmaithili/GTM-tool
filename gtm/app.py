@@ -106,6 +106,7 @@ from gtm.modules.tasks.approvals import router as marketing_approvals_router
 from gtm.modules.content.api import router as content_router
 from gtm.modules.content_publish.api import router as content_publish_router
 from gtm.modules.content.site_fix_api import router as content_site_fix_router
+from gtm.modules.content_myday.api import router as content_myday_router
 from gtm.modules.content_sequences.api import router as content_sequences_router
 from gtm.modules.content_sequence_templates.api import router as content_sequence_templates_router
 from gtm.modules.content_plan.api import router as content_plan_router
@@ -207,6 +208,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     marketing_plan_router,
     marketing_goals_router,
     marketing_workflows_router,
+    content_myday_router,
     marketing_review_router,
     marketing_attention_router,
     client_facts_router,

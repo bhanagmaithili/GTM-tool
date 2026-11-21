@@ -9,6 +9,7 @@ import { ReviewLoadCard } from "../ReviewLoadCard";
 import { DefaultApprover } from "./DefaultApprover";
 import { MyDayRow } from "./MyDayRow";
 import { MyDayTiles } from "./MyDayTiles";
+import { TriggeredSteps } from "./TriggeredSteps";
 import { isOlder, OlderFold } from "./OlderFold";
 import type { MyDayGroup, MyDayTab, MyDayTag } from "./types";
 import { useMarketingMyDay } from "./useMarketingMyDay";
@@ -35,6 +36,7 @@ export function MarketingMyDayList({ tab = "my_day" }: { tab?: Extract<MyDayTab,
     <div className="flex flex-col gap-5">
       {mine ? <MyDayTiles open={data?.counts.open} approve={data?.counts.to_approve} /> : null}
       {mine ? <ReviewLoadCard /> : null}
+      {mine ? <TriggeredSteps /> : null}
       {data?.tags.length ? (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by kind">
           {data.tags.map((t) => (

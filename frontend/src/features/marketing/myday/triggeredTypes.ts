@@ -1,0 +1,29 @@
+/** Hand-written mirror of GET /content-myday/items (Phase 1 track G). Field names are exactly the server's. */
+export type TriggeredScreen = "piece" | "plan" | "research";
+
+export interface TriggeredLine {
+  key: string;
+  kind: "piece" | "slot";
+  title: string;
+  channel: string;
+  channel_id: string;
+  step: string;
+  due_on: string | null;
+  state: string;
+  sentence: string | null;
+  screen: TriggeredScreen;
+  target_id: string;
+}
+
+export interface TriggeredAnswer {
+  lines: TriggeredLine[];
+}
+
+/** The ONE place a line's button is mapped to its screen: the piece page, Plan or Research. */
+export function triggeredTarget(line: Pick<TriggeredLine, "screen" | "target_id">): string {
+  if (line.screen === "plan") return `/marketing/content/plan?slot=${line.target_id}`;
+  if (line.screen === "research") return `/marketing/content/research?slot=${line.target_id}`;
+  return `/marketing/review-send?piece=${line.target_id}`;
+}
+
+export const triggeredButton: Record<TriggeredScreen, string> = { piece: "Open the piece", plan: "Open in Plan", research: "Open in Research" };
