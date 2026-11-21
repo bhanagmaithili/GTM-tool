@@ -113,7 +113,7 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
         return "This sequence has no agent Draft step."
     if run.agent_state not in (None, "waiting", "failed", agent_gate.STATE):
         return "The agent already drafted this period."
-    if why := await agent_binding.why_not(session, step.agent or "pipeline", bound := await agent_binding.resolve(session, seq, run)):  # S3: bound = the agent chosen on a new-flow channel's step (None = today's agent)
+    if why := await agent_binding.why_not(session, step.agent or "pipeline", bound := await agent_binding.resolve(session, seq, run), run):  # S3: bound = the agent chosen on a new-flow channel's step (None = today's agent)
         return why
     if theme_missing(steps, run):
         run.agent_state, run.agent_message = "waiting", WAIT_FOR_THEME

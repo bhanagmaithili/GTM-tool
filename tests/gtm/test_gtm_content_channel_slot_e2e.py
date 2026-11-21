@@ -14,7 +14,8 @@ from gtm.modules.content_sequences import agent, run_steps, run_template
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
-from gtm.modules.sourcing.models import StudioRunRecord
+from gtm.modules.marketing_plan import channel_template
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from tests.gtm.factories import make_user
 from tests.gtm.test_gtm_content_plan_research import CHANNEL, switch_flow
 from tests.gtm.test_gtm_content_sequence_agent import _slots
@@ -58,16 +59,21 @@ async def test_a_channel_with_no_template_gives_no_sequence_like_record(db_sessi
     assert (await run_template.of_run(db_session, run)).seq is None
 
 
-async def test_a_slot_run_goes_start_due_then_build_then_finish_and_lands_a_piece_with_no_sequence(db_session):
+async def test_a_slot_run_goes_start_due_then_build_then_finish_and_lands_a_piece_with_no_sequence(db_session, monkeypatch):
     owner, approver, row, run = await _channel_slot(db_session)
     await _slots(db_session)
+    # S3 hard guard: a channel-keyed run never falls back to today's paid agent, so its template names the agent: a named, ready Studio agent (the in-CRM stub has its own test)
+    monkeypatch.setattr(channel_template, "STUDIO_AGENTS", (("real", "Real"),))
+    row.setup = {**row.setup, "template": {**row.setup["template"], "steps": [{"kind": "theme_request"}, {"kind": "agent", "studio_agent": "real"}, {"kind": "review"}]}}
+    db_session.add(StudioJobSlotRecord(key="marketing.agent.real", kind="agent", schedule="", enabled=True, studio_id="id-real"))
+    await db_session.flush()
     settings = await agent.load_settings(db_session)
     settings.event_sweeps = {**(settings.event_sweeps or {}), agent.SWITCH_KEY: True}  # the admin's agent switch
     await db_session.flush()
     now = datetime(2026, 12, 8, 9)
     assert await agent.start_due(db_session, date(2026, 12, 8), now) == 1
     queued = (await db_session.scalars(select(StudioRunRecord))).all()
-    assert len(queued) == 1 and queued[0].request["stage"] == "draft" and queued[0].request["content_run_id"] == str(run.id)
+    assert len(queued) == 1 and queued[0].request["stage"] == "draft" and queued[0].request["content_run_id"] == str(run.id) and queued[0].job_slot == "marketing.agent.real"
     payload = await agent.build(db_session, queued[0], now)
     assert (payload["stage"], payload["theme"], payload["sequence"]["channel"], payload["nothing_is_sent"]) == ("draft", "Encore recap", CHANNEL, True)
     out = json.dumps({"status": "succeeded", "draft": {"title": "Encore: 6 weeks, not 14", "body": BODY}, "check": ["facts ok"]})

@@ -22,6 +22,7 @@ from gtm.modules.marketing_plan import channel_template, target
 from gtm.modules.sourcing.models import StudioJobSlotRecord
 
 CONTRACT_VERSION = agent_stub.CONTRACT_VERSION
+PICK = "Pick the agent for this step first."
 SLOT_PREFIX = "marketing.agent."
 STUB = "stub (test)"
 
@@ -32,6 +33,7 @@ class Binding:
     slot_key: str | None  # None for the stub: it needs no Studio slot
     setup: dict[str, Any] = field(default_factory=dict)  # the channel's setup, for the stub's test-only mode
     extra: dict[str, Any] = field(default_factory=dict)  # added to the Studio run's request
+    refusal: str | None = None  # set when a channel-keyed run has no usable agent: the run must not start at all
 
     @property
     def stub(self) -> bool:
@@ -53,31 +55,43 @@ async def _setup_of(session: AsyncSession, seq: Sequence) -> dict | None:
 
 
 async def resolve(session: AsyncSession, seq: Sequence, run: Run) -> Binding | None:
-    """The bound agent, or None for today's agent: the channel's new flow must be ON, the run must have an agent step, and the channel template's agent step must name an agent."""
+    """The bound agent, or None for today's agent: the channel's new flow must be ON, the run must have an agent step, and the channel template's agent step must name an agent.
+    HARD GUARD: a run of a new-flow channel's slot (no Sequence, channel-keyed) never falls back to today's agent, which is a paid draft; with no usable agent it gets a refusal and never starts."""
+    refuse = Binding(name="", slot_key=None, refusal=PICK) if run.sequence_id is None else None
     if not await run_steps.new_flow_on(session, seq):
-        return None
+        return refuse
     step = next((s for s in (await run_template.of_run(session, run)).steps if s.kind == "agent"), None)
     if step is None:
-        return None
+        return refuse
     setup = await _setup_of(session, seq)
     name = _template_agent(setup, step.label)
     if not name:
-        return None
+        return refuse
     return Binding(name=name, slot_key=None if name == STUB else f"{SLOT_PREFIX}{name}", setup=setup or {}, extra={"studio_agent": name, "contract_version": CONTRACT_VERSION})
 
 
-async def why_not(session: AsyncSession, agent_name: str, bound: Binding | None) -> str | None:
-    """Why the agent can't start now, in plain words; None when it can. Today's agent: agent.unavailable, as before. A bound agent: the same switch, then its own slot (the stub needs none)."""
+async def _reason(session: AsyncSession, agent_name: str, bound: Binding | None) -> str | None:
     from gtm.modules.content_sequences import agent  # lazy: agent imports this module
 
     if bound is None:
         return await agent.unavailable(session, agent_name)
+    if bound.refusal:
+        return bound.refusal
     if not await agent.switch_on(session):
         return "Agent drafting is switched off, so this Draft step is for a person to write."
     if bound.stub:
         return None
     slot = await session.get(StudioJobSlotRecord, bound.slot_key or "")
     return None if slot is not None and slot.ready else f"The Studio agent '{bound.name}' chosen on this channel isn't set up yet, so this Draft step is for a person to write."
+
+
+async def why_not(session: AsyncSession, agent_name: str, bound: Binding | None, run: Run) -> str | None:
+    """Why the agent can't start now, in plain words; None when it can. Today's agent: agent.unavailable, as before. A bound agent: the refusal, the same switch, then its own slot (the stub needs none).
+    On a channel-keyed run the reason is also left on the run as its waiting reason; nothing else is made and no Studio call happens."""
+    why = await _reason(session, agent_name, bound)
+    if why and run.sequence_id is None and run.agent_state in (None, "waiting", "failed"):
+        run.agent_state, run.agent_message = "waiting", why
+    return why
 
 
 async def slot_of(session: AsyncSession, bound: Binding | None, default_key: str) -> Any:
