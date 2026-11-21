@@ -33,7 +33,7 @@ export default function PublishPage() {
           {list.map((row) => (
             <li key={row.piece_id}>
               <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-left hover:bg-surface-muted" onClick={() => setOpen(row)}>
-                <span className="font-medium">{row.title}</span>
+                <span className="font-medium">{row.title}{row.is_test ? <Tag color="gray" className="ml-2">Test</Tag> : null}</span>
                 <span className="flex items-center gap-2 text-sm text-fg-muted">
                   {NAMES[row.destination]}
                   {row.publish_date ? <span>{formatDateTime(row.publish_date)}</span> : null}

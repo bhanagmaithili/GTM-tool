@@ -76,3 +76,16 @@ async def test_the_door_gives_the_runs_own_steps_and_they_do_not_change_when_the
     await db_session.execute(text("UPDATE mp_channel SET setup = jsonb_set(setup, '{template,steps}', '[{\"kind\": \"agent\"}]'::jsonb) WHERE new_flow"))
     await db_session.commit()
     assert (await api.get(door, headers=h)).json()["steps"] == first  # the run's own copy: editing the template later changes nothing for this piece
+
+
+async def test_a_test_titled_piece_of_a_new_flow_channel_is_shown_and_tagged_on_both_screens(db_session, api):
+    piece, h = await _landed(db_session)
+    piece.title, piece.status, piece.kind = "TEST share kit Dec 2", "approved", "share_kit"
+    await db_session.commit()
+    pieces = (await api.get(f"{URL}/pieces", headers=h)).json()["rows"]
+    assert [(r["title"], r["is_test"]) for r in pieces] == [("TEST share kit Dec 2", True)]
+    publish = (await api.get(URL, headers=h)).json()["rows"]
+    assert [(r["title"], r["is_test"], r["destination"]) for r in publish] == [("TEST share kit Dec 2", True, "chat")]
+    piece.title = "Share kit Dec 2"
+    await db_session.commit()
+    assert (await api.get(f"{URL}/pieces", headers=h)).json()["rows"][0]["is_test"] is False

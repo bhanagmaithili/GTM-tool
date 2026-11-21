@@ -60,4 +60,10 @@ describe("PiecesPage", () => {
     expect(screen.queryByText("Other piece")).toBeNull();
     expect(screen.getByText("1 of 2 pieces")).toBeTruthy();
   });
+
+  it("shows a TEST-titled piece with a small Test tag instead of hiding it", async () => {
+    show([row({ title: "TEST share kit Dec 2", is_test: true })]);
+    expect(await screen.findByText("TEST share kit Dec 2")).toBeTruthy();
+    expect(screen.getByText("Test")).toBeTruthy();
+  });
 });

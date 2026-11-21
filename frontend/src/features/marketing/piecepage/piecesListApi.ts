@@ -8,6 +8,7 @@ export type PieceStatus = "draft" | "in_review" | "sent_back" | "approved" | "po
 export interface PieceListRow {
   piece_id: string;
   title: string;
+  is_test?: boolean;
   kind: string;
   channel: string | null;
   status: PieceStatus;

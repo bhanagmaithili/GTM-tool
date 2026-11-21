@@ -18,6 +18,7 @@ class ProfileChoice(BaseModel):
 class PublishRow(BaseModel):
     piece_id: uuid.UUID
     title: str
+    is_test: bool = Field(False, description="A TEST-titled piece: shown, with a Test tag.")
     channel: str | None
     destination: Destination
     state: Literal["ready", "staged", "posted"]
@@ -67,6 +68,7 @@ class PieceDoor(BaseModel):
 class PieceListRow(BaseModel):
     piece_id: uuid.UUID
     title: str
+    is_test: bool = Field(False, description="A TEST-titled piece: shown, with a Test tag.")
     kind: str
     channel: str | None
     status: Literal["draft", "in_review", "sent_back", "approved", "posted"]

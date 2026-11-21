@@ -50,7 +50,7 @@ export default function PiecesPage() {
               <li key={row.piece_id} className="min-w-0 overflow-hidden rounded-lg border border-line-subtle bg-surface">
                 <Link to={`/marketing/pieces/${row.piece_id}`} className="flex min-w-0 flex-wrap items-center justify-between gap-2 break-words px-3 py-2.5 hover:bg-surface-overlay">
                   <span className="flex min-w-0 flex-col">
-                    <span className="font-medium">{row.title}</span>
+                    <span className="font-medium">{row.title}{row.is_test ? <Tag color="gray" className="ml-2">Test</Tag> : null}</span>
                     <span className="text-xs text-fg-muted">{kindLabel(row.kind)}{row.channel ? ` · ${row.channel}` : ""}{row.author ? ` · ${row.author}` : ""}</span>
                   </span>
                   <span className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">

@@ -80,7 +80,7 @@ async def _chosen(session: DbSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, s
 
 
 async def rows(session: DbSession, on: set[str], destination: Destination | None) -> list[PublishRow]:
-    wanted = (await session.scalars(select(Piece).where(Piece.status.in_(("approved", "posted")), queues.not_test()).order_by(Piece.updated_at.desc(), Piece.id).limit(500))).all()
+    wanted = (await session.scalars(select(Piece).where(Piece.status.in_(("approved", "posted"))).order_by(Piece.updated_at.desc(), Piece.id).limit(500))).all()
     keys, chosen_dest = await flow_channels(session)
     linked = await run_pieces(session, keys)
     pieces = []
@@ -99,7 +99,7 @@ async def rows(session: DbSession, on: set[str], destination: Destination | None
         state = "posted" if p.status == "posted" else ("staged" if d != "linkedin" and p.publish_state in ("staged", "edited") else "ready")
         hand = p.status == "approved" and not await tool_publish_flow.by_tool_only(session, p)
         out.append(PublishRow(piece_id=p.id, title=p.title, channel=p.channel, destination=d, state=state, publish_date=p.approved_at, text=p.body, profile=chosen.get(p.id), profiles=choices if d == "linkedin" else [],
-                              post_address=p.posted_url, posted_at=p.posted_at, posted_by=names.get(marked.get(p.id)), can_mark_posted=hand, note=NOTES[d]))
+                              post_address=p.posted_url, posted_at=p.posted_at, posted_by=names.get(marked.get(p.id)), can_mark_posted=hand, is_test=queues.is_test_title(p.title), note=NOTES[d]))
     return out
 
 
@@ -131,19 +131,19 @@ async def save_settings(session: DbSession, people: list[uuid.UUID]) -> None:
 
 
 async def piece_rows(session: DbSession, on: set[str], status: str | None, channel: str | None):
-    """Every piece of the channels on the new flow by where it is, newest change first. Read only; test pieces left out. The channel filter is in the query, before the limit, so a busy channel never pushes another out of the 500."""
+    """Every piece of the channels on the new flow by where it is, newest change first. Read only. A test piece (a TEST title) of a new-flow channel is shown, tagged Test: we test on production on purpose; the old screens still hide them. The channel filter is in the query, before the limit, so a busy channel never pushes another out of the 500."""
     keys, _ = await flow_channels(session)
     linked = await run_pieces(session, keys)
     typed = [c for c in (await session.scalars(select(Piece.channel).where(Piece.channel.is_not(None)).distinct())).all() if access.channel_on(on, c)]
     channels = sorted({e.name for c in typed if (e := channel_types.entry_of(c))})
     wanted = [c for c in typed if not channel or ((e := channel_types.entry_of(c)) and e.name == channel)]
-    query = select(Piece).where(queues.not_test(), or_(Piece.channel.in_(wanted), Piece.id.in_(linked) if not channel else false())).order_by(Piece.updated_at.desc(), Piece.id).limit(500)
+    query = select(Piece).where(or_(Piece.channel.in_(wanted), Piece.id.in_(linked) if not channel else false())).order_by(Piece.updated_at.desc(), Piece.id).limit(500)
     if status:
         query = query.where(Piece.status == status)
     pieces = list((await session.scalars(query)).all())
     ids = {i for p in pieces for i in (p.owner_id, p.author_id) if i}
     names = {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
-    rows = [PieceListRow(piece_id=p.id, title=p.title, kind=p.kind, channel=p.channel, status=p.status, waiting_on=names.get(p.owner_id), waiting_on_id=p.owner_id, author=names.get(p.author_id), updated_at=p.updated_at) for p in pieces]
+    rows = [PieceListRow(piece_id=p.id, title=p.title, kind=p.kind, channel=p.channel, status=p.status, waiting_on=names.get(p.owner_id), waiting_on_id=p.owner_id, author=names.get(p.author_id), updated_at=p.updated_at, is_test=queues.is_test_title(p.title)) for p in pieces]
     return rows, channels
 
 

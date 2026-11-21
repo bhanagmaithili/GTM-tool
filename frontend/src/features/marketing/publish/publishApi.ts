@@ -25,6 +25,7 @@ export interface PublishRow {
   posted_at: string | null;
   posted_by: string | null;
   can_mark_posted: boolean;
+  is_test?: boolean;
   note: string;
 }
 

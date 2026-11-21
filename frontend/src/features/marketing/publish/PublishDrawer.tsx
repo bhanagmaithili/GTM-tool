@@ -38,7 +38,7 @@ export function PublishDrawer({ row, onClose }: { row: PublishRow; onClose: () =
   return (
     <aside aria-label={`Publish: ${row.title}`} className="fixed inset-y-0 right-0 z-30 flex w-full max-w-md flex-col gap-3 overflow-y-auto border-l border-line bg-surface p-4 shadow-lg">
       <div className="flex items-start justify-between gap-2">
-        <h2 className="text-base font-semibold">{row.title}</h2>
+        <h2 className="text-base font-semibold">{row.title}{row.is_test ? <Tag color="gray" className="ml-2">Test</Tag> : null}</h2>
         <Button variant="ghost" onClick={onClose}>Close</Button>
       </div>
       <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">

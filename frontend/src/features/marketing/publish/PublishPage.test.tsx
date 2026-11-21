@@ -83,4 +83,10 @@ describe("PublishPage", () => {
     fireEvent.click(button);
     await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/p1/mark-posted", { method: "POST", body: JSON.stringify({ url: "https://chat.example.com/test" }) }));
   });
+
+  it("lists a TEST-titled approved piece with a Test tag", async () => {
+    show([row({ title: "TEST share kit Dec 2", is_test: true, destination: "chat" })]);
+    expect(await screen.findByText("TEST share kit Dec 2")).toBeTruthy();
+    expect(screen.getByText("Test")).toBeTruthy();
+  });
 });
