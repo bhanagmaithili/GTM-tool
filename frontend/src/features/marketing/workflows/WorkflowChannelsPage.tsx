@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import { useWorkflowChannels, useWorkflowChannelTypes } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
 import type { WorkflowChannelRow } from "@/shared/api/generated/model";
-import { EmptyState, Page, PageHeader, Segmented, SearchInput, Select, Skeleton, Tag, type TagColor } from "@/shared/ui";
+import { Button, EmptyState, Page, PageHeader, Segmented, SearchInput, Select, Skeleton, Tag, type TagColor } from "@/shared/ui";
 import { LoadFailed } from "../NoAccess";
 import { CategoryTabs } from "./CategoryTabs";
 import { ChannelTypesView } from "./ChannelTypesView";
@@ -44,17 +44,24 @@ function Overview() {
   );
 }
 
+/** The mock's pill: Parked when the channel is parked; Configured today when its setup is started and nothing required is empty; Needs setup otherwise. Worked out from what the list already carries. */
+function setupPill(r: WorkflowChannelRow): { label: string; color: TagColor } {
+  if (r.status === "parked") return { label: "Parked", color: "gray" };
+  return r.setup_started && r.missing === 0 ? { label: "Configured today", color: "green" } : { label: "Needs setup", color: "amber" };
+}
+
 function ChannelRow({ r }: { r: WorkflowChannelRow }) {
+  const to = `/marketing/workflows/channels/${r.id}`;
+  const pill = setupPill(r);
   return (
-    <li className="min-w-0 shrink-0 overflow-hidden rounded-lg border border-line-subtle bg-surface">
-      <Link to={`/marketing/workflows/channels/${r.id}`} className="grid min-w-0 gap-x-3 gap-y-1 break-words px-3 py-2.5 hover:bg-surface-overlay md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_9.5rem]">
-        <span className="min-w-0"><span className="font-medium">{r.name}</span><span className="block text-xs text-fg-muted">{r.category ?? "No category"} · {r.motion_name}</span></span>
-        <span className="text-xs text-fg-muted">{r.type_label ?? "No type"}{r.editable ? "" : " · later phase"}</span>
-        <span className="text-xs text-fg-muted">Feeds {r.feeds.join(", ") || "none"}</span>
-        <span className="text-xs">{r.owner?.name ?? <span className="text-fg-subtle">No owner</span>}</span>
-        <span className="text-xs text-fg-muted">{r.target_label ?? "No output goal"}{r.editable && r.missing ? ` · ${r.missing} to fill in` : ""}</span>
-        <span className="flex flex-wrap items-center gap-1.5"><Tag color={STATUS_COLOR[r.status] ?? "gray"}>{r.status_label}</Tag>{r.new_flow ? <Tag color="blue">New flow</Tag> : null}</span>
-      </Link>
+    <li className="grid min-w-0 shrink-0 items-center gap-x-3 gap-y-1 overflow-hidden break-words rounded-lg border border-line-subtle bg-surface px-3 py-2.5 transition-colors hover:border-accent hover:bg-accent/5 has-[:focus-visible]:border-accent has-[:focus-visible]:bg-accent/5 md:grid-cols-[minmax(0,2fr)_5.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_7rem]">
+      <Link to={to} className="min-w-0 hover:underline"><span className="font-medium">{r.name}</span><span className="block text-xs text-fg-muted">{r.category ?? "No category"} · {r.motion_name} · feeds {r.feeds.join(", ") || "none"}</span></Link>
+      <span className="text-xs"><span className="text-fg-subtle md:hidden">Phase: </span>{r.editable ? "Phase 1" : "Later phase"}</span>
+      <span className="text-xs text-fg-muted">{r.type_label ?? "No type"}</span>
+      <span className="text-xs"><span className="text-fg-subtle md:hidden">Owner: </span>{r.owner?.name ?? <span className="text-fg-subtle">No owner</span>}</span>
+      <span className="text-xs text-fg-muted">{r.target_label ?? "No output goal"}{r.editable && r.missing ? ` · ${r.missing} to fill in` : ""}</span>
+      <span className="flex flex-wrap items-center gap-1.5"><Tag color={pill.color}>{pill.label}</Tag>{r.status === "parked" || r.status === "draft" ? null : <Tag color={STATUS_COLOR[r.status] ?? "gray"}>{r.status_label}</Tag>}{r.new_flow ? <Tag color="blue">New flow</Tag> : null}</span>
+      <Button asChild size="sm" variant="secondary"><Link to={to}>{r.setup_started ? "Open setup" : "Set up"}</Link></Button>
     </li>
   );
 }
