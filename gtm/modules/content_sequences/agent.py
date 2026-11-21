@@ -17,7 +17,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent_binding, agent_gate, agent_spend, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs
+from gtm.modules.content_sequences import agent_binding, agent_gate, agent_spend, stage_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs
 from gtm.modules.content_sequences.agent_parts import MAX_DRAFTS, drafts_in  # noqa: F401 - drafts_in is re-exported (agent.drafts_in)
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -68,6 +68,7 @@ def agent_step(steps: list[Step]) -> Step | None:
 
 
 def _queue(session: AsyncSession, run: Run, *, agent: str, stage: str, now: datetime, extra: dict[str, Any] | None = None, slot: StudioJobSlotRecord) -> StudioRunRecord:
+    stage_gate.guard(run, slot.key)  # a new-flow run never uses the old pipeline slot, at any stage
     studio = StudioRunRecord(
         id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, queued_at=now, counts={}, skipped=[],
         request={"run_type": RUN_TYPE, "stage": stage, "agent": agent, "content_run_id": str(run.id), **(extra or {})},
@@ -322,6 +323,16 @@ async def start_package(session: AsyncSession, piece: Piece, now: datetime) -> N
     tpl = await run_template.of_run(session, run)
     seq, step = tpl.seq, agent_step(tpl.steps)
     if seq is None or step is None or step.agent != "pipeline":
+        return
+    bound, refusal = await stage_gate.route(session, seq, run)  # a new-flow run: the stub packages locally, a real agent only through its own slot, none = the guard's text
+    if bound is not None:
+        if refusal:
+            run.agent_message = f"Approved. Not packaged: {refusal}"
+        elif bound.stub:
+            await stage_gate.stub_package(session, run, piece, now)
+        else:
+            studio = _queue(session, run, agent="pipeline", stage="package", now=now, extra={"piece_id": str(piece.id), **bound.extra}, slot=await agent_binding.slot_of(session, bound, PIPELINE_SLOT))  # type: ignore[arg-type]
+            run.agent_state, run.agent_run_id, run.agent_message = "package_queued", studio.id, "Approved. The agent chosen on this channel is packaging it. Nothing is posted or sent."
         return
     if (why := await unavailable(session, "pipeline")) is not None:
         run.agent_message = f"Approved. Not packaged: {why.split(',')[0].lower()}."

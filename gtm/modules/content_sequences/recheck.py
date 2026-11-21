@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent, checker, pipeline, plain_names
+from gtm.modules.content_sequences import agent, agent_binding, checker, pipeline, plain_names, stage_gate
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences import run_template
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -78,7 +78,10 @@ async def why_not(session: AsyncSession, piece: Piece, run: Run | None, now: dat
     step = agent.agent_step((await run_template.of_run(session, run)).steps)  # a run with no sequence reads its own copy of the steps, never an error
     if step is None or step.agent != "pipeline":
         return NOT_PIPELINE
-    if await agent.unavailable(session, "pipeline") is not None:
+    bound, refusal = await stage_gate.route(session, (await run_template.of_run(session, run)).seq, run)  # a new-flow run: the stub has no Checker call, a real agent only through its own slot
+    if bound is not None and (refusal or bound.stub):
+        return refusal or stage_gate.STUB_NO_STAGE
+    if bound is None and await agent.unavailable(session, "pipeline") is not None:
         return OFF
     if not (piece.body or "").strip():
         return EMPTY
@@ -91,8 +94,9 @@ async def why_not(session: AsyncSession, piece: Piece, run: Run | None, now: dat
 
 async def start(session: AsyncSession, piece: Piece, run: Run, *, why: str, now: datetime) -> StudioRunRecord:
     """Queue ONE Checker run on the text as it is now. The caller has asked why_not first."""
-    slot = await session.get(StudioJobSlotRecord, agent.PIPELINE_SLOT)
-    return agent._queue(session, run, agent="pipeline", stage=STAGE, now=now, extra={"piece_id": str(piece.id), "why": why, "body_sha": checker.body_sha(piece.body)}, slot=slot)  # type: ignore[arg-type]
+    bound, _ = await stage_gate.route(session, (await run_template.of_run(session, run)).seq, run)
+    slot = await agent_binding.slot_of(session, bound, agent.PIPELINE_SLOT) if bound is not None else await session.get(StudioJobSlotRecord, agent.PIPELINE_SLOT)
+    return agent._queue(session, run, agent="pipeline", stage=STAGE, now=now, extra={"piece_id": str(piece.id), "why": why, "body_sha": checker.body_sha(piece.body), **(bound.extra if bound else {})}, slot=slot)  # type: ignore[arg-type]
 
 
 async def before_review(session: AsyncSession, piece: Piece, now: datetime) -> None:

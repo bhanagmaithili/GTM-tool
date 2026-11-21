@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent, brief_inputs, checker, research_inputs
+from gtm.modules.content_sequences import agent, agent_binding, brief_inputs, checker, research_inputs, stage_gate
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -45,7 +45,10 @@ async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step
         return LOCKED.format(where=WHERE.get(piece.status, piece.status))
     if run.agent_state != "drafted":
         return LOCKED.format(where="approved")
-    if (why := await agent.unavailable(session, "pipeline")) is not None:
+    bound, refusal = await stage_gate.route(session, seq, run)  # a new-flow run never uses the old pipeline slot
+    if bound is not None and (refusal or bound.stub):
+        return refusal or stage_gate.STUB_NO_STAGE
+    if bound is None and (why := await agent.unavailable(session, "pipeline")) is not None:
         return why
     if agent.theme_missing(steps, run):
         return "Redrafting needs the period's theme. Type one on this run first."
@@ -54,8 +57,8 @@ async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step
         return gap
     if gap := await research_inputs.gap_message(session, run, piece, seq.piece_kind):
         return gap
-    slot = await session.get(StudioJobSlotRecord, agent.PIPELINE_SLOT)
-    studio = agent._queue(session, run, agent="pipeline", stage="draft", now=now, extra={"piece_id": str(piece.id), "redraft": True}, slot=slot)  # type: ignore[arg-type]
+    slot = await agent_binding.slot_of(session, bound, agent.PIPELINE_SLOT) if bound is not None else await session.get(StudioJobSlotRecord, agent.PIPELINE_SLOT)
+    studio = agent._queue(session, run, agent="pipeline", stage="draft", now=now, extra={"piece_id": str(piece.id), "redraft": True, **(bound.extra if bound else {})}, slot=slot)  # type: ignore[arg-type]
     run.agent_state, run.agent_run_id = "queued", studio.id
     run.agent_message = "Redrafting with the Marketing content pipeline in Studio (a second paid run). The new draft replaces this one in the same piece; this one stays in History. Nothing is posted or sent."
     session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body="A redraft was started (a second paid Studio run). This draft stays in History when the new one lands.", created_at=now))

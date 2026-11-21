@@ -1,0 +1,52 @@
+"""One gate for every stage AFTER the draft of a NEW-FLOW run (package, package again, re-check, redraft).
+
+The draft already goes through ``agent_binding`` (the agent chosen on the channel template: the in-CRM stub, a real Studio agent, or none). The later stages used to queue straight onto the OLD content pipeline slot, so approving a
+stub-drafted piece made a real Studio call. They now ask here first: a run whose channel is on the new flow NEVER touches the old pipeline or sequence-agent slot at any stage.
+  * stub  -> answered inside the CRM (a local package; no re-check or redraft call), no Studio, no cost;
+  * a real agent -> only through its own slot, the agent switch and the spend rules (agent_binding's refusal), never the old slot;
+  * none named -> the guard's refusal text.
+``route`` returns (None, None) for an old-flow run, which keeps today's path untouched.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
+from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content_sequences import agent_binding
+from gtm.modules.content_sequences.models import ContentRunRecord as Run
+from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+
+OLD_SLOTS = ("marketing.content_pipeline", "marketing.content_sequence_run")
+STUB_NO_STAGE = "The stub agent (test) answers the draft and the package inside the CRM; it has no re-check or redraft."
+
+
+async def route(session: AsyncSession, seq: Sequence | None, run: Run) -> tuple[agent_binding.Binding | None, str | None]:
+    """(binding, refusal) for a new-flow run: the binding is None for an old-flow run. A refusal says in words why this stage cannot start; the stub never refuses."""
+    if seq is None:
+        return (agent_binding.Binding(name="", slot_key=None, refusal=agent_binding.PICK), agent_binding.PICK) if run.sequence_id is None and run.channel_key else (None, None)
+    bound = await agent_binding.resolve(session, seq, run)
+    if bound is None:
+        return None, None
+    if bound.refusal:
+        return bound, bound.refusal
+    if bound.stub:
+        return bound, None
+    return bound, await agent_binding.why_not(session, "pipeline", bound, run)
+
+
+async def stub_package(session: AsyncSession, run: Run, piece: Piece, now: datetime, extra: dict[str, Any] | None = None) -> None:
+    """The stub packages the approved piece locally: nothing is queued, posted or sent, and the piece stays approved and ready to make live."""
+    run.package = {"stub": True, "title": piece.title, "channel": piece.channel, "kind": piece.kind, "note": "Packaged locally by the stub agent (test). Nothing was posted or sent.", **(extra or {})}
+    run.agent_state, run.agent_run_id = "packaged", None
+    run.agent_message = "Approved. Packaged locally by the stub agent (test): no Studio call, no cost. Nothing is posted or sent."
+    session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body="The stub agent (test) packaged this piece after approval. Nothing was posted or sent.", created_at=now))
+
+
+def guard(run: Run, slot_key: str) -> None:
+    """A last line of defence in agent._queue: a channel-keyed (new-flow) run is never queued on the old pipeline or sequence-agent slot."""
+    if run.sequence_id is None and slot_key in OLD_SLOTS:
+        raise RuntimeError("a new-flow run is never queued on the old content pipeline slot")

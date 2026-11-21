@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent
+from gtm.modules.content_sequences import agent, agent_binding, stage_gate
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -30,10 +30,16 @@ async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step
     piece = await session.get(Piece, run.piece_id) if run.piece_id else None
     if piece is None or piece.status != "approved":
         return "Only an approved piece is packaged. This piece is not approved."
-    if (why := await agent.unavailable(session, "pipeline")) is not None:
+    bound, refusal = await stage_gate.route(session, seq, run)  # a new-flow run never uses the old pipeline slot
+    if bound is not None and refusal:
+        return refusal
+    if bound is not None and bound.stub:
+        await stage_gate.stub_package(session, run, piece, now, {"package_again": True})
+        return None
+    if bound is None and (why := await agent.unavailable(session, "pipeline")) is not None:
         return why
-    slot = await session.get(StudioJobSlotRecord, agent.PIPELINE_SLOT)
-    studio = agent._queue(session, run, agent="pipeline", stage="package", now=now, extra={"piece_id": str(piece.id), "package_again": True}, slot=slot)  # type: ignore[arg-type]
+    slot = await agent_binding.slot_of(session, bound, agent.PIPELINE_SLOT) if bound is not None else await session.get(StudioJobSlotRecord, agent.PIPELINE_SLOT)
+    studio = agent._queue(session, run, agent="pipeline", stage="package", now=now, extra={"piece_id": str(piece.id), "package_again": True, **(bound.extra if bound else {})}, slot=slot)  # type: ignore[arg-type]
     run.agent_state, run.agent_run_id = "package_queued", studio.id
     run.agent_message = "Packaging again with the content pipeline in Studio (a second paid run). The approved piece is not changed. Nothing is posted or sent."
     session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body="Packaging was started again (a paid Studio run). The approved piece is not changed.", created_at=now))
