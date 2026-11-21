@@ -159,6 +159,15 @@ describe("ToolPublishPanel", () => {
     expect(screen.getByText(/Competitor: Rocketlane/)).toBeInTheDocument();
   });
 
+  it("keeps the other tools' detail lines (Brevo test sent to, status): the labelled-only filter is for Framer cards only", () => {
+    api.view.mockReturnValue({ ...base, slot: "marketing.email_publish", tool: "Brevo newsletter", state: "staged", words: "Draft in Brevo", details: { test_sent_to: "test@example.com", brevo_status: "draft", updated_at: "2026-11-18T08:17:35", item_id: "abc" }, actions: [] });
+    show();
+    expect(screen.getByText(/test_sent_to: test@example.com/)).toBeInTheDocument();
+    expect(screen.getByText(/brevo_status: draft/)).toBeInTheDocument();
+    expect(screen.queryByText(/updated_at/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/item_id/)).not.toBeInTheDocument();
+  });
+
   it("says a Framer page edited in Framer will be overwritten if sent again, and that Live is when the check first saw it", async () => {
     api.view.mockReturnValue({ ...base, slot: "marketing.framer_publish", tool: "Framer (website)", state: "staged", words: "Draft in Framer", details: { framer: "edited in Framer" } });
     const first = show();
