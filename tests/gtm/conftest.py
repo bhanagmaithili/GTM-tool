@@ -168,14 +168,32 @@ async def verify_off(db_session: AsyncSession) -> None:
     await db_session.execute(text("UPDATE linkedin_send_settings SET settings = settings - 'verify_mark_sent' WHERE id = 1"))
 
 
+_SHARED_APP = None
+
+
+def _the_app(request):
+    """One FastAPI app per test process instead of one per test: building it (about a second and a half of CPU) was a large part of the suite.
+
+    A test that adds routes, state or middleware to the app takes a fresh one with ``@pytest.mark.fresh_app``; everything else shares the
+    process's app, and its per-test dependency overrides are cleared before and after every test."""
+    global _SHARED_APP
+    from gtm.app import create_app
+
+    if request.node.get_closest_marker("fresh_app"):
+        return create_app()
+    if _SHARED_APP is None:
+        _SHARED_APP = create_app()
+    return _SHARED_APP
+
+
 @pytest.fixture
-def gtm_app(db_session: AsyncSession):
+def gtm_app(db_session: AsyncSession, request):
     from contextlib import asynccontextmanager
 
-    from gtm.app import create_app
     from gtm.platform.db import background_sessions, get_session
 
-    app = create_app()
+    app = _the_app(request)
+    app.dependency_overrides.clear()
 
     async def _session() -> AsyncIterator[AsyncSession]:
         yield db_session
@@ -187,7 +205,8 @@ def gtm_app(db_session: AsyncSession):
     app.dependency_overrides[get_session] = _session
     # Work scheduled after the response shares the test's transaction.
     app.dependency_overrides[background_sessions] = lambda: _same_session
-    return app
+    yield app
+    app.dependency_overrides.clear()
 
 
 @pytest_asyncio.fixture
