@@ -111,7 +111,6 @@ export default function SalesReviewPage() {
             from={data.window.start}
             to={data.window.end}
             tz={data.window.tz}
-            targets={data.targets}
           />
           <LikelyDeals deals={data.likely} />
           <PipelinePerAe rows={data.pipeline} />

@@ -88396,6 +88396,12 @@
             "title": "New Meetings",
             "type": "integer"
           },
+          "other": {
+            "default": 0,
+            "description": "Of the people who answered, those whose latest outcome is neither positive nor negative, counted directly (not responded minus the two).",
+            "title": "Other",
+            "type": "integer"
+          },
           "outreach": {
             "$ref": "#/components/schemas/OutreachMeetingCounts",
             "description": "First meetings from outreach: booked in the period, and with a date in it (S-1.9)."
@@ -91820,11 +91826,17 @@
             "format": "date",
             "title": "Start",
             "type": "string"
+          },
+          "tz": {
+            "description": "The time zone the days are counted in: the viewer's own when the page sent one, else the workspace's.",
+            "title": "Tz",
+            "type": "string"
           }
         },
         "required": [
           "kind",
           "label",
+          "tz",
           "start",
           "end",
           "options",
@@ -113765,6 +113777,25 @@
             }
           },
           {
+            "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+            "in": "query",
+            "name": "drill_tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+              "title": "Drill Tz"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -114570,6 +114601,25 @@
                 }
               ],
               "title": "Drill To"
+            }
+          },
+          {
+            "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+            "in": "query",
+            "name": "drill_tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+              "title": "Drill Tz"
             }
           }
         ],
@@ -115583,6 +115633,25 @@
               ],
               "title": "Drill To"
             }
+          },
+          {
+            "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+            "in": "query",
+            "name": "drill_tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+              "title": "Drill Tz"
+            }
           }
         ],
         "responses": {
@@ -116303,6 +116372,25 @@
                 }
               ],
               "title": "Drill To"
+            }
+          },
+          {
+            "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+            "in": "query",
+            "name": "drill_tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+              "title": "Drill Tz"
             }
           }
         ],
@@ -118653,6 +118741,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -118765,6 +118872,25 @@
               },
               "title": "Geography",
               "type": "array"
+            }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
             }
           }
         ],
@@ -118997,6 +119123,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -119174,6 +119319,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -119319,6 +119483,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -119432,6 +119615,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -119544,6 +119746,25 @@
               },
               "title": "Geography",
               "type": "array"
+            }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
             }
           }
         ],
@@ -119667,6 +119888,25 @@
               },
               "title": "Geography",
               "type": "array"
+            }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
             }
           }
         ],
@@ -119830,6 +120070,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -119955,6 +120214,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -120067,6 +120345,25 @@
               },
               "title": "Geography",
               "type": "array"
+            }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
             }
           }
         ],
@@ -120211,6 +120508,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -120324,6 +120640,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -120436,6 +120771,25 @@
               },
               "title": "Geography",
               "type": "array"
+            }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
             }
           }
         ],
@@ -120683,6 +121037,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -120833,6 +121206,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -120946,6 +121338,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -121058,6 +121469,25 @@
               },
               "title": "Geography",
               "type": "array"
+            }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
             }
           }
         ],
@@ -121332,6 +121762,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -121444,6 +121893,25 @@
               },
               "title": "Geography",
               "type": "array"
+            }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
             }
           }
         ],
@@ -121558,6 +122026,25 @@
               "title": "Geography",
               "type": "array"
             }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
+            }
           }
         ],
         "responses": {
@@ -121670,6 +122157,25 @@
               },
               "title": "Geography",
               "type": "array"
+            }
+          },
+          {
+            "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count the days in this time zone instead of the workspace's. Only the Sales review sends it.",
+              "title": "Tz"
             }
           }
         ],
@@ -130333,6 +130839,25 @@
                 }
               ],
               "title": "Drill To"
+            }
+          },
+          {
+            "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+            "in": "query",
+            "name": "drill_tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+              "title": "Drill Tz"
             }
           }
         ],
@@ -164981,6 +165506,25 @@
             }
           },
           {
+            "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+            "in": "query",
+            "name": "drill_tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+              "title": "Drill Tz"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -166141,6 +166685,25 @@
               ],
               "title": "Drill To"
             }
+          },
+          {
+            "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+            "in": "query",
+            "name": "drill_tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+              "title": "Drill Tz"
+            }
           }
         ],
         "responses": {
@@ -166800,6 +167363,25 @@
                 }
               ],
               "title": "Drill To"
+            }
+          },
+          {
+            "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+            "in": "query",
+            "name": "drill_tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+              "title": "Drill Tz"
             }
           }
         ],
@@ -167508,6 +168090,25 @@
                 }
               ],
               "title": "Drill To"
+            }
+          },
+          {
+            "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+            "in": "query",
+            "name": "drill_tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.",
+              "title": "Drill Tz"
             }
           }
         ],
@@ -168904,6 +169505,25 @@
               ],
               "description": "One of the tab's windows; the one this person picked last when left out.",
               "title": "Window"
+            }
+          },
+          {
+            "description": "The viewer's own time zone (the browser's); the days are counted in it. The workspace's when left out or unknown.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The viewer's own time zone (the browser's); the days are counted in it. The workspace's when left out or unknown.",
+              "title": "Tz"
             }
           }
         ],

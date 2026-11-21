@@ -88,6 +88,7 @@ const rep = (fields: object = {}) => ({
   positive: 1,
   negative: 0,
   other: 2,
+  outreach: { booked: 2, in_period: 2, goal_percent: 50, goal_target: 4, goal_per_week: 4 },
   calls: 40,
   connected: 10,
   emails: 30,
@@ -237,7 +238,6 @@ describe("the weekly sales review", () => {
       to_date: "2026-11-10",
       tz: "Asia/Kolkata",
     }); // the same days Analytics would be asked for, in the viewer's zone
-    expect(screen.getByText("4 a week")).toBeInTheDocument();
     expect(screen.getByText("Acme - Beacon")).toBeInTheDocument();
     expect(screen.getByText(/\+8 stage/)).toBeInTheDocument();
     expect(screen.getByText(/no buyer/)).toBeInTheDocument();
@@ -252,14 +252,14 @@ describe("the weekly sales review", () => {
     show();
     const table = screen.getByLabelText("AEs").querySelector("table") as HTMLElement;
     for (const label of ["Accounts touched", "LinkedIn replies", "Responded"]) expect(within(table).getByText(label)).toBeInTheDocument();
-    expect(screen.queryByText("Conversations")).not.toBeInTheDocument();
-    expect(screen.queryByText(/not recorded yet/)).not.toBeInTheDocument();
+    expect(within(table).getByText("Goal %")).toBeInTheDocument();
+    expect(within(table).getAllByText("50%").length + within(table).getAllByText("2 of 4").length).toBeGreaterThan(1); // the percentage is text, not colour alone
+    expect(screen.queryByText("Qualified meetings")).not.toBeInTheDocument(); // replaced by Goal %
+    expect(screen.queryByText(/Conversations|not recorded yet/)).not.toBeInTheDocument();
     expect(within(table).getAllByText("14").length).toBeGreaterThan(0); // Accounts touched
     expect(within(table).getByText(/3 answered: 1 positive, 0 negative, 2 other \(2 email · 1 LinkedIn · 2 calls\)/)).toBeInTheDocument();
-    expect(within(table).getByRole("button", { name: "4 accepted" })).toBeInTheDocument(); // opens its list
-    expect(within(table).getByRole("button", { name: "14" })).toBeInTheDocument();
-    const options = within(screen.getByRole("combobox", { name: "Window" })).getAllByRole("option").map((o) => o.textContent);
-    expect(options).toEqual(["Last 7 days", "Last week (Mon to Sun)"]);
+    for (const name of ["4 accepted", "14"]) expect(within(table).getByRole("button", { name })).toBeInTheDocument(); // each opens its list
+    expect(within(screen.getByRole("combobox", { name: "Window" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["Last 7 days", "Last week (Mon to Sun)"]);
   });
 
   it("remembers the window that was picked, and the monthly tab asks for its own", () => {

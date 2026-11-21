@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useGetAnalyticsActivity } from "@/shared/api/generated/analytics/analytics";
-import type { RepActivity, RepTarget } from "@/shared/api/generated/model";
+import type { RepActivity } from "@/shared/api/generated/model";
 import { formatNumber } from "@/shared/lib/format";
 import { Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
 import {
@@ -16,6 +16,7 @@ import {
   type KindDrill,
 } from "@/features/analytics/journey/ActivityKindSheet";
 import { drillLinkFor, drillLink } from "@/features/analytics/journey/drillFilter";
+import { goalSub, goalTone } from "@/features/analytics/journey/GoalPercent";
 import {
   NumberTable,
   type Column,
@@ -55,9 +56,8 @@ const rate = (row: RepActivity) =>
 function columns(
   open: Open,
   openKind: OpenKind,
-  targets: Map<string, RepTarget>,
-  openMeetings: (row: RepActivity, column: MeetingDrill["column"]) => void,
   touched: { open: (row: RepActivity) => void; team: number; openTeam: () => void },
+  openMeetings: (row: RepActivity, column: MeetingDrill["column"]) => void,
 ): Column<RepActivity>[] {
   return [
     {
@@ -150,18 +150,19 @@ function columns(
       open: (r) => openMeetings(r, "in_period"),
     },
     {
-      key: "target",
-      label: "Qualified meetings",
-      hint: "Qualified first meetings against the Sales Plan's target: the monthly target over four, rounded up, for a week.",
+      key: "goal",
+      label: "Goal %",
+      hint: "Meetings booked over the goal for the period: 4 a week for an AE, 3 for an SDR, times the weeks in the period. Red under 50%, orange 50 to 75%, green above 75%; the percentage is always shown.",
       value: (r) => {
-        const target = targets.get(r.id);
-        return target
-          ? target.count !== null && target.count !== undefined
-            ? `${target.count} of ${target.target}`
-            : `${target.target} a ${target.per}`
-          : null;
+        const percent = (r.outreach ?? NO_MEETINGS).goal_percent;
+        return percent === null || percent === undefined ? null : `${Math.round(percent)}%`;
       },
+      sub: (r) => goalSub((r.outreach ?? NO_MEETINGS).booked, (r.outreach ?? NO_MEETINGS).goal_target),
       noTotal: true,
+      tone: (r) => {
+        const percent = (r.outreach ?? NO_MEETINGS).goal_percent;
+        return percent === null || percent === undefined ? undefined : goalTone(percent);
+      },
     },
   ];
 }
@@ -171,13 +172,11 @@ export function RepWeek({
   from,
   to,
   tz,
-  targets,
 }: {
   from: string;
   to: string;
   /** The viewer's own time zone: the days are counted in it, here and in every list behind a number. */
   tz: string;
-  targets: RepTarget[];
 }) {
   const scope: AnalyticsScope = { windowDays: 7, from, to, reps: [], geo: [], tz };
   const navigate = useNavigate();
@@ -193,12 +192,11 @@ export function RepWeek({
     return <ErrorState title="Couldn't load the reps' activity" />;
   const open: Open = (row, metric, title) =>
     setDrill({ metric, repId: row.id, repName: row.name, title });
-  const byUser = new Map(targets.map((target) => [target.user_id, target]));
   const openKind: OpenKind = (row, found) =>
     setKindDrill({ ...found, repId: row.id, repName: row.name });
   const team = activity.data.team;
   const go = (to: string | undefined) => to && navigate(to);
-  const cols = columns(open, openKind, byUser, {
+  const cols = columns(open, openKind, {
     open: (row) =>
       go(drillLinkFor("touched", row.id, scope, row.accounts_touched ?? 0)),
     team: team?.accounts_touched ?? 0,
