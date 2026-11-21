@@ -84,3 +84,13 @@ async def test_with_the_agent_switch_and_the_studio_slots_on_like_production_app
     piece.status = "approved"
     await agent.start_package(db_session, piece, NOW)
     assert await _studio_count(db_session) == before and run.agent_state == "packaged"  # on rev 730 this queued a marketing.content_pipeline package run (failing output saved)
+
+
+async def test_a_stub_drafts_piece_history_and_the_run_message_say_the_stub_agent_and_no_studio_call(db_session):
+    from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
+
+    run, piece = await _stub_piece(db_session)
+    notes = [e.body for e in (await db_session.scalars(select(PieceEvent).where(PieceEvent.piece_id == piece.id))).all()]
+    assert any("Drafted by the stub agent (test) inside the CRM (no Studio call)" in n or "the stub agent (test) inside the CRM (no Studio call)" in n for n in notes), notes
+    assert not any("in Studio (run" in n for n in notes) and "Marketing content pipeline" not in " ".join(notes)
+    assert "Drafted by the stub agent (test):" in run.agent_message and "pipeline" not in run.agent_message.lower()

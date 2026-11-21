@@ -294,13 +294,13 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         session.add(extra)
         pieces.append(extra)
     await session.flush()
-    who = LABEL[(studio.request or {}).get("agent") or "pipeline"]
+    who, where = stage_gate.drafted_by(studio, LABEL)  # the stub says so: no Studio call
     for number, (piece, draft) in enumerate(zip(pieces, found, strict=False), start=1):
         suffix = f" (draft {number})" if len(found) > 1 else ""
         piece.title = (draft["title"] or f"{seq.name} ({run.period_start.isoformat()}){suffix}")[:300]
         piece.body, piece.updated_at = draft["body"], now
         piece.status, piece.owner_id = "draft", drafter  # author first, for every kind: nothing goes to an approver until the author sends it for review
-        said = f"{author_first.DRAFT_COMMENT}{who} in Studio (run {str(studio.id)[:8]}). " + (f"{checker.short_line({'check': draft['check']})} See the Checker panel. " if draft["check"] and checker.short_line({"check": draft["check"]}) else "") + (f"Warning: {draft['warning']}. " if draft.get("warning") else "") + author_first.READ_FIRST
+        said = f"{author_first.DRAFT_COMMENT}{who} {where}. " + (f"{checker.short_line({'check': draft['check']})} See the Checker panel. " if draft["check"] and checker.short_line({"check": draft["check"]}) else "") + (f"Warning: {draft['warning']}. " if draft.get("warning") else "") + author_first.READ_FIRST
         session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=said.strip(), created_at=now))
         session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=f"The agent's original draft, kept here if you replace it:\n\n{draft['body']}", created_at=now))
         checker.apply(piece, checked if number == 1 else None, now, replaced=True)  # the check is about the first draft; a replaced body never keeps an older verdict

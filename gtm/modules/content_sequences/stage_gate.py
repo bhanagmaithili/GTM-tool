@@ -65,6 +65,13 @@ async def package_new_flow(session: AsyncSession, seq: Sequence | None, run: Run
     return True
 
 
+def drafted_by(studio: Any, labels: dict[str, str]) -> tuple[str, str]:
+    """(who, where) for the History line of a draft: the stub agent drafts inside the CRM, never in Studio; every other agent keeps today's wording."""
+    if studio.job_slot == f"{agent_binding.SLOT_PREFIX}stub":
+        return "the stub agent (test)", "inside the CRM (no Studio call)"
+    return labels[(studio.request or {}).get("agent") or "pipeline"], f"in Studio (run {str(studio.id)[:8]})"
+
+
 def no_slot(bound: agent_binding.Binding) -> str:
     """The plain reason when a named real agent has no usable Studio slot row (never an exception, nothing queued)."""
     return f"The Studio agent '{bound.name}' chosen on this channel isn't set up yet, so this step is for a person."
