@@ -64,6 +64,15 @@ describe("Channel template sections", () => {
     expect(sent[1]).toMatchObject({ kind: "approve", send_back_to: 1, rounds: "3" });
   });
 
+  it("steps: an agent step with no agent chosen says Choose an agent and Required before drafting, never the existing agent", () => {
+    h.view = view();
+    wrap(<SectionSteps data={data} readOnly={false} />);
+    const select = screen.getByLabelText("Step 2 Studio agent") as HTMLSelectElement;
+    expect(select.options[0].textContent).toBe("Choose an agent");
+    expect(document.body.textContent).toContain("Required before drafting");
+    expect(document.body.textContent).not.toMatch(/existing/i);
+  });
+
   it("steps: read-only for someone who may not edit, with no buttons", () => {
     h.view = view();
     wrap(<SectionSteps data={data} readOnly />);

@@ -36,7 +36,12 @@ export function StepRow({ step, index, count, steps, people, options, locked, al
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 pl-7 text-xs text-fg-muted">
         <Select aria-label={`Step ${n} person`} className="w-44" value={step.person_id ?? ""} disabled={locked} onChange={(e) => onChange({ person_id: e.target.value || null })}>{choices(names, "Person: owner")}</Select>
-        {allowAgent && step.kind === "agent" ? <Select aria-label={`Step ${n} Studio agent`} className="w-52" value={step.studio_agent ?? ""} disabled={locked} onChange={(e) => onChange({ studio_agent: e.target.value || null })}>{choices(options.studio_agents, "Studio agent: existing")}</Select> : null}
+        {allowAgent && step.kind === "agent" ? (
+          <span className="flex flex-col gap-0.5">
+            <Select aria-label={`Step ${n} Studio agent`} className="w-52" value={step.studio_agent ?? ""} disabled={locked} onChange={(e) => onChange({ studio_agent: e.target.value || null })}>{choices(options.studio_agents, "Choose an agent")}</Select>
+            {!step.studio_agent && step.enabled !== false ? <span className="text-2xs text-danger">Required before drafting</span> : null}
+          </span>
+        ) : null}
         {approve ? <Select aria-label={`Step ${n} approver`} className="w-52" value={step.approver_id ?? ""} disabled={locked} onChange={(e) => onChange({ approver_id: e.target.value || null })}>{choices(names, "Approver: the channel's")}</Select> : null}
         <button type="button" aria-expanded={more} aria-label={`Step ${n} more`} className="ml-auto inline-flex items-center gap-1 text-fg-muted hover:text-fg" onClick={() => setMore(!more)}>More <ChevronDown className={`size-3.5 transition-transform ${more ? "rotate-180" : ""}`} /></button>
       </div>
