@@ -9,6 +9,7 @@ from sqlalchemy import select, text
 
 from gtm.modules.google_sync.models import GoogleSyncSettings
 from gtm.modules.marketing_connections import catalog
+from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.modules.tool_sync.models import ToolConnection
 from tests.gtm.test_gtm_marketing_control import _person, _plan
 
@@ -92,6 +93,21 @@ async def test_used_by_lists_the_plan_channels_by_name(api, db_session):
     assert "Blog articles" in rows["search_console"]["used_by"]
     assert rows["zoom"]["used_by"] == ["Webinars"]
     assert rows["google_ads"]["used_by"] == []
+
+
+async def test_used_by_reads_the_registry_and_each_channels_own_setup(api, db_session):
+    h = await _admin(db_session)
+    blog = await db_session.scalar(select(ChannelRecord).where(ChannelRecord.name == "Blog articles"))
+    other = await db_session.scalar(select(ChannelRecord).where(ChannelRecord.name == "Webinars"))
+    assert "Blog articles" in (await _rows(api, h))["search_console"]["used_by"]  # the Research sources default
+    blog.setup = {"sections": {"Research inputs": {"sources": ["G2 reviews"]}, "Destination and publishing": {"destination": "Brevo"}}}
+    other.setup = {"sections": {"Destination and publishing": {"destination": "Framer"}}}  # Webinars is not a piece type, so only the registry says what it uses
+    await db_session.flush()
+    rows = await _rows(api, h)
+    assert "Blog articles" not in rows["search_console"]["used_by"]  # a saved choice replaces the default
+    assert "Blog articles" in rows["g2"]["used_by"] and "Blog articles" in rows["brevo"]["used_by"]
+    assert "Blog articles" in rows["framer"]["used_by"]  # the registry still says Blog articles goes to Framer
+    assert "Webinars" in rows["zoom"]["used_by"] and rows["framer"]["used_by"].count("Webinars") == 1  # a setup destination is read on any channel
 
 
 async def test_no_secret_or_sealed_value_ever_appears_and_a_secret_field_is_never_the_account(api, db_session):
