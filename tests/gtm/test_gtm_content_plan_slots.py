@@ -6,13 +6,14 @@ from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import select, text
 
-from gtm.modules.content_plan import output_goal, research, schedule, slots
+from gtm.modules.content_plan import channel_flow, output_goal, research, schedule, slots
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_sequences import agent, research_inputs
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.platform.types import utc_now_naive
+from tests.gtm import legacy_slots
 from tests.gtm.test_gtm_content_plan_research import BASE, CHANNEL, _name, _person, _team, switch_flow
 
 MON = date(2026, 12, 7)  # a Monday: tests give every date, none reads the clock
@@ -86,28 +87,46 @@ async def _runs(session, seq):
     return list((await session.scalars(select(Run).where(Run.sequence_id == seq.id).order_by(Run.publish_on))).all())
 
 
+def _ready(monkeypatch, *, template=True, ok=True):
+    async def tpl(session, channel):
+        return [Step(id=uuid.uuid4(), sequence_id=None, position=0, kind="theme", offset_days=0)] if template else None
+
+    async def rdy(session, channel):
+        return ok, ""
+
+    monkeypatch.setattr(channel_flow, "template_steps", tpl)
+    monkeypatch.setattr(channel_flow, "is_ready", rdy)
+
+
+async def _channel_runs(session):
+    return list((await session.scalars(select(Run).where(Run.sequence_id.is_(None)).order_by(Run.publish_on))).all())
+
+
 async def test_slots_are_made_once_per_date_only_for_a_channel_on_the_new_flow(api, db_session, monkeypatch):
     monkeypatch.setattr("gtm.modules.content_plan.api.utc_now_naive", lambda: datetime.combine(MON, time(9)))  # the endpoint's today, pinned
     raghav, *_ = await _team(db_session)
-    seq = await _channel(db_session, api, raghav, on=False)
+    await _channel(db_session, api, raghav, on=False)
+    _ready(monkeypatch)
     assert await slots.create_ahead(db_session, MON, utc_now_naive()) == []  # off for every channel: nothing is made
-    assert await _runs(db_session, seq) == []
+    assert await _channel_runs(db_session) == []
     await switch_flow(db_session, CHANNEL, True)
     await db_session.commit()
     first = await api.post(f"{BASE}/slots/create-ahead", headers=raghav[1])
     assert first.status_code == 200 and first.json()["created"] == 4
-    runs = await _runs(db_session, seq)
+    runs = await _channel_runs(db_session)
     assert [r.publish_on for r in runs] == [date(2026, 12, 8), date(2026, 12, 10), date(2026, 12, 15), date(2026, 12, 17)]
     assert all(r.slot_state == "to_plan" and r.period_start == schedule.shift_working(r.publish_on, -5, frozenset()) for r in runs)
     again = await api.post(f"{BASE}/slots/create-ahead", headers=raghav[1])
-    assert again.json()["created"] == 0 and len(await _runs(db_session, seq)) == 4  # a second run makes no second slot
+    assert again.json()["created"] == 0 and len(await _channel_runs(db_session)) == 4  # a second run makes no second slot
 
 
-async def test_a_channel_with_no_sequence_goal_start_date_or_not_active_says_why_and_makes_nothing(api, db_session):
+async def test_a_channel_with_no_template_goal_start_date_or_not_active_says_why_and_makes_nothing(api, db_session, monkeypatch):
     raghav, *_ = await _team(db_session)
     await switch_flow(db_session, CHANNEL, True)
     await db_session.commit()
-    assert "no approved sequence" in (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["note"]
+    _ready(monkeypatch, template=False)
+    assert "no template" in (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["note"]
+    _ready(monkeypatch)
     seq = await _channel(db_session, goal_body=False)
     assert "output goal" in (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["note"]
     row = await switch_flow(db_session, CHANNEL, True)
@@ -118,7 +137,7 @@ async def test_a_channel_with_no_sequence_goal_start_date_or_not_active_says_why
         row.state, row.setup = state, {"sections": {"Output goal and schedule": GOAL}, **({"paused": True} if paused else {})}
         await db_session.commit()
         assert "not Active" in (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["note"], (state, paused)
-    assert await _runs(db_session, seq) == []
+    assert await _runs(db_session, seq) == [] and await _channel_runs(db_session) == []
 
 
 async def test_the_goal_is_read_from_the_channel_setup_and_falls_back_to_its_target_output(db_session):
@@ -140,7 +159,8 @@ async def test_creating_slots_starts_no_agent_run_no_piece_and_no_task_and_never
         return [(await db_session.execute(text(f"SELECT count(*) FROM {t}"))).scalar() for t in ("studio_run_log", "content_pieces")] + [(await db_session.execute(text("SELECT count(*) FROM tasks WHERE source = 'content_sequence'"))).scalar()]
 
     before = await counts()
-    await slots.sweep(db_session, MON, utc_now_naive())
+    await legacy_slots.make(db_session, seq, MON, utc_now_naive())
+    await slots.trigger_due(db_session, MON, utc_now_naive())
     await agent.start_due(db_session, MON + timedelta(days=30), utc_now_naive())  # the daily start, long after every slot's day
     made = await _runs(db_session, seq)
     assert len(made) == 4 and await counts() == before
@@ -164,7 +184,7 @@ async def test_the_old_runner_leaves_a_new_flow_channel_alone(api, db_session):
 
 async def _slot(db_session, api, raghav, vinay=None, harika=None, **kw):
     seq = await _channel(db_session, api, raghav, **kw)
-    await slots.create_ahead(db_session, MON, utc_now_naive())
+    await legacy_slots.make(db_session, seq, MON, utc_now_naive())
     await db_session.commit()
     return seq, (await _runs(db_session, seq))[0]
 

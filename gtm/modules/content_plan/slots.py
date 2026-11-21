@@ -37,6 +37,7 @@ async def sequence_for(session: AsyncSession, channel: str) -> Sequence | None:
     return next((s for s in rows if flag.norm(s.channel) == flag.norm(channel)), None)
 
 
+NO_TEMPLATE = "{channel}: set up the channel: no template, so no slots are made."
 NO_APPROVED = "{channel}: no approved sequence, so no slots are made. Approve this channel's sequence first."
 
 
@@ -79,42 +80,16 @@ async def _create_from_channel(session: AsyncSession, channel: str, template: li
 
 
 async def create_ahead(session: AsyncSession, today: date, now: datetime) -> list[dict[str, Any]]:
-    """Make the empty slots each new-flow channel's output goal calls for over its 'create slots ahead' window. Idempotent per (sequence, publish date); returns one line per channel."""
+    """Make the empty slots each new-flow channel's output goal calls for over its 'create slots ahead' window. Idempotent per (channel, publish date); returns one line per channel.
+    Clean flow: slots come only from the channel's own template. A new-flow channel with no template gets a note and no slots; no sequence is ever read."""
     out: list[dict[str, Any]] = []
     hols = await holidays(session)
     for channel in sorted(await flag.channels_on(session)):
         template = await channel_flow.template_steps(session, channel)
-        if template is not None:  # the channel has its own template: slots come from its setup, never from a sequence
-            out.append(await _create_from_channel(session, channel, template, today, now, hols))
+        if template is None:
+            out.append({"channel": channel, "created": 0, "note": NO_TEMPLATE.format(channel=channel)})
             continue
-        seq = await sequence_for(session, channel)
-        if seq is None:
-            out.append({"channel": channel, "created": 0, "note": NO_APPROVED.format(channel=channel)})
-            continue
-        row = await flag.channel_of(session, seq.channel)
-        if row is None or output_goal.status_of(row) != "active":
-            out.append({"channel": channel, "created": 0, "note": "The channel is not Active (Paused, Draft or Parked), so no new slots are made."})
-            continue
-        goal = output_goal.of_channel(row)
-        if goal is None:
-            out.append({"channel": channel, "created": 0, "note": "The channel's output goal (units and period) is not set."})
-            continue
-        if goal.starts_on is None:
-            out.append({"channel": channel, "created": 0, "note": "The channel's output goal has no start date, so no slots are made."})
-            continue
-        have = set((await session.scalars(select(Run.publish_on).where(Run.sequence_id == seq.id, Run.slot_state.is_not(None)))).all())
-        made = 0
-        for day in schedule.slot_dates(goal, today, hols if goal.skip_holidays else frozenset()):
-            if day in have:
-                continue
-            start = schedule.shift_working(day, -schedule.LEAD_BUSINESS_DAYS, hols if goal.skip_holidays else frozenset())
-            won = await session.execute(insert(Run).values(id=uuid.uuid4(), sequence_id=seq.id, period_start=start, slot_state="to_plan", publish_on=day, brief={"planned_on": day.isoformat()}, created_at=now)
-                                        .on_conflict_do_nothing(constraint="uq_content_run_period").returning(Run.id))  # fmt: skip
-            slot_id = won.scalar_one_or_none()
-            if slot_id is not None:
-                made += 1
-                await run_steps.snapshot(session, await session.get(Run, slot_id), await service.steps_of(session, seq.id))  # track H: the slot run gets its own copy of the steps (this channel is on the new flow)
-        out.append({"channel": channel, "created": made, "note": None if made else "Already up to date."})
+        out.append(await _create_from_channel(session, channel, template, today, now, hols))
     return out
 
 
@@ -180,7 +155,7 @@ async def listing(session: AsyncSession, *, channel: str | None = None) -> SlotL
     on = await flag.channels_on(session)
     if not on:
         return SlotList(to_plan=[], in_queue=[], channels=[], notes=[])
-    notes = [NO_APPROVED.format(channel=c) for c in sorted(on) if await sequence_for(session, c) is None]  # said on the Plan page: nothing hangs on a draft
+    notes = [NO_TEMPLATE.format(channel=c) for c in sorted(on) if await channel_flow.template_steps(session, c) is None]  # said on the Plan page: set the channel up first
     rows = (await session.execute(select(Run, Sequence).join(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.in_(("to_plan", "in_queue"))).order_by(Run.publish_on, Run.period_start))).all()
     rows = [(r, s) for r, s in rows if flag.norm(s.channel) in on]
     channels = sorted({s.channel for _, s in rows if s.channel}, key=flag.norm)

@@ -83,11 +83,25 @@ async def test_a_template_channel_that_is_not_ready_makes_nothing_and_does_not_f
     assert await _channel_slots(db_session) == [] and await _runs(db_session, seq) == []
 
 
-async def test_a_channel_with_no_template_still_uses_its_approved_sequence(db_session):
-    seq = await _channel(db_session)  # real stub: template_steps is None
+async def test_a_new_flow_channel_with_no_template_gets_a_note_no_slots_and_never_reads_a_sequence(
+    db_session, monkeypatch
+):
+    seq = await _channel(db_session)  # an approved sequence exists too: it must be ignored
+    reads = []
+    from sqlalchemy import event
+
+    event.listen(
+        db_session.sync_session.get_bind(),
+        "before_cursor_execute",
+        lambda c, cur, stmt, *a: reads.append(stmt)
+        if "content_sequences" in stmt and "content_sequence_runs" not in stmt
+        else None,
+    )
     out = await slots.create_ahead(db_session, MON, utc_now_naive())
     await db_session.commit()
-    assert out[0]["created"] == 4 and len(await _runs(db_session, seq)) == 4 and await _channel_slots(db_session) == []
+    assert out[0]["created"] == 0 and "no template" in out[0]["note"]
+    assert await _channel_slots(db_session) == [] and await _runs(db_session, seq) == []
+    assert reads == []
 
 
 async def test_a_channel_off_the_new_flow_makes_nothing(db_session, monkeypatch):
