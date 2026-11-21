@@ -188,7 +188,7 @@ async def test_an_answers_table_without_the_columns_names_what_is_missing_and_wr
 
 
 def test_tools_without_optional_fields_behave_exactly_as_before():
-    assert [s.tool for s in registry.SPECS.values() if any(f.optional and f.name != "display_name" for f in s.fields)]  # the optional name every card carries is not one of them == ["linkedin_page", "linkedin_ads", "linkedin_leads", "beacontrack", "reddit_api"]
+    assert [s.tool for s in registry.SPECS.values() if any(f.optional and f.name != "display_name" for f in s.fields)] == ["linkedin_page", "linkedin_ads", "linkedin_leads", "beacontrack", "reddit_api"]  # the optional name every card carries is not one of them
     assert [s.tool for s in registry.SPECS.values() if s.check is not None] == ["linkedin_page", "linkedin_ads", "linkedin_leads", "beacontrack"]
     brevo = registry.SPECS["brevo"]
     row = ToolConnection(tool="brevo", enabled=False, settings={})
