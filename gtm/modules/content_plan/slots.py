@@ -44,7 +44,7 @@ def _planned(run: Run) -> date | None:
         return None
 
 
-async def _create_from_channel(session: AsyncSession, channel: str, template: list[Any], today: date, now: datetime, hols: frozenset[date]) -> dict[str, Any]:
+async def _create_from_channel(session: AsyncSession, channel: str, template: list[Any], today: date, now: datetime, hols: frozenset[date], timing: list[dict] | None = None) -> dict[str, Any]:
     """New-flow path: slots hang on the channel (sequence_id NULL, channel_key set), steps snapshotted from the channel's template. Only when the channel is set up and approved, Active, and has an output goal with a start date."""
     row = await flag.channel_of(session, channel)
     if row is None:
@@ -67,7 +67,7 @@ async def _create_from_channel(session: AsyncSession, channel: str, template: li
         if day in have:
             continue
         start = schedule.shift_working(day, -schedule.LEAD_BUSINESS_DAYS, skip)
-        won = await session.execute(insert(Run).values(id=uuid.uuid4(), sequence_id=None, channel_key=key, period_start=start, slot_state="to_plan", publish_on=day, brief={"planned_on": day.isoformat()}, created_at=now)
+        won = await session.execute(insert(Run).values(id=uuid.uuid4(), sequence_id=None, channel_key=key, period_start=start, slot_state="to_plan", publish_on=day, brief={"planned_on": day.isoformat(), **({"timing": timing} if timing else {})}, created_at=now)
                                     .on_conflict_do_nothing(index_elements=["channel_key", "publish_on"], index_where=Run.sequence_id.is_(None)).returning(Run.id))  # fmt: skip
         slot_id = won.scalar_one_or_none()
         if slot_id is not None:
@@ -87,7 +87,7 @@ async def create_ahead(session: AsyncSession, today: date, now: datetime) -> lis
         if template is None:
             out.append({"channel": channel, "created": 0, "note": NO_TEMPLATE.format(channel=channel)})
             continue
-        out.append(await _create_from_channel(session, channel, template, today, now, hols))
+        out.append(await _create_from_channel(session, channel, template, today, now, hols, await channel_flow.template_timing(session, channel)))
     return out
 
 
@@ -136,7 +136,8 @@ async def add_one(session: AsyncSession, channel: str, publish_on: date, today: 
     if await session.scalar(select(Run.id).where(Run.sequence_id.is_(None), Run.channel_key == key, Run.publish_on == publish_on, Run.slot_state.is_not(None))) is not None:
         raise Unprocessable("Another slot of this channel is already on that day.")
     start = schedule.shift_working(publish_on, -schedule.LEAD_BUSINESS_DAYS, hols)
-    run = Run(id=uuid.uuid4(), sequence_id=None, channel_key=key, period_start=start, slot_state="to_plan", publish_on=publish_on, brief={"planned_on": publish_on.isoformat(), "by_hand": True, **({"topic": " ".join(topic.split())} if topic and topic.strip() else {})}, created_at=now)
+    step_timing = await channel_flow.template_timing(session, name)
+    run = Run(id=uuid.uuid4(), sequence_id=None, channel_key=key, period_start=start, slot_state="to_plan", publish_on=publish_on, brief={"planned_on": publish_on.isoformat(), "by_hand": True, **({"timing": step_timing} if step_timing else {}), **({"topic": " ".join(topic.split())} if topic and topic.strip() else {})}, created_at=now)
     try:
         async with session.begin_nested():
             session.add(run)

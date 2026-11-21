@@ -432,3 +432,68 @@ async def _channel_slots_for(db_session, key):
             await db_session.scalars(select(Run).where(Run.sequence_id.is_(None), Run.channel_key == flag.norm(key)))
         ).all()
     )
+
+
+# ---- G1: the template's own step timing is written on the slot (brief["timing"]) ----
+
+
+async def test_a_slot_carries_the_templates_step_timing_in_position_order_and_keeps_its_other_brief_keys(
+    api, db_session, monkeypatch
+):
+    from datetime import datetime, time
+
+    from tests.gtm.test_gtm_content_plan_research import BASE, _team
+
+    monkeypatch.setattr("gtm.modules.content_plan.api.utc_now_naive", lambda: datetime.combine(MON, time(9)))
+    raghav, *_ = await _team(db_session)
+    row = await switch_flow(db_session, CHANNEL, True)
+    row.state = "on_track"
+    row.setup = {
+        "sections": {"Output goal and schedule": GOAL},
+        "template": {
+            "steps": [
+                {"kind": "theme_request", "starts": "slot", "due": "10"},
+                {"kind": "agent", "enabled": False},
+                {"kind": "review", "starts": "previous", "due": "3"},
+                {"kind": "approve", "starts": "fixed", "due": "0"},
+            ]
+        },
+    }
+    await db_session.commit()
+    monkeypatch.setattr(channel_flow, "is_ready", lambda session, channel: _ok())
+    want = [
+        {"kind": "theme_request", "starts": "slot", "due": "10", "start_days": None},
+        {"kind": "review", "starts": "previous", "due": "3", "start_days": None},
+        {"kind": "approve", "starts": "fixed", "due": "0", "start_days": None},
+    ]
+    assert (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["created"] == 4
+    run = (await _channel_slots(db_session))[0]
+    assert run.brief["timing"] == want and run.brief["planned_on"] == run.publish_on.isoformat()
+    steps = (await db_session.scalars(select(RunStep).where(RunStep.run_id == run.id).order_by(RunStep.position))).all()
+    assert [s.kind for s in steps] == [t["kind"] for t in run.brief["timing"]]  # same order as the run's step rows
+    by_hand = await api.post(
+        f"{BASE}/slots", headers=raghav[1], json={"channel": CHANNEL, "publish_on": MON.replace(day=18).isoformat()}
+    )
+    assert by_hand.status_code == 200
+    hand = [r for r in await _channel_slots(db_session) if r.brief.get("by_hand")][0]
+    assert hand.brief["timing"] == want
+    saved = await api.put(
+        f"{BASE}/slots/{run.id}/brief",
+        headers=raghav[1],
+        json={
+            "topic": "T",
+            "keyword_source": "hand",
+            "hand_keywords": ["k"],
+            "reader": "CFO",
+            "angle": "How-to",
+            "cta": "Book a demo",
+            "proof_points": [],
+        },
+    )
+    assert saved.status_code == 200
+    await db_session.refresh(run)
+    assert run.brief["timing"] == want and run.brief["topic"] == "T"  # saving the brief keeps the timing
+
+
+async def _ok():
+    return True, ""

@@ -43,6 +43,24 @@ async def template_steps(session: AsyncSession, channel: str) -> list[Step] | No
     ]
 
 
+async def template_timing(session: AsyncSession, channel: str) -> list[dict] | None:
+    """G1: per step of the slot (same order and same enabled-steps filter as ``template_steps``), the template's own timing: {kind, starts, due, start_days}. Stored on the run as brief["timing"] for M4's retime; nothing is computed here."""
+    row = await flag.channel_of(session, channel)
+    template = channel_template.template_of(row.setup) if row is not None else None
+    steps = [t for t in template.steps if getattr(t, "enabled", True)] if template is not None else []
+    if not steps:
+        return None
+    return [
+        {
+            "kind": t.kind,
+            "starts": getattr(t, "starts", None) or "slot",
+            "due": getattr(t, "due", None),
+            "start_days": getattr(t, "start_days", None),
+        }
+        for t in steps
+    ]
+
+
 async def is_ready(session: AsyncSession, channel: ChannelRecord) -> tuple[bool, str]:
     """(ok, reason) from S4's gate, ``gtm.modules.marketing_plan.channel_ready.channel_ready(session, channel)`` (a new-flow channel needs a complete setup and an approval).
     Until that module is on this branch's base the channel counts as NOT ready, so nothing is made."""
