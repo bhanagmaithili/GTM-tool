@@ -2,11 +2,11 @@ import { ArrowLeft, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
-import { useCan } from "@/shared/session/me";
+import { useCan, useMe } from "@/shared/session/me";
 
 import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
-import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useRunNow, useSaveBrief, useSlotOptions, useSlots } from "./planApi";
+import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useRunNow, useSaveBrief, useSlotOptions, useSlots, useStepDone } from "./planApi";
 import { LoadFailed } from "../NoAccess";
 import { AddPieceDialog } from "./PlanParts";
 import { createdLines, matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
@@ -140,8 +140,27 @@ export function PlanPage() {
 const LANE: Record<string, { label: string; color: "blue" | "amber" | "green" | "gray" }> = { running: { label: "Running", color: "blue" }, needs_attention: { label: "Needs attention", color: "amber" }, done: { label: "Done", color: "green" } };
 
 /** Admin only (the caller passes onRun): start this slot now. Not for a slot that already has its piece or is Done. */
+/** A PROJECT slot (people steps, no draft): the button for its CURRENT step, shown to the person it is on or a marketing admin: Mark done, Approve (Approval step) or Launch with a date (Launch step). */
+function ProjectStepButton({ item }: { item: SlotItem }) {
+  const me = useMe();
+  const admin = useCan("marketing_admin");
+  const done = useStepDone();
+  const [date, setDate] = useState("");
+  if (!item.project || item.lane === "done" || !(admin || (me.data?.id && me.data.id === item.step_person_id))) return null;
+  const launch = item.step_kind === "publish";
+  const label = launch ? "Launch" : item.step_kind === "approve" ? "Approve" : "Mark done";
+  return (
+    <span className="mt-2 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
+      {launch ? <Input type="date" aria-label="Launch date" value={date} onChange={(e) => setDate(e.target.value)} className="h-8 w-36" /> : null}
+      <Button variant="primary" size="sm" disabled={done.isPending || (launch && !date)} onClick={() => done.mutate({ runId: item.run_id, launchOn: launch ? date : undefined })}>
+        {label}
+      </Button>
+    </span>
+  );
+}
+
 function RunNowButton({ item, onRun, running }: { item: SlotItem; onRun: (id: string) => void; running?: string | null }) {
-  if (item.piece_id || item.lane === "done") return null;
+  if (item.piece_id || item.lane === "done" || item.project) return null;
   return (
     <Button variant="secondary" size="sm" disabled={running === item.run_id} aria-label={`Run now: ${item.channel ?? item.sequence_name}, ${item.publish_on ?? "no date"}`} onClick={(e) => { e.stopPropagation(); onRun(item.run_id); }}>
       Run now
@@ -175,7 +194,7 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun,
                 <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}</td>
                 <td className="py-2 pr-3">{item.channel ?? ""}</td>
                 <td className="py-2 pr-3 text-fg-muted">{item.brief.topic || "No topic yet"}</td>
-                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.piece_id && item.piece_title ? <Link className="mt-1 block max-w-[14rem] text-xs underline" onClick={(e) => e.stopPropagation()} to={`/marketing/pieces/${item.piece_id}`}>{item.piece_title}{item.piece_status ? ` (${item.piece_status})` : ""}</Link> : null}{item.note ? <span className="mt-1 block max-w-[10rem] text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}{onRun ? <span className="mt-2 block"><RunNowButton item={item} onRun={onRun} running={running} /></span> : null}</span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
+                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.piece_id && item.piece_title ? <Link className="mt-1 block max-w-[14rem] text-xs underline" onClick={(e) => e.stopPropagation()} to={`/marketing/pieces/${item.piece_id}`}>{item.piece_title}{item.piece_status ? ` (${item.piece_status})` : ""}</Link> : null}{item.project && item.step_text ? <span className="mt-1 block max-w-[11rem] break-words text-xs text-fg-muted">{item.step_text}</span> : item.note ? <span className="mt-1 block max-w-[10rem] text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}{onRun ? <span className="mt-2 block"><RunNowButton item={item} onRun={onRun} running={running} /></span> : null}<ProjectStepButton item={item} /></span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
                 {onRun && !showState ? <td className="py-2 pr-3"><RunNowButton item={item} onRun={onRun} running={running} /></td> : null}
               </tr>
             ))}

@@ -26,6 +26,10 @@ export interface SlotItem {
   lane?: "to_plan" | "in_queue" | "running" | "needs_attention" | "done";
   note?: string | null;
   piece_id?: string | null;
+  project?: boolean;
+  step_text?: string | null;
+  step_person_id?: string | null;
+  step_kind?: string | null;
   piece_title?: string | null;
   piece_status?: string | null;
   brief: SlotBrief;
@@ -112,6 +116,14 @@ export interface RunNowResult {
 }
 
 /** Admin only (a test): start one new-flow slot at once, whatever its dates, the way saving a complete brief does. The server keeps every guard (agent named, switch and pay gate for a real agent). */
+export function useStepDone() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, launchOn }: { runId: string; launchOn?: string }) => apiFetch<SlotItem>(`${BASE}/slots/${runId}/steps/next/done`, { method: "POST", body: JSON.stringify({ launch_on: launchOn ?? null }), headers: { "Content-Type": "application/json" } }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
+  });
+}
+
 export function useRunNow() {
   const client = useQueryClient();
   return useMutation({

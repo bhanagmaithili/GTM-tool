@@ -8,8 +8,8 @@ import { TooltipProvider } from "@/shared/ui";
 import { ApiError } from "@/shared/api/http";
 import { PlanPage } from "./PlanPage";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn(), add: vi.fn(), create: vi.fn(), run: vi.fn(), admin: true, error: null as unknown }));
-vi.mock("@/shared/session/me", () => ({ useCan: () => api.admin }));
+const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn(), add: vi.fn(), create: vi.fn(), run: vi.fn(), done: vi.fn(), admin: true, me: "u1", error: null as unknown }));
+vi.mock("@/shared/session/me", () => ({ useCan: () => api.admin, useMe: () => ({ data: { id: api.me } }) }));
 vi.mock("./planApi", async (original) => ({
   ...(await original<typeof import("./planApi")>()),
   useSlots: (channel: string) => ({ data: api.error ? undefined : api.list(channel), isLoading: false, error: api.error }),
@@ -19,6 +19,7 @@ vi.mock("./planApi", async (original) => ({
   useAddSlot: () => ({ mutateAsync: api.add, isPending: false }),
   useCreateSlots: () => ({ mutateAsync: api.create, isPending: false }),
   useRunNow: () => ({ mutateAsync: api.run, isPending: false }),
+  useStepDone: () => ({ mutate: api.done, isPending: false }),
 }));
 
 const brief = (over = {}) => ({ topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null, ...over });
@@ -177,5 +178,22 @@ describe("PlanPage", () => {
     expect(screen.getAllByRole("button", { name: /^Run now:/ }).length).toBe(2);
     await userEvent.click(screen.getAllByRole("button", { name: /^Run now:/ })[1]);
     expect(api.run).toHaveBeenCalledWith("s2");
+  });
+  it("shows a project's step in the Started row and offers Mark done / Approve / Launch (with a date) only to the step's person or an admin; no Run now on a project", async () => {
+    const project = (over = {}) => ({ ...slot({ run_id: "p1", slot_state: "triggered", missing: [] }), project: true, lane: "running", step_text: "Step 2 of 5: Build (Vinay)", step_person_id: "u1", step_kind: "review", ...over });
+    api.admin = false;
+    api.list.mockReturnValue({ to_plan: [], in_queue: [], started: [project(), project({ run_id: "p2", step_text: "Step 5 of 5: Launch (Harika)", step_kind: "publish" }), project({ run_id: "p3", step_person_id: "someone-else", step_text: "Step 3 of 5: Test (Anna)" })], channels: ["Blog articles"], notes: [] });
+    show();
+    expect(screen.getByText("Step 2 of 5: Build (Vinay)")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Mark done" })).toHaveLength(1);  // only the viewer's own step: p3 is someone else's
+    await userEvent.click(screen.getByRole("button", { name: "Mark done" }));
+    expect(api.done).toHaveBeenCalledWith({ runId: "p1", launchOn: undefined });
+    const launch = screen.getByRole("button", { name: "Launch" });
+    expect((launch as HTMLButtonElement).disabled).toBe(true);  // a launch date first
+    await userEvent.type(screen.getByLabelText("Launch date"), "2026-12-18");
+    await userEvent.click(launch);
+    expect(api.done).toHaveBeenLastCalledWith({ runId: "p2", launchOn: "2026-12-18" });
+    expect(screen.queryByRole("button", { name: /^Run now:/ })).toBeNull();
+    api.admin = true;
   });
 });
