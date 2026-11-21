@@ -19,7 +19,7 @@ from gtm.modules.client_facts import service as fact_rules
 from gtm.modules.competitor_claims import brief as claim_brief
 from gtm.modules.content import competitor
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import internal_links, plain_names
+from gtm.modules.content_sequences import agent_contract, internal_links, plain_names
 from gtm.modules.content_sequences import studio_shapes as shapes
 from gtm.modules.marketing.tables import companies
 from gtm.modules.marketing_backlog import guidelines
@@ -140,7 +140,7 @@ def answer(output: Any) -> dict[str, Any] | None:
             output = wrapped
             continue
         break
-    return output if isinstance(output, dict) else None
+    return agent_contract.normalise(output) if isinstance(output, dict) else None  # a contract_version 1.0 answer is read as the CRM's own shape; v9/v10 answers pass unchanged
 
 
 def _words(value: Any) -> str:

@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, service
+from gtm.modules.content_sequences import agent_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -110,7 +110,7 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
     step = agent_step(steps)
     if step is None:
         return "This sequence has no agent Draft step."
-    if run.agent_state not in (None, "waiting", "failed"):
+    if run.agent_state not in (None, "waiting", "failed", agent_gate.STATE):
         return "The agent already drafted this period."
     why = await unavailable(session, step.agent or "pipeline")
     if why:
@@ -126,6 +126,8 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
         return gap
     if (step.agent or "pipeline") == "pipeline" and (gap := await research_inputs.gap_message(session, run, held, seq.piece_kind)):  # Studio's article and comparison drafters refuse without research: the run waits and says "add research notes", no Studio call is made
         run.agent_state, run.agent_message = "waiting", gap
+        return gap
+    if gap := await agent_gate.pre_send(session, seq, run, step):  # Slice 0: a new-flow channel's written contract names a missing input; the run waits, nothing is sent
         return gap
     drafter = step.user_id or seq.owner_id
     piece = await ensure_piece(session, seq, run, drafter, now)
@@ -188,6 +190,8 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
                                               requested_by=(owner.name if owner else "") or "", notes=_notes_and_references(run), **asked))
         if request.get("stage") == "draft" and (gap := await research_inputs.gap_message(session, run, piece, seq.piece_kind)):  # the safety net behind start_draft
             raise StudioError(f"Not sent to Studio: {gap.removeprefix('Not started: ')}")
+        if request.get("stage") == "draft" and (gap := await agent_gate.build_gap(session, seq, payload)):  # Slice 0: the same contract check on the payload itself
+            raise StudioError(gap)
         payload.update(await research_inputs.for_run(session, run, piece, seq.piece_kind, payload.get("source_library")))  # research / competitor_research: the drafters refuse to write without them
         if refresh := await refresh_inputs.for_run(session, run, await research_inputs.idea_of(session, run), seq.piece_kind):  # a (refresh) theme: the page it replaces, so the Brief does not ask for it
             payload.update(refresh)
@@ -273,6 +277,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
             checked["brief"] = parsed["brief"]  # kept with the check so a later re-check can send the brief
         if partial:
             found, notes, checked = [], None, None  # Studio's own callback said partial: never taken as a draft
+        found, notes, checked, error = await agent_gate.post_check(session, seq, parsed, found, notes, checked, error)  # Slice 0: a new-flow channel's answer must fit its contract
     else:
         found, notes = drafts_in(output) if status == "succeeded" else ([], None)
     from gtm.modules.content_sequences import redraft  # lazy: redraft.py builds on this module
@@ -285,6 +290,8 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         return
     if status != "succeeded" or not found:
         why = error or "The agent returned no text."
+        if await agent_gate.needs_attention(session, seq, run, steps, why, now):  # Slice 0: new-flow channels show one state, "Needs attention", with Studio's reason
+            return
         await _fallback(session, seq, run, steps, f"The agent couldn't draft this period ({why.rstrip('.')}). A Draft task was made for a person instead.", now)
         return
     step = agent_step(steps)
@@ -302,7 +309,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         piece.title = (draft["title"] or f"{seq.name} ({run.period_start.isoformat()}){suffix}")[:300]
         piece.body, piece.updated_at = draft["body"], now
         piece.status, piece.owner_id = "draft", drafter  # author first, for every kind: nothing goes to an approver until the author sends it for review
-        said = f"{author_first.DRAFT_COMMENT}{who} in Studio (run {str(studio.id)[:8]}). " + (f"{checker.short_line({'check': draft['check']})} See the Checker panel. " if draft["check"] and checker.short_line({"check": draft["check"]}) else "") + author_first.READ_FIRST
+        said = f"{author_first.DRAFT_COMMENT}{who} in Studio (run {str(studio.id)[:8]}). " + (f"{checker.short_line({'check': draft['check']})} See the Checker panel. " if draft["check"] and checker.short_line({"check": draft["check"]}) else "") + (f"Warning: {draft['warning']}. " if draft.get("warning") else "") + author_first.READ_FIRST
         session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=said.strip(), created_at=now))
         session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=f"The agent's original draft, kept here if you replace it:\n\n{draft['body']}", created_at=now))
         checker.apply(piece, checked if number == 1 else None, now, replaced=True)  # the check is about the first draft; a replaced body never keeps an older verdict

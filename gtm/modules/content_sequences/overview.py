@@ -22,7 +22,7 @@ from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter()
-AGENT_BUSY = ("waiting", "queued", "failed", "package_queued", "package_failed")  # states in which the agent's draft step is still the run's current step
+AGENT_BUSY = ("waiting", "queued", "failed", "needs_attention", "package_queued", "package_failed")  # states in which the agent's draft step is still the run's current step
 
 
 async def _open_step_tasks(session: DbSession) -> dict[tuple[uuid.UUID, uuid.UUID], tuple[datetime | None, str | None, str | None, uuid.UUID | None]]:
