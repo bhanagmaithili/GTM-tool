@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import PieceRunActions
-from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.run_seq import seq_of
 from gtm.platform.auth import Actor
 

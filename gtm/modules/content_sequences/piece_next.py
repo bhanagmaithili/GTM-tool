@@ -18,7 +18,6 @@ from gtm.modules.content import competitor, piece_extras
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import next_action, run_steps
-from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.run_seq import seq_of
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.events.checklist import local_due_date, zone_for
