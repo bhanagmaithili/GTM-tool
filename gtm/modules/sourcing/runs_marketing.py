@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.advocacy import review_ask_slot
 from gtm.modules.content import publish_studio
 from gtm.modules.content_sequences import agent as content_agent
+from gtm.modules.content_sequences import agent_binding
 from gtm.modules.marketing_backlog import intel as backlog_intel
 from gtm.modules.sourcing.models import StudioRunRecord
 
@@ -30,6 +31,21 @@ FINISH = {
     backlog_intel.SLOT: backlog_intel.finish,
     review_ask_slot.SLOT: review_ask_slot.finish,
 }
+
+
+# S3: a Studio agent is a job slot named marketing.agent.<anything>, configured in the CRM (Settings, Agents and workflows): NO agent name is in code. Any such key is built and finished by the content agent code, which
+# chooses what to send by the STAGE (draft, recheck, package), not by the agent. The in-CRM stub has no slot. Whether the slot is ready is checked where the run starts (slot.ready), and the spend cap sits in front (refuse_start).
+def is_named(slot_key: str) -> bool:
+    return slot_key.startswith(agent_binding.SLOT_PREFIX) and slot_key != agent_binding.STUB_SLOT
+
+
+def builders_for(slot_key: str) -> dict:
+    """BUILDERS plus the generic entry for a named agent's slot (runs.py reads this instead of BUILDERS)."""
+    return {**BUILDERS, slot_key: content_agent} if is_named(slot_key) else BUILDERS
+
+
+def finishers_for(slot_key: str) -> dict:
+    return {**FINISH, slot_key: content_agent.finish} if is_named(slot_key) else FINISH
 
 
 async def refuse_start(session: AsyncSession, studio: StudioRunRecord, now: datetime) -> bool:

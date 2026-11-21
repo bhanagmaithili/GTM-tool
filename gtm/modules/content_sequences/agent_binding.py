@@ -24,6 +24,7 @@ from gtm.modules.sourcing.models import StudioJobSlotRecord
 CONTRACT_VERSION = agent_stub.CONTRACT_VERSION
 PICK = "Pick the agent for this step first."
 SLOT_PREFIX = "marketing.agent."
+STUB_SLOT = f"{SLOT_PREFIX}stub"
 STUB = "stub (test)"
 
 
@@ -40,11 +41,14 @@ class Binding:
         return self.name == STUB
 
 
-def _template_agent(setup: dict | None, label: str | None = None) -> str:
+ACTION_OF = {"draft": "draft", "redraft": "draft", "recheck": "checker", "package": "package"}  # the stage a run is in -> the template step's agent action that names its agent
+
+
+def _template_agent(setup: dict | None, label: str | None = None, action: str = "draft") -> str:
     """The Studio agent named on the channel template's DRAFT agent step ('' when none); with several, the one with the run's step label, else the first named. A step switched off is skipped, and a step whose
     agent action is something other than draft (research, gap, checker, package, audit, live, none) is not the drafting agent, so it never takes the draft. The other step fields are ignored here."""
     template = channel_template.template_of(setup)
-    named = [s for s in (template.steps if template else []) if s.kind == "agent" and getattr(s, "enabled", True) and (getattr(s, "agent_action", None) or "draft") == "draft" and (s.studio_agent or "").strip().lower() not in ("", "none")]
+    named = [s for s in (template.steps if template else []) if s.kind == "agent" and getattr(s, "enabled", True) and (getattr(s, "agent_action", None) or "draft") == action and (s.studio_agent or "").strip().lower() not in ("", "none")]
     pick = next((s for s in named if label and s.label == label), named[0] if named else None)
     return (pick.studio_agent or "").strip() if pick else ""
 
@@ -68,6 +72,18 @@ async def resolve(session: AsyncSession, seq: Sequence, run: Run) -> Binding | N
     name = _template_agent(setup, step.label)
     if not name:
         return refuse
+    return Binding(name=name, slot_key=None if name == STUB else f"{SLOT_PREFIX}{name}", setup=setup or {}, extra={"studio_agent": name, "contract_version": CONTRACT_VERSION})
+
+
+async def for_stage(session: AsyncSession, seq: Sequence, run: Run, stage: str) -> Binding | None:
+    """The agent for a LATER stage of a new-flow run (redraft, recheck, package): the one the channel template names on the step with that agent action (draft, checker, package). Same hard guard: none named is a refusal,
+    never today's paid agent. None = a channel whose flow is off: today's path. The stub is allowed (its callers say what it can do)."""
+    if not await run_steps.new_flow_on(session, seq):
+        return None
+    setup = await _setup_of(session, seq)
+    name = _template_agent(setup, None, ACTION_OF[stage])
+    if not name:
+        return Binding(name="", slot_key=None, refusal=PICK)
     return Binding(name=name, slot_key=None if name == STUB else f"{SLOT_PREFIX}{name}", setup=setup or {}, extra={"studio_agent": name, "contract_version": CONTRACT_VERSION})
 
 

@@ -30,7 +30,7 @@ async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step
     piece = await session.get(Piece, run.piece_id) if run.piece_id else None
     if piece is None or piece.status != "approved":
         return "Only an approved piece is packaged. This piece is not approved."
-    bound, refusal = await stage_gate.route(session, seq, run)  # a new-flow run never uses the old pipeline slot
+    bound, refusal = await stage_gate.route(session, seq, run, "package")  # a new-flow run never uses the old pipeline slot
     if bound is not None and refusal:
         return refusal
     if bound is not None and bound.stub:

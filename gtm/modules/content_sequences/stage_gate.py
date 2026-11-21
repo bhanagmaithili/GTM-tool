@@ -24,11 +24,11 @@ OLD_SLOTS = ("marketing.content_pipeline", "marketing.content_sequence_run")
 STUB_NO_STAGE = "The stub agent (test) answers the draft and the package inside the CRM; it has no re-check or redraft."
 
 
-async def route(session: AsyncSession, seq: Sequence | None, run: Run) -> tuple[agent_binding.Binding | None, str | None]:
-    """(binding, refusal) for a new-flow run: the binding is None for an old-flow run. A refusal says in words why this stage cannot start; the stub never refuses."""
+async def route(session: AsyncSession, seq: Sequence | None, run: Run, stage: str = "draft") -> tuple[agent_binding.Binding | None, str | None]:
+    """(binding, refusal) for a new-flow run at this stage (draft, redraft, recheck, package): the binding is None for an old-flow run. A refusal says in words why this stage cannot start; the stub never refuses."""
     if seq is None:
         return (agent_binding.Binding(name="", slot_key=None, refusal=agent_binding.PICK), agent_binding.PICK) if run.sequence_id is None and run.channel_key else (None, None)
-    bound = await agent_binding.resolve(session, seq, run)
+    bound = await agent_binding.resolve(session, seq, run) if stage == "draft" else await agent_binding.for_stage(session, seq, run, stage)  # S3: each later stage uses the agent its template step names (checker, package)
     if bound is None:
         return None, None
     if bound.refusal:
@@ -50,7 +50,7 @@ async def package_new_flow(session: AsyncSession, seq: Sequence | None, run: Run
     """The approve hook's package stage for a new-flow run. False for an old-flow run (the caller keeps its own path)."""
     from gtm.modules.content_sequences import agent  # lazy: agent imports this module
 
-    bound, refusal = await route(session, seq, run)
+    bound, refusal = await route(session, seq, run, "package")
     if bound is None:
         return False
     if refusal:
