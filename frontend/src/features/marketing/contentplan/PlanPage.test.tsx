@@ -8,7 +8,8 @@ import { TooltipProvider } from "@/shared/ui";
 import { ApiError } from "@/shared/api/http";
 import { PlanPage } from "./PlanPage";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn(), add: vi.fn(), error: null as unknown }));
+const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn(), add: vi.fn(), create: vi.fn(), admin: true, error: null as unknown }));
+vi.mock("@/shared/session/me", () => ({ useCan: () => api.admin }));
 vi.mock("./planApi", async (original) => ({
   ...(await original<typeof import("./planApi")>()),
   useSlots: (channel: string) => ({ data: api.error ? undefined : api.list(channel), isLoading: false, error: api.error }),
@@ -16,6 +17,7 @@ vi.mock("./planApi", async (original) => ({
   useSaveBrief: () => ({ mutateAsync: api.save, isPending: false }),
   useMoveDate: () => ({ mutateAsync: api.move, isPending: false }),
   useAddSlot: () => ({ mutateAsync: api.add, isPending: false }),
+  useCreateSlots: () => ({ mutateAsync: api.create, isPending: false }),
 }));
 
 const brief = (over = {}) => ({ topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null, ...over });
@@ -40,6 +42,8 @@ describe("PlanPage", () => {
     api.save.mockReset().mockResolvedValue({});
     api.move.mockReset().mockResolvedValue({});
     api.add.mockReset().mockResolvedValue({});
+    api.create.mockReset().mockResolvedValue({ created: 0, channels: [] });
+    api.admin = true;
   });
 
   it("has To plan and In queue as two sections, a Back button, a dropdown filter, no tabs and no review, approve or publish button", () => {
@@ -129,5 +133,18 @@ describe("PlanPage", () => {
     await userEvent.type(dialog.getByLabelText("Topic (optional)"), "Kit refresh");
     await userEvent.click(dialog.getByRole("button", { name: "Add to To plan" }));
     expect(api.add).toHaveBeenCalledWith({ channel: "Employee share kit", publish_on: "2026-12-10", topic: "Kit refresh" });
+  });
+
+  it("Create slots now is for admins only and says how many slots were made, or why a channel made none", async () => {
+    api.create.mockResolvedValue({ created: 2, channels: [{ channel: "Blog articles", created: 2, note: null }, { channel: "Employee share kit", created: 0, note: "set up and approve this channel to start slots." }] });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Create slots now" }));
+    expect(api.create).toHaveBeenCalled();
+    expect(await screen.findByText("2 slots made")).toBeTruthy();
+    expect(screen.getByText("Employee share kit: set up and approve this channel to start slots.")).toBeTruthy();
+    cleanup();
+    api.admin = false;
+    show();
+    expect(screen.queryByRole("button", { name: "Create slots now" })).toBeNull();
   });
 });

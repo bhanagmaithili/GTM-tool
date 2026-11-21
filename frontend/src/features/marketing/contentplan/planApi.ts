@@ -85,3 +85,17 @@ export function useAddSlot() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
   });
 }
+
+export interface CreateAheadResult {
+  created: number;
+  channels: { channel: string; created: number; note?: string | null }[];
+}
+
+/** Make the empty slots now, for every new-flow channel that is set up and approved (the daily sweep does it too). Makes slot rows only. */
+export function useCreateSlots() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<CreateAheadResult>(`${BASE}/slots/create-ahead`, { method: "POST" }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
+  });
+}
