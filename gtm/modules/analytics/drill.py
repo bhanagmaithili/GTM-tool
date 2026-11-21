@@ -138,8 +138,17 @@ async def events(session: AsyncSession, kind: ActivityKind, window: Window, stag
     else:
         found = [event for event in work.events if event.channel == wanted and (event.connected or not connected) and (event.accepted or kind != "linkedin_accepted")]
     if tone:
-        found = [event for event in found if event.contact_id in reach.people and event.tone == tone]
+        found = by_tone(found, tone, reach.people)
     return sorted(found, key=lambda event: event.at, reverse=True)
+
+
+def by_tone(found: list[reach_rules.Event], tone: str, known) -> list[reach_rules.Event]:
+    """The lines of one tone, each person once by their LATEST answer on that channel (a person with two connected calls is one in the count, so one line here)."""
+    latest: dict[tuple[str, uuid.UUID], reach_rules.Event] = {}
+    for event in sorted(found, key=lambda event: event.at):
+        if event.contact_id in known and event.tone:
+            latest[(event.channel, event.contact_id)] = event
+    return [event for event in latest.values() if event.tone == tone]
 
 
 def team_people(reach: Reach, which: Literal["reached", "responded"], live: set[uuid.UUID]) -> set[uuid.UUID]:

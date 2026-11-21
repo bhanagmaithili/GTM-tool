@@ -15160,6 +15160,12 @@
             "title": "Positive",
             "type": "integer"
           },
+          "reached": {
+            "default": 0,
+            "description": "Different people touched in the period (any email, call or LinkedIn touch of the campaign).",
+            "title": "Reached",
+            "type": "integer"
+          },
           "replies": {
             "title": "Replies",
             "type": "integer"
@@ -16609,6 +16615,12 @@
           },
           "positive": {
             "title": "Positive",
+            "type": "integer"
+          },
+          "reached": {
+            "default": 0,
+            "description": "Different people touched in the period (any email, call or LinkedIn touch of the campaign).",
+            "title": "Reached",
             "type": "integer"
           },
           "replies": {
@@ -44894,6 +44906,12 @@
           },
           "positive": {
             "title": "Positive",
+            "type": "integer"
+          },
+          "reached": {
+            "default": 0,
+            "description": "Different people touched in the period (any email, call or LinkedIn touch of the campaign).",
+            "title": "Reached",
             "type": "integer"
           },
           "replies": {

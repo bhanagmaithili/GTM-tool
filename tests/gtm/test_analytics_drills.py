@@ -590,3 +590,19 @@ async def test_the_linkedin_list_line_carries_the_latest_replys_tone_like_the_co
     assert (line["linkedin_replies"], line["linkedin_positive"]) == (1, 1)
     listed = await _get(api, "/api/v2/analytics/activity/team-rows", w["admin"], kind="linkedin_replies", tone="positive")
     assert listed["total"] == len(listed["items"]) == line["linkedin_positive"]
+
+
+async def test_a_person_with_two_connected_calls_is_one_in_the_call_tone_count_and_one_line_in_its_list(api, db_session):
+    """S-1.4/1.5: +ve Response counts people by their latest connected call, and its list has that many lines."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Calls Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"cc.{uuid.uuid4().hex[:6]}@calls.example")
+    for hours, disposition in ((30, "call_back_later_rescheduled"), (20, "demo_scheduled_booked")):
+        await add_activity(db_session, type="call", medium="call", source="manual", created_by_id=w["sdr_id"], created_at=now - timedelta(hours=hours), contact_id=person, call_outcome="connected", metadata={"call_disposition": disposition})
+    await db_session.commit()
+    row = next(r for r in (await _get(api, "/api/v2/analytics/activity", w["admin"]))["sdrs"] if r["id"] == str(w["sdr_id"]))
+    assert (row["call_positive"], row["call_negative"]) == (1, 0)
+    listed = await _get(api, "/api/v2/analytics/activity/team-rows", w["admin"], kind="calls", connected=True, tone="positive")
+    mine = [item for item in listed["items"] if item["account"] == "Calls Co"]
+    assert len(mine) == 1 and mine[0]["outcome"] == "demo_scheduled_booked"

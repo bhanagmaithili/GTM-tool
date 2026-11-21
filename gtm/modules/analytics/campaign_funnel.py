@@ -16,7 +16,7 @@ from sqlalchemy import Integer, String, column, func, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.analytics import campaign_channels as channels
+from gtm.modules.analytics import campaign_answers, campaign_channels as channels
 from gtm.modules.accounts import touch_owners
 from gtm.modules.analytics.funnel_schemas import CampaignDetail, CampaignFunnel, CampaignFunnelRow, FunnelNote, FunnelPeople, FunnelPerson, FunnelRow, Measure
 from gtm.modules.analytics.journey_tables import accounts, meetings, users
@@ -126,7 +126,10 @@ async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID]) ->
 
     runs = (await session.execute(select(_runs).where(_runs.c.enrollment_id.in_(list(by_id))))).all() if by_id else []
     channel, by_hand = await channels.of_runs(session, runs), await channels.done_by_hand(session, runs)
+    # Who answered, by any channel, and how it sounded (S-1.3): the replies below are these answers, and a call step is connected by the call record, not by the step's empty outcome.
+    answers = await campaign_answers.load(session, window, {row.contact_id for row in people})
     before: dict[uuid.UUID, list] = {}
+    calls_made: dict[uuid.UUID, list] = {}
     touched: dict[uuid.UUID, list] = {}  # every kind of touch, calls included: the source channel of a reply (the step a reply counts under still reads emails and LinkedIn only)
     for run in runs:
         row = by_id[run.enrollment_id]
@@ -136,22 +139,28 @@ async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID]) ->
         touched.setdefault(run.enrollment_id, []).append((at, run.kind))
         if run.kind in MESSAGES:
             before.setdefault(run.enrollment_id, []).append((at, run))
+        elif run.kind == "call":
+            calls_made.setdefault(run.enrollment_id, []).append((at, run))
         if at in window:
             found.sends.append(Send(
                 run.enrollment_id, row.sequence_id, owner_of(row), run.kind, run.step_number, run.variant, at, channel=channel[run.id], contact_id=row.contact_id,
-                dial=run.kind == "call", connected=run.kind == "call" and (run.outcome or "") in ("connected", "answered", "callback"),
+                dial=run.kind == "call", connected=run.kind == "call" and ((run.outcome or "") in ("connected", "answered", "callback") or answers.call_connected_near(row.contact_id, at)),
             ))  # fmt: skip
     await channels.mark(session, found.sends)
     for row in people:
-        if row.replied_at not in window:
+        answer = answers.latest(row.contact_id)
+        if answer is None and row.replied_at not in window:
             continue
-        reply = Reply(row.id, row.sequence_id, row.contact_id, owner_of(row), row.replied_at, reply_outcome(row.reply_tone, row.stop_reason, row.reply_outcome))
-        answered = [(at, run) for at, run in before.get(row.id, []) if at <= row.replied_at]
-        if answered:
-            last = max(answered, key=lambda one: one[0])[1]
+        when = answer.at if answer else row.replied_at
+        read = answer.tone if answer and answer.tone in (POSITIVE, NEGATIVE) else row.reply_outcome
+        reply = Reply(row.id, row.sequence_id, row.contact_id, owner_of(row), when, reply_outcome(row.reply_tone, row.stop_reason, read))
+        pool = calls_made if answer and answer.channel == "call" else before
+        made = [(at, run) for at, run in pool.get(row.id, []) if at <= when]
+        if made:
+            last = max(made, key=lambda one: one[0])[1]
             reply.step, reply.kind, reply.variant, reply.channel = last.step_number, last.kind, last.variant, channel[last.id]
-        earlier = [(at, kind) for at, kind in touched.get(row.id, []) if at <= row.replied_at]
-        reply.source = max(earlier, key=lambda one: one[0])[1] if earlier else None
+        earlier = [(at, kind) for at, kind in touched.get(row.id, []) if at <= when]
+        reply.source = answer.channel if answer else (max(earlier, key=lambda one: one[0])[1] if earlier else None)
         found.replies.append(reply)
     await _meetings(session, found.replies)
     return found
@@ -195,7 +204,7 @@ def _row(key: str, label: str, sends: list[Send], replies: list[Reply], detail: 
     return FunnelRow(
         key=key, label=label, detail=detail, sent=len(sends), replies=len(replies), positive=counts[POSITIVE], negative=counts[NEGATIVE], other=counts[OTHER],
         meetings=sum(reply.meeting for reply in replies), meetings_at_account=sum(reply.at_account for reply in replies), dials=len(dials),
-        connected=sum(send.connected for send in dials), uses_calls=bool(dials),
+        connected=sum(send.connected for send in dials), uses_calls=bool(dials), reached=len({send.contact_id for send in sends if send.contact_id}),
     )  # fmt: skip
 
 

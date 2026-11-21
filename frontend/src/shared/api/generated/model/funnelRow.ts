@@ -23,6 +23,8 @@ export interface FunnelRow {
   negative: number;
   other: number;
   positive: number;
+  /** Different people touched in the period (any email, call or LinkedIn touch of the campaign). */
+  reached?: number;
   replies: number;
   /** Every touch of the campaign in the period: emails, calls made, LinkedIn requests and messages, and by-hand touches. */
   sent: number;

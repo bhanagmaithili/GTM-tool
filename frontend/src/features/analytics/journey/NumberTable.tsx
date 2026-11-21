@@ -18,7 +18,13 @@ export interface Column<Row> {
   noTotal?: boolean;
   /** The records behind the number. */
   open?: (row: Row) => void;
+  /** The channel the column belongs to: its cells carry that channel's tint, in light and dark mode. */
+  channel?: Channel;
 }
+
+export type Channel = "call" | "email" | "linkedin";
+const TINT: Record<Channel, string> = { call: "bg-amber-500/10", email: "bg-sky-500/10", linkedin: "bg-violet-500/10" };
+const tint = (column: { channel?: Channel }) => (column.channel ? TINT[column.channel] : "");
 
 interface Props<Row> {
   rows: Row[];
@@ -43,7 +49,7 @@ export function NumberCells<Row>({ row, columns }: { row: Row; columns: Column<R
     const sub = column.sub?.(row);
     const number = cn("font-medium tabular-nums", column.alert?.(row) ? "text-danger" : "text-fg");
     return (
-      <td key={column.key} className="px-2 py-2 text-right align-top whitespace-nowrap last:pr-4">
+      <td key={column.key} className={cn("px-2 py-2 text-right align-top whitespace-nowrap last:pr-4", tint(column))}>
         {column.open && value ? (
           <button type="button" onClick={() => column.open?.(row)} className={cn(number, "hover:underline")}>
             {shown(value)}
@@ -67,7 +73,7 @@ export function NumberTable<Row>({ rows, columns, first, rowKey, total, emptyTex
           <tr className="border-b border-line-subtle text-xs text-fg-muted">
             <th className="sticky left-0 z-[1] bg-surface px-4 py-2 text-left font-medium">{first.label}</th>
             {columns.map((column) => (
-              <th key={column.key} className="px-2 py-2 text-right font-medium whitespace-nowrap last:pr-4">
+              <th key={column.key} className={cn("px-2 py-2 text-right font-medium whitespace-nowrap last:pr-4", tint(column))}>
                 {column.hint ? (
                   <Tooltip content={column.hint}>
                     <span className="cursor-help border-b border-dotted border-line">{column.label}</span>

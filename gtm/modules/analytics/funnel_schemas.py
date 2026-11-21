@@ -26,6 +26,7 @@ class FunnelRow(BaseModel):
     dials: int
     connected: int
     uses_calls: bool = Field(description="False for a rep or step that never dials: shown as 'no calls', not a zero rate.")
+    reached: int = Field(0, description="Different people touched in the period (any email, call or LinkedIn touch of the campaign).")
 
 
 class CampaignFunnelRow(FunnelRow):

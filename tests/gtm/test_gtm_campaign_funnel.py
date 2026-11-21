@@ -222,3 +222,30 @@ async def test_a_meetings_card_names_the_channel_the_title_and_the_reply_that_le
             assert set(by_name) == {"Bob"} and by_name["Bob"]["source"] == "Email" and by_name["Bob"]["meeting_id"] == ids["Bob's team"] and by_name["Bob"]["designation"] is None
         else:
             assert {p["name"].split()[0]: p["source"] for p in listed} == {"Ann": "Phone", "Bob": "Email"}
+
+
+async def test_replies_are_the_answers_by_every_channel_with_their_own_tone_and_a_call_is_connected_by_its_record(api, db_session):
+    """S-1.3: connected calls, LinkedIn replies and email replies are the campaign's replies; the tone is the answer's own; an accepted connect is not a reply."""
+    from tests.gtm.factories import add_activity
+
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await sequence_with(db_session, rep, [email_step(0), call_step(0)], name=f"Answers {uuid.uuid4().hex[:4]}")
+    now = utc_now_naive()
+    people = {}
+    for first in ("Ann", "Bob", "Cy", "Di", "Eve"):
+        contact, _, enrollment = await contact_in(db_session, rep, sequence, first)
+        await sent(db_session, enrollment, 1, 30)
+        people[first] = (contact, enrollment)
+    await sent(db_session, people["Ann"][1], 2, 20, kind="call", status="done")  # the step's own outcome is empty, as in production
+    await sent(db_session, people["Bob"][1], 2, 20, kind="call", status="done")
+    stamp = dict(created_at=now - timedelta(hours=18), created_by_id=rep.user_id)
+    await add_activity(db_session, type="call", medium="call", source="manual", contact_id=people["Ann"][0], call_outcome="connected", metadata={"call_disposition": "demo_scheduled_booked"}, **stamp)
+    await add_activity(db_session, type="call", medium="call", source="manual", contact_id=people["Bob"][0], call_outcome="connected", metadata={"call_disposition": "connected_not_interested"}, **stamp)
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", contact_id=people["Cy"][0], content="Sounds good", metadata={"event": "reply_received", "reply_tone": "positive", "reply_tone_confidence": "high"}, **stamp)
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", contact_id=people["Di"][0], content="ok", metadata={"event": "linkedin_connect_accepted"}, **stamp)  # not an answer
+    await db_session.commit()
+    body = await get(api, rep.user_id, "/funnel")
+    row = next(r for r in body["campaigns"] if r["id"] == str(sequence))
+    assert (row["replies"], row["positive"], row["negative"], row["other"]) == (3, 2, 1, 0)
+    assert row["dials"] == 2 and row["connected"] == 2 and row["reached"] == 5
