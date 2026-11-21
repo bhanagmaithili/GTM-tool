@@ -1,0 +1,69 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import PublishPage from "./PublishPage";
+
+const api = vi.hoisted(() => ({ fetch: vi.fn() }));
+vi.mock("@/shared/api/http", () => ({ apiFetch: api.fetch }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("@/shared/ui", async (original) => ({ ...(await original<object>()), toast }));
+
+const profiles = [{ key: "u1", label: "Rakesh's profile", url: "https://www.linkedin.com/in/rakesh" }, { key: "company", label: "Company page", url: "https://www.linkedin.com/company/beacon" }];
+const row = (more: Record<string, unknown> = {}) => ({ piece_id: "p1", title: "Encore launch post", channel: "LinkedIn company page", destination: "linkedin", state: "ready", publish_date: "2026-11-20T05:00:00", text: "**Hello** LinkedIn", profile: "u1", profiles, post_address: null, posted_at: null, posted_by: null, can_mark_posted: true, note: "By hand", ...more });
+const show = (rows: unknown[]) => {
+  api.fetch.mockImplementation(async (url: string) => (url.startsWith("/api/v2/content-publish") && !url.includes("/p1/") ? { rows } : {}));
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><PublishPage /></MemoryRouter></QueryClientProvider>);
+};
+
+describe("PublishPage", () => {
+  beforeEach(() => {
+    api.fetch.mockReset();
+    toast.success.mockReset();
+    toast.error.mockReset();
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    vi.spyOn(window, "open").mockReturnValue(null);
+  });
+
+  it("says plainly when nothing is open or ready", async () => {
+    show([]);
+    expect(await screen.findByText("Nothing to publish")).toBeTruthy();
+  });
+
+  it("is not open to someone the server refuses", async () => {
+    api.fetch.mockRejectedValue(new Error("Publish is not open to you yet."));
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><PublishPage /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText("Publish isn't open to you yet")).toBeTruthy();
+  });
+
+  it("copies the text, opens the chosen profile, and marks posted only with an address", async () => {
+    show([row()]);
+    fireEvent.click(await screen.findByText("Encore launch post"));
+    fireEvent.click(screen.getByRole("button", { name: "Copy text" }));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Hello LinkedIn"));
+    fireEvent.click(screen.getByRole("button", { name: "Open LinkedIn" }));
+    expect(window.open).toHaveBeenCalledWith("https://www.linkedin.com/in/rakesh", "_blank", "noopener,noreferrer");
+    const mark = screen.getByRole("button", { name: "Mark as posted" });
+    expect((mark as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Post address/), { target: { value: "https://www.linkedin.com/posts/x" } });
+    fireEvent.click(mark);
+    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/p1/linkedin-posted", { method: "POST", body: JSON.stringify({ url: "https://www.linkedin.com/posts/x" }) }));
+  });
+
+  it("shows a Framer piece with no Mark as posted and no Open LinkedIn", async () => {
+    show([row({ destination: "framer", can_mark_posted: false, profiles: [], profile: null, note: "Staged as a draft in Framer." })]);
+    fireEvent.click(await screen.findByText("Encore launch post"));
+    expect(screen.getByText("Staged as a draft in Framer.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mark as posted" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open LinkedIn" })).toBeNull();
+  });
+
+  it("shows a posted piece with its address and who marked it", async () => {
+    show([row({ state: "posted", can_mark_posted: false, post_address: "https://www.linkedin.com/posts/x", posted_at: "2026-11-21T05:00:00", posted_by: "Harika" })]);
+    fireEvent.click(await screen.findByText("Encore launch post"));
+    expect(screen.getByText("https://www.linkedin.com/posts/x")).toBeTruthy();
+    expect(screen.getByText(/by Harika/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mark as posted" })).toBeNull();
+  });
+});
