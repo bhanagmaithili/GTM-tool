@@ -110,6 +110,7 @@ class SlotList(BaseModel):
     to_plan: list[SlotItem]
     in_queue: list[SlotItem]
     channels: list[str]
+    notes: list[str] = Field(default_factory=list, description="Channels on the new flow that make no slots, and why (for example no approved sequence).")
 
 
 class SlotOptions(BaseModel):

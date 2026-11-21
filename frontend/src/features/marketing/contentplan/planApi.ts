@@ -32,6 +32,7 @@ export interface SlotList {
   to_plan: SlotItem[];
   in_queue: SlotItem[];
   channels: string[];
+  notes: string[];
 }
 export interface SlotOptions {
   readers: string[];
