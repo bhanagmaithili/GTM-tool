@@ -67,8 +67,33 @@ async def test_each_missing_part_is_named_and_only_marketing_admins_may_approve(
     assert saved.status_code == 200, saved.text
     await db_session.refresh(channel)
     ready, reason = await channel_ready.channel_ready(db_session, channel)
-    assert ready is False and "the persona" in reason and "the motion" in reason
+    assert ready is False and "persona" in reason and "motion" in reason
     for role in ("marketing_head", "marketing", "admin", "sales_head", "superadmin", "ae", "sdr", "viewer"):
         _, h = await _person(db_session, role)
         assert (await api.put(f"{BASE}/{channel.id}/template/approval", json={"approved": True}, headers=h)).status_code == 403, role
     assert (await api.put(f"{BASE}/{channel.id}/template/approval", json={"approved": True}, headers=raghav)).status_code == 200  # a marketing admin by name
+
+
+async def test_a_project_channel_with_a_once_goal_and_no_start_date_is_not_ready_and_the_button_gap_names_it(api, db_session):
+    owner, ceo = await _person(db_session, "ceo")
+    await seed.apply(db_session, dry_run=False)
+    channel = (await db_session.scalars(select(ChannelRecord).where(ChannelRecord.name.like("ROI calculator%")))).first()
+    channel.new_flow, channel.target_per, channel.target_count = True, "once", 1
+    await db_session.commit()
+    body = {"owner_id": str(owner), "approver_ids": [str(owner)], "persona": "Buyers sizing the cost", "motion": "A - Be found", "rhythm": "once", "steps": [{"kind": "review"}, {"kind": "approve"}, {"kind": "publish"}]}
+    assert (await api.put(f"{BASE}/{channel.id}/template", json=body, headers=ceo)).status_code == 200
+    await db_session.refresh(channel)
+    ready, reason = await channel_ready.channel_ready(db_session, channel)
+    assert ready is False and "Starts on" in reason  # the gate names the missing start date
+    row = next(c for c in (await api.get(BASE, headers=ceo)).json()["channels"] if c["id"] == str(channel.id))
+    assert row["template_ready"] is False and any("Starts on" in g for g in row["template_gaps"])  # so the Approve setup button is disabled with that reason
+    early = await api.put(f"{BASE}/{channel.id}/template/approval", json={"approved": True}, headers=ceo)  # the button is greyed, but even a direct call cannot make the channel ready:
+    assert early.status_code == 200
+    await db_session.refresh(channel)
+    ready, reason = await channel_ready.channel_ready(db_session, channel)
+    assert ready is False and "Starts on" in reason
+    done = await api.put(f"{BASE}/{channel.id}/setup", json={"sections": {"Output goal and schedule": {"period": "once", "starts_on": "2026-12-15"}}}, headers=ceo)
+    assert done.status_code == 200, done.text
+    assert (await api.put(f"{BASE}/{channel.id}/template/approval", json={"approved": True}, headers=ceo)).status_code == 200
+    await db_session.refresh(channel)
+    assert await channel_ready.channel_ready(db_session, channel) == (True, "")

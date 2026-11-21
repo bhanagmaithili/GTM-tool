@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import channel_template, channel_types, edit, setup_spec, target, trail
+from gtm.modules.marketing_plan import channel_ready, channel_template, channel_types, edit, setup_spec, target, trail
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TrailRecord
 from gtm.modules.marketing_plan.vocabulary import group_of
 from gtm.modules.marketing_plan.workflows_schemas import (
@@ -86,7 +86,7 @@ def _row(channel: ChannelRecord, motion: MotionRecord, users: dict[uuid.UUID, Us
     status, reason = status_of(channel)
     labels = dict(setup_spec.STATUSES)
     identity = identity_of(channel, motion)
-    gaps = channel_template.ready_gaps(channel.setup, has_owner=bool(channel.owner_user_id or channel.owner_role), has_approver=_has_approver(channel), has_output_goal=bool(channel.target_count and channel.target_per) or (ctype is not None and ctype.key == setup_spec.PROJECT_TYPE))
+    gaps = channel_ready.all_gaps(channel)  # the template rule plus the page's own "Still to fill in" (one list: the Approve setup button reads it)
     feeds = identity.motions
     return WorkflowChannelRow(
         id=channel.id, name=channel.name, display_name=entry.name if entry else channel.name, category=identity.category, type_key=ctype.key if ctype else None, type_label=ctype.label if ctype else None, motion_key=motion.key,
