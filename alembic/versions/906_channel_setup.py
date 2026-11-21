@@ -1,7 +1,7 @@
 """Marketing Phase 1, T1: a channel's setup and its new-flow flag (21 Nov).
 
-Revision ID: 905
-Revises: 904
+Revision ID: 906
+Revises: 905
 Create Date: 2026-11-21
 
 Schema only: mp_channel.setup (JSONB, default {}) holds the typed setup sections a channel's setup page saves (output schedule, people extras, content template, destination, research inputs,
@@ -13,8 +13,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "905"
-down_revision = "904"
+revision = "906"
+down_revision = "905"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """Content > Research (Marketing Phase 1, track D): one keyword set per planned slot, and the three columns a slot (a run created ahead) needs.
 
 Revision ID: 907
-Revises: 904
+Revises: 906
 Create Date: 2026-11-21
 
 Schema only, reversible, no backfill, no lock-heavy change:
@@ -16,7 +16,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "907"
-down_revision = "904"
+down_revision = "906"
 branch_labels = None
 depends_on = None
 
