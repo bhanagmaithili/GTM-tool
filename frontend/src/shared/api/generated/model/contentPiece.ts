@@ -20,6 +20,7 @@ import type { ContentPieceCheckSummary } from './contentPieceCheckSummary';
 import type { ContentPieceCheckVerdict } from './contentPieceCheckVerdict';
 import type { LinkedClaim } from './linkedClaim';
 import type { ContentPieceCompetitor } from './contentPieceCompetitor';
+import type { ContentPieceCoverFileId } from './contentPieceCoverFileId';
 import type { ContentPieceCtaRoute } from './contentPieceCtaRoute';
 import type { ContentPieceCtaText } from './contentPieceCtaText';
 import type { ContentPieceEditor } from './contentPieceEditor';
@@ -48,6 +49,8 @@ export interface ContentPiece {
   approver: ContentPieceApprover;
   /** The marketing asset the posted URL was written to. */
   asset_id: ContentPieceAssetId;
+  /** How many files are attached (new flow). */
+  attachment_count?: number;
   author: ContentPieceAuthor;
   body: string;
   /** Who a founder or leader post is written for. */
@@ -81,6 +84,8 @@ export interface ContentPiece {
   claims?: LinkedClaim[];
   /** The competitor a comparison page compares us with; empty for every other kind until set. */
   competitor?: ContentPieceCompetitor;
+  /** The piece's cover image: one of its own image files (new flow). */
+  cover_file_id?: ContentPieceCoverFileId;
   created_at: string;
   /** Where the piece's call to action points, if set. */
   cta_route?: ContentPieceCtaRoute;

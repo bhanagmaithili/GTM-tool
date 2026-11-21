@@ -29,6 +29,7 @@ import type {
   ApproveByLink,
   ApproveContentPieceBody,
   ApproveContentSequenceBody,
+  BodyAddPieceFile,
   ContentApprovalSettings,
   ContentApprovalSettingsChange,
   ContentChannelLoad,
@@ -50,6 +51,8 @@ import type {
   ContentStepIn,
   ContentTemplateCreate,
   ContentTemplateItem,
+  CoverChange,
+  FilesUsage,
   FromFinding,
   GetReviewLoadParams,
   HTTPValidationError,
@@ -67,6 +70,7 @@ import type {
   NewsletterCreate,
   NewsletterDelivery,
   NewsletterItem,
+  PieceFiles,
   PublishDetailsIn,
   PublishRefreshed,
   PublishSlotChange,
@@ -543,6 +547,107 @@ export function useGetContentPieceCounts<TData = Awaited<ReturnType<typeof getCo
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetContentPieceCountsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * How many files the pieces hold and how many bytes they take, so growth is visible. Marketing admins only.
+ * @summary Get Piece Files Usage
+ */
+export const getGetPieceFilesUsageUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/files/usage`
+}
+
+export const getPieceFilesUsage = async ( options?: RequestInit): Promise<FilesUsage> => {
+  
+  return apiFetch<FilesUsage>(getGetPieceFilesUsageUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetPieceFilesUsageQueryKey = () => {
+    return [
+    `/api/v2/content-pieces/files/usage`
+    ] as const;
+    }
+
+    
+export const getGetPieceFilesUsageQueryOptions = <TData = Awaited<ReturnType<typeof getPieceFilesUsage>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPieceFilesUsage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPieceFilesUsageQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPieceFilesUsage>>> = ({ signal }) => getPieceFilesUsage({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPieceFilesUsage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPieceFilesUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getPieceFilesUsage>>>
+export type GetPieceFilesUsageQueryError = unknown
+
+
+export function useGetPieceFilesUsage<TData = Awaited<ReturnType<typeof getPieceFilesUsage>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPieceFilesUsage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPieceFilesUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getPieceFilesUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPieceFilesUsage<TData = Awaited<ReturnType<typeof getPieceFilesUsage>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPieceFilesUsage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPieceFilesUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getPieceFilesUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPieceFilesUsage<TData = Awaited<ReturnType<typeof getPieceFilesUsage>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPieceFilesUsage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Piece Files Usage
+ */
+
+export function useGetPieceFilesUsage<TData = Awaited<ReturnType<typeof getPieceFilesUsage>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPieceFilesUsage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPieceFilesUsageQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -2385,6 +2490,435 @@ export const useCommentOnContentPiece = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Choose the cover image among the piece's own images, or clear it.
+ * @summary Set Piece Cover
+ */
+export const getSetPieceCoverUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/cover-file`
+}
+
+export const setPieceCover = async (pieceId: string,
+    coverChange: CoverChange, options?: RequestInit): Promise<PieceFiles> => {
+  
+  return apiFetch<PieceFiles>(getSetPieceCoverUrl(pieceId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      coverChange,)
+  }
+);}
+
+
+
+
+export const getSetPieceCoverMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPieceCover>>, TError,{pieceId: string;data: CoverChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setPieceCover>>, TError,{pieceId: string;data: CoverChange}, TContext> => {
+
+const mutationKey = ['setPieceCover'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setPieceCover>>, {pieceId: string;data: CoverChange}> = (props) => {
+          const {pieceId,data} = props ?? {};
+
+          return  setPieceCover(pieceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetPieceCoverMutationResult = NonNullable<Awaited<ReturnType<typeof setPieceCover>>>
+    export type SetPieceCoverMutationBody = CoverChange
+    export type SetPieceCoverMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Piece Cover
+ */
+export const useSetPieceCover = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPieceCover>>, TError,{pieceId: string;data: CoverChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setPieceCover>>,
+        TError,
+        {pieceId: string;data: CoverChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSetPieceCoverMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary List Piece Files
+ */
+export const getListPieceFilesUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/files`
+}
+
+export const listPieceFiles = async (pieceId: string, options?: RequestInit): Promise<PieceFiles> => {
+  
+  return apiFetch<PieceFiles>(getListPieceFilesUrl(pieceId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListPieceFilesQueryKey = (pieceId?: string,) => {
+    return [
+    `/api/v2/content-pieces/${pieceId}/files`
+    ] as const;
+    }
+
+    
+export const getListPieceFilesQueryOptions = <TData = Awaited<ReturnType<typeof listPieceFiles>>, TError = HTTPValidationError>(pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPieceFiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPieceFilesQueryKey(pieceId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPieceFiles>>> = ({ signal }) => listPieceFiles(pieceId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(pieceId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPieceFiles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPieceFilesQueryResult = NonNullable<Awaited<ReturnType<typeof listPieceFiles>>>
+export type ListPieceFilesQueryError = HTTPValidationError
+
+
+export function useListPieceFiles<TData = Awaited<ReturnType<typeof listPieceFiles>>, TError = HTTPValidationError>(
+ pieceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPieceFiles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPieceFiles>>,
+          TError,
+          Awaited<ReturnType<typeof listPieceFiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPieceFiles<TData = Awaited<ReturnType<typeof listPieceFiles>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPieceFiles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPieceFiles>>,
+          TError,
+          Awaited<ReturnType<typeof listPieceFiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPieceFiles<TData = Awaited<ReturnType<typeof listPieceFiles>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPieceFiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Piece Files
+ */
+
+export function useListPieceFiles<TData = Awaited<ReturnType<typeof listPieceFiles>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPieceFiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPieceFilesQueryOptions(pieceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Attach one PNG, JPEG, WebP or PDF (5 MB, 10 per piece). Its real type is read from its first bytes; its name and the browser's type are not trusted.
+ * @summary Add Piece File
+ */
+export const getAddPieceFileUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/files`
+}
+
+export const addPieceFile = async (pieceId: string,
+    bodyAddPieceFile: BodyAddPieceFile, options?: RequestInit): Promise<PieceFiles> => {
+    const formData = new FormData();
+formData.append(`file`, bodyAddPieceFile.file)
+
+  return apiFetch<PieceFiles>(getAddPieceFileUrl(pieceId),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getAddPieceFileMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPieceFile>>, TError,{pieceId: string;data: BodyAddPieceFile}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addPieceFile>>, TError,{pieceId: string;data: BodyAddPieceFile}, TContext> => {
+
+const mutationKey = ['addPieceFile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addPieceFile>>, {pieceId: string;data: BodyAddPieceFile}> = (props) => {
+          const {pieceId,data} = props ?? {};
+
+          return  addPieceFile(pieceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddPieceFileMutationResult = NonNullable<Awaited<ReturnType<typeof addPieceFile>>>
+    export type AddPieceFileMutationBody = BodyAddPieceFile
+    export type AddPieceFileMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Piece File
+ */
+export const useAddPieceFile = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPieceFile>>, TError,{pieceId: string;data: BodyAddPieceFile}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addPieceFile>>,
+        TError,
+        {pieceId: string;data: BodyAddPieceFile},
+        TContext
+      > => {
+
+      const mutationOptions = getAddPieceFileMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Remove Piece File
+ */
+export const getRemovePieceFileUrl = (pieceId: string,
+    fileId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/files/${fileId}`
+}
+
+export const removePieceFile = async (pieceId: string,
+    fileId: string, options?: RequestInit): Promise<PieceFiles> => {
+  
+  return apiFetch<PieceFiles>(getRemovePieceFileUrl(pieceId,fileId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getRemovePieceFileMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removePieceFile>>, TError,{pieceId: string;fileId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removePieceFile>>, TError,{pieceId: string;fileId: string}, TContext> => {
+
+const mutationKey = ['removePieceFile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removePieceFile>>, {pieceId: string;fileId: string}> = (props) => {
+          const {pieceId,fileId} = props ?? {};
+
+          return  removePieceFile(pieceId,fileId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemovePieceFileMutationResult = NonNullable<Awaited<ReturnType<typeof removePieceFile>>>
+    
+    export type RemovePieceFileMutationError = HTTPValidationError
+
+    /**
+ * @summary Remove Piece File
+ */
+export const useRemovePieceFile = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removePieceFile>>, TError,{pieceId: string;fileId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removePieceFile>>,
+        TError,
+        {pieceId: string;fileId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRemovePieceFileMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The file itself. The type sent is the one read from its bytes, with nosniff, so a browser never guesses another.
+ * @summary Download Piece File
+ */
+export const getDownloadPieceFileUrl = (pieceId: string,
+    fileId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/files/${fileId}`
+}
+
+export const downloadPieceFile = async (pieceId: string,
+    fileId: string, options?: RequestInit): Promise<unknown> => {
+  
+  return apiFetch<unknown>(getDownloadPieceFileUrl(pieceId,fileId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getDownloadPieceFileQueryKey = (pieceId?: string,
+    fileId?: string,) => {
+    return [
+    `/api/v2/content-pieces/${pieceId}/files/${fileId}`
+    ] as const;
+    }
+
+    
+export const getDownloadPieceFileQueryOptions = <TData = Awaited<ReturnType<typeof downloadPieceFile>>, TError = HTTPValidationError>(pieceId: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPieceFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadPieceFileQueryKey(pieceId,fileId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadPieceFile>>> = ({ signal }) => downloadPieceFile(pieceId,fileId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(pieceId && fileId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadPieceFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadPieceFileQueryResult = NonNullable<Awaited<ReturnType<typeof downloadPieceFile>>>
+export type DownloadPieceFileQueryError = HTTPValidationError
+
+
+export function useDownloadPieceFile<TData = Awaited<ReturnType<typeof downloadPieceFile>>, TError = HTTPValidationError>(
+ pieceId: string,
+    fileId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPieceFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadPieceFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadPieceFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadPieceFile<TData = Awaited<ReturnType<typeof downloadPieceFile>>, TError = HTTPValidationError>(
+ pieceId: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPieceFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadPieceFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadPieceFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadPieceFile<TData = Awaited<ReturnType<typeof downloadPieceFile>>, TError = HTTPValidationError>(
+ pieceId: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPieceFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Download Piece File
+ */
+
+export function useDownloadPieceFile<TData = Awaited<ReturnType<typeof downloadPieceFile>>, TError = HTTPValidationError>(
+ pieceId: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPieceFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadPieceFileQueryOptions(pieceId,fileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * After you posted an approved piece by hand: say where. A public address (written to the piece's marketing asset, starts the measure), or for a newsletter Sent from Brevo with its send date, or an explicit No link (no measure starts).
  * @summary Mark Content Piece Posted
  */

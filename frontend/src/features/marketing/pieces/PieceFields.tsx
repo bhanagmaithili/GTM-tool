@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import type { ContentPieceChange, ContentPieceDetail } from "@/shared/api/generated/model";
 import { Field, Input, Select } from "@/shared/ui";
+import { PieceAttachments } from "./PieceAttachments";
 import { onNewFlow } from "./newFlowFlag";
 
 const MINUTE = 60_000;
@@ -55,6 +56,7 @@ export function PieceFields({ piece, busy, save }: { piece: ContentPieceDetail; 
           <option value="plain">Plain text</option>
         </Select>
       </Field>
+      <PieceAttachments piece={piece} />
       <p className="text-sm text-fg-muted">The call to action and byline go to the website draft. Nothing here sends or posts.</p>
     </section>
   );

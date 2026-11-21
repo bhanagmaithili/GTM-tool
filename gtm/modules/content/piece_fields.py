@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import draft_text
+from gtm.modules.content import draft_text, piece_files
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import ContentPiece, MissingField
 from gtm.modules.marketing_plan import channel_types
@@ -72,8 +72,8 @@ def _internal_links(body: str) -> int:
     return sum(1 for url in _LINK.findall(body or "") if url.startswith("/") or "beacon.li" in url)
 
 
-def missing(piece: Piece, record: ChannelRecord) -> list[tuple[str, str]]:
-    """[(field, plain-words reason)] for each ticked required field that is still empty. Cover image and Attachments wait for slice E3 and are never reported here."""
+def missing(piece: Piece, record: ChannelRecord, files: int = 0) -> list[tuple[str, str]]:
+    """[(field, plain-words reason)] for each ticked required field that is still empty. Cover image is the piece's own cover file; Attachments is its file count (``files``)."""
     tpl = _template(record)
     ticked = set(tpl.get("required_fields") or [])
     body = piece.body or ""
@@ -88,6 +88,10 @@ def missing(piece: Piece, record: ChannelRecord) -> list[tuple[str, str]]:
         out.append(("meta_description", "Add a meta description (Publish details)."))
     if "Slug" in ticked and not seen.slug:
         out.append(("slug", "Add the page address (slug) (Publish details)."))
+    if "Cover image" in ticked and piece.cover_file_id is None:
+        out.append(("cover_image", "Attach an image and choose it as the cover (Attachments)."))
+    if "Attachments" in ticked and files < 1:
+        out.append(("attachments", "Attach at least one file (Attachments)."))
     if "Call to action" in ticked and not (piece.cta_text or (draft and (draft.cta or draft.cta_blocks))):
         out.append(("cta", "Add a call to action (Call to action box)."))
     if ("Sources" in ticked or tpl.get("sources_required") is True) and not (piece.fact_ids or _SOURCE.search(body) or _LINK.search(body)):
@@ -104,13 +108,15 @@ def missing(piece: Piece, record: ChannelRecord) -> list[tuple[str, str]]:
 async def decorate(session: AsyncSession, pieces: list[Piece], items: list[ContentPiece]) -> None:
     """Fill the new-flow fields on the read: the piece's own cta/editor, whether its channel is on the new flow, the editor to open, and what is still missing."""
     on = await records(session)
+    n_files = await piece_files.counts(session, [p.id for p in pieces]) if on else {}
     for piece, item in zip(pieces, items, strict=True):
         record = record_of(on, piece.channel) if on else None
         if record is not None:  # an old channel reads exactly as before: no call to action or editor choice of its own
             item.cta_text, item.cta_route, item.editor = piece.cta_text, piece.cta_route, piece.editor
         item.new_flow = record is not None
         item.rich_editor = rich_editor(piece, record)
-        item.required_missing = [MissingField(field=f, reason=r) for f, r in missing(piece, record)] if record else []
+        item.cover_file_id, item.attachment_count = (piece.cover_file_id, n_files.get(piece.id, 0)) if record else (None, 0)
+        item.required_missing = [MissingField(field=f, reason=r) for f, r in missing(piece, record, n_files.get(piece.id, 0))] if record else []
 
 
 async def need_required(session: AsyncSession, piece: Piece) -> None:
@@ -118,7 +124,7 @@ async def need_required(session: AsyncSession, piece: Piece) -> None:
     record = record_of(await records(session), piece.channel)
     if record is None:
         return
-    if left := missing(piece, record):
+    if left := missing(piece, record, await piece_files.count_of(session, piece.id)):
         raise Unprocessable("Fill these in before sending it for review: " + " ".join(f"{reason}" for _, reason in left))
 
 

@@ -11624,6 +11624,20 @@
         "title": "Blocker",
         "type": "object"
       },
+      "Body_add_piece_file": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_add_piece_file",
+        "type": "object"
+      },
       "Body_apply_claims_import": {
         "properties": {
           "confirm_sha": {
@@ -22034,6 +22048,12 @@
             "description": "The marketing asset the posted URL was written to.",
             "title": "Asset Id"
           },
+          "attachment_count": {
+            "default": 0,
+            "description": "How many files are attached (new flow).",
+            "title": "Attachment Count",
+            "type": "integer"
+          },
           "author": {
             "anyOf": [
               {
@@ -22187,6 +22207,19 @@
             ],
             "description": "The competitor a comparison page compares us with; empty for every other kind until set.",
             "title": "Competitor"
+          },
+          "cover_file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The piece's cover image: one of its own image files (new flow).",
+            "title": "Cover File Id"
           },
           "created_at": {
             "format": "date-time",
@@ -23039,6 +23072,12 @@
             "description": "The marketing asset the posted URL was written to.",
             "title": "Asset Id"
           },
+          "attachment_count": {
+            "default": 0,
+            "description": "How many files are attached (new flow).",
+            "title": "Attachment Count",
+            "type": "integer"
+          },
           "author": {
             "anyOf": [
               {
@@ -23198,6 +23237,19 @@
             ],
             "description": "The competitor a comparison page compares us with; empty for every other kind until set.",
             "title": "Competitor"
+          },
+          "cover_file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The piece's cover image: one of its own image files (new flow).",
+            "title": "Cover File Id"
           },
           "created_at": {
             "format": "date-time",
@@ -25917,6 +25969,25 @@
           "accept_rate"
         ],
         "title": "Counters",
+        "type": "object"
+      },
+      "CoverChange": {
+        "properties": {
+          "file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the piece's own image files; empty clears the cover.",
+            "title": "File Id"
+          }
+        },
+        "title": "CoverChange",
         "type": "object"
       },
       "CoverageReport": {
@@ -42474,6 +42545,39 @@
           "options"
         ],
         "title": "FieldUpdate",
+        "type": "object"
+      },
+      "FilesUsage": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "max_files": {
+            "title": "Max Files",
+            "type": "integer"
+          },
+          "pieces": {
+            "title": "Pieces",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "pieces",
+          "bytes",
+          "max_bytes",
+          "max_files"
+        ],
+        "title": "FilesUsage",
         "type": "object"
       },
       "FillResult": {
@@ -76034,6 +76138,104 @@
           "answer"
         ],
         "title": "PieceFaqItem",
+        "type": "object"
+      },
+      "PieceFile": {
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_cover": {
+            "default": false,
+            "title": "Is Cover",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "image",
+              "pdf"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "description": "Bytes.",
+            "title": "Size",
+            "type": "integer"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "description": "The authenticated download address (no public address exists).",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "content_type",
+          "kind",
+          "size",
+          "uploaded_at",
+          "url"
+        ],
+        "title": "PieceFile",
+        "type": "object"
+      },
+      "PieceFiles": {
+        "properties": {
+          "can_change": {
+            "description": "You may add, remove or choose the cover: its author or an admin, until it is posted.",
+            "title": "Can Change",
+            "type": "boolean"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/PieceFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "max_files": {
+            "title": "Max Files",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "max_bytes",
+          "max_files",
+          "can_change"
+        ],
+        "title": "PieceFiles",
         "type": "object"
       },
       "PieceRunActions": {
@@ -128580,6 +128782,29 @@
         ]
       }
     },
+    "/api/v2/content-pieces/files/usage": {
+      "get": {
+        "description": "How many files the pieces hold and how many bytes they take, so growth is visible. Marketing admins only.",
+        "operationId": "get_piece_files_usage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilesUsage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Piece Files Usage",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
     "/api/v2/content-pieces/from-finding": {
       "post": {
         "description": "The draft Website fix for an audit finding. Asking again for the same open finding returns the same piece; a finding that is fixed or dismissed makes nothing.",
@@ -129535,6 +129760,263 @@
         },
         "summary": "Comment On Content Piece",
         "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/cover-file": {
+      "put": {
+        "description": "Choose the cover image among the piece's own images, or clear it.",
+        "operationId": "set_piece_cover",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Piece Cover",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/files": {
+      "get": {
+        "operationId": "list_piece_files",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Piece Files",
+        "tags": [
+          "content",
+          "content"
+        ]
+      },
+      "post": {
+        "description": "Attach one PNG, JPEG, WebP or PDF (5 MB, 10 per piece). Its real type is read from its first bytes; its name and the browser's type are not trusted.",
+        "operationId": "add_piece_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_piece_file"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Piece File",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/files/{file_id}": {
+      "delete": {
+        "operationId": "remove_piece_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Piece File",
+        "tags": [
+          "content",
+          "content"
+        ]
+      },
+      "get": {
+        "description": "The file itself. The type sent is the one read from its bytes, with nosniff, so a browser never guesses another.",
+        "operationId": "download_piece_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Piece File",
+        "tags": [
+          "content",
           "content"
         ]
       }
