@@ -14,6 +14,7 @@ export function AgentModeSwitch({ data }: { data: WorkflowChannelDetail }) {
   const [refused, setRefused] = useState<string | null>(null);
   if (!view || !meCan(me, "marketing_admin") || !view.editable || view.allow_agent === false) return null;
   const mode = view.template.agent_mode ?? "test";
+  const ceo = me?.role === "ceo"; // plugging in live agents is the CEO's own act (like switching a channel on); a marketing admin can still put a live channel back on test
   const change = (next: "test" | "live") => {
     if (next === mode) return;
     setRefused(null);
@@ -23,10 +24,11 @@ export function AgentModeSwitch({ data }: { data: WorkflowChannelDetail }) {
     <section className="flex flex-col gap-1.5 rounded-md border border-line-subtle bg-surface-overlay p-3" aria-label="Agent mode">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-sm font-semibold">Agent mode</h3>
-        <Segmented label="Agent mode" value={mode} onChange={change} options={[{ value: "test", label: "Test (stub)" }, { value: "live", label: "Live agents" }]} />
+        <Segmented label="Agent mode" value={mode} onChange={change} disabled={!ceo && mode === "test"} options={[{ value: "test", label: "Test (stub)" }, { value: "live", label: "Live agents" }]} />
         {switching ? <span className="text-xs text-fg-muted">Switching…</span> : null}
       </div>
       <p className="text-xs text-fg-muted">{mode === "live" ? "Live: the agent steps use the agents for this kind of channel. Real agents can run and cost money, within the daily spend cap." : "Test: every agent step uses the stub inside the CRM. Nothing real runs and nothing costs money."} {!view.saved ? "Save the steps first: the mode applies to the saved steps." : ""}</p>
+      {!ceo ? <p className="text-xs text-fg-muted" data-testid="agent-mode-ceo">Only the CEO plugs in live agents.</p> : null}
       {refused ? <p role="alert" className="text-xs text-danger" data-testid="agent-mode-refused">{refused}</p> : null}
     </section>
   );

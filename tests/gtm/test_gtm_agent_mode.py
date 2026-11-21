@@ -31,6 +31,10 @@ async def test_live_is_refused_until_every_agent_has_a_ready_slot_and_the_cap_is
     url = await _ready_template(api, ceo, owner, channel)
     mode = f"{url}/agent-mode"
     assert (await api.put(mode, json={"mode": "live"}, headers=harika)).status_code == 403  # admins only
+    _, raghav = await _person(db_session, "marketing_head", grant=True)  # a marketing admin by name, not the CEO
+    gate = await api.put(mode, json={"mode": "live"}, headers=raghav)
+    assert gate.status_code == 403 and "Only the CEO plugs in live agents" in gate.text  # live is the CEO's own gate, like switching a channel on
+    assert (await api.put(mode, json={"mode": "test"}, headers=raghav)).status_code == 200  # test stays a marketing admin's
     bare = {**(await api.get(url, headers=ceo)).json()["template"], "motion": None}
     await api.put(url, json=bare, headers=ceo)  # no sales motion chosen
     nomotion = await api.put(mode, json={"mode": "live"}, headers=ceo)

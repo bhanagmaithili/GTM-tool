@@ -8,7 +8,7 @@ from fastapi import APIRouter
 
 from gtm.modules.marketing_plan import workflows, workflows_agents
 from gtm.modules.marketing_plan.channel_template import AgentModeBody, ChannelTemplate, ChannelTemplateView, TemplateApprovalBody
-from gtm.modules.marketing_plan.access import MarketingAdmin, MarketingCeo
+from gtm.modules.marketing_plan.access import MarketingAdmin, MarketingCeo, require_ceo
 from gtm.modules.marketing_plan.workflows_schemas import WorkflowChannelDetail, WorkflowChannelList, WorkflowNewFlowBody, WorkflowSetupBody, WorkflowTypeInfo
 from gtm.platform.db import DbSession
 
@@ -73,7 +73,9 @@ async def workflow_approve_template(channel_id: uuid.UUID, body: TemplateApprova
 
 @router.put("/channels/{channel_id}/template/agent-mode", response_model=ChannelTemplateView)
 async def workflow_agent_mode(channel_id: uuid.UUID, body: AgentModeBody, session: DbSession, actor: MarketingAdmin) -> ChannelTemplateView:
-    """The admin switch: test (the stub inside the CRM) or live (the agents for this kind of channel). Live is refused with the reason unless every agent has a ready Studio slot and the daily spend cap is above 0. Never automatic."""
+    """The switch: test (the stub inside the CRM, a marketing admin) or live (the CEO only) (the agents for this kind of channel). Live is refused with the reason unless every agent has a ready Studio slot and the daily spend cap is above 0. Never automatic."""
+    if body.mode == "live":
+        require_ceo(actor, "Only the CEO plugs in live agents.")  # test stays a marketing admin's; live is the CEO's own gate, like switching a channel on
     await workflows_agents.set_agent_mode(session, actor.user_id, channel_id, body.mode)
     await session.commit()
     return await workflows.template_detail(session, channel_id)

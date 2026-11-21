@@ -10,7 +10,7 @@ import { SectionPeople } from "./SectionPeople";
 import { SectionSteps } from "./SectionSteps";
 
 const h = vi.hoisted(() => ({ role: "ceo", agent: vi.fn(), view: null as unknown, save: vi.fn(), approve: vi.fn(), setup: vi.fn() }));
-vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role, is_admin: false, capabilities: [] } }) }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role, is_admin: false, capabilities: h.role === "marketing_head" ? ["marketing_admin"] : [] } }) }));
 vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
   useWorkflowTemplate: () => ({ isPending: false, isError: false, data: h.view }),
   useWorkflowSaveTemplate: () => ({ mutate: h.save, isPending: false }),
@@ -232,5 +232,19 @@ describe("Agent mode switch", () => {
     h.view = view({ allow_agent: false, template: { piece_kind: "post", rhythm: "once", approver_ids: [], steps } });
     wrap(<SectionSteps data={data} readOnly={false} />);
     expect(screen.queryByRole("radio", { name: "Live agents" })).toBeNull(); // a project has no agents and no switch
+  });
+  it("a marketing admin who is not the CEO sees the control disabled with the reason on test, and can still put a live channel back on test", async () => {
+    h.role = "marketing_head";
+    h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], agent_mode: "test", steps } });
+    const first = wrap(<SectionSteps data={data} readOnly={false} />);
+    expect((screen.getByRole("radio", { name: "Live agents" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("agent-mode-ceo").textContent).toBe("Only the CEO plugs in live agents.");
+    first.unmount();
+    h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], agent_mode: "live", steps } });
+    h.agent.mockReset();
+    wrap(<SectionSteps data={data} readOnly={false} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Test (stub)" }));
+    expect(h.agent.mock.calls[0][0]).toEqual({ channelId: "c1", data: { mode: "test" } });
+    h.role = "ceo";
   });
 });

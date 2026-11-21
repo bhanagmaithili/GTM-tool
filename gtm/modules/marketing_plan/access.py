@@ -42,3 +42,9 @@ async def marketing_ceo(session: DbSession, actor: CurrentActor) -> Actor:
 
 
 MarketingCeo = Annotated[Actor, Depends(marketing_ceo)]
+
+
+def require_ceo(actor: Actor, why: str) -> None:
+    """The same CEO-only rule as the new-flow switch (the CEO by role; a named marketing admin does not pass), for an action inside a route that a marketing admin may otherwise call."""
+    if actor.role != "ceo":
+        raise Forbidden(why)
