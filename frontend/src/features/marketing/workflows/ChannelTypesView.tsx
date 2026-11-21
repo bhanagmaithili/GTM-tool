@@ -7,6 +7,9 @@ import { Tag } from "@/shared/ui";
 import { CategoryTabs } from "./CategoryTabs";
 import { orderCategories } from "./categories";
 
+/** The spec name from the registry (display_name); the plan's own wording can carry extra words such as "(6 sequences)". Falls back to the plan name until the server sends it. */
+const shownName = (r: WorkflowChannelRow): string => (r as WorkflowChannelRow & { display_name?: string }).display_name || r.name;
+
 const pill = "max-w-full break-words rounded-full border border-line-subtle bg-surface-overlay px-2 py-0.5 text-xs";
 
 function Chain({ steps }: { steps: string[] }) {
@@ -40,7 +43,7 @@ function Detail({ type, rows, categories, category, total }: { type: WorkflowTyp
           if (inCategory.length === 0) return null;
           return (
             <div key={c} className="flex flex-col gap-1"><span className="text-xs text-fg-subtle">{c}</span>
-              <div className="flex flex-wrap gap-1.5">{inCategory.map((r) => <Link key={r.id} to={`/marketing/workflows/channels/${r.id}`} className={cn(pill, "text-accent hover:underline")}>{r.name}</Link>)}</div>
+              <div className="flex flex-wrap gap-1.5">{inCategory.map((r) => <Link key={r.id} to={`/marketing/workflows/channels/${r.id}`} className={cn(pill, "text-accent hover:underline")}>{shownName(r)}</Link>)}</div>
             </div>
           );
         })}
