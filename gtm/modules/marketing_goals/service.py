@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.marketing_goals import history, vocabulary
 from gtm.modules.marketing_goals.models import GoalRecord, GoalTargetRecord
-from gtm.modules.marketing_goals.schemas import GoalBody, GoalChange, GoalTarget, GoalView, TargetChange
+from gtm.modules.marketing_goals.schemas import AppliesChoice, GoalBody, GoalChange, GoalTarget, GoalView, TargetChange
 from gtm.modules.marketing_plan.channel_types import entry_of
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.platform.errors import NotFound, Unprocessable
@@ -169,3 +169,19 @@ async def for_channel(session: AsyncSession, channel_id: uuid.UUID) -> tuple[lis
     category = category_of(channel)
     higher = [g for g in (await session.scalars(higher_q.order_by(GoalRecord.created_at))).all() if g.motion_id == channel.motion_id or (category and g.category == category)]
     return await views(session, own), await views(session, higher)
+
+
+async def applies_choices(session: AsyncSession) -> dict[str, list[AppliesChoice]]:
+    """The 'Applies to' dropdown for each level: the motions (by name), the seven categories, and every channel in the plan (by id, shown by name)."""
+    motions = (await session.scalars(select(MotionRecord).order_by(MotionRecord.sort_order, MotionRecord.name))).all()
+    channels = (await session.scalars(select(ChannelRecord).order_by(ChannelRecord.name))).all()
+    return {
+        "motion": [AppliesChoice(value=m.name, label=m.name) for m in motions],
+        "category": [AppliesChoice(value=c, label=c) for c in vocabulary.CATEGORIES],
+        "channel": [AppliesChoice(value=str(c.id), label=c.name) for c in channels],
+    }
+
+
+async def people(session: AsyncSession) -> list[PersonRef]:
+    found = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
+    return [PersonRef(id=u.id, name=u.name) for u in found]

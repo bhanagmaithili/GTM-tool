@@ -1,11 +1,10 @@
 import { useState } from "react";
 
-import { isApiError } from "@/shared/api/http";
-import { Button, ErrorState, Field, Input, Select, Skeleton, Textarea, toast } from "@/shared/ui";
-import { type Goal, type Person, useAddGoal, useArchiveGoal, useChangeTarget, useChannelGoals, useGoalOptions } from "./goalsApi";
-
-const problem = (error: unknown, fallback: string) => (isApiError(error) ? error.message : fallback);
-const day = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+import { Button, ErrorState, Skeleton } from "@/shared/ui";
+import { AddGoalForm } from "./AddGoalForm";
+import { day } from "./goalFormat";
+import { GoalRow } from "./GoalParts";
+import { type Person, useChannelGoals } from "./goalsApi";
 
 function OutputBlock({ output }: { output: NonNullable<ReturnType<typeof useChannelGoals>["data"]>["output"] }) {
   const parts = [
@@ -27,137 +26,6 @@ function OutputBlock({ output }: { output: NonNullable<ReturnType<typeof useChan
   );
 }
 
-function History({ goal }: { goal: Goal }) {
-  return (
-    <ul aria-label={`Target history of ${goal.metric_label}`} className="flex flex-col gap-0.5 text-xs text-fg-muted">
-      {[...goal.history].reverse().map((t) => (
-        <li key={`${t.effective_from}-${t.at}`}>
-          {t.target} from {day(t.effective_from)}
-          {t.reason ? `: ${t.reason}` : ""}
-          {t.by ? ` (${t.by.name})` : ""}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function ChangeTarget({ goal, onDone }: { goal: Goal; onDone: () => void }) {
-  const options = useGoalOptions().data;
-  const change = useChangeTarget();
-  const [target, setTarget] = useState("");
-  const [from, setFrom] = useState("period_start");
-  const [chosen, setChosen] = useState("");
-  const [reason, setReason] = useState("");
-  const ready = target.trim() !== "" && !Number.isNaN(Number(target)) && (from !== "date" || chosen !== "");
-  return (
-    <form
-      aria-label="Change target"
-      className="flex flex-col gap-2 rounded border border-line-subtle p-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        change.mutate(
-          { goalId: goal.id, body: { target: Number(target), effective_from: from, effective_date: from === "date" ? chosen : null, reason: reason.trim() || undefined } },
-          { onSuccess: () => { toast.success("Target changed. Earlier periods keep the old one."); onDone(); }, onError: (err) => toast.error(problem(err, "Couldn't change the target.")) },
-        );
-      }}
-    >
-      <Field label="New target"><Input type="number" min={0} value={target} onChange={(e) => setTarget(e.target.value)} /></Field>
-      <Field label="Effective from">
-        <Select value={from} onChange={(e) => setFrom(e.target.value)}>
-          {Object.entries(options?.effective_from ?? { period_start: "Start of the current period", today: "Today", date: "A date I choose" }).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-        </Select>
-      </Field>
-      {from === "date" ? <Field label="Date"><Input type="date" value={chosen} onChange={(e) => setChosen(e.target.value)} /></Field> : null}
-      <Field label="Reason"><Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-      <p className="text-xs text-fg-muted">Earlier periods keep the target that applied then. The latest target is the one used from its date.</p>
-      <span className="flex gap-2">
-        <Button size="sm" type="submit" disabled={!ready || change.isPending}>Save target</Button>
-        <Button size="sm" variant="ghost" type="button" onClick={onDone}>Cancel</Button>
-      </span>
-    </form>
-  );
-}
-
-function GoalRow({ goal, canEdit }: { goal: Goal; canEdit: boolean }) {
-  const [open, setOpen] = useState(false);
-  const archive = useArchiveGoal();
-  return (
-    <li className="flex flex-col gap-1 py-2">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-sm text-fg">
-          <strong>{goal.metric_label}</strong>: {goal.target ?? "no target yet"} · {goal.measured_label.toLowerCase()}
-          {goal.by_date ? ` ${day(goal.by_date)}` : ""} · {goal.owner.name}
-        </span>
-        {canEdit ? (
-          <span className="flex gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setOpen(!open)}>Change target</Button>
-            <Button size="sm" variant="ghost" disabled={archive.isPending} onClick={() => { if (window.confirm("Archive this goal? It keeps its history and leaves the Goals page.")) archive.mutate(goal.id, { onError: (e) => toast.error(problem(e, "Couldn't archive.")) }); }}>Archive</Button>
-          </span>
-        ) : null}
-      </div>
-      <p className="text-xs text-fg-muted">Red below {goal.red_below}%, orange below {goal.orange_below}%, green from there.</p>
-      <History goal={goal} />
-      {open ? <ChangeTarget goal={goal} onDone={() => setOpen(false)} /> : null}
-    </li>
-  );
-}
-
-function AddGoal({ channelId, people, onDone }: { channelId: string; people: Person[]; onDone: () => void }) {
-  const options = useGoalOptions().data;
-  const add = useAddGoal(channelId);
-  const [metric, setMetric] = useState("");
-  const [target, setTarget] = useState("");
-  const [measured, setMeasured] = useState("");
-  const [byDate, setByDate] = useState("");
-  const [from, setFrom] = useState("period_start");
-  const [owner, setOwner] = useState("");
-  const ready = metric && target.trim() !== "" && !Number.isNaN(Number(target)) && measured && owner && (measured !== "date" || byDate);
-  return (
-    <form
-      aria-label="Add a goal"
-      className="flex flex-col gap-2 rounded border border-line-subtle p-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        add.mutate(
-          { level: "channel", applies_to: channelId, metric, target: Number(target), measured, by_date: measured === "date" ? byDate : null, effective_from: from, owner_user_id: owner },
-          { onSuccess: () => { toast.success("Goal added"); onDone(); }, onError: (err) => toast.error(problem(err, "Couldn't add the goal.")) },
-        );
-      }}
-    >
-      <Field label="Metric">
-        <Select value={metric} onChange={(e) => setMetric(e.target.value)}>
-          <option value="">Choose a metric</option>
-          {Object.entries(options?.metrics ?? {}).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-        </Select>
-      </Field>
-      <p className="text-xs text-fg-muted">Results only. Pieces per period is the output goal above.</p>
-      <Field label="Target"><Input type="number" min={0} value={target} onChange={(e) => setTarget(e.target.value)} /></Field>
-      <Field label="Measured">
-        <Select value={measured} onChange={(e) => setMeasured(e.target.value)}>
-          <option value="">Choose</option>
-          {Object.entries(options?.measured ?? {}).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-        </Select>
-      </Field>
-      {measured === "date" ? <Field label="By date"><Input type="date" value={byDate} onChange={(e) => setByDate(e.target.value)} /></Field> : null}
-      <Field label="Effective from">
-        <Select value={from} onChange={(e) => setFrom(e.target.value)}>
-          {Object.entries(options?.effective_from ?? {}).filter(([v]) => v !== "date").map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-        </Select>
-      </Field>
-      <Field label="Owner">
-        <Select value={owner} onChange={(e) => setOwner(e.target.value)}>
-          <option value="">Choose an owner</option>
-          {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </Select>
-      </Field>
-      <span className="flex gap-2">
-        <Button size="sm" type="submit" disabled={!ready || add.isPending}>Add goal</Button>
-        <Button size="sm" variant="ghost" type="button" onClick={onDone}>Cancel</Button>
-      </span>
-    </form>
-  );
-}
-
 /** The channel page's goals: the output goal (read only, set in the setup) and the result goals (the same records the Goals page shows), plus the higher-level goals that count this channel. */
 export function ChannelGoalsCard({ channelId, people, canEdit = true }: { channelId: string; people: Person[]; canEdit?: boolean }) {
   const goals = useChannelGoals(channelId);
@@ -175,7 +43,7 @@ export function ChannelGoalsCard({ channelId, people, canEdit = true }: { channe
         </div>
         <p className="text-xs text-fg-muted">What this channel should achieve. Each goal is one record, shared with the Goals page: a change in either place shows in both.</p>
         {own.length ? <ul className="divide-y divide-line-subtle">{own.map((g) => <GoalRow key={g.id} goal={g} canEdit={canEdit} />)}</ul> : <p className="text-sm text-fg-muted">No result goals yet.</p>}
-        {adding ? <AddGoal channelId={channelId} people={people} onDone={() => setAdding(false)} /> : null}
+        {adding ? <AddGoalForm fixed={{ level: "channel", applies_to: channelId }} people={people} onDone={() => setAdding(false)} /> : null}
       </section>
       <section aria-label="Goals counting toward this channel" className="flex flex-col gap-1">
         <h3 className="text-sm font-medium text-fg">Higher-level goals that count this channel</h3>

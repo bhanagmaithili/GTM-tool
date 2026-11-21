@@ -40,9 +40,16 @@ class GoalList(BaseModel):
     items: list[GoalView]
 
 
+class AppliesChoice(BaseModel):
+    value: str = Field(description="What to send as applies_to: the motion's name, the category, or the channel's id.")
+    label: str
+
+
 class GoalOptions(BaseModel):
     """The dropdowns of the Add a goal form."""
 
+    applies: dict[str, list[AppliesChoice]] = Field(description="The 'Applies to' list for each level.")
+    people: list[PersonRef] = Field(description="Who can own a goal: the active people.")
     levels: list[str]
     categories: list[str]
     metrics: dict[str, str]

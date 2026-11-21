@@ -20,8 +20,8 @@ async def _one(session: DbSession, goal_id: uuid.UUID) -> GoalView:
 
 
 @router.get("/options", response_model=GoalOptions)
-async def goal_options(actor: MarketingAdmin) -> GoalOptions:
-    return GoalOptions(levels=list(vocabulary.LEVELS), categories=list(vocabulary.CATEGORIES), metrics=vocabulary.METRICS, measured=vocabulary.MEASURED_LABEL, effective_from=vocabulary.EFFECTIVE_LABEL, red_below=vocabulary.RED_BELOW, orange_below=vocabulary.ORANGE_BELOW)
+async def goal_options(session: DbSession, actor: MarketingAdmin) -> GoalOptions:
+    return GoalOptions(applies=await service.applies_choices(session), people=await service.people(session), levels=list(vocabulary.LEVELS), categories=list(vocabulary.CATEGORIES), metrics=vocabulary.METRICS, measured=vocabulary.MEASURED_LABEL, effective_from=vocabulary.EFFECTIVE_LABEL, red_below=vocabulary.RED_BELOW, orange_below=vocabulary.ORANGE_BELOW)
 
 
 @router.get("", response_model=GoalList)

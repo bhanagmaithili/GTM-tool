@@ -58,7 +58,7 @@ describe("ChannelGoalsCard", () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch));
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Add a goal" }));
-    expect(await screen.findByText(/Pieces per period is the output goal above/)).toBeInTheDocument();
+    expect(await screen.findByText(/Pieces per period is a channel.s output goal, set on the channel/)).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /pieces/i })).toBeNull();
     fireEvent.change(await screen.findByLabelText("Metric"), { target: { value: "meetings" } });
     fireEvent.change(screen.getByLabelText("Target"), { target: { value: "12" } });
