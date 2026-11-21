@@ -36,7 +36,7 @@ postgresql:
     # the cap would let a runaway query fill the node.
     resources:
       limits:
-        cpu: 500m
+        cpu: "2"
         memory: 1Gi
         ephemeral-storage: 2Gi
       requests:
