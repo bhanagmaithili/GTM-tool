@@ -20,7 +20,7 @@ from gtm.modules.content_sequences import piece_next, run_template
 from gtm.modules.content_sequences.agent_gate import STATE as NEEDS_ATTENTION
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
-from gtm.modules.marketing_plan import program_match
+from gtm.modules.marketing_plan import channel_template, program_match
 from gtm.modules.myday import marketing_words
 from gtm.modules.marketing_plan.models import ChannelRecord
 
@@ -125,12 +125,30 @@ def reason_of(message: str | None) -> str:
     return marketing_words.plain_text(said.rstrip("."), 1) or "the agent's answer could not be used"
 
 
+def _slot_owner(channel: ChannelRecord) -> uuid.UUID | None:
+    template = channel_template.template_of(channel.setup)
+    return (template.owner_id if template is not None and template.owner_id else None) or channel.owner_user_id
+
+
+async def _slots_in_attention(session: AsyncSession, channels: dict[str, ChannelRecord]) -> list[tuple[Run, ChannelRecord]]:
+    rows = (await session.scalars(select(Run).where(Run.slot_state == "triggered", Run.sequence_id.is_(None), Run.piece_id.is_(None), Run.agent_state == NEEDS_ATTENTION).order_by(Run.period_start, Run.id))).all()
+    found = [(run, channels.get(program_match.channel_key(run.channel_key, loose=True))) for run in rows]
+    return [(run, channel) for run, channel in found if channel is not None]
+
+
 async def attention_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[str, ChannelRecord], steps_of: dict[uuid.UUID, list[str]], today: date) -> list[StepOn]:
     """A new-flow run whose agent answer broke its contract (run.agent_state is Needs attention, Studio's reason in agent_message): ONE line for the piece's owner, opening the new piece page. The service drops the
     piece's normal current-step line. A run with no piece yet has no page to open, so it gives no line. Read only."""
     rows = (await session.execute(select(Run, Sequence, Piece).outerjoin(Sequence, Sequence.id == Run.sequence_id).join(Piece, Piece.id == Run.piece_id)
                                   .where(Run.agent_state == NEEDS_ATTENTION, Piece.owner_id == viewer_id, queues.not_test()).order_by(Run.period_start, Run.id))).all()
     out: list[StepOn] = []
+    for run, channel in await _slots_in_attention(session, channels):  # a started slot with NO piece yet: ONE line for the channel's owner, opening Plan
+        owner = _slot_owner(channel)
+        if owner != viewer_id:
+            continue
+        brief = slots.brief_of(run)
+        title = f"{(brief.topic or '').strip() or 'New slot'}" + (f" ({run.publish_on.strftime('%-d %b')})" if run.publish_on else "")
+        out.append(StepOn("slot", run.id, title, channel.id, ATTENTION_STEP, run.period_start, "late" if run.period_start < today else "waiting", f"{ATTENTION_STEP}: {reason_of(run.agent_message)}.", "plan", str(run.id), ":attention"))
     for run, seq, piece in rows:
         channel = channels.get(program_match.channel_key(piece.channel or (seq.channel if seq is not None else run.channel_key), loose=True))  # a new-flow slot has no sequence
         if channel is None:

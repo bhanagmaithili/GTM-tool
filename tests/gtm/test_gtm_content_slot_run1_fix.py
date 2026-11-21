@@ -14,6 +14,7 @@ from gtm.modules.content_sequences import agent, agent_binding
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentRunStepRecord as RunStep
 from gtm.modules.sourcing.models import StudioRunRecord
+from tests.gtm.factories import make_user
 from tests.gtm.test_gtm_content_plan_research import CHANNEL
 from tests.gtm.test_gtm_content_slot_to_piece_e2e import BRIEF, _ready_channel
 
@@ -114,3 +115,14 @@ async def test_any_exception_in_the_draft_path_is_shown_as_needs_attention_never
     assert saved.slot_state == "triggered"
     lane, item = _lane_of(await slots.listing(db_session), rid)
     assert lane == "started" and item.lane == "needs_attention" and "the agent exploded" in item.note and "RuntimeError" in item.note
+
+
+async def test_a_started_slot_in_needs_attention_with_no_piece_has_a_my_day_line_for_its_owner_opening_plan(db_session):
+    owner, _, run = await _slot_from_create_slots_now(db_session, steps=[{"kind": "theme_request"}, {"kind": "agent", "label": "Draft"}, {"kind": "review"}])  # no agent named
+    rid = run.id
+    await slots.save_brief(db_session, rid, BRIEF, today=TODAY)
+    got = await myday.lines(db_session, owner, TODAY, {"plan": True, "research": True})
+    mine = [line for line in got.lines if line.target_id == str(rid)]
+    assert len(mine) == 1 and mine[0].step == "Needs attention" and "agent" in mine[0].sentence.lower() and mine[0].screen == "plan", [(line.step, line.sentence) for line in got.lines]
+    stranger = await myday.lines(db_session, await make_user(db_session, role="marketing", name="Other"), TODAY, {"plan": True, "research": True})
+    assert not [line for line in stranger.lines if line.target_id == str(rid)]  # only the slot's owner gets the line

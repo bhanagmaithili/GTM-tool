@@ -43,7 +43,7 @@ export function PlanPage() {
     <Page>
       <PageHeader
         title="Plan"
-        description="Slots come from each channel's output goal. Write the brief for each one: the agent writes the draft from it, and nothing starts until the slot's day."
+        description="Slots come from each channel's output goal. Write the brief for each one: the agent writes the draft from it. A slot starts the moment its brief is complete and its keyword set is approved."
         eyebrow={
           <Button variant="ghost" size="sm" onClick={() => navigate("/marketing")} aria-label="Back">
             <ArrowLeft className="size-4" /> Back
@@ -151,7 +151,7 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState }: { ti
                 <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}</td>
                 <td className="py-2 pr-3">{item.channel ?? ""}</td>
                 <td className="py-2 pr-3 text-fg-muted">{item.brief.topic || "No topic yet"}</td>
-                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.note ? <span className="ml-2 text-xs text-fg-muted">{item.note}</span> : null}</span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
+                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.note ? <span className="ml-2 text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}</span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
               </tr>
             ))}
           </tbody>
