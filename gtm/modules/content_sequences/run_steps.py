@@ -13,7 +13,6 @@ from datetime import date, datetime
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content_sequences import service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentRunStepRecord as RunStep
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -41,6 +40,8 @@ async def rows_of(session: AsyncSession, run_ids: list[uuid.UUID]) -> dict[uuid.
 
 async def steps_for(session: AsyncSession, seq_id: uuid.UUID, run: Run | None) -> list[Step]:
     """The steps this run reads: its own copy when it has one, else the sequence's."""
+    from gtm.modules.content_sequences import service  # lazy: content.service > next_step > piece_next > this module, and content_sequences.service imports content.service (an import cycle at load time)
+
     template = await service.steps_of(session, seq_id)
     if run is None:
         return template
@@ -72,6 +73,8 @@ def check_change(rows: list[RunStep], order: list[uuid.UUID], enabled: dict[uuid
 
 async def apply(session: AsyncSession, seq: Sequence, run: Run, rows: list[RunStep], order: list[uuid.UUID], enabled: dict[uuid.UUID, bool], labels: dict[uuid.UUID, str | None], period: date, now: datetime) -> None:
     """Save the new order, on/off and labels. A step switched OFF has its open task closed (never a send, never an agent run); one switched back ON gets its task back (the same task if it exists, else made once: it is keyed on run and step)."""
+    from gtm.modules.content_sequences import service  # lazy: see steps_for
+
     by_id = {r.id: r for r in rows}
     for r in rows:  # two passes keep the unique (run, position) key from clashing mid-update
         r.position += 1000
