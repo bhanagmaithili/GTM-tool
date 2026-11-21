@@ -44,8 +44,7 @@ describe("TriggeredSteps", () => {
 
   it("shows nothing at all when there are no lines (flag off)", async () => {
     const { container } = renderIt();
-    await vi.waitFor(() => expect(requested.length).toBeGreaterThan(0));
-    expect(requested[0]).toContain("/api/v2/content-myday/items?tz=");
+    await vi.waitFor(() => expect(requested.some((u) => u.startsWith("/api/v2/content-myday/items?tz="))).toBe(true));
     expect(container).toBeEmptyDOMElement();
   });
 
