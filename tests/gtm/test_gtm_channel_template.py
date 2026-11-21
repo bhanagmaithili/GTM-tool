@@ -96,7 +96,7 @@ async def test_the_template_approval_records_who_and_when_and_resets_when_the_te
     assert refused.status_code == 422 and "Still to fill in" in refused.text and "persona" in refused.text
     channel.target_count, channel.target_per = 4, "month"  # the output goal lives on the channel
     await db_session.commit()
-    complete = {"steps": STEPS, "owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "Heads of delivery", "motion": "A - Be found"}
+    complete = {"steps": STEPS, "owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "Heads of delivery", "motion": "M1 Enterprise"}
     assert (await api.put(url, json=complete, headers=raghav)).status_code == 200
     done = (await api.put(f"{url}/approval", json={"approved": True}, headers=raghav)).json()["approval"]
     assert done["status"] == "approved" and done["approved_by"]["id"] == str(raghav_id) and done["approved_at"] and done["changed_since"] is False
