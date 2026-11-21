@@ -9,7 +9,7 @@ from fastapi import APIRouter
 from gtm.modules.content import posting, service as content
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.schemas import ContentPieceDetail, MarkPosted, Status
-from gtm.modules.content_publish import access, service
+from gtm.modules.content_publish import access, service, test_title
 from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, MarkPostedIn, NewFlowSettings, PieceDoor, PieceList, PublishProfileIn, PublishList
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -59,7 +59,7 @@ async def piece_page_door(piece_id: uuid.UUID, session: DbSession, actor: Curren
     keys, _ = await service.flow_channels(session)
     if not (access.channel_on(await access.on_channels(session), piece.channel) or piece.id in await service.run_pieces(session, keys)):
         return PieceDoor(open=False)
-    return PieceDoor(open=True, steps=await service.flow_steps(session, piece.id), needs_attention=await service.attention_of(session, piece.id))
+    return PieceDoor(open=True, is_test=test_title.looks_like_test(piece.title), steps=await service.flow_steps(session, piece.id), needs_attention=await service.attention_of(session, piece.id))
 
 
 async def _linkedin_piece(session: DbSession, actor, piece_id: uuid.UUID):

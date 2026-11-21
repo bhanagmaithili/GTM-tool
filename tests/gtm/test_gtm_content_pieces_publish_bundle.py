@@ -89,3 +89,24 @@ async def test_a_test_titled_piece_of_a_new_flow_channel_is_shown_and_tagged_on_
     piece.title = "Share kit Dec 2"
     await db_session.commit()
     assert (await api.get(f"{URL}/pieces", headers=h)).json()["rows"][0]["is_test"] is False
+
+
+def test_one_rule_a_title_containing_the_word_test_is_a_test_piece():
+    from gtm.modules.content_publish.test_title import looks_like_test
+
+    for title in ("TEST share kit Dec 2", "Dec 4 TEST employee share post: what we learned", "[TEST] kit", "a test post", "Test", "Employee-TEST-kit"):
+        assert looks_like_test(title), title
+    for title in ("Testing the waters", "Contest winners", "The latest launch", "Attestation", "Share kit Dec 2", "", None):
+        assert not looks_like_test(title), title
+
+
+async def test_the_test_tag_follows_that_rule_on_pieces_publish_and_the_piece_page(db_session, api):
+    piece, h = await _landed(db_session)
+    piece.title, piece.status, piece.kind = "Dec 4 TEST employee share post: what we learned", "approved", "share_kit"  # not a prefix
+    await db_session.commit()
+    assert [r["is_test"] for r in (await api.get(f"{URL}/pieces", headers=h)).json()["rows"]] == [True]
+    assert [r["is_test"] for r in (await api.get(URL, headers=h)).json()["rows"]] == [True]
+    assert (await api.get(f"{URL}/{piece.id}/page", headers=h)).json()["is_test"] is True
+    piece.title = "Employee share post"
+    await db_session.commit()
+    assert (await api.get(f"{URL}/{piece.id}/page", headers=h)).json()["is_test"] is False

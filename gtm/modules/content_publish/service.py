@@ -7,11 +7,11 @@ from urllib.parse import urlparse
 
 from sqlalchemy import false, or_, select
 
-from gtm.modules.content import linkedin_profiles, publish, queues, tool_publish_flow
+from gtm.modules.content import linkedin_profiles, publish, tool_publish_flow
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_plan import flag
-from gtm.modules.content_publish import access
+from gtm.modules.content_publish import access, test_title
 from gtm.modules.content_sequences import agent_gate
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.marketing_plan.models import ChannelRecord
@@ -99,7 +99,7 @@ async def rows(session: DbSession, on: set[str], destination: Destination | None
         state = "posted" if p.status == "posted" else ("staged" if d != "linkedin" and p.publish_state in ("staged", "edited") else "ready")
         hand = p.status == "approved" and not await tool_publish_flow.by_tool_only(session, p)
         out.append(PublishRow(piece_id=p.id, title=p.title, channel=p.channel, destination=d, state=state, publish_date=p.approved_at, text=p.body, profile=chosen.get(p.id), profiles=choices if d == "linkedin" else [],
-                              post_address=p.posted_url, posted_at=p.posted_at, posted_by=names.get(marked.get(p.id)), can_mark_posted=hand, is_test=queues.is_test_title(p.title), note=NOTES[d]))
+                              post_address=p.posted_url, posted_at=p.posted_at, posted_by=names.get(marked.get(p.id)), can_mark_posted=hand, is_test=test_title.looks_like_test(p.title), note=NOTES[d]))
     return out
 
 
@@ -143,7 +143,7 @@ async def piece_rows(session: DbSession, on: set[str], status: str | None, chann
     pieces = list((await session.scalars(query)).all())
     ids = {i for p in pieces for i in (p.owner_id, p.author_id) if i}
     names = {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
-    rows = [PieceListRow(piece_id=p.id, title=p.title, kind=p.kind, channel=p.channel, status=p.status, waiting_on=names.get(p.owner_id), waiting_on_id=p.owner_id, author=names.get(p.author_id), updated_at=p.updated_at, is_test=queues.is_test_title(p.title)) for p in pieces]
+    rows = [PieceListRow(piece_id=p.id, title=p.title, kind=p.kind, channel=p.channel, status=p.status, waiting_on=names.get(p.owner_id), waiting_on_id=p.owner_id, author=names.get(p.author_id), updated_at=p.updated_at, is_test=test_title.looks_like_test(p.title)) for p in pieces]
     return rows, channels
 
 
