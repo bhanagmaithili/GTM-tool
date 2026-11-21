@@ -106,7 +106,7 @@ export const MARKETING_HUBS: Hub[] = [
   },
   { key: "control", label: "Control panel", icon: SlidersHorizontal, capability: "marketing_admin", tabs: [{ label: "Control panel", to: "/marketing/control" }, { label: "Channel review", to: "/marketing/review", page: "channelreview/ChannelReviewPage", capability: "marketing_admin" }] },
   // Workflows (Phase 1, T1): the channel registry and setup. Marketing admins only: Raghav by name and the CEO; the item is not listed for anyone else.
-  { key: "workflows", label: "Workflows", icon: Workflow, capability: "marketing_admin", tabs: [{ label: "Channels", to: "/marketing/workflows" }] },
+  { key: "workflows", label: "Workflows", icon: Workflow, capability: "marketing_admin", tabs: [{ label: "Channels", to: "/marketing/workflows" }, { label: "Goals", to: "/marketing/workflows/goals", page: "goals/GoalsPage" }, { label: "Connections", to: "/marketing/workflows/connections", page: "connections/ConnectionsPage" }] },
   { key: "funnel", label: "Funnel & pipeline", icon: Gauge, tabs: [{ label: "Funnel & pipeline", to: "/marketing", exact: true }] },
 ];
 
