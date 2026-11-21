@@ -7,7 +7,7 @@ import uuid
 from fastapi import APIRouter
 
 from gtm.modules.marketing_plan import workflows
-from gtm.modules.marketing_plan.access import MarketingAdmin
+from gtm.modules.marketing_plan.access import MarketingAdmin, MarketingCeo
 from gtm.modules.marketing_plan.workflows_schemas import WorkflowChannelDetail, WorkflowChannelList, WorkflowNewFlowBody, WorkflowSetupBody, WorkflowTypeInfo
 from gtm.platform.db import DbSession
 
@@ -41,8 +41,8 @@ async def workflow_save_setup(channel_id: uuid.UUID, body: WorkflowSetupBody, se
 
 
 @router.put("/channels/{channel_id}/new-flow", response_model=WorkflowChannelDetail)
-async def workflow_new_flow(channel_id: uuid.UUID, body: WorkflowNewFlowBody, session: DbSession, actor: MarketingAdmin) -> WorkflowChannelDetail:
-    """Switch the channel's new flag on or off (off by default). Only the flag is stored: nothing reads it yet, so no screen or schedule changes."""
+async def workflow_new_flow(channel_id: uuid.UUID, body: WorkflowNewFlowBody, session: DbSession, actor: MarketingCeo) -> WorkflowChannelDetail:
+    """CEO only (a named marketing admin gets a 403): switch the channel's new flag on or off (off by default). Only the flag is stored: nothing reads it yet, so no screen or schedule changes."""
     await workflows.set_new_flow(session, actor.user_id, channel_id, body.on)
     await session.commit()
     return await workflows.detail(session, channel_id)

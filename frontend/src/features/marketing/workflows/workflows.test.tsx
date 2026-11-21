@@ -9,7 +9,8 @@ import type { WorkflowChannelDetail, WorkflowChannelRow } from "@/shared/api/gen
 import { ChannelSetupPage } from "./ChannelSetupPage";
 import { WorkflowChannelsPage } from "./WorkflowChannelsPage";
 
-const h = vi.hoisted(() => ({ detail: null as unknown, save: vi.fn(), flow: vi.fn(), rows: [] as unknown[] }));
+const h = vi.hoisted(() => ({ role: "ceo", detail: null as unknown, save: vi.fn(), flow: vi.fn(), rows: [] as unknown[] }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role } }) }));
 vi.mock("../goals/ChannelGoalsCard", () => ({ ChannelGoalsCard: ({ channelId }: { channelId: string }) => <p>Goals card for {channelId}</p> }));
 vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
   useWorkflowChannels: () => ({ isPending: false, isError: false, data: { channels: h.rows, categories: ["Content", "Events"], statuses: [{ value: "active", label: "Active" }, { value: "draft", label: "Draft (not started)" }] } }),
@@ -90,6 +91,16 @@ describe("Workflows: a channel's setup", () => {
     await userEvent.click(screen.getByRole("switch", { name: "New flow for this channel" }));
     expect(h.flow).toHaveBeenCalledWith({ channelId: "id1", data: { on: true } }, expect.anything());
     expect(document.body.textContent).toContain("nothing is scheduled or sent");
+  });
+
+  it("makes the new flow switch read-only for anyone but the CEO, with the sign-off line, while setup stays editable", () => {
+    h.detail = detail();
+    h.role = "marketing_head";
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    h.role = "ceo";
+    expect((screen.getByRole("switch", { name: "New flow for this channel" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(document.body.textContent).toContain("Switching a channel on is done by the CEO after sign-off");
+    expect(screen.getByRole("button", { name: "Save setup" })).toBeTruthy();
   });
 
   it("shows another kind of channel read-only with its Phase 2/3 note and no Save button", () => {

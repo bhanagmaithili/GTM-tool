@@ -69,6 +69,8 @@ async def test_only_marketing_admins_see_workflows_and_everyone_else_gets_a_403_
         assert (await api.get(f"{BASE}/channels", headers=who)).status_code == 200
         assert (await api.get(f"{BASE}/channel-types", headers=who)).status_code == 200
         assert (await api.get(f"{BASE}/channels/{channel.id}", headers=who)).status_code == 200
+    assert (await api.put(f"{BASE}/channels/{channel.id}/new-flow", json={"on": True}, headers=raghav)).status_code == 403  # switching a channel on is the CEO's act
+    assert (await api.put(f"{BASE}/channels/{channel.id}/new-flow", json={"on": True}, headers=ceo)).status_code == 200
     for who in (harika, plain_head, ae, sdr, admin, partner):
         for method, path in routes:
             body = {"on": True} if "new-flow" in path else {}
@@ -212,6 +214,9 @@ async def test_the_new_flow_flag_is_off_by_default_stores_only_itself_and_starts
     assert off["channel"]["new_flow"] is False
     assert await db_session.scalar(text("SELECT count(*) FROM content_sequence_runs")) == runs_before and await db_session.scalar(text("SELECT count(*) FROM content_pieces")) == pieces_before
     log = (await db_session.execute(text("SELECT text FROM mp_log WHERE text LIKE '%new flow%' ORDER BY at"))).scalars().all()
+    _, raghav = await _person(db_session, "marketing_head", grant=True)
+    assert (await api.put(f"{BASE}/channels/{channel.id}/new-flow", json={"on": True}, headers=raghav)).status_code == 403
+    assert (await api.get(f"{BASE}/channels/{channel.id}", headers=raghav)).json()["channel"]["new_flow"] is False  # the flag is still returned to him, just not changeable
     assert len(log) == 2 and "the old screens work as before" in log[0]
 
 

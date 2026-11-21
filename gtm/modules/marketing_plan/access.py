@@ -31,3 +31,14 @@ async def marketing_admin(session: DbSession, actor: CurrentActor) -> Actor:
 
 
 MarketingAdmin = Annotated[Actor, Depends(marketing_admin)]
+
+
+async def marketing_ceo(session: DbSession, actor: CurrentActor) -> Actor:
+    """Switching a channel on is the CEO's act: the CEO by role only. A named marketing admin (Raghav) passes MarketingAdmin but not this."""
+    await marketing_admin(session, actor)
+    if actor.role != "ceo":
+        raise Forbidden("Switching a channel on is done by the CEO after sign-off.")
+    return actor
+
+
+MarketingCeo = Annotated[Actor, Depends(marketing_ceo)]
