@@ -139,6 +139,16 @@ export function PlanPage() {
 
 const LANE: Record<string, { label: string; color: "blue" | "amber" | "green" | "gray" }> = { running: { label: "Running", color: "blue" }, needs_attention: { label: "Needs attention", color: "amber" }, done: { label: "Done", color: "green" } };
 
+/** Admin only (the caller passes onRun): start this slot now. Not for a slot that already has its piece or is Done. */
+function RunNowButton({ item, onRun, running }: { item: SlotItem; onRun: (id: string) => void; running?: string | null }) {
+  if (item.piece_id || item.lane === "done") return null;
+  return (
+    <Button variant="secondary" size="sm" disabled={running === item.run_id} aria-label={`Run now: ${item.channel ?? item.sequence_name}, ${item.publish_on ?? "no date"}`} onClick={(e) => { e.stopPropagation(); onRun(item.run_id); }}>
+      Run now
+    </Button>
+  );
+}
+
 function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun, running }: { title: string; empty: string; items: SlotItem[]; onOpen: (id: string) => void; showMissing?: boolean; showState?: boolean; onRun?: (id: string) => void; running?: string | null }) {
   return (
     <section aria-label={title}>
@@ -148,6 +158,7 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun,
       {!items.length ? (
         <EmptyState title={empty} />
       ) : (
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-fg-muted">
             <tr>
@@ -155,7 +166,7 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun,
               <th className="py-2 pr-3 font-medium">Channel</th>
               <th className="py-2 pr-3 font-medium">Topic</th>
               <th className="py-2 pr-3 font-medium">{showState ? "State" : showMissing ? "Still needed" : "Starts"}</th>
-              {onRun ? <th className="py-2 pr-3 font-medium"><span className="sr-only">Run now</span></th> : null}
+              {onRun && !showState ? <th className="py-2 pr-3 font-medium"><span className="sr-only">Run now</span></th> : null}
             </tr>
           </thead>
           <tbody>
@@ -164,18 +175,13 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun,
                 <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}</td>
                 <td className="py-2 pr-3">{item.channel ?? ""}</td>
                 <td className="py-2 pr-3 text-fg-muted">{item.brief.topic || "No topic yet"}</td>
-                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.note ? <span className="ml-2 text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}</span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
-                {onRun ? (
-                  <td className="py-2 pr-3">
-                    {item.piece_id || item.lane === "done" ? null : <Button variant="secondary" size="sm" disabled={running === item.run_id} aria-label={`Run now: ${item.channel ?? item.sequence_name}, ${item.publish_on ?? "no date"}`} onClick={(e) => { e.stopPropagation(); onRun(item.run_id); }}>
-                      Run now
-                    </Button>}
-                  </td>
-                ) : null}
+                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.note ? <span className="mt-1 block max-w-[10rem] text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}{onRun ? <span className="mt-2 block"><RunNowButton item={item} onRun={onRun} running={running} /></span> : null}</span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
+                {onRun && !showState ? <td className="py-2 pr-3"><RunNowButton item={item} onRun={onRun} running={running} /></td> : null}
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );
