@@ -39,8 +39,8 @@ describe("PiecePage", () => {
 
   it("has a prominent Back button to Review and send", async () => {
     open(piece());
-    const link = await screen.findByRole("link", { name: /Back to Review and send/ });
-    expect(link.getAttribute("href")).toBe("/marketing/review-send");
+    const link = await screen.findByRole("link", { name: /Back to Pieces/ });
+    expect(link.getAttribute("href")).toBe("/marketing/content/pieces");
   });
 
   it("stays closed when the channel is not on the new flow", async () => {

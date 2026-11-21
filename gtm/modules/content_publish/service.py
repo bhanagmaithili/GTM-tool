@@ -1,6 +1,7 @@
 """Publish rows: wrap what exists. Nothing here posts, sends or schedules; Mark as posted delegates to the existing endpoint's own function."""
 from __future__ import annotations
 
+import re
 import uuid
 from urllib.parse import urlparse
 
@@ -108,4 +109,5 @@ async def attention_of(session: DbSession, piece_id: uuid.UUID) -> str | None:
     run = await session.scalar(select(Run).where(Run.piece_id == piece_id, Run.agent_state == agent_gate.STATE).order_by(Run.period_start.desc()).limit(1))
     if run is None:
         return None
-    return (run.agent_message or "").removeprefix("Needs attention:").strip() or "The agent's answer could not be used."
+    said = re.sub(r"[;,]?\s*Draft now tries again\.?", "", (run.agent_message or "").removeprefix("Needs attention:")).strip()  # the new flow has no Draft now and nothing retries: only Studio's reason and what was done
+    return (said if not said or said.endswith(".") else said + ".") or "The agent's answer could not be used."

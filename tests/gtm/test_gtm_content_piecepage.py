@@ -101,7 +101,7 @@ async def test_the_door_carries_needs_attention_with_the_reason(api, db_session)
     seq = ContentSequenceRecord(name="Weekly post", channel="LinkedIn company page", status="approved", piece_kind="post", start_date=date(2026, 11, 16))
     db_session.add(seq)
     await db_session.flush()
-    db_session.add(ContentRunRecord(sequence_id=seq.id, period_start=date(2026, 11, 16), piece_id=s["pid"], agent_state=agent_gate.STATE, agent_message="Needs attention: Studio sent back no draft text. Nothing was retried or spent."))
+    db_session.add(ContentRunRecord(sequence_id=seq.id, period_start=date(2026, 11, 16), piece_id=s["pid"], agent_state=agent_gate.STATE, agent_message="Needs attention: Studio sent back no draft text. Nothing was retried or spent. A Draft task was made for a person; Draft now tries again."))
     await db_session.commit()
-    assert (await api.get(door, headers=s["harikas"])).json()["needs_attention"] == "Studio sent back no draft text. Nothing was retried or spent."
+    assert (await api.get(door, headers=s["harikas"])).json()["needs_attention"] == "Studio sent back no draft text. Nothing was retried or spent. A Draft task was made for a person."
     assert (await api.get(door, headers=s["others"])).json() == {"open": False, "needs_attention": None}  # a closed door tells nothing

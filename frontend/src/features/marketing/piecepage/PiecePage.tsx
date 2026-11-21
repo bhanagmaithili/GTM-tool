@@ -22,7 +22,7 @@ import { kindLabel, STATUS } from "../review/pieces";
 import { PieceStepper } from "./PieceStepper";
 import { usePieceDoor } from "./piecePageApi";
 
-const BACK = "/marketing/review-send";
+const BACK = "/marketing/content/pieces";
 
 /** The piece page (Phase 1, M-2.10): review and approval on one page. The owner's view edits and sends for review; the approver's view reads, comments, approves or sends back (a note is needed). Every button calls the existing approval endpoints; this page decides nothing. Opens only for a channel on the new flow. Nothing is posted from here. */
 export default function PiecePage() {
@@ -32,7 +32,7 @@ export default function PiecePage() {
   return (
     <Page>
       <div className="p-4 pb-0 md:px-6">
-        <Link to={BACK} className="inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-muted">← Back to Review and send</Link>
+        <Link to={BACK} className="inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-muted">← Back to Pieces</Link>
       </div>
       {door.isLoading || (door.data?.open && piece.isLoading) ? <div className="p-4 md:px-6"><Skeleton className="h-64 w-full" /></div> : door.isError || !door.data?.open ? (
         <div className="p-4 md:px-6"><EmptyState title="This piece opens in Review and send" description="Its channel isn't on the new piece page yet." /></div>
