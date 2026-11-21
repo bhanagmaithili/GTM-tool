@@ -4,7 +4,7 @@ winning, a failure leaving one task, and the real Brevo client only reading. A f
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
 import httpx
@@ -130,7 +130,19 @@ async def test_a_key_is_refused_without_an_encryption_key(api, db_session, monke
     assert (await api.put(f"{BASE}/brevo/values", json={"values": {"api_key": "k"}}, headers=h)).status_code == 422
 
 
+def _pin_clock(monkeypatch, day: date) -> None:
+    """The dry run reads 'today' from the real clock (service.datetime.now). Pin it, so the fake campaigns below (3, 10 and 20 Nov 2026: two inside the last 30 days, one after the asked day) mean the same on any real date."""
+
+    class Pinned(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(day.year, day.month, day.day, 12, 0, tzinfo=tz or UTC)
+
+    monkeypatch.setattr(service, "datetime", Pinned)
+
+
 async def test_test_and_dry_run_read_and_keep_nothing(api, db_session, sealed, monkeypatch):
+    _pin_clock(monkeypatch, TODAY)  # the day the daily run is asked about too: the asked day is Mon 16 Nov
     h = await _admin(db_session)
     await api.put(f"{BASE}/brevo/values", json={"values": {"api_key": "k"}}, headers=h)
     _use(monkeypatch, FakeBrevo())
