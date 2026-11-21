@@ -6,7 +6,7 @@ import { useCan } from "@/shared/session/me";
 
 import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
-import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useSaveBrief, useSlotOptions, useSlots } from "./planApi";
+import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useRunNow, useSaveBrief, useSlotOptions, useSlots } from "./planApi";
 import { LoadFailed } from "../NoAccess";
 import { AddPieceDialog } from "./PlanParts";
 import { createdLines, matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
@@ -23,6 +23,18 @@ export function PlanPage() {
   const [adding, setAdding] = useState(false);
   const admin = useCan("marketing_admin");
   const create = useCreateSlots();
+  const runNow = useRunNow();
+  const [running, setRunning] = useState<string | null>(null);
+  const run = async (id: string) => {
+    setRunning(id);
+    try {
+      setMade([(await runNow.mutateAsync(id)).message]);
+    } catch (error) {
+      setMade([error instanceof Error ? error.message : "That didn't work"]);
+    } finally {
+      setRunning(null);
+    }
+  };
   const [made, setMade] = useState<string[]>([]);
   const createNow = async () => {
     try {
@@ -113,8 +125,8 @@ export function PlanPage() {
                 {n}
               </p>
             ))}
-            <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={shown(list.data?.to_plan ?? [])} onOpen={setOpenId} showMissing />
-            <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={shown(list.data?.in_queue ?? [])} onOpen={setOpenId} />
+            <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={shown(list.data?.to_plan ?? [])} onOpen={setOpenId} showMissing onRun={admin ? run : undefined} running={running} />
+            <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={shown(list.data?.in_queue ?? [])} onOpen={setOpenId} onRun={admin ? run : undefined} running={running} />
             <SlotTable title="Started" empty="Nothing has started yet. A slot starts the moment its brief is complete and its keyword set is approved." items={shown(list.data?.started ?? [])} onOpen={setOpenId} showState />
           </>
         )}
@@ -127,7 +139,7 @@ export function PlanPage() {
 
 const LANE: Record<string, { label: string; color: "blue" | "amber" | "green" | "gray" }> = { running: { label: "Running", color: "blue" }, needs_attention: { label: "Needs attention", color: "amber" }, done: { label: "Done", color: "green" } };
 
-function SlotTable({ title, empty, items, onOpen, showMissing, showState }: { title: string; empty: string; items: SlotItem[]; onOpen: (id: string) => void; showMissing?: boolean; showState?: boolean }) {
+function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun, running }: { title: string; empty: string; items: SlotItem[]; onOpen: (id: string) => void; showMissing?: boolean; showState?: boolean; onRun?: (id: string) => void; running?: string | null }) {
   return (
     <section aria-label={title}>
       <h2 className="mb-2 text-sm font-semibold">
@@ -143,6 +155,7 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState }: { ti
               <th className="py-2 pr-3 font-medium">Channel</th>
               <th className="py-2 pr-3 font-medium">Topic</th>
               <th className="py-2 pr-3 font-medium">{showState ? "State" : showMissing ? "Still needed" : "Starts"}</th>
+              {onRun ? <th className="py-2 pr-3 font-medium"><span className="sr-only">Run now</span></th> : null}
             </tr>
           </thead>
           <tbody>
@@ -152,6 +165,13 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState }: { ti
                 <td className="py-2 pr-3">{item.channel ?? ""}</td>
                 <td className="py-2 pr-3 text-fg-muted">{item.brief.topic || "No topic yet"}</td>
                 <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.note ? <span className="ml-2 text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}</span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
+                {onRun ? (
+                  <td className="py-2 pr-3">
+                    <Button variant="secondary" size="sm" disabled={running === item.run_id} aria-label={`Run now: ${item.channel ?? item.sequence_name}, ${item.publish_on ?? "no date"}`} onClick={(e) => { e.stopPropagation(); onRun(item.run_id); }}>
+                      Run now
+                    </Button>
+                  </td>
+                ) : null}
               </tr>
             ))}
           </tbody>
