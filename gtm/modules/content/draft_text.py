@@ -25,6 +25,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from gtm.modules.content.draft_parts import comparison_parts
+from gtm.modules.content.draft_placeholders import strip_link_placeholders
 from gtm.modules.marketing_assets.service import slug as make_slug
 
 _TAG_AFTER = re.compile(r"[ \t]*\[S:[^\]\n]*\]")  # " claim [S:fact:ab12]." -> " claim."
@@ -361,8 +362,8 @@ def view(body: str | None, meta_title: str | None, meta_description: str | None,
         text = rewrite_symbolic_links(body or "", links)
         text = _plain_cta(text, cta_text, cta_route, links) if cta_text else text
         text = link_closing_demo(text, links) if kind == "article" else text
-        return View(text, *own, structured=False)
+        return View(strip_link_placeholders(text), *own, structured=False)
     text = rewrite_symbolic_links(to_text(draft, links), links)
     if kind == "article":
         text = link_closing_demo(text, links)
-    return View(text, own[0] or _line(draft.meta_title)[:120], own[1] or _line(draft.meta_description), own[2] or (make_slug(draft.slug) if draft.slug else ""), structured=True)
+    return View(strip_link_placeholders(text), own[0] or _line(draft.meta_title)[:120], own[1] or _line(draft.meta_description), own[2] or (make_slug(draft.slug) if draft.slug else ""), structured=True)

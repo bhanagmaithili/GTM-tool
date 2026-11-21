@@ -22,6 +22,7 @@ from gtm.integrations import gmail_search
 from gtm.integrations.brevo_campaigns import BrevoCampaigns
 from gtm.integrations.gmail import GmailError, gmail_client, linked_html
 from gtm.modules.content import tool_publish as rules
+from gtm.modules.content.draft_placeholders import strip_link_placeholders
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.tool_publish import Action, Adapter, Call, NotConnected, Outcome, ToolSaysNo
 from gtm.modules.content.tool_publish_connect import values_for
@@ -85,7 +86,7 @@ _SUBJECT_LINE = re.compile(r"^\s*(?:\*\*)?\s*subject\s*:(?:\*\*)?[^\n]*(?:\n|$)"
 
 def body_text(text: str) -> str:
     """The newsletter's body as Brevo should show it: a first line that repeats the subject ("Subject: ...", also in bold) is dropped, since the subject goes to Brevo on its own. Any other line, or a Subject line further down, stays."""
-    return _SUBJECT_LINE.sub("", (text or "").lstrip("\r\n"), count=1).lstrip("\r\n")
+    return strip_link_placeholders(_SUBJECT_LINE.sub("", (text or "").lstrip("\r\n"), count=1).lstrip("\r\n"))
 
 
 def _template_id(settings: dict[str, Any]) -> int | None:
