@@ -54,7 +54,7 @@ function ChannelRow({ r }: { r: WorkflowChannelRow }) {
   const to = `/marketing/workflows/channels/${r.id}`;
   const pill = setupPill(r);
   return (
-    <li className="grid min-w-0 shrink-0 items-center gap-x-3 gap-y-1 overflow-hidden break-words rounded-lg border border-line-subtle bg-surface px-3 py-2.5 md:grid-cols-[minmax(0,2fr)_5.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_7rem]">
+    <li className="grid min-w-0 shrink-0 items-center gap-x-3 gap-y-1 overflow-hidden break-words rounded-lg border border-line-subtle bg-surface px-3 py-2.5 transition-colors hover:border-accent hover:bg-accent/5 has-[:focus-visible]:border-accent has-[:focus-visible]:bg-accent/5 md:grid-cols-[minmax(0,2fr)_5.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_7rem]">
       <Link to={to} className="min-w-0 hover:underline"><span className="font-medium">{r.name}</span><span className="block text-xs text-fg-muted">{r.category ?? "No category"} · {r.motion_name} · feeds {r.feeds.join(", ") || "none"}</span></Link>
       <span className="text-xs"><span className="text-fg-subtle md:hidden">Phase: </span>{r.editable ? "Phase 1" : "Later phase"}</span>
       <span className="text-xs text-fg-muted">{r.type_label ?? "No type"}</span>
