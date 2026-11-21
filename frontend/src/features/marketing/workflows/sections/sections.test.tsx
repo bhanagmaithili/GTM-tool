@@ -1,0 +1,81 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
+
+import type { WorkflowChannelDetail } from "@/shared/api/generated/model";
+import { SectionApproval } from "./SectionApproval";
+import { SectionPeople } from "./SectionPeople";
+import { SectionSteps } from "./SectionSteps";
+
+const h = vi.hoisted(() => ({ view: null as unknown, save: vi.fn(), approve: vi.fn(), setup: vi.fn() }));
+vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
+  useWorkflowTemplate: () => ({ isPending: false, isError: false, data: h.view }),
+  useWorkflowSaveTemplate: () => ({ mutate: h.save, isPending: false }),
+  useWorkflowApproveTemplate: () => ({ mutate: h.approve, isPending: false }),
+  useWorkflowSaveSetup: () => ({ mutate: h.setup, isPending: false }),
+  getWorkflowTemplateQueryKey: () => ["t"], getWorkflowChannelQueryKey: () => ["c"], getWorkflowChannelsQueryKey: () => ["cs"],
+}));
+
+const steps = [{ kind: "theme_request", label: "Topic", offset_days: 0 }, { kind: "agent", label: "Draft", offset_days: 1 }, { kind: "approve", label: "Approval", offset_days: 3 }];
+const options = { step_kinds: [{ value: "theme_request", label: "Ask for the theme" }, { value: "agent", label: "Agent step" }, { value: "review", label: "Review" }, { value: "approve", label: "Approve" }, { value: "publish", label: "Publish" }],
+  rhythms: [{ value: "weekly", label: "Every week" }, { value: "custom", label: "Every N days" }], piece_kinds: [{ value: "post", label: "Social post" }], studio_agents: [] };
+const view = (over = {}) => ({ channel_id: "c1", channel_name: "Blog", new_flow: false, editable: true, saved: true, template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps }, defaults: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps: steps.slice(0, 1) }, options, approval: { status: "not_approved" }, ...over });
+const data = { channel: { id: "c1" }, people: [{ id: "u1", name: "Harika" }, { id: "u2", name: "Raghav" }], sections: [] } as unknown as WorkflowChannelDetail;
+const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
+
+describe("Channel template sections", () => {
+  it("steps: edits a step, clears the approver when the kind changes, adds a step and saves the whole template", async () => {
+    h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: ["u2"], persona: "VP", steps: [...steps.slice(0, 2), { kind: "approve", label: "Approval", offset_days: 3, approver_id: "u2" }] } });
+    h.save.mockClear();
+    wrap(<SectionSteps data={data} readOnly={false} />);
+    expect((screen.getByLabelText("Step 3 approver") as HTMLSelectElement).value).toBe("u2");
+    expect(screen.queryByLabelText("Step 1 approver")).toBeNull(); // only on an approve step
+    expect(screen.getByLabelText("Step 2 Studio agent")).toBeTruthy(); // only on an agent step
+    await userEvent.selectOptions(screen.getByLabelText("Step 3 kind"), "review");
+    expect(screen.queryByLabelText("Step 3 approver")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Add a step" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save steps" }));
+    const sent = h.save.mock.calls[0][0].data;
+    expect(sent.persona).toBe("VP"); // the rest of the template goes along
+    expect(sent.steps).toHaveLength(4);
+    expect(sent.steps[2]).toMatchObject({ kind: "review", approver_id: null });
+  });
+
+  it("steps: read-only for someone who may not edit, with no buttons", () => {
+    h.view = view();
+    wrap(<SectionSteps data={data} readOnly />);
+    expect(screen.queryByRole("button", { name: "Save steps" })).toBeNull();
+    expect((screen.getByLabelText("Step 1 kind") as HTMLSelectElement).disabled).toBe(true);
+  });
+
+  it("people: saves author, persona and rhythm with the template's steps", async () => {
+    h.view = view();
+    h.save.mockClear();
+    wrap(<SectionPeople data={data} readOnly={false} />);
+    await userEvent.selectOptions(screen.getByLabelText("Author"), "u1");
+    await userEvent.type(screen.getByLabelText("Persona"), "CTOs");
+    await userEvent.selectOptions(screen.getByLabelText("Rhythm"), "custom");
+    await userEvent.type(screen.getByLabelText("Days between periods"), "10");
+    await userEvent.click(screen.getByRole("button", { name: "Save people and sequence" }));
+    expect(h.save.mock.calls[0][0].data).toMatchObject({ owner_id: "u1", persona: "CTOs", rhythm: "custom", interval_days: 10, steps });
+  });
+
+  it("approval: Approve this channel setup for a saved setup, who and when once approved, and a prompt when changed since", async () => {
+    h.view = view();
+    h.approve.mockClear();
+    const { unmount } = wrap(<SectionApproval data={data} readOnly={false} />);
+    await userEvent.click(screen.getByRole("button", { name: "Approve this channel setup" }));
+    expect(h.approve.mock.calls[0][0]).toEqual({ channelId: "c1", data: { approved: true } });
+    unmount();
+    h.view = view({ approval: { status: "approved", approved_by: { id: "u2", name: "Raghav" }, approved_at: "2026-11-21T20:00:00" } });
+    const second = wrap(<SectionApproval data={data} readOnly={false} />);
+    expect(document.body.textContent).toContain("Approved by Raghav");
+    expect(screen.getByRole("button", { name: "Withdraw approval" })).toBeTruthy();
+    second.unmount();
+    h.view = view({ saved: true, approval: { status: "not_approved", changed_since: true } });
+    wrap(<SectionApproval data={data} readOnly={false} />);
+    expect(document.body.textContent).toContain("needs approving again");
+    h.view = view({ saved: false });
+  });
+});
