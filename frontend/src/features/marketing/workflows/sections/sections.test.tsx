@@ -178,8 +178,10 @@ describe("Saved, not active yet", () => {
     wrap(<SectionSteps data={data} readOnly={false} />);
     await userEvent.click(screen.getByRole("button", { name: "Step 3 more" }));
     const tags = screen.getAllByText("Saved, not active yet");
-    expect(tags.length).toBeGreaterThanOrEqual(6); // who, agent does, starts, due, tell when done, and the approve step's send-back, rounds, resubmit, comment
-    expect(screen.getByLabelText("Step 3 starts").parentElement?.textContent).toContain("Saved, not active yet");
+    expect(tags.length).toBeGreaterThanOrEqual(3); // who, agent does, tell when done's send-back, rounds, resubmit, comment
+    expect(screen.getByLabelText("Step 3 starts").closest("span.inline-flex")).toBeNull(); // timing is read now: Starts and Due carry no tag
+    expect(screen.getByLabelText("Step 3 due").closest("span.inline-flex")).toBeNull();
+    expect(screen.getByLabelText("Step 3 who does it").closest("span.inline-flex")?.textContent).toContain("Saved, not active yet");
     expect(screen.getByLabelText("Step 3 person").parentElement?.textContent ?? "").not.toContain("Saved, not active yet");
     expect(screen.queryByLabelText("Step 3 start days before publish")).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText("Step 3 starts"), "fixed");
