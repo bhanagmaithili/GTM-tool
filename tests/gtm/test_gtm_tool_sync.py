@@ -62,7 +62,7 @@ class FakeBrevo:
                 },
             },
             {
-                "sentDate": "2099-01-01T09:00:00.000+00:00",
+                "sentDate": "2026-11-20T09:00:00.000+00:00",
                 "statistics": {
                     "globalStats": {
                         "sent": 999,
