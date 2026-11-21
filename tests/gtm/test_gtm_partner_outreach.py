@@ -32,7 +32,7 @@ async def _grant(session, user_id) -> None:
 
 
 async def _partner_company(session, name: str, *, ae: uuid.UUID | None = None, sdr: uuid.UUID | None = None, sales_ae: uuid.UUID | None = None) -> uuid.UUID:
-    company = await make_account(session, name=name, domain=f"{name.lower()}{uuid.uuid4().hex[:4]}.com", assigned_to_id=sales_ae)
+    company = await make_account(session, name=name, domain=f"{name.lower()}{uuid.uuid4().hex[:12]}.com", assigned_to_id=sales_ae)
     await session.execute(
         text("INSERT INTO company_workspace (id, company_id, workspace, ae_id, sdr_id, created_at, updated_at) VALUES (:id, :company, 'partner', :ae, :sdr, now(), now())"),
         {"id": uuid.uuid4(), "company": company, "ae": ae, "sdr": sdr},
