@@ -130,17 +130,17 @@ async def items(session: AsyncSession, *, channel: str | None = None, state: str
     rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.is_not(None)).order_by(Run.publish_on.nulls_last(), Run.period_start))).all()
     rows = [(r, s) for r, s in rows if flag.norm(run_template.channel_name(r, s)) in on]
     shown = await flag.shown_names(session)
-    channels = sorted({(s.channel if s is not None else shown.get(r.channel_key or "", r.channel_key)) for r, s in rows if run_template.channel_name(r, s)}, key=flag.norm)
+    channels = sorted({(flag.display(s.channel) if s is not None else shown.get(r.channel_key or "", r.channel_key)) for r, s in rows if run_template.channel_name(r, s)}, key=flag.norm)
     sets = {r.run_id: r for r in (await session.scalars(select(ResearchSet).where(ResearchSet.run_id.in_([r.id for r, _ in rows])))).all()} if rows else {}
     names = await names_of(session, {s.approved_by_id for s in sets.values() if s.approved_by_id})
     out = []
     for run, seq in rows:
-        if channel and flag.norm(run_template.channel_name(run, seq)) != flag.norm(channel):
+        if channel and flag.norm(flag.display(run_template.channel_name(run, seq))) != flag.norm(flag.display(channel)):
             continue
         row = sets.get(run.id)
         if state and (row.state if row else "none") != state:
             continue
-        out.append(ResearchItem(run_id=run.id, channel=(run_template.channel_name(run, seq) if seq is not None else shown.get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, slot_state=run.slot_state, topic=topic_of(run), research=view(row, names)))
+        out.append(ResearchItem(run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else shown.get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, slot_state=run.slot_state, topic=topic_of(run), research=view(row, names)))
     return out, channels
 
 
