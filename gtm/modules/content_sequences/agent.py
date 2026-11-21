@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, service
+from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -144,7 +144,7 @@ async def start_due(session: AsyncSession, today: date, now: datetime) -> int:
         seq = await session.get(Sequence, run.sequence_id)
         if seq is None or seq.status != "approved":
             continue
-        steps = await service.steps_of(session, seq.id)
+        steps = await run_steps.steps_for(session, seq.id, run)  # a run's own copy (an agent step switched off there never starts a paid run)
         step = agent_step(steps)
         if step is None or run.period_start + timedelta(days=step.offset_days) > today or theme_missing(steps, run):
             continue
@@ -174,7 +174,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         payload["max_drafts"] = MAX_DRAFTS
         payload.update(await guidelines.for_request(session, channel_text=seq.channel, program=seq.program))  # additive, only while the writing-guidelines switch is on
     piece = await session.get(Piece, uuid.UUID(str(request["piece_id"]))) if request.get("piece_id") else None
-    steps = await service.steps_of(session, seq.id)
+    steps = await run_steps.steps_for(session, seq.id, run)
     step = agent_step(steps)
     due = run.period_start + timedelta(days=step.offset_days if step else 0)
     words = " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part)
@@ -262,7 +262,7 @@ async def _fallback(session: AsyncSession, seq: Sequence, run: Run, steps: list[
 
 
 async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run, seq: Sequence, partial: bool = False) -> None:
-    steps = await service.steps_of(session, seq.id)
+    steps = await run_steps.steps_for(session, seq.id, run)
     checked = None  # the pipeline Checker's verdict, kept on the piece (display only)
     if status == "succeeded" and (studio.request or {}).get("agent") == "pipeline":
         parsed = pipeline.answer(output)
@@ -325,7 +325,7 @@ async def start_package(session: AsyncSession, piece: Piece, now: datetime) -> N
     if run is None:
         return
     seq = await session.get(Sequence, run.sequence_id)
-    step = agent_step(await service.steps_of(session, run.sequence_id))
+    step = agent_step(await run_steps.steps_for(session, run.sequence_id, run))
     if seq is None or step is None or step.agent != "pipeline":
         return
     if (why := await unavailable(session, "pipeline")) is not None:

@@ -19,12 +19,12 @@ async def block(session: AsyncSession, actor: Actor, piece: Piece, run) -> Piece
     """None for a piece no run made, or when the viewer may press neither button."""
     if run is None:
         return None
-    from gtm.modules.content_sequences import agent, service  # lazy: content.service imports this module, and content_sequences.service imports content.service
+    from gtm.modules.content_sequences import agent, run_steps, service  # lazy: content.service imports this module, and content_sequences.service imports content.service
 
     seq = await session.get(Sequence, run.sequence_id)
     if seq is None or seq.status != "approved" or not service.may_edit(actor, seq):
         return None
-    step = agent.agent_step(list((await session.scalars(select(Step).where(Step.sequence_id == seq.id).order_by(Step.position))).all()))
+    step = agent.agent_step(await run_steps.steps_for(session, seq.id, run))
     if step is None:
         return None
     empty = not (piece.body or "").strip()

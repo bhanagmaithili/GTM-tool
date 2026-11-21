@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from sqlalchemy import select
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import next_action, service
+from gtm.modules.content_sequences import next_action, run_steps, service
 from gtm.modules.events.checklist import local_due_date, zone_for
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -47,11 +47,12 @@ async def list_runs_in_progress(session: DbSession, actor: CurrentActor) -> list
     for st in (await session.scalars(select(Step).where(Step.sequence_id.in_(list(seqs)))
                                      .order_by(Step.sequence_id, Step.position))).all() if seqs else []:
         steps[st.sequence_id].append(st)
+    own = await run_steps.rows_of(session, [r.id for r in runs])
     pieces = {p.id: p.status for p in (await session.scalars(select(Piece).where(Piece.id.in_([r.piece_id for r in runs if r.piece_id])))).all()} if runs else {}
     who = await service.people(session, *[s.owner_id for s in seqs.values()])
     out: list[ContentRunProgress] = []
     for r in runs:
-        seq, mine = seqs[r.sequence_id], steps[r.sequence_id]
+        seq, mine = seqs[r.sequence_id], run_steps.effective(steps[r.sequence_id], own.get(r.id))
         current = next((st for st in mine if (r.id, st.id) in open_tasks and not next_action.pipeline_done(st.kind, r)), None)  # a step the pipeline already did is not a person's late task, even if its task row is still open
         due, assignee = (open_tasks[(r.id, current.id)][0], open_tasks[(r.id, current.id)][3]) if current and (r.id, current.id) in open_tasks else (None, None)
         if current is None and r.agent_state in AGENT_BUSY:

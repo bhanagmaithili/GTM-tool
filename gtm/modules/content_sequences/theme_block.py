@@ -17,7 +17,7 @@ from fastapi import APIRouter
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content_sequences import agent, service
+from gtm.modules.content_sequences import agent, run_steps, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -62,7 +62,7 @@ async def theme_task(session: AsyncSession, task_id: uuid.UUID):
 
 async def _open_theme_task(session: AsyncSession, run: Run) -> tuple | None:
     """The run's open theme task row, if it has one."""
-    for step in await service.steps_of(session, run.sequence_id):
+    for step in await run_steps.steps_for(session, run.sequence_id, run):
         if step.kind == "theme_request":
             row = (await session.execute(select(tasks).where(tasks.c.system_key == service.task_key(run.id, step.id)))).first()
             if row is not None:
@@ -94,11 +94,11 @@ async def get_theme_task(task_id: uuid.UUID, session: DbSession, actor: CurrentA
     task, run, seq, _ = found
     channel, ideas = await ideas_for(session, seq)
     name = channel.name if channel is not None else (seq.channel or "")
-    why = await agent.unavailable(session, (agent.agent_step(await service.steps_of(session, seq.id)) or Step(agent="pipeline")).agent or "pipeline")
+    why = await agent.unavailable(session, (agent.agent_step(await run_steps.steps_for(session, seq.id, run)) or Step(agent="pipeline")).agent or "pipeline")
     return ThemeTaskView(
         applies=True, task_open=task.status == "open", run_id=run.id, sequence_name=seq.name, channel_name=name, program=seq.program, period_start=run.period_start, current_theme=(run.theme or "").strip() or None,
         ideas=[ThemeIdea(id=i.id, title=i.title, why=i.why_now, rank=n) for n, i in enumerate(ideas, start=1)], backlog_path=f"/marketing/backlog?channel={quote(name)}", can_act=may_act(actor, seq, task),
-        has_agent=agent.agent_step(await service.steps_of(session, seq.id)) is not None, start_blocked=why,
+        has_agent=agent.agent_step(await run_steps.steps_for(session, seq.id, run)) is not None, start_blocked=why,
     )  # fmt: skip
 
 
@@ -138,7 +138,7 @@ async def theme_and_start(run_id: uuid.UUID, body: ThemeAndStart, session: DbSes
     if not body.confirm_paid:
         raise Unprocessable(PAID_MESSAGE)  # the ask-first guard: nothing is saved or queued without it
     service.need_status(seq, "approved")
-    now, steps = utc_now_naive(), await service.steps_of(session, seq.id)
+    now, steps = utc_now_naive(), await run_steps.steps_for(session, seq.id, run)
     if agent.agent_step(steps) is None:
         raise Conflict("This sequence has no agent Draft step, so there is no draft to start. Use the theme on the run page instead.")
     await _chosen(session, seq, run, body, now)

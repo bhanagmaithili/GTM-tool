@@ -74,7 +74,7 @@ async def why_not(session: AsyncSession, piece: Piece, run: Run | None, now: dat
     """Why a check can't start now, in plain words; None when it can."""
     if run is None:
         return NOT_PIPELINE
-    step = agent.agent_step(await agent.service.steps_of(session, run.sequence_id))
+    step = agent.agent_step(await agent.run_steps.steps_for(session, run.sequence_id, run))
     if step is None or step.agent != "pipeline":
         return NOT_PIPELINE
     if await agent.unavailable(session, "pipeline") is not None:

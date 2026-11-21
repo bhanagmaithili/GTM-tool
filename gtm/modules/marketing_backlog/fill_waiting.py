@@ -12,6 +12,7 @@ from datetime import datetime
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content_sequences import run_steps
 from gtm.modules.content_sequences import service as seq_service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -27,7 +28,7 @@ async def switched_on(session: AsyncSession) -> bool:
 
 
 async def _close_theme_task(session: AsyncSession, seq: Sequence, run: Run, now: datetime) -> None:
-    for step in await seq_service.steps_of(session, seq.id):
+    for step in await run_steps.steps_for(session, seq.id, run):
         if step.kind == "theme_request":
             await session.execute(update(tasks).where(tasks.c.system_key == seq_service.task_key(run.id, step.id), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
 
@@ -42,7 +43,7 @@ async def fill(session: AsyncSession, now: datetime, channel_id: uuid.UUID | Non
         channel = await theme.channel_for(session, seq.channel, seq.program)
         if channel is None or (channel_id is not None and channel.id != channel_id):
             continue
-        if not any(st.kind == "theme_request" for st in await seq_service.steps_of(session, seq.id)):
+        if not any(st.kind == "theme_request" for st in await run_steps.steps_for(session, seq.id, run)):
             continue  # only a run that asks a person for its theme is waiting
         if await theme.take_next(session, seq, run, now) is None:
             continue
@@ -61,7 +62,7 @@ async def fill_agent_runs(session: AsyncSession, now: datetime, channel_id: uuid
     filled = 0
     rows = (await session.execute(select(Run, Sequence).join(Sequence, Sequence.id == Run.sequence_id).where(Sequence.status == "approved", Run.agent_state == "waiting", (Run.theme.is_(None)) | (Run.theme == "")).order_by(Run.period_start, Run.id))).all()
     for run, seq in rows:
-        steps = await seq_service.steps_of(session, seq.id)
+        steps = await run_steps.steps_for(session, seq.id, run)
         if not agent.needs_theme(steps):
             continue  # a person drafts this one, or the sequence's agent researches its own topics
         if channel_id is not None:

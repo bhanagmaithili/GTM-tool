@@ -12,7 +12,7 @@ from sqlalchemy import select
 from gtm.modules.content import chains, competitor, roles
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import next_action, plain_names, service
+from gtm.modules.content_sequences import next_action, plain_names, run_steps, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -66,6 +66,9 @@ async def build(session: DbSession, actor: Actor, today: date | None = None) -> 
     latest: dict[uuid.UUID, Run] = {}
     for r in (await session.scalars(select(Run).where(Run.sequence_id.in_(ids)).order_by(Run.period_start))).all() if ids else []:
         latest[r.sequence_id] = r  # ascending: the last one written is the newest period
+    own = await run_steps.rows_of(session, [r.id for r in latest.values()])  # Phase 1 track H: a run made on a new-flow channel reads its own copy of the steps; no rows = the sequence's steps, untouched
+    for sid, r in latest.items():
+        steps[sid] = run_steps.effective(steps[sid], own.get(r.id))
     pieces = {p.id: p for p in (await session.scalars(select(Piece).where(Piece.id.in_([r.piece_id for r in latest.values() if r.piece_id])))).all()} if latest else {}
     open_by_key = {}
     for tid, key, due, assignee in (await session.execute(select(tasks.c.id, tasks.c.system_key, tasks.c.due_at, tasks.c.assigned_to_id).where(tasks.c.status == "open", tasks.c.system_key.like("content_run:%")))).all():
@@ -113,7 +116,7 @@ async def build(session: DbSession, actor: Actor, today: date | None = None) -> 
         approvals = await approvals_of(session, s, chain_by_kind.get(s.piece_kind) or [], held, who)
         row = SequencePageRow(
             id=s.id, name=s.name, channel=plain_names.plain(s.channel), piece_kind=s.piece_kind, state=state, group=group, headline=res.headline, sentence=res.sentence, owner=item.owner, who=service._ref(who.get(person)) if person else None,
-            period_start=run.period_start if run else None, how_often=item.channel_target or service_rhythm(s), how_often_from_channel=item.rhythm_from_channel, channel_id=item.channel_id, next_piece=item.next_due, approvals=approvals, step_position=res.position, step_total=len(mine),
+            run_id=run.id if run else None, period_start=run.period_start if run else None, how_often=item.channel_target or service_rhythm(s), how_often_from_channel=item.rhythm_from_channel, channel_id=item.channel_id, next_piece=item.next_due, approvals=approvals, step_position=res.position, step_total=len(mine),
             step_label=res.label, steps=[StepStrip(position=st.position, label=next_action.plain_step(st), who=names.get(st.user_id or s.owner_id), state=(res.states[i] if i < len(res.states) else "todo")) for i, st in enumerate(mine)],
             due_on=res.due_on, days_late=res.days_late, piece_id=piece.id if piece else None, action=action, can_take_action=can_take and action is not None and group == "needs_person", can_edit=item.can_edit or actor.is_admin, is_test=is_test(s.name))  # fmt: skip
         late_tasks = overdue_by_channel.get(program_match.channel_key(s.channel, loose=True), 0) if s.channel else 0
