@@ -179,3 +179,47 @@ async def test_nothing_is_sent_anywhere_and_the_piece_story_says_what_happened(a
     await api.delete(made["url"], headers=mine)
     story = [e["body"] for e in (await api.get(f"{PIECES}/{piece['id']}", headers=mine)).json()["events"] if e["kind"] == "edited"]
     assert story == ["Attached a file.", "Removed a file."]
+
+
+async def test_an_oversize_upload_is_refused_before_the_body_is_parsed_and_nothing_is_stored(api, db_session, monkeypatch):
+    """The first real cap: 413 from the Content-Length header alone, 411 without one, and the handler (and so any spooling or storing) never runs."""
+    from gtm.modules.content import piece_files, piece_files_api
+
+    await _flow_on(db_session)
+    piece, mine, _, _ = await _piece(api, db_session)
+    ran: list[str] = []
+    real = piece_files_api._new_flow_piece
+
+    async def seen(*args, **kwargs):
+        ran.append("handler")
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(piece_files_api, "_new_flow_piece", seen)
+    url = f"{PIECES}/{piece['id']}/files"
+    way_over = PNG + b"\x00" * (piece_files.MAX_BYTES + 128 * 1024)  # well past the 5 MB plus the multipart framing allowance
+    over = await _put(api, mine, piece, "huge.png", way_over)
+    assert over.status_code == 413 and "over 5 MB" in over.text, over.text
+    assert ran == []  # the handler never ran: nothing was read, spooled or stored
+    assert (await db_session.execute(text("SELECT count(*) FROM content_piece_files WHERE piece_id = :id"), {"id": piece["id"]})).scalar() == 0
+
+    async def chunks():
+        yield b"--b\r\n"
+        yield b"x" * 100
+
+    no_length = await api.post(url, headers={**mine, "content-type": "multipart/form-data; boundary=b"}, content=chunks())  # chunked: no Content-Length
+    assert no_length.status_code == 411 and "how big" in no_length.text, no_length.text
+    assert ran == []
+    assert (await db_session.execute(text("SELECT count(*) FROM content_piece_files WHERE piece_id = :id"), {"id": piece["id"]})).scalar() == 0
+
+
+async def test_a_normal_png_and_one_just_under_the_cap_still_upload_and_a_missing_sign_in_is_still_refused(api, db_session):
+    from gtm.modules.content import piece_files
+
+    await _flow_on(db_session)
+    piece, mine, _, _ = await _piece(api, db_session)
+    one_mb = PNG + b"\x00" * (1024 * 1024 - len(PNG))
+    assert (await _put(api, mine, piece, "one.png", one_mb)).status_code == 201
+    just_under = PNG + b"\x00" * (piece_files.MAX_BYTES - 1024 - len(PNG))
+    assert (await _put(api, mine, piece, "under.png", just_under)).status_code == 201
+    assert (await _put(api, {}, piece, "anon.png", PNG)).status_code in (401, 403)  # a normal-size request without a sign-in: the handler's own check still answers
+    assert len((await api.get(f"{PIECES}/{piece['id']}/files", headers=mine)).json()["files"]) == 2

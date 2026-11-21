@@ -9,6 +9,7 @@ import uuid
 
 from fastapi import APIRouter, File, Request, UploadFile
 from fastapi.responses import Response
+from fastapi.routing import APIRoute
 from sqlalchemy import select
 
 from gtm.modules.content import piece_fields, piece_files, service
@@ -17,7 +18,7 @@ from gtm.modules.content.schemas import CoverChange, FilesUsage, PieceFile, Piec
 from gtm.modules.marketing_plan.access import is_marketing_admin
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
-from gtm.platform.errors import Conflict, Forbidden, Unprocessable
+from gtm.platform.errors import Conflict, Forbidden, problem_response
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
@@ -61,19 +62,44 @@ async def list_piece_files(piece_id: uuid.UUID, session: DbSession, actor: Curre
     return await _read(session, actor, piece)
 
 
-@router.post("/{piece_id}/files", response_model=PieceFiles, status_code=201)
+def _refuse_before_parsing(request: Request) -> Response | None:
+    """The size of the request is read from its header alone, before FastAPI parses (and spools) the multipart body. No Content-Length (a chunked body) is refused too, because it cannot be checked.
+    This runs before the handler's own sign-in check, so an oversize request is refused with only what the screen already says (the 5 MB limit); a normal-size request without a sign-in still gets 401/403 from the handler."""
+    declared = request.headers.get("content-length", "")
+    if not declared.isdigit():
+        return problem_response(411, "Size needed", "The upload has to say how big it is. Please try again from the piece page.")
+    if int(declared) > piece_files.MAX_BYTES + _SLACK:
+        return problem_response(413, "File too big", piece_files.TOO_BIG)
+    return None
+
+
+class _SizeGuardedRoute(APIRoute):
+    """Used by the upload route only: the size check above runs first."""
+
+    def get_route_handler(self):  # type: ignore[no-untyped-def]
+        handler = super().get_route_handler()
+
+        async def guarded(request: Request) -> Response:
+            return _refuse_before_parsing(request) or await handler(request)
+
+        return guarded
+
+
+# Size guards, outer to inner: outer guard: frontend nginx client_max_body_size 50M; edge not verified; this guard is the first real cap (_SizeGuardedRoute: 413 over the limit, 411 without a Content-Length, before the body is parsed).
+# The bounded read below is the second guard. (Deploy note: /data/bus/inbox/crm-agent/20261121-deploy-INGRESS-BODY-LIMIT.md; uvicorn has no body limit.)
+# This is a comment, not the docstring, so the generated API description is unchanged.
 async def add_piece_file(piece_id: uuid.UUID, request: Request, session: DbSession, actor: CurrentActor, file: UploadFile = File(...)) -> PieceFiles:
     """Attach one PNG, JPEG, WebP or PDF (5 MB, 10 per piece). Its real type is read from its first bytes; its name and the browser's type are not trusted."""
     piece = await _new_flow_piece(session, actor, piece_id)
     service.need(_may_change(actor, piece), "Only its author or an admin can attach files, and not once it is posted.")
-    declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > piece_files.MAX_BYTES + _SLACK:
-        raise Unprocessable(piece_files.TOO_BIG)  # refused before any of it is read
-    raw = await file.read(piece_files.MAX_BYTES + 1)  # bounded: never more than one byte over the limit is held
+    raw = await file.read(piece_files.MAX_BYTES + 1)  # second guard, bounded: never more than one byte over the limit is held
     await piece_files.add(session, piece, raw, file.filename, actor.user_id)
     service.log(session, piece, actor, "edited", "Attached a file.")
     await session.commit()
     return await _read(session, actor, piece)
+
+
+router.add_api_route("/{piece_id}/files", add_piece_file, methods=["POST"], response_model=PieceFiles, status_code=201, route_class_override=_SizeGuardedRoute)
 
 
 @router.get("/{piece_id}/files/{file_id}")
