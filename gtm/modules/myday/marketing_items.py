@@ -19,7 +19,7 @@ from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import author_first, piece_next
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
-from gtm.modules.events import checklist
+from gtm.modules.events import approval_mine, checklist
 from gtm.modules.events import vocabulary as event_vocab
 from gtm.modules.events.models import EventChecklistItemRecord as Item
 from gtm.modules.events.models import EventRecord
@@ -210,6 +210,12 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
         found[("event_item", str(item.id))] = MyDayItem(key=f"event_item:{item.id}", source_kind="event_item", source_id=str(item.id), title=item.label, owner_id=user_id, owner_name=names.get(user_id),
                                                         due_on=item.due_date, group=group, tag="london_event", tag_label=TAG_LABELS["london_event"], event_name=event_name, status=item.status,
                                                         open_as="event", open_id=str(item.event_id), reason=f"For {event_name}.")  # fmt: skip
+    for approval, event_name in await approval_mine.for_person(session, user_id):  # an event approval waiting on this person: its own row, until it is answered (decided in /approvals)
+        what = {"qualification": "Go or no go", "commercial": "Commercial approval", "finance": "Finance approval", "expense": "Small request"}.get(approval.kind, "Approval")
+        amount = f" ({approval.currency} {approval.amount_cents / 100:,.0f})" if approval.amount_cents else ""
+        found[("event_approval", str(approval.id))] = MyDayItem(key=f"event_approval:{approval.id}", source_kind="event_approval", source_id=str(approval.id), title=f"{what}{amount}: {event_name}", owner_id=user_id,
+                                                                 owner_name=names.get(user_id), due_on=today, group="today", tag="review", tag_label=TAG_LABELS["review"], event_name=event_name, status="waiting",
+                                                                 open_as="event", open_id=str(approval.event_id), link=f"/approvals/{approval.id}")  # fmt: skip
     return sorted(found.values(), key=lambda i: (GROUPS.index(i.group), i.due_on or date.max, i.title.lower()))  # undated: by title
 
 
