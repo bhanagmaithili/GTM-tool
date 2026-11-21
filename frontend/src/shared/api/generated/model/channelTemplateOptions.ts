@@ -7,9 +7,15 @@
 import type { ChannelTemplateOption } from './channelTemplateOption';
 
 export interface ChannelTemplateOptions {
+  agent_actions: ChannelTemplateOption[];
+  dues: ChannelTemplateOption[];
   piece_kinds: ChannelTemplateOption[];
+  resubmits: ChannelTemplateOption[];
   rhythms: ChannelTemplateOption[];
+  rounds: ChannelTemplateOption[];
+  starts: ChannelTemplateOption[];
   step_kinds: ChannelTemplateOption[];
   /** The Studio agents an agent step may use. Empty today; a step with none chosen uses the existing agent. */
   studio_agents: ChannelTemplateOption[];
+  who: ChannelTemplateOption[];
 }

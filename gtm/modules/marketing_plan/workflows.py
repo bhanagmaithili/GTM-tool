@@ -260,7 +260,7 @@ async def save_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: 
         raise Unprocessable("Phase 2/3: the template of this kind of channel is built with its module. It is shown here read-only for now.")
     if not template.steps:
         raise Unprocessable("Steps: add at least one step.")
-    people = [template.owner_id, *template.approver_ids, *(s.person_id for s in template.steps), *(s.approver_id for s in template.steps)]
+    people = [template.owner_id, *template.approver_ids, *(s.person_id for s in template.steps), *(s.approver_id for s in template.steps), *(t for s in template.steps for t in s.tell_ids)]
     await edit.require_users(session, *people)
     setup = dict(channel.setup or {})
     before = setup.get(channel_template.KEY)

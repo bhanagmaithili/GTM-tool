@@ -101,3 +101,21 @@ async def test_the_template_approval_records_who_and_when_and_resets_when_the_te
     trail_rows = (await db_session.execute(text("SELECT text FROM mp_log WHERE text LIKE '%setup of Blog%'"))).scalars().all()
     assert any(t.startswith("Approved the setup of Blog") and "Nothing was sent or started" in t for t in trail_rows)
     assert await db_session.scalar(text("SELECT count(*) FROM mp_trail WHERE field = 'setup approval'")) >= 2  # approved, then reset by the edit
+
+
+async def test_the_spec_step_fields_are_optional_checked_and_kept(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    raghav_id, _ = await _person(db_session, "marketing_head", grant=True)
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}/template"
+    assert (await api.put(url, json={"steps": STEPS}, headers=ceo)).status_code == 200  # a template saved the old way stays valid
+    full = [{"kind": "agent", "label": "Research", "who": "agent_person", "agent_action": "research", "starts": "slot", "due": "10", "enabled": False},
+            {"kind": "review", "label": "Review", "who": "person", "starts": "previous", "due": "3", "tell_ids": [str(raghav_id)]},
+            {"kind": "approve", "label": "Approval", "who": "person", "due": "1", "send_back_to": 2, "rounds": "3", "resubmitted": "back", "comment_required": True}]
+    done = (await api.put(url, json={"steps": full}, headers=ceo)).json()["template"]["steps"]
+    assert done[0]["enabled"] is False and done[0]["agent_action"] == "research" and done[1]["tell_ids"] == [str(raghav_id)] and done[2]["send_back_to"] == 2 and done[2]["comment_required"] is True
+    for bad in ([{"kind": "agent", "who": "nobody"}], [{"kind": "agent", "due": "4"}], [{"kind": "review", "send_back_to": 1}], [{"kind": "review", "rounds": "2"}],
+                [{"kind": "agent"}, {"kind": "approve", "send_back_to": 2}], [{"kind": "agent"}, {"kind": "approve", "send_back_to": 5}], [{"kind": "agent", "tell_ids": [str(raghav_id)] * 2}]):
+        assert (await api.put(url, json={"steps": bad}, headers=ceo)).status_code == 422, bad
+    assert (await api.put(url, json={"steps": [{"kind": "agent", "tell_ids": [str(uuid.uuid4())]}]}, headers=ceo)).status_code == 404  # not a person in the CRM
