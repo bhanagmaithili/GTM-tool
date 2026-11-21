@@ -31,16 +31,18 @@ describe("Workflows: Channels", () => {
     h.rows = Array.from({ length: 52 }, (_, n) => row(n, { owner: n % 4 === 0 ? { id: "u1", name: "Harika" } : null, new_flow: n % 5 === 0 }));
     wrap(<WorkflowChannelsPage />);
     const list = screen.getByRole("list", { name: "Channels" });
-    expect(within(list).getAllByRole("link")).toHaveLength(52);
+    expect(within(list).getAllByRole("link", { name: /^(Open setup|Set up)$/ })).toHaveLength(52); // one button per row, each a link to the channel
     expect(within(list).getByRole("link", { name: /Channel 7/ }).getAttribute("href")).toBe("/marketing/workflows/channels/id7");
+    expect(within(list).getAllByText(/^Phase 1$|^Later phase$/).length).toBe(52);
+    expect(within(list).getAllByText(/^(Configured today|Needs setup|Parked)$/).length).toBe(52);
     expect(screen.getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, "").trim())).toEqual(["All", "Content", "Organic and AEO", "Customer programs", "Partners and PR", "Events", "ABM", "Demand gen"]); // the same seven, in the same order
     for (const li of within(list).getAllByRole("listitem")) expect(li.className).toContain("shrink-0"); // in a scrolling flex column a row that may shrink collapses to a stripe
     await userEvent.click(screen.getByRole("tab", { name: /^Events/ }));
-    expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link")).toHaveLength(26);
+    expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link", { name: /^(Open setup|Set up)$/ })).toHaveLength(26);
     await userEvent.selectOptions(screen.getByLabelText("Owner"), "u1");
-    expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link").length).toBeLessThan(26);
+    expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link", { name: /^(Open setup|Set up)$/ }).length).toBeLessThan(26);
     await userEvent.type(screen.getByLabelText("Search channels"), "Channel 8");
-    expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link")).toHaveLength(1);
+    expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link", { name: /^(Open setup|Set up)$/ })).toHaveLength(1);
   });
 
   it("has one two-way switch to the Channel types view, with 13 types and the editable ones named in one line", async () => {
