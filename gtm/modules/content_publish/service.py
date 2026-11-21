@@ -10,6 +10,8 @@ from gtm.modules.content import linkedin_profiles, publish, queues, tool_publish
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_publish import access
+from gtm.modules.content_sequences import agent_gate
+from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.marketing_plan import channel_types
 from gtm.modules.content_publish.schemas import Destination, PieceListRow, ProfileChoice, PublishRow
 from gtm.modules.sourcing.settings import load as load_settings
@@ -99,3 +101,11 @@ async def piece_rows(session: DbSession, on: set[str], status: str | None, chann
     names = {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
     rows = [PieceListRow(piece_id=p.id, title=p.title, kind=p.kind, channel=p.channel, status=p.status, waiting_on=names.get(p.owner_id), waiting_on_id=p.owner_id, author=names.get(p.author_id), updated_at=p.updated_at) for p in pieces]
     return rows, channels
+
+
+async def attention_of(session: DbSession, piece_id: uuid.UUID) -> str | None:
+    """Studio's reason when the run that made this piece is in the Needs attention state (S0b), without the state's own label; None otherwise."""
+    run = await session.scalar(select(Run).where(Run.piece_id == piece_id, Run.agent_state == agent_gate.STATE).order_by(Run.period_start.desc()).limit(1))
+    if run is None:
+        return None
+    return (run.agent_message or "").removeprefix("Needs attention:").strip() or "The agent's answer could not be used."

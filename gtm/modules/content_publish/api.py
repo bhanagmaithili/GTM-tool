@@ -56,7 +56,9 @@ async def piece_page_door(piece_id: uuid.UUID, session: DbSession, actor: Curren
     piece = await content.get(session, piece_id)
     if not await access.may_open_pieces(session, actor):
         return PieceDoor(open=False)
-    return PieceDoor(open=access.channel_on(await access.on_channels(session), piece.channel))
+    if not access.channel_on(await access.on_channels(session), piece.channel):
+        return PieceDoor(open=False)
+    return PieceDoor(open=True, needs_attention=await service.attention_of(session, piece.id))
 
 
 async def _linkedin_piece(session: DbSession, actor, piece_id: uuid.UUID):
