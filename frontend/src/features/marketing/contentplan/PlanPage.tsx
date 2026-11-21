@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
@@ -6,6 +6,8 @@ import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
 import { type SlotBrief, type SlotItem, useMoveDate, useSaveBrief, useSlotOptions, useSlots } from "./planApi";
 import { LoadFailed } from "../NoAccess";
+import { AddPieceDialog } from "./PlanParts";
+import { matches, noSequenceTalk, ownersOf, weekLabel, weeksOf } from "./planFilters";
 
 const EMPTY: SlotBrief = { topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null };
 
@@ -14,10 +16,16 @@ const EMPTY: SlotBrief = { topic: null, keyword_source: null, hand_keywords: [],
 export function PlanPage() {
   const navigate = useNavigate();
   const [channel, setChannel] = useState("");
+  const [week, setWeek] = useState("");
+  const [owner, setOwner] = useState("");
+  const [adding, setAdding] = useState(false);
   const [params] = useSearchParams();
   const [openId, setOpenId] = useState<string | null>(params.get("slot")); // My day opens a slot's own drawer: /marketing/content/...?slot=<run id>
   const list = useSlots(channel);
-  const open = [...(list.data?.to_plan ?? []), ...(list.data?.in_queue ?? [])].find((i) => i.run_id === openId) ?? null;
+  const all = [...(list.data?.to_plan ?? []), ...(list.data?.in_queue ?? [])];
+  const open = all.find((i) => i.run_id === openId) ?? null;
+  const shown = (items: SlotItem[]) => items.filter((i) => matches(i, week, owner));
+  const owners = ownersOf(all);
 
   return (
     <Page>
@@ -41,6 +49,29 @@ export function PlanPage() {
             ))}
           </Select>
         </Field>
+        <Field label="Week">
+          <Select value={week} onChange={(e) => setWeek(e.target.value)}>
+            <option value="">All weeks</option>
+            {weeksOf(all).map((w) => (
+              <option key={w} value={w}>
+                {weekLabel(w)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Owner">
+          <Select value={owner} onChange={(e) => setOwner(e.target.value)}>
+            <option value="">All owners</option>
+            {owners.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Button variant="secondary" className="ml-auto" onClick={() => setAdding(true)}>
+          <Plus className="size-4" /> Add an unplanned piece
+        </Button>
       </div>
       <div className="flex flex-col gap-8 px-4 pb-6 md:px-6">
         {list.isLoading ? (
@@ -49,16 +80,17 @@ export function PlanPage() {
           <LoadFailed error={list.error} title="Plan didn't load" />
         ) : (
           <>
-            {(list.data?.notes ?? []).map((n) => (
+            {noSequenceTalk(list.data?.notes ?? []).map((n) => (
               <p key={n} role="status" className="text-sm text-muted-foreground">
                 {n}
               </p>
             ))}
-            <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={list.data?.to_plan ?? []} onOpen={setOpenId} showMissing />
-            <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={list.data?.in_queue ?? []} onOpen={setOpenId} />
+            <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={shown(list.data?.to_plan ?? [])} onOpen={setOpenId} showMissing />
+            <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={shown(list.data?.in_queue ?? [])} onOpen={setOpenId} />
           </>
         )}
       </div>
+      {adding ? <AddPieceDialog channels={list.data?.channels ?? []} defaultChannel={channel} onClose={() => setAdding(false)} /> : null}
       {open ? <BriefDrawer key={open.run_id + open.slot_state + (open.publish_on ?? "")} item={open} onClose={() => setOpenId(null)} /> : null}
     </Page>
   );

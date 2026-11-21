@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,13 +8,14 @@ import { TooltipProvider } from "@/shared/ui";
 import { ApiError } from "@/shared/api/http";
 import { PlanPage } from "./PlanPage";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn(), error: null as unknown }));
+const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn(), add: vi.fn(), error: null as unknown }));
 vi.mock("./planApi", async (original) => ({
   ...(await original<typeof import("./planApi")>()),
   useSlots: (channel: string) => ({ data: api.error ? undefined : api.list(channel), isLoading: false, error: api.error }),
   useSlotOptions: () => ({ data: { readers: ["CFO", "Delivery director"], angles: ["How-to", "Opinion"], ctas: ["Book a demo", "None"], proof_points: ["Case study", "Approved customer numbers"], max_move_days: 5 } }),
   useSaveBrief: () => ({ mutateAsync: api.save, isPending: false }),
   useMoveDate: () => ({ mutateAsync: api.move, isPending: false }),
+  useAddSlot: () => ({ mutateAsync: api.add, isPending: false }),
 }));
 
 const brief = (over = {}) => ({ topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null, ...over });
@@ -38,6 +39,7 @@ describe("PlanPage", () => {
     api.list.mockReset().mockReturnValue({ to_plan: [slot()], in_queue: [slot({ run_id: "r2", slot_state: "in_queue", missing: [], brief: brief({ topic: "Invoices" }) })], channels: ["Blog articles"], notes: [] });
     api.save.mockReset().mockResolvedValue({});
     api.move.mockReset().mockResolvedValue({});
+    api.add.mockReset().mockResolvedValue({});
   });
 
   it("has To plan and In queue as two sections, a Back button, a dropdown filter, no tabs and no review, approve or publish button", () => {
@@ -45,7 +47,7 @@ describe("PlanPage", () => {
     expect(screen.getByRole("region", { name: "To plan" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "In queue" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /back/i })).toBeTruthy();
-    expect(screen.getAllByRole("combobox").length).toBe(1);
+    expect(screen.getAllByRole("combobox").length).toBe(3); // Channel, Week, Owner on one line
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByRole("button", { name: /approve|publish|send/i })).toBeNull();
     expect(screen.getByText("2 to fill in")).toBeTruthy();
@@ -74,10 +76,10 @@ describe("PlanPage", () => {
     expect(api.move).toHaveBeenCalledWith({ runId: "r1", publishOn: "2026-12-11" });
   });
 
-  it("says why a channel on the new flow makes no slots when it has no approved sequence", () => {
+  it("never mentions a sequence, even when the backend sends a note about one", () => {
     api.list.mockReturnValue({ to_plan: [], in_queue: [], channels: [], notes: ["Blog articles: no approved sequence, so no slots are made. Approve this channel's sequence first."] });
     show();
-    expect(screen.getByRole("status").textContent).toContain("no approved sequence");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("opens the slot's own drawer when the address names it with ?slot=", () => {
@@ -102,5 +104,30 @@ describe("PlanPage", () => {
     show();
     expect(screen.getByText("Plan didn't load")).toBeInTheDocument();
     api.error = null;
+  });
+
+  it("filters by week and owner, hides any note about a sequence, and adds an unplanned piece", async () => {
+    api.list.mockReturnValue({
+      to_plan: [slot({ owner: { id: "u1", name: "Harika" } }), slot({ run_id: "r3", publish_on: "2026-12-16", owner: { id: "u2", name: "Vinay" }, brief: brief({ topic: "Second" }) })],
+      in_queue: [], channels: ["Blog articles", "Employee share kit"], notes: ["employee share kit: no approved sequence, so no slots are made.", "Slots come from the goals."],
+    });
+    show();
+    expect(screen.queryByText(/sequence/i)).toBeNull();
+    expect(screen.getByText("Slots come from the goals.")).toBeTruthy();
+    expect(screen.getByText("No topic yet")).toBeTruthy();
+    expect(screen.getByText("Second")).toBeTruthy();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Owner" }), "u2");
+    expect(screen.queryByText("No topic yet")).toBeNull();
+    expect(screen.getByText("Second")).toBeTruthy();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Owner" }), "");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Week" }), "2026-12-07"); // the week of 9 Dec starts Monday 7 Dec
+    expect(screen.getByText("No topic yet")).toBeTruthy();
+    expect(screen.queryByText("Second")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /add an unplanned piece/i }));
+    const dialog = within(screen.getByRole("dialog"));
+    await userEvent.selectOptions(dialog.getByRole("combobox", { name: "Channel" }), "Employee share kit");
+    await userEvent.type(dialog.getByLabelText("Publish date"), "2026-12-10");
+    await userEvent.click(dialog.getByRole("button", { name: "Add to To plan" }));
+    expect(api.add).toHaveBeenCalledWith({ channel: "Employee share kit", publish_on: "2026-12-10" });
   });
 });
