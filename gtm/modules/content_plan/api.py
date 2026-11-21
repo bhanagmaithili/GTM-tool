@@ -81,6 +81,7 @@ async def edit_research(run_id: uuid.UUID, body: ResearchKeywordsIn, session: Db
 async def approve_research(run_id: uuid.UUID, session: DbSession, actor: access.Researcher) -> ResearchItem:
     run, _seq = await research.slot(session, run_id)
     await research.decide(session, run, actor.user_id, utc_now_naive(), approve=True)
+    await slots.after_research(session, run_id)  # a slot whose brief was otherwise complete starts now
     await session.commit()
     return await _item(session, run_id)
 
@@ -126,7 +127,7 @@ async def add_slot(body: SlotAddIn, session: DbSession, _: access.Planner) -> Sl
 
 @router.put("/slots/{run_id}/brief", response_model=SlotItem)
 async def put_slot_brief(run_id: uuid.UUID, body: SlotBrief, session: DbSession, _: access.Planner) -> SlotItem:
-    """Save the brief. A complete one puts the slot In queue; an incomplete one leaves it in To plan. Starts nothing."""
+    """Save the brief. A complete one (with its keyword set approved) puts the slot In queue and starts it at once: it opens today with its steps due from the publish date; the paid draft still waits for the runner's switch, the agent switch and the pay gate. An incomplete one leaves it in To plan."""
     item = await slots.save_brief(session, run_id, body)
     await session.commit()
     return item

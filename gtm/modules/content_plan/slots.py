@@ -6,7 +6,7 @@ their agent) never sees it. Triggering only sets the existing 'waiting' state; t
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -22,6 +22,7 @@ from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.marketing_plan import channel_template
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
+from gtm.platform.types import utc_now_naive
 
 WAITING_NOTE = "Planned in Content > Plan: waiting for the agent. It drafts from the brief once the runner starts it."
 
@@ -230,7 +231,7 @@ async def one(session: AsyncSession, run_id: uuid.UUID) -> SlotItem:
     return (await _owned(session, [_item(run, seq, await research.get_set(session, run.id), await flag.shown_names(session))]))[0]
 
 
-async def save_brief(session: AsyncSession, run_id: uuid.UUID, brief: SlotBrief) -> SlotItem:
+async def save_brief(session: AsyncSession, run_id: uuid.UUID, brief: SlotBrief, today: date | None = None) -> SlotItem:
     run, seq = await get(session, run_id)
     if run.slot_state == "triggered":
         raise Conflict("This slot has already started; its brief can't change here.")
@@ -243,7 +244,23 @@ async def save_brief(session: AsyncSession, run_id: uuid.UUID, brief: SlotBrief)
     run.brief = {**stored, **data}
     run.slot_state = "in_queue" if not missing_of(brief, state) else "to_plan"
     await session.flush()
+    if run.slot_state == "in_queue":
+        await _start_slot(session, run, seq, today or utc_now_naive().date())  # a complete brief with its approved keyword set starts the slot now, not at the daily job
     return (await _owned(session, [_item(run, seq, rset, await flag.shown_names(session))]))[0]
+
+
+async def after_research(session: AsyncSession, run_id: uuid.UUID, today: date | None = None) -> None:
+    """The researcher approved the keyword set: a slot whose brief was otherwise complete is now complete, so it moves In queue and starts."""
+    run = await session.get(Run, run_id)
+    if run is None or run.slot_state != "to_plan":
+        return
+    seq = await session.get(Sequence, run.sequence_id) if run.sequence_id is not None else None
+    if not await flag.is_on(session, run_template.channel_name(run, seq)):
+        return
+    rset = await research.get_set(session, run.id)
+    if not missing_of(brief_of(run), rset.state if rset is not None else "none"):
+        run.slot_state = "in_queue"
+        await _start_slot(session, run, seq, today or utc_now_naive().date())
 
 
 async def move_date(session: AsyncSession, run_id: uuid.UUID, new_day: date) -> SlotItem:
@@ -314,18 +331,42 @@ async def trigger_due(session: AsyncSession, today: date, now: datetime) -> int:
     for run, seq in rows:
         if flag.norm(run_template.channel_name(run, seq)) not in on:
             continue
-        brief = brief_of(run)
-        rset = await research.get_set(session, run.id)
-        if missing_of(brief, rset.state if rset is not None else "none"):
-            run.slot_state = "to_plan"  # the research set was withdrawn since it was queued: back to the owner
-            continue
-        run.slot_state, run.theme, run.notes, run.period_start = "triggered", (brief.topic or "").strip(), _notes(brief), today
-        await retime(session, run, await holidays(session))
-        if agent.agent_step((await run_template.of_run(session, run)).steps) is not None and run.agent_state is None:
-            run.agent_state, run.agent_message = "waiting", WAITING_NOTE
-        started += 1
+        started += int(await _start_slot(session, run, seq, today))
     await session.flush()
     return started
+
+
+async def _start_slot(session: AsyncSession, run: Run, seq: Sequence | None, today: date) -> bool:
+    """Trigger one In-queue slot: open it today, give the run its theme and notes from the brief, retime its steps from the publish date and (when it has an agent Draft step) set the existing 'waiting' state. Nothing is queued,
+    drafted or paid for here: ``agent.start_due`` decides, under the runner's switch, the agent switch and the pay gate. A brief that is no longer complete goes back to To plan. True when it started."""
+    brief = brief_of(run)
+    rset = await research.get_set(session, run.id)
+    if missing_of(brief, rset.state if rset is not None else "none"):
+        run.slot_state = "to_plan"  # the research set was withdrawn since it was queued: back to the owner
+        return False
+    run.slot_state, run.theme, run.notes, run.period_start = "triggered", (brief.topic or "").strip(), _notes(brief), today
+    await retime(session, run, await holidays(session))
+    if agent.agent_step((await run_template.of_run(session, run)).steps) is not None and run.agent_state is None:
+        run.agent_state, run.agent_message = "waiting", WAITING_NOTE
+    await session.flush()
+    if run.agent_state == "waiting" and run.sequence_id is None:
+        await _begin_draft(session, run, today)  # a new-flow slot does not wait for the daily job
+    return True
+
+
+async def _begin_draft(session: AsyncSession, run: Run, today: date) -> None:
+    """Start the draft of a just-triggered new-flow slot, by the same rules agent.start_due uses (its Starts gate, its theme), through agent.start_draft: the agent bound on the channel template drafts (the in-CRM stub needs no
+    switch and spends nothing); a real Studio agent still needs the agent switch, its slot and the pay gate, and otherwise leaves the run waiting with the reason. Never touches an old sequence's run."""
+    from gtm.modules.content_sequences.run_seq import seq_of  # lazy: keeps the worker's import order
+
+    seq = await seq_of(session, run)
+    if seq is None:
+        return
+    steps = await run_steps.steps_for(session, seq.id, run)
+    step = agent.agent_step(steps)
+    if step is None or run.period_start + timedelta(days=step.offset_days) > today or agent.theme_missing(steps, run):
+        return
+    await agent.start_draft(session, seq, run, steps, utc_now_naive())
 
 
 async def sweep(session: AsyncSession, today: date, now: datetime) -> int:

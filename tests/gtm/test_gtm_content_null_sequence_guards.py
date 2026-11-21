@@ -51,10 +51,10 @@ async def test_a_channel_slot_shows_by_its_channel_name_takes_a_brief_and_moves_
     listed = await slots.listing(db_session)
     item = next(i for i in listed.to_plan if i.run_id == null.id)
     assert item.channel == CHANNEL and item.sequence_name == ""  # the channel's name, not its key; no sequence to name
-    saved = await slots.save_brief(db_session, null.id, SlotBrief(topic="T", keyword_source="hand", hand_keywords=["a"], reader="CFO", angle="How-to"))
-    assert saved.slot_state in ("to_plan", "in_queue") and null.brief["topic"] == "T"
     moved = await slots.move_date(db_session, null.id, date(2026, 12, 8))
     assert moved.publish_on == date(2026, 12, 8) and null.publish_on == date(2026, 12, 8)
+    saved = await slots.save_brief(db_session, null.id, SlotBrief(topic="T", keyword_source="hand", hand_keywords=["a"], reader="CFO", angle="How-to"))
+    assert saved.slot_state in ("to_plan", "in_queue", "triggered") and null.brief["topic"] == "T"
 
 
 async def test_two_channels_slots_on_the_same_day_do_not_clash_when_there_is_no_sequence(db_session):
