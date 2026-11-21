@@ -4977,6 +4977,7 @@ export * from './picklistOptionFlags';
 export * from './picklistOptionHint';
 export * from './picklistOptionItems';
 export * from './pickupCounts';
+export * from './pieceDoor';
 export * from './pieceFaqItem';
 export * from './pieceFile';
 export * from './pieceFileKind';

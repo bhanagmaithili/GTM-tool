@@ -29,6 +29,7 @@ import type {
   LinkedinPosted,
   ListPublishRowsParams,
   NewFlowSettings,
+  PieceDoor,
   PublishList,
   PublishProfileIn
 } from '.././model';
@@ -394,6 +395,107 @@ export const useMarkLinkedinPosted = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The piece page's door: open only when the piece's channel has the new flow on and you are Raghav's role or named. Reads only; the page's buttons use the existing approval endpoints.
+ * @summary Piece Page Door
+ */
+export const getPiecePageDoorUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-publish/${pieceId}/page`
+}
+
+export const piecePageDoor = async (pieceId: string, options?: RequestInit): Promise<PieceDoor> => {
+  
+  return apiFetch<PieceDoor>(getPiecePageDoorUrl(pieceId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getPiecePageDoorQueryKey = (pieceId?: string,) => {
+    return [
+    `/api/v2/content-publish/${pieceId}/page`
+    ] as const;
+    }
+
+    
+export const getPiecePageDoorQueryOptions = <TData = Awaited<ReturnType<typeof piecePageDoor>>, TError = HTTPValidationError>(pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof piecePageDoor>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPiecePageDoorQueryKey(pieceId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof piecePageDoor>>> = ({ signal }) => piecePageDoor(pieceId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(pieceId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof piecePageDoor>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PiecePageDoorQueryResult = NonNullable<Awaited<ReturnType<typeof piecePageDoor>>>
+export type PiecePageDoorQueryError = HTTPValidationError
+
+
+export function usePiecePageDoor<TData = Awaited<ReturnType<typeof piecePageDoor>>, TError = HTTPValidationError>(
+ pieceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof piecePageDoor>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof piecePageDoor>>,
+          TError,
+          Awaited<ReturnType<typeof piecePageDoor>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePiecePageDoor<TData = Awaited<ReturnType<typeof piecePageDoor>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof piecePageDoor>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof piecePageDoor>>,
+          TError,
+          Awaited<ReturnType<typeof piecePageDoor>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePiecePageDoor<TData = Awaited<ReturnType<typeof piecePageDoor>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof piecePageDoor>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Piece Page Door
+ */
+
+export function usePiecePageDoor<TData = Awaited<ReturnType<typeof piecePageDoor>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof piecePageDoor>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPiecePageDoorQueryOptions(pieceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * LinkedIn: the author chooses which profile the post goes on. Kept in the piece's story; nothing is opened or posted.
  * @summary Choose Profile
  */

@@ -76162,6 +76162,20 @@
         "title": "PickupCounts",
         "type": "object"
       },
+      "PieceDoor": {
+        "properties": {
+          "open": {
+            "description": "True when this piece's channel is on the new flow and you may use the piece page. The page opens only then; otherwise the piece stays in Review and send.",
+            "title": "Open",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "open"
+        ],
+        "title": "PieceDoor",
+        "type": "object"
+      },
       "PieceFaqItem": {
         "properties": {
           "answer": {
@@ -131648,6 +131662,50 @@
           }
         },
         "summary": "Mark Linkedin Posted",
+        "tags": [
+          "content-publish"
+        ]
+      }
+    },
+    "/api/v2/content-publish/{piece_id}/page": {
+      "get": {
+        "description": "The piece page's door: open only when the piece's channel has the new flow on and you are Raghav's role or named. Reads only; the page's buttons use the existing approval endpoints.",
+        "operationId": "piece_page_door",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceDoor"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Piece Page Door",
         "tags": [
           "content-publish"
         ]
