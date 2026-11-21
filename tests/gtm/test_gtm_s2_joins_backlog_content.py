@@ -17,7 +17,7 @@ from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
 from gtm.modules.tasks.repo import tasks
 from gtm.platform.types import utc_now_naive
 from tests.gtm.test_gtm_marketing_backlog import agent_item
-from tests.gtm.test_gtm_marketing_backlog_fill_waiting import _switch, _waiting_run
+from tests.gtm.test_gtm_marketing_backlog_fill_waiting import _waiting_run
 from tests.gtm.test_gtm_marketing_backlog_seam import CHANNEL, PROGRAM
 
 STEP = SimpleNamespace(id=uuid.uuid4(), kind="theme_request", agent=None)

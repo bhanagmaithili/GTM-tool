@@ -36,6 +36,7 @@ import type {
   ResearchKeywordsIn,
   ResearchList,
   ResearchSuggestIn,
+  SlotAddIn,
   SlotBrief,
   SlotItem,
   SlotList,
@@ -924,6 +925,78 @@ export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TErr
 
 
 /**
+ * Add an unplanned piece: ONE slot by hand for a new-flow channel that is set up and approved, on a working day the person picks. Makes the run row and its step copies only; starts nothing.
+ * @summary Add Slot
+ */
+export const getAddSlotUrl = () => {
+
+
+  
+
+  return `/api/v2/content-plan/slots`
+}
+
+export const addSlot = async (slotAddIn: SlotAddIn, options?: RequestInit): Promise<SlotItem> => {
+  
+  return apiFetch<SlotItem>(getAddSlotUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      slotAddIn,)
+  }
+);}
+
+
+
+
+export const getAddSlotMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSlot>>, TError,{data: SlotAddIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addSlot>>, TError,{data: SlotAddIn}, TContext> => {
+
+const mutationKey = ['addSlot'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSlot>>, {data: SlotAddIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addSlot(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSlotMutationResult = NonNullable<Awaited<ReturnType<typeof addSlot>>>
+    export type AddSlotMutationBody = SlotAddIn
+    export type AddSlotMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Slot
+ */
+export const useAddSlot = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSlot>>, TError,{data: SlotAddIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addSlot>>,
+        TError,
+        {data: SlotAddIn},
+        TContext
+      > => {
+
+      const mutationOptions = getAddSlotMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Make the empty slots now (the daily runner does it too). Makes run rows only: no piece, no task, no agent run.
  * @summary Create Slots Ahead
  */

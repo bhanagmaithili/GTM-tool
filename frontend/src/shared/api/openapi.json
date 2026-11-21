@@ -101127,6 +101127,42 @@
         "title": "SkippedAccount",
         "type": "object"
       },
+      "SlotAddIn": {
+        "properties": {
+          "channel": {
+            "description": "The channel's name as shown on the Plan page (a channel on the new flow that is set up and approved).",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Channel",
+            "type": "string"
+          },
+          "publish_on": {
+            "description": "A working day, today or later, with no other slot of this channel on it.",
+            "format": "date",
+            "title": "Publish On",
+            "type": "string"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional: saved as the slot's brief topic.",
+            "title": "Topic"
+          }
+        },
+        "required": [
+          "channel",
+          "publish_on"
+        ],
+        "title": "SlotAddIn",
+        "type": "object"
+      },
       "SlotBrief": {
         "properties": {
           "angle": {
@@ -101398,6 +101434,17 @@
             "title": "Missing",
             "type": "array"
           },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SlotOwner"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who runs the slot's channel (the template's owner, else the channel's own owner); null when no person is named."
+          },
           "planned_on": {
             "anyOf": [
               {
@@ -101496,7 +101543,7 @@
             "type": "array"
           },
           "notes": {
-            "description": "Channels on the new flow that make no slots, and why (for example no approved sequence).",
+            "description": "Channels on the new flow that make no slots, and why (for example the channel is not set up and approved yet).",
             "items": {
               "type": "string"
             },
@@ -101562,6 +101609,25 @@
           "proof_points"
         ],
         "title": "SlotOptions",
+        "type": "object"
+      },
+      "SlotOwner": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SlotOwner",
         "type": "object"
       },
       "SlotPublishIn": {
@@ -132239,6 +132305,46 @@
           }
         },
         "summary": "List Slots",
+        "tags": [
+          "content-plan"
+        ]
+      },
+      "post": {
+        "description": "Add an unplanned piece: ONE slot by hand for a new-flow channel that is set up and approved, on a working day the person picks. Makes the run row and its step copies only; starts nothing.",
+        "operationId": "add_slot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlotAddIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Slot",
         "tags": [
           "content-plan"
         ]

@@ -150,7 +150,6 @@ async def test_nobody_outside_marketing_can_read_or_change_a_runs_steps_in_any_w
 
 
 async def test_a_slot_run_made_ahead_on_a_new_flow_channel_gets_its_step_rows_and_an_old_channel_gets_none(db_session):
-    from gtm.modules.content_plan import slots
     from gtm.platform.types import utc_now_naive
     from tests.gtm.test_gtm_content_plan_slots import MON, _channel, _runs
 

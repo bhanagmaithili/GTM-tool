@@ -9,7 +9,7 @@ import type { SlotItem } from './slotItem';
 export interface SlotList {
   channels: string[];
   in_queue: SlotItem[];
-  /** Channels on the new flow that make no slots, and why (for example no approved sequence). */
+  /** Channels on the new flow that make no slots, and why (for example the channel is not set up and approved yet). */
   notes?: string[];
   to_plan: SlotItem[];
 }

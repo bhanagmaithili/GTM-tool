@@ -6,6 +6,7 @@
  */
 import type { SlotBrief } from './slotBrief';
 import type { SlotItemChannel } from './slotItemChannel';
+import type { SlotItemOwner } from './slotItemOwner';
 import type { SlotItemPlannedOn } from './slotItemPlannedOn';
 import type { SlotItemPublishOn } from './slotItemPublishOn';
 import type { ResearchKeyword } from './researchKeyword';
@@ -17,6 +18,8 @@ export interface SlotItem {
   channel: SlotItemChannel;
   /** What the brief still needs before the slot can go in the queue, in plain words. */
   missing: string[];
+  /** Who runs the slot's channel (the template's owner, else the channel's own owner); null when no person is named. */
+  owner?: SlotItemOwner;
   /** The date the channel schedule gave it; the owner may move it by up to 5 working days. */
   planned_on?: SlotItemPlannedOn;
   publish_on: SlotItemPublishOn;
