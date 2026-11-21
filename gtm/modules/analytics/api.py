@@ -165,6 +165,8 @@ async def get_analytics_campaign_funnel(session: DbSession, s: InScope, actor: C
 async def get_analytics_no_campaign_meetings(session: DbSession, s: InScope, actor: CurrentActor) -> NoCampaignMeetings:
     """The meetings booked in the period that no campaign reply led to: the list behind the No campaign row."""
     reps = _own_or_all(actor, s)
+    if reps:  # the row is the whole team's: a rep filter, or someone who only sees their own campaigns, gets none of it (as the funnel's No campaign row is None for them)
+        return NoCampaignMeetings(total=0, meetings=[])
     found = await campaign_funnel.facts(session, s.window, reps)
     return await campaign_extras.no_campaign_list(session, s.window, {r.meeting_id for r in found.replies if r.meeting_id})
 
