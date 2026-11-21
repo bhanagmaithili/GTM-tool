@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, service
+from gtm.modules.content_sequences import agent_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -127,6 +127,8 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
     if (step.agent or "pipeline") == "pipeline" and (gap := await research_inputs.gap_message(session, run, held, seq.piece_kind)):  # Studio's article and comparison drafters refuse without research: the run waits and says "add research notes", no Studio call is made
         run.agent_state, run.agent_message = "waiting", gap
         return gap
+    if gap := await agent_gate.pre_send(session, seq, run, step):  # Slice 0: a new-flow channel's written contract names a missing input; the run waits, nothing is sent
+        return gap
     drafter = step.user_id or seq.owner_id
     piece = await ensure_piece(session, seq, run, drafter, now)
     slot = await session.get(StudioJobSlotRecord, SLOTS[step.agent or "pipeline"])
@@ -188,6 +190,8 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
                                               requested_by=(owner.name if owner else "") or "", notes=_notes_and_references(run), **asked))
         if request.get("stage") == "draft" and (gap := await research_inputs.gap_message(session, run, piece, seq.piece_kind)):  # the safety net behind start_draft
             raise StudioError(f"Not sent to Studio: {gap.removeprefix('Not started: ')}")
+        if request.get("stage") == "draft" and (gap := await agent_gate.build_gap(session, seq, payload)):  # Slice 0: the same contract check on the payload itself
+            raise StudioError(gap)
         payload.update(await research_inputs.for_run(session, run, piece, seq.piece_kind, payload.get("source_library")))  # research / competitor_research: the drafters refuse to write without them
         if refresh := await refresh_inputs.for_run(session, run, await research_inputs.idea_of(session, run), seq.piece_kind):  # a (refresh) theme: the page it replaces, so the Brief does not ask for it
             payload.update(refresh)
