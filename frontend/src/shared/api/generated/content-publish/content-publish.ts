@@ -29,6 +29,7 @@ import type {
   LinkedinPosted,
   ListPiecesParams,
   ListPublishRowsParams,
+  MarkPostedIn,
   NewFlowSettings,
   PieceDoor,
   PieceList,
@@ -501,6 +502,79 @@ export const useMarkLinkedinPosted = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getMarkLinkedinPostedMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Hand-posting, any destination: after posting it where it goes, say where. The address is required (a test address is allowed); a LinkedIn piece needs a LinkedIn address. Nothing is posted or sent from here; it delegates to Mark as posted.
+ * @summary Mark Posted By Hand
+ */
+export const getMarkPostedByHandUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-publish/${pieceId}/mark-posted`
+}
+
+export const markPostedByHand = async (pieceId: string,
+    markPostedIn: MarkPostedIn, options?: RequestInit): Promise<ContentPieceDetail> => {
+  
+  return apiFetch<ContentPieceDetail>(getMarkPostedByHandUrl(pieceId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      markPostedIn,)
+  }
+);}
+
+
+
+
+export const getMarkPostedByHandMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markPostedByHand>>, TError,{pieceId: string;data: MarkPostedIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markPostedByHand>>, TError,{pieceId: string;data: MarkPostedIn}, TContext> => {
+
+const mutationKey = ['markPostedByHand'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markPostedByHand>>, {pieceId: string;data: MarkPostedIn}> = (props) => {
+          const {pieceId,data} = props ?? {};
+
+          return  markPostedByHand(pieceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkPostedByHandMutationResult = NonNullable<Awaited<ReturnType<typeof markPostedByHand>>>
+    export type MarkPostedByHandMutationBody = MarkPostedIn
+    export type MarkPostedByHandMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Posted By Hand
+ */
+export const useMarkPostedByHand = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markPostedByHand>>, TError,{pieceId: string;data: MarkPostedIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markPostedByHand>>,
+        TError,
+        {pieceId: string;data: MarkPostedIn},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkPostedByHandMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

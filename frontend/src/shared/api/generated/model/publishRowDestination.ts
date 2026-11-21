@@ -13,4 +13,6 @@ export const PublishRowDestination = {
   framer: 'framer',
   linkedin: 'linkedin',
   brevo: 'brevo',
+  chat: 'chat',
+  other: 'other',
 } as const;

@@ -19,6 +19,8 @@ export interface PublishRow {
   can_mark_posted: boolean;
   channel: PublishRowChannel;
   destination: PublishRowDestination;
+  /** A TEST-titled piece: shown, with a Test tag. */
+  is_test?: boolean;
   /** What happens next, in plain words. */
   note: string;
   piece_id: string;

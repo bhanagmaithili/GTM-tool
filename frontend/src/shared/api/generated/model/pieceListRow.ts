@@ -13,6 +13,8 @@ import type { PieceListRowWaitingOnId } from './pieceListRowWaitingOnId';
 export interface PieceListRow {
   author: PieceListRowAuthor;
   channel: PieceListRowChannel;
+  /** A TEST-titled piece: shown, with a Test tag. */
+  is_test?: boolean;
   kind: string;
   piece_id: string;
   status: PieceListRowStatus;

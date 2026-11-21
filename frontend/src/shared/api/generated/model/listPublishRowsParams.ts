@@ -6,5 +6,5 @@
  */
 
 export type ListPublishRowsParams = {
-destination?: 'framer' | 'linkedin' | 'brevo' | null;
+destination?: 'framer' | 'linkedin' | 'brevo' | 'chat' | 'other' | null;
 };

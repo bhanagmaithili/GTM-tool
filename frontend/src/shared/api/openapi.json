@@ -44911,6 +44911,37 @@
         "title": "FlaggedStarted",
         "type": "object"
       },
+      "FlowStep": {
+        "properties": {
+          "kind": {
+            "description": "theme_request, agent, review, approve or publish.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who does the step, by name.",
+            "title": "Person"
+          }
+        },
+        "required": [
+          "label",
+          "kind"
+        ],
+        "title": "FlowStep",
+        "type": "object"
+      },
       "FlowchartImage": {
         "properties": {
           "error": {
@@ -57819,6 +57850,21 @@
           }
         },
         "title": "MarkPosted",
+        "type": "object"
+      },
+      "MarkPostedIn": {
+        "properties": {
+          "url": {
+            "description": "The address where it was posted. Required for hand-posting; a test address is allowed.",
+            "maxLength": 2000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "MarkPostedIn",
         "type": "object"
       },
       "MarkSent": {
@@ -76541,6 +76587,14 @@
             "description": "True when this piece's channel is on the new flow and you may use the piece page. The page opens only then; otherwise the piece stays in Review and send.",
             "title": "Open",
             "type": "boolean"
+          },
+          "steps": {
+            "description": "The steps of the run that made this piece (its own copy, taken when the run was made, so it never changes after Send for review). Empty for a piece with no run.",
+            "items": {
+              "$ref": "#/components/schemas/FlowStep"
+            },
+            "title": "Steps",
+            "type": "array"
           }
         },
         "required": [
@@ -76713,6 +76767,12 @@
               }
             ],
             "title": "Channel"
+          },
+          "is_test": {
+            "default": false,
+            "description": "A TEST-titled piece: shown, with a Test tag.",
+            "title": "Is Test",
+            "type": "boolean"
           },
           "kind": {
             "title": "Kind",
@@ -86741,10 +86801,18 @@
             "enum": [
               "framer",
               "linkedin",
-              "brevo"
+              "brevo",
+              "chat",
+              "other"
             ],
             "title": "Destination",
             "type": "string"
+          },
+          "is_test": {
+            "default": false,
+            "description": "A TEST-titled piece: shown, with a Test tag.",
+            "title": "Is Test",
+            "type": "boolean"
           },
           "note": {
             "description": "What happens next, in plain words.",
@@ -132822,7 +132890,9 @@
                   "enum": [
                     "framer",
                     "linkedin",
-                    "brevo"
+                    "brevo",
+                    "chat",
+                    "other"
                   ],
                   "type": "string"
                 },
@@ -133045,6 +133115,60 @@
           }
         },
         "summary": "Mark Linkedin Posted",
+        "tags": [
+          "content-publish"
+        ]
+      }
+    },
+    "/api/v2/content-publish/{piece_id}/mark-posted": {
+      "post": {
+        "description": "Hand-posting, any destination: after posting it where it goes, say where. The address is required (a test address is allowed); a LinkedIn piece needs a LinkedIn address. Nothing is posted or sent from here; it delegates to Mark as posted.",
+        "operationId": "mark_posted_by_hand",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkPostedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Posted By Hand",
         "tags": [
           "content-publish"
         ]
