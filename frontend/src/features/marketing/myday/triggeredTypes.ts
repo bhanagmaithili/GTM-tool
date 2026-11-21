@@ -13,6 +13,7 @@ export interface TriggeredLine {
   sentence: string | null;
   screen: TriggeredScreen;
   target_id: string;
+  is_test?: boolean;
 }
 
 export interface TriggeredAnswer {

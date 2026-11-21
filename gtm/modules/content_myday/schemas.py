@@ -21,6 +21,7 @@ class StepLine(BaseModel):
     state: str = "on_track"  # late | due_soon | waiting | on_track (the Sequences page's words)
     sentence: str | None = None  # the resolver's one line, when it has one
     screen: Screen
+    is_test: bool = False  # a TEST-titled piece of a new-flow channel: shown, with a Test tag (old-flow test pieces stay hidden)
     target_id: str  # the piece or slot id the screen opens
 
 

@@ -45,6 +45,7 @@ class StepOn:
     screen: str  # piece | plan | research
     target_id: str
     suffix: str = ""  # a slot can be on two people at once (brief with the planner, keyword set with the researcher): one line per step
+    is_test: bool = False  # a TEST-titled piece of a new-flow channel
 
 
 def name_of(kind: str | None, on_steps: list[str], fallback: str) -> str:
@@ -82,15 +83,15 @@ def _fallback(kind: str) -> str:
 
 async def pieces_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[str, ChannelRecord], steps_of: dict[uuid.UUID, list[str]], today: date) -> list[StepOn]:
     """Pieces of the given channels (by loose name key) whose step is on the viewer: waiting on them to write or fix it, to approve it, or to make it live (the Review & send queues' own rules)."""
-    writing = (Piece.owner_id == viewer_id) & Piece.status.in_(queues.DRAFTING_STATUSES) & queues.not_test()  # a draft, or sent back: with its owner
-    mine = or_(writing, queues.where_for("to_approve", viewer_id), queues.where_for("ready_to_make_live", viewer_id))  # in review: the current approver; approved: whoever makes it live
+    writing = (Piece.owner_id == viewer_id) & Piece.status.in_(queues.DRAFTING_STATUSES)  # a draft, or sent back: with its owner
+    mine = or_(writing, (Piece.approver_id == viewer_id) & (Piece.status == "in_review"), (queues.publisher_expr() == viewer_id) & (Piece.status == "approved"))  # the Review & send queues' own rules, test titles kept: a TEST piece is shown only for a new-flow channel (below)
     out: list[StepOn] = []
     for piece in (await session.scalars(select(Piece).where(mine).order_by(Piece.updated_at.desc(), Piece.id))).all():
         run = await piece_extras.run_of(session, piece.id)
         new_flow = run is not None and run.sequence_id is None  # a slot's piece: no sequence anywhere
         channel = channels.get(program_match.channel_key(piece.channel, loose=True)) or (channels.get(program_match.channel_key(run.channel_key, loose=True)) if new_flow and run.channel_key else None)  # the run's own channel when the piece's text names it differently
-        if channel is None:
-            continue
+        if channel is None or (queues.is_test_title(piece.title) and not new_flow):
+            continue  # an old-flow test piece stays hidden, as before
         resolved = await piece_next.resolved(session, piece, today, viewer_id, "my_day")
         if resolved is not None and not (piece.body or "").strip() and piece_next.empty_step(resolved, lambda _i: "someone", viewer_id) == "the agent drafts it":
             continue  # the agent is on it: nobody's step
@@ -101,7 +102,7 @@ async def pieces_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[
         step = name_of(kind if by_status else (resolved.kind if resolved is not None and resolved.kind in STEP_NAMES else kind), steps_of.get(channel.id, []), (resolved.label if resolved is not None and resolved.label and not by_status else _fallback(kind)))
         said = hand_over_of(piece, kind) if new_flow and kind != "draft" else None
         out.append(StepOn("piece", piece.id, piece.title, channel.id, step, resolved.due_on if resolved is not None else None, resolved.state if resolved is not None else "on_track",
-                          said or (piece_next.one_line(resolved) if resolved is not None and resolved.kind != "part_of" else None), "piece_new" if new_flow else "piece", str(piece.id)))
+                          said or (piece_next.one_line(resolved) if resolved is not None and resolved.kind != "part_of" else None), "piece_new" if new_flow else "piece", str(piece.id), "", queues.is_test_title(piece.title)))
     return out
 
 

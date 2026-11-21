@@ -2,6 +2,7 @@
 bell tells only the next person; a re-save tells nobody twice. Read only: nothing is posted, sent or paid."""
 from __future__ import annotations
 
+import uuid
 from datetime import date, datetime
 
 from sqlalchemy import select, text
@@ -76,6 +77,12 @@ async def test_each_hand_over_of_a_new_flow_piece_is_one_line_on_the_right_perso
     assert await _show(api, raghav) == [] and await _show(api, author) == []
     assert [await _bell(db_session, x) for x in (author, raghav, publisher)] == [[], [], ["piece_approved_make_live"]]
     assert (await db_session.execute(text("SELECT count(*) FROM notifications WHERE type LIKE 'piece_%'"))).scalar() == 2  # nothing else was written
+    # 4. the publisher marks it posted: their line is gone for everybody and no NEW bell is written. KNOWN GAP (content/bell.py, outside this track): the make-live alert is put away only lazily by bell.sweep on the next producer call, so it stays open on the publisher's bell after mark-posted
+    posted = await api.post(f"/api/v2/content-pieces/{piece.id}/mark-posted", headers=publisher[1], json={"url": "https://example.com/share-kit"})
+    assert posted.status_code == 200 and posted.json()["status"] == "posted", posted.text[:200]
+    assert [await _show(api, x) for x in (author, raghav, publisher)] == [[], [], []]
+    assert [await _bell(db_session, x) for x in (author, raghav)] == [[], []]  # nobody else is told
+    assert (await db_session.execute(text("SELECT count(*) FROM notifications WHERE type LIKE 'piece_%'"))).scalar() == 2  # no third alert was written
 
 
 async def test_a_piece_sent_back_is_the_authors_line_again(api, db_session):
@@ -92,3 +99,27 @@ async def test_a_piece_whose_text_names_its_channel_differently_still_shows_thro
     piece.channel = "Something else"
     await db_session.commit()
     assert [line[1] for line in await _show(api, w["author"])] == ["piece_new"]
+
+
+async def _tests_shown(api, who):
+    return [(l["step"], l["is_test"]) for l in (await api.get(URL, headers=who[1])).json()["lines"]]
+
+
+async def test_a_test_titled_new_flow_piece_shows_with_the_test_tag_for_author_approver_and_publisher_but_an_old_flow_one_stays_hidden(api, db_session):
+    from gtm.modules.content.models import ContentPieceRecord
+    from tests.gtm.test_gtm_content_myday import NOW as OLD_NOW
+
+    w, piece, run = await _world(db_session)
+    piece.title = "TEST share kit Dec 8"
+    await db_session.commit()
+    author, raghav, publisher = w["author"], w["raghav"], w["publisher"]
+    assert await _tests_shown(api, author) == [("Author review", True)]
+    assert (await api.post(f"/api/v2/content-pieces/{piece.id}/submit", headers=author[1])).status_code == 200
+    assert await _tests_shown(api, raghav) == [("Approval", True)]
+    assert (await api.post(f"/api/v2/content-pieces/{piece.id}/approve", headers=raghav[1])).status_code == 200
+    assert await _tests_shown(api, publisher) == [("Publish", True)]
+    assert (await db_session.execute(text("SELECT count(*) FROM notifications WHERE type LIKE 'piece_%'"))).scalar() == 0  # a test piece never rings the bell (unchanged)
+    old = ContentPieceRecord(id=uuid.uuid4(), kind="post", title="TEST old flow", status="draft", owner_id=author[0], author_id=author[0], channel=CHANNEL, body="Some text.", created_at=OLD_NOW, updated_at=OLD_NOW)
+    db_session.add(old)  # no run behind it: not a new-flow piece
+    await db_session.commit()
+    assert all(str(old.id) != l["target_id"] for l in (await api.get(URL, headers=author[1])).json()["lines"])

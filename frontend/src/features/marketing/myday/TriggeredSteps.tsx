@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import { Button, Card } from "@/shared/ui";
+import { Button, Card, Tag } from "@/shared/ui";
 import { useViewerZone } from "../review/useViewerZone";
 import { triggeredButton, triggeredTarget, type TriggeredLine } from "./triggeredTypes";
 import { useTriggeredSteps } from "./useTriggeredSteps";
@@ -17,7 +17,14 @@ export function TriggeredRow({ line }: { line: TriggeredLine }) {
   return (
     <li className="flex flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3">
       <span className="min-w-0 sm:flex-1">
-        <span className="block font-medium">{line.title}</span>
+        <span className="block font-medium">
+          {line.title}
+          {line.is_test ? (
+            <Tag color="gray" className="ml-2">
+              Test
+            </Tag>
+          ) : null}
+        </span>
         {line.step === ATTENTION ? (
           <span className="block text-xs font-medium text-danger">
             {line.channel} · {line.sentence}

@@ -82,4 +82,11 @@ describe("TriggeredSteps", () => {
       expect(triggeredTarget({ screen: "piece_new", target_id: "p9" }), step).toBe("/marketing/pieces/p9");
     }
   });
+
+  it("tags a TEST-titled new-flow piece with a small Test label", async () => {
+    answer = { lines: [{ ...line, key: "piece:t", title: "TEST share kit", step: "Approval", due_on: null, screen: "piece_new", target_id: "t", is_test: true }] };
+    renderIt();
+    expect(await screen.findByText("TEST share kit")).toBeTruthy();
+    expect(screen.getByText("Test")).toBeTruthy();
+  });
 });
