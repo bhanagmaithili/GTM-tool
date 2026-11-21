@@ -10,7 +10,7 @@ import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, Field, Input, Skeleton, Tag, toast } from "@/shared/ui";
 import { FramerNotes } from "./FramerNotes";
-import { DETAIL_LABEL, effectLabel, HIDDEN_DETAILS, isFramer, STATE_COLOR } from "./labels";
+import { DETAIL_LABEL, effectLabel, FRAMER_STATUS, HIDDEN_DETAILS, isFramer, sameWords, STATE_COLOR } from "./labels";
 
 const say = (error: unknown) => toast.error(error instanceof Error ? error.message : "That didn't go through. Nothing was sent.");
 
@@ -108,10 +108,10 @@ export function ToolPublishPanel({ piece }: { piece: Pick<ContentPieceDetail, "i
         <p role="alert" className="rounded-md border border-danger px-3 py-2 text-sm text-danger">
           {data.note}
         </p>
-      ) : data.note ? (
+      ) : data.note && !(isFramer(data.slot) && [FRAMER_STATUS[String(shown.framer ?? "")] ?? "", String(shown.staging_words ?? "")].some((said) => sameWords(said, data.note ?? ""))) ? (
         <p className="text-sm text-fg-muted">{data.note}</p>
       ) : null}
-      {Object.entries(shown).filter(([name, value]) => !HIDDEN_DETAILS.has(name) && typeof value === "string" && value).map(([name, value]) => (
+      {Object.entries(shown).filter(([name, value]) => !HIDDEN_DETAILS.has(name) && (name in DETAIL_LABEL || data.detail_names.includes(name)) && typeof value === "string" && value).map(([name, value]) => (
         <p key={name} className="text-sm text-fg-muted">
           {DETAIL_LABEL[name] ?? name}: {String(value)}
         </p>
