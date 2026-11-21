@@ -65,10 +65,14 @@ class ContentRunRecord(Base):
     """One period of one sequence: made once (unique), holds what the theme step collected and points at the manual content piece the run started."""
 
     __tablename__ = "content_sequence_runs"
-    __table_args__ = (UniqueConstraint("sequence_id", "period_start", name="uq_content_run_period"),)
+    __table_args__ = (
+        UniqueConstraint("sequence_id", "period_start", name="uq_content_run_period"),
+        Index("uq_content_run_channel_slot", "channel_key", "publish_on", unique=True, postgresql_where=text("sequence_id IS NULL")),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    sequence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("content_sequences.id", ondelete="CASCADE"))
+    sequence_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("content_sequences.id", ondelete="CASCADE"))  # NULL for a slot made from a new-flow channel's own template (channel_key says which channel)
+    channel_key: Mapped[str | None] = mapped_column(String(160), index=True)  # the channel's normalised name, only on a run with no sequence
     period_start: Mapped[date] = mapped_column(Date)
     theme: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)

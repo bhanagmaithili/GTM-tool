@@ -14,6 +14,7 @@ from gtm.modules.content_plan import flag
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import MAX_KEYWORDS, MIN_IMPRESSIONS_OPTIONS, SUGGESTION_OPTIONS, ResearchItem, ResearchKeyword, ResearchSetView
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
+from gtm.modules.content_sequences import run_template
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.google_sync.models import SearchQueryRow as Query
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
@@ -28,15 +29,15 @@ def topic_of(run: Run, asked: str | None = None) -> str | None:
     return (asked or brief.get("topic") or run.theme or "").strip() or None
 
 
-async def slot(session: AsyncSession, run_id: uuid.UUID) -> tuple[Run, Sequence]:
+async def slot(session: AsyncSession, run_id: uuid.UUID) -> tuple[Run, Sequence | None]:
     """A planned slot on a channel whose new flow is on; anything else is not Research's to touch."""
     run = await session.get(Run, run_id)
     if run is None:
         raise NotFound("That slot doesn't exist.")
     if run.slot_state is None:
         raise Conflict("That run is not a planned slot.")
-    seq = await session.get(Sequence, run.sequence_id)
-    if seq is None or not await flag.is_on(session, seq.channel):
+    seq = await session.get(Sequence, run.sequence_id) if run.sequence_id is not None else None
+    if not await flag.is_on(session, run_template.channel_name(run, seq)):
         raise Conflict("The new flow is off for this channel.")
     return run, seq
 
@@ -126,19 +127,20 @@ async def items(session: AsyncSession, *, channel: str | None = None, state: str
     on = await flag.channels_on(session)
     if not on:
         return [], []
-    rows = (await session.execute(select(Run, Sequence).join(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.is_not(None)).order_by(Run.publish_on.nulls_last(), Run.period_start))).all()
-    rows = [(r, s) for r, s in rows if flag.norm(s.channel) in on]
-    channels = sorted({s.channel for _, s in rows if s.channel}, key=flag.norm)
+    rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.is_not(None)).order_by(Run.publish_on.nulls_last(), Run.period_start))).all()
+    rows = [(r, s) for r, s in rows if flag.norm(run_template.channel_name(r, s)) in on]
+    shown = await flag.shown_names(session)
+    channels = sorted({(s.channel if s is not None else shown.get(r.channel_key or "", r.channel_key)) for r, s in rows if run_template.channel_name(r, s)}, key=flag.norm)
     sets = {r.run_id: r for r in (await session.scalars(select(ResearchSet).where(ResearchSet.run_id.in_([r.id for r, _ in rows])))).all()} if rows else {}
     names = await names_of(session, {s.approved_by_id for s in sets.values() if s.approved_by_id})
     out = []
     for run, seq in rows:
-        if channel and flag.norm(seq.channel) != flag.norm(channel):
+        if channel and flag.norm(run_template.channel_name(run, seq)) != flag.norm(channel):
             continue
         row = sets.get(run.id)
         if state and (row.state if row else "none") != state:
             continue
-        out.append(ResearchItem(run_id=run.id, channel=seq.channel, sequence_name=seq.name, publish_on=run.publish_on, slot_state=run.slot_state, topic=topic_of(run), research=view(row, names)))
+        out.append(ResearchItem(run_id=run.id, channel=(run_template.channel_name(run, seq) if seq is not None else shown.get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, slot_state=run.slot_state, topic=topic_of(run), research=view(row, names)))
     return out, channels
 
 

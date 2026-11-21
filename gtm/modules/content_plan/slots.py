@@ -13,10 +13,10 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content_plan import flag, output_goal, research, schedule
+from gtm.modules.content_plan import channel_flow, flag, output_goal, research, schedule
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions
-from gtm.modules.content_sequences import agent, run_steps, service
+from gtm.modules.content_sequences import agent, run_steps, run_template
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
@@ -37,6 +37,7 @@ async def sequence_for(session: AsyncSession, channel: str) -> Sequence | None:
     return next((s for s in rows if flag.norm(s.channel) == flag.norm(channel)), None)
 
 
+NO_TEMPLATE = "{channel}: set up the channel: no template, so no slots are made."
 NO_APPROVED = "{channel}: no approved sequence, so no slots are made. Approve this channel's sequence first."
 
 
@@ -48,39 +49,47 @@ def _planned(run: Run) -> date | None:
         return None
 
 
+async def _create_from_channel(session: AsyncSession, channel: str, template: list[Any], today: date, now: datetime, hols: frozenset[date]) -> dict[str, Any]:
+    """New-flow path: slots hang on the channel (sequence_id NULL, channel_key set), steps snapshotted from the channel's template. Only when the channel is set up and approved, Active, and has an output goal with a start date."""
+    row = await flag.channel_of(session, channel)
+    if row is None:
+        return {"channel": channel, "created": 0, "note": "The channel record was not found, so no slots are made."}
+    ok, reason = await channel_flow.is_ready(session, row)
+    if not ok:
+        return {"channel": channel, "created": 0, "note": f"The channel is not set up and approved yet, so no slots are made. {reason}".strip()}
+    if output_goal.status_of(row) != "active":
+        return {"channel": channel, "created": 0, "note": "The channel is not Active (Paused, Draft or Parked), so no new slots are made."}
+    goal = output_goal.of_channel(row)
+    if goal is None or goal.starts_on is None:
+        return {"channel": channel, "created": 0, "note": "The channel's output goal (units, period and start date) is not set."}
+    key = flag.norm(channel)
+    have = set((await session.scalars(select(Run.publish_on).where(Run.sequence_id.is_(None), Run.channel_key == key, Run.slot_state.is_not(None)))).all())
+    skip = hols if goal.skip_holidays else frozenset()
+    made = 0
+    for day in schedule.slot_dates(goal, today, skip):
+        if day in have:
+            continue
+        start = schedule.shift_working(day, -schedule.LEAD_BUSINESS_DAYS, skip)
+        won = await session.execute(insert(Run).values(id=uuid.uuid4(), sequence_id=None, channel_key=key, period_start=start, slot_state="to_plan", publish_on=day, brief={"planned_on": day.isoformat()}, created_at=now)
+                                    .on_conflict_do_nothing(index_elements=["channel_key", "publish_on"], index_where=Run.sequence_id.is_(None)).returning(Run.id))  # fmt: skip
+        slot_id = won.scalar_one_or_none()
+        if slot_id is not None:
+            made += 1
+            await run_steps.snapshot(session, await session.get(Run, slot_id), template)
+    return {"channel": channel, "created": made, "note": None if made else "Already up to date."}
+
+
 async def create_ahead(session: AsyncSession, today: date, now: datetime) -> list[dict[str, Any]]:
-    """Make the empty slots each new-flow channel's output goal calls for over its 'create slots ahead' window. Idempotent per (sequence, publish date); returns one line per channel."""
+    """Make the empty slots each new-flow channel's output goal calls for over its 'create slots ahead' window. Idempotent per (channel, publish date); returns one line per channel.
+    Clean flow: slots come only from the channel's own template. A new-flow channel with no template gets a note and no slots; no sequence is ever read."""
     out: list[dict[str, Any]] = []
     hols = await holidays(session)
     for channel in sorted(await flag.channels_on(session)):
-        seq = await sequence_for(session, channel)
-        if seq is None:
-            out.append({"channel": channel, "created": 0, "note": NO_APPROVED.format(channel=channel)})
+        template = await channel_flow.template_steps(session, channel)
+        if template is None:
+            out.append({"channel": channel, "created": 0, "note": NO_TEMPLATE.format(channel=channel)})
             continue
-        row = await flag.channel_of(session, seq.channel)
-        if row is None or output_goal.status_of(row) != "active":
-            out.append({"channel": channel, "created": 0, "note": "The channel is not Active (Paused, Draft or Parked), so no new slots are made."})
-            continue
-        goal = output_goal.of_channel(row)
-        if goal is None:
-            out.append({"channel": channel, "created": 0, "note": "The channel's output goal (units and period) is not set."})
-            continue
-        if goal.starts_on is None:
-            out.append({"channel": channel, "created": 0, "note": "The channel's output goal has no start date, so no slots are made."})
-            continue
-        have = set((await session.scalars(select(Run.publish_on).where(Run.sequence_id == seq.id, Run.slot_state.is_not(None)))).all())
-        made = 0
-        for day in schedule.slot_dates(goal, today, hols if goal.skip_holidays else frozenset()):
-            if day in have:
-                continue
-            start = schedule.shift_working(day, -schedule.LEAD_BUSINESS_DAYS, hols if goal.skip_holidays else frozenset())
-            won = await session.execute(insert(Run).values(id=uuid.uuid4(), sequence_id=seq.id, period_start=start, slot_state="to_plan", publish_on=day, brief={"planned_on": day.isoformat()}, created_at=now)
-                                        .on_conflict_do_nothing(constraint="uq_content_run_period").returning(Run.id))  # fmt: skip
-            slot_id = won.scalar_one_or_none()
-            if slot_id is not None:
-                made += 1
-                await run_steps.snapshot(session, await session.get(Run, slot_id), await service.steps_of(session, seq.id))  # track H: the slot run gets its own copy of the steps (this channel is on the new flow)
-        out.append({"channel": channel, "created": made, "note": None if made else "Already up to date."})
+        out.append(await _create_from_channel(session, channel, template, today, now, hols))
     return out
 
 
@@ -124,20 +133,20 @@ def options() -> SlotOptions:
     return SlotOptions(readers=list(READERS), angles=list(ANGLES), ctas=list(CTAS), proof_points=list(PROOF_POINTS))
 
 
-async def get(session: AsyncSession, run_id: uuid.UUID) -> tuple[Run, Sequence]:
+async def get(session: AsyncSession, run_id: uuid.UUID) -> tuple[Run, Sequence | None]:
     run = await session.get(Run, run_id)
     if run is None or run.slot_state is None:
         raise NotFound("That slot doesn't exist.")
-    seq = await session.get(Sequence, run.sequence_id)
-    if seq is None or not await flag.is_on(session, seq.channel):
+    seq = await session.get(Sequence, run.sequence_id) if run.sequence_id is not None else None
+    if not await flag.is_on(session, run_template.channel_name(run, seq)):
         raise Conflict("The new flow is off for this channel.")
     return run, seq
 
 
-def _item(run: Run, seq: Sequence, rset: ResearchSet | None) -> SlotItem:
+def _item(run: Run, seq: Sequence | None, rset: ResearchSet | None, shown: dict[str, str] | None = None) -> SlotItem:
     brief = brief_of(run)
     state = rset.state if rset is not None else "none"
-    return SlotItem(run_id=run.id, channel=seq.channel, sequence_name=seq.name, publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state=run.slot_state,  # type: ignore[arg-type]
+    return SlotItem(run_id=run.id, channel=(run_template.channel_name(run, seq) if seq is not None else (shown or {}).get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state=run.slot_state,  # type: ignore[arg-type]
                     brief=brief, missing=missing_of(brief, state), research_state=state, research_keywords=[ResearchKeyword(**k) for k in (rset.keywords if rset is not None else [])])  # fmt: skip
 
 
@@ -146,18 +155,19 @@ async def listing(session: AsyncSession, *, channel: str | None = None) -> SlotL
     on = await flag.channels_on(session)
     if not on:
         return SlotList(to_plan=[], in_queue=[], channels=[], notes=[])
-    notes = [NO_APPROVED.format(channel=c) for c in sorted(on) if await sequence_for(session, c) is None]  # said on the Plan page: nothing hangs on a draft
-    rows = (await session.execute(select(Run, Sequence).join(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.in_(("to_plan", "in_queue"))).order_by(Run.publish_on, Run.period_start))).all()
-    rows = [(r, s) for r, s in rows if flag.norm(s.channel) in on]
-    channels = sorted({s.channel for _, s in rows if s.channel}, key=flag.norm)
+    notes = [NO_TEMPLATE.format(channel=c) for c in sorted(on) if await channel_flow.template_steps(session, c) is None]  # said on the Plan page: set the channel up first
+    rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.in_(("to_plan", "in_queue"))).order_by(Run.publish_on, Run.period_start))).all()
+    rows = [(r, s) for r, s in rows if flag.norm(run_template.channel_name(r, s)) in on]
+    shown = await flag.shown_names(session)
+    channels = sorted({(s.channel if s is not None else shown.get(r.channel_key or "", r.channel_key)) for r, s in rows if run_template.channel_name(r, s)}, key=flag.norm)
     sets = {r.run_id: r for r in (await session.scalars(select(ResearchSet).where(ResearchSet.run_id.in_([r.id for r, _ in rows])))).all()} if rows else {}
-    items = [_item(r, s, sets.get(r.id)) for r, s in rows if not channel or flag.norm(s.channel) == flag.norm(channel)]
+    items = [_item(r, s, sets.get(r.id), shown) for r, s in rows if not channel or flag.norm(run_template.channel_name(r, s)) == flag.norm(channel)]
     return SlotList(to_plan=[i for i in items if i.slot_state == "to_plan"], in_queue=[i for i in items if i.slot_state == "in_queue"], channels=channels, notes=notes)
 
 
 async def one(session: AsyncSession, run_id: uuid.UUID) -> SlotItem:
     run, seq = await get(session, run_id)
-    return _item(run, seq, await research.get_set(session, run.id))
+    return _item(run, seq, await research.get_set(session, run.id), await flag.shown_names(session))
 
 
 async def save_brief(session: AsyncSession, run_id: uuid.UUID, brief: SlotBrief) -> SlotItem:
@@ -173,7 +183,7 @@ async def save_brief(session: AsyncSession, run_id: uuid.UUID, brief: SlotBrief)
     run.brief = {**stored, **data}
     run.slot_state = "in_queue" if not missing_of(brief, state) else "to_plan"
     await session.flush()
-    return _item(run, seq, rset)
+    return _item(run, seq, rset, await flag.shown_names(session))
 
 
 async def move_date(session: AsyncSession, run_id: uuid.UUID, new_day: date) -> SlotItem:
@@ -187,16 +197,16 @@ async def move_date(session: AsyncSession, run_id: uuid.UUID, new_day: date) -> 
         raise Unprocessable("Pick a working day.")
     if abs(schedule.working_days_between(planned, new_day, hols)) > MAX_MOVE_DAYS:
         raise Unprocessable(f"A slot can move by at most {MAX_MOVE_DAYS} working days from {planned.isoformat()}.")
-    clash = await session.scalar(select(Run.id).where(Run.sequence_id == run.sequence_id, Run.publish_on == new_day, Run.id != run.id, Run.slot_state.is_not(None)))
+    clash = await session.scalar(select(Run.id).where(run_template.same_channel_runs(run), Run.publish_on == new_day, Run.id != run.id, Run.slot_state.is_not(None)))
     if clash is not None:
         raise Conflict("Another slot of this channel is already on that day.")
     start = schedule.shift_working(new_day, -schedule.LEAD_BUSINESS_DAYS, hols)
-    taken = await session.scalar(select(Run.id).where(Run.sequence_id == run.sequence_id, Run.period_start == start, Run.id != run.id))
+    taken = await session.scalar(select(Run.id).where(run_template.same_channel_runs(run), Run.period_start == start, Run.id != run.id))
     if taken is not None:
         raise Conflict("That day clashes with another run of this channel.")
     run.publish_on, run.period_start = new_day, start
     await session.flush()
-    return _item(run, seq, await research.get_set(session, run.id))
+    return _item(run, seq, await research.get_set(session, run.id), await flag.shown_names(session))
 
 
 def _notes(brief: SlotBrief) -> str:
@@ -218,9 +228,9 @@ async def trigger_due(session: AsyncSession, today: date, now: datetime) -> int:
     if not on:
         return 0
     started = 0
-    rows = (await session.execute(select(Run, Sequence).join(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state == "in_queue", Run.period_start <= today).order_by(Run.period_start).limit(50))).all()
+    rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state == "in_queue", Run.period_start <= today).order_by(Run.period_start).limit(50))).all()
     for run, seq in rows:
-        if flag.norm(seq.channel) not in on:
+        if flag.norm(run_template.channel_name(run, seq)) not in on:
             continue
         brief = brief_of(run)
         rset = await research.get_set(session, run.id)
@@ -228,7 +238,7 @@ async def trigger_due(session: AsyncSession, today: date, now: datetime) -> int:
             run.slot_state = "to_plan"  # the research set was withdrawn since it was queued: back to the owner
             continue
         run.slot_state, run.theme, run.notes = "triggered", (brief.topic or "").strip(), _notes(brief)
-        if agent.agent_step(await service.steps_of(session, seq.id)) is not None and run.agent_state is None:
+        if agent.agent_step((await run_template.of_run(session, run)).steps) is not None and run.agent_state is None:
             run.agent_state, run.agent_message = "waiting", WAITING_NOTE
         started += 1
     await session.flush()
