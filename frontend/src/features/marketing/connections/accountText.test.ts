@@ -14,4 +14,11 @@ describe("accountShown", () => {
     expect(accountShown({ key: "search_console", account: "sc-domain:beacon.li" })).toMatchObject({ name: "sc-domain:beacon.li", id: null });
     expect(accountShown({ key: "g2", account: null }).name).toBe("—");
   });
+
+  it("puts a typed name first with the id small, for an id, a URL and a plain site", () => {
+    expect(accountShown({ key: "youtube", account: "UCJ0jPKDujGWEn00IoR2RG5g", account_name: "Beacon on YouTube" })).toMatchObject({ name: "Beacon on YouTube", id: "YouTube channel UCJ0jPKD…" });
+    expect(accountShown({ key: "beacontrack", account: "https://abcd.supabase.co", account_name: "Beacon AI answers" })).toMatchObject({ name: "Beacon AI answers", id: "abcd.supabase.co" });
+    expect(accountShown({ key: "search_console", account: "sc-domain:beacon.li", account_name: "Beacon site" })).toMatchObject({ name: "Beacon site", id: "sc-domain:beacon.li" });
+    expect(accountShown({ key: "g2", account: "42", account_name: "  " })).toMatchObject({ name: "G2 product", id: "42" }); // a blank name is no name
+  });
 });

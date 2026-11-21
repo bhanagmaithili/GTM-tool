@@ -18,6 +18,7 @@ class ConnectionRow(BaseModel):
     tool: str = Field(description="The tool's name.")
     kind: str = Field(description="source, destination or ads.")
     account: str | None = Field(None, description="The connected account, from saved non-secret values only (a site, a page or an ad account id).")
+    account_name: str | None = Field(None, description="The name typed once on the tool's Settings card (no lookup is made). Null when none was typed.")
     status: str = Field(description="connected, needs_sign_in or not_connected.")
     note: str | None = Field(None, description="One plain line: why it is not connected, or what the last sync said.")
     last_sync: datetime | None = None

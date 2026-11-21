@@ -46,20 +46,24 @@ const URL_LABEL: Record<string, string> = { beacontrack: "BeaconTrack project", 
 
 const SHORT_ID = 12;
 
-/** Label first, id second. No third-party lookups: the records hold only ids and URLs, so a URL shows its host and a bare id shows what it is ("Ad account") with the id small beside it. */
-export function accountShown(row: Pick<ConnectionRow, "key" | "account">): AccountShown {
+/** The typed name first (when one was typed on the Settings card), else a friendly label; the id small beside it. No lookup is made: the records hold ids and URLs, and a name only when someone typed one. */
+export function accountShown(row: Pick<ConnectionRow, "key" | "account"> & { account_name?: string | null }): AccountShown {
   const value = row.account;
-  if (!value) return { name: "—", id: null, full: null };
+  const typed = row.account_name?.trim() || null;
+  if (!value) return { name: typed ?? "—", id: null, full: typed };
   if (/^https?:\/\//i.test(value)) {
-    const label = URL_LABEL[row.key];
+    const label = typed ?? URL_LABEL[row.key];
     try {
       const host = new URL(value).host;
       return label ? { name: label, id: host, full: value } : { name: host, id: null, full: value };
     } catch {
-      return { name: value, id: null, full: value };
+      return { name: typed ?? value, id: null, full: value };
     }
   }
-  const label = LABEL[row.key];
-  if (label && /^[\w-]+$/.test(value)) return { name: label, id: value.length > SHORT_ID ? `${value.slice(0, 8)}…` : value, full: `${label} ${value}` };
-  return { name: value, id: null, full: value };
+  const word = LABEL[row.key];
+  if (word && /^[\w-]+$/.test(value)) {
+    const short = value.length > SHORT_ID ? `${value.slice(0, 8)}…` : value;
+    return typed ? { name: typed, id: `${word} ${short}`, full: `${typed}: ${word} ${value}` } : { name: word, id: short, full: `${word} ${value}` };
+  }
+  return { name: typed ?? value, id: typed ? value : null, full: value };
 }
