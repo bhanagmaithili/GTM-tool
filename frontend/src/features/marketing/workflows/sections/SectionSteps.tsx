@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { PersonRef, TemplateStep, WorkflowChannelDetail } from "@/shared/api/generated/model";
 import { Button, Skeleton, toast } from "@/shared/ui";
@@ -10,11 +10,14 @@ import { problem, useChannelTemplate } from "./useChannelTemplate";
 const removeAt = (list: TemplateStep[], at: number): TemplateStep[] => list.filter((_, n) => n !== at).map((s) => (s.send_back_to ? { ...s, send_back_to: s.send_back_to === at + 1 ? null : s.send_back_to > at + 1 ? s.send_back_to - 1 : s.send_back_to } : s));
 
 /** Workflow steps of the channel's template: kind, label, person, days after the period starts, approver (approve steps) and Studio agent (agent steps). Saves with the rest of the template. Starts nothing. */
-export function SectionSteps({ data, readOnly }: { data: WorkflowChannelDetail; readOnly: boolean }) {
+export function SectionSteps({ data, readOnly, onPatch, resetKey }: { data: WorkflowChannelDetail; readOnly: boolean; onPatch?: (patch: { template: { steps: TemplateStep[] } } | null) => void; resetKey?: number }) {
   const { view, query, save, saving } = useChannelTemplate(data.channel.id);
   const [steps, setSteps] = useState<TemplateStep[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setSteps(null); }, [view]);
+  const patchRef = useRef(onPatch);
+  patchRef.current = onPatch;
+  useEffect(() => { setSteps(null); }, [view, resetKey]); // a new answer from the server, or the page's Cancel, drops the local draft
+  useEffect(() => { patchRef.current?.(steps === null ? null : { template: { steps } }); }, [steps]); // with onPatch the page's one Save setup saves them
   if (query.isPending) return <Skeleton className="h-40 w-full" />;
   if (query.isError || !view) return <p role="alert" className="text-sm text-danger">{problem(query.error)}</p>;
   const locked = readOnly || !view.editable;
@@ -37,8 +40,8 @@ export function SectionSteps({ data, readOnly }: { data: WorkflowChannelDetail; 
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" disabled={list.length >= 20} onClick={() => setSteps([...list, { kind: view.allow_agent === false ? "review" : "agent", offset_days: 0 }])}><Plus className="size-3.5" /> Add a step</Button>
           <Button variant="ghost" size="sm" onClick={reset}>Use the type's default steps</Button>
-          <span className="ml-auto self-center text-xs text-fg-muted">Save steps saves this section only.</span>
-          <Button variant="primary" size="sm" disabled={steps === null || list.length === 0} loading={saving} onClick={onSave}>Save steps</Button>
+          {onPatch ? null : <><span className="ml-auto self-center text-xs text-fg-muted">Save steps saves this section only.</span>
+          <Button variant="primary" size="sm" disabled={steps === null || list.length === 0} loading={saving} onClick={onSave}>Save steps</Button></>}
         </div>
       )}
     </section>

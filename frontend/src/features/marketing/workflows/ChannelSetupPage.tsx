@@ -16,8 +16,11 @@ import { PersonSelect } from "./detail/PersonSelect";
 import { SectionFrame } from "./detail/SectionFrame";
 import type { DetailSection } from "./detail/sections";
 import { SummarySection } from "./detail/SummarySection";
+import { mergePatch, type TemplatePatch } from "./detail/templatePatch";
+import { ApproveSetupButton } from "./sections/ApproveSetupButton";
 import { SectionApproval } from "./sections/SectionApproval";
 import { SectionPeople } from "./sections/SectionPeople";
+import { useChannelTemplate } from "./sections/useChannelTemplate";
 import { StepsBlock } from "./detail/StepsBlock";
 import { LoadFailed } from "../NoAccess";
 
@@ -49,34 +52,45 @@ export function ChannelSetupPage() {
   const [status, setStatus] = useState("");
   const [reason, setReason] = useState("");
   const [edited, setEdited] = useState<Record<string, Values>>({});
+  const [peoplePatch, setPeoplePatch] = useState<TemplatePatch | null>(null);
+  const [stepsPatch, setStepsPatch] = useState<TemplatePatch | null>(null);
+  const [resetKey, setResetKey] = useState(0);
+  const template = useChannelTemplate(channelId ?? "");
+  const patch = mergePatch(peoplePatch, stepsPatch);
   const [category, setCategory] = useState<string | null>(null);
   const [motions, setMotions] = useState<string[] | null>(null);
   const [steps, setSteps] = useState<WorkflowStep[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const data = query.data;
   useEffect(() => {
-    if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); setCategory(null); setMotions(null); }
+    if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); setCategory(null); setMotions(null); setPeoplePatch(null); setStepsPatch(null); setResetKey((k) => k + 1); }
   }, [data]);
-  const cancel = () => { if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); setCategory(null); setMotions(null); setError(null); } };
+  const cancel = () => { if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); setCategory(null); setMotions(null); setPeoplePatch(null); setStepsPatch(null); setResetKey((k) => k + 1); setError(null); } };
   const merged = (s: WorkflowSection): Values => ({ ...(s.values as Values), ...(edited[s.name] ?? {}) });
   const refresh = () => { void queryClient.invalidateQueries({ queryKey: getWorkflowChannelQueryKey(channelId) }); void queryClient.invalidateQueries({ queryKey: getWorkflowChannelsQueryKey() }); };
-  const dirty = useMemo(() => Object.keys(edited).length > 0 || steps !== null || category !== null || motions !== null || owner !== (data?.channel.owner?.id ?? "") || status !== (data?.channel.status ?? ""), [edited, steps, category, motions, owner, status, data]);
+  const dirty = useMemo(() => Object.keys(edited).length > 0 || patch !== null || steps !== null || category !== null || motions !== null || owner !== (data?.channel.owner?.id ?? "") || status !== (data?.channel.status ?? ""), [edited, patch, steps, category, motions, owner, status, data]);
   if (query.isPending) return <Page><Skeleton className="m-6 h-64" /></Page>;
   if (query.isError || !data) return <Page><LoadFailed error={query.error} title="This channel could not load" /></Page>;
   const ch = data.channel;
   const readOnly = !ch.editable;
   const onSave = () => {
     setError(null);
+    const researcherChanged = patch !== null && "researcher" in patch;
     const body = {
       ...(owner && owner !== (ch.owner?.id ?? "") ? { owner_user_id: owner } : {}), ...(status !== ch.status ? { status: status, status_reason: reason || undefined } : {}),
-      sections: edited,
+      sections: researcherChanged ? { ...edited, People: { ...(edited.People ?? {}), researcher: patch.researcher ?? null } } : edited,
       ...(category !== null || motions !== null ? { identity: {
         ...(category !== null ? { category: category === data.identity.category_default ? "" : category } : {}),
         ...(motions !== null ? { motions: [...motions].sort().join("|") === [...data.identity.motions_default].sort().join("|") ? [] : motions } : {}),
       } } : {}),
       ...(steps !== null ? { steps: steps as unknown as Record<string, unknown>[] } : {}),
     };
-    save.mutate({ channelId: ch.id, data: body }, { onSuccess: () => { toast.success("Setup saved. Nothing was sent or posted."); refresh(); }, onError: (e) => setError(problem(e)) });
+    const pageChanged = Object.keys(body.sections).length > 0 || Object.keys(body).length > 1;
+    const done = () => { toast.success("Setup saved. Nothing was sent or posted."); setPeoplePatch(null); setStepsPatch(null); setResetKey((k) => k + 1); refresh(); };
+    // One Save: the page's own fields first, then the template (steps, people, persona...) in the same click.
+    const saveTemplate = () => (patch?.template ? template.save(patch.template, { onSuccess: done, onError: setError }) : done());
+    if (pageChanged) save.mutate({ channelId: ch.id, data: body }, { onSuccess: saveTemplate, onError: (e) => setError(problem(e)) });
+    else saveTemplate();
   };
   const toggleFlow = (on: boolean) => flow.mutate({ channelId: ch.id, data: { on } }, { onSuccess: () => { toast.success(on ? "New flow switched on for this channel" : "New flow switched off"); refresh(); }, onError: (e) => toast.error(problem(e)) });
   const quiet = new Set(["Identity", "Result goals", "Workflow steps", "People"]);
@@ -119,14 +133,14 @@ export function ChannelSetupPage() {
         <div className="flex flex-col gap-3">
           <SectionFrame title="People and approval" muted={readOnly}>
             <Field label="Owner or author" hint="Owns the channel and writes its pieces. Shown in the channel list."><PersonSelect label="Owner or author" people={data.people} value={owner} readOnly={readOnly} onChange={setOwner} /></Field>
-            <SectionPeople data={data} readOnly={readOnly} showAuthor={false} />
+            <SectionPeople data={data} readOnly={readOnly} showAuthor={false} onPatch={setPeoplePatch} resetKey={resetKey} />
           </SectionFrame>
           {peopleRest && (peopleRest.fields ?? []).length ? <SectionForm section={{ ...peopleRest, name: "Backup and escalation" }} values={merged(people!)} readOnly={readOnly || !people!.editable} people={data.people} onChange={onField("People")} /> : null}
           <SectionApproval data={data} readOnly={readOnly} />
         </div>
       ),
     },
-    ...(data.sections.some((s) => s.name === "Workflow steps") ? [{ id: "Workflow steps", label: "Workflow steps", node: <SectionFrame title="Workflow steps" note={data.steps_note} muted={readOnly}><StepsBlock data={data} readOnly={readOnly} steps={steps} onSteps={setSteps} people={data.people} /></SectionFrame> }] : []),
+    ...(data.sections.some((s) => s.name === "Workflow steps") ? [{ id: "Workflow steps", label: "Workflow steps", node: <SectionFrame title="Workflow steps" note={data.steps_note} muted={readOnly}><StepsBlock data={data} readOnly={readOnly} steps={steps} onSteps={setSteps} people={data.people} onPatch={setStepsPatch} resetKey={resetKey} /></SectionFrame> }] : []),
     {
       id: "New flow", label: "New flow",
       node: (
@@ -157,10 +171,10 @@ export function ChannelSetupPage() {
         <p className="text-sm text-fg-muted">{ch.category ?? "No category"} · {ch.type_label ?? "No type"} · feeds {ch.feeds.join(", ") || "no motion"}</p>
         <div className="mt-1 flex flex-wrap items-center gap-2"><Tag color={ch.status === "active" ? "green" : "gray"}>{ch.status_label}</Tag><Tag color={ch.new_flow ? "green" : "gray"}>{ch.new_flow ? "New flow on" : "New flow off"}</Tag></div>
       </>}
-      actions={readOnly ? <Tag color="gray">Phase 2/3: read-only</Tag> : undefined}
+      actions={<>{readOnly ? <Tag color="gray">Phase 2/3: read-only</Tag> : null}<ApproveSetupButton data={data} /></>}
       footer={readOnly ? undefined : <>
         <p className="min-w-0 text-xs text-fg-muted">Changes apply to slots created after you save.{data.last_changed_at ? <> Last changed by {data.last_changed_by?.name ?? "someone"}, <When value={data.last_changed_at} />.</> : null}{dirty ? " You have unsaved changes." : ""}</p>
-        <div className="flex gap-2"><Button variant="secondary" disabled={!dirty} onClick={cancel}>Cancel</Button><Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={onSave}>Save setup</Button></div>
+        <div className="flex gap-2"><Button variant="secondary" disabled={!dirty} onClick={cancel}>Cancel</Button><Button variant="primary" disabled={!dirty} loading={save.isPending || template.saving} onClick={onSave}>Save setup</Button></div>
       </>}
       banner={<>
         {ch.fit ? <p className="rounded-md border border-line-subtle bg-surface p-2 text-sm text-fg-muted">{ch.fit}</p> : null}
