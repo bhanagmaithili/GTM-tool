@@ -343,7 +343,7 @@ export function useWorkflowChannel<TData = Awaited<ReturnType<typeof workflowCha
 
 
 /**
- * Switch the channel's new flag on or off (off by default). Only the flag is stored: nothing reads it yet, so no screen or schedule changes.
+ * CEO only (a named marketing admin gets a 403): switch the channel's new flag on or off (off by default). Only the flag is stored: nothing reads it yet, so no screen or schedule changes.
  * @summary Workflow New Flow
  */
 export const getWorkflowNewFlowUrl = (channelId: string,) => {

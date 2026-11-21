@@ -158407,7 +158407,7 @@
     },
     "/api/v2/marketing/workflows/channels/{channel_id}/new-flow": {
       "put": {
-        "description": "Switch the channel's new flag on or off (off by default). Only the flag is stored: nothing reads it yet, so no screen or schedule changes.",
+        "description": "CEO only (a named marketing admin gets a 403): switch the channel's new flag on or off (off by default). Only the flag is stored: nothing reads it yet, so no screen or schedule changes.",
         "operationId": "workflow_new_flow",
         "parameters": [
           {
