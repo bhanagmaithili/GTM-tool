@@ -119,3 +119,28 @@ async def test_the_spec_step_fields_are_optional_checked_and_kept(api, db_sessio
                 [{"kind": "agent"}, {"kind": "approve", "send_back_to": 2}], [{"kind": "agent"}, {"kind": "approve", "send_back_to": 5}], [{"kind": "agent", "tell_ids": [str(raghav_id)] * 2}]):
         assert (await api.put(url, json={"steps": bad}, headers=ceo)).status_code == 422, bad
     assert (await api.put(url, json={"steps": [{"kind": "agent", "tell_ids": [str(uuid.uuid4())]}]}, headers=ceo)).status_code == 404  # not a person in the CRM
+
+
+async def test_template_ready_is_computed_by_the_server_from_owner_approver_persona_motion_steps_and_an_output_goal(api, db_session):
+    await _loaded(db_session)
+    raghav_id, raghav = await _person(db_session, "marketing_head", grant=True)
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}"
+
+    async def row():
+        listed = (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"]
+        return next(c for c in listed if c["id"] == str(channel.id))
+
+    first = await row()
+    assert first["template_ready"] is False and set(first["template_gaps"]) == {"owner", "approver", "persona", "motion", "at least one step", "output goal"}
+    await api.put(f"{url}/template", json={"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "CTOs", "motion": "A - Be found", "steps": STEPS}, headers=raghav)
+    partial = await row()
+    assert partial["template_ready"] is False and partial["template_gaps"] == ["output goal"]
+    await api.put(f"{url}/setup", json={"sections": {"Output goal and schedule": {"units": "2", "period": "week"}}}, headers=raghav)
+    done = await row()
+    assert done["template_ready"] is True and done["template_gaps"] == []
+    await api.put(f"{url}/template", json={"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "CTOs", "motion": "A - Be found", "steps": [{"kind": "agent", "enabled": False}]}, headers=raghav)
+    assert (await row())["template_gaps"] == ["at least one step"]  # a switched-off step does not count
+    other = await _channel(db_session, "LinkedIn ads")
+    listed = (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"]
+    assert next(c for c in listed if c["id"] == str(other.id))["template_ready"] is False  # a type whose module is not built is never ready

@@ -86,11 +86,12 @@ def _row(channel: ChannelRecord, motion: MotionRecord, users: dict[uuid.UUID, Us
     status, reason = status_of(channel)
     labels = dict(setup_spec.STATUSES)
     identity = identity_of(channel, motion)
+    gaps = channel_template.ready_gaps(channel.setup, has_owner=bool(channel.owner_user_id or channel.owner_role), has_approver=_has_approver(channel), has_output_goal=bool(channel.target_count and channel.target_per))
     feeds = identity.motions
     return WorkflowChannelRow(
         id=channel.id, name=channel.name, category=identity.category, type_key=ctype.key if ctype else None, type_label=ctype.label if ctype else None, motion_key=motion.key,
         motion_name=motion.name, feeds=feeds, status=status, status_label=labels[status], status_reason=reason, owner=_person(users, channel.owner_user_id), approver=_person(users, channel.approver_user_id),
-        new_flow=bool(channel.new_flow), editable=bool(ctype and ctype.editable), setup_started=bool(_sections(channel.setup or {}) or (channel.setup or {}).get("steps")), missing=len(missing_of(channel)),
+        new_flow=bool(channel.new_flow), editable=bool(ctype and ctype.editable), setup_started=bool(_sections(channel.setup or {}) or (channel.setup or {}).get("steps")), missing=len(missing_of(channel)), template_ready=not gaps and bool(ctype and ctype.editable), template_gaps=gaps,
         target_label=target.label(channel.target_count, channel.target_per), fit=entry.fit if entry else None)
 
 

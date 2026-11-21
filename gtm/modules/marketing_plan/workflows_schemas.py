@@ -70,6 +70,8 @@ class WorkflowChannelRow(BaseModel):
     editable: bool = Field(description="True for the piece-based types, whose full setup Phase 1 builds.")
     setup_started: bool
     missing: int = Field(description="Required fields still empty.")
+    template_ready: bool = Field(False, description="The channel template is complete: owner, approver, persona, motion, at least one step in use and an output goal. Drives the 'Configured today' pill and the Open setup button.")
+    template_gaps: list[str] = Field(default_factory=list, description="What is still missing for template_ready, in plain words.")
     target_label: str | None
     fit: str | None
 

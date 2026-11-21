@@ -83,11 +83,11 @@ describe("Channel template sections", () => {
     expect(h.save.mock.calls[0][0].data).toMatchObject({ owner_id: "u1", persona: "CTOs", rhythm: "custom", interval_days: 10, steps });
   });
 
-  it("approval: Approve this channel setup for a saved setup, who and when once approved, and a prompt when changed since", async () => {
+  it("approval: Approve setup for a saved setup, who and when once approved, and a prompt when changed since", async () => {
     h.view = view();
     h.approve.mockClear();
     const { unmount } = wrap(<SectionApproval data={data} readOnly={false} />);
-    await userEvent.click(screen.getByRole("button", { name: "Approve this channel setup" }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve setup" }));
     expect(h.approve.mock.calls[0][0]).toEqual({ channelId: "c1", data: { approved: true } });
     unmount();
     h.view = view({ approval: { status: "approved", approved_by: { id: "u2", name: "Raghav" }, approved_at: "2026-11-21T20:00:00" } });
@@ -98,6 +98,7 @@ describe("Channel template sections", () => {
     h.view = view({ saved: true, approval: { status: "not_approved", changed_since: true } });
     wrap(<SectionApproval data={data} readOnly={false} />);
     expect(document.body.textContent).toContain("needs approving again");
+    expect(screen.getByText("Needs approval again")).toBeTruthy();
     h.view = view({ saved: false });
   });
 });

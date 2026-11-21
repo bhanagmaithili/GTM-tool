@@ -212,3 +212,23 @@ def approval_of(setup: dict[str, Any] | None, people: dict[uuid.UUID, str] | Non
     by = uuid.UUID(raw["by"]) if raw.get("by") else None
     return TemplateApproval(status="approved" if raw.get("status") == "approved" else "not_approved", approved_by=PersonRef(id=by, name=(people or {}).get(by, "")) if by else None,
                             approved_at=datetime.fromisoformat(raw["at"]) if raw.get("at") else None, changed_since=bool(raw.get("changed_since")))
+
+
+def ready_gaps(setup: dict[str, Any] | None, *, has_owner: bool, has_approver: bool, has_output_goal: bool) -> list[str]:
+    """What is still missing for the channel template to count as complete (Phase 1 definition of done): an owner, an approver, a persona, a motion, at least one step in use, and an output goal.
+    The channel's own owner and approver count; so do the template's. Empty means "Configured today"."""
+    template = template_of(setup)
+    gaps = []
+    if not (has_owner or (template and template.owner_id)):
+        gaps.append("owner")
+    if not (has_approver or (template and template.approver_ids)):
+        gaps.append("approver")
+    if not (template and template.persona):
+        gaps.append("persona")
+    if not (template and template.motion):
+        gaps.append("motion")
+    if not (template and any(step.enabled for step in template.steps)):
+        gaps.append("at least one step")
+    if not has_output_goal:
+        gaps.append("output goal")
+    return gaps
