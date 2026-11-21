@@ -31,7 +31,8 @@ class ChannelSettings:
 
 @dataclass(frozen=True)
 class RunTemplate:
-    """The sequence (None only for a run with no sequence), the steps this run reads, and, for a run with no sequence, its channel's settings (None for every run that has a sequence)."""
+    """The sequence, the steps this run reads, and, for a run with no sequence, its channel's settings (None for every run that has a sequence). For a run with no sequence ``seq`` is an UNSAVED sequence-like record built from
+    the channel template (content_plan/channel_sequence.py), so every call site that reads a Sequence works unchanged; None only when the channel or its template is gone."""
 
     seq: Sequence | None
     steps: list[Step]
@@ -46,7 +47,9 @@ async def of_run(session: AsyncSession, run: Run) -> RunTemplate:
 
         own = (await run_steps.rows_of(session, [run.id])).get(run.id)
         settings = await channel_flow.settings_of(session, run.channel_key) if run.channel_key else None
-        return RunTemplate(None, run_steps.effective([], own) if own else (await channel_flow.template_steps(session, run.channel_key or "") or []), settings)
+        from gtm.modules.content_plan import channel_sequence  # lazy, same reason
+
+        return RunTemplate(await channel_sequence.of_run(session, run), run_steps.effective([], own) if own else (await channel_flow.template_steps(session, run.channel_key or "") or []), settings)
     seq = await session.get(Sequence, run.sequence_id)
     return RunTemplate(seq, await run_steps.steps_for(session, run.sequence_id, run))
 
