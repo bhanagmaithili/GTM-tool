@@ -57,11 +57,13 @@ export function ChannelTypesView({ types, list }: { types: WorkflowTypeInfo[]; l
   const [selected, setSelected] = useState(types[0]?.key ?? "");
   const categories = orderCategories(list.categories);
   const counts = Object.fromEntries(categories.map((c) => [c, list.channels.filter((r) => r.category === c).length]));
+  // Choosing a category selects the first type that has channels in it, so the page never opens on an empty type.
+  const choose = (c: string) => { setCategory(c); const first = types.find((t) => list.channels.some((r) => r.type_key === t.key && (!c || r.category === c))); if (first) setSelected(first.key); };
   const inScope = list.channels.filter((r) => !category || r.category === category);
   const type = types.find((t) => t.key === selected) ?? types[0];
   return (
     <div className="flex flex-col gap-3">
-      <CategoryTabs categories={categories} counts={counts} total={list.channels.length} value={category} onChange={setCategory} />
+      <CategoryTabs categories={categories} counts={counts} total={list.channels.length} value={category} onChange={choose} />
       <p className="text-sm text-fg-muted">Editable now: {types.filter((t) => t.editable).map((t) => t.label).join(", ")}. The other types open in a later phase and are read-only.</p>
       <div className="grid min-w-0 gap-3 md:grid-cols-[16rem_minmax(0,1fr)]">
         <ul className="flex max-h-[70vh] flex-col gap-1 overflow-y-auto rounded-lg border border-line-subtle bg-surface p-1.5" aria-label="Channel types">

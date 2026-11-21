@@ -18,7 +18,7 @@ import { Button, Kbd, Tooltip } from "@/shared/ui";
 import { AccountMenu } from "./AccountMenu";
 import { BeaconWordmark } from "./BeaconWordmark";
 import { useZippy } from "@/features/zippy/context";
-import { isActive, navFor } from "./nav";
+import { activePage, isActive, navFor, type NavItem } from "./nav";
 import { useMarketingMenu } from "./useMarketingMenu";
 import { PageHelp } from "@/features/training/TrainingPrompts";
 import { Notifications } from "./Notifications";
@@ -40,7 +40,7 @@ interface RowProps {
   tour?: string;
 }
 
-function Row({ icon: Icon, label, collapsed, active = false, count, dot = false, to, onClick, tour }: RowProps) {
+export function Row({ icon: Icon, label, collapsed, active = false, count, dot = false, to, onClick, tour }: RowProps) {
   const className = cn(
     "group/nav flex h-7 w-full items-center gap-2 rounded-md px-2 text-sm transition-colors",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -70,6 +70,17 @@ function Row({ icon: Icon, label, collapsed, active = false, count, dot = false,
     </Tooltip>
   ) : (
     element
+  );
+}
+
+/** A page listed under a group header (the new Marketing menu): its own menu item, indented under the header, lit when it is the page on screen. Collapsed, only the group's icon row is shown. */
+export function PagesRow({ item, active, collapsed, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; onNavigate?: () => void }) {
+  if (collapsed) return <Row icon={item.icon} label={item.label} collapsed to={item.to} active={active} onClick={onNavigate} />;
+  return (
+    <NavLink to={item.to} aria-current={active ? "page" : undefined} onClick={onNavigate}
+      className={cn("flex h-7 w-full items-center rounded-md px-2 pl-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "bg-surface font-semibold text-accent shadow-[0_1px_2px_rgb(0_40_25/0.12),inset_3px_0_0_var(--ui-accent)]" : "text-fg-muted hover:bg-surface-overlay hover:text-fg")}>
+      <span className="min-w-0 truncate">{item.label}</span>
+    </NavLink>
   );
 }
 
@@ -129,7 +140,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   const due = useGetMyDayCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { refetchInterval: 60_000, refetchOnWindowFocus: true, staleTime: 30_000 } });
 
   return (
-    <div className={cn("theme-sidebar flex h-full flex-col bg-sidebar font-ui text-sm text-fg", collapsed ? "w-14" : "w-60", className)}>
+    <div className={cn("theme-sidebar flex h-full flex-col overflow-y-auto bg-sidebar font-ui text-sm text-fg", collapsed ? "w-14" : "w-60", className)}>
       <div className={cn("flex h-12 shrink-0 items-center gap-2 px-3", collapsed && "justify-center px-0")}>
         {/* Collapsed, only the square mark fits. */}
         {collapsed ? <img src="/beacon-logo.jpg" alt="beacon.li" className="size-6 shrink-0 rounded-md" /> : <BeaconWordmark className="flex-1 px-1" />}
@@ -179,12 +190,12 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
         <QuickCreate />
       </div>
 
-      <nav aria-label="Main" className={cn("min-h-0 flex-1 overflow-y-auto px-3 pb-3", collapsed && "px-2")}>
+      <nav aria-label="Main" className={cn("min-h-48 flex-1 overflow-y-auto px-3 pb-3", collapsed && "px-2")}>
         {navFor((capability) => meCan(me, capability), workspace, me?.role, marketingMenu).map((group, index) => (
           <div key={group.label ?? index} className={cn(index > 0 && "mt-4")}>
-            {group.label && !collapsed ? <p className="mb-1 px-2 text-2xs font-medium text-fg-subtle">{group.label}</p> : null}
+            {group.label && !collapsed ? <p className={cn("mb-1 px-2 text-2xs font-medium text-fg-subtle", group.header && "uppercase tracking-wide")}>{group.label}</p> : null}
             <div className="flex flex-col gap-px">
-              {group.items.map((item) => (
+              {group.items.map((item) => item.plain ? <PagesRow key={item.to} item={item} active={activePage(group.items, pathname)?.to === item.to} collapsed={collapsed} onNavigate={onNavigate} /> : (
                 <Row
                   key={item.to}
                   icon={item.icon}

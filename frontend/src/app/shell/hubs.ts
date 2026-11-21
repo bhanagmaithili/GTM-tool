@@ -134,10 +134,14 @@ export function newMarketingHubs(menu: ContentPlanMenu): Hub[] {
     ...(menu.workflows ? [{ ...workflows, capability: undefined }] : []),
     old("events"),
     old("leads"),
-    // Everything else stays below, untouched (same keys and gates), until the cutover drops it: Plan, Sequences, Review & send, ABM, Customers, Control panel, Funnel & pipeline.
-    ...MARKETING_HUBS.filter((hub) => !["my-day", "content", "workflows", "events", "leads"].includes(hub.key)),
+    // Everything else stays below under "Previous menu", untouched (same keys and gates), until the cutover drops it. The old Plan hub is renamed so two items are not both called Plan.
+    ...MARKETING_HUBS.filter((hub) => !NEW_LAYOUT_TOP.includes(hub.key)).map((hub) => (hub.key === "plan" ? { ...hub, label: "Plan (previous)" } : hub)),
   ];
 }
+
+/** The hubs the new layout shows on top. Content and Workflows are expandable parents in the side menu (their pages are menu items, not tabs inside the pages); the rest of the list is the previous menu. */
+export const NEW_LAYOUT_TOP: string[] = ["my-day", "content", "workflows", "events", "leads"];
+export const NEW_LAYOUT_PARENTS: string[] = ["content", "workflows"];
 
 /** The Finance group: Finance and admins (the Finance role's own menu is FINANCE_NAV and is untouched). */
 export const FINANCE_HUB: Hub = {

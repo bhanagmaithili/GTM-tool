@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { FINANCE_NAV, MORE_PAGES, NAV, createActionsFor, isActive, navFor, preferRebuilt } from "./nav";
+import { FINANCE_NAV, MORE_PAGES, NAV, createActionsFor, activePage, isActive, navFor, preferRebuilt } from "./nav";
 
 const accounts = NAV.flatMap((group) => group.items).find((item) => item.label === "Accounts")!;
 const prospects = NAV.flatMap((group) => group.items).find((item) => item.label === "Prospects")!;
@@ -221,40 +221,52 @@ describe("Booth capture", () => {
 
 describe("the new Marketing menu (spec section 1), for everyone on the Marketing menu, each entry by their own rights", () => {
   const everything = () => true;
-  const labels = (menu: import("@/shared/api/generated/model").ContentPlanMenu | null, role = "marketing") => navFor(everything, "marketing", role, menu).flatMap((g) => g.items.map((i) => i.label));
+  const full = { new_menu: true, content: ["plan", "research", "publish"], workflows: true };
+  type Menu = import("@/shared/api/generated/model").ContentPlanMenu;
+  const groups = (menu: Menu | null, role = "marketing") => navFor(everything, "marketing", role, menu);
+  const labels = (menu: Menu | null, role = "marketing") => groups(menu, role).flatMap((g) => g.items.map((i) => i.label));
   const today = labels(null);
+  const named = (menu: Menu, label: string) => groups(menu).find((g) => g.label === label);
 
-  it("gives Raghav My day, Content, Workflows, Events and Leads, without the old stand-alone hubs", () => {
-    const raghav = labels({ new_menu: true, content: ["plan", "research", "publish"], workflows: true }, "marketing_head");
-    expect(raghav.slice(0, 5)).toEqual(["My day", "Content", "Workflows", "Events", "Leads"]);
-    const content = navFor(everything, "marketing", "marketing_head", { new_menu: true, content: ["plan", "research", "publish"], workflows: true })[0].items.find((i) => i.label === "Content");
-    expect(content?.to).toBe("/marketing/content/plan");
-    expect(content?.also).toEqual(["/marketing/content/research", "/marketing/content/pieces", "/marketing/publish"]); // Pieces shows now that its list page exists
-    expect(raghav.slice(5)).toEqual(expect.arrayContaining(["Plan", "Sequences", "Review & send", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]));
+  it("lists My day, then CONTENT and WORKFLOWS as headers with their pages under them, then Events and Leads, then the Previous menu", () => {
+    const g = groups(full, "marketing_head");
+    expect(g.map((x) => x.label ?? x.items.map((i) => i.label).join("+"))).toEqual(["My day", "Content", "Workflows", "Events+Leads", "Previous menu", "Finance"]);
+    expect(g[1].header).toBe(true);
+    expect(g[1].items.map((i) => i.label)).toEqual(["Plan", "Research", "Pieces", "Publish"]);
+    expect(g[1].items.every((i) => i.plain)).toBe(true);
+    expect(g[1].items[0].to).toBe("/marketing/content/plan");
+    expect(g[2].items.map((i) => i.label)).toEqual(["Channels", "Goals", "Connections"]);
+    expect(g[4].items.map((i) => i.label)).toEqual(expect.arrayContaining(["Plan (previous)", "Sequences", "Review & send", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]));
+    expect(g[4].items.map((i) => i.label)).not.toContain("Plan");
   });
 
-  it("gives Harika Plan and Publish and Vinay Research only, and neither sees Workflows", () => {
-    const harika = navFor(everything, "marketing", "marketing", { new_menu: true, content: ["plan", "publish"], workflows: false })[0].items;
-    expect(harika.map((i) => i.label).slice(0, 4)).toEqual(["My day", "Content", "Events", "Leads"]);
-    expect(harika.map((i) => i.label)).toEqual(expect.arrayContaining(["Review & send", "Sequences", "Plan"])); // their daily work stays in the menu below the new groups
-    expect(harika[1].to).toBe("/marketing/content/plan");
-    const vinay = navFor(everything, "marketing", "marketing", { new_menu: true, content: ["research"], workflows: false })[0].items;
-    expect(vinay[1].to).toBe("/marketing/content/research");
-    expect(vinay.map((i) => i.label)).toEqual(expect.arrayContaining(["Review & send", "Sequences"]));
+  it("shows each person only the pages they may open: Harika Plan, Pieces, Publish; Vinay Research, Pieces; neither sees Workflows", () => {
+    const harika: Menu = { new_menu: true, content: ["plan", "publish"], workflows: false };
+    expect(named(harika, "Content")?.items.map((i) => i.label)).toEqual(["Plan", "Pieces", "Publish"]);
+    expect(named(harika, "Workflows")).toBeUndefined();
+    expect(groups(harika).find((g) => g.label === "Previous menu")?.items.map((i) => i.label)).toEqual(expect.arrayContaining(["Review & send", "Sequences", "Plan (previous)"]));
+    const vinay: Menu = { new_menu: true, content: ["research"], workflows: false };
+    expect(named(vinay, "Content")?.items.map((i) => i.label)).toEqual(["Research", "Pieces"]);
   });
 
-  it("leaves the Content group out when someone may open none of its pages, and keeps the rest and the old groups", () => {
-    const items = navFor(everything, "marketing", "marketing", { new_menu: true, content: [], workflows: false })[0].items.map((i) => i.label);
-    expect(items.slice(0, 3)).toEqual(["My day", "Events", "Leads"]);
-    expect(items).not.toContain("Content");
-    expect(items).not.toContain("Workflows");
-    expect(items).toEqual(expect.arrayContaining(["Review & send", "Sequences"]));
+  it("leaves a group out when someone may open none of its pages, and keeps the rest", () => {
+    const g = groups({ new_menu: true, content: [], workflows: false });
+    expect(g.map((x) => x.label ?? "items")).toEqual(["items", "items", "Previous menu", "Finance"]);
+    expect(g[1].items.map((i) => i.label)).toEqual(["Events", "Leads"]);
+  });
+
+  it("lights the one page whose address matches best (Goals alone, not Channels too; a channel's setup lights Channels)", () => {
+    const items = named(full, "Workflows")!.items;
+    expect(activePage(items, "/marketing/workflows/goals")?.label).toBe("Goals");
+    expect(activePage(items, "/marketing/workflows/channels/abc")?.label).toBe("Channels");
+    expect(activePage(items, "/marketing/workflows")?.label).toBe("Channels");
+    expect(activePage(items, "/marketing/content/plan")).toBeNull();
   });
 
   it("leaves everyone else on today's menu exactly, however the answer came back", () => {
     expect(labels({ new_menu: false, content: [], workflows: false })).toEqual(today);
     expect(labels(undefined as never)).toEqual(today);
     expect(today).toContain("Control panel");
-    expect(navFor(everything, "sales", "marketing_head", { new_menu: true, content: ["plan"], workflows: true })).toEqual(navFor(everything, "sales", "marketing_head"));
+    expect(navFor(everything, "sales", "marketing_head", full)).toEqual(navFor(everything, "sales", "marketing_head"));
   });
 });

@@ -68,7 +68,9 @@ describe("Workflows: Channels", () => {
     expect(screen.queryByRole("button", { name: /edit/i })).toBeNull();
     await userEvent.click(screen.getByRole("tab", { name: /^Content/ }));
     expect(screen.getByRole("button", { name: /Type 5/ }).className).toContain("opacity-50"); // none of it in Content
-    expect(within(screen.getByRole("region", { name: "Type 5" })).getByText("0 channels in Content")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Type 0" })).toBeTruthy(); // choosing Content selects the first type that has channels there
+    await userEvent.click(screen.getByRole("tab", { name: /^Demand gen/ }));
+    expect(screen.getByRole("region", { name: "Type 5" })).toBeTruthy(); // and Demand gen the one that has channels there
   });
 });
 
