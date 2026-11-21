@@ -10,10 +10,11 @@ import { ApiError } from "@/shared/api/http";
 import { ChannelSetupPage } from "./ChannelSetupPage";
 import { WorkflowChannelsPage } from "./WorkflowChannelsPage";
 
-const h = vi.hoisted(() => ({ role: "ceo", detail: null as unknown, save: vi.fn(), flow: vi.fn(), rows: [] as unknown[], error: null as unknown }));
+const h = vi.hoisted(() => ({ role: "ceo", detail: null as unknown, templateEditable: true, save: vi.fn(), flow: vi.fn(), rows: [] as unknown[], error: null as unknown }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role } }) }));
 vi.mock("./sections/SectionPeople", () => ({ SectionPeople: () => <p>People section</p> }));
 vi.mock("./sections/SectionSteps", () => ({ SectionSteps: () => <p>Steps section</p> }));
+vi.mock("./sections/useChannelTemplate", () => ({ useChannelTemplate: () => ({ query: { isPending: false }, view: { editable: h.templateEditable } }) }));
 vi.mock("./sections/SectionApproval", () => ({ SectionApproval: () => <p>Approval section</p> }));
 const openSection = async (name: string) => userEvent.click(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name }));
 vi.mock("../goals/ChannelGoalsCard", () => ({ ChannelGoalsCard: ({ channelId }: { channelId: string }) => <p>Goals card for {channelId}</p> }));
@@ -126,6 +127,30 @@ describe("Workflows: a channel's setup", () => {
     expect(document.body.textContent).toContain("Phase 2/3");
     await openSection("New flow");
     expect((screen.getByRole("switch", { name: "New flow for this channel" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("Workflows: the steps of a channel the template API does not take", () => {
+  it("keeps the old steps editor, saved with the page's Save, when the type is not editable in the template API", async () => {
+    h.detail = detail({}, { name: "Technical SEO", type_label: "Audit" });
+    h.templateEditable = false;
+    h.save.mockClear();
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id3");
+    await openSection("Workflow steps");
+    expect(screen.queryByText("Steps section")).toBeNull();
+    expect(screen.getByRole("list", { name: "Workflow steps" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /Move step 2 up/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save setup" }));
+    expect(h.save.mock.calls[0][0].data.steps).toHaveLength(2);
+    h.templateEditable = true;
+  });
+  it("shows the template steps for a type the template API takes (Piece)", async () => {
+    h.detail = detail();
+    h.templateEditable = true;
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    await openSection("Workflow steps");
+    expect(screen.getByText("Steps section")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Workflow steps" })).toBeNull();
   });
 });
 

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { getWorkflowChannelQueryKey, getWorkflowChannelsQueryKey, useWorkflowChannel, useWorkflowNewFlow, useWorkflowSaveSetup } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
-import type { WorkflowChannelDetail, WorkflowSection } from "@/shared/api/generated/model";
+import type { WorkflowChannelDetail, WorkflowSection, WorkflowStep } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { useMe } from "@/shared/session/me";
 import { Button, Field, Page, Select, Skeleton, Switch, Tag, toast } from "@/shared/ui";
@@ -16,7 +16,7 @@ import type { DetailSection } from "./detail/sections";
 import { SummarySection } from "./detail/SummarySection";
 import { SectionApproval } from "./sections/SectionApproval";
 import { SectionPeople } from "./sections/SectionPeople";
-import { SectionSteps } from "./sections/SectionSteps";
+import { StepsBlock } from "./detail/StepsBlock";
 import { LoadFailed } from "../NoAccess";
 
 const problem = (e: unknown) => (isApiError(e) ? e.message : "It didn't save. Try again.");
@@ -46,14 +46,15 @@ export function ChannelSetupPage() {
   const [status, setStatus] = useState("");
   const [reason, setReason] = useState("");
   const [edited, setEdited] = useState<Record<string, Values>>({});
+  const [steps, setSteps] = useState<WorkflowStep[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const data = query.data;
   useEffect(() => {
-    if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); }
+    if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); }
   }, [data]);
   const merged = (s: WorkflowSection): Values => ({ ...(s.values as Values), ...(edited[s.name] ?? {}) });
   const refresh = () => { void queryClient.invalidateQueries({ queryKey: getWorkflowChannelQueryKey(channelId) }); void queryClient.invalidateQueries({ queryKey: getWorkflowChannelsQueryKey() }); };
-  const dirty = useMemo(() => Object.keys(edited).length > 0 || owner !== (data?.channel.owner?.id ?? "") || status !== (data?.channel.status ?? ""), [edited, owner, status, data]);
+  const dirty = useMemo(() => Object.keys(edited).length > 0 || steps !== null || owner !== (data?.channel.owner?.id ?? "") || status !== (data?.channel.status ?? ""), [edited, steps, owner, status, data]);
   if (query.isPending) return <Page><Skeleton className="m-6 h-64" /></Page>;
   if (query.isError || !data) return <Page><LoadFailed error={query.error} title="This channel could not load" /></Page>;
   const ch = data.channel;
@@ -62,7 +63,7 @@ export function ChannelSetupPage() {
     setError(null);
     const body = {
       ...(owner && owner !== (ch.owner?.id ?? "") ? { owner_user_id: owner } : {}), ...(status !== ch.status ? { status: status, status_reason: reason || undefined } : {}),
-      sections: edited,
+      sections: edited, ...(steps !== null ? { steps: steps as unknown as Record<string, unknown>[] } : {}),
     };
     save.mutate({ channelId: ch.id, data: body }, { onSuccess: () => { toast.success("Setup saved. Nothing was sent or posted."); refresh(); }, onError: (e) => setError(problem(e)) });
   };
@@ -79,7 +80,7 @@ export function ChannelSetupPage() {
       id: "People and approval", label: "People and approval",
       node: <div className="flex flex-col gap-3"><SectionFrame title="People and approval" muted={readOnly}><SectionPeople data={data} readOnly={readOnly} /></SectionFrame><SectionApproval data={data} readOnly={readOnly} /></div>,
     },
-    ...(data.sections.some((s) => s.name === "Workflow steps") ? [{ id: "Workflow steps", label: "Workflow steps", node: <SectionFrame title="Workflow steps" note={data.steps_note} muted={readOnly}><SectionSteps data={data} readOnly={readOnly} /></SectionFrame> }] : []),
+    ...(data.sections.some((s) => s.name === "Workflow steps") ? [{ id: "Workflow steps", label: "Workflow steps", node: <SectionFrame title="Workflow steps" note={data.steps_note} muted={readOnly}><StepsBlock data={data} readOnly={readOnly} steps={steps} onSteps={setSteps} people={data.people} /></SectionFrame> }] : []),
     {
       id: "New flow", label: "New flow",
       node: (
