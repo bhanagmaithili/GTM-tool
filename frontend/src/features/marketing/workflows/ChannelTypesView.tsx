@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import { Tag } from "@/shared/ui";
 import { CategoryTabs } from "./CategoryTabs";
 import { LimitsBlock } from "./LimitsBlock";
+import { SpendCapRow } from "./SpendCapRow";
 import { LIMIT_TYPES } from "./limitsCheck";
 import { orderCategories } from "./categories";
 
@@ -52,6 +53,7 @@ function Detail({ type, rows, categories, category, total }: { type: WorkflowTyp
         {shown.length === 0 ? <p className="text-xs text-fg-subtle">None{category ? ` in ${category}` : ""}.</p> : null}
       </div>
       {type.editable && LIMIT_TYPES.includes(type.key) ? <LimitsBlock typeKey={type.key} /> : null}
+      {type.editable && LIMIT_TYPES.includes(type.key) ? <SpendCapRow /> : null}
       <p className="border-t border-line-subtle pt-2 text-xs text-fg-muted">{type.editable ? "This type's setup can be edited now." : "The setup of this type opens in a later phase. It is shown read-only until then."}</p>
     </section>
   );
