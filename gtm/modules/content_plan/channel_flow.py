@@ -86,7 +86,7 @@ async def settings_of(session: AsyncSession, channel_key: str) -> ChannelSetting
         owner_id=t.owner_id,
         approver_ids=tuple(t.approver_ids),
         persona=t.persona,
-        motion=t.motion,
+        motion=channel_template.effective_motion(t.motion),  # an older text with no sales motion reads as the default M1, so the Brief agent always gets an M token
         piece_kind=t.piece_kind,
         rhythm=t.rhythm,
         interval_days=t.interval_days,

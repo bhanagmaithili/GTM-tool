@@ -9,6 +9,7 @@ Defaults per channel type come from the registry's default steps (``defaults_for
 """
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime
 from typing import Any, Literal
@@ -38,6 +39,29 @@ def _in(options: tuple[tuple[str, str], ...], value: str | None, what: str) -> s
     if value not in {v for v, _ in options}:
         raise ValueError(f"Pick one of the choices on the list for {what}.")
     return value
+
+
+# The five sales motions, with the labels the content sequences use (content_sequences/pipeline.py SALES_MOTIONS). The stored value is the token with its label ("M3 SI Partner Suite"), so the Brief agent finds the M token.
+SALES_MOTION_OPTIONS: tuple[tuple[str, str], ...] = (("M1 Enterprise", "M1 Enterprise"), ("M2 Mid-market/SMB", "M2 Mid-market/SMB"), ("M3 SI Partner Suite", "M3 SI Partner Suite"), ("M4 Outcome-priced support", "M4 Outcome-priced support"),
+                                                     ("M5 Agent Studio via SIs", "M5 Agent Studio via SIs"))
+_MOTION_TOKEN = re.compile(r"(?<![A-Za-z0-9])M([1-5])(?![A-Za-z0-9])", re.IGNORECASE)
+
+
+def sales_motion_of(text: str | None) -> str | None:
+    """M1 to M5 from a motion text (the same reading the Brief agent's inputs use), None when the text names no sales motion (for example a marketing motion such as "Be there")."""
+    found = _MOTION_TOKEN.search(text or "")
+    return f"M{found.group(1)}" if found else None
+
+
+DEFAULT_MOTION = "M1 Enterprise"  # Reqs' default for a saved motion that names no sales motion; it is shown and used, and the stored text is only rewritten by the next Save
+
+
+def effective_motion(text: str | None) -> str | None:
+    """The motion that counts: the text itself when it names a sales motion (M1 to M5), else the default M1 for a non-empty text that does not (for example "Be there"); None for an empty one (a person chooses)."""
+    said = (text or "").strip()
+    if not said:
+        return None
+    return said if sales_motion_of(said) else DEFAULT_MOTION
 
 
 STUDIO_AGENTS: tuple[tuple[str, str], ...] = (("stub (test)", "Stub agent (test only: answers inside the CRM, no Studio, no cost)"),)  # (value, label) of the Studio agents a step may use; the sample agents join later. Empty on a step = the existing agent.
@@ -127,6 +151,7 @@ class ChannelTemplateOptions(BaseModel):
     step_kinds: list[ChannelTemplateOption]
     rhythms: list[ChannelTemplateOption]
     piece_kinds: list[ChannelTemplateOption]
+    motions: list[ChannelTemplateOption] = Field(default_factory=list, description="The five sales motions (M1 to M5) with their labels: the template's Motion is one of these.")
     studio_agents: list[ChannelTemplateOption] = Field(description="The Studio agents an agent step may use. Empty today; a step with none chosen uses the existing agent.")
     who: list[ChannelTemplateOption]
     agent_actions: list[ChannelTemplateOption]
@@ -159,6 +184,7 @@ class ChannelTemplateView(BaseModel):
     new_flow: bool = Field(description="The template is read by the new flow only; a channel on the old flow keeps its Sequences page.")
     editable: bool = Field(description="False for a type whose module is not built (Phase 2/3).")
     saved: bool = Field(description="False until someone saves a template: the shown template is then the defaults.")
+    motion_defaulted: bool = Field(False, description="True when the saved motion names no sales motion: the template shows the default M1 Enterprise, and the next Save stores it.")
     template: ChannelTemplate = Field(description="What is saved, or the defaults while nothing is saved.")
     defaults: ChannelTemplate = Field(description="The type's defaults: steps from the registry's default steps, weekly rhythm, post kind.")
     options: ChannelTemplateOptions
@@ -171,7 +197,7 @@ def _opts(pairs: tuple[tuple[str, str], ...]) -> list[ChannelTemplateOption]:
 
 
 def options() -> ChannelTemplateOptions:
-    return ChannelTemplateOptions(step_kinds=_opts(STEP_KIND_OPTIONS), rhythms=_opts(RHYTHM_OPTIONS), piece_kinds=_opts(PIECE_KIND_OPTIONS), studio_agents=_opts(STUDIO_AGENTS), who=_opts(setup_spec.STEP_WHO), agent_actions=_opts(setup_spec.STEP_AGENT), starts=_opts(setup_spec.STEP_STARTS), dues=_opts(setup_spec.STEP_DUE), rounds=_opts(setup_spec.STEP_ROUNDS), resubmits=_opts(setup_spec.STEP_RESUBMIT))
+    return ChannelTemplateOptions(step_kinds=_opts(STEP_KIND_OPTIONS), rhythms=_opts(RHYTHM_OPTIONS), piece_kinds=_opts(PIECE_KIND_OPTIONS), studio_agents=_opts(STUDIO_AGENTS), motions=_opts(SALES_MOTION_OPTIONS), who=_opts(setup_spec.STEP_WHO), agent_actions=_opts(setup_spec.STEP_AGENT), starts=_opts(setup_spec.STEP_STARTS), dues=_opts(setup_spec.STEP_DUE), rounds=_opts(setup_spec.STEP_ROUNDS), resubmits=_opts(setup_spec.STEP_RESUBMIT))
 
 
 def kind_of_step(name: str) -> TemplateStepKind:
@@ -244,8 +270,8 @@ def ready_gaps(setup: dict[str, Any] | None, *, has_owner: bool, has_approver: b
         gaps.append("approver")
     if not (template and template.persona):
         gaps.append("persona")
-    if not (template and template.motion):
-        gaps.append("motion")
+    if not (template and effective_motion(template.motion)):
+        gaps.append("motion")  # empty only: a text with no sales motion counts as the default M1 (effective_motion)
     if not (template and any(step.enabled for step in template.steps)):
         gaps.append("at least one step")
     if not has_output_goal:

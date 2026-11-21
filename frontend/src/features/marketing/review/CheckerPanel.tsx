@@ -31,21 +31,22 @@ export function CheckerPanel({ piece }: { piece: ContentPieceDetail }) {
   if (!verdict && issues.length === 0 && rows.length === 0 && !again.can_recheck && !again.rechecking && !again.recheck_note) return null;
   const state = verdict ? CHECK_VERDICT[verdict] : null;
   const failed = verdict === "fail";
+  const ran = Boolean(state); // one message: "not run yet" OR the result. Without a verdict nothing of a result (note, issues, checks, "checked by") is shown next to "not run yet".
   return (
     <section aria-label="Checker" className={`flex flex-col gap-2 rounded-lg border p-3 ${failed ? "border-danger" : "border-line"}`}>
       <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
         <Tag color={state ? state.color : "gray"}>{checkerLine(verdict, rows)}</Tag>
-        {at ? <span className="text-xs font-normal text-fg-muted">{stamp(at)}</span> : null}
+        {ran && at ? <span className="text-xs font-normal text-fg-muted">{stamp(at)}</span> : null}
       </h3>
-      {checker ? <p className="text-xs text-fg-muted">Checked by: {checker} (set on the channel).</p> : null}
+      {ran && checker ? <p className="text-xs text-fg-muted">Checked by: {checker} (set on the channel).</p> : null}
       <RecheckBar piece={piece} />
-      {summary ? <p className="text-sm">{summary}</p> : null}
+      {ran && summary ? <p className="text-sm">{summary}</p> : null}
       {state ? (
         <p role={failed ? "alert" : undefined} className={`text-sm ${failed ? "text-danger" : "text-fg-muted"}`}>
           {state.text}
         </p>
       ) : null}
-      {rows.length > 0 ? (
+      {!ran ? null : rows.length > 0 ? (
         <CheckerRows rows={rows} />
       ) : issues.length > 0 ? (
         <ul className="flex flex-col gap-2">

@@ -17,6 +17,7 @@ vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => 
   useWorkflowSaveLimit: () => ({ mutate: h.save, isPending: false }),
   useWorkflowResetLimit: () => ({ mutate: h.reset, isPending: false }),
   getWorkflowLimitsQueryKey: () => ["limits"],
+  useWorkflowSpendCap: () => ({ isPending: false, isError: true, data: undefined }), useWorkflowSaveSpendCap: () => ({ mutate: vi.fn(), isPending: false }), useWorkflowResetSpendCap: () => ({ mutate: vi.fn(), isPending: false }), getWorkflowSpendCapQueryKey: () => ["spend-cap"],
 }));
 
 const limit = (key: string, label: string, over: Record<string, unknown> = {}) => ({ type_key: key, label, min: 200, max: 120000, default_min: 200, default_max: 120000, overridden: false, ...over });
