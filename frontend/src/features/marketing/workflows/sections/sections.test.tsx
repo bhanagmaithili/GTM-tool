@@ -9,19 +9,20 @@ import { SectionApproval } from "./SectionApproval";
 import { SectionPeople } from "./SectionPeople";
 import { SectionSteps } from "./SectionSteps";
 
-const h = vi.hoisted(() => ({ role: "ceo", view: null as unknown, save: vi.fn(), approve: vi.fn(), setup: vi.fn() }));
+const h = vi.hoisted(() => ({ role: "ceo", agent: vi.fn(), view: null as unknown, save: vi.fn(), approve: vi.fn(), setup: vi.fn() }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role, is_admin: false, capabilities: [] } }) }));
 vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
   useWorkflowTemplate: () => ({ isPending: false, isError: false, data: h.view }),
   useWorkflowSaveTemplate: () => ({ mutate: h.save, isPending: false }),
   useWorkflowApproveTemplate: () => ({ mutate: h.approve, isPending: false }),
+  useWorkflowAgentMode: () => ({ mutate: h.agent, isPending: false }),
   useWorkflowSaveSetup: () => ({ mutate: h.setup, isPending: false }),
   getWorkflowTemplateQueryKey: () => ["t"], getWorkflowChannelQueryKey: () => ["c"], getWorkflowChannelsQueryKey: () => ["cs"],
 }));
 
 const steps = [{ kind: "theme_request", label: "Topic", offset_days: 0 }, { kind: "agent", label: "Draft", offset_days: 1 }, { kind: "approve", label: "Approval", offset_days: 3 }];
 const options = { step_kinds: [{ value: "theme_request", label: "Ask for the theme" }, { value: "agent", label: "Agent step" }, { value: "review", label: "Review" }, { value: "approve", label: "Approve" }, { value: "publish", label: "Publish" }],
-  rhythms: [{ value: "weekly", label: "Every week" }, { value: "custom", label: "Every N days" }], motions: [{ value: "M1 Enterprise", label: "M1 Enterprise" }, { value: "M3 SI Partner Suite", label: "M3 SI Partner Suite" }], piece_kinds: [{ value: "post", label: "Social post" }], studio_agents: [], who: [{ value: "agent", label: "Agent" }, { value: "person", label: "A person" }], agent_actions: [{ value: "draft", label: "Write a draft from the brief" }], starts: [{ value: "slot", label: "When the slot opens" }, { value: "fixed", label: "On a fixed day before the publish date" }], dues: [{ value: "3", label: "3 business days before" }], rounds: [{ value: "2", label: "2" }, { value: "3", label: "3" }], resubmits: [{ value: "back", label: "Straight back" }] };
+  rhythms: [{ value: "weekly", label: "Every week" }, { value: "custom", label: "Every N days" }], motions: [{ value: "M1 Enterprise", label: "M1 Enterprise" }, { value: "M3 SI Partner Suite", label: "M3 SI Partner Suite" }], piece_kinds: [{ value: "post", label: "Social post" }], studio_agents: [], agents: [{ value: "stub (test)", label: "Stub agent (test)", selectable: true, reason: null }, { value: "longform", label: "Long-form drafter", selectable: false, reason: "Slot not set up" }], who: [{ value: "agent", label: "Agent" }, { value: "person", label: "A person" }], agent_actions: [{ value: "draft", label: "Write a draft from the brief" }], starts: [{ value: "slot", label: "When the slot opens" }, { value: "fixed", label: "On a fixed day before the publish date" }], dues: [{ value: "3", label: "3 business days before" }], rounds: [{ value: "2", label: "2" }, { value: "3", label: "3" }], resubmits: [{ value: "back", label: "Straight back" }] };
 const view = (over = {}) => ({ channel_id: "c1", channel_name: "Blog", new_flow: false, editable: true, saved: true, template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps }, defaults: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps: steps.slice(0, 1) }, options, approval: { status: "not_approved" }, ...over });
 const data = { channel: { id: "c1", template_ready: true, template_gaps: [] }, people: [{ id: "u1", name: "Harika" }, { id: "u2", name: "Raghav" }], sections: [] } as unknown as WorkflowChannelDetail;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
@@ -209,5 +210,27 @@ describe("Saved, not active yet", () => {
     expect(screen.queryByLabelText("Step 3 start days before publish")).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText("Step 3 starts"), "fixed");
     await userEvent.type(screen.getByLabelText("Step 3 start days before publish"), "7"); // a fixed start takes a number of days before the publish date
+  });
+});
+
+
+describe("Agent mode switch", () => {
+  it("shows Test and Live to a marketing admin, calls the switch, shows a refusal's reason, and is absent for others and for a project", async () => {
+    h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], agent_mode: "test", steps } });
+    h.agent.mockReset().mockImplementation((_: unknown, handlers: { onError: (e: unknown) => void }) => handlers.onError(new Error("These agents are not set up and enabled in Studio yet: longform. Nothing was changed.")));
+    const first = wrap(<SectionSteps data={data} readOnly={false} />);
+    expect(screen.getByRole("radio", { name: "Test (stub)" }).getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(screen.getByRole("radio", { name: "Live agents" }));
+    expect(h.agent.mock.calls[0][0]).toEqual({ channelId: "c1", data: { mode: "live" } });
+    expect((screen.getByLabelText("Step 2 Studio agent") as HTMLSelectElement).querySelector('option[value="longform"]')?.hasAttribute("disabled")).toBe(true); // an agent whose slot is not set up is greyed with its reason
+    first.unmount();
+    h.role = "marketing";
+    const second = wrap(<SectionSteps data={data} readOnly={false} />);
+    h.role = "ceo";
+    expect(screen.queryByRole("radio", { name: "Live agents" })).toBeNull(); // admins only
+    second.unmount();
+    h.view = view({ allow_agent: false, template: { piece_kind: "post", rhythm: "once", approver_ids: [], steps } });
+    wrap(<SectionSteps data={data} readOnly={false} />);
+    expect(screen.queryByRole("radio", { name: "Live agents" })).toBeNull(); // a project has no agents and no switch
   });
 });

@@ -17,7 +17,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from gtm.modules.content.schemas import Kind as PieceKind
-from gtm.modules.marketing_plan import channel_types, setup_spec
+from gtm.modules.marketing_plan import agent_defaults, channel_types, setup_spec
 from gtm.platform.schemas import PersonRef
 
 TemplateStepKind = Literal["theme_request", "agent", "review", "approve", "publish"]
@@ -91,9 +91,9 @@ class TemplateStep(BaseModel):
     def _only_where_it_applies(self) -> TemplateStep:
         if self.approver_id is not None and self.kind != "approve":
             raise ValueError("An approver belongs to an approve step only.")
-        if self.studio_agent and self.kind != "agent":
-            raise ValueError("A Studio agent belongs to an agent step only.")
-        if self.studio_agent and self.studio_agent not in {v for v, _ in STUDIO_AGENTS}:
+        if self.studio_agent and self.kind != "agent" and self.agent_action not in ("checker", "package"):
+            raise ValueError("A Studio agent belongs to an agent step, or to the checker on a review step and the packager on a publish step.")
+        if self.studio_agent and self.studio_agent not in {v for v, _ in STUDIO_AGENTS} | agent_defaults.NAMES:
             raise ValueError("Pick a Studio agent from the list, or leave it empty for the existing agent.")
         _in(setup_spec.STEP_WHO, self.who, "who does it")
         _in(setup_spec.STEP_AGENT, self.agent_action, "what the agent does")
@@ -122,6 +122,7 @@ class ChannelTemplate(BaseModel):
     interval_days: int | None = Field(None, ge=1, le=366, description="Rhythm 'custom' only: days between periods.")
     theme_request: str | None = Field(None, max_length=2000, description="What the first (theme) task asks the person for; the standard wording when empty.")
     steps: list[TemplateStep] = Field(default_factory=list, max_length=MAX_STEPS)
+    agent_mode: Literal["test", "live"] = Field("test", description="test: every agent step uses the stub inside the CRM; live: the agents for this kind of channel. Changed only by the admin switch (PUT .../template/agent-mode).")
 
     @field_validator("persona", "motion", "theme_request")
     @classmethod
@@ -147,11 +148,23 @@ class ChannelTemplateOption(BaseModel):
     label: str
 
 
+class AgentOption(BaseModel):
+    value: str
+    label: str
+    selectable: bool = Field(description="The stub, or an agent whose Studio slot is set up, enabled and ready.")
+    reason: str | None = Field(None, description="Why it cannot be picked ('Slot not set up').")
+
+
+class AgentModeBody(BaseModel):
+    mode: Literal["test", "live"]
+
+
 class ChannelTemplateOptions(BaseModel):
     step_kinds: list[ChannelTemplateOption]
     rhythms: list[ChannelTemplateOption]
     piece_kinds: list[ChannelTemplateOption]
     motions: list[ChannelTemplateOption] = Field(default_factory=list, description="The five sales motions (M1 to M5) with their labels: the template's Motion is one of these.")
+    agents: list[AgentOption] = Field(default_factory=list, description="Every agent a step may name, with whether its Studio slot is ready: the step's Studio agent list reads this.")
     studio_agents: list[ChannelTemplateOption] = Field(description="The Studio agents an agent step may use. Empty today; a step with none chosen uses the existing agent.")
     who: list[ChannelTemplateOption]
     agent_actions: list[ChannelTemplateOption]

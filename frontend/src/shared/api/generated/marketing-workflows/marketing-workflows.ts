@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AgentModeBody,
   ChannelTemplate,
   ChannelTemplateView,
   HTTPValidationError,
@@ -666,6 +667,79 @@ export const useWorkflowSaveTemplate = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getWorkflowSaveTemplateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The admin switch: test (the stub inside the CRM) or live (the agents for this kind of channel). Live is refused with the reason unless every agent has a ready Studio slot and the daily spend cap is above 0. Never automatic.
+ * @summary Workflow Agent Mode
+ */
+export const getWorkflowAgentModeUrl = (channelId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/channels/${channelId}/template/agent-mode`
+}
+
+export const workflowAgentMode = async (channelId: string,
+    agentModeBody: AgentModeBody, options?: RequestInit): Promise<ChannelTemplateView> => {
+  
+  return apiFetch<ChannelTemplateView>(getWorkflowAgentModeUrl(channelId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      agentModeBody,)
+  }
+);}
+
+
+
+
+export const getWorkflowAgentModeMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowAgentMode>>, TError,{channelId: string;data: AgentModeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof workflowAgentMode>>, TError,{channelId: string;data: AgentModeBody}, TContext> => {
+
+const mutationKey = ['workflowAgentMode'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof workflowAgentMode>>, {channelId: string;data: AgentModeBody}> = (props) => {
+          const {channelId,data} = props ?? {};
+
+          return  workflowAgentMode(channelId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WorkflowAgentModeMutationResult = NonNullable<Awaited<ReturnType<typeof workflowAgentMode>>>
+    export type WorkflowAgentModeMutationBody = AgentModeBody
+    export type WorkflowAgentModeMutationError = HTTPValidationError
+
+    /**
+ * @summary Workflow Agent Mode
+ */
+export const useWorkflowAgentMode = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowAgentMode>>, TError,{channelId: string;data: AgentModeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof workflowAgentMode>>,
+        TError,
+        {channelId: string;data: AgentModeBody},
+        TContext
+      > => {
+
+      const mutationOptions = getWorkflowAgentModeMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

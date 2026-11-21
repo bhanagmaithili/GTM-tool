@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 
-import { getWorkflowTemplateQueryKey, useWorkflowApproveTemplate, useWorkflowSaveTemplate, useWorkflowTemplate, getWorkflowChannelQueryKey, getWorkflowChannelsQueryKey } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
+import { getWorkflowTemplateQueryKey, useWorkflowAgentMode, useWorkflowApproveTemplate, useWorkflowSaveTemplate, useWorkflowTemplate, getWorkflowChannelQueryKey, getWorkflowChannelsQueryKey } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
 import type { ChannelTemplate } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 
@@ -12,6 +12,7 @@ export function useChannelTemplate(channelId: string) {
   const queryClient = useQueryClient();
   const saveMutation = useWorkflowSaveTemplate();
   const approveMutation = useWorkflowApproveTemplate();
+  const agentMutation = useWorkflowAgentMode();
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: getWorkflowTemplateQueryKey(channelId) });
     void queryClient.invalidateQueries({ queryKey: getWorkflowChannelQueryKey(channelId) });
@@ -23,5 +24,8 @@ export function useChannelTemplate(channelId: string) {
   };
   const approve = (approved: boolean, handlers: { onSuccess?: () => void; onError?: (message: string) => void } = {}) =>
     approveMutation.mutate({ channelId, data: { approved } }, { onSuccess: () => { refresh(); handlers.onSuccess?.(); }, onError: (e) => handlers.onError?.(problem(e)) });
-  return { query, view: query.data, save, saving: saveMutation.isPending, approve, approving: approveMutation.isPending };
+  /** The admin switch: test (the stub) or live agents. A refused switch answers its plain reason and changes nothing. */
+  const setAgentMode = (mode: "test" | "live", handlers: { onSuccess?: () => void; onError?: (message: string) => void } = {}) =>
+    agentMutation.mutate({ channelId, data: { mode } }, { onSuccess: () => { refresh(); handlers.onSuccess?.(); }, onError: (e) => handlers.onError?.(problem(e)) });
+  return { query, view: query.data, setAgentMode, switching: agentMutation.isPending, save, saving: saveMutation.isPending, approve, approving: approveMutation.isPending };
 }

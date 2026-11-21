@@ -5258,6 +5258,59 @@
         "title": "AgentLiveResult",
         "type": "object"
       },
+      "AgentModeBody": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "test",
+              "live"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "AgentModeBody",
+        "type": "object"
+      },
+      "AgentOption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it cannot be picked ('Slot not set up').",
+            "title": "Reason"
+          },
+          "selectable": {
+            "description": "The stub, or an agent whose Studio slot is set up, enabled and ready.",
+            "title": "Selectable",
+            "type": "boolean"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "selectable"
+        ],
+        "title": "AgentOption",
+        "type": "object"
+      },
       "AgentProgress-Input": {
         "properties": {
           "branch": {
@@ -17005,6 +17058,16 @@
       "ChannelTemplate": {
         "description": "What a sequence made from this channel starts with. Every part is optional: an empty part falls back to the channel's own owner and approver, or to the type's defaults.",
         "properties": {
+          "agent_mode": {
+            "default": "test",
+            "description": "test: every agent step uses the stub inside the CRM; live: the agents for this kind of channel. Changed only by the admin switch (PUT .../template/agent-mode).",
+            "enum": [
+              "test",
+              "live"
+            ],
+            "title": "Agent Mode",
+            "type": "string"
+          },
           "approver_ids": {
             "description": "The first approves, the second (optional) after; the channel's approver when empty.",
             "items": {
@@ -17158,6 +17221,14 @@
               "$ref": "#/components/schemas/ChannelTemplateOption"
             },
             "title": "Agent Actions",
+            "type": "array"
+          },
+          "agents": {
+            "description": "Every agent a step may name, with whether its Studio slot is ready: the step's Studio agent list reads this.",
+            "items": {
+              "$ref": "#/components/schemas/AgentOption"
+            },
+            "title": "Agents",
             "type": "array"
           },
           "dues": {
@@ -161345,6 +161416,60 @@
           }
         },
         "summary": "Workflow Save Template",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels/{channel_id}/template/agent-mode": {
+      "put": {
+        "description": "The admin switch: test (the stub inside the CRM) or live (the agents for this kind of channel). Live is refused with the reason unless every agent has a ready Studio slot and the daily spend cap is above 0. Never automatic.",
+        "operationId": "workflow_agent_mode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentModeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Agent Mode",
         "tags": [
           "marketing workflows"
         ]

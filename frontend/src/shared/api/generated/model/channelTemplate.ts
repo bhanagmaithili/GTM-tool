@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ChannelTemplateAgentMode } from './channelTemplateAgentMode';
 import type { ChannelTemplateIntervalDays } from './channelTemplateIntervalDays';
 import type { ChannelTemplateMotion } from './channelTemplateMotion';
 import type { ChannelTemplateOwnerId } from './channelTemplateOwnerId';
@@ -17,6 +18,8 @@ import type { ChannelTemplateThemeRequest } from './channelTemplateThemeRequest'
  * What a sequence made from this channel starts with. Every part is optional: an empty part falls back to the channel's own owner and approver, or to the type's defaults.
  */
 export interface ChannelTemplate {
+  /** test: every agent step uses the stub inside the CRM; live: the agents for this kind of channel. Changed only by the admin switch (PUT .../template/agent-mode). */
+  agent_mode?: ChannelTemplateAgentMode;
   /**
    * The first approves, the second (optional) after; the channel's approver when empty.
    * @maxItems 2
