@@ -42,7 +42,7 @@ async def test_the_four_fixtures_and_the_slot_gate(api, db_session):
     assert done.status_code == 200 and done.json()["approval"]["status"] == "approved"
     await db_session.refresh(channel)
     assert await channel_ready.channel_ready(db_session, channel) == (True, "")
-    assert any("Approved the channel setup" in x.text for x in (await db_session.scalars(select(LogRecord).where(LogRecord.kind == "plan_change"))).all())  # the audit line
+    assert any("Approved the setup of" in x.text and channel.name in x.text for x in (await db_session.scalars(select(LogRecord).where(LogRecord.kind == "plan_change"))).all())  # the audit line
     # 4. approved, then edited: the approval is gone
     assert (await api.put(f"{BASE}/{channel.id}/template", json=_template(owner, persona="Someone else"), headers=ceo)).status_code == 200
     await db_session.refresh(channel)
