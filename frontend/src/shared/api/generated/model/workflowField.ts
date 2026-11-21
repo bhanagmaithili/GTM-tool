@@ -9,6 +9,8 @@ import type { WorkflowFieldWhen } from './workflowFieldWhen';
 
 export interface WorkflowField {
   default?: unknown;
+  /** Saved, but nothing reads it yet: the page shows a muted 'Saved, not active yet' tag. */
+  inactive?: boolean;
   key: string;
   /** dropdown, multi, onoff, text, number, date, person or people. */
   kind: string;

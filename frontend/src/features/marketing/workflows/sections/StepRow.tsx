@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import type { ChannelTemplateOptions, PersonRef, TemplateStep } from "@/shared/api/generated/model";
 import { Button, Input, Select, Switch } from "@/shared/ui";
+import { NotActive } from "../NotActiveTag";
 import { PeopleChips } from "./PeopleChips";
 
 type Opt = { value: string; label: string };
@@ -47,20 +48,21 @@ export function StepRow({ step, index, count, steps, people, options, locked, al
       </div>
       {more ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 pl-7 text-xs text-fg-muted">
-          <Select aria-label={`Step ${n} who does it`} className="w-48" value={step.who ?? ""} disabled={locked} onChange={(e) => onChange({ who: e.target.value || null })}>{choices(options.who, "Who: not set")}</Select>
-          {allowAgent ? <Select aria-label={`Step ${n} what the agent does`} className="w-56" value={step.agent_action ?? ""} disabled={locked} onChange={(e) => onChange({ agent_action: e.target.value || null })}>{choices(options.agent_actions, "Agent does: not set")}</Select> : null}
-          <Select aria-label={`Step ${n} starts`} className="w-56" value={step.starts ?? ""} disabled={locked} onChange={(e) => onChange({ starts: e.target.value || null })}>{choices(options.starts, "Starts: not set")}</Select>
-          <Select aria-label={`Step ${n} due`} className="w-60" value={step.due ?? ""} disabled={locked} onChange={(e) => onChange({ due: e.target.value || null })}>{choices(options.dues, "Due: not set")}</Select>
+          <NotActive><Select aria-label={`Step ${n} who does it`} className="w-48" value={step.who ?? ""} disabled={locked} onChange={(e) => onChange({ who: e.target.value || null })}>{choices(options.who, "Who: not set")}</Select></NotActive>
+          {allowAgent ? <NotActive><Select aria-label={`Step ${n} what the agent does`} className="w-56" value={step.agent_action ?? ""} disabled={locked} onChange={(e) => onChange({ agent_action: e.target.value || null })}>{choices(options.agent_actions, "Agent does: not set")}</Select></NotActive> : null}
+          <NotActive><Select aria-label={`Step ${n} starts`} className="w-56" value={step.starts ?? ""} disabled={locked} onChange={(e) => onChange({ starts: e.target.value || null, ...(e.target.value !== "fixed" ? { start_days: null } : {}) })}>{choices(options.starts, "Starts: not set")}</Select></NotActive>
+          <NotActive><Select aria-label={`Step ${n} due`} className="w-60" value={step.due ?? ""} disabled={locked} onChange={(e) => onChange({ due: e.target.value || null })}>{choices(options.dues, "Due: not set")}</Select></NotActive>
+          {step.starts === "fixed" ? <NotActive><label className="flex items-center gap-1.5">Days before publish <Input aria-label={`Step ${n} start days before publish`} type="number" min={0} max={60} className="w-20" value={step.start_days ?? ""} disabled={locked} onChange={(e) => onChange({ start_days: e.target.value === "" ? null : Math.min(60, Math.max(0, Number(e.target.value) || 0)) })} /></label></NotActive> : null}
           <label className="flex items-center gap-1.5">Day <Input aria-label={`Step ${n} days after the period starts`} type="number" min={0} max={365} className="w-20" value={step.offset_days ?? 0} disabled={locked} onChange={(e) => onChange({ offset_days: Math.min(365, Math.max(0, Number(e.target.value) || 0)) })} /></label>
-          <div className="flex items-center gap-1.5">Tell when done <PeopleChips label={`step ${n} tell when done`} people={names} value={step.tell_ids ?? []} onChange={(ids) => onChange({ tell_ids: ids })} disabled={locked} /></div>
+          <NotActive><div className="flex items-center gap-1.5">Tell when done <PeopleChips label={`step ${n} tell when done`} people={names} value={step.tell_ids ?? []} onChange={(ids) => onChange({ tell_ids: ids })} disabled={locked} /></div></NotActive>
           {approve ? (
             <>
-              <Select aria-label={`Step ${n} send back to`} className="w-56" value={step.send_back_to ? String(step.send_back_to) : ""} disabled={locked || index === 0} onChange={(e) => onChange({ send_back_to: e.target.value ? Number(e.target.value) : null })}>
+              <NotActive><Select aria-label={`Step ${n} send back to`} className="w-56" value={step.send_back_to ? String(step.send_back_to) : ""} disabled={locked || index === 0} onChange={(e) => onChange({ send_back_to: e.target.value ? Number(e.target.value) : null })}>
                 <option value="">If sent back: not set</option>{steps.slice(0, index).map((x, i) => <option key={i} value={i + 1}>Back to {i + 1}. {x.label || x.kind}</option>)}
-              </Select>
-              <Select aria-label={`Step ${n} rounds allowed`} className="w-44" value={step.rounds ?? ""} disabled={locked} onChange={(e) => onChange({ rounds: e.target.value || null })}>{choices(options.rounds, "Rounds: not set")}</Select>
-              <Select aria-label={`Step ${n} when resubmitted`} className="w-72" value={step.resubmitted ?? ""} disabled={locked} onChange={(e) => onChange({ resubmitted: e.target.value || null })}>{choices(options.resubmits, "When resubmitted: not set")}</Select>
-              <label className="flex items-center gap-1.5"><input type="checkbox" disabled={locked} checked={step.comment_required === true} onChange={(e) => onChange({ comment_required: e.target.checked })} /> Comment required when sent back</label>
+              </Select></NotActive>
+              <NotActive><Select aria-label={`Step ${n} rounds allowed`} className="w-44" value={step.rounds ?? ""} disabled={locked} onChange={(e) => onChange({ rounds: e.target.value || null })}>{choices(options.rounds, "Rounds: not set")}</Select></NotActive>
+              <NotActive><Select aria-label={`Step ${n} when resubmitted`} className="w-72" value={step.resubmitted ?? ""} disabled={locked} onChange={(e) => onChange({ resubmitted: e.target.value || null })}>{choices(options.resubmits, "When resubmitted: not set")}</Select></NotActive>
+              <NotActive><label className="flex items-center gap-1.5"><input type="checkbox" disabled={locked} checked={step.comment_required === true} onChange={(e) => onChange({ comment_required: e.target.checked })} /> Comment required when sent back</label></NotActive>
             </>
           ) : null}
         </div>

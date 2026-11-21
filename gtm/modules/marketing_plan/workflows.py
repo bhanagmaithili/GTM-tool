@@ -66,7 +66,7 @@ def missing_of(channel: ChannelRecord) -> list[str]:
     if channel.target_per == "once":
         out.setdefault("units", "1")
     sections["Output goal and schedule"] = out
-    return setup_spec.missing_required(ctype.sections, sections, bool(channel.owner_user_id or channel.owner_role), _has_approver(channel))
+    return setup_spec.missing_required(ctype.sections, sections, bool(channel.owner_user_id or channel.owner_role), _has_approver(channel), ctype.key)
 
 
 def identity_of(channel: ChannelRecord, motion: MotionRecord) -> WorkflowIdentity:
@@ -86,7 +86,7 @@ def _row(channel: ChannelRecord, motion: MotionRecord, users: dict[uuid.UUID, Us
     status, reason = status_of(channel)
     labels = dict(setup_spec.STATUSES)
     identity = identity_of(channel, motion)
-    gaps = channel_template.ready_gaps(channel.setup, has_owner=bool(channel.owner_user_id or channel.owner_role), has_approver=_has_approver(channel), has_output_goal=bool(channel.target_count and channel.target_per))
+    gaps = channel_template.ready_gaps(channel.setup, has_owner=bool(channel.owner_user_id or channel.owner_role), has_approver=_has_approver(channel), has_output_goal=bool(channel.target_count and channel.target_per) or (ctype is not None and ctype.key == setup_spec.PROJECT_TYPE))
     feeds = identity.motions
     return WorkflowChannelRow(
         id=channel.id, name=channel.name, display_name=entry.name if entry else channel.name, category=identity.category, type_key=ctype.key if ctype else None, type_label=ctype.label if ctype else None, motion_key=motion.key,
@@ -113,9 +113,9 @@ def types() -> list[WorkflowTypeInfo]:
     return [WorkflowTypeInfo(key=t.key, label=t.label, unit=t.unit, sections=list(t.sections), steps=list(t.steps), editable=t.editable, channels=count.get(t.key, 0)) for t in channel_types.TYPES]
 
 
-def _field(f: setup_spec.Field) -> WorkflowField:
+def _field(f: setup_spec.Field, section: str = "") -> WorkflowField:
     return WorkflowField(key=f.key, label=f.label, kind=f.kind, options=[WorkflowOption(value=v, label=label, disabled=v in f.disabled) for v, label in f.options], default=f.default if f.implied else None, required=f.required, note=f.note,
-                         when=f.when, when_in=list(f.when_in))
+                         when=f.when, when_in=list(f.when_in), inactive=(section, f.key) in setup_spec.INACTIVE)
 
 
 def _values(channel: ChannelRecord, name: str) -> dict[str, Any]:
@@ -138,8 +138,12 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     users = await _users(session, [channel])
     row = _row(channel, motion, users)
     _, ctype = _type_of(channel)
-    sections = [WorkflowSection(name=n, fields=[_field(f) for f in setup_spec.SECTIONS.get(n, ())], values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
+    sections = [WorkflowSection(name=n, fields=[_field(f, n) for f in setup_spec.fields_for(n, ctype.key if ctype else None)], values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
                 for n in (ctype.sections if ctype else ())]
+    raghav = await default_approver(session)
+    for section in sections:
+        if section.name == "Destination and publishing" and raghav is not None and "tell_posted" not in section.values and section.editable:
+            section.values = {**section.values, "tell_posted": [str(raghav)]}  # the spec's default for Tell when posted (shown; stored when the section is saved)
     own = (channel.setup or {}).get("steps")
     default = [{"name": s, "on": True} for s in (ctype.steps if ctype else ())]
     people = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
@@ -237,7 +241,12 @@ async def save_setup(session: AsyncSession, actor_id: uuid.UUID, channel_id: uui
     if body.steps is not None:
         setup["steps"] = setup_spec.check_steps(body.steps)
         diffs["steps"] = ("template", f"{len(setup['steps'])} steps")
-    sections = setup_spec.apply_defaults(ctype.sections, sections)  # what the page shows as picked is what Save stores
+    sections = setup_spec.apply_defaults(ctype.sections, sections, ctype.key)  # what the page shows as picked is what Save stores
+    out_goal = sections.get("Output goal and schedule") or {}
+    if ctype.key == setup_spec.PROJECT_TYPE and out_goal.get("period") == "once" and channel.target_per != "once":
+        before = (channel.target_count, channel.target_per)
+        await target.set_target(session, motion, channel, actor_id, 1, "once")  # the preselected one-off goal is the channel's output goal
+        diffs["output goal"] = (target.label(*before), target.label(channel.target_count, channel.target_per))
     setup["sections"] = sections
     channel.setup = setup
     if body.status is not None:
@@ -288,9 +297,17 @@ async def set_new_flow(session: AsyncSession, actor_id: uuid.UUID, channel_id: u
     await session.flush()
 
 
-def _template_view(channel: ChannelRecord, names: dict[uuid.UUID, str] | None = None) -> channel_template.ChannelTemplateView:
+async def default_approver(session: AsyncSession) -> uuid.UUID | None:
+    """Raghav, the Content approver by the spec: the one active user whose name starts with Raghav (None when there is none or more than one, so nobody is guessed)."""
+    found = (await session.scalars(select(UserRecord.id).where(UserRecord.is_active.is_(True), UserRecord.name.ilike("Raghav%")))).all()
+    return found[0] if len(found) == 1 else None
+
+
+def _template_view(channel: ChannelRecord, names: dict[uuid.UUID, str] | None = None, approver: uuid.UUID | None = None) -> channel_template.ChannelTemplateView:
     entry, ctype = _type_of(channel)
     defaults = channel_template.defaults_for(ctype.key if ctype else None)
+    if approver is not None and ctype is not None and ctype.editable:
+        defaults = defaults.model_copy(update={"approver_ids": [approver]})  # the spec's default approver; saved with the first save like any other value
     saved = channel_template.template_of(channel.setup)
     return channel_template.ChannelTemplateView(channel_id=channel.id, channel_name=channel.name, new_flow=bool(channel.new_flow), editable=bool(ctype and ctype.editable), saved=saved is not None,
                                                 allow_agent=not (ctype and ctype.key in channel_template.NO_AGENT_TYPES), template=saved or defaults, defaults=defaults, options=channel_template.options(), approval=channel_template.approval_of(channel.setup, names))
@@ -300,7 +317,7 @@ async def template_detail(session: AsyncSession, channel_id: uuid.UUID) -> chann
     channel = await session.get(ChannelRecord, channel_id)
     if channel is None:
         raise NotFound("That channel isn't in the plan.")
-    return _template_view(channel, await _approver_names(session, channel))
+    return _template_view(channel, await _approver_names(session, channel), await default_approver(session))
 
 
 async def _approver_names(session: AsyncSession, channel: ChannelRecord) -> dict[uuid.UUID, str]:

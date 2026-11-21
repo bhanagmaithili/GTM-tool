@@ -6953,6 +6953,7 @@ export * from './templateStepPersonId';
 export * from './templateStepResubmitted';
 export * from './templateStepRounds';
 export * from './templateStepSendBackTo';
+export * from './templateStepStartDays';
 export * from './templateStepStarts';
 export * from './templateStepStudioAgent';
 export * from './templateStepWho';

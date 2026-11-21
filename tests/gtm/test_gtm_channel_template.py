@@ -168,3 +168,52 @@ async def test_a_project_channel_runs_the_template_with_people_steps_only_and_a_
     row = next(c for c in (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"] if c["id"] == str(channel.id))
     assert row["target_label"] == "Once" and row["template_ready"] is True and row["template_gaps"] == []  # the one-off goal counts as an output goal
     assert (await api.put(f"{BASE}/channels/{channel.id}/new-flow", json={"on": True}, headers=raghav)).status_code == 403  # still the CEO's act
+
+
+def test_the_default_step_timing_follows_the_spec_and_start_days_belongs_to_a_fixed_start():
+    piece = {s.label: (s.starts, s.due) for s in channel_template.defaults_for("piece").steps}
+    assert piece == {"Research": ("slot", "10"), "Topic and brief": ("previous", "7"), "Draft": ("previous", "5"), "Author review": ("previous", "3"), "Approval": ("previous", "2"), "Publish": ("previous", "0")}
+    community = {s.label: (s.starts, s.due) for s in channel_template.defaults_for("community_answer").steps}
+    assert community == {"Find threads": ("slot", "3"), "Draft": ("previous", "2"), "Approval": ("previous", "1"), "Post by hand": ("previous", "0")}
+    assert all(s.starts is None and s.due is None for s in channel_template.defaults_for("project").steps)  # a project keeps what was built
+    ok = channel_template.TemplateStep(kind="agent", starts="fixed", start_days=7)
+    assert ok.start_days == 7
+    for bad in ({"kind": "agent", "starts": "slot", "start_days": 3}, {"kind": "agent", "start_days": 3}, {"kind": "agent", "starts": "fixed", "start_days": 31}):
+        try:
+            channel_template.TemplateStep(**bad)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+
+
+async def test_the_unsaved_template_shows_raghav_as_the_default_approver_only_when_he_is_the_one_match(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}/template"
+    assert (await api.get(url, headers=ceo)).json()["template"]["approver_ids"] == []  # nobody named Raghav: nobody is guessed
+    raghav_id, _ = await _person(db_session, "marketing_head", grant=True, name="Raghav Kumar")
+    first = (await api.get(url, headers=ceo)).json()
+    assert first["template"]["approver_ids"] == [str(raghav_id)] and first["saved"] is False
+    body = {"steps": STEPS, "approver_ids": []}
+    await api.put(url, json=body, headers=ceo)
+    assert (await api.get(url, headers=ceo)).json()["template"]["approver_ids"] == []  # a saved template is never overridden by the default
+
+
+async def test_a_projects_output_goal_is_once_preselected_with_only_the_start_date_to_choose(api, db_session):
+    await _loaded(db_session)
+    raghav_id, raghav = await _person(db_session, "marketing_head", grant=True)
+    channel = await _channel(db_session, "ROI calculator")
+    url = f"{BASE}/channels/{channel.id}"
+    before = (await api.get(url, headers=raghav)).json()
+    out = next(s for s in before["sections"] if s["name"] == "Output goal and schedule")
+    fields = {f["key"]: f for f in out["fields"]}
+    assert set(fields) == {"units", "period", "starts_on", "skip_holidays"}  # slots ahead, publish days and ends are hidden
+    assert fields["units"]["default"] == "1" and fields["period"]["default"] == "once" and fields["starts_on"]["required"] is True
+    gaps = " ".join(before["missing_required"])
+    assert "Units per period" not in gaps and "Period" not in gaps and "Starts on" in gaps  # Once counts as filled in
+    row = next(c for c in (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"] if c["id"] == str(channel.id))
+    assert "output goal" not in row["template_gaps"]
+    saved = (await api.put(f"{url}/setup", json={"sections": {"Output goal and schedule": {"starts_on": "2026-12-15"}}}, headers=raghav)).json()
+    assert saved["channel"]["target_label"] == "Once"  # saving stored the preselected one-off goal as the channel's output goal
+    assert next(s for s in saved["sections"] if s["name"] == "Output goal and schedule")["values"]["period"] == "once"

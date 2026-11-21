@@ -306,3 +306,30 @@ async def test_the_rows_carry_the_spec_name_and_the_detail_the_next_slot_and_the
     got = (await api.get(url, headers=ceo)).json()
     assert got["next_slot_on"] == str(today + timedelta(days=3))  # the earliest upcoming slot of THIS channel
     assert got["last_problem"] == "The answer was cut off at 3,000 characters."
+
+
+async def test_fields_nothing_reads_yet_are_flagged_inactive_and_the_working_ones_are_not(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    channel = await _channel(db_session, "Blog articles")
+    detail = (await api.get(f"{BASE}/channels/{channel.id}", headers=ceo)).json()
+    flags = {(s["name"], f["key"]): f["inactive"] for s in detail["sections"] for f in s["fields"]}
+    for key in (("People", "backup"), ("People", "escalate_to"), ("Content template", "voice"), ("Content template", "checker"), ("Destination and publishing", "publish_mode"), ("Notifications", "digest"), ("Identity", "what_for")):
+        assert flags[key] is True, key
+    for key in (("Content template", "editor"), ("Content template", "required_fields"), ("Content template", "internal_links"), ("Content template", "sources_required"), ("Content template", "framer_collection"), ("People", "approvers"), ("Output goal and schedule", "units")):
+        assert flags[key] is False, key
+    assert all(isinstance(v, bool) for v in flags.values())
+
+
+async def test_tell_when_posted_shows_raghav_as_the_default_only_when_he_is_the_one_match(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}"
+
+    async def tell():
+        return next(s for s in (await api.get(url, headers=ceo)).json()["sections"] if s["name"] == "Destination and publishing")["values"].get("tell_posted")
+
+    assert await tell() is None
+    raghav_id, _ = await _person(db_session, "marketing_head", grant=True, name="Raghav Kumar")
+    assert await tell() == [str(raghav_id)]

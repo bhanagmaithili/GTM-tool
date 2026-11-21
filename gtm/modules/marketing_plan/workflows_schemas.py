@@ -24,6 +24,7 @@ class WorkflowField(BaseModel):
     default: Any = None
     required: bool = False
     note: str = ""
+    inactive: bool = Field(False, description="Saved, but nothing reads it yet: the page shows a muted 'Saved, not active yet' tag.")
     when: str | None = Field(None, description="Shown only when this other field of the section has one of when_in.")
     when_in: list[str] = Field(default_factory=list)
 
