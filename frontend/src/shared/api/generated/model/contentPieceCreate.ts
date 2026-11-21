@@ -9,6 +9,9 @@ import type { ContentPieceCreateApproverId } from './contentPieceCreateApproverI
 import type { ContentPieceCreateBylineId } from './contentPieceCreateBylineId';
 import type { ContentPieceCreateChannel } from './contentPieceCreateChannel';
 import type { ContentPieceCreateCompetitor } from './contentPieceCreateCompetitor';
+import type { ContentPieceCreateCtaRoute } from './contentPieceCreateCtaRoute';
+import type { ContentPieceCreateCtaText } from './contentPieceCreateCtaText';
+import type { ContentPieceCreateEditor } from './contentPieceCreateEditor';
 import type { ContentPieceCreateKind } from './contentPieceCreateKind';
 import type { ContentPieceCreateLink } from './contentPieceCreateLink';
 import type { ContentPieceCreateProgram } from './contentPieceCreateProgram';
@@ -33,6 +36,12 @@ export interface ContentPieceCreate {
   claim_ids?: string[];
   /** The competitor a comparison page compares us with. When the admin switch is on, a comparison page can't be sent for review without it. */
   competitor?: ContentPieceCreateCompetitor;
+  /** Where the call to action points: an https address, a path, or a route name mapped in the Framer slot's cta_links. */
+  cta_route?: ContentPieceCreateCtaRoute;
+  /** The call to action's words, when set on the piece; Framer uses them in place of the draft's own. */
+  cta_text?: ContentPieceCreateCtaText;
+  /** Which editor this piece opens in on the new flow; empty = the channel's setting. */
+  editor?: ContentPieceCreateEditor;
   /**
    * Approved facts about that customer it uses; each must be approved and unexpired when it is approved.
    * @maxItems 30

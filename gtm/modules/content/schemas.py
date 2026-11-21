@@ -60,6 +60,9 @@ class ContentPieceCreate(BaseModel):
     fact_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved facts about that customer it uses; each must be approved and unexpired when it is approved.")
     claim_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved competitor claims it uses (a comparison page); each must be approved and unexpired when the piece is approved.")
     competitor: str | None = Field(None, max_length=120, description="The competitor a comparison page compares us with. When the admin switch is on, a comparison page can't be sent for review without it.")
+    cta_text: str | None = Field(None, max_length=200, description="The call to action's words, when set on the piece; Framer uses them in place of the draft's own.")
+    cta_route: str | None = Field(None, max_length=500, description="Where the call to action points: an https address, a path, or a route name mapped in the Framer slot's cta_links.")
+    editor: Literal["rich", "plain"] | None = Field(None, description="Which editor this piece opens in on the new flow; empty = the channel's setting.")
 
     _link_ok = field_validator("link")(_web_link)
 
@@ -81,6 +84,9 @@ class ContentPieceChange(BaseModel):
     _link_ok = field_validator("link")(_web_link)
     claim_ids: list[uuid.UUID] | None = Field(None, max_length=30)
     competitor: str | None = Field(None, max_length=120)
+    cta_text: str | None = Field(None, max_length=200)
+    cta_route: str | None = Field(None, max_length=500)
+    editor: Literal["rich", "plain"] | None = None
     research_notes: str | None = Field(None, max_length=8000, description="Public, recent sources about the topic (an article) or the rival (a comparison page): links and key facts, one block per source. The drafter reads them; it will not write without research.")
     use_search_evidence: bool | None = Field(None, description="False turns off the search evidence (Search Console, website checks, AI answers gaps) that is added to this piece's research; True turns it back on.")
 
@@ -128,6 +134,11 @@ class ChainState(BaseModel):
     approver: PersonRef | None
     role: Role | None
     state: Literal["done", "current", "waiting"]
+
+
+class MissingField(BaseModel):
+    field: str = Field(description="Which required field: title, body, meta_description, slug, cta, sources or internal_links.")
+    reason: str = Field(description="What to do about it, in plain words.")
 
 
 class CheckIssue(BaseModel):
@@ -197,6 +208,12 @@ class ContentPiece(BaseModel):
     next_step: str | None = Field(None, description="The second line of its Review & send row: the next step in words for the person looking.")
     empty_note: str | None = Field(None, description="An empty draft: what the drawer says it waits for, in the same resolver's words as the row (\"No draft yet. Waiting for a theme.\"); empty when the piece has text.")
     publisher: PersonRef | None = Field(None, description="Who makes an approved piece live (queues.publisher_of); empty for any other status.")
+    cta_text: str | None = Field(None, description="The call to action's words set on the piece, if any.")
+    cta_route: str | None = Field(None, description="Where the piece's call to action points, if set.")
+    editor: Literal["rich", "plain"] | None = Field(None, description="The piece's own editor choice; empty = the channel's setting.")
+    new_flow: bool = Field(False, description="The piece's channel is on the new content flow (mp_channel.new_flow). False for every channel until the cutover.")
+    rich_editor: bool = Field(True, description="Open the rich editor (the piece's choice, else the channel's Editor setting, else rich). Only used when new_flow is true.")
+    required_missing: list[MissingField] = Field(default_factory=list, description="New flow only: the channel's ticked required fields that are still empty, with what to do. Empty on any other channel.")
     accepted_fail: AcceptedFail | None = Field(None, description="An approved piece whose Checker failed: how many fails were accepted, why, and by whom.")
 
 

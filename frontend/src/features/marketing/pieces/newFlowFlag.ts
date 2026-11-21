@@ -1,6 +1,9 @@
-/** STUB until CP1's channel contract is pushed. The real answer is "this piece's channel has the new flow switched on" (a per-channel flag, off by default). Until then nothing is on: the rich editor is built and tested but unreachable from the screens, and every piece keeps the old Edit tab. When the contract lands this file is replaced by a read of the channel record; callers do not change. */
-const STUB_NEW_FLOW_ON = false;
+/** Whether a piece is on the new content flow. The server decides it (the piece's channel has mp_channel.new_flow on, matched through the channel registry; off for every channel until the cutover), so this only reads the piece. */
+export function onNewFlow(piece: { new_flow?: boolean }): boolean {
+  return piece.new_flow === true;
+}
 
-export function isNewFlowPiece(_piece: { kind: string }): boolean {
-  return STUB_NEW_FLOW_ON;
+/** Whether the rich editor opens: the piece is on the new flow and its editor is rich (its own choice, else the channel's Editor setting, else rich). Anything else keeps the old Edit boxes. */
+export function isNewFlowPiece(piece: { new_flow?: boolean; rich_editor?: boolean }): boolean {
+  return onNewFlow(piece) && piece.rich_editor !== false;
 }

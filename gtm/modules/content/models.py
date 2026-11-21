@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -60,9 +60,31 @@ class ContentPieceRecord(Base):
     check_at: Mapped[datetime | None] = mapped_column(DateTime)  # when its answer came in
     check_raw: Mapped[dict | None] = mapped_column(JSONB)  # its answer as sent, cut to a small size (gtm.modules.content_sequences.checker)
     finding_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # a Website fix made from an audit finding (mp_finding.id): one open piece per finding (gtm.modules.content.site_fix)
+    cta_text: Mapped[str | None] = mapped_column(String(200))  # the call to action's words, when the author set them on the piece (else the draft's own)
+    cta_route: Mapped[str | None] = mapped_column(String(500))  # where it points: an https address, a path, or a route name mapped in the Framer slot's cta_links
+    editor: Mapped[str | None] = mapped_column(String(8))  # rich | plain; empty = the channel's Editor setting
+    cover_file_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("content_piece_files.id", ondelete="SET NULL", use_alter=True, name="content_pieces_cover_file_id_fkey"))  # the cover image (slice E3)
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ContentPieceFileRecord(Base):
+    """A file on a piece (an image or a PDF), kept as bytes in Postgres. Slice E3 adds the routes; nothing writes here yet."""
+
+    __tablename__ = "content_piece_files"
+    __table_args__ = (Index("ix_content_piece_files_piece", "piece_id", "uploaded_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    piece_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("content_pieces.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(100))
+    kind: Mapped[str] = mapped_column(String(8))  # image | pdf
+    size: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    uploaded_by_id: Mapped[uuid.UUID | None] = _user()
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class ContentPieceEventRecord(Base):

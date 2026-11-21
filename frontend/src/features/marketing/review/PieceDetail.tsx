@@ -18,6 +18,7 @@ import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { isNewFlowPiece } from "@/features/marketing/pieces/newFlowFlag";
+import { PieceFields } from "@/features/marketing/pieces/PieceFields";
 import { DraftTabs } from "./draft/DraftTabs";
 import { originalOf } from "./draft/parseDraft";
 import { PieceByline } from "./PieceByline";
@@ -128,6 +129,7 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
       <PieceLinks piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceCompetitor piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <PieceByline piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
+      <PieceFields piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <div data-focus="research-notes">
   <ResearchNotes piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       </div>

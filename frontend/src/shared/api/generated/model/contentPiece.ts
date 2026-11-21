@@ -20,6 +20,9 @@ import type { ContentPieceCheckSummary } from './contentPieceCheckSummary';
 import type { ContentPieceCheckVerdict } from './contentPieceCheckVerdict';
 import type { LinkedClaim } from './linkedClaim';
 import type { ContentPieceCompetitor } from './contentPieceCompetitor';
+import type { ContentPieceCtaRoute } from './contentPieceCtaRoute';
+import type { ContentPieceCtaText } from './contentPieceCtaText';
+import type { ContentPieceEditor } from './contentPieceEditor';
 import type { ContentPieceEmptyNote } from './contentPieceEmptyNote';
 import type { LinkedFact } from './linkedFact';
 import type { ContentPieceKind } from './contentPieceKind';
@@ -32,6 +35,7 @@ import type { ContentPieceProgram } from './contentPieceProgram';
 import type { ContentPiecePublishState } from './contentPiecePublishState';
 import type { ContentPiecePublisher } from './contentPiecePublisher';
 import type { ContentPieceRecheckNote } from './contentPieceRecheckNote';
+import type { MissingField } from './missingField';
 import type { ContentPieceResearchNotes } from './contentPieceResearchNotes';
 import type { ContentPieceStatus } from './contentPieceStatus';
 
@@ -78,6 +82,12 @@ export interface ContentPiece {
   /** The competitor a comparison page compares us with; empty for every other kind until set. */
   competitor?: ContentPieceCompetitor;
   created_at: string;
+  /** Where the piece's call to action points, if set. */
+  cta_route?: ContentPieceCtaRoute;
+  /** The call to action's words set on the piece, if any. */
+  cta_text?: ContentPieceCtaText;
+  /** The piece's own editor choice; empty = the channel's setting. */
+  editor?: ContentPieceEditor;
   /** An empty draft: what the drawer says it waits for, in the same resolver's words as the row ("No draft yet. Waiting for a theme."); empty when the piece has text. */
   empty_note?: ContentPieceEmptyNote;
   /** The facts it uses, with what each is today. */
@@ -85,6 +95,8 @@ export interface ContentPiece {
   id: string;
   kind: ContentPieceKind;
   link: ContentPieceLink;
+  /** The piece's channel is on the new content flow (mp_channel.new_flow). False for every channel until the cutover. */
+  new_flow?: boolean;
   /** The second line of its Review & send row: the next step in words for the person looking. */
   next_step?: ContentPieceNextStep;
   /** Who it is waiting on now. */
@@ -100,8 +112,12 @@ export interface ContentPiece {
   recheck_note?: ContentPieceRecheckNote;
   /** A Checker run on this draft is queued or running now. */
   rechecking?: boolean;
+  /** New flow only: the channel's ticked required fields that are still empty, with what to do. Empty on any other channel. */
+  required_missing?: MissingField[];
   /** The research notes an author pasted for an article or a comparison page (what the content pipeline's drafter reads as research); empty for every other kind or until set. */
   research_notes?: ContentPieceResearchNotes;
+  /** Open the rich editor (the piece's choice, else the channel's Editor setting, else rich). Only used when new_flow is true. */
+  rich_editor?: boolean;
   /** Which approval stage it is in. Only a video has a second one: the script first, then the final file. */
   stage?: number;
   status: ContentPieceStatus;

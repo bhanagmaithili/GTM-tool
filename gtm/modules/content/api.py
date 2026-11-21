@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import account_pages, bell, chains, competitor, links, piece_extras, posting, publish_api, recheck_api, research_notes, service, tool_publish_api, tool_publish_flow
+from gtm.modules.content import account_pages, bell, chains, competitor, links, piece_extras, piece_fields, posting, publish_api, recheck_api, research_notes, service, tool_publish_api, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content_sequences import measure_api
 from gtm.modules.content.models import ContentPieceRecord as Record
@@ -47,10 +47,11 @@ async def create_content_piece(body: ContentPieceCreate, session: DbSession, act
     await links.check_claims(session, body.claim_ids)
     approver_id = body.approver_id or await posting.standing_approver(session, body.kind)
     await service.check_approver(session, approver_id)
+    await piece_fields.need_new_flow_for(session, service.tidy(body.channel), body.model_dump(include={"cta_text", "cta_route", "editor"}))
     now = utc_now_naive()
     piece = Record(id=uuid.uuid4(), kind=body.kind, title=service.need_title(body.title), body=body.body, link=service.tidy(body.link), channel=service.tidy(body.channel),
                    program=service.tidy(body.program), status="draft", author_id=actor.user_id, owner_id=actor.user_id, approver_id=approver_id,
-                   account_id=body.account_id, byline_id=await service.check_byline(session, body.byline_id), fact_ids=[str(i) for i in body.fact_ids], claim_ids=[str(i) for i in body.claim_ids], created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
+                   account_id=body.account_id, byline_id=await service.check_byline(session, body.byline_id), fact_ids=[str(i) for i in body.fact_ids], claim_ids=[str(i) for i in body.claim_ids], cta_text=service.tidy(body.cta_text), cta_route=service.tidy(body.cta_route), editor=body.editor, created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
     session.add(piece)
     await session.flush()
     await competitor.set_value(session, piece, body.competitor, now)
@@ -73,6 +74,7 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
     service.need(service.may_edit(actor, piece), "Only its author or an admin can change it.")
     service.need_status(piece, *service.EDITABLE)
     sent = body.model_dump(exclude_unset=True)
+    await piece_fields.need_new_flow_for(session, service.tidy(sent["channel"]) if "channel" in sent else piece.channel, sent)  # call to action / editor only on a new-flow channel
     if "approver_id" in sent:
         await service.check_approver(session, sent["approver_id"])
         piece.approver_id = sent["approver_id"]
@@ -93,7 +95,7 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
     for name in ("kind", "body"):
         if sent.get(name) is not None:
             setattr(piece, name, sent[name])
-    for name in ("channel", "program", "link"):
+    for name in ("channel", "program", "link", "cta_text", "cta_route", "editor"):
         if name in sent:
             setattr(piece, name, service.tidy(sent[name]))
     if "competitor" in sent:
@@ -128,6 +130,7 @@ async def submit_content_piece(piece_id: uuid.UUID, session: DbSession, actor: C
     if piece.check_at is None and piece.check_verdict is None and await piece_extras.from_pipeline(session, piece):
         raise Unprocessable("The Checker hasn't read this draft yet. Send it for review once it has.")
     await competitor.need_before_review(session, piece)
+    await piece_fields.need_required(session, piece)  # new-flow channels only: says in words what is still empty
     await chains.start(session, actor, piece)
     service.need_approver(piece)
     piece.status, piece.owner_id = "in_review", piece.approver_id
