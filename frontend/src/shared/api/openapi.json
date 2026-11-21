@@ -102000,6 +102000,14 @@
       },
       "SlotList": {
         "properties": {
+          "addable": {
+            "description": "The channels 'Add an unplanned piece' offers: on the new flow, set up and approved, Active, and not a Project. Does not depend on a slot existing.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Addable",
+            "type": "array"
+          },
           "channels": {
             "items": {
               "type": "string"
