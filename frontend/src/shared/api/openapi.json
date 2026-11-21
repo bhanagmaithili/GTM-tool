@@ -106673,6 +106673,11 @@
             ],
             "title": "Due On"
           },
+          "is_test": {
+            "default": false,
+            "title": "Is Test",
+            "type": "boolean"
+          },
           "key": {
             "title": "Key",
             "type": "string"

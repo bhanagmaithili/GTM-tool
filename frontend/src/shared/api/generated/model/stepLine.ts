@@ -13,6 +13,7 @@ export interface StepLine {
   channel: string;
   channel_id: string;
   due_on?: StepLineDueOn;
+  is_test?: boolean;
   key: string;
   kind: StepLineKind;
   screen: StepLineScreen;
