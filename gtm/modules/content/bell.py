@@ -3,10 +3,10 @@
 ``piece_to_review`` goes to the current step's approver, ``piece_sent_back`` to the author, ``piece_approved_make_live`` to whoever makes the piece live
 (``queues.publisher_of``), ``theme_needed`` to the person a theme task is for. They are Marketing's own: the row carries workspace "marketing", and only an
 active person who holds the Marketing workspace capability gets one, so a Sales or Partnerships user never does, even as the approver of a piece. A test piece
-(``queues.is_test_title``) never notifies. One row per (person, kind, piece or task): asking twice does not double up, and a step that starts again
+(``queues.is_test_title``) never notifies, except on a channel that is on the new flow (``mp_channel.new_flow``): there we test in production on purpose, so a TEST-titled piece rings the hand-over bell like any other (title shown). One row per (person, kind, piece or task): asking twice does not double up, and a step that starts again
 (sent back, then sent for review again) reopens the same row, because (user, dedup_key) is unique in ``notifications``.
 
-Clearing is eager where this module's hooks are (submit, send back, approve) and lazy elsewhere: ``sweep`` puts away a make-live alert once its piece is no
+Clearing is eager where this module's hooks are (submit, send back, approve, mark as posted) and lazy elsewhere: ``sweep`` puts away a make-live alert once its piece is no
 longer approved, and a theme alert once its task is no longer open (the tasks module has many close paths, so none is hooked); every producer call runs it.
 """
 from __future__ import annotations
@@ -63,6 +63,20 @@ async def _clear(session: AsyncSession, kind: str, ref: uuid.UUID, *, keep_user:
     await session.execute(update(_bell).where(*where).values(dismissed_at=now, updated_at=now))
 
 
+async def _silent(session: AsyncSession, piece: Piece) -> bool:
+    """A test piece (by its title) tells nobody, unless its channel is on the new flow. Lazy import: ``piece_fields`` pulls in much of the content module."""
+    if not queues.is_test_title(piece.title):
+        return False
+    from gtm.modules.content import piece_fields
+
+    return piece_fields.record_of(await piece_fields.records(session), piece.channel) is None
+
+
+async def clear_make_live(session: AsyncSession, piece: Piece) -> None:
+    """Marked as posted: the publisher's 'make it live' alert is put away at once (the sweep would only do it on the next producer call)."""
+    await _clear(session, MAKE_LIVE, piece.id)
+
+
 def _name(piece: Piece) -> str:
     return (piece.title or "").strip() or "A piece"
 
@@ -76,7 +90,7 @@ async def notify_to_review(session: AsyncSession, piece: Piece) -> None:
     """The step starts: its approver is asked. An earlier approver's alert and any 'sent back' alert are put away."""
     await _clear(session, TO_REVIEW, piece.id, keep_user=piece.approver_id)
     await _clear(session, SENT_BACK, piece.id)
-    if queues.is_test_title(piece.title):
+    if await _silent(session, piece):
         return
     await sweep(session)
     await _put(session, piece.approver_id, TO_REVIEW, piece.id, f"{_name(piece)} is waiting for your approval", "Open it in Review & send to approve it or send it back.", {"piece_id": str(piece.id)})
@@ -85,7 +99,7 @@ async def notify_to_review(session: AsyncSession, piece: Piece) -> None:
 async def notify_sent_back(session: AsyncSession, piece: Piece, n_changes: int) -> None:
     """Sent back: the approver's alert is put away and the author is told."""
     await _clear(session, TO_REVIEW, piece.id)
-    if queues.is_test_title(piece.title):
+    if await _silent(session, piece):
         return
     await sweep(session)
     plural = "change" if n_changes == 1 else "changes"
@@ -95,7 +109,7 @@ async def notify_sent_back(session: AsyncSession, piece: Piece, n_changes: int) 
 async def notify_approved_make_live(session: AsyncSession, piece: Piece) -> None:
     """Approved: the approver's alert is put away and whoever makes it live is told."""
     await _clear(session, TO_REVIEW, piece.id)
-    if queues.is_test_title(piece.title):
+    if await _silent(session, piece):
         return
     await sweep(session)
     await _put(session, await queues.publisher_of(session, piece), MAKE_LIVE, piece.id, f"{_name(piece)} is approved, make it live", "Open it in Review & send to make it live.", {"piece_id": str(piece.id)})

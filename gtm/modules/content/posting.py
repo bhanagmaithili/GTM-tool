@@ -108,6 +108,7 @@ async def apply_posted(session: DbSession, by_id: uuid.UUID | None, piece, addre
     asset.status, asset.posted_at = "posted", asset.posted_at or now
     await session.flush()
     piece.status, piece.posted_url, piece.posted_at, piece.asset_id, piece.owner_id = "posted", url, now, asset.id, None
+    await bell.clear_make_live(session, piece)  # the publisher's 'make it live' alert closes now, not on the next sweep
     session.add(service.Event(piece_id=piece.id, kind="posted", by_id=by_id, body=url, created_at=now))
     piece.updated_at = now
 
