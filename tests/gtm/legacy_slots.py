@@ -21,7 +21,7 @@ async def make(session, seq: Sequence, today: date, now: datetime) -> int:
     skip = hols if goal.skip_holidays else frozenset()
     made = 0
     for day in schedule.slot_dates(goal, today, skip):
-        start = schedule.shift_working(day, -schedule.LEAD_BUSINESS_DAYS, skip)
+        start = schedule.shift_working(day, -3, skip)  # the old fixed lead time, kept here for the legacy helper only
         won = await session.execute(insert(Run).values(id=uuid.uuid4(), sequence_id=seq.id, period_start=start, slot_state="to_plan", publish_on=day, brief={"planned_on": day.isoformat()}, created_at=now)
                                     .on_conflict_do_nothing(constraint="uq_content_run_period").returning(Run.id))  # fmt: skip
         slot_id = won.scalar_one_or_none()

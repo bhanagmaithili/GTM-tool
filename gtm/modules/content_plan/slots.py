@@ -66,13 +66,14 @@ async def _create_from_channel(session: AsyncSession, channel: str, template: li
     for day in schedule.slot_dates(goal, today, skip):
         if day in have:
             continue
-        start = schedule.shift_working(day, -schedule.LEAD_BUSINESS_DAYS, skip)
-        won = await session.execute(insert(Run).values(id=uuid.uuid4(), sequence_id=None, channel_key=key, period_start=start, slot_state="to_plan", publish_on=day, brief={"planned_on": day.isoformat(), **({"timing": timing} if timing else {})}, created_at=now)
+        won = await session.execute(insert(Run).values(id=uuid.uuid4(), sequence_id=None, channel_key=key, period_start=today, slot_state="to_plan", publish_on=day, brief={"planned_on": day.isoformat(), **({"timing": timing} if timing else {})}, created_at=now)
                                     .on_conflict_do_nothing(index_elements=["channel_key", "publish_on"], index_where=Run.sequence_id.is_(None)).returning(Run.id))  # fmt: skip
         slot_id = won.scalar_one_or_none()
         if slot_id is not None:
             made += 1
-            await run_steps.snapshot(session, await session.get(Run, slot_id), template)
+            made_run = await session.get(Run, slot_id)
+            await run_steps.snapshot(session, made_run, template)
+            await retime(session, made_run, skip)
     return {"channel": channel, "created": made, "note": None if made else "Already up to date."}
 
 
@@ -135,9 +136,8 @@ async def add_one(session: AsyncSession, channel: str, publish_on: date, today: 
     key = flag.norm(name)
     if await session.scalar(select(Run.id).where(Run.sequence_id.is_(None), Run.channel_key == key, Run.publish_on == publish_on, Run.slot_state.is_not(None))) is not None:
         raise Unprocessable("Another slot of this channel is already on that day.")
-    start = schedule.shift_working(publish_on, -schedule.LEAD_BUSINESS_DAYS, hols)
     step_timing = await channel_flow.template_timing(session, name)
-    run = Run(id=uuid.uuid4(), sequence_id=None, channel_key=key, period_start=start, slot_state="to_plan", publish_on=publish_on, brief={"planned_on": publish_on.isoformat(), "by_hand": True, **({"timing": step_timing} if step_timing else {}), **({"topic": " ".join(topic.split())} if topic and topic.strip() else {})}, created_at=now)
+    run = Run(id=uuid.uuid4(), sequence_id=None, channel_key=key, period_start=today, slot_state="to_plan", publish_on=publish_on, brief={"planned_on": publish_on.isoformat(), "by_hand": True, **({"timing": step_timing} if step_timing else {}), **({"topic": " ".join(topic.split())} if topic and topic.strip() else {})}, created_at=now)
     try:
         async with session.begin_nested():
             session.add(run)
@@ -145,6 +145,7 @@ async def add_one(session: AsyncSession, channel: str, publish_on: date, today: 
     except IntegrityError as exc:
         raise Unprocessable("Another slot of this channel is already on that day.") from exc
     await run_steps.snapshot(session, run, template)
+    await retime(session, run, hols)
     brief = brief_of(run)
     item = SlotItem(run_id=run.id, channel=name, sequence_name=name, publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state="to_plan", brief=brief, missing=missing_of(brief, "none"), research_state="none", research_keywords=[])
     return (await _owned(session, [item]))[0]
@@ -244,7 +245,7 @@ async def save_brief(session: AsyncSession, run_id: uuid.UUID, brief: SlotBrief)
 
 
 async def move_date(session: AsyncSession, run_id: uuid.UUID, new_day: date) -> SlotItem:
-    """The owner may move the publish date by up to 5 working days from the date the schedule gave it; the slot's start day moves with it."""
+    """The owner may move the publish date by up to 5 working days from the date the schedule gave it; every step's due date moves with it."""
     run, seq = await get(session, run_id)
     if run.slot_state == "triggered":
         raise Conflict("This slot has already started.")
@@ -257,13 +258,22 @@ async def move_date(session: AsyncSession, run_id: uuid.UUID, new_day: date) -> 
     clash = await session.scalar(select(Run.id).where(run_template.same_channel_runs(run), Run.publish_on == new_day, Run.id != run.id, Run.slot_state.is_not(None)))
     if clash is not None:
         raise Conflict("Another slot of this channel is already on that day.")
-    start = schedule.shift_working(new_day, -schedule.LEAD_BUSINESS_DAYS, hols)
-    taken = await session.scalar(select(Run.id).where(run_template.same_channel_runs(run), Run.period_start == start, Run.id != run.id))
-    if taken is not None:
-        raise Conflict("That day clashes with another run of this channel.")
-    run.publish_on, run.period_start = new_day, start
+    run.publish_on = new_day
+    await retime(session, run, hols)  # every step's due date is counted from the publish date, so it moves with it
     await session.flush()
     return (await _owned(session, [_item(run, seq, await research.get_set(session, run.id), await flag.shown_names(session))]))[0]
+
+
+async def retime(session: AsyncSession, run: Run, hols: frozenset[date]) -> None:
+    """Set each of the run's own step rows' offset_days from the publish date and the slot's open day (period_start): the date arithmetic is schedule.timing_offsets. A run with no timing keeps its offsets."""
+    timing = (run.brief or {}).get("timing") if isinstance(run.brief, dict) else None
+    rows = (await run_steps.rows_of(session, [run.id])).get(run.id) or []
+    if not timing or not rows or run.publish_on is None:
+        return
+    for row, offset in zip(rows, schedule.timing_offsets(timing, run.publish_on, run.period_start, hols), strict=False):
+        if offset is not None:
+            row.offset_days = offset
+    await session.flush()
 
 
 def _notes(brief: SlotBrief) -> str:
@@ -278,14 +288,14 @@ def _notes(brief: SlotBrief) -> str:
 
 
 async def trigger_due(session: AsyncSession, today: date, now: datetime) -> int:
-    """In-queue slots whose start day has come: mark them triggered, give the run its theme and notes from the brief, and (when the sequence has an agent Draft step) set the existing 'waiting' state.
+    """In-queue slots (brief complete AND keyword set approved: that is what starts the draft, no date is waited for): mark them triggered, open the slot today, give the run its theme and notes from the brief, retime its steps from the publish date, and (when it has an agent Draft step) set the existing 'waiting' state.
 
     Nothing is queued, drafted or paid for here; ``agent.start_due`` decides, under the runner's switch and the pay gate. Returns how many slots started."""
     on = await flag.channels_on(session)
     if not on:
         return 0
     started = 0
-    rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state == "in_queue", Run.period_start <= today).order_by(Run.period_start).limit(50))).all()
+    rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state == "in_queue").order_by(Run.publish_on, Run.id).limit(50))).all()
     for run, seq in rows:
         if flag.norm(run_template.channel_name(run, seq)) not in on:
             continue
@@ -294,7 +304,8 @@ async def trigger_due(session: AsyncSession, today: date, now: datetime) -> int:
         if missing_of(brief, rset.state if rset is not None else "none"):
             run.slot_state = "to_plan"  # the research set was withdrawn since it was queued: back to the owner
             continue
-        run.slot_state, run.theme, run.notes = "triggered", (brief.topic or "").strip(), _notes(brief)
+        run.slot_state, run.theme, run.notes, run.period_start = "triggered", (brief.topic or "").strip(), _notes(brief), today
+        await retime(session, run, await holidays(session))
         if agent.agent_step((await run_template.of_run(session, run)).steps) is not None and run.agent_state is None:
             run.agent_state, run.agent_message = "waiting", WAITING_NOTE
         started += 1

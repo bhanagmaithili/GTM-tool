@@ -115,7 +115,7 @@ async def test_slots_are_made_once_per_date_only_for_a_channel_on_the_new_flow(a
     assert first.status_code == 200 and first.json()["created"] == 4
     runs = await _channel_runs(db_session)
     assert [r.publish_on for r in runs] == [date(2026, 12, 8), date(2026, 12, 10), date(2026, 12, 15), date(2026, 12, 17)]
-    assert all(r.slot_state == "to_plan" and r.period_start == schedule.shift_working(r.publish_on, -schedule.LEAD_BUSINESS_DAYS, frozenset()) for r in runs)
+    assert all(r.slot_state == "to_plan" and r.period_start <= r.publish_on for r in runs)
     again = await api.post(f"{BASE}/slots/create-ahead", headers=raghav[1])
     assert again.json()["created"] == 0 and len(await _channel_runs(db_session)) == 4  # a second run makes no second slot
 
@@ -243,7 +243,6 @@ async def test_the_publish_date_moves_by_up_to_five_working_days_on_a_working_da
     seq, run = await _slot(db_session, api, raghav)  # 8 Dec 2026, a Tuesday
     ok = await api.put(f"{BASE}/slots/{run.id}/publish-on", headers=harika[1], json={"publish_on": "2026-12-14"})
     assert ok.status_code == 200 and ok.json()["publish_on"] == "2026-12-14" and ok.json()["planned_on"] == "2026-12-08"
-    assert ok.json()["starts_on"] == "2026-12-09"
     assert (await api.put(f"{BASE}/slots/{run.id}/publish-on", headers=harika[1], json={"publish_on": "2026-12-16"})).status_code == 422  # six working days from the planned 8 Dec... 
     assert (await api.put(f"{BASE}/slots/{run.id}/publish-on", headers=harika[1], json={"publish_on": "2026-12-12"})).status_code == 422  # a Saturday
     second = next(r for r in await _runs(db_session, seq) if r.id != run.id)
@@ -259,11 +258,12 @@ async def test_a_queued_slot_starts_on_its_day_with_its_brief_and_only_sets_wait
     seq, run = await _slot(db_session, api, raghav, steps=True)
     await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json=FULL)
     now = utc_now_naive()
-    assert await slots.trigger_due(db_session, run.period_start - timedelta(days=1), now) == 0  # not its day yet
     before = [(await db_session.execute(text(f"SELECT count(*) FROM {t}"))).scalar() for t in ("studio_run_log", "content_pieces")]
-    assert await slots.trigger_due(db_session, run.period_start, now) == 1
+    opened = run.period_start + timedelta(days=2)
+    assert await slots.trigger_due(db_session, opened, now) == 1  # no date is waited for: a complete brief with its keyword set starts the slot
     fresh = await db_session.get(Run, run.id)
     await db_session.refresh(fresh)
+    assert fresh.period_start == opened  # the slot opened today
     assert fresh.slot_state == "triggered" and fresh.theme == "PSA billing" and "Reader: CFO" in fresh.notes and "Angle: How-to" in fresh.notes and "Notes: Keep it short." in fresh.notes
     assert fresh.agent_state == "waiting" and fresh.piece_id is None and fresh.agent_run_id is None  # waiting only: the runner's switch and the pay gate decide
     assert before == [(await db_session.execute(text(f"SELECT count(*) FROM {t}"))).scalar() for t in ("studio_run_log", "content_pieces")]
@@ -329,3 +329,47 @@ async def test_who_may_open_plan_and_who_may_set_the_goal(api, db_session):
     assert await call(raghav, "put", f"{BASE}/slots/{run.id}/brief", FULL) == 200 and await call(harika, "put", f"{BASE}/slots/{run.id}/publish-on", {"publish_on": "2026-12-09"}) in (200, 409)
     assert (await api.get(f"{BASE}/slots", headers={**raghav[1], workspace.HEADER: "sales"})).status_code == 403
     assert (await api.get(f"{BASE}/slots", headers={k: v for k, v in raghav[1].items() if k != workspace.HEADER})).status_code in (200, 403)
+
+
+# ---- step timing from the publish date (G1) ----
+PUB = date(2026, 12, 18)  # a Friday
+OPEN = date(2026, 12, 7)  # a Monday
+TIMING = [{"kind": "theme_request", "starts": "slot", "due": "10"}, {"kind": "review", "starts": "previous", "due": "7"}, {"kind": "agent", "starts": "previous", "due": "5"},
+          {"kind": "review", "starts": "previous", "due": "3"}, {"kind": "approve", "starts": "previous", "due": "2"}, {"kind": "publish", "starts": "previous", "due": "0"}]
+
+
+def test_each_steps_due_is_counted_in_working_days_back_from_the_publish_date_and_zero_is_the_publish_day():
+    got = schedule.timing_offsets(TIMING, PUB, OPEN, frozenset())
+    assert got[0] == 0  # 10 working days back is before the open day: due at once (never before it opens)
+    assert got[1] == (date(2026, 12, 9) - OPEN).days and got[3] == (date(2026, 12, 15) - OPEN).days and got[4] == (date(2026, 12, 16) - OPEN).days and got[5] == (PUB - OPEN).days
+    assert got[2] == 0  # the agent step starts with the slot / when the previous step is done: no date gate
+
+
+def test_a_fixed_start_for_the_agent_is_that_many_working_days_before_the_publish_date_and_a_company_holiday_is_skipped():
+    fixed = [{"kind": "agent", "starts": "fixed", "due": "5", "start_days": 5}]
+    assert schedule.timing_offsets(fixed, PUB, OPEN, frozenset()) == [(date(2026, 12, 11) - OPEN).days]
+    assert schedule.timing_offsets(fixed, PUB, OPEN, frozenset({date(2026, 12, 14)})) == [(date(2026, 12, 10) - OPEN).days]
+    assert schedule.timing_offsets([{"kind": "approve", "due": "later"}, "junk"], PUB, OPEN, frozenset()) == [None, None]  # an entry that cannot be read keeps what the step had
+    assert schedule.timing_offsets(None, PUB, OPEN, frozenset()) == []
+
+
+async def test_triggering_and_moving_the_publish_date_retime_the_runs_own_steps_and_a_run_with_no_timing_keeps_its_offsets(api, db_session):
+    from gtm.modules.content_sequences import run_steps
+
+    raghav, _ceo, vinay, harika, _other = await _team(db_session)
+    await _name(api, raghav, vinay, harika)
+    seq, run = await _slot(db_session, api, raghav, steps=True)
+    rows = (await run_steps.rows_of(db_session, [run.id])).get(run.id) or []
+    before = [r.offset_days for r in rows]
+    await slots.retime(db_session, run, frozenset())  # no timing on the brief: nothing changes
+    assert [r.offset_days for r in (await run_steps.rows_of(db_session, [run.id]))[run.id]] == before
+    run.brief = {**(run.brief or {}), "timing": [{"kind": "approve", "starts": "previous", "due": "0"} for r in rows]}
+    await slots.retime(db_session, run, frozenset())
+    after = [r.offset_days for r in (await run_steps.rows_of(db_session, [run.id]))[run.id]]
+    assert after[0] == (run.publish_on - run.period_start).days  # due on the publish date
+    first, opened, rid = after[:], run.period_start, run.id
+    await db_session.commit()  # the API reads the run in its own session
+    assert (await api.put(f"{BASE}/slots/{run.id}/publish-on", headers=harika[1], json={"publish_on": "2026-12-11"})).status_code == 200
+    db_session.expire_all()
+    moved = [r.offset_days for r in (await run_steps.rows_of(db_session, [rid]))[rid]]
+    assert moved != first and moved[0] == (date(2026, 12, 11) - opened).days  # the due dates moved with the publish date

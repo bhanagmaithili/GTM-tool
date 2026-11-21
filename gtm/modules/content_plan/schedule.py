@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from gtm.modules.content_plan.output_goal import ONCE, OutputGoal
 from gtm.modules.content_sequences.service import add_months
 
-LEAD_BUSINESS_DAYS = 3  # a slot starts this many working days before its publish date (the requirements: the step runs on the start day, 3 working days before publish); the flexible step list owns it later
+# No fixed lead time: each step's Due and Starts (spec 5) are counted from the PUBLISH date (timing_offsets below).
 
 
 def is_working(day: date, holidays: frozenset[date]) -> bool:
@@ -94,3 +94,31 @@ def slot_dates(goal: OutputGoal, today: date, holidays: frozenset[date] = frozen
                     out.append(chosen)
         start = end
     return sorted(set(out))
+
+
+def due_on(publish_on: date, due: object, holidays: frozenset[date]) -> date | None:
+    """The date a step is due: ``due`` working days before the publish date ("0" = the publish date itself); None for a value that is not a number of days."""
+    try:
+        n = int(str(due))
+    except (TypeError, ValueError):
+        return None
+    return publish_on if n <= 0 else shift_working(publish_on, -n, holidays)
+
+
+def timing_offsets(timing: object, publish_on: date, open_on: date, holidays: frozenset[date]) -> list[int | None]:
+    """The ``offset_days`` of each step of a run, so that period_start (the day the slot opened) + offset_days is the right DATE. ``timing`` is one entry per step in position order:
+    {"kind", "starts": slot|previous|fixed, "due": "10".."0", "start_days"}. A person's step: its due date. The agent step: its START gate (agent.start_due waits for period_start + offset_days): 0 when it starts
+    with the slot or when the previous step is done, the fixed day before the publish date for starts == "fixed". None where an entry cannot be read (that step keeps what it had)."""
+    out: list[int | None] = []
+    for entry in timing if isinstance(timing, list) else []:
+        entry = entry if isinstance(entry, dict) else {}
+        if entry.get("kind") == "agent":
+            if entry.get("starts") == "fixed" and isinstance(entry.get("start_days"), int):
+                target: date | None = due_on(publish_on, entry["start_days"], holidays)
+            else:
+                out.append(0)
+                continue
+        else:
+            target = due_on(publish_on, entry.get("due"), holidays)
+        out.append(None if target is None else max((target - open_on).days, 0))
+    return out
