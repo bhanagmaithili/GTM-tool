@@ -54,17 +54,26 @@ def key_of(approval_id: uuid.UUID, step: int, round_: int) -> str:
     return f"approval_pending:{approval_id}:{step}:{round_}"
 
 
-async def to_tell(session: AsyncSession) -> list[tuple[uuid.UUID, Waiting, str]]:
-    """(person, approval, dedup key) for everyone whose turn it is now."""
+MARKETING = "marketing"
+OLD_RULE_KEY = "alert:approval_waiting:{id}:{step}"  # the alert rule's own key: someone it already told (in the workspace its job ran in) is not told a second time there
+
+
+async def to_tell(session: AsyncSession) -> list[tuple[uuid.UUID, Waiting, str, str]]:
+    """(person, approval, dedup key, workspace) for everyone whose turn it is now. Events are worked in Marketing, so every one is on the Marketing bell; it is also on the bell of
+    the workspace the event itself belongs to (Sales for most), because that is where the person may be looking."""
     found = await waiting(session)
     rounds = await _rounds(session, [w.approval.id for w in found])
-    return [
-        (user, w, key_of(w.approval.id, w.approval.step, rounds.get(w.approval.id, 0)))
-        for w in found
-        for user in w.people
-    ]
+    out = []
+    for w in found:
+        base = key_of(w.approval.id, w.approval.step, rounds.get(w.approval.id, 0))
+        own = w.approval.workspace or "sales"
+        for user in w.people:
+            out.append((user, w, base, own))
+            if own != MARKETING:
+                out.append((user, w, f"{base}:{MARKETING}", MARKETING))
+    return out
 
 
 async def live_keys(session: AsyncSession) -> set[tuple[uuid.UUID, str]]:
     """(person, key) of what is still waiting on them: a bell row of ours that is not in this set has been answered, moved on or withdrawn, and closes."""
-    return {(user, key) for user, _, key in await to_tell(session)}
+    return {(user, key) for user, _, key, _ in await to_tell(session)}
