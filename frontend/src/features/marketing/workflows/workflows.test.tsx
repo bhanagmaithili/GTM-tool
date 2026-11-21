@@ -38,7 +38,7 @@ describe("Workflows: Channels", () => {
     const list = screen.getByRole("list", { name: "Channels" });
     expect(within(list).getAllByRole("link", { name: /^(Open setup|Set up)$/ })).toHaveLength(52); // one button per row, each a link to the channel
     expect(within(list).getByRole("link", { name: /Channel 7/ }).getAttribute("href")).toBe("/marketing/workflows/channels/id7");
-    expect(within(list).getAllByText(/^Phase 1$|^Later phase$/).length).toBe(52);
+    expect(within(list).getAllByText(/^Phase [123]$/).length).toBe(52);
     expect(within(list).getAllByText(/^(Configured today|Needs setup|Parked)$/).length).toBe(52);
     expect(screen.getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, "").trim())).toEqual(["All", "Content", "Organic and AEO", "Customer programs", "Partners and PR", "Events", "ABM", "Demand gen"]); // the same seven, in the same order
     for (const li of within(list).getAllByRole("listitem")) expect(li.className).toContain("shrink-0"); // in a scrolling flex column a row that may shrink collapses to a stripe
@@ -48,6 +48,21 @@ describe("Workflows: Channels", () => {
     expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link", { name: /^(Open setup|Set up)$/ }).length).toBeLessThan(26);
     await userEvent.type(screen.getByLabelText("Search channels"), "Channel 8");
     expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link", { name: /^(Open setup|Set up)$/ })).toHaveLength(1);
+  });
+
+  it("reads the pill and the button from the template being complete, shows Phase 1/2/3 from the category and no old-flow status tag", () => {
+    h.rows = [row(1, { name: "Done", category: "Content", template_ready: true, status: "draft", status_label: "Draft (not started)" }), row(2, { name: "Todo", category: "Events", template_ready: false, status: "active", status_label: "Active" }), row(3, { name: "Gone", category: "Customer programs", template_ready: true, status: "parked", status_label: "Parked" })];
+    wrap(<WorkflowChannelsPage />);
+    const [done, todo, gone] = within(screen.getByRole("list", { name: "Channels" })).getAllByRole("listitem");
+    expect(within(done).getByText("Configured today")).toBeTruthy();
+    expect(within(done).getByRole("link", { name: "Open setup" })).toBeTruthy();
+    expect(within(done).getByText("Phase 1")).toBeTruthy();
+    expect(within(todo).getByText("Needs setup")).toBeTruthy();
+    expect(within(todo).getByRole("link", { name: "Set up" })).toBeTruthy();
+    expect(within(todo).getByText("Phase 3")).toBeTruthy();
+    expect(within(gone).getByText("Parked")).toBeTruthy();
+    expect(within(gone).getByText("Phase 2")).toBeTruthy();
+    for (const li of [done, todo, gone]) expect(li.textContent).not.toMatch(/Active|Draft|Paused/);
   });
 
   it("has one two-way switch to the Channel types view, with 13 types and the editable ones named in one line", async () => {

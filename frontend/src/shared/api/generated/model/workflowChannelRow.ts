@@ -33,6 +33,8 @@ export interface WorkflowChannelRow {
   new_flow: boolean;
   owner: WorkflowChannelRowOwner;
   setup_started: boolean;
+  /** The channel template is complete (owner, approver, persona, motion, a step and the output goal), by the same rule as the slot gate; read only. Approval is not part of it. */
+  template_ready?: boolean;
   /** active, paused, draft or parked: the channel's one stored state, read in four words. */
   status: string;
   status_label: string;

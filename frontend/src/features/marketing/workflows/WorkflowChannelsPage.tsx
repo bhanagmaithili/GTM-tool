@@ -10,7 +10,6 @@ import { ChannelTypesView } from "./ChannelTypesView";
 import { orderCategories } from "./categories";
 
 type View = "overview" | "types";
-const STATUS_COLOR: Record<string, TagColor> = { active: "green", paused: "amber", draft: "gray", parked: "gray" };
 
 function Overview() {
   const query = useWorkflowChannels();
@@ -44,11 +43,14 @@ function Overview() {
   );
 }
 
-/** The mock's pill: Parked when the channel is parked; Configured today when its setup is started and nothing required is empty; Needs setup otherwise. Worked out from what the list already carries. */
+/** The pill reads NEW-FLOW readiness only: Parked when the channel is parked; Configured today when its channel template is complete (the server's template_ready, the same rule as the slot gate); Needs setup otherwise. */
 function setupPill(r: WorkflowChannelRow): { label: string; color: TagColor } {
   if (r.status === "parked") return { label: "Parked", color: "gray" };
-  return r.setup_started && r.missing === 0 ? { label: "Configured today", color: "green" } : { label: "Needs setup", color: "amber" };
+  return r.template_ready ? { label: "Configured today", color: "green" } : { label: "Needs setup", color: "amber" };
 }
+
+/** Phase from the channel's category in the registry: Content is Phase 1; Organic and AEO, Customer programs, Partners and PR are Phase 2; Events, ABM and Demand gen are Phase 3. */
+const PHASE_OF: Record<string, string> = { Content: "Phase 1", "Organic and AEO": "Phase 2", "Customer programs": "Phase 2", "Partners and PR": "Phase 2", Events: "Phase 3", ABM: "Phase 3", "Demand gen": "Phase 3" };
 
 function ChannelRow({ r }: { r: WorkflowChannelRow }) {
   const to = `/marketing/workflows/channels/${r.id}`;
@@ -56,12 +58,12 @@ function ChannelRow({ r }: { r: WorkflowChannelRow }) {
   return (
     <li className="grid min-w-0 shrink-0 items-center gap-x-3 gap-y-1 overflow-hidden break-words rounded-lg border border-line-subtle bg-surface px-3 py-2.5 transition-colors hover:border-accent hover:bg-accent/5 has-[:focus-visible]:border-accent has-[:focus-visible]:bg-accent/5 md:grid-cols-[minmax(0,2fr)_5.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_7rem]">
       <Link to={to} className="min-w-0 hover:underline"><span className="font-medium">{r.name}</span><span className="block text-xs text-fg-muted">{r.category ?? "No category"} · {r.motion_name} · feeds {r.feeds.join(", ") || "none"}</span></Link>
-      <span className="text-xs"><span className="text-fg-subtle md:hidden">Phase: </span>{r.editable ? "Phase 1" : "Later phase"}</span>
+      <span className="text-xs"><span className="text-fg-subtle md:hidden">Phase: </span>{PHASE_OF[r.category ?? ""] ?? "Phase 1"}</span>
       <span className="text-xs text-fg-muted">{r.type_label ?? "No type"}</span>
       <span className="text-xs"><span className="text-fg-subtle md:hidden">Owner: </span>{r.owner?.name ?? <span className="text-fg-subtle">No owner</span>}</span>
       <span className="text-xs text-fg-muted">{r.target_label ?? "No output goal"}{r.editable && r.missing ? ` · ${r.missing} to fill in` : ""}</span>
-      <span className="flex flex-wrap items-center gap-1.5"><Tag color={pill.color}>{pill.label}</Tag>{r.status === "parked" || r.status === "draft" ? null : <Tag color={STATUS_COLOR[r.status] ?? "gray"}>{r.status_label}</Tag>}{r.new_flow ? <Tag color="blue">New flow</Tag> : null}</span>
-      <Button asChild size="sm" variant="secondary"><Link to={to}>{r.setup_started ? "Open setup" : "Set up"}</Link></Button>
+      <span className="flex flex-wrap items-center gap-1.5"><Tag color={pill.color}>{pill.label}</Tag>{r.new_flow ? <Tag color="blue">New flow</Tag> : null}</span>
+      <Button asChild size="sm" variant="secondary"><Link to={to}>{r.template_ready ? "Open setup" : "Set up"}</Link></Button>
     </li>
   );
 }
