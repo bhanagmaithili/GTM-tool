@@ -99,11 +99,15 @@ export function PlanPage() {
           <LoadFailed error={list.error} title="Plan didn't load" />
         ) : (
           <>
-            {made.map((n) => (
-              <p key={n} role="status" className="text-sm">
-                {n}
-              </p>
-            ))}
+            {made.length ? (
+              <div className="flex flex-col gap-1">
+                {made.map((n) => (
+                  <p key={n} role="status" className="text-sm">
+                    {n}
+                  </p>
+                ))}
+              </div>
+            ) : null}
             {(list.data?.notes ?? []).map((n) => (
               <p key={n} role="status" className="text-sm text-muted-foreground">
                 {n}
