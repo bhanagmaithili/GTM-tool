@@ -6986,6 +6986,25 @@
         "title": "Applied",
         "type": "object"
       },
+      "AppliesChoice": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "description": "What to send as applies_to: the motion's name, the category, or the channel's id.",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "AppliesChoice",
+        "type": "object"
+      },
       "ApplyIn": {
         "properties": {
           "account_ids": {
@@ -45882,6 +45901,17 @@
       "GoalOptions": {
         "description": "The dropdowns of the Add a goal form.",
         "properties": {
+          "applies": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/AppliesChoice"
+              },
+              "type": "array"
+            },
+            "description": "The 'Applies to' list for each level.",
+            "title": "Applies",
+            "type": "object"
+          },
           "categories": {
             "items": {
               "type": "string"
@@ -45921,12 +45951,22 @@
             "title": "Orange Below",
             "type": "number"
           },
+          "people": {
+            "description": "Who can own a goal: the active people.",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "People",
+            "type": "array"
+          },
           "red_below": {
             "title": "Red Below",
             "type": "number"
           }
         },
         "required": [
+          "applies",
+          "people",
           "levels",
           "categories",
           "metrics",

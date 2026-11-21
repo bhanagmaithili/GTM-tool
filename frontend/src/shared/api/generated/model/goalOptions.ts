@@ -4,19 +4,25 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { GoalOptionsApplies } from './goalOptionsApplies';
 import type { GoalOptionsEffectiveFrom } from './goalOptionsEffectiveFrom';
 import type { GoalOptionsMeasured } from './goalOptionsMeasured';
 import type { GoalOptionsMetrics } from './goalOptionsMetrics';
+import type { PersonRef } from './personRef';
 
 /**
  * The dropdowns of the Add a goal form.
  */
 export interface GoalOptions {
+  /** The 'Applies to' list for each level. */
+  applies: GoalOptionsApplies;
   categories: string[];
   effective_from: GoalOptionsEffectiveFrom;
   levels: string[];
   measured: GoalOptionsMeasured;
   metrics: GoalOptionsMetrics;
   orange_below: number;
+  /** Who can own a goal: the active people. */
+  people: PersonRef[];
   red_below: number;
 }
