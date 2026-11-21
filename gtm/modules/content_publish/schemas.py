@@ -1,0 +1,49 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Destination = Literal["framer", "linkedin", "brevo"]
+
+
+class ProfileChoice(BaseModel):
+    key: str = Field(description="'company' or a person's user id.")
+    label: str
+    url: str | None = Field(description="The LinkedIn address it opens, when one is saved.")
+
+
+class PublishRow(BaseModel):
+    piece_id: uuid.UUID
+    title: str
+    channel: str | None
+    destination: Destination
+    state: Literal["ready", "staged", "posted"]
+    publish_date: datetime | None = Field(description="Shown, not edited: when it was approved (the channel schedule sets the date once track D lands).")
+    text: str = Field(description="The approved text Copy text copies.")
+    profile: str | None = Field(None, description="LinkedIn only: the profile the author chose.")
+    profiles: list[ProfileChoice] = Field(default_factory=list)
+    post_address: str | None = None
+    posted_at: datetime | None = None
+    posted_by: str | None = None
+    can_mark_posted: bool = Field(description="A person may mark it posted now (LinkedIn by hand only).")
+    note: str = Field(description="What happens next, in plain words.")
+
+
+class PublishList(BaseModel):
+    rows: list[PublishRow]
+
+
+class NewFlowSettings(BaseModel):
+    channels: list[str] = Field(default_factory=list, max_length=60)
+    people: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+
+
+class ProfileIn(BaseModel):
+    profile: str = Field(max_length=64, description="'company' or a user id with a saved profile.")
+
+
+class LinkedinPosted(BaseModel):
+    url: str = Field(max_length=2000, description="The post address on LinkedIn. Required.")

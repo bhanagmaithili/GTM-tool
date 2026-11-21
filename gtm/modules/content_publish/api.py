@@ -1,0 +1,70 @@
+"""Publish (M-2.11, Phase 1 track F): approved pieces by destination. Framer is draft-only (the live-page check marks it posted), LinkedIn is by hand, Brevo is draft-only.
+Nothing here posts, sends or schedules. Marketing only; open to Raghav (marketing_admin) and the people an admin names, for channels an admin switched to the new flow. Off by default."""
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter
+
+from gtm.modules.content import posting, service as content
+from gtm.modules.content.models import ContentPieceEventRecord as Event
+from gtm.modules.content.schemas import ContentPieceDetail, MarkPosted
+from gtm.modules.content_publish import access, service
+from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, NewFlowSettings, ProfileIn, PublishList
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.errors import NotFound, Unprocessable
+
+router = APIRouter(prefix="/content-publish", tags=["content-publish"])
+
+
+@router.get("", response_model=PublishList)
+async def list_publish_rows(session: DbSession, actor: CurrentActor, destination: Destination | None = None) -> PublishList:
+    """Approved and posted pieces of the channels on the new flow, by destination."""
+    cfg = await access.need_access(session, actor)
+    return PublishList(rows=await service.rows(session, cfg, destination))
+
+
+@router.get("/settings", response_model=NewFlowSettings)
+async def get_publish_settings(session: DbSession, actor: CurrentActor) -> NewFlowSettings:
+    await access.need_access(session, actor)
+    return NewFlowSettings(**await service.settings_view(session))
+
+
+@router.put("/settings", response_model=NewFlowSettings)
+async def put_publish_settings(body: NewFlowSettings, session: DbSession, actor: CurrentActor) -> NewFlowSettings:
+    """Admins only: which channels use the new Publish flow and who may open it. Everything is off until set."""
+    content.require_marketing(actor)
+    content.need(actor.is_admin, "Only an admin turns the new Publish flow on.")
+    await service.save_settings(session, body.channels, body.people)
+    await session.commit()
+    return NewFlowSettings(**await service.settings_view(session))
+
+
+async def _linkedin_piece(session: DbSession, actor, piece_id: uuid.UUID):
+    cfg = await access.need_access(session, actor)
+    piece = await content.get(session, piece_id)
+    if not access.channel_on(cfg, piece.channel) or service.destination_of(piece) != "linkedin":
+        raise NotFound("That is not a LinkedIn piece on the new Publish flow.")
+    content.need(content.may_edit(actor, piece) or actor.can("marketing_admin"), "Only its author, whoever makes it live, or an admin can do this.")
+    return piece
+
+
+@router.put("/{piece_id}/profile", response_model=ContentPieceDetail)
+async def choose_profile(piece_id: uuid.UUID, body: ProfileIn, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """LinkedIn: the author chooses which profile the post goes on. Kept in the piece's story; nothing is opened or posted."""
+    piece = await _linkedin_piece(session, actor, piece_id)
+    content.need_status(piece, "approved")
+    if body.profile not in {c.key for c in await service.profile_choices(session)}:
+        raise Unprocessable("Choose one of the saved profiles.")
+    session.add(Event(piece_id=piece.id, kind="publish_details", by_id=actor.user_id, body=f"{service.PROFILE_TAG}{body.profile}"))
+    await session.commit()
+    return await content.detail(session, actor, piece)
+
+
+@router.post("/{piece_id}/linkedin-posted", response_model=ContentPieceDetail)
+async def mark_linkedin_posted(piece_id: uuid.UUID, body: LinkedinPosted, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """LinkedIn: after posting by hand, say where. The post address is required. Delegates to Mark as posted, so the asset and the measure are the same as today."""
+    piece = await _linkedin_piece(session, actor, piece_id)
+    address = service.linkedin_address(body.url)
+    return await posting.mark_content_piece_posted(piece.id, MarkPosted(url=address, how="link"), session, actor)
