@@ -44,7 +44,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * Approved and posted pieces of the channels on the new flow, by destination.
+ * Approved and posted pieces of the channels on the new flow, by destination. Anyone who sees the Marketing menu may open it (read only); every write on a row keeps its own gate.
  * @summary List Publish Rows
  */
 export const getListPublishRowsUrl = (params?: ListPublishRowsParams,) => {

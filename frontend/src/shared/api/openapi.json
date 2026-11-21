@@ -132607,7 +132607,7 @@
     },
     "/api/v2/content-publish": {
       "get": {
-        "description": "Approved and posted pieces of the channels on the new flow, by destination.",
+        "description": "Approved and posted pieces of the channels on the new flow, by destination. Anyone who sees the Marketing menu may open it (read only); every write on a row keeps its own gate.",
         "operationId": "list_publish_rows",
         "parameters": [
           {
