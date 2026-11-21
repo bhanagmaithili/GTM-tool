@@ -21,8 +21,8 @@ router = APIRouter(prefix="/content-publish", tags=["content-publish"])
 @router.get("", response_model=PublishList)
 async def list_publish_rows(session: DbSession, actor: CurrentActor, destination: Destination | None = None) -> PublishList:
     """Approved and posted pieces of the channels on the new flow, by destination."""
-    cfg = await access.need_access(session, actor)
-    return PublishList(rows=await service.rows(session, cfg, destination))
+    on = await access.need_access(session, actor)
+    return PublishList(rows=await service.rows(session, on, destination))
 
 
 @router.get("/settings", response_model=NewFlowSettings)
@@ -33,18 +33,18 @@ async def get_publish_settings(session: DbSession, actor: CurrentActor) -> NewFl
 
 @router.put("/settings", response_model=NewFlowSettings)
 async def put_publish_settings(body: NewFlowSettings, session: DbSession, actor: CurrentActor) -> NewFlowSettings:
-    """Admins only: which channels use the new Publish flow and who may open it. Everything is off until set."""
+    """Admins only: who may open the new Publish page besides Raghav. Which channels it shows is each channel's own new-flow switch (Workflows)."""
     content.require_marketing(actor)
     content.need(actor.is_admin, "Only an admin turns the new Publish flow on.")
-    await service.save_settings(session, body.channels, body.people)
+    await service.save_settings(session, body.people)
     await session.commit()
     return NewFlowSettings(**await service.settings_view(session))
 
 
 async def _linkedin_piece(session: DbSession, actor, piece_id: uuid.UUID):
-    cfg = await access.need_access(session, actor)
+    on = await access.need_access(session, actor)
     piece = await content.get(session, piece_id)
-    if not access.channel_on(cfg, piece.channel) or service.destination_of(piece) != "linkedin":
+    if not access.channel_on(on, piece.channel) or service.destination_of(piece) != "linkedin":
         raise NotFound("That is not a LinkedIn piece on the new Publish flow.")
     content.need(content.may_edit(actor, piece) or actor.can("marketing_admin"), "Only its author, whoever makes it live, or an admin can do this.")
     return piece

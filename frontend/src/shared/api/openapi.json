@@ -67681,14 +67681,6 @@
       },
       "NewFlowSettings": {
         "properties": {
-          "channels": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 60,
-            "title": "Channels",
-            "type": "array"
-          },
           "people": {
             "items": {
               "format": "uuid",
@@ -129987,7 +129979,7 @@
         ]
       },
       "put": {
-        "description": "Admins only: which channels use the new Publish flow and who may open it. Everything is off until set.",
+        "description": "Admins only: who may open the new Publish page besides Raghav. Which channels it shows is each channel's own new-flow switch (Workflows).",
         "operationId": "put_publish_settings",
         "requestBody": {
           "content": {

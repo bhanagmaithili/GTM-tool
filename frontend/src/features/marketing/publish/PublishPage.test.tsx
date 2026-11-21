@@ -26,6 +26,12 @@ describe("PublishPage", () => {
     vi.spyOn(window, "open").mockReturnValue(null);
   });
 
+  it("links back to Review and send, not the weekly channel review", async () => {
+    show([]);
+    const link = await screen.findByRole("link", { name: "Back to Review and send" });
+    expect(link.getAttribute("href")).toBe("/marketing/review-send");
+  });
+
   it("says plainly when nothing is open or ready", async () => {
     show([]);
     expect(await screen.findByText("Nothing to publish")).toBeTruthy();
