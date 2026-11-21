@@ -1,0 +1,122 @@
+"""S3: the Studio agent chosen on a new-flow channel's Draft step, and the in-CRM stub agent.
+Flag off or no choice = today's agent, untouched; a named agent is its own slot; a named agent with no ready slot leaves the step for a person; the stub answers inside the CRM in four modes.
+Studio is never called: runs are only queued, and the stub's answers go through the normal finish."""
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import select
+
+from gtm.modules.content.models import ContentPieceRecord
+from gtm.modules.content_sequences import agent, agent_binding, agent_stub, run_steps, runner
+from gtm.modules.content_sequences.models import ContentRunRecord, ContentSequenceRecord
+from gtm.modules.marketing_plan import channel_template
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from tests.gtm.test_gtm_content_sequence_agent import BASE, _on, _setup, _slots, _the_run
+
+REAL = f"{agent_binding.SLOT_PREFIX}real"
+
+
+def _tpl(name: str | None, **more) -> dict:
+    return {"template": {"steps": [{"kind": "theme_request"}, {"kind": "agent", "studio_agent": name}, {"kind": "review"}]}, **more}
+
+
+def _channel(monkeypatch, *, on: bool, setup: dict | None):
+    async def new_flow_on(session, seq):
+        return on
+
+    async def setup_of(session, seq):
+        return setup
+
+    monkeypatch.setattr(run_steps, "new_flow_on", new_flow_on)
+    monkeypatch.setattr(agent_binding, "_setup_of", setup_of)
+    monkeypatch.setattr(channel_template, "STUDIO_AGENTS", (("stub (test)", "Stub"), ("real", "Real"), ("ghost", "Ghost")))
+
+
+async def _real_slot(session, ready=True):
+    session.add(StudioJobSlotRecord(key=REAL, kind="agent", schedule="", enabled=ready, studio_id="id-real"))
+    await session.flush()
+
+
+async def _queue_one(api, db_session, notes=None):
+    sid, _, mine, _, admin = await _setup(api, db_session)
+    await _slots(db_session)
+    await _on(api, admin)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    run = await _the_run(api, mine, sid)
+    await api.patch(f"{BASE}/runs/{run['id']}", headers=mine, json={"theme": "Encore recap", "references": "https://example.com/x", **({"notes": notes} if notes else {})})
+    await runner.sweep(db_session, date(2026, 11, 18))
+    return (await db_session.scalars(select(StudioRunRecord))).all(), await _the_run(api, mine, sid)
+
+
+def test_the_reader_takes_the_agent_step_of_the_channel_template(monkeypatch):
+    monkeypatch.setattr(channel_template, "STUDIO_AGENTS", (("stub (test)", "Stub"),))
+    assert agent_binding._template_agent(_tpl("stub (test)")) == "stub (test)"
+    assert agent_binding._template_agent(_tpl(None)) == "" and agent_binding._template_agent({}) == "" and agent_binding._template_agent(None) == ""
+    assert agent_binding._template_agent(_tpl("not on the list")) == ""  # a value off the list is no template at all
+
+
+def test_the_stub_modes():
+    for mode, partial in (("good", False), ("truncated", True), ("malformed", False), ("empty", False)):
+        out, was = agent_stub.answer(mode, theme="Encore recap", notes="stub: " + mode, name="Weekly post", channel="LinkedIn", persona="Head of Implementation")
+        assert was is partial
+        assert (mode == "malformed") == (not out.endswith("}"))
+    assert agent_stub.mode_of("stub: Truncated please", {"stub_mode": "empty"}) == "truncated"  # the notes win
+    assert agent_stub.mode_of(None, {"stub_mode": "empty"}) == "empty" and agent_stub.mode_of(None, {"stub_mode": "x"}) == "good" and agent_stub.mode_of("", None) == "good"
+
+
+async def test_flag_off_keeps_todays_agent_even_when_the_template_names_one(api, db_session, monkeypatch):
+    _channel(monkeypatch, on=False, setup=_tpl("stub (test)"))
+    queued, run = await _queue_one(api, db_session)
+    assert len(queued) == 1 and queued[0].job_slot == agent.PIPELINE_SLOT and "studio_agent" not in queued[0].request and run["agent_state"] == "queued"
+
+
+async def test_flag_on_with_no_choice_keeps_todays_agent(api, db_session, monkeypatch):
+    _channel(monkeypatch, on=True, setup=_tpl(None))
+    queued, _ = await _queue_one(api, db_session)
+    assert len(queued) == 1 and queued[0].job_slot == agent.PIPELINE_SLOT and "contract_version" not in queued[0].request
+
+
+async def test_a_named_agent_queues_on_its_slot_with_the_contract_version(api, db_session, monkeypatch):
+    _channel(monkeypatch, on=True, setup=_tpl("real"))
+    await _real_slot(db_session)
+    queued, _ = await _queue_one(api, db_session)
+    assert len(queued) == 1 and queued[0].job_slot == REAL and queued[0].workflow_id == "id-real" and queued[0].status == "queued"
+    assert queued[0].request["studio_agent"] == "real" and queued[0].request["contract_version"] == "1.0" and queued[0].request["stage"] == "draft"
+
+
+async def test_a_named_agent_that_is_not_set_up_leaves_the_step_for_a_person_and_never_runs_another_agent(api, db_session, monkeypatch):
+    _channel(monkeypatch, on=True, setup=_tpl("ghost"))
+    queued, run = await _queue_one(api, db_session)
+    assert queued == []
+    record = await db_session.get(ContentRunRecord, uuid.UUID(run["id"]))
+    seq = await db_session.get(ContentSequenceRecord, record.sequence_id)
+    why = await agent.start_draft(db_session, seq, record, await run_steps.steps_for(db_session, seq.id, record), datetime(2026, 11, 18))
+    assert "'ghost'" in why and "for a person" in why
+    assert (await db_session.scalars(select(StudioRunRecord))).all() == []
+    await _real_slot(db_session, ready=False)
+
+
+async def test_the_stub_good_lands_a_draft_in_review_and_send_with_no_studio_call(api, db_session, monkeypatch):
+    _channel(monkeypatch, on=True, setup=_tpl("stub (test)"))
+    queued, run = await _queue_one(api, db_session)
+    assert len(queued) == 1 and queued[0].status == "succeeded" and queued[0].request["contract_version"] == "1.0"  # answered in the CRM: never left queued for Studio
+    assert run["agent_state"] == "drafted"
+    piece = await db_session.get(ContentPieceRecord, uuid.UUID(run["piece_id"]))
+    assert piece.status == "draft" and "Encore recap" in piece.title and "no agent was called" in piece.body and piece.posted_url is None
+
+
+async def test_the_stub_in_each_failure_mode_leaves_the_step_for_a_person_with_the_reason(api, db_session, monkeypatch):
+    for mode, said in (("truncated", "partly"), ("malformed", "could not be read"), ("empty", "no text")):
+        _channel(monkeypatch, on=True, setup=_tpl("stub (test)"))
+        queued, run = await _queue_one(api, db_session, notes=f"stub: {mode}")
+        assert queued[-1].status == "succeeded" and run["agent_state"] != "drafted", mode
+        assert said in (run["agent_message"] or ""), (mode, run["agent_message"])
+        await db_session.rollback()
+
+
+async def test_the_stub_mode_can_also_be_a_channel_setting(api, db_session, monkeypatch):
+    _channel(monkeypatch, on=True, setup=_tpl("stub (test)", stub_mode="empty"))
+    _, run = await _queue_one(api, db_session)
+    assert run["agent_state"] != "drafted" and "no text" in (run["agent_message"] or "")
