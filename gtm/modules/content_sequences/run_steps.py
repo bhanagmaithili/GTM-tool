@@ -84,7 +84,8 @@ async def apply(session: AsyncSession, seq: Sequence, run: Run, rows: list[RunSt
         key = service.task_key(run.id, r.step_id or r.id)
         if was and not r.enabled:
             await session.execute(update(tasks).where(tasks.c.system_key == key, tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
-        elif r.enabled and not was and r.kind in service.S1_KINDS and not (r.kind == "agent" and r.agent):
+        elif r.enabled and not was:
             await session.execute(update(tasks).where(tasks.c.system_key == key, tasks.c.status == "completed").values(status="open", completed_at=None, updated_at=now))  # the task this switch closed comes back (a step that is done cannot have been switched off)
+        if r.enabled and not was and r.kind in service.S1_KINDS and not (r.kind == "agent" and r.agent):  # an agent-drafted step makes no task of its own (as in the runner); the line above brought back one the agent's failure had made
             await service.make_step_task(session, seq, run, Step(id=r.step_id or r.id, sequence_id=seq.id, position=i, kind=r.kind, label=r.label, user_id=r.user_id, offset_days=r.offset_days, channel=r.channel, approver_id=r.approver_id, agent=r.agent), period, now)
     await session.flush()
