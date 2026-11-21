@@ -62,6 +62,7 @@ const SequencePage = lazy(() => import("@/features/sequences/SequencePage"));
 const FactsPage = lazy(() => import("@/features/marketing/facts/FactsPage"));
 const ClaimsPage = lazy(() => import("@/features/marketing/claims/ClaimsPage"));
 const BacklogPage = lazy(() => import("@/features/marketing/backlog/BacklogPage"));
+const ContentPlanPage = lazy(() => import("@/features/marketing/contentplan/PlanPage"));
 const ContentResearchPage = lazy(() => import("@/features/marketing/contentplan/ResearchPage"));
 const LeadInboxPage = lazy(() => import("@/features/intake/LeadInboxPage"));
 const NotFoundPage = lazy(() => import("@/app/NotFoundPage"));
@@ -254,6 +255,7 @@ export default function App() {
                     <Route path="marketing/approved-facts" element={<WorkspacePage workspace="marketing"><FactsPage /></WorkspacePage>} />
                     <Route path="marketing/competitor-claims" element={<WorkspacePage workspace="marketing"><ClaimsPage /></WorkspacePage>} />
                     <Route path="marketing/backlog" element={<WorkspacePage workspace="marketing"><BacklogPage /></WorkspacePage>} />
+                    <Route path="marketing/content/plan" element={<WorkspacePage workspace="marketing"><ContentPlanPage /></WorkspacePage>} />
                     <Route path="marketing/content/research" element={<WorkspacePage workspace="marketing"><ContentResearchPage /></WorkspacePage>} />
                     <Route path="marketing/newsletter" element={<Navigate to="/marketing/replies" replace />} />
                     <Route path="marketing/newsletter-replies" element={<Navigate to="/marketing/replies" replace />} />

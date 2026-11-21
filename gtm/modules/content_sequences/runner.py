@@ -13,6 +13,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content import site_fix
+from gtm.modules.content_plan import flag as plan_flag
+from gtm.modules.content_plan import slots as plan_slots
 from gtm.modules.content_sequences import agent, backlog, measure_tasks, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -67,12 +69,15 @@ async def sweep(session: AsyncSession, today: date) -> int:
         return 0
     now, made = utc_now_naive(), 0
     for seq in (await session.scalars(select(Sequence).where(Sequence.status == "approved"))).all():
+        if await plan_flag.is_on(session, seq.channel):
+            continue  # Content > Plan makes this channel's runs (slots) now; the old runner leaves it alone
         period = service.latest_period(await service.cadence(session, seq), today)  # the channel's Target output when it has one
         if period is None:
             continue
         made += await _make_run(session, seq, period, now)
     await fill_waiting.fill_agent_runs(session, now)  # an agent-drafted run with no theme step takes the top Accepted idea instead of drafting blind
     await fill_waiting.fill(session, now)  # Pillar pages P1 (OFF): a run still waiting for its theme takes the next Accepted idea
+    await plan_slots.sweep(session, today, now)  # Content > Plan: slots ahead for new-flow channels, and the ones whose day has come set waiting (nothing is queued here)
     await agent.start_due(session, today, now)
     await backlog_theme.sync(session, now)  # X-8: a Scheduled idea whose piece is now posted becomes Done
     await backlog.check_low(session, now)  # 'Backlog running low' tasks (none until the backlog reports a count)

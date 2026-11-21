@@ -63,6 +63,14 @@ async def researcher(session: DbSession, actor: CurrentActor) -> Actor:
     return actor
 
 
+async def planner(session: DbSession, actor: CurrentActor) -> Actor:
+    """Raghav, the CEO, or a named planner (Harika)."""
+    _marketing(session)
+    if not is_marketing_admin(actor) and actor.user_id not in (await people(session))["planners"]:
+        raise Forbidden("Plan is for the marketing admin and the named planner.")
+    return actor
+
+
 async def admin(session: DbSession, actor: CurrentActor) -> Actor:
     _marketing(session)
     if not is_marketing_admin(actor):
@@ -76,5 +84,6 @@ async def my_access(session: AsyncSession, actor: Actor) -> dict[str, bool]:
     return {"admin": boss, "research": boss or actor.user_id in named["researchers"], "plan": boss or actor.user_id in named["planners"]}
 
 
+Planner = Annotated[Actor, Depends(planner)]
 Researcher = Annotated[Actor, Depends(researcher)]
 Admin = Annotated[Actor, Depends(admin)]

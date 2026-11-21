@@ -6,8 +6,8 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.content_plan import access, flag, research
-from gtm.modules.content_plan.schemas import ResearchKeywordsIn, ContentPlanAccess, ContentNewFlowIn, ContentNewFlowView, ContentPlanPeopleIn, ContentPlanPeople, ResearchItem, ResearchList, ResearchSuggestIn
+from gtm.modules.content_plan import access, research, slots
+from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, ResearchSuggestIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -48,18 +48,6 @@ async def put_people(body: ContentPlanPeopleIn, session: DbSession, _: access.Ad
     return ContentPlanPeople(researchers=named["researchers"], planners=named["planners"], names=await research.names_of(session, ids))
 
 
-@router.get("/new-flow", response_model=ContentNewFlowView)
-async def get_new_flow(session: DbSession, _: access.Admin) -> ContentNewFlowView:
-    return ContentNewFlowView(channels=sorted(await flag.channels_on(session)))
-
-
-@router.put("/new-flow", response_model=ContentNewFlowView)
-async def put_new_flow(body: ContentNewFlowIn, session: DbSession, _: access.Admin) -> ContentNewFlowView:
-    """Switch one channel onto the new flow (off by default). Changes nothing on any existing sequence."""
-    await flag.set_channel(session, body.channel, body.on)
-    return ContentNewFlowView(channels=sorted(await flag.channels_on(session)))
-
-
 @router.get("/research", response_model=ResearchList)
 async def list_research(session: DbSession, _: access.Researcher, channel: str | None = Query(None, max_length=120), state: str | None = Query(None, pattern="^(none|suggested|approved|rejected)$")) -> ResearchList:
     found, channels = await research.items(session, channel=channel, state=state)
@@ -97,3 +85,40 @@ async def reject_research(run_id: uuid.UUID, session: DbSession, actor: access.R
     await research.decide(session, run, actor.user_id, utc_now_naive(), approve=False)
     await session.commit()
     return await _item(session, run_id)
+
+
+# ---- Content > Plan (M-2.9) ----
+
+
+@router.post("/slots/create-ahead", response_model=CreateAheadResult)
+async def create_slots_ahead(session: DbSession, _: access.Admin) -> CreateAheadResult:
+    """Make the empty slots now (the daily runner does it too). Makes run rows only: no piece, no task, no agent run."""
+    now = utc_now_naive()
+    lines = await slots.create_ahead(session, now.date(), now)
+    await session.commit()
+    return CreateAheadResult(created=sum(line["created"] for line in lines), channels=lines)
+
+
+@router.get("/slots/options", response_model=SlotOptions)
+async def slot_options(_: access.Planner) -> SlotOptions:
+    return slots.options()
+
+
+@router.get("/slots", response_model=SlotList)
+async def list_slots(session: DbSession, _: access.Planner, channel: str | None = Query(None, max_length=120)) -> SlotList:
+    return await slots.listing(session, channel=channel)
+
+
+@router.put("/slots/{run_id}/brief", response_model=SlotItem)
+async def put_slot_brief(run_id: uuid.UUID, body: SlotBrief, session: DbSession, _: access.Planner) -> SlotItem:
+    """Save the brief. A complete one puts the slot In queue; an incomplete one leaves it in To plan. Starts nothing."""
+    item = await slots.save_brief(session, run_id, body)
+    await session.commit()
+    return item
+
+
+@router.put("/slots/{run_id}/publish-on", response_model=SlotItem)
+async def put_slot_publish_on(run_id: uuid.UUID, body: SlotPublishIn, session: DbSession, _: access.Planner) -> SlotItem:
+    item = await slots.move_date(session, run_id, body.publish_on)
+    await session.commit()
+    return item
