@@ -55,7 +55,7 @@ async def put_people(body: ContentPlanPeopleIn, session: DbSession, _: access.Ad
 
 
 @router.get("/research", response_model=ResearchList)
-async def list_research(session: DbSession, _: access.Researcher, channel: str | None = Query(None, max_length=120), state: str | None = Query(None, pattern="^(none|suggested|approved|rejected)$")) -> ResearchList:
+async def list_research(session: DbSession, _: access.ResearchReader, channel: str | None = Query(None, max_length=120), state: str | None = Query(None, pattern="^(none|suggested|approved|rejected)$")) -> ResearchList:
     found, channels = await research.items(session, channel=channel, state=state)
     return ResearchList(items=found, channels=channels)
 
@@ -107,12 +107,12 @@ async def create_slots_ahead(session: DbSession, _: access.Admin) -> CreateAhead
 
 
 @router.get("/slots/options", response_model=SlotOptions)
-async def slot_options(_: access.Planner) -> SlotOptions:
+async def slot_options(_: access.PlanReader) -> SlotOptions:
     return slots.options()
 
 
 @router.get("/slots", response_model=SlotList)
-async def list_slots(session: DbSession, _: access.Planner, channel: str | None = Query(None, max_length=120)) -> SlotList:
+async def list_slots(session: DbSession, _: access.PlanReader, channel: str | None = Query(None, max_length=120)) -> SlotList:
     return await slots.listing(session, channel=channel)
 
 

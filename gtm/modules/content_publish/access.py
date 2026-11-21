@@ -12,8 +12,7 @@ from gtm.modules.sourcing.settings import load as load_settings
 from sqlalchemy import select
 
 from gtm.modules.marketing_plan import channel_types
-from gtm.modules.content_plan.access import people as plan_people
-from gtm.modules.marketing_plan.access import is_marketing_admin
+from gtm.modules.content_plan.access import may_open_content as plan_may_open
 from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.platform.auth import Actor
 from gtm.platform.db import DbSession
@@ -31,9 +30,8 @@ def may_see(actor: Actor, cfg: dict) -> bool:
 
 
 async def may_open_pieces(session: DbSession, actor: Actor) -> bool:
-    """The Pieces list and the piece page's door: the same people the Marketing menu shows Pieces to. Marketing admins (Raghav, the CEO), the named planner and researcher (Content > Plan and Research settings), and the people named for Publish."""
-    named = await plan_people(session)
-    return is_marketing_admin(actor) or actor.user_id in named["planners"] or actor.user_id in named["researchers"] or may_see(actor, await stored(session))
+    """The Pieces list and the piece page's door (READ only): anyone who sees the Marketing menu. What a person can do on a piece still follows its own checks."""
+    return plan_may_open(actor)
 
 
 async def need_pieces_access(session: DbSession, actor: Actor) -> set[str]:
@@ -47,6 +45,14 @@ async def on_channels(session: DbSession) -> set[str]:
     """The registry names of the channels whose new flow is on."""
     names = (await session.scalars(select(ChannelRecord.name).where(ChannelRecord.new_flow.is_(True)))).all()
     return {e.name for n in names if (e := channel_types.entry_of(n))}
+
+
+async def need_read_access(session: DbSession, actor: Actor) -> set[str]:
+    """The Publish page's door for READING it: anyone who sees the Marketing menu. Every write on it keeps need_access."""
+    service.require_marketing(actor)
+    if not plan_may_open(actor):
+        raise Forbidden("Publish is for the Marketing team.")
+    return await on_channels(session)
 
 
 async def need_access(session: DbSession, actor: Actor) -> set[str]:

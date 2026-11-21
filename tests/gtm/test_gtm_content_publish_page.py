@@ -44,8 +44,8 @@ async def _on(api, s, channel="LinkedIn company page", db=None):
 
 async def test_it_is_off_and_closed_to_everyone_else(api, db_session):
     s = await _setup(api, db_session)
-    assert (await api.get(URL, headers=s["others"])).status_code == 403
-    assert (await api.get(URL, headers=s["harikas"])).status_code == 403  # not named yet
+    assert (await api.get(URL, headers=s["others"])).json() == {"rows": []}  # anyone on the Marketing menu opens it (read only); no channel is on, so nothing shows
+    assert (await api.get(URL, headers=s["harikas"])).json() == {"rows": []}
     assert (await api.get(URL, headers=s["raghavs"])).json() == {"rows": []}  # Raghav passes; no channel is on, so nothing shows
     assert (await api.put(f"{URL}/settings", headers=s["raghavs"], json={"people": []})).status_code == 403  # only an admin turns it on
     ae = await make_user(db_session, role="ae")

@@ -13,10 +13,8 @@ async def test_everyone_with_the_marketing_menu_gets_the_new_layout_and_each_ent
     get = lambda who: api.get(f"{BASE}/menu", headers=who[1])  # noqa: E731
     assert (await get(raghav)).json() == {"new_menu": True, "content": ["plan", "research", "publish"], "workflows": True}
     assert (await get(ceo)).json() == {"new_menu": True, "content": ["plan", "research", "publish"], "workflows": True}  # the CEO now sees the new layout, with Workflows by role
-    assert (await get(harika)).json() == {"new_menu": True, "content": ["plan", "publish"], "workflows": False}
-    assert (await get(vinay)).json() == {"new_menu": True, "content": ["research"], "workflows": False}
-    for who in (other, head):  # on the Marketing menu, but with no Content page to open: the Content group is left out
-        assert (await get(who)).json() == {"new_menu": True, "content": [], "workflows": False}
+    for who in (harika, vinay, other, head):  # anyone on the Marketing menu may OPEN every Content page (read only); Workflows is for admins only
+        assert (await get(who)).json() == {"new_menu": True, "content": ["plan", "research", "publish"], "workflows": False}
     got = await get(mahesh)  # a rep has no Marketing menu: unchanged
     assert got.status_code == 403 or got.json()["new_menu"] is False
     got = await get(sdr)

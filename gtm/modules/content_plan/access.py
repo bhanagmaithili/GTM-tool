@@ -55,6 +55,28 @@ def _marketing(session: DbSession) -> None:
         raise Forbidden("Content is in the Marketing workspace.")
 
 
+def may_open_content(actor: Actor) -> bool:
+    """READ side only: anyone who sees the Marketing menu (a marketing admin, the CEO, or anyone with the Marketing workspace) may OPEN Plan, Research, Pieces and Publish and see the menu entries. Every WRITE keeps its own gate
+    below (marketing admin and the named lists): nothing that changes a record uses this function."""
+    return is_marketing_admin(actor) or actor.can("marketing_workspace")
+
+
+async def research_reader(session: DbSession, actor: CurrentActor) -> Actor:
+    """Open Research (read only)."""
+    _marketing(session)
+    if not may_open_content(actor):
+        raise Forbidden("Research is for the Marketing team.")
+    return actor
+
+
+async def plan_reader(session: DbSession, actor: CurrentActor) -> Actor:
+    """Open Plan (read only)."""
+    _marketing(session)
+    if not may_open_content(actor):
+        raise Forbidden("Plan is for the Marketing team.")
+    return actor
+
+
 async def researcher(session: DbSession, actor: CurrentActor) -> Actor:
     """Raghav, the CEO, or a named researcher."""
     _marketing(session)
@@ -85,21 +107,16 @@ async def my_access(session: AsyncSession, actor: Actor) -> dict[str, bool]:
 
 
 async def my_menu(session: AsyncSession, actor: Actor) -> dict:
-    """Which Marketing menu groups this person sees (the layout in spec section 1). The new layout is for everyone who has the Marketing menu, the CEO included; each entry is still
-    hidden where the person lacks the right to open its page (the same checks as the pages: marketing admin, named planner, named researcher, the publish door). Workflows is for marketing admins.
-    ``new_menu`` is False for people outside Marketing, who keep their own menus."""
-    from gtm.modules.content_publish import access as publish_access  # late: content_publish imports from content, which this module must not pull in at load
-
+    """Which Marketing menu groups this person sees (the layout in spec section 1): the new layout is for everyone who has the Marketing menu, the CEO included, and every Content entry (Plan, Research, Pieces, Publish) is
+    shown to all of them because they may OPEN those pages (read only; the writes keep their gates). Workflows is for marketing admins. ``new_menu`` is False for people outside Marketing, who keep their own menus."""
     boss = is_marketing_admin(actor)  # the CEO by role, Raghav by name
-    if not (boss or actor.can("marketing_workspace")):
+    if not may_open_content(actor):
         return {"new_menu": False, "content": [], "workflows": False}
-    named = await people(session)
-    plan, research = actor.user_id in named["planners"], actor.user_id in named["researchers"]
-    publish = publish_access.may_see(actor, await publish_access.stored(session))
-    content = [name for name, on in (("plan", boss or plan), ("research", boss or research), ("publish", boss or plan or publish)) if on]
-    return {"new_menu": True, "content": content, "workflows": boss}
+    return {"new_menu": True, "content": ["plan", "research", "publish"], "workflows": boss}
 
 
+PlanReader = Annotated[Actor, Depends(plan_reader)]
+ResearchReader = Annotated[Actor, Depends(research_reader)]
 Planner = Annotated[Actor, Depends(planner)]
 Researcher = Annotated[Actor, Depends(researcher)]
 Admin = Annotated[Actor, Depends(admin)]

@@ -26,7 +26,7 @@ async def test_not_named_or_not_marketing_stays_closed(api, db_session):
     s = await _setup(api, db_session)
     await _on(api, s, db=db_session)
     door = f"{URL}/{s['pid']}/page"
-    assert (await api.get(door, headers=s["others"])).json() == {"open": False, "needs_attention": None}  # marketing, not named
+    assert (await api.get(door, headers=s["others"])).json() == {"open": True, "needs_attention": None}  # anyone on the Marketing menu may open it (read only)
 
     ae = await make_user(db_session, role="ae")
     assert (await api.get(door, headers=bearer(token_for(ae, "ae"))) ).status_code == 403
@@ -40,8 +40,8 @@ async def test_a_channel_that_is_off_stays_closed(api, db_session):
 
 async def test_pieces_list_is_by_channel_flag_and_role(api, db_session):
     s = await _setup(api, db_session)
-    assert (await api.get(f"{URL}/pieces", headers=s["others"])).status_code == 403  # marketing, not named
-    assert (await api.get(f"{URL}/pieces", headers=s["harikas"])).status_code == 403  # not named yet
+    assert (await api.get(f"{URL}/pieces", headers=s["others"])).json() == {"rows": [], "channels": []}  # anyone on the Marketing menu opens it (read only); no channel is on yet
+    assert (await api.get(f"{URL}/pieces", headers=s["harikas"])).json() == {"rows": [], "channels": []}
     assert (await api.get(f"{URL}/pieces", headers=s["raghavs"])).json() == {"rows": [], "channels": []}  # no channel is on yet
     await _on(api, s, db=db_session)
     body = (await api.get(f"{URL}/pieces", headers=s["harikas"])).json()
@@ -75,8 +75,8 @@ async def test_pieces_open_to_the_people_the_menu_shows_them_to(api, db_session)
         assert (await api.get(lst, headers=headers)).status_code == 200
         assert [r["title"] for r in (await api.get(lst, headers=headers)).json()["rows"]] == ["Encore launch post"]
         assert (await api.get(door, headers=headers)).json() == {"open": True, "needs_attention": None}
-    assert (await api.get(lst, headers=s["others"])).status_code == 403  # plain marketing
-    assert (await api.get(door, headers=s["others"])).json() == {"open": False, "needs_attention": None}
+    assert (await api.get(lst, headers=s["others"])).status_code == 200  # plain Marketing: read only, open to everyone on the menu
+    assert (await api.get(door, headers=s["others"])).json() == {"open": True, "needs_attention": None}
     ae = await make_user(db_session, role="ae")
     assert (await api.get(lst, headers=bearer(token_for(ae, "ae")))).status_code == 403  # a rep
 
@@ -104,4 +104,4 @@ async def test_the_door_carries_needs_attention_with_the_reason(api, db_session)
     db_session.add(ContentRunRecord(sequence_id=seq.id, period_start=date(2026, 11, 16), piece_id=s["pid"], agent_state=agent_gate.STATE, agent_message="Needs attention: Studio sent back no draft text. Nothing was retried or spent. A Draft task was made for a person; Draft now tries again."))
     await db_session.commit()
     assert (await api.get(door, headers=s["harikas"])).json()["needs_attention"] == "Studio sent back no draft text. Nothing was retried or spent. A Draft task was made for a person."
-    assert (await api.get(door, headers=s["others"])).json() == {"open": False, "needs_attention": None}  # a closed door tells nothing
+    assert (await api.get(door, headers=s["others"])).json()["needs_attention"] == "Studio sent back no draft text. Nothing was retried or spent. A Draft task was made for a person."  # everyone on the menu reads the same

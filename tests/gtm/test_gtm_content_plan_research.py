@@ -176,8 +176,11 @@ async def test_who_may_open_what(api, db_session):
     async def call(who, method, url, body):
         return (await getattr(api, method)(url, headers=who[1], **({"json": body} if body is not None else {}))).status_code
 
-    for who in (harika, other, ae, sdr, partner_ae, finance, agency):  # the planner has no Research page; nobody else has anything
+    for who in (harika, other, ae, sdr, partner_ae, finance, agency):  # nobody outside the named researcher and the admins WRITES in Research; outside Marketing nobody even opens it
         for method, url, body in research_routes:
+            if method == "get" and who in (harika, other):
+                assert await call(who, method, url, body) == 200  # the Marketing menu opens it read only
+                continue
             assert await call(who, method, url, body) == 403, (method, url)
     for who in (vinay, harika, other, ae, sdr, partner_ae, finance, agency):  # only a marketing admin names people or switches a channel
         for method, url, body in admin_routes:
@@ -186,7 +189,7 @@ async def test_who_may_open_what(api, db_session):
         assert await call(who, "get", f"{BASE}/research", None) == 200
     assert await call(ceo, "get", f"{BASE}/people", None) == 200
     assert (await api.get(f"{BASE}/access", headers=vinay[1])).json() == {"admin": False, "research": True, "plan": False}
-    assert (await api.get(f"{BASE}/access", headers=harika[1])).json() == {"admin": False, "research": False, "plan": True}
+    assert (await api.get(f"{BASE}/access", headers=harika[1])).json() == {"admin": False, "research": False, "plan": True}  # /access still says who may WRITE
     assert (await api.get(f"{BASE}/access", headers=raghav[1])).json() == {"admin": True, "research": True, "plan": True}
     assert (await api.get(f"{BASE}/access", headers=ae[1])).status_code == 403  # a sales rep is not let into the Marketing workspace at all
     assert (await api.get(f"{BASE}/access", headers=other[1])).json() == {"admin": False, "research": False, "plan": False}

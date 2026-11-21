@@ -365,8 +365,11 @@ async def test_who_may_open_plan_and_who_may_set_the_goal(api, db_session):
     async def call(who, method, url, body):
         return (await getattr(api, method)(url, headers=who[1], **({"json": body} if body is not None else {}))).status_code
 
-    for who in (vinay, other, ae, sdr, partner_ae, finance, agency):  # the researcher has no Plan page; nobody else has anything
+    for who in (vinay, other, ae, sdr, partner_ae, finance, agency):  # only the named planner and admins WRITE in Plan; outside Marketing nobody even opens it
         for method, url, body in plan_routes:
+            if method == "get" and who in (vinay, other):
+                assert await call(who, method, url, body) == 200  # the Marketing menu opens it read only
+                continue
             assert await call(who, method, url, body) == 403, (method, url)
     for who in (vinay, harika, other, ae, sdr, partner_ae, finance, agency):  # only a marketing admin makes slots
         for method, url, body in admin_routes:

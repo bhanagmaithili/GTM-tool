@@ -20,8 +20,8 @@ router = APIRouter(prefix="/content-publish", tags=["content-publish"])
 
 @router.get("", response_model=PublishList)
 async def list_publish_rows(session: DbSession, actor: CurrentActor, destination: Destination | None = None) -> PublishList:
-    """Approved and posted pieces of the channels on the new flow, by destination."""
-    on = await access.need_access(session, actor)
+    """Approved and posted pieces of the channels on the new flow, by destination. Anyone who sees the Marketing menu may open it (read only); every write on a row keeps its own gate."""
+    on = await access.need_read_access(session, actor)
     return PublishList(rows=await service.rows(session, on, destination))
 
 
