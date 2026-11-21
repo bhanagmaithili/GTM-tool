@@ -102,6 +102,7 @@ def needs_theme(steps: list[Step]) -> bool:
     return step is not None and step.agent == "pipeline"
 
 
+NO_TEMPLATE = "This slot's channel has no saved template (owner, persona, motion and steps), so the agent cannot start."
 WAIT_FOR_THEME = f"{next_action.THEME_WAIT}: accept an idea for this channel in Backlog (Up next), or type one on this run. The agent drafts once it is in."
 
 
@@ -144,6 +145,8 @@ async def start_due(session: AsyncSession, today: date, now: datetime) -> int:
     waiting = (await session.scalars(select(Run).where(Run.agent_state == "waiting").order_by(Run.period_start).limit(20))).all()
     for run in waiting:
         seq = await seq_of(session, run)
+        if seq is None and run.sequence_id is None:  # a slot with no sequence and no saved channel template: say so once, never skip it silently
+            run.agent_message = NO_TEMPLATE
         if seq is None or seq.status != "approved":
             continue
         steps = await run_steps.steps_for(session, seq.id, run)  # a run's own copy (an agent step switched off there never starts a paid run)
@@ -355,6 +358,9 @@ async def finish(session: AsyncSession, studio: StudioRunRecord, *, status: str,
     studio.ingested_at = now
     run = await session.get(Run, _run_of(studio)) if _run_of(studio) else None
     seq = await seq_of(session, run)
+    if run is not None and seq is None and run.sequence_id is None:  # a paid answer for a slot whose channel has no template: shown, never discarded
+        run.agent_state, run.agent_message = agent_gate.STATE, f"Needs attention: {NO_TEMPLATE} The answer came back but there is nothing to land it in. Nothing was retried or spent."
+        return
     if run is None or seq is None:
         return
     if (studio.request or {}).get("stage") == "recheck":
