@@ -1,6 +1,7 @@
 /** A structured (JSON) draft of any kind that is not a page, article or comparison page: a case study, a video script, a listing, anything the pipeline writes as JSON.
  * Read for the Preview and the Edit tab; the stored text is never changed by reading it, and an edit writes the same JSON back with every key it did not touch kept. */
 import { stripSourceTags } from "./stripSourceTags";
+import { UTM_TOKEN } from "@/features/marketing/toolpublish/copyText";
 
 export type Obj = Record<string, unknown>;
 export const isObj = (value: unknown): value is Obj => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -25,8 +26,6 @@ export const plain = (value: string): string =>
       .replace(/\\"/g, '"'),
   ).replace(BARE_TAG, "").replace(UTM_TOKEN, "");  // bracketed tags go first, so a bracketed id never leaves empty brackets behind
 
-/** An unfilled link placeholder the agent left in the words ("{UTM_LINK}"): hidden, with the space before it, never shown raw. */
-const UTM_TOKEN = /[ \t]*\{UTM_[A-Z_]*\}/g;
 const ID = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 /** A value that is nothing but an id (an Asset ID): the Preview hides it, the stored text is untouched. */
 export const bareId = (value: unknown): boolean => typeof value === "string" && new RegExp(`^\\s*${ID}\\s*$`, "i").test(value);
