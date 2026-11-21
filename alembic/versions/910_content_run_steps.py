@@ -1,20 +1,20 @@
 """Flexible steps, slice 1 (Marketing Phase 1, track H): one copy of the template steps per run.
 
 Revision ID: 910
-Revises: 907
+Revises: 908
 Create Date: 2026-11-21
 
 Schema only, reversible, no backfill:
   * content_run_steps: new table, one row per step of one run (the template step it was copied from, order, on/off, label and the step's person, offset, channel, approver, agent), cascade-deleted with its run.
     Only runs made after this change, on a channel whose new flow is ON, get rows; every existing run has none and reads the sequence's own steps exactly as before.
   * No column is added to an existing table, no seed, no switch, no What's new row (paused until everything ships).
-Number and parent are placeholders; Build renumbers and re-parents on assembly (E2 holds 908).
+Re-parented by Build on assembly (train 557): 907 > 908 (piece fields, E2, train 556) > 910 (this). The number is kept.
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "910"
-down_revision = "907"
+down_revision = "908"
 branch_labels = None
 depends_on = None
 
