@@ -105884,6 +105884,108 @@
         "title": "StepIn",
         "type": "object"
       },
+      "StepLine": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "channel_id": {
+            "format": "uuid",
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "piece",
+              "slot"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "screen": {
+            "enum": [
+              "piece",
+              "plan",
+              "research"
+            ],
+            "title": "Screen",
+            "type": "string"
+          },
+          "sentence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentence"
+          },
+          "state": {
+            "default": "on_track",
+            "title": "State",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "title",
+          "channel",
+          "channel_id",
+          "step",
+          "screen",
+          "target_id"
+        ],
+        "title": "StepLine",
+        "type": "object"
+      },
+      "StepLines": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/StepLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "StepLines",
+        "type": "object"
+      },
       "StepPeople": {
         "properties": {
           "number": {
@@ -128721,6 +128823,59 @@
         "summary": "Retire Competitor Claim",
         "tags": [
           "competitor-claims"
+        ]
+      }
+    },
+    "/api/v2/content-myday/items": {
+      "get": {
+        "description": "One line per piece or slot in its current step on the viewer now, for channels with the new flow on. Flag off everywhere: no lines.",
+        "operationId": "content_myday_items",
+        "parameters": [
+          {
+            "description": "Your time zone; left out: your work zone, else IST, never UTC.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Your time zone; left out: your work zone, else IST, never UTC.",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepLines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Content Myday Items",
+        "tags": [
+          "content my day"
         ]
       }
     },
