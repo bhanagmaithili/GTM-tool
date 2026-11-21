@@ -10,7 +10,7 @@ from gtm.modules.content import posting, service as content
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.schemas import ContentPieceDetail, MarkPosted
 from gtm.modules.content_publish import access, service
-from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, NewFlowSettings, PublishProfileIn, PublishList
+from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, NewFlowSettings, PieceDoor, PublishProfileIn, PublishList
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound, Unprocessable
@@ -39,6 +39,16 @@ async def put_publish_settings(body: NewFlowSettings, session: DbSession, actor:
     await service.save_settings(session, body.people)
     await session.commit()
     return NewFlowSettings(**await service.settings_view(session))
+
+
+@router.get("/{piece_id}/page", response_model=PieceDoor)
+async def piece_page_door(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> PieceDoor:
+    """The piece page's door: open only when the piece's channel has the new flow on and you are Raghav's role or named. Reads only; the page's buttons use the existing approval endpoints."""
+    content.require_marketing(actor)
+    piece = await content.get(session, piece_id)
+    if not access.may_see(actor, await access.stored(session)):
+        return PieceDoor(open=False)
+    return PieceDoor(open=access.channel_on(await access.on_channels(session), piece.channel))
 
 
 async def _linkedin_piece(session: DbSession, actor, piece_id: uuid.UUID):
