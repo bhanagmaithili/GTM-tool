@@ -55729,6 +55729,21 @@
         "title": "LinkedinCsvResult",
         "type": "object"
       },
+      "LinkedinPosted": {
+        "properties": {
+          "url": {
+            "description": "The post address on LinkedIn. Required.",
+            "maxLength": 2000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "LinkedinPosted",
+        "type": "object"
+      },
       "LinkedinProfiles": {
         "properties": {
           "company": {
@@ -66982,6 +66997,29 @@
           "name"
         ],
         "title": "NewCompany",
+        "type": "object"
+      },
+      "NewFlowSettings": {
+        "properties": {
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 60,
+            "title": "Channels",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "title": "NewFlowSettings",
         "type": "object"
       },
       "NewItem": {
@@ -81475,6 +81513,38 @@
         "title": "PreviousEdition",
         "type": "object"
       },
+      "ProfileChoice": {
+        "properties": {
+          "key": {
+            "description": "'company' or a person's user id.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The LinkedIn address it opens, when one is saved.",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "url"
+        ],
+        "title": "ProfileChoice",
+        "type": "object"
+      },
       "ProfileIn": {
         "properties": {
           "url": {
@@ -84828,6 +84898,37 @@
         "title": "PublishDetailsIn",
         "type": "object"
       },
+      "PublishList": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PublishRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "PublishList",
+        "type": "object"
+      },
+      "PublishProfileIn": {
+        "properties": {
+          "profile": {
+            "description": "'company' or a user id with a saved profile.",
+            "maxLength": 64,
+            "title": "Profile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "title": "PublishProfileIn",
+        "type": "object"
+      },
       "PublishRefreshed": {
         "properties": {
           "changed": {
@@ -84846,6 +84947,142 @@
           "changed"
         ],
         "title": "PublishRefreshed",
+        "type": "object"
+      },
+      "PublishRow": {
+        "properties": {
+          "can_mark_posted": {
+            "description": "A person may mark it posted now (LinkedIn by hand only).",
+            "title": "Can Mark Posted",
+            "type": "boolean"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "destination": {
+            "enum": [
+              "framer",
+              "linkedin",
+              "brevo"
+            ],
+            "title": "Destination",
+            "type": "string"
+          },
+          "note": {
+            "description": "What happens next, in plain words.",
+            "title": "Note",
+            "type": "string"
+          },
+          "piece_id": {
+            "format": "uuid",
+            "title": "Piece Id",
+            "type": "string"
+          },
+          "post_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Address"
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "posted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted By"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LinkedIn only: the profile the author chose.",
+            "title": "Profile"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileChoice"
+            },
+            "title": "Profiles",
+            "type": "array"
+          },
+          "publish_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown, not edited: when it was approved (the channel schedule sets the date once track D lands).",
+            "title": "Publish Date"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "staged",
+              "posted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "description": "The approved text Copy text copies.",
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "piece_id",
+          "title",
+          "channel",
+          "destination",
+          "state",
+          "publish_date",
+          "text",
+          "can_mark_posted",
+          "note"
+        ],
+        "title": "PublishRow",
         "type": "object"
       },
       "PublishSlotChange": {
@@ -127578,6 +127815,230 @@
         "tags": [
           "content",
           "content"
+        ]
+      }
+    },
+    "/api/v2/content-publish": {
+      "get": {
+        "description": "Approved and posted pieces of the channels on the new flow, by destination.",
+        "operationId": "list_publish_rows",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "destination",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "framer",
+                    "linkedin",
+                    "brevo"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destination"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Publish Rows",
+        "tags": [
+          "content-publish"
+        ]
+      }
+    },
+    "/api/v2/content-publish/settings": {
+      "get": {
+        "operationId": "get_publish_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewFlowSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Publish Settings",
+        "tags": [
+          "content-publish"
+        ]
+      },
+      "put": {
+        "description": "Admins only: which channels use the new Publish flow and who may open it. Everything is off until set.",
+        "operationId": "put_publish_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFlowSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewFlowSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Publish Settings",
+        "tags": [
+          "content-publish"
+        ]
+      }
+    },
+    "/api/v2/content-publish/{piece_id}/linkedin-posted": {
+      "post": {
+        "description": "LinkedIn: after posting by hand, say where. The post address is required. Delegates to Mark as posted, so the asset and the measure are the same as today.",
+        "operationId": "mark_linkedin_posted",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkedinPosted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Linkedin Posted",
+        "tags": [
+          "content-publish"
+        ]
+      }
+    },
+    "/api/v2/content-publish/{piece_id}/profile": {
+      "put": {
+        "description": "LinkedIn: the author chooses which profile the post goes on. Kept in the piece's story; nothing is opened or posted.",
+        "operationId": "choose_profile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Profile",
+        "tags": [
+          "content-publish"
         ]
       }
     },

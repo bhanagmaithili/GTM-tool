@@ -41,7 +41,7 @@ class NewFlowSettings(BaseModel):
     people: list[uuid.UUID] = Field(default_factory=list, max_length=20)
 
 
-class ProfileIn(BaseModel):
+class PublishProfileIn(BaseModel):
     profile: str = Field(max_length=64, description="'company' or a user id with a saved profile.")
 
 

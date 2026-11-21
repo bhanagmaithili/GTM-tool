@@ -10,7 +10,7 @@ from gtm.modules.content import posting, service as content
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.schemas import ContentPieceDetail, MarkPosted
 from gtm.modules.content_publish import access, service
-from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, NewFlowSettings, ProfileIn, PublishList
+from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, NewFlowSettings, PublishProfileIn, PublishList
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound, Unprocessable
@@ -51,7 +51,7 @@ async def _linkedin_piece(session: DbSession, actor, piece_id: uuid.UUID):
 
 
 @router.put("/{piece_id}/profile", response_model=ContentPieceDetail)
-async def choose_profile(piece_id: uuid.UUID, body: ProfileIn, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+async def choose_profile(piece_id: uuid.UUID, body: PublishProfileIn, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
     """LinkedIn: the author chooses which profile the post goes on. Kept in the piece's story; nothing is opened or posted."""
     piece = await _linkedin_piece(session, actor, piece_id)
     content.need_status(piece, "approved")
