@@ -18,9 +18,28 @@ from gtm.modules.analytics.window import Window
 MOST_ROWS = 60
 
 
+def _family(channel: str | None) -> str | None:
+    """The kind of channel a person was reached or answered on: both LinkedIn step kinds are LinkedIn."""
+    return "linkedin" if channel and channel.startswith("linkedin") else channel
+
+
+def answered(channel: str | None, replies: list[Reply]) -> list[str]:
+    """Replies that came back on another channel than the one the campaign reached the person by: "2 · reached by email / answered by call". Same wording for LinkedIn and calls; the same channel says nothing extra."""
+    by: dict[str, int] = {}
+    for reply in replies:
+        if reply.source and _family(reply.source) != _family(channel):
+            by[reply.source] = by.get(reply.source, 0) + 1
+    reached = (channel_label(channel) if channel else "not recorded").lower()
+    return [f"{count} · reached by {reached} / answered by {channel_label(source).lower()}" for source, count in sorted(by.items())]
+
+
+def channel_label(channel: str | None) -> str:
+    return {"call": "call", "linkedin": "LinkedIn", "email": "email"}.get(_family(channel) or "", channels.label(channel))
+
+
 def _line(key: str, label: str, channel: str | None, sends: list[Send], replies: list[Reply], reps: list[ChannelLine] | None = None, bounces: list[Send] | None = None) -> ChannelLine:
     note = channels.note(channel, sends) or (f"{len(bounces)} bounced" if bounces and channel == "email" else None)
-    return ChannelLine(**_row(key, label, sends, replies, bounces=bounces or ()).model_dump(), channel=channel, note=note, reps=reps or [])
+    return ChannelLine(**_row(key, label, sends, replies, bounces=bounces or ()).model_dump(), channel=channel, note=note, answered=answered(channel, replies), reps=reps or [])
 
 
 def lines(parent: str, sends: list[Send], replies: list[Reply], names: dict[uuid.UUID | None, str], rep_level: bool, bounces: list[Send] | None = None) -> list[ChannelLine]:

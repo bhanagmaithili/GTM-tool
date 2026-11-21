@@ -80,6 +80,11 @@ function Line({
                 {line.note}
               </span>
             ) : null}
+            {line.answered?.map((text) => (
+              <span key={text} className="block truncate text-xs text-fg-muted" title={text}>
+                {text}
+              </span>
+            ))}
           </span>
         </span>
       </th>

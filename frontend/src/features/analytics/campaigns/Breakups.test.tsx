@@ -31,6 +31,7 @@ const channels = (rowKey: string, repLevel: boolean) => [
   line(`${rowKey}|ch:email`, "Email", {
     sent: 80,
     positive: 3,
+    answered: ["2 · reached by email / answered by call"],
     reps: repLevel
       ? [
           line(`${rowKey}|ch:email|by:u1`, "Ada", { sent: 50, positive: 1 }),
@@ -137,6 +138,7 @@ describe("a funnel row opened by channel, then by rep", () => {
     expect(chevron("Open Q4 CHRO by channel")).toHaveAttribute("aria-expanded", "true");
     expect(within(lineRow("Email")).getByText("80")).toBeInTheDocument();
     expect(within(lineRow("Call")).getByText("3 connected")).toBeInTheDocument();
+    expect(within(lineRow("Email")).getByText("2 · reached by email / answered by call")).toBeInTheDocument();
     expect(search()).toBe("?open=c1~all");
   });
 
