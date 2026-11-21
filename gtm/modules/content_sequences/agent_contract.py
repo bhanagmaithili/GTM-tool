@@ -24,6 +24,7 @@ CONTRACT_VERSION = "1.0"
 CUT_OFF = re.compile(r"cut off|truncat", re.IGNORECASE)
 TOKEN_ENV = "_truncated_repaired"  # Studio's result step sets this when it had to close a JSON string that the model's token cap cut
 AGENT_FIELD = "studio_agent"  # the step field CP1's channel template (marketing_plan.channel_template, not imported here) uses to name the Studio agent; a plain string key on purpose
+OPTIONAL_INPUTS = ("voice_style", "voice_style_label")  # extra input a new-flow channel's Content template adds (template_inputs.py); never required: an agent may ignore it and a payload without it is complete
 NEEDS_ATTENTION = "Needs attention"  # the one visible state a bad answer gives a piece and its My day row
 
 
