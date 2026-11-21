@@ -16,27 +16,30 @@ class Entry:
     name: str
     kind: str
     can: tuple[str, ...]  # the capabilities available today
-    channels: tuple[str, ...] = ()  # lower-case words in a plan channel's name
+    registry: tuple[str, ...] = ()  # the registry names (channel_types.REGISTRY) of the channels that use it by what they are
+    destination: tuple[str, ...] = ()  # a channel's setup Destination (Destination and publishing) that names it
+    source: tuple[str, ...] = ()  # a channel's setup Research source (Research inputs) that names it
+    where: tuple[str, ...] = ()  # a Communities "Where" that names it
     account_field: str | None = None  # the ONE saved non-secret value shown as the account
     tool: str | None = None  # the tool_sync key; None for the Google rows
 
 
-_PAGES = ("blog", "comparison", "pillar")
+_PAGES = ("Blog articles", "Comparison pages", "Pillar pages")
 
 ENTRIES: tuple[Entry, ...] = (
-    Entry(GOOGLE_SEARCH, "Search Console", SOURCE, ("read",), _PAGES),
-    Entry(GOOGLE_ANALYTICS, "Google Analytics (GA4)", SOURCE, ("read",), _PAGES),
-    Entry("beacontrack", "BeaconTrack (AI answers)", SOURCE, ("read",), ("ai answers", "aeo"), "project_url", "beacontrack"),
-    Entry("g2", "G2 (reviews)", SOURCE, ("read",), ("g2", "review"), "product_id", "g2"),
-    Entry("reddit_api", "Reddit (community reading)", SOURCE, ("read",), ("reddit", "communit"), None, "reddit_api"),
-    Entry("zoom", "Zoom (webinars)", SOURCE, ("read",), ("webinar",), "account_id", "zoom"),
-    Entry("framer", "Framer (website)", DESTINATION, ("draft", "live"), _PAGES, "project_url", "framer"),
-    Entry("brevo", "Brevo (email)", DESTINATION, ("read", "draft"), ("newsletter", "email"), None, "brevo"),
-    Entry("linkedin_page", "LinkedIn (company page)", DESTINATION, ("read",), ("linkedin", "founder", "employee"), "page_id", "linkedin_page"),
-    Entry("youtube", "YouTube (channel)", DESTINATION, ("read",), ("youtube", "video"), "channel_id", "youtube"),
-    Entry("video", "Video tool", DESTINATION, (), ("video",), None, "video"),
-    Entry("linkedin_ads", "LinkedIn (ads)", ADS, ("read",), ("linkedin ads", "paid", "ads"), "ad_account_id", "linkedin_ads"),
-    Entry("linkedin_leads", "LinkedIn (lead forms)", ADS, ("read",), ("linkedin ads", "lead"), "ad_account_id", "linkedin_leads"),
-    Entry("reddit_ads", "Reddit (ads)", ADS, ("read",), ("reddit ads", "paid", "ads"), "ad_account_id", "reddit_ads"),
-    Entry("google_ads", "Google Ads", ADS, ("read",), ("google ads", "paid", "ads"), "customer_id", "google_ads"),
+    Entry(GOOGLE_SEARCH, "Search Console", SOURCE, ("read",), ("Technical SEO",), source=("Search Console queries",)),
+    Entry(GOOGLE_ANALYTICS, "Google Analytics (GA4)", SOURCE, ("read",), source=("GA4 pages",)),
+    Entry("beacontrack", "BeaconTrack (AI answers)", SOURCE, ("read",), ("AI answers (AEO)",), source=("AI-answers data",), account_field="project_url", tool="beacontrack"),
+    Entry("g2", "G2 (reviews)", SOURCE, ("read",), ("Review sites",), source=("G2 reviews",), account_field="product_id", tool="g2"),
+    Entry("reddit_api", "Reddit (community reading)", SOURCE, ("read",), ("Reddit and communities",), destination=("Reddit",), where=("Reddit",), tool="reddit_api"),
+    Entry("zoom", "Zoom (webinars)", SOURCE, ("read",), ("Webinars",), account_field="account_id", tool="zoom"),
+    Entry("framer", "Framer (website)", DESTINATION, ("draft", "live"), (*_PAGES, "Account pages"), destination=("Framer",), account_field="project_url", tool="framer"),
+    Entry("brevo", "Brevo (email)", DESTINATION, ("read", "draft"), ("Newsletter",), destination=("Brevo",), tool="brevo"),
+    Entry("linkedin_page", "LinkedIn (company page)", DESTINATION, ("read",), ("LinkedIn company page", "Founder and leader posts"), destination=("LinkedIn profile", "LinkedIn company page"), account_field="page_id", tool="linkedin_page"),
+    Entry("youtube", "YouTube (channel)", DESTINATION, ("read",), ("YouTube",), destination=("YouTube",), account_field="channel_id", tool="youtube"),
+    Entry("video", "Video tool", DESTINATION, (), ("Prebuilt demo videos",), tool="video"),
+    Entry("linkedin_ads", "LinkedIn (ads)", ADS, ("read",), ("LinkedIn ads", "Persona ads"), account_field="ad_account_id", tool="linkedin_ads"),
+    Entry("linkedin_leads", "LinkedIn (lead forms)", ADS, ("read",), ("LinkedIn ads",), account_field="ad_account_id", tool="linkedin_leads"),
+    Entry("reddit_ads", "Reddit (ads)", ADS, ("read",), ("Reddit ads",), account_field="ad_account_id", tool="reddit_ads"),
+    Entry("google_ads", "Google Ads", ADS, ("read",), ("Remarketing",), account_field="customer_id", tool="google_ads"),
 )
