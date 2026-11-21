@@ -60,8 +60,46 @@ async def _deliver() -> dict:
                         assigned_to_id=alert.user_id, due_at=now + timedelta(days=alert.task.due_in_days),
                     ))
                     tasks += 1
+            told, closed = await _approvals_on_the_bell(session)
             await session.commit()
-        logger.info("alert_rules: %d due, %d sent, %d tasks", len(alerts), sent, tasks)
-        return {"due": len(alerts), "sent": sent, "tasks": tasks}
+        logger.info("alert_rules: %d due, %d sent, %d tasks, %d approvals told, %d closed", len(alerts), sent, tasks, told, closed)
+        return {"due": len(alerts), "sent": sent, "tasks": tasks, "approvals_told": told, "approvals_closed": closed}
     finally:
         await engine.dispose()
+
+
+async def _approvals_on_the_bell(session) -> tuple[int, int]:  # noqa: ANN001
+    """Every event approval waiting on someone is on that person's bell (in-app only: no push, no email), whether or not the "An event approval is waiting" rule is on.
+
+    Once per approval, step and round. One that has since been answered, withdrawn or moved on is closed (only the rows made here, marked in their payload).
+    """
+    from datetime import UTC
+    from datetime import datetime as _dt
+
+    from sqlalchemy import select as _select
+    from sqlalchemy import update as _update
+
+    from app.services.notifications import create_notification
+    from gtm.modules.events import approval_mine
+    from gtm.modules.inbox.service import NOTIFICATIONS as N
+    from gtm.platform import workspace
+
+    told = 0
+    wanted = await approval_mine.to_tell(session)
+    for user, w, key in wanted:
+        row = w.approval
+        before = (await session.execute(_select(N.c.id).where(N.c.user_id == user, N.c.dedup_key == key).limit(1))).first()
+        if before:
+            continue
+        what = f"{row.kind} approval" + (f" for {row.description}" if row.description else "")
+        await create_notification(session, user_id=user, type="approval_waiting", title=f"Approval waiting: {w.event_name}", body=f"A {what} is waiting for your answer.",
+                                  action_payload={"url": f"/approvals/{row.id}", "approval_id": str(row.id), approval_mine.MARK: True}, dedup_key=key, commit=False, push=False,
+                                  workspace=row.workspace if row.workspace in workspace.WORKSPACES else None)
+        told += 1
+    live = {(u, k) for u, _, k in wanted}
+    open_rows = (await session.execute(_select(N.c.id, N.c.user_id, N.c.dedup_key).where(N.c.type == "approval_waiting", N.c.accepted_at.is_(None), N.c.dismissed_at.is_(None),
+                                                                                       N.c.action_payload["pending_approval"].astext == "true"))).all()  # fmt: skip
+    gone = [i for i, user, key in open_rows if (user, key) not in live]
+    if gone:
+        await session.execute(_update(N).where(N.c.id.in_(gone)).values(accepted_at=_dt.now(UTC).replace(tzinfo=None)))
+    return told, len(gone)
