@@ -1,8 +1,9 @@
 import { useState } from "react";
 
 import { isApiError } from "@/shared/api/http";
-import { Button, ErrorState, Field, Input, Select, Skeleton, Textarea, toast } from "@/shared/ui";
+import { Button, Field, Input, Select, Skeleton, Textarea, toast } from "@/shared/ui";
 import { type Goal, type Person, useAddGoal, useArchiveGoal, useChangeTarget, useChannelGoals, useGoalOptions } from "./goalsApi";
+import { LoadFailed } from "../NoAccess";
 
 const problem = (error: unknown, fallback: string) => (isApiError(error) ? error.message : fallback);
 const day = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -163,7 +164,7 @@ export function ChannelGoalsCard({ channelId, people, canEdit = true }: { channe
   const goals = useChannelGoals(channelId);
   const [adding, setAdding] = useState(false);
   if (goals.isPending) return <Skeleton className="h-24 w-full" />;
-  if (goals.isError || !goals.data) return <ErrorState title="Couldn't load the goals." />;
+  if (goals.isError || !goals.data) return <LoadFailed error={goals.error} title="Couldn't load the goals." />;
   const { output, channel_goals: own, counts_toward: higher } = goals.data;
   return (
     <div className="flex flex-col gap-3 px-4 py-3">

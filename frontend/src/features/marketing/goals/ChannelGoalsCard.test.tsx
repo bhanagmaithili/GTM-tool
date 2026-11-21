@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -67,5 +68,17 @@ describe("ChannelGoalsCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add goal" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ level: "channel", applies_to: "c1", metric: "meetings", target: 12, measured: "month", owner_user_id: "u1", effective_from: "period_start" });
+  });
+
+  it("says there is no access when the server answers 403, and a plain line for any other failure", async () => {
+    const answer = (status: number) => vi.fn(() => Promise.resolve(new Response(JSON.stringify({ title: "Failed" }), { status, headers: { "Content-Type": "application/problem+json" } })));
+    vi.stubGlobal("fetch", answer(403));
+    const inRouter = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><ChannelGoalsCard channelId="c1" people={[]} /></MemoryRouter></QueryClientProvider>);
+    const first = inRouter();
+    expect(await screen.findByText("You do not have access to this page")).toBeInTheDocument();
+    first.unmount();
+    vi.stubGlobal("fetch", answer(500));
+    inRouter();
+    expect(await screen.findByText("Couldn't load the goals.")).toBeInTheDocument();
   });
 });

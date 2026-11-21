@@ -6,15 +6,16 @@ import { describe, expect, it, vi } from "vitest";
 
 import { navFor } from "@/app/shell/nav";
 import type { WorkflowChannelDetail, WorkflowChannelRow } from "@/shared/api/generated/model";
+import { ApiError } from "@/shared/api/http";
 import { ChannelSetupPage } from "./ChannelSetupPage";
 import { WorkflowChannelsPage } from "./WorkflowChannelsPage";
 
-const h = vi.hoisted(() => ({ detail: null as unknown, save: vi.fn(), flow: vi.fn(), rows: [] as unknown[] }));
+const h = vi.hoisted(() => ({ detail: null as unknown, save: vi.fn(), flow: vi.fn(), rows: [] as unknown[], error: null as unknown }));
 vi.mock("../goals/ChannelGoalsCard", () => ({ ChannelGoalsCard: ({ channelId }: { channelId: string }) => <p>Goals card for {channelId}</p> }));
 vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
-  useWorkflowChannels: () => ({ isPending: false, isError: false, data: { channels: h.rows, categories: ["Content", "Events"], statuses: [{ value: "active", label: "Active" }, { value: "draft", label: "Draft (not started)" }] } }),
+  useWorkflowChannels: () => ({ isPending: false, isError: !!h.error, error: h.error, data: h.error ? undefined : { channels: h.rows, categories: ["Content", "Events"], statuses: [{ value: "active", label: "Active" }, { value: "draft", label: "Draft (not started)" }] } }),
   useWorkflowChannelTypes: () => ({ isPending: false, isError: false, data: Array.from({ length: 13 }, (_, n) => ({ key: `t${n}`, label: `Type ${n}`, unit: "a piece", sections: ["Identity"], steps: ["Draft"], editable: n < 3, channels: n === 0 ? 40 : 1 })) }),
-  useWorkflowChannel: () => ({ isPending: false, isError: false, data: h.detail }),
+  useWorkflowChannel: () => ({ isPending: false, isError: !!h.error, error: h.error, data: h.error ? undefined : h.detail }),
   useWorkflowSaveSetup: () => ({ mutate: h.save, isPending: false }),
   useWorkflowNewFlow: () => ({ mutate: h.flow, isPending: false }),
   getWorkflowChannelQueryKey: () => ["c"], getWorkflowChannelsQueryKey: () => ["cs"],
@@ -108,5 +109,20 @@ describe("the Workflows menu item", () => {
     expect(labels((c) => c !== "marketing_admin")).not.toContain("Workflows");
     expect(labels(() => true).filter((l) => l === "Workflows")).toHaveLength(1);
     for (const workspace of ["sales", "partner"] as const) expect(navFor(() => true, workspace).flatMap((g) => g.items.map((i) => i.label))).not.toContain("Workflows");
+  });
+});
+
+describe("Workflows: no access", () => {
+  it("shows the no-access message with a Back link on the channels page and on a channel's page when the server answers 403, and a plain line otherwise", () => {
+    h.error = new ApiError(403, "Forbidden");
+    wrap(<WorkflowChannelsPage />);
+    expect(screen.getByText("You do not have access to this page")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Back/ })).toBeInTheDocument();
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    expect(screen.getAllByText("You do not have access to this page")).toHaveLength(2);
+    h.error = new ApiError(500, "Oops");
+    wrap(<WorkflowChannelsPage />);
+    expect(screen.getByText("The channels could not load")).toBeInTheDocument();
+    h.error = null;
   });
 });

@@ -6,10 +6,11 @@ import { Link, useParams } from "react-router-dom";
 import { getWorkflowChannelQueryKey, getWorkflowChannelsQueryKey, useWorkflowChannel, useWorkflowNewFlow, useWorkflowSaveSetup } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
 import type { WorkflowChannelDetail, WorkflowSection, WorkflowStep } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
-import { Button, ErrorState, Field, Page, PageHeader, Select, Skeleton, Switch, Tag, toast } from "@/shared/ui";
+import { Button, Field, Page, PageHeader, Select, Skeleton, Switch, Tag, toast } from "@/shared/ui";
 import { ChannelGoalsCard } from "../goals/ChannelGoalsCard";
 import { FieldInput, shown, visible, type Values } from "./FieldInput";
 import { StepsEditor } from "./StepsEditor";
+import { LoadFailed } from "../NoAccess";
 
 const problem = (e: unknown) => (isApiError(e) ? e.message : "It didn't save. Try again.");
 
@@ -48,7 +49,7 @@ export function ChannelSetupPage() {
   const refresh = () => { void queryClient.invalidateQueries({ queryKey: getWorkflowChannelQueryKey(channelId) }); void queryClient.invalidateQueries({ queryKey: getWorkflowChannelsQueryKey() }); };
   const dirty = useMemo(() => Object.keys(edited).length > 0 || steps !== null || owner !== (data?.channel.owner?.id ?? "") || status !== (data?.channel.status ?? ""), [edited, steps, owner, status, data]);
   if (query.isPending) return <Page><Skeleton className="m-6 h-64" /></Page>;
-  if (query.isError || !data) return <Page><ErrorState title="This channel could not load" /></Page>;
+  if (query.isError || !data) return <Page><LoadFailed error={query.error} title="This channel could not load" /></Page>;
   const ch = data.channel;
   const readOnly = !ch.editable;
   const onSave = () => {

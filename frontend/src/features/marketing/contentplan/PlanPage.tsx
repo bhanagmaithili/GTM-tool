@@ -3,8 +3,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { formatDate } from "@/shared/lib/format";
-import { Button, Dialog, EmptyState, ErrorState, Field, Input, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
+import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
 import { type SlotBrief, type SlotItem, useMoveDate, useSaveBrief, useSlotOptions, useSlots } from "./planApi";
+import { LoadFailed } from "../NoAccess";
 
 const EMPTY: SlotBrief = { topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null };
 
@@ -44,7 +45,7 @@ export function PlanPage() {
         {list.isLoading ? (
           <Spinner />
         ) : list.error ? (
-          <ErrorState title="Plan didn't load" />
+          <LoadFailed error={list.error} title="Plan didn't load" />
         ) : (
           <>
             {(list.data?.notes ?? []).map((n) => (
