@@ -22193,6 +22193,46 @@
             "title": "Created At",
             "type": "string"
           },
+          "cta_route": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the piece's call to action points, if set.",
+            "title": "Cta Route"
+          },
+          "cta_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call to action's words set on the piece, if any.",
+            "title": "Cta Text"
+          },
+          "editor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rich",
+                  "plain"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The piece's own editor choice; empty = the channel's setting.",
+            "title": "Editor"
+          },
           "empty_note": {
             "anyOf": [
               {
@@ -22256,6 +22296,12 @@
               }
             ],
             "title": "Link"
+          },
+          "new_flow": {
+            "default": false,
+            "description": "The piece's channel is on the new content flow (mp_channel.new_flow). False for every channel until the cutover.",
+            "title": "New Flow",
+            "type": "boolean"
           },
           "next_step": {
             "anyOf": [
@@ -22364,6 +22410,14 @@
             "title": "Rechecking",
             "type": "boolean"
           },
+          "required_missing": {
+            "description": "New flow only: the channel's ticked required fields that are still empty, with what to do. Empty on any other channel.",
+            "items": {
+              "$ref": "#/components/schemas/MissingField"
+            },
+            "title": "Required Missing",
+            "type": "array"
+          },
           "research_notes": {
             "anyOf": [
               {
@@ -22375,6 +22429,12 @@
             ],
             "description": "The research notes an author pasted for an article or a comparison page (what the content pipeline's drafter reads as research); empty for every other kind or until set.",
             "title": "Research Notes"
+          },
+          "rich_editor": {
+            "default": true,
+            "description": "Open the rich editor (the piece's choice, else the channel's Editor setting, else rich). Only used when new_flow is true.",
+            "title": "Rich Editor",
+            "type": "boolean"
           },
           "stage": {
             "default": 1,
@@ -22528,6 +22588,45 @@
               }
             ],
             "title": "Competitor"
+          },
+          "cta_route": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Route"
+          },
+          "cta_text": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Text"
+          },
+          "editor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rich",
+                  "plain"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Editor"
           },
           "fact_ids": {
             "anyOf": [
@@ -22761,6 +22860,48 @@
             ],
             "description": "The competitor a comparison page compares us with. When the admin switch is on, a comparison page can't be sent for review without it.",
             "title": "Competitor"
+          },
+          "cta_route": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the call to action points: an https address, a path, or a route name mapped in the Framer slot's cta_links.",
+            "title": "Cta Route"
+          },
+          "cta_text": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call to action's words, when set on the piece; Framer uses them in place of the draft's own.",
+            "title": "Cta Text"
+          },
+          "editor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rich",
+                  "plain"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which editor this piece opens in on the new flow; empty = the channel's setting.",
+            "title": "Editor"
           },
           "fact_ids": {
             "description": "Approved facts about that customer it uses; each must be approved and unexpired when it is approved.",
@@ -23063,6 +23204,46 @@
             "title": "Created At",
             "type": "string"
           },
+          "cta_route": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the piece's call to action points, if set.",
+            "title": "Cta Route"
+          },
+          "cta_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The call to action's words set on the piece, if any.",
+            "title": "Cta Text"
+          },
+          "editor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rich",
+                  "plain"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The piece's own editor choice; empty = the channel's setting.",
+            "title": "Editor"
+          },
           "empty_note": {
             "anyOf": [
               {
@@ -23172,6 +23353,12 @@
             ],
             "description": "Posted without a link: 'Measure not started: no link'; empty otherwise.",
             "title": "Measure Note"
+          },
+          "new_flow": {
+            "default": false,
+            "description": "The piece's channel is on the new content flow (mp_channel.new_flow). False for every channel until the cutover.",
+            "title": "New Flow",
+            "type": "boolean"
           },
           "next_step": {
             "anyOf": [
@@ -23314,6 +23501,14 @@
             "title": "Rechecking",
             "type": "boolean"
           },
+          "required_missing": {
+            "description": "New flow only: the channel's ticked required fields that are still empty, with what to do. Empty on any other channel.",
+            "items": {
+              "$ref": "#/components/schemas/MissingField"
+            },
+            "title": "Required Missing",
+            "type": "array"
+          },
           "research_notes": {
             "anyOf": [
               {
@@ -23325,6 +23520,12 @@
             ],
             "description": "The research notes an author pasted for an article or a comparison page (what the content pipeline's drafter reads as research); empty for every other kind or until set.",
             "title": "Research Notes"
+          },
+          "rich_editor": {
+            "default": true,
+            "description": "Open the rich editor (the piece's choice, else the channel's Editor setting, else rich). Only used when new_flow is true.",
+            "title": "Rich Editor",
+            "type": "boolean"
           },
           "run_actions": {
             "anyOf": [
@@ -65462,6 +65663,26 @@
           "can_re_enrich"
         ],
         "title": "MissingData",
+        "type": "object"
+      },
+      "MissingField": {
+        "properties": {
+          "field": {
+            "description": "Which required field: title, body, meta_description, slug, cta, sources or internal_links.",
+            "title": "Field",
+            "type": "string"
+          },
+          "reason": {
+            "description": "What to do about it, in plain words.",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "reason"
+        ],
+        "title": "MissingField",
         "type": "object"
       },
       "ModelUsage": {

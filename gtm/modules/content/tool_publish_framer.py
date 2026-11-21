@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.brevo import ToolError
 from gtm.integrations.framer import TEST_SLUG, Framer
-from gtm.modules.content import account_pages, draft_text, live_asset, page_html
+from gtm.modules.content import account_pages, draft_text, live_asset, page_html, piece_fields
 from gtm.modules.content.tool_publish_framer_channels import BY_SLOT, CHANNELS, FRAMER_SLOTS, Channel
 from gtm.modules.content import tool_publish as rules
 from gtm.modules.content.models import ContentPieceRecord as Piece
@@ -80,9 +80,9 @@ def _why_not(channel: Channel):
     return why_not
 
 
-async def _collection(call: Call, channel: Channel) -> dict[str, Any]:
+async def _collection(call: Call, channel: Channel, from_setup: str | None = None) -> dict[str, Any]:
     """The slot's collection (by name or id), with every field the CRM fills in. Anything missing or mistyped is said in plain words."""
-    wanted = _text(call.settings, "collection") or channel.collection
+    wanted = _text(call.settings, "collection") or from_setup or channel.collection  # the slot's own setting, else the piece channel's setup, else the built-in name
     found = next((c for c in await _asking(call.client.collections()) if wanted in (c["name"], c["id"])), None)
     if found is None:
         raise ToolSaysNo(f'There is no CMS collection called "{wanted}" in the Framer project.')
@@ -92,7 +92,8 @@ async def _collection(call: Call, channel: Channel) -> dict[str, Any]:
 
 
 async def _author(session: AsyncSession, piece: Piece) -> str:
-    user = await session.scalar(select(UserRecord).where(UserRecord.id == piece.author_id)) if piece.author_id else None
+    who = piece.byline_id or piece.author_id  # the byline the author set on the piece, else the author
+    user = await session.scalar(select(UserRecord).where(UserRecord.id == who)) if who else None
     return (user.name or user.email) if user else ""
 
 
@@ -122,7 +123,7 @@ async def _check_ready(call: Call, piece: Piece, row: Row, channel: Channel, see
 
 async def _write(call: Call, piece: Piece, row: Row, channel: Channel, seen: draft_text.View) -> Outcome:
     """Write the piece into its draft item (Framer finds it by CRM ID, so the same item is written again and never a second one) and say what was sent. Always a draft."""
-    collection = await _collection(call, channel)
+    collection = await _collection(call, channel, await piece_fields.framer_collection(call.session, piece))
     extra = {**(row.details or {}), "author": await _author(call.session, piece)}
     if channel.needs_account:
         extra["account"] = await account_pages.name_of(call.session, piece.account_id)
@@ -142,7 +143,7 @@ async def _write(call: Call, piece: Piece, row: Row, channel: Channel, seen: dra
 
 
 def _view(call: Call, piece: Piece, row: Row | None = None) -> draft_text.View:
-    return draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, _text(call.settings, "cta_links"), piece.kind, str(((row.details if row else None) or {}).get("competitor") or ""))  # a structured draft becomes the words and meta Framer needs; plain text is as it was
+    return draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, _text(call.settings, "cta_links"), piece.kind, str(((row.details if row else None) or {}).get("competitor") or ""), piece.cta_text, piece.cta_route)  # the piece's own call to action wins over the draft's; a structured draft becomes the words and meta Framer needs; plain text is as it was
 
 
 def _start(channel: Channel):

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from gtm.modules.content.draft_parts import comparison_parts
@@ -328,15 +328,38 @@ def _line(text: str) -> str:
     return " ".join(strip_source_tags(text).split())
 
 
-def view(body: str | None, meta_title: str | None, meta_description: str | None, slug: str | None, cta_links: str | None = None, kind: str | None = None, rival: str | None = None) -> View:
+def _own_cta(draft: Draft, text: str | None, route: str | None) -> Draft:
+    """The piece's own call to action (its cta_text and cta_route fields) replaces the draft's: its words, else the draft's own words; its route, else the draft's route. Nothing is added when there are no words at all."""
+    words = (text or "").strip() or draft.cta or next((w for _, w, _ in draft.cta_blocks if w), "")
+    if not words:
+        return draft
+    old = next((r for _, w, r in draft.cta_blocks if r), "")
+    return replace(draft, cta="", cta_blocks=(("end", words, (route or "").strip() or old),))
+
+
+def _plain_cta(text: str, words: str | None, route: str | None, links: dict[str, str]) -> str:
+    """A plain-text body gets the piece's call to action as a closing line, said once, linked only when its route is an address or one the admin mapped."""
+    said = (words or "").strip()
+    if not said or _norm(said) in _norm(_flat(text)):
+        return text
+    name = symbolic(route)
+    href = None if name else _address((route or "").strip())
+    href = href or links.get(name or _key(route or "")) or None
+    return f"{text.rstrip()}\n\n" + (f"[{said}]({href})" if href else said)
+
+
+def view(body: str | None, meta_title: str | None, meta_description: str | None, slug: str | None, cta_links: str | None = None, kind: str | None = None, rival: str | None = None, cta_text: str | None = None, cta_route: str | None = None) -> View:
     """The text to send and the effective meta and address: the piece's own fields win; an empty one is taken from the draft. A plain-text body comes back as it is, with the piece's own fields only.
 
     rival is the competitor's name the author typed (a comparison's table column and 'When to choose …' heading); kind is the piece's kind: for an article its closing "Request a demo" words are linked when the admin has mapped demo_request (link_closing_demo); no other kind is touched."""
     own = (meta_title or "", meta_description or "", slug or "")
     draft = parse(body, rival)
     links = link_map(cta_links)
+    if draft is not None and (cta_text or cta_route):
+        draft = _own_cta(draft, cta_text, cta_route)  # the piece's own call to action wins over the draft's
     if draft is None:
         text = rewrite_symbolic_links(body or "", links)
+        text = _plain_cta(text, cta_text, cta_route, links) if cta_text else text
         text = link_closing_demo(text, links) if kind == "article" else text
         return View(text, *own, structured=False)
     text = rewrite_symbolic_links(to_text(draft, links), links)
