@@ -32,9 +32,12 @@ async def holidays(session: AsyncSession) -> frozenset[date]:
 
 
 async def sequence_for(session: AsyncSession, channel: str) -> Sequence | None:
-    """The sequence a channel's slots hang on: the oldest one for that channel that is not paused. Plan never makes a sequence."""
-    rows = (await session.scalars(select(Sequence).where(Sequence.status != "paused").order_by(Sequence.created_at, Sequence.id))).all()
+    """The sequence a channel's slots hang on: the oldest APPROVED one for that channel, the one the old runner would use (a draft, awaiting-approval or paused sequence is never used). Plan never makes a sequence."""
+    rows = (await session.scalars(select(Sequence).where(Sequence.status == "approved").order_by(Sequence.created_at, Sequence.id))).all()
     return next((s for s in rows if flag.norm(s.channel) == flag.norm(channel)), None)
+
+
+NO_APPROVED = "{channel}: no approved sequence, so no slots are made. Approve this channel's sequence first."
 
 
 def _planned(run: Run) -> date | None:
@@ -52,7 +55,7 @@ async def create_ahead(session: AsyncSession, today: date, now: datetime) -> lis
     for channel in sorted(await flag.channels_on(session)):
         seq = await sequence_for(session, channel)
         if seq is None:
-            out.append({"channel": channel, "created": 0, "note": "This channel has no sequence yet, so there is nothing to hang slots on. Set one up first."})
+            out.append({"channel": channel, "created": 0, "note": NO_APPROVED.format(channel=channel)})
             continue
         row = await flag.channel_of(session, seq.channel)
         if row is None or output_goal.status_of(row) != "active":
@@ -139,13 +142,14 @@ async def listing(session: AsyncSession, *, channel: str | None = None) -> SlotL
     """Open slots of new-flow channels: To plan (brief not complete) and In queue (brief complete, waiting for the day). Triggered slots are past Plan."""
     on = await flag.channels_on(session)
     if not on:
-        return SlotList(to_plan=[], in_queue=[], channels=[])
+        return SlotList(to_plan=[], in_queue=[], channels=[], notes=[])
+    notes = [NO_APPROVED.format(channel=c) for c in sorted(on) if await sequence_for(session, c) is None]  # said on the Plan page: nothing hangs on a draft
     rows = (await session.execute(select(Run, Sequence).join(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.in_(("to_plan", "in_queue"))).order_by(Run.publish_on, Run.period_start))).all()
     rows = [(r, s) for r, s in rows if flag.norm(s.channel) in on]
     channels = sorted({s.channel for _, s in rows if s.channel}, key=flag.norm)
     sets = {r.run_id: r for r in (await session.scalars(select(ResearchSet).where(ResearchSet.run_id.in_([r.id for r, _ in rows])))).all()} if rows else {}
     items = [_item(r, s, sets.get(r.id)) for r, s in rows if not channel or flag.norm(s.channel) == flag.norm(channel)]
-    return SlotList(to_plan=[i for i in items if i.slot_state == "to_plan"], in_queue=[i for i in items if i.slot_state == "in_queue"], channels=channels)
+    return SlotList(to_plan=[i for i in items if i.slot_state == "to_plan"], in_queue=[i for i in items if i.slot_state == "in_queue"], channels=channels, notes=notes)
 
 
 async def one(session: AsyncSession, run_id: uuid.UUID) -> SlotItem:

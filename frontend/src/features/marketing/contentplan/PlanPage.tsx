@@ -47,6 +47,11 @@ export function PlanPage() {
           <ErrorState title="Plan didn't load" />
         ) : (
           <>
+            {(list.data?.notes ?? []).map((n) => (
+              <p key={n} role="status" className="text-sm text-muted-foreground">
+                {n}
+              </p>
+            ))}
             <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={list.data?.to_plan ?? []} onOpen={setOpenId} showMissing />
             <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={list.data?.in_queue ?? []} onOpen={setOpenId} />
           </>

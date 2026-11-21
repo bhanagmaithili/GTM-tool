@@ -34,7 +34,7 @@ function show() {
 describe("PlanPage", () => {
   beforeEach(() => {
     cleanup();
-    api.list.mockReset().mockReturnValue({ to_plan: [slot()], in_queue: [slot({ run_id: "r2", slot_state: "in_queue", missing: [], brief: brief({ topic: "Invoices" }) })], channels: ["Blog articles"] });
+    api.list.mockReset().mockReturnValue({ to_plan: [slot()], in_queue: [slot({ run_id: "r2", slot_state: "in_queue", missing: [], brief: brief({ topic: "Invoices" }) })], channels: ["Blog articles"], notes: [] });
     api.save.mockReset().mockResolvedValue({});
     api.move.mockReset().mockResolvedValue({});
   });
@@ -62,7 +62,7 @@ describe("PlanPage", () => {
   });
 
   it("moves the publish date from the drawer", async () => {
-    api.list.mockReturnValue({ to_plan: [slot({ research_state: "approved", research_keywords: [{ keyword: "psa billing", impressions: 300, clicks: 9, source: "search_console" }] })], in_queue: [], channels: [] });
+    api.list.mockReturnValue({ to_plan: [slot({ research_state: "approved", research_keywords: [{ keyword: "psa billing", impressions: 300, clicks: 9, source: "search_console" }] })], in_queue: [], channels: [], notes: [] });
     show();
     await userEvent.click(screen.getByText("No topic yet"));
     expect((screen.getByRole("option", { name: /approved set for this slot/i }) as HTMLOptionElement).disabled).toBe(false);
@@ -71,5 +71,11 @@ describe("PlanPage", () => {
     await userEvent.type(input, "2026-12-11");
     await userEvent.click(screen.getByRole("button", { name: "Move date" }));
     expect(api.move).toHaveBeenCalledWith({ runId: "r1", publishOn: "2026-12-11" });
+  });
+
+  it("says why a channel on the new flow makes no slots when it has no approved sequence", () => {
+    api.list.mockReturnValue({ to_plan: [], in_queue: [], channels: [], notes: ["Blog articles: no approved sequence, so no slots are made. Approve this channel's sequence first."] });
+    show();
+    expect(screen.getByRole("status").textContent).toContain("no approved sequence");
   });
 });
