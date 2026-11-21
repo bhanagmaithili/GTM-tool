@@ -55,10 +55,12 @@ describe("Workflows: Channels", () => {
   });
 
   it("shows the chosen type with its badge, steps as a chain, setup tags and its channels grouped by category, and dims types with none in the chosen category", async () => {
-    h.rows = [row(1, { type_key: "t0", name: "Blog articles", category: "Content" }), row(2, { type_key: "t5", name: "LinkedIn ads", category: "Demand gen", editable: false }), row(3, { type_key: "t0", name: "Newsletter", category: "Content" })];
+    h.rows = [row(1, { type_key: "t0", name: "Blog articles", category: "Content" }), row(2, { type_key: "t5", name: "LinkedIn ads", category: "Demand gen", editable: false }), row(3, { type_key: "t0", name: "Newsletter (6 sequences)", display_name: "Newsletter", category: "Content" } as never)];
     wrap(<WorkflowChannelsPage />);
     await userEvent.click(screen.getByRole("radio", { name: "Channel types" }));
     const detail = screen.getByRole("region", { name: "Type 0" });
+    expect(within(detail).getByRole("link", { name: "Newsletter" })).toBeTruthy(); // the chip shows the spec name (display_name), not the plan's raw wording
+    expect(within(detail).queryByText(/sequences/)).toBeNull();
     expect(within(detail).getByText("Editable now")).toBeTruthy();
     expect(within(detail).getByLabelText("How a piece of work moves").textContent).toContain("Draft");
     expect(within(detail).getByText("2 of 3 channels use this type")).toBeTruthy();
