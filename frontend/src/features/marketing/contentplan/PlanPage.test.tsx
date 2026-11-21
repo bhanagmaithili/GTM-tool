@@ -166,4 +166,16 @@ describe("PlanPage", () => {
     show();
     expect(screen.queryByRole("button", { name: /^Run now:/ })).toBeNull();
   });
+
+  it("Run now is also on a started slot with no piece (Running, Needs attention) and never on one that is Done or has its piece", async () => {
+    api.list.mockReturnValue({
+      to_plan: [], in_queue: [], channels: ["Blog articles"], notes: [],
+      started: [slot({ run_id: "s1", slot_state: "triggered", lane: "running", piece_id: null, missing: [] }), slot({ run_id: "s2", publish_on: "2026-12-03", slot_state: "triggered", lane: "needs_attention", note: "Needs attention: no agent is named.", piece_id: null, missing: [] }),
+        slot({ run_id: "s3", publish_on: "2026-12-02", slot_state: "triggered", lane: "done", piece_id: "p1", missing: [] })],
+    });
+    show();
+    expect(screen.getAllByRole("button", { name: /^Run now:/ }).length).toBe(2);
+    await userEvent.click(screen.getAllByRole("button", { name: /^Run now:/ })[1]);
+    expect(api.run).toHaveBeenCalledWith("s2");
+  });
 });

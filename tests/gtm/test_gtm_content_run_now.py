@@ -79,3 +79,23 @@ async def test_create_slots_now_makes_the_first_slots_beyond_the_ahead_window_an
     again = (await slots.create_ahead(db_session, MON, now, first=True))[0]
     assert again["created"] == 0  # only a channel with no slots yet gets this; a second press adds nothing
     assert len((await db_session.scalars(select(RunStep))).all()) >= 1
+
+
+async def test_run_now_restarts_a_started_slot_that_never_made_a_piece_and_refuses_one_that_has_it(api, db_session):
+    _, ceo, *_ = await _team(db_session)
+    run = await _slot(db_session)
+    run.slot_state, run.agent_state, run.agent_message = "triggered", None, None  # Running: triggered, no agent state, no piece (the Sanity case)
+    await db_session.commit()
+    got = await api.post(f"{BASE}/slots/{run.id}/run-now", headers=ceo[1])
+    assert got.status_code == 200, got.text
+    await db_session.refresh(run)
+    assert run.agent_state == "drafted" and run.piece_id is not None, run.agent_message  # the stub drafted it
+    assert (await api.post(f"{BASE}/slots/{run.id}/run-now", headers=ceo[1])).status_code == 409  # it has its piece now
+    run.piece_id, run.slot_state, run.agent_state, run.agent_message = None, "triggered", "needs_attention", "Needs attention: old reason. Nothing was spent."  # the same slot, back in Needs attention with no piece
+    await db_session.commit()
+    assert (await api.post(f"{BASE}/slots/{run.id}/run-now", headers=ceo[1])).status_code == 200  # Needs attention is run again, the old reason cleared
+    await db_session.refresh(run)
+    assert run.agent_state == "drafted" and "old reason" not in (run.agent_message or "")
+    run.piece_id, run.agent_state = None, "queued"
+    await db_session.commit()
+    assert (await api.post(f"{BASE}/slots/{run.id}/run-now", headers=ceo[1])).status_code == 409  # its draft is running: not started twice

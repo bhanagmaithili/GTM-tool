@@ -127,7 +127,7 @@ export function PlanPage() {
             ))}
             <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={shown(list.data?.to_plan ?? [])} onOpen={setOpenId} showMissing onRun={admin ? run : undefined} running={running} />
             <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={shown(list.data?.in_queue ?? [])} onOpen={setOpenId} onRun={admin ? run : undefined} running={running} />
-            <SlotTable title="Started" empty="Nothing has started yet. A slot starts the moment its brief is complete and its keyword set is approved." items={shown(list.data?.started ?? [])} onOpen={setOpenId} showState />
+            <SlotTable title="Started" empty="Nothing has started yet. A slot starts the moment its brief is complete and its keyword set is approved." items={shown(list.data?.started ?? [])} onOpen={setOpenId} showState onRun={admin ? run : undefined} running={running} />
           </>
         )}
       </div>
@@ -167,9 +167,9 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun,
                 <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.note ? <span className="ml-2 text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}</span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
                 {onRun ? (
                   <td className="py-2 pr-3">
-                    <Button variant="secondary" size="sm" disabled={running === item.run_id} aria-label={`Run now: ${item.channel ?? item.sequence_name}, ${item.publish_on ?? "no date"}`} onClick={(e) => { e.stopPropagation(); onRun(item.run_id); }}>
+                    {item.piece_id || item.lane === "done" ? null : <Button variant="secondary" size="sm" disabled={running === item.run_id} aria-label={`Run now: ${item.channel ?? item.sequence_name}, ${item.publish_on ?? "no date"}`} onClick={(e) => { e.stopPropagation(); onRun(item.run_id); }}>
                       Run now
-                    </Button>
+                    </Button>}
                   </td>
                 ) : null}
               </tr>
