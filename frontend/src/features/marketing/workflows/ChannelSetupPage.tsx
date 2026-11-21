@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router-dom";
 import { getWorkflowChannelQueryKey, getWorkflowChannelsQueryKey, useWorkflowChannel, useWorkflowNewFlow, useWorkflowSaveSetup } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
 import type { WorkflowChannelDetail, WorkflowSection, WorkflowStep } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
+import { useMe } from "@/shared/session/me";
 import { Button, ErrorState, Field, Page, PageHeader, Select, Skeleton, Switch, Tag, toast } from "@/shared/ui";
 import { ChannelGoalsCard } from "../goals/ChannelGoalsCard";
 import { FieldInput, shown, visible, type Values } from "./FieldInput";
@@ -34,6 +35,8 @@ export function ChannelSetupPage() {
   const queryClient = useQueryClient();
   const save = useWorkflowSaveSetup();
   const flow = useWorkflowNewFlow();
+  const { data: me } = useMe();
+  const isCeo = me?.role === "ceo";
   const [owner, setOwner] = useState("");
   const [status, setStatus] = useState("");
   const [reason, setReason] = useState("");
@@ -98,8 +101,8 @@ export function ChannelSetupPage() {
           </section>
         ) : null}
         <section className="flex items-center justify-between gap-3 rounded-md border border-line-subtle p-3" aria-label="New flow">
-          <div><h2 className="text-sm font-semibold">New flow</h2><p className="text-xs text-fg-muted">Off by default. It only marks this channel for the new content flow; the old screens work as before and nothing is scheduled or sent.</p></div>
-          <Switch label="New flow for this channel" checked={ch.new_flow} disabled={readOnly || flow.isPending} onChange={toggleFlow} />
+          <div><h2 className="text-sm font-semibold">New flow</h2><p className="text-xs text-fg-muted">Off by default. It only marks this channel for the new content flow; the old screens work as before and nothing is scheduled or sent.</p>{isCeo ? null : <p className="text-xs font-medium text-fg-muted">Switching a channel on is done by the CEO after sign-off</p>}</div>
+          <Switch label="New flow for this channel" checked={ch.new_flow} disabled={readOnly || !isCeo || flow.isPending} onChange={toggleFlow} />
         </section>
       </div>
     </Page>
