@@ -134,7 +134,7 @@ IDENTITY = (Field("what_for", "What it is for", "text", (), None, False, "Up to 
 INACTIVE: frozenset[tuple[str, str]] = frozenset({
     ("Identity", "what_for"),
     ("People", "backup"), ("People", "escalate_after"), ("People", "escalate_to"),
-    *(("Content template", k) for k in ("allow_attachments", "attachment_types", "max_length", "default_cta", "byline", "cta_link")),  # piece_type, voice and checker are read now (template_inputs.py, content.piece_types, content.checkers)
+    *(("Content template", k) for k in ("allow_attachments", "attachment_types", "default_cta", "byline", "cta_link")),  # piece_type, voice, checker and max_length are read now (template_inputs.py, content.piece_types, content.checkers, content.piece_fields); byline and cta_link are not read yet
     *(("Destination and publishing", k) for k in ("profiles", "publish_mode", "preferred_time", "time_zone", "marked_posted", "live_pattern", "tell_posted")),
     *(("Research inputs", k) for k in ("min_impressions", "suggestions")),
     *(("Notifications", k) for k in ("send_by", "digest", "chat_space")),

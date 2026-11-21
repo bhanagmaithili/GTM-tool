@@ -21,6 +21,7 @@ from gtm.platform.errors import Unprocessable
 
 _LINK = re.compile(r"\]\(\s*<?([^)\s>]+)")
 _SOURCE = re.compile(r"\[S:[^\]]+\]")
+_COUNT = re.compile(r"\s*\(\d+\)\s*$")  # the count a plan channel carries in its name: "Pillar pages (5)"
 
 
 async def records(session: AsyncSession) -> dict[str, ChannelRecord]:
@@ -121,13 +122,30 @@ async def decorate(session: AsyncSession, pieces: list[Piece], items: list[Conte
         item.required_missing = [MissingField(field=f, reason=r) for f, r in missing(piece, record, n_files.get(piece.id, 0))] if record else []
 
 
+def max_length(record: ChannelRecord) -> int:
+    """The channel's own "Maximum length (characters)" (Content template): a whole number above 0, else 0 = no limit (unset, empty, 0, negative or not a number)."""
+    try:
+        return max(int(_template(record).get("max_length") or 0), 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def too_long(piece: Piece, record: ChannelRecord) -> str | None:
+    """A plain sentence when the piece's text is over the channel's own limit (the same text the author reads: a structured draft counts as its written text), else None. This BLOCKS sending for review; the contract's length ranges (S0) stay warnings."""
+    limit = max_length(record)
+    size = len(draft_text.view(piece.body or "", None, None, None, None, piece.kind).text.strip()) if limit else 0
+    return f"Length {size:,} is above the {limit:,} limit for {_COUNT.sub('', record.name).strip()}" if limit and size > limit else None
+
+
 async def need_required(session: AsyncSession, piece: Piece) -> None:
-    """Send for review on a new-flow channel says what is missing, in words, and stops: never a silent block. Any other channel is unchanged."""
+    """Send for review on a new-flow channel says what is missing, or too long, in words, and stops: never a silent block. Any other channel is unchanged."""
     record = record_of(await records(session), piece.channel)
     if record is None:
         return
-    if left := missing(piece, record, await piece_files.count_of(session, piece.id)):
-        raise Unprocessable("Fill these in before sending it for review: " + " ".join(f"{reason}" for _, reason in left))
+    left, over = missing(piece, record, await piece_files.count_of(session, piece.id)), too_long(piece, record)
+    if left or over:
+        said = ["Fill these in before sending it for review: " + " ".join(reason for _, reason in left)] if left else []
+        raise Unprocessable(" ".join([*said, f"{over}. Shorten it before sending it for review."] if over else said))
 
 
 async def framer_collection(session: AsyncSession, piece: Piece) -> str | None:
