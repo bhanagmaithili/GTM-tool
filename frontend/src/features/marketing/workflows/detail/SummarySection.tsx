@@ -1,6 +1,7 @@
 import type { WorkflowChannelDetail } from "@/shared/api/generated/model";
 import { formatDay } from "@/shared/lib/format";
 import { Badge, Tag } from "@/shared/ui";
+import { ApproveSetupButton } from "../sections/ApproveSetupButton";
 import { useChannelTemplate } from "../sections/useChannelTemplate";
 import { SectionFrame } from "./SectionFrame";
 
@@ -35,6 +36,10 @@ export function SummarySection({ data }: { data: WorkflowChannelDetail }) {
         </div>
         {row("Next slot", data.next_slot_on ? formatDay(data.next_slot_on) : undefined, "No open slot")}
         {row("Last problem", data.last_problem ?? undefined, "None")}
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+          <dt className="w-40 shrink-0 text-fg-muted">Setup approval</dt>
+          <dd className="min-w-0"><ApproveSetupButton data={data} /></dd>
+        </div>
         {row("Still to fill in", gaps.length ? gaps.join("; ") : undefined, "Nothing")}
       </dl>
     </SectionFrame>

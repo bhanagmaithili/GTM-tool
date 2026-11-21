@@ -14,7 +14,8 @@ const h = vi.hoisted(() => ({ role: "ceo", detail: null as unknown, templateEdit
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role } }) }));
 vi.mock("./sections/SectionPeople", () => ({ SectionPeople: () => <p>People section</p> }));
 vi.mock("./sections/SectionSteps", () => ({ SectionSteps: () => <p>Steps section</p> }));
-vi.mock("./sections/useChannelTemplate", () => ({ useChannelTemplate: () => ({ query: { isPending: false }, view: { editable: h.templateEditable, template: { approver_ids: h.approvers } } }) }));
+vi.mock("./sections/ApproveSetupButton", () => ({ ApproveSetupButton: () => <button type="button">Approve setup</button> }));
+vi.mock("./sections/useChannelTemplate", () => ({ useChannelTemplate: () => ({ save: vi.fn(), saving: false, query: { isPending: false }, view: { editable: h.templateEditable, template: { approver_ids: h.approvers } } }) }));
 vi.mock("./sections/SectionApproval", () => ({ SectionApproval: () => <p>Approval section</p> }));
 const openSection = async (name: string) => userEvent.click(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name }));
 vi.mock("../goals/ChannelGoalsCard", () => ({ ChannelGoalsCard: ({ channelId }: { channelId: string }) => <p>Goals card for {channelId}</p> }));
