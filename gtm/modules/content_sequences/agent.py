@@ -225,6 +225,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         from gtm.modules.content_sequences import package_page  # lazy: package_page reads the content package's publish settings
 
         payload.update(await package_page.extras(session, piece))  # cta (the demo_request destination) and, when the Framer base and slug are known, expected_page_url
+        await template_inputs.add_to_package(session, payload, piece)  # a new-flow channel's byline and call-to-action link (the piece's own win)
     if request.get("stage") == "package" and piece is not None:
         who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
         payload["piece"] = {"title": plain_names.plain(piece.title), "body": piece.body, "kind": piece.kind, "channel": plain_names.plain(piece.channel)}
