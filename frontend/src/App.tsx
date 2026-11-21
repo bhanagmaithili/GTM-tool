@@ -70,6 +70,7 @@ const Tier1ReportPage = lazy(() => import("@/features/marketing/abm/Tier1ReportP
 const MarketingMyDayPage = lazy(() => import("@/features/marketing/myday/MyDayTabs"));
 const MarketingTasksRedirect = lazy(() => import("@/features/marketing/myday/MarketingTasksRedirect"));
 const ControlPanelPage = lazy(() => import("@/features/controlpanel/ControlPanelPage"));
+const ConnectionsPage = lazy(() => import("@/features/marketing/connections/ConnectionsPage"));
 const ChannelReviewPage = lazy(() => import("@/features/marketing/channelreview/ChannelReviewPage"));
 const ContentReviewPage = lazy(() => import("@/features/marketing/review/ReviewSendPage"));
 const ContentApprovalLinkPage = lazy(() => import("@/features/contentApproval/ContentApprovalLinkPage"));
@@ -220,6 +221,7 @@ export default function App() {
                     <Route path="marketing/my-day" element={<WorkspacePage workspace="marketing"><MarketingMyDayPage /></WorkspacePage>} />
                     <Route path="marketing/control" element={<Navigate to="/marketing/control/overview" replace />} />
                     <Route path="marketing/control/:tab" element={<WorkspacePage workspace="marketing"><ControlPanelPage /></WorkspacePage>} />
+                    <Route path="marketing/workflows/connections" element={<WorkspacePage workspace="marketing"><ConnectionsPage /></WorkspacePage>} />
                     <Route path="marketing/review" element={<Navigate to="/marketing/review/weekly" replace />} />
                     <Route path="marketing/review/:tab" element={<WorkspacePage workspace="marketing"><ChannelReviewPage /></WorkspacePage>} />
                     <Route path="marketing/calendar" element={<WorkspacePage workspace="marketing"><MarketingCalendarPage /></WorkspacePage>} />

@@ -21274,6 +21274,130 @@
         "title": "ConnectLink",
         "type": "object"
       },
+      "ConnectionCapability": {
+        "properties": {
+          "available": {
+            "description": "The CRM can do this with this tool today. False is shown greyed.",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "read, draft, schedule, post or live.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "available"
+        ],
+        "title": "ConnectionCapability",
+        "type": "object"
+      },
+      "ConnectionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionRow"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ConnectionList",
+        "type": "object"
+      },
+      "ConnectionRow": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The connected account, from saved non-secret values only (a site, a page or an ad account id).",
+            "title": "Account"
+          },
+          "capabilities": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionCapability"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "description": "source, destination or ads.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_sync": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One plain line: why it is not connected, or what the last sync said.",
+            "title": "Note"
+          },
+          "status": {
+            "description": "connected, needs_sign_in or not_connected.",
+            "title": "Status",
+            "type": "string"
+          },
+          "tool": {
+            "description": "The tool's name.",
+            "title": "Tool",
+            "type": "string"
+          },
+          "used_by": {
+            "description": "The plan channels that read from or write to it, matched by name.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "tool",
+          "kind",
+          "status",
+          "capabilities"
+        ],
+        "title": "ConnectionRow",
+        "type": "object"
+      },
       "ConnectionTest": {
         "description": "How far a test call got, there and back.",
         "properties": {
@@ -155335,6 +155459,28 @@
         "summary": "Save Tool Values",
         "tags": [
           "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/connections": {
+      "get": {
+        "description": "Every research source, destination and ad platform with its status (connected, needs sign-in, not connected), the connected account, the last sync and the channels that use it. Reads only; no secret is returned.",
+        "operationId": "list_marketing_connections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Marketing Connections",
+        "tags": [
+          "marketing connections"
         ]
       }
     },
