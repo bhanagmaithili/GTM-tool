@@ -140,6 +140,8 @@ describe("Channel template sections: a project", () => {
   });
 });
 
+const last = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls[fn.mock.calls.length - 1]?.[0] as never;
+
 describe("One save: sections report their pending change instead of saving", () => {
   it("people and steps report a patch up, hide their own Save buttons, and drop the draft when resetKey changes", async () => {
     h.view = view();
@@ -148,15 +150,15 @@ describe("One save: sections report their pending change instead of saving", () 
     const a = wrap(<SectionPeople data={data} readOnly={false} onPatch={people} resetKey={0} />);
     expect(screen.queryByRole("button", { name: "Save people" })).toBeNull();
     await userEvent.type(screen.getByLabelText("Persona"), "CTOs");
-    expect(people.mock.calls.at(-1)?.[0]).toMatchObject({ template: { persona: "CTOs", rhythm: "weekly" } });
+    expect(last(people)).toMatchObject({ template: { persona: "CTOs", rhythm: "weekly" } });
     a.rerender(<QueryClientProvider client={new QueryClient()}><SectionPeople data={data} readOnly={false} onPatch={people} resetKey={1} /></QueryClientProvider>);
-    expect(people.mock.calls.at(-1)?.[0]).toBeNull(); // Cancel: nothing pending
+    expect(last(people)).toBeNull(); // Cancel: nothing pending
     expect((screen.getByLabelText("Persona") as HTMLInputElement).value).toBe("");
     a.unmount();
     wrap(<SectionSteps data={data} readOnly={false} onPatch={steps} />);
     expect(screen.queryByRole("button", { name: "Save steps" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Add a step" }));
-    expect(steps.mock.calls.at(-1)?.[0].template.steps).toHaveLength(4);
+    expect((last(steps) as unknown as { template: { steps: unknown[] } }).template.steps).toHaveLength(4);
   });
 });
 
