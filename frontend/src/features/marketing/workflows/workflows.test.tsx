@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({ role: "ceo", detail: null as unknown, save: vi.fn(
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role } }) }));
 vi.mock("../goals/ChannelGoalsCard", () => ({ ChannelGoalsCard: ({ channelId }: { channelId: string }) => <p>Goals card for {channelId}</p> }));
 vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
-  useWorkflowChannels: () => ({ isPending: false, isError: !!h.error, error: h.error, data: h.error ? undefined : { channels: h.rows, categories: ["Content", "Events"], statuses: [{ value: "active", label: "Active" }, { value: "draft", label: "Draft (not started)" }] } }),
+  useWorkflowChannels: () => ({ isPending: false, isError: !!h.error, error: h.error, data: h.error ? undefined : { channels: h.rows, categories: ["Content", "Organic and AEO", "Customer programs", "Partners and PR", "Demand gen", "ABM", "Events"], statuses: [{ value: "active", label: "Active" }, { value: "draft", label: "Draft (not started)" }] } }),
   useWorkflowChannelTypes: () => ({ isPending: false, isError: false, data: Array.from({ length: 13 }, (_, n) => ({ key: `t${n}`, label: `Type ${n}`, unit: "a piece", sections: ["Identity"], steps: ["Draft"], editable: n < 3, channels: n === 0 ? 40 : 1 })) }),
   useWorkflowChannel: () => ({ isPending: false, isError: !!h.error, error: h.error, data: h.error ? undefined : h.detail }),
   useWorkflowSaveSetup: () => ({ mutate: h.save, isPending: false }),
@@ -27,25 +27,47 @@ const row = (n: number, over: Partial<WorkflowChannelRow> = {}) => ({ id: `id${n
 const wrap = (ui: React.ReactElement, path = "/") => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path="*" element={ui} /></Routes></MemoryRouter></QueryClientProvider>);
 
 describe("Workflows: Channels", () => {
-  it("lists all 52 channels as links to their setup pages and filters them with dropdowns", async () => {
-    h.rows = Array.from({ length: 52 }, (_, n) => row(n));
+  it("lists all 52 channels as links to their setup pages and filters them with the category tabs and one filter line", async () => {
+    h.rows = Array.from({ length: 52 }, (_, n) => row(n, { owner: n % 4 === 0 ? { id: "u1", name: "Harika" } : null, new_flow: n % 5 === 0 }));
     wrap(<WorkflowChannelsPage />);
     const list = screen.getByRole("list", { name: "Channels" });
     expect(within(list).getAllByRole("link")).toHaveLength(52);
     expect(within(list).getByRole("link", { name: /Channel 7/ }).getAttribute("href")).toBe("/marketing/workflows/channels/id7");
-    await userEvent.selectOptions(screen.getByLabelText("Category"), "Events");
+    expect(screen.getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, "").trim())).toEqual(["All", "Content", "Organic and AEO", "Customer programs", "Partners and PR", "Events", "ABM", "Demand gen"]); // the same seven, in the same order
+    await userEvent.click(screen.getByRole("tab", { name: /^Events/ }));
     expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link")).toHaveLength(26);
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "draft");
+    await userEvent.selectOptions(screen.getByLabelText("Owner"), "u1");
     expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link").length).toBeLessThan(26);
+    await userEvent.type(screen.getByLabelText("Search channels"), "Channel 8");
+    expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link")).toHaveLength(1);
   });
 
-  it("has one two-way switch to the Channel types view, with 13 types", async () => {
+  it("has one two-way switch to the Channel types view, with 13 types and the editable ones named in one line", async () => {
     h.rows = [row(1)];
     wrap(<WorkflowChannelsPage />);
     expect(screen.getAllByRole("radio")).toHaveLength(2);
     await userEvent.click(screen.getByRole("radio", { name: "Channel types" }));
     expect(within(screen.getByRole("list", { name: "Channel types" })).getAllByRole("listitem")).toHaveLength(13);
-    expect(document.body.textContent).toContain("Phase 2/3");
+    expect(document.body.textContent).toContain("Editable now: Type 0, Type 1, Type 2.");
+  });
+
+  it("shows the chosen type with its badge, steps as a chain, setup tags and its channels grouped by category, and dims types with none in the chosen category", async () => {
+    h.rows = [row(1, { type_key: "t0", name: "Blog articles", category: "Content" }), row(2, { type_key: "t5", name: "LinkedIn ads", category: "Demand gen", editable: false }), row(3, { type_key: "t0", name: "Newsletter", category: "Content" })];
+    wrap(<WorkflowChannelsPage />);
+    await userEvent.click(screen.getByRole("radio", { name: "Channel types" }));
+    const detail = screen.getByRole("region", { name: "Type 0" });
+    expect(within(detail).getByText("Editable now")).toBeTruthy();
+    expect(within(detail).getByLabelText("How a piece of work moves").textContent).toContain("Draft");
+    expect(within(detail).getByText("2 of 3 channels use this type")).toBeTruthy();
+    expect(within(detail).getByRole("link", { name: "Blog articles" }).getAttribute("href")).toBe("/marketing/workflows/channels/id1");
+    await userEvent.click(screen.getByRole("button", { name: /Type 5/ }));
+    const later = screen.getByRole("region", { name: "Type 5" });
+    expect(within(later).getByText("Opens in a later phase, read-only")).toBeTruthy();
+    expect(within(later).getByRole("link", { name: "LinkedIn ads" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /edit/i })).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: /^Content/ }));
+    expect(screen.getByRole("button", { name: /Type 5/ }).className).toContain("opacity-50"); // none of it in Content
+    expect(within(screen.getByRole("region", { name: "Type 5" })).getByText("0 channels in Content")).toBeTruthy();
   });
 });
 
