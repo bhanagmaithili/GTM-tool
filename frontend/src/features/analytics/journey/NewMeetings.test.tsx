@@ -19,7 +19,7 @@ vi.mock("@/shared/api/legacyDrilldowns", () => ({ activityRows: h.rows }));
 vi.mock("./CampaignCard", () => ({ CampaignCard: () => null }));
 vi.mock("../campaigns/CampaignsTab", () => ({ CampaignsTab: () => null }));
 
-const person = (id: string, name: string, role: string, numbers: Record<string, number> = {}) => ({
+const person = (id: string, name: string, role: string, numbers: Record<string, number | Record<string, number>> = {}) => ({
   id, name, role, reached: 0, responded: 0, positive: 0, negative: 0, calls: 0, connected: 0, emails: 0, linkedin: 0, accepted: 0, meetings: 0, new_meetings: 0, booked: 0, demos: 0, qualified: 0, overdue: 0, drafts: 0, ...numbers,
 });
 
@@ -49,7 +49,7 @@ describe("New meetings", () => {
     h.rows.mockResolvedValue({ rows: [], has_more: false, offset: 0, limit: 50 });
     h.activity = {
       sdrs: [person("s", "Sam", "sdr", { booked: 4 })],
-      aes: [person("a", "Ada", "ae", { new_meetings: 2, meetings: 9 }), person("b", "Ben", "ae", { new_meetings: 0, meetings: 3 })],
+      aes: [person("a", "Ada", "ae", { new_meetings: 2, outreach: { booked: 9, in_period: 4 } }), person("b", "Ben", "ae", { new_meetings: 0, outreach: { booked: 3, in_period: 1 } })],
       others: [person("o", "Olive", "admin", { meetings: 1 })],
       no_rep: { emails: 0, calls: 0, linkedin: 0 },
       sdr_targets: {},
@@ -58,16 +58,16 @@ describe("New meetings", () => {
     };
   });
 
-  it("sits beside Meetings on the AE table alone, adds up, and opens its own list", async () => {
+  it("sits beside Meetings booked on the AE table alone, adds up, and opens its own list", async () => {
     show(<ActivityView scope={scope} />);
 
     const aes = table("AEs");
     const header = within(aes.getAllByRole("row")[0]).getAllByRole("columnheader").map((cell) => cell.textContent);
-    expect(header.indexOf("New meetings")).toBe(header.indexOf("Meetings") - 1);
+    expect(header.indexOf("New meetings")).toBe(header.indexOf("Meetings booked") - 1);
     const rows = aes.getAllByRole("row");
     const total = within(rows[rows.length - 1]).getAllByRole("cell").map((cell) => cell.textContent);
     expect(total[header.indexOf("New meetings") - 1]).toBe("2");
-    expect(total[header.indexOf("Meetings") - 1]).toBe("12");
+    expect(total[header.indexOf("Meetings booked") - 1]).toBe("12");
     expect(table("SDRs").queryByText("New meetings")).toBeNull();
     expect(table("Also selling").queryByText("New meetings")).toBeNull();
 

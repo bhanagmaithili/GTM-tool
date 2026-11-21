@@ -5,6 +5,7 @@ from datetime import date
 from typing import Literal
 from pydantic import BaseModel, Field
 
+from gtm.modules.analytics.meeting_schemas import OutreachMeetingCounts
 from gtm.modules.analytics.schemas import Rate
 from gtm.modules.analytics.team_schemas import TeamLine
 
@@ -206,6 +207,7 @@ class RepActivity(BaseModel):
     id: uuid.UUID
     name: str
     role: str
+    outreach: OutreachMeetingCounts = Field(default_factory=OutreachMeetingCounts, description="First meetings from outreach: booked in the period, and with a date in it (S-1.9).")
     accounts_touched: int = Field(0, description="Different accounts with any outbound touch by them in the period: an email sent, a call dial, a LinkedIn connect or message. Not People reached (who they reached, any touch).")
     reached: int
     responded: int

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.analytics import drill, meeting_counts, reach as reach_rules
 from gtm.modules.analytics import milestones as steps
 from gtm.modules.analytics import roster as team
-from gtm.modules.analytics import campaign_extras
+from gtm.modules.analytics import campaign_extras, outreach_meetings
 from gtm.modules.analytics.facts import DealFact
 from gtm.modules.analytics.journey_schemas import ActivityAnswer, Campaigns, NoRep, RepActivity, TeamLine, WeeklyTargets
 from gtm.modules.analytics.journey_tables import drafts, enrollments, tasks
@@ -19,6 +19,7 @@ from gtm.modules.analytics.vocabulary import Stages
 from gtm.modules.analytics.window import Window
 from gtm.modules.reports import activity_report
 from gtm.modules.reports import settings as report_settings
+from gtm.platform import workspace
 from gtm.platform.types import utc_now_naive
 
 METRICS = ("emails_sent", "calls_connected", "demos_booked", "demos_done")
@@ -80,12 +81,16 @@ async def activity_view(session: AsyncSession, facts: list[DealFact], window: Wi
     roster = await team.load(session, reach, stages)
     items = await steps.milestones(session, facts)
     meetings = await meeting_counts.counts(session, window, facts, stages)
+    first_meetings = await outreach_meetings.load(session, window, facts, stages) if workspace.current() == workspace.SALES else []  # Sales only: Partnerships keeps its own meeting rule
     overdue, waiting = await overdue_tasks(session), await waiting_drafts(session)
     by_hand = await activity_report.touches(session, window.start, window.end, BY_HAND)
 
     def rows(members: list[team.Member]) -> list[RepActivity]:
         chosen = [member for member in members if not reps or member.id in reps]
-        return sorted((activity_row(member, reach, items, window, meetings, overdue, waiting, by_hand) for member in chosen), key=lambda row: (-row.reached, row.name))
+        made = [activity_row(member, reach, items, window, meetings, overdue, waiting, by_hand) for member in chosen]
+        for row in made:
+            row.outreach = outreach_meetings.counts(first_meetings, window, row.id, row.role)
+        return sorted(made, key=lambda row: (-row.reached, row.name))
 
     gone = [work for rep, work in reach.by_rep.items() if rep is not None and rep in roster.inactive]
     nobody = reach.by_rep.get(None) or reach_rules.Work()

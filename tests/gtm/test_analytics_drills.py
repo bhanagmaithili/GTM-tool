@@ -633,3 +633,128 @@ async def test_accounts_touched_counts_each_account_once_by_outbound_touches_onl
     names = {item["name"] for item in (await _get(api, PAGES["accounts"], w["sdr"], drill="touched", drill_days=7, limit=100))["items"]}
     assert {"Touched One", "Touched Two"} <= names and "Only Replied" not in names
     assert len(await _listed(api, "accounts", w["admin"], "team_touched")) == body["team"]["accounts_touched"]
+
+
+async def _meeting_world(db_session):
+    """An SDR (Sam) who emailed three companies; AE Ada owns them. Alpha: no deal, email 10 days before booking -> counts. Beta: an open deal existed at booking -> a deal meeting, not counted. Gamma: no outbound touch -> not counted."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sam = await db_session.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+    made = {}
+    for name in ("Alpha", "Beta", "Gamma"):
+        account = await make_account(db_session, name=f"{name} Meet", sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"], sdr_assigned_at=now - OLD, prospected_at=now - OLD)
+        address = f"m.{uuid.uuid4().hex[:6]}@{name.lower()}.example"
+        person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"], email=address)
+        made[name] = (account, person, address)
+    booked = now - timedelta(days=3)
+    for name in ("Alpha", "Beta"):
+        account, person, address = made[name]
+        await add_activity(db_session, type="email", medium="email", source="instantly", external_source="instantly", contact_id=person, email_from=sam, email_to=address, email_message_id=f"o-{uuid.uuid4().hex[:8]}", created_at=booked - timedelta(days=10), created_by_id=w["sdr_id"])
+    await make_deal(db_session, made["Beta"][0], name="Beta open deal", stage="discovery_scheduled", assigned_to_id=w["ae_id"])
+    await db_session.execute(text("UPDATE deals SET created_at = :c WHERE name = 'Beta open deal'"), {"c": booked - timedelta(days=20)})
+    for name in ("Alpha", "Beta", "Gamma"):
+        account, person, address = made[name]
+        await insert_row(db_session, "meetings", title=f"{name} intro", company_id=account, owner_user_id=w["ae_id"], scheduled_at=now + timedelta(days=2), created_at=booked, updated_at=booked, attendees=[{"email": made[name][2]}], is_internal=False, status="scheduled", meeting_type="discovery", manually_linked=False, external_source="google_calendar")
+    await db_session.commit()
+    return w
+
+
+async def test_meetings_booked_counts_only_first_meetings_from_outreach_credited_to_the_ae_and_the_sdr(api, db_session):
+    """S-1.9: no deal at booking + an outbound step in the 60 days before; deal meetings and meetings with no outreach are not counted; AE and SDR rows agree; the list is the number."""
+    w = await _meeting_world(db_session)
+    body = await _get(api, "/api/v2/analytics/activity", w["admin"], window_days=7)
+    ae = next(r for r in body["aes"] if r["id"] == str(w["ae_id"]))
+    sdr = next(r for r in body["sdrs"] if r["id"] == str(w["sdr_id"]))
+    for row in (ae, sdr):
+        out = row["outreach"]
+        assert (out["booked"], out["booked_future"], out["booked_in_period"], out["in_period"]) == (1, 1, 0, 0), row["name"]
+    listed = await _get(api, "/api/v2/analytics/mine/outreach-meetings", w["admin"], kind="booked", user_id=str(w["ae_id"]), window_days=7)
+    assert listed["total"] == len(listed["meetings"]) == 1 and listed["meetings"][0]["account"] == "Alpha Meet"
+    assert "Email" in listed["meetings"][0]["touch"] and listed["meetings"][0]["status"] == "scheduled"
+
+
+async def test_the_meeting_lists_of_others_are_not_open_to_an_own_only_role(api, db_session):
+    w = await _meeting_world(db_session)
+    other = await api.get("/api/v2/analytics/mine/outreach-meetings", params={"kind": "booked", "user_id": str(w["ae_id"]), "window_days": 7}, headers=bearer(w["sdr"]))
+    assert other.status_code == 403
+    own = await api.get("/api/v2/analytics/mine/outreach-meetings", params={"kind": "booked", "window_days": 7}, headers=bearer(w["sdr"]))
+    assert own.status_code == 200 and own.json()["total"] == 1
+
+
+async def test_a_deal_made_after_the_booking_or_closed_before_it_does_not_make_it_a_deal_meeting(api, db_session):
+    """OneTrust edge: a deal created on or after the booking (by the meeting itself) does not disqualify it; one that had already ended does not either."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sam = await db_session.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+    booked = now - timedelta(days=3)
+    for name, deal_created, ended in (("Later", booked + timedelta(hours=1), None), ("Closed", booked - timedelta(days=30), booked - timedelta(days=10))):
+        account = await make_account(db_session, name=f"{name} Edge", sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"], sdr_assigned_at=now - OLD, prospected_at=now - OLD)
+        address = f"e.{uuid.uuid4().hex[:6]}@{name.lower()}.example"
+        person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"], email=address)
+        await add_activity(db_session, type="email", medium="email", source="instantly", external_source="instantly", contact_id=person, email_from=sam, email_to=address, email_message_id=f"x-{uuid.uuid4().hex[:8]}", created_at=booked - timedelta(days=5), created_by_id=w["sdr_id"])
+        await make_deal(db_session, account, name=f"{name} deal", stage="discovery_scheduled" if ended is None else "closed_lost", assigned_to_id=w["ae_id"])
+        await db_session.execute(text("UPDATE deals SET created_at = :c WHERE name = :n"), {"c": deal_created, "n": f"{name} deal"})
+        deal_id = await db_session.scalar(text("SELECT id FROM deals WHERE name = :n"), {"n": f"{name} deal"})
+        await insert_row(db_session, "deal_stage_history", deal_id=deal_id, from_stage=None, to_stage="discovery_scheduled", changed_at=deal_created)  # as in production, a deal has its history
+        if ended is not None:
+            await insert_row(db_session, "deal_stage_history", deal_id=deal_id, from_stage="discovery_scheduled", to_stage="closed_lost", changed_at=ended)
+        await insert_row(db_session, "meetings", title=f"{name} intro", company_id=account, owner_user_id=w["ae_id"], scheduled_at=now + timedelta(days=2), created_at=booked, updated_at=booked, attendees=[{"email": address}], is_internal=False, status="scheduled", meeting_type="discovery", manually_linked=False, external_source="google_calendar")
+    await db_session.commit()
+    listed = await _get(api, "/api/v2/analytics/mine/outreach-meetings", w["admin"], kind="booked", user_id=str(w["ae_id"]), window_days=7)
+    assert {m["account"] for m in listed["meetings"]} >= {"Later Edge", "Closed Edge"}
+
+
+async def test_a_meeting_made_long_before_it_was_held_needs_no_second_pass_over_everyones_work(api, db_session, monkeypatch):
+    """Build, 21 Nov: the outbound trail is read for the meeting's own account only (no reach pass), however long ago it was booked."""
+    from gtm.modules.analytics import reach as reach_module
+
+    real = reach_module.load
+    seen = []
+
+    async def spy(session, start, end, *args, **kwargs):
+        seen.append((end - start).days)
+        return await real(session, start, end, *args, **kwargs)
+
+    monkeypatch.setattr(reach_module, "load", spy)
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sam = await db_session.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+    account = await make_account(db_session, name="Old Booking", sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"], sdr_assigned_at=now - OLD, prospected_at=now - OLD)
+    address = f"o.{uuid.uuid4().hex[:6]}@oldbooking.example"
+    person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"], email=address)
+    booked = now - timedelta(days=240)
+    await add_activity(db_session, type="email", medium="email", source="instantly", external_source="instantly", contact_id=person, email_from=sam, email_to=address, email_message_id=f"l-{uuid.uuid4().hex[:8]}", created_at=booked - timedelta(days=9), created_by_id=w["sdr_id"])
+    await insert_row(db_session, "meetings", title="Long ago", company_id=account, owner_user_id=w["ae_id"], scheduled_at=now - timedelta(days=2), created_at=booked, updated_at=booked, attendees=[{"email": address}], is_internal=False, status="completed", meeting_type="discovery", manually_linked=False, external_source="google_calendar")
+    await db_session.commit()
+    seen.clear()
+    listed = await _get(api, "/api/v2/analytics/mine/outreach-meetings", w["admin"], kind="in_period_earlier", user_id=str(w["ae_id"]), window_days=7)
+    assert [m["account"] for m in listed["meetings"]] == ["Old Booking"]
+    assert max(seen, default=0) <= 8  # only the window's own pass (a 7-day period), never one stretched back to the booking
+
+
+async def test_a_reply_a_deal_opened_just_after_leaves_the_response_tiles_only(api, db_session):
+    """Basware: reply 13:36, deal made 13:38. The reply is not a response; the emails sent to that account still count (display-only, pay gate untouched)."""
+    from gtm.modules.analytics.reply_grace import REPLY_GRACE
+
+    assert timedelta(minutes=2) < REPLY_GRACE < timedelta(days=1)
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sam = await db_session.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+
+    async def row_for(name, deal_after_minutes):
+        account = await make_account(db_session, name=name, sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
+        replied_at = now - timedelta(days=2)
+        deal = await make_deal(db_session, account, name=f"{name} deal", stage="demo_scheduled", assigned_to_id=w["ae_id"])
+        await insert_row(db_session, "deal_stage_history", deal_id=deal, from_stage=None, to_stage="demo_scheduled", changed_at=replied_at + timedelta(minutes=deal_after_minutes))
+        address = f"b.{uuid.uuid4().hex[:8]}@{name.lower()}.example"
+        person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=address)
+        await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=person, email_from=address, email_to=sam, email_message_id=f"g-{uuid.uuid4().hex[:8]}", created_by_id=w["sdr_id"], created_at=replied_at)
+        await add_activity(db_session, type="email", medium="email", source="instantly", external_source="instantly", contact_id=person, email_from=sam, email_to=address, email_message_id=f"s-{uuid.uuid4().hex[:8]}", created_by_id=w["sdr_id"], created_at=replied_at - timedelta(days=1))
+        await db_session.commit()
+        body = await _get(api, "/api/v2/analytics/activity", w["admin"], window_days=30)
+        return next(r for r in body["sdrs"] if r["id"] == str(w["sdr_id"]))
+
+    start = await row_for("Warm", 60 * 24 * 3)  # a deal three days later: the reply counts
+    basware = await row_for("Basware", 2)  # two minutes later: not a response
+    assert basware["email_replies"] == start["email_replies"]
+    assert basware["emails"] == start["emails"] + 1  # but the email sent to Basware still counts as a sent email

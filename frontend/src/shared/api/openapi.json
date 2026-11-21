@@ -69305,6 +69305,266 @@
         "title": "OutreachLine",
         "type": "object"
       },
+      "OutreachMeeting": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "ae": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae"
+          },
+          "booked_at": {
+            "format": "date-time",
+            "title": "Booked At",
+            "type": "string"
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal"
+          },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "meeting_at": {
+            "format": "date-time",
+            "title": "Meeting At",
+            "type": "string"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "touch": {
+            "description": "The outbound step that led to it: channel, when and by whom.",
+            "title": "Touch",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "account",
+          "account_id",
+          "meeting_at",
+          "booked_at",
+          "type",
+          "status",
+          "deal_id",
+          "deal",
+          "touch",
+          "ae",
+          "sdr"
+        ],
+        "title": "OutreachMeeting",
+        "type": "object"
+      },
+      "OutreachMeetingCounts": {
+        "description": "First meetings from outreach for one person: booked in the period, and with a date in it. Deal meetings are not counted.",
+        "properties": {
+          "booked": {
+            "default": 0,
+            "description": "Meetings booked (created) during the period.",
+            "title": "Booked",
+            "type": "integer"
+          },
+          "booked_future": {
+            "default": 0,
+            "description": "Of those, meeting date after the period ends.",
+            "title": "Booked Future",
+            "type": "integer"
+          },
+          "booked_in_period": {
+            "default": 0,
+            "description": "Of those, meeting date inside the period.",
+            "title": "Booked In Period",
+            "type": "integer"
+          },
+          "goal_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Meetings booked a week this person is held to: 4 for an AE, 3 for an SDR; None for anyone else.",
+            "title": "Goal Per Week"
+          },
+          "goal_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Meetings booked over goal_target, in percent. Red under 50, orange 50 to 75, green above 75 on the page.",
+            "title": "Goal Percent"
+          },
+          "goal_target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "goal_per_week times the weeks in the period (a part week counts as a whole day count over 7).",
+            "title": "Goal Target"
+          },
+          "held": {
+            "default": 0,
+            "description": "Of those, held (completed).",
+            "title": "Held",
+            "type": "integer"
+          },
+          "in_period": {
+            "default": 0,
+            "description": "Meetings whose date is inside the period.",
+            "title": "In Period",
+            "type": "integer"
+          },
+          "in_period_booked": {
+            "default": 0,
+            "description": "Of those, booked in the period.",
+            "title": "In Period Booked",
+            "type": "integer"
+          },
+          "in_period_earlier": {
+            "default": 0,
+            "description": "Of those, booked earlier.",
+            "title": "In Period Earlier",
+            "type": "integer"
+          },
+          "no_show": {
+            "default": 0,
+            "description": "Of those, no-shows.",
+            "title": "No Show",
+            "type": "integer"
+          },
+          "rescheduled": {
+            "default": 0,
+            "description": "Of those, rescheduled. A meeting still ahead, or never marked, is none of these.",
+            "title": "Rescheduled",
+            "type": "integer"
+          }
+        },
+        "title": "OutreachMeetingCounts",
+        "type": "object"
+      },
+      "OutreachMeetings": {
+        "properties": {
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/OutreachMeeting"
+            },
+            "title": "Meetings",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "meetings"
+        ],
+        "title": "OutreachMeetings",
+        "type": "object"
+      },
       "OutreachSection": {
         "properties": {
           "by_channel": {
@@ -88135,6 +88395,10 @@
           "new_meetings": {
             "title": "New Meetings",
             "type": "integer"
+          },
+          "outreach": {
+            "$ref": "#/components/schemas/OutreachMeetingCounts",
+            "description": "First meetings from outreach: booked in the period, and with a date in it (S-1.9)."
           },
           "overdue": {
             "title": "Overdue",
@@ -120444,6 +120708,156 @@
           }
         },
         "summary": "Get Analytics Mine Activity",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/mine/outreach-meetings": {
+      "get": {
+        "description": "The first meetings from outreach behind a number in the Meetings booked / Meetings in period columns. Your own, or anyone's with the right to see every scorecard.",
+        "operationId": "get_analytics_outreach_meetings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "booked",
+                "booked_in_period",
+                "booked_future",
+                "in_period",
+                "in_period_booked",
+                "in_period_earlier",
+                "held",
+                "no_show",
+                "rescheduled"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutreachMeetings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Outreach Meetings",
         "tags": [
           "analytics"
         ]

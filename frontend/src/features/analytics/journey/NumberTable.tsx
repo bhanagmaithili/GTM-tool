@@ -18,6 +18,8 @@ export interface Column<Row> {
   noTotal?: boolean;
   /** The records behind the number. */
   open?: (row: Row) => void;
+  /** A colour for the cell's number (never the only signal: the number is still text). */
+  tone?: (row: Row) => "danger" | "warning" | "success" | undefined;
   /** The channel the column belongs to: its cells carry that channel's tint, in light and dark mode. */
   channel?: Channel;
 }
@@ -47,7 +49,8 @@ export function NumberCells<Row>({ row, columns }: { row: Row; columns: Column<R
   return columns.map((column) => {
     const value = column.value(row);
     const sub = column.sub?.(row);
-    const number = cn("font-medium tabular-nums", column.alert?.(row) ? "text-danger" : "text-fg");
+    const tone = column.tone?.(row);
+    const number = cn("font-medium tabular-nums", column.alert?.(row) ? "text-danger" : tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-fg");
     return (
       <td key={column.key} className={cn("px-2 py-2 text-right align-top whitespace-nowrap last:pr-4", tint(column))}>
         {column.open && value ? (

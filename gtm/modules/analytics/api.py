@@ -14,6 +14,8 @@ from gtm.modules.analytics.accounts_view import accounts_view
 from gtm.modules.analytics.activity_view import activity_view
 from gtm.modules.analytics.deals_view import deals_view
 from gtm.modules.analytics.facts import DealFact, deal_facts
+from gtm.modules.analytics import meeting_rows
+from gtm.modules.analytics.meeting_schemas import MeetingKind, OutreachMeetings
 from gtm.modules.analytics import campaign_breakup, campaign_extras, campaign_funnel, drill_links
 from gtm.modules.analytics.funnel_schemas import CampaignBreakups, CampaignDetail, CampaignFunnel, FunnelPeople, Measure, NoCampaignMeetings
 from gtm.modules.analytics.forecast import forecast
@@ -244,6 +246,14 @@ async def get_analytics_mine_activity(
 ) -> QuotaActivityRows:  # fmt: skip
     """The calls, emails or LinkedIn touches behind a tile on My numbers, newest first (the first 200; ``total`` is the tile's number)."""
     return await drill_links.activity_rows(session, actor, kind, user_id, s.window, connected=connected, tone=tone, q=q, channel=channel, offset=offset, limit=limit)
+
+
+@router.get("/mine/outreach-meetings", response_model=OutreachMeetings)
+async def get_analytics_outreach_meetings(
+    session: DbSession, s: InScope, actor: CurrentActor, kind: MeetingKind, user_id: uuid.UUID | None = None,
+) -> OutreachMeetings:
+    """The first meetings from outreach behind a number in the Meetings booked / Meetings in period columns. Your own, or anyone's with the right to see every scorecard."""
+    return await meeting_rows.rows(session, actor, user_id, s.window, kind)
 
 
 @router.get("/activity/team-rows", response_model=QuotaActivityRows)
