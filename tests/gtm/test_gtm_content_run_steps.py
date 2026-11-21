@@ -147,3 +147,34 @@ async def test_nobody_outside_marketing_can_read_or_change_a_runs_steps_in_any_w
             calls = [await api.get(f"{BASE}/runs/{run_id}/steps", headers=headers), await api.put(f"{BASE}/runs/{run_id}/steps", headers=headers, json={"steps": []})]
             assert [c.status_code for c in calls] == [403, 403], (role, headers.get(workspace.HEADER))
     assert (await api.get(f"{BASE}/runs/{run_id}/steps", headers=mine)).status_code == 404
+
+
+async def test_a_slot_run_made_ahead_on_a_new_flow_channel_gets_its_step_rows_and_an_old_channel_gets_none(db_session):
+    from gtm.modules.content_plan import slots
+    from gtm.platform.types import utc_now_naive
+    from tests.gtm.test_gtm_content_plan_slots import MON, _channel, _runs
+
+    seq = await _channel(db_session, steps=True)  # the channel is ON for the new flow and has one agent step
+    assert await slots.create_ahead(db_session, MON, utc_now_naive())
+    made = await _runs(db_session, seq)
+    assert len(made) == 4
+    for run in made:
+        rows = (await db_session.scalars(select(RunStep).where(RunStep.run_id == run.id))).all()
+        assert [(r.kind, r.agent, r.enabled, r.position) for r in rows] == [("agent", "pipeline", True, 0)]
+    again = await slots.create_ahead(db_session, MON, utc_now_naive())
+    assert all(line["created"] == 0 for line in again)  # a second pass makes no second slot and no second copy
+    assert len((await db_session.scalars(select(RunStep))).all()) == 4
+    steps = await run_steps.steps_for(db_session, seq.id, made[0])
+    assert [s.kind for s in steps] == ["agent"] and agent.agent_step(steps) is not None  # a copy on, nothing switched off: the agent step is still the agent step
+
+
+async def test_a_slot_run_on_an_old_channel_gets_no_copy(db_session):
+    from gtm.modules.content_plan import slots
+    from gtm.platform.types import utc_now_naive
+    from tests.gtm.test_gtm_content_plan_slots import MON, _channel, _runs
+
+    seq = await _channel(db_session, steps=True, on=False)
+    assert await slots.create_ahead(db_session, MON, utc_now_naive()) == [] and await _runs(db_session, seq) == []
+    assert (await db_session.scalars(select(RunStep))).first() is None
+    template = await run_steps.steps_for(db_session, seq.id, None)
+    assert run_steps.effective(template, None) is template  # the join is still a no-op
