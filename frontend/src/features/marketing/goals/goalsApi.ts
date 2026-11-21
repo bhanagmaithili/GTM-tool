@@ -85,7 +85,7 @@ export const useGoalOptions = () => useQuery({ queryKey: ["marketing", "goals", 
 
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-export function useAddGoal(channelId: string) {
+export function useAddGoal(_channelId: string) {
   const client = useQueryClient();
   return useMutation({ mutationFn: (body: NewGoal) => apiFetch<Goal>(URL, json(body)), onSuccess: () => client.invalidateQueries({ queryKey: ["marketing", "goals"] }) });
 }
