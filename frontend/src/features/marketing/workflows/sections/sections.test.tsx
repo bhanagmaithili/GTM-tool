@@ -4,11 +4,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
 import type { WorkflowChannelDetail } from "@/shared/api/generated/model";
+import { ApproveSetupButton } from "./ApproveSetupButton";
 import { SectionApproval } from "./SectionApproval";
 import { SectionPeople } from "./SectionPeople";
 import { SectionSteps } from "./SectionSteps";
 
-const h = vi.hoisted(() => ({ view: null as unknown, save: vi.fn(), approve: vi.fn(), setup: vi.fn() }));
+const h = vi.hoisted(() => ({ role: "ceo", view: null as unknown, save: vi.fn(), approve: vi.fn(), setup: vi.fn() }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role, is_admin: false, capabilities: [] } }) }));
 vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
   useWorkflowTemplate: () => ({ isPending: false, isError: false, data: h.view }),
   useWorkflowSaveTemplate: () => ({ mutate: h.save, isPending: false }),
@@ -98,12 +100,12 @@ describe("Channel template sections", () => {
     const incomplete = { ...data, channel: { id: "c1", template_ready: false, template_gaps: ["approver", "output goal"] } } as unknown as WorkflowChannelDetail;
     const first = wrap(<SectionApproval data={incomplete} readOnly={false} />);
     expect((screen.getByRole("button", { name: "Approve setup" }) as HTMLButtonElement).disabled).toBe(true); // always there, greyed with the reason
-    expect(screen.getByTestId("approval-reason").textContent).toBe("Complete first: approver, output goal.");
+    expect(screen.getByTestId("approve-reason").textContent).toBe("Add: approver, output goal.");
     first.unmount();
     h.view = view({ saved: false });
     const unsaved = wrap(<SectionApproval data={{ ...incomplete, channel: { id: "c1", template_ready: false, template_gaps: ["owner"] } } as unknown as WorkflowChannelDetail} readOnly={false} />);
     expect((screen.getByRole("button", { name: "Approve setup" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId("approval-reason").textContent).toContain("Save the people and steps first, and complete: owner");
+    expect(screen.getByTestId("approve-reason").textContent).toContain("Save the people and steps first. Add: owner");
     unsaved.unmount();
     h.view = view();
     const { unmount } = wrap(<SectionApproval data={data} readOnly={false} />);
@@ -135,5 +137,15 @@ describe("Channel template sections: a project", () => {
     expect(screen.getByLabelText("Step 2 who does it")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Add a step" }));
     expect((screen.getByLabelText("Step 4 kind") as HTMLSelectElement).value).toBe("review"); // a new step is a person step
+  });
+});
+
+describe("ApproveSetupButton", () => {
+  it("renders nothing for someone who is not a marketing admin", () => {
+    h.view = view();
+    h.role = "marketing";
+    wrap(<ApproveSetupButton data={data} />);
+    h.role = "ceo";
+    expect(screen.queryByRole("button", { name: "Approve setup" })).toBeNull();
   });
 });
