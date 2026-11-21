@@ -33,7 +33,7 @@ async def test_the_template_is_saved_beside_the_older_setup_and_read_back_typed(
     assert first["saved"] is False and first["new_flow"] is False and first["editable"] is True
     assert [s["kind"] for s in first["template"]["steps"]] == [s["kind"] for s in first["defaults"]["steps"]]
     assert [o["value"] for o in first["options"]["studio_agents"]] == ["stub (test)"] and {o["value"] for o in first["options"]["rhythms"]} == {"weekly", "monthly", "custom", "once"}
-    body = {"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": " VP Engineering ", "motion": "B - SI partner leads", "piece_kind": "article", "rhythm": "custom", "interval_days": 10, "theme_request": "Which topic?",
+    body = {"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": " VP Engineering ", "motion": "M3 SI Partner Suite", "piece_kind": "article", "rhythm": "custom", "interval_days": 10, "theme_request": "Which topic?",
             "steps": [*STEPS[:3], {"kind": "approve", "approver_id": str(raghav_id), "offset_days": 4}, STEPS[4]]}
     done = await api.put(f"{url}/template", json=body, headers=raghav)
     assert done.status_code == 200, done.text
@@ -133,13 +133,13 @@ async def test_template_ready_is_computed_by_the_server_from_owner_approver_pers
 
     first = await row()
     assert first["template_ready"] is False and set(first["template_gaps"]) == {"owner", "approver", "persona", "motion", "at least one step", "output goal"}
-    await api.put(f"{url}/template", json={"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "CTOs", "motion": "A - Be found", "steps": STEPS}, headers=raghav)
+    await api.put(f"{url}/template", json={"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "CTOs", "motion": "M1 Enterprise", "steps": STEPS}, headers=raghav)
     partial = await row()
     assert partial["template_ready"] is False and partial["template_gaps"] == ["output goal"]
     await api.put(f"{url}/setup", json={"sections": {"Output goal and schedule": {"units": "2", "period": "week"}}}, headers=raghav)
     done = await row()
     assert done["template_ready"] is True and done["template_gaps"] == []
-    await api.put(f"{url}/template", json={"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "CTOs", "motion": "A - Be found", "steps": [{"kind": "agent", "enabled": False}]}, headers=raghav)
+    await api.put(f"{url}/template", json={"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "CTOs", "motion": "M1 Enterprise", "steps": [{"kind": "agent", "enabled": False}]}, headers=raghav)
     assert (await row())["template_gaps"] == ["at least one step"]  # a switched-off step does not count
     other = await _channel(db_session, "LinkedIn ads")
     listed = (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"]
@@ -161,7 +161,7 @@ async def test_a_project_channel_runs_the_template_with_people_steps_only_and_a_
     refused = await api.put(f"{url}/template", json=agent, headers=raghav)
     assert refused.status_code == 422 and "people only" in refused.text
     assert (await api.put(f"{url}/template", json={"steps": [{"kind": "review", "agent_action": "draft"}], "rhythm": "once"}, headers=raghav)).status_code == 422
-    body = {"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "Buyers sizing the cost", "motion": "A - Be found", "rhythm": "once", "steps": d["steps"]}
+    body = {"owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "Buyers sizing the cost", "motion": "M1 Enterprise", "rhythm": "once", "steps": d["steps"]}
     assert (await api.put(f"{url}/template", json=body, headers=raghav)).status_code == 200
     detail = await api.put(f"{url}/setup", json={"sections": {"Output goal and schedule": {"period": "once", "starts_on": "2026-12-15"}}}, headers=raghav)
     assert detail.status_code == 200, detail.text
@@ -217,3 +217,24 @@ async def test_a_projects_output_goal_is_once_preselected_with_only_the_start_da
     saved = (await api.put(f"{url}/setup", json={"sections": {"Output goal and schedule": {"starts_on": "2026-12-15"}}}, headers=raghav)).json()
     assert saved["channel"]["target_label"] == "Once"  # saving stored the preselected one-off goal as the channel's output goal
     assert next(s for s in saved["sections"] if s["name"] == "Output goal and schedule")["values"]["period"] == "once"
+
+
+async def test_the_motion_is_one_of_the_five_sales_motions_and_a_marketing_motion_counts_as_a_gap(api, db_session):
+    await _loaded(db_session)
+    raghav_id, raghav = await _person(db_session, "marketing_head", grant=True)
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}/template"
+    view = (await api.get(url, headers=raghav)).json()
+    assert [o["value"] for o in view["options"]["motions"]] == ["M1 Enterprise", "M2 Mid-market/SMB", "M3 SI Partner Suite", "M4 Outcome-priced support", "M5 Agent Studio via SIs"]
+    assert channel_template.sales_motion_of("M3 - SI partner leads") == "M3" and channel_template.sales_motion_of("Be there") is None and channel_template.sales_motion_of("B - SI partner leads") is None
+    refused = await api.put(url, json={"steps": STEPS, "motion": "Be there"}, headers=raghav)
+    assert refused.status_code == 422 and "M1 to M5" in refused.text  # never the registry name or a marketing motion
+    assert (await api.put(url, json={"steps": STEPS, "motion": "M2 Mid-market/SMB", "persona": "CFOs", "owner_id": str(raghav_id), "approver_ids": [str(raghav_id)]}, headers=raghav)).status_code == 200
+    listed = (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"]
+    assert "motion" not in next(c for c in listed if c["id"] == str(channel.id))["template_gaps"]
+    stored = (await db_session.execute(select(ChannelRecord.setup).where(ChannelRecord.id == channel.id))).scalar_one()
+    stored["template"] = {**stored["template"], "motion": "Be there"}  # a value saved before this rule (or by a data load)
+    channel.setup = {**stored}
+    await db_session.flush()
+    listed = (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"]
+    assert "motion" in next(c for c in listed if c["id"] == str(channel.id))["template_gaps"]  # shows as "Choose a motion" and is a gap

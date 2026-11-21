@@ -21,7 +21,7 @@ vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => 
 
 const steps = [{ kind: "theme_request", label: "Topic", offset_days: 0 }, { kind: "agent", label: "Draft", offset_days: 1 }, { kind: "approve", label: "Approval", offset_days: 3 }];
 const options = { step_kinds: [{ value: "theme_request", label: "Ask for the theme" }, { value: "agent", label: "Agent step" }, { value: "review", label: "Review" }, { value: "approve", label: "Approve" }, { value: "publish", label: "Publish" }],
-  rhythms: [{ value: "weekly", label: "Every week" }, { value: "custom", label: "Every N days" }], piece_kinds: [{ value: "post", label: "Social post" }], studio_agents: [], who: [{ value: "agent", label: "Agent" }, { value: "person", label: "A person" }], agent_actions: [{ value: "draft", label: "Write a draft from the brief" }], starts: [{ value: "slot", label: "When the slot opens" }, { value: "fixed", label: "On a fixed day before the publish date" }], dues: [{ value: "3", label: "3 business days before" }], rounds: [{ value: "2", label: "2" }, { value: "3", label: "3" }], resubmits: [{ value: "back", label: "Straight back" }] };
+  rhythms: [{ value: "weekly", label: "Every week" }, { value: "custom", label: "Every N days" }], motions: [{ value: "M1 Enterprise", label: "M1 Enterprise" }, { value: "M3 SI Partner Suite", label: "M3 SI Partner Suite" }], piece_kinds: [{ value: "post", label: "Social post" }], studio_agents: [], who: [{ value: "agent", label: "Agent" }, { value: "person", label: "A person" }], agent_actions: [{ value: "draft", label: "Write a draft from the brief" }], starts: [{ value: "slot", label: "When the slot opens" }, { value: "fixed", label: "On a fixed day before the publish date" }], dues: [{ value: "3", label: "3 business days before" }], rounds: [{ value: "2", label: "2" }, { value: "3", label: "3" }], resubmits: [{ value: "back", label: "Straight back" }] };
 const view = (over = {}) => ({ channel_id: "c1", channel_name: "Blog", new_flow: false, editable: true, saved: true, template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps }, defaults: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps: steps.slice(0, 1) }, options, approval: { status: "not_approved" }, ...over });
 const data = { channel: { id: "c1", template_ready: true, template_gaps: [] }, people: [{ id: "u1", name: "Harika" }, { id: "u2", name: "Raghav" }], sections: [] } as unknown as WorkflowChannelDetail;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
@@ -80,6 +80,23 @@ describe("Channel template sections", () => {
     wrap(<SectionSteps data={data} readOnly />);
     expect(screen.queryByRole("button", { name: "Save steps" })).toBeNull();
     expect((screen.getByLabelText("Step 1 kind") as HTMLSelectElement).disabled).toBe(true);
+  });
+
+  it("people: Motion is a dropdown of the sales motions; an M token in an old text selects its option and a marketing motion shows Choose a motion", async () => {
+    h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], motion: "M3 - SI partner leads", steps } });
+    h.save.mockClear();
+    const a = wrap(<SectionPeople data={data} readOnly={false} />);
+    const select = screen.getByLabelText("Motion") as HTMLSelectElement;
+    expect(select.tagName).toBe("SELECT");
+    expect(select.value).toBe("M3 SI Partner Suite");
+    await userEvent.selectOptions(select, "M1 Enterprise");
+    await userEvent.click(screen.getByRole("button", { name: "Save people" }));
+    expect(h.save.mock.calls[0][0].data).toMatchObject({ motion: "M1 Enterprise" }); // stored as the token with its label
+    a.unmount();
+    h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], motion: "Be there", steps } });
+    wrap(<SectionPeople data={data} readOnly={false} />);
+    expect((screen.getByLabelText("Motion") as HTMLSelectElement).value).toBe("");
+    expect((screen.getByLabelText("Motion") as HTMLSelectElement).options[0].textContent).toBe("Choose a motion");
   });
 
   it("people: saves author, persona and rhythm with the template's steps", async () => {

@@ -17167,6 +17167,14 @@
             "title": "Dues",
             "type": "array"
           },
+          "motions": {
+            "description": "The five sales motions (M1 to M5) with their labels: the template's Motion is one of these.",
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
           "piece_kinds": {
             "items": {
               "$ref": "#/components/schemas/ChannelTemplateOption"

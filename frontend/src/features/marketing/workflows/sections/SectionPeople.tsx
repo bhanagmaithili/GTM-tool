@@ -9,6 +9,12 @@ import { problem, useChannelTemplate } from "./useChannelTemplate";
 type Draft = Pick<ChannelTemplate, "owner_id" | "approver_ids" | "persona" | "motion" | "piece_kind" | "rhythm" | "interval_days" | "theme_request">;
 const pick = (t: ChannelTemplate): Draft => ({ owner_id: t.owner_id ?? null, approver_ids: t.approver_ids ?? [], persona: t.persona ?? null, motion: t.motion ?? null, piece_kind: t.piece_kind, rhythm: t.rhythm, interval_days: t.interval_days ?? null, theme_request: t.theme_request ?? null });
 
+// The option a saved motion text belongs to, by its M token ("M3 - SI partner leads" is the M3 option); a text that names no sales motion (for example "Be there") shows as Choose a motion.
+const motionOf = (text: string | null | undefined, options: { value: string }[]): string => {
+  const token = /(?<![A-Za-z0-9])M([1-5])(?![A-Za-z0-9])/i.exec(text ?? "")?.[1];
+  return token ? (options.find((o) => o.value.toUpperCase().startsWith(`M${token}`))?.value ?? "") : "";
+};
+
 /** People and what each new piece of the channel starts with: author (owner), researcher, up to two approvers, persona, motion text, piece kind, rhythm and the theme request wording. Saves with the rest of the template. Starts nothing. */
 export type PeoplePatch = { template?: Partial<ChannelTemplate>; researcher?: string | null };
 
@@ -54,7 +60,11 @@ export function SectionPeople({ data, readOnly, showAuthor = true, onPatch, rese
           : <PeopleMultiSelect label="Approvers" people={data.people} value={d.approver_ids} onChange={(ids) => set({ approver_ids: ids.slice(-2) })} />}
       </Field>
       <Field label="Persona" hint="Who the content is for, in words. Goes to the Brief agent."><Input aria-label="Persona" maxLength={300} value={d.persona ?? ""} disabled={locked} onChange={(e) => set({ persona: e.target.value || null })} /></Field>
-      <Field label="Motion" hint="For example: B - SI partner leads."><Input aria-label="Motion" maxLength={120} value={d.motion ?? ""} disabled={locked} onChange={(e) => set({ motion: e.target.value || null })} /></Field>
+      <Field label="Motion" hint="The sales motion this channel's content is for (M1 to M5). The Brief agent reads it. Separate from Motions it feeds on Identity.">
+        <Select aria-label="Motion" value={motionOf(d.motion, view.options.motions ?? [])} disabled={locked} onChange={(e) => set({ motion: e.target.value || null })}>
+          <option value="">Choose a motion</option>{(view.options.motions ?? []).map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+        </Select>
+      </Field>
       <div className="flex flex-wrap gap-3">
         <Field label="Piece kind"><Select aria-label="Piece kind" value={d.piece_kind} disabled={locked} onChange={(e) => set({ piece_kind: e.target.value as Draft["piece_kind"] })}>{view.options.piece_kinds.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
         <Field label="Rhythm"><Select aria-label="Rhythm" value={d.rhythm} disabled={locked} onChange={(e) => set({ rhythm: e.target.value as Draft["rhythm"] })}>{view.options.rhythms.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
