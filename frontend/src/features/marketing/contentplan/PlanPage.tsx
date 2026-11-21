@@ -146,7 +146,7 @@ function SlotTable({ title, empty, items, onOpen, showMissing }: { title: string
             {items.map((item) => (
               <tr key={item.run_id} className="cursor-pointer border-t border-line hover:bg-surface-muted" onClick={() => onOpen(item.run_id)}>
                 <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}</td>
-                <td className="py-2 pr-3">{item.channel ?? item.sequence_name}</td>
+                <td className="py-2 pr-3">{item.channel ?? ""}</td>
                 <td className="py-2 pr-3 text-fg-muted">{item.brief.topic || "No topic yet"}</td>
                 <td className="py-2 pr-3">{showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
               </tr>
@@ -193,10 +193,10 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
   );
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} side="right" title={`Brief: ${item.channel ?? item.sequence_name}`}>
+    <Dialog open onOpenChange={(o) => !o && onClose()} side="right" title={`Brief: ${item.channel ?? ""}`}>
       <div className="flex flex-col gap-4">
         <div className="text-sm text-fg-muted">
-          <p>Channel: {item.channel ?? item.sequence_name}</p>
+          <p>Channel: {item.channel ?? ""}</p>
           <p>
             Publish date: {item.publish_on ? formatDate(item.publish_on) : "none"}
             {item.planned_on && item.planned_on !== item.publish_on ? ` (planned for ${formatDate(item.planned_on)})` : ""} · starts {formatDate(item.starts_on)}

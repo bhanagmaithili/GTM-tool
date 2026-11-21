@@ -76,7 +76,7 @@ export function ResearchPage() {
               {list.data.items.map((item) => (
                 <tr key={item.run_id} className="cursor-pointer border-t border-line hover:bg-surface-muted" onClick={() => setOpenId(item.run_id)}>
                   <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}</td>
-                  <td className="py-2 pr-3">{item.channel ?? item.sequence_name}</td>
+                  <td className="py-2 pr-3">{item.channel ?? ""}</td>
                   <td className="py-2 pr-3 text-fg-muted">{item.topic ?? "No topic yet"}</td>
                   <td className="py-2 pr-3">
                     <Tag color={TAG[stateOf(item)]}>{STATE_LABEL[stateOf(item)]}</Tag>
@@ -113,7 +113,7 @@ function SetDrawer({ item, onClose }: { item: ResearchItem; onClose: () => void 
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} side="right" title={`Research: ${item.channel ?? item.sequence_name}`}>
+    <Dialog open onOpenChange={(o) => !o && onClose()} side="right" title={`Research: ${item.channel ?? ""}`}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-fg-muted">
           {item.topic ?? "No topic yet"} {item.publish_on ? `· publishes ${formatDate(item.publish_on)}` : ""}
