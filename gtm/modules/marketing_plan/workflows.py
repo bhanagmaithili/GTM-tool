@@ -321,8 +321,12 @@ def _template_view(channel: ChannelRecord, names: dict[uuid.UUID, str] | None = 
     if approver is not None and ctype is not None and ctype.editable:
         defaults = defaults.model_copy(update={"approver_ids": [approver]})  # the spec's default approver; saved with the first save like any other value
     saved = channel_template.template_of(channel.setup)
+    shown = saved or defaults
+    defaulted = bool(saved and saved.motion and channel_template.sales_motion_of(saved.motion) is None)
+    if defaulted:
+        shown = saved.model_copy(update={"motion": channel_template.effective_motion(saved.motion)})  # the view shows the default M1; the stored text changes only on the next Save
     return channel_template.ChannelTemplateView(channel_id=channel.id, channel_name=channel.name, new_flow=bool(channel.new_flow), editable=bool(ctype and ctype.editable), saved=saved is not None,
-                                                allow_agent=not (ctype and ctype.key in channel_template.NO_AGENT_TYPES), template=saved or defaults, defaults=defaults, options=channel_template.options(), approval=channel_template.approval_of(channel.setup, names))
+                                                allow_agent=not (ctype and ctype.key in channel_template.NO_AGENT_TYPES), template=shown, motion_defaulted=defaulted, defaults=defaults, options=channel_template.options(), approval=channel_template.approval_of(channel.setup, names))
 
 
 async def template_detail(session: AsyncSession, channel_id: uuid.UUID) -> channel_template.ChannelTemplateView:
@@ -350,6 +354,9 @@ async def save_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: 
         raise Unprocessable("Phase 2/3: the template of this kind of channel is built with its module. It is shown here read-only for now.")
     if not template.steps:
         raise Unprocessable("Steps: add at least one step.")
+    stored_motion = ((channel.setup or {}).get(channel_template.KEY) or {}).get("motion")
+    if template.motion and channel_template.sales_motion_of(template.motion) is None and template.motion != stored_motion:  # an unchanged older text is never refused
+        raise Unprocessable("Motion: choose one of the sales motions M1 to M5.")
     if ctype.key in channel_template.NO_AGENT_TYPES and any(step.kind == "agent" or step.studio_agent or step.agent_action not in (None, "none") for step in template.steps):
         raise Unprocessable("A project has steps done by people only: no agent step, Studio agent or agent action.")
     people = [template.owner_id, *template.approver_ids, *(s.person_id for s in template.steps), *(s.approver_id for s in template.steps), *(t for s in template.steps for t in s.tell_ids)]

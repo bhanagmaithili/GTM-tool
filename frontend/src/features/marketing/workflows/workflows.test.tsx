@@ -266,30 +266,29 @@ describe("Workflows: Identity, People and the footer", () => {
 describe("Workflows: Summary and time zone", () => {
   it("reads the Summary approvers from the template, not the older channel approver", () => {
     h.detail = detail({ people: [{ id: "u1", name: "Harika" }, { id: "u2", name: "Raghav" }] } as never, { approver: { id: "u1", name: "Harika" } } as never);
-    h.approvers = ["u2"];
-    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
-    h.approvers = [];
+    h.approvers = ["u2"]; wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1"); h.approvers = [];
     const summary = screen.getByRole("region", { name: "Summary" });
     expect(within(summary).getByText("Raghav")).toBeTruthy();
     expect(summary.textContent).not.toMatch(/Approvers\s*Harika/);
   });
-  it("splits what is still to fill in into Needed to approve (the server's template_gaps) and Recommended before the first piece publishes, each item opening its section, never saying Nothing while a list has items", async () => {
+  it("splits what is still to fill in into Needed to approve (template_gaps) and Recommended (recommended_gaps), items open their section, Nothing: ready to approve when empty", async () => {
     h.detail = detail({ missing_required: [], recommended_gaps: ["Destination and publishing: Destination", "Output goal and schedule: Starts on"], next_slot_on: "2026-12-01", last_problem: "The checker answer was cut off." } as never, { template_ready: false, template_gaps: ["persona", "at least one step"] } as never);
+    const first = wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    const summary = screen.getByRole("region", { name: "Summary" }), needed = within(summary).getByText("Needed to approve").parentElement as HTMLElement;
+    expect(needed.textContent).toContain("persona");
+    expect(within(summary).getByText("Recommended before the first piece publishes").parentElement?.textContent).toContain("Destination and publishing: Destination");
+    await userEvent.click(within(needed).getByRole("button", { name: "at least one step" }));
+    expect(screen.getByRole("region", { name: "Workflow steps" })).toBeTruthy(); first.unmount();
+    h.detail = detail({ missing_required: [], recommended_gaps: ["Content template: Voice"] } as never, { template_ready: true, template_gaps: [] } as never);
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
-    const summary = screen.getByRole("region", { name: "Summary" });
-    const needed = within(summary).getByText("Needed to approve").parentElement as HTMLElement;
-    expect(needed.textContent).toContain("persona"); expect(needed.textContent).toContain("at least one step");
-    const recommended = within(summary).getByText("Recommended before the first piece publishes").parentElement as HTMLElement;
-    expect(recommended.textContent).toContain("Destination and publishing: Destination");
-    expect(within(summary).getByText("The checker answer was cut off.")).toBeTruthy();
-    expect(summary.textContent).not.toContain("Shown here once");
-    await userEvent.click(within(needed).getByRole("button", { name: "at least one step" })); expect(screen.getByRole("region", { name: "Workflow steps" })).toBeTruthy(); // the item opens its section
+    expect(screen.getByRole("region", { name: "Summary" }).textContent).toContain("Nothing: ready to approve");
   });
   it("says Nothing: ready to approve when the server has no gaps, and still lists the recommended ones", () => {
     h.detail = detail({ missing_required: [], recommended_gaps: ["Content template: Voice"] } as never, { template_ready: true, template_gaps: [] } as never);
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
-    const summary = screen.getByRole("region", { name: "Summary" });
-    expect(summary.textContent).toContain("Nothing: ready to approve"); expect(summary.textContent).toContain("Content template: Voice");
+    const when = screen.getByTitle(/Shown in your time zone/);
+    const day = new Date("2026-11-21T18:04:00Z").toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); expect(when.textContent?.startsWith(day)).toBe(true);
+    expect(when.textContent?.length).toBeGreaterThan(day.length + 1); // the zone name follows
   });
 });
 

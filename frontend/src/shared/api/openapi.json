@@ -17167,6 +17167,14 @@
             "title": "Dues",
             "type": "array"
           },
+          "motions": {
+            "description": "The five sales motions (M1 to M5) with their labels: the template's Motion is one of these.",
+            "items": {
+              "$ref": "#/components/schemas/ChannelTemplateOption"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
           "piece_kinds": {
             "items": {
               "$ref": "#/components/schemas/ChannelTemplateOption"
@@ -17268,6 +17276,12 @@
           "editable": {
             "description": "False for a type whose module is not built (Phase 2/3).",
             "title": "Editable",
+            "type": "boolean"
+          },
+          "motion_defaulted": {
+            "default": false,
+            "description": "True when the saved motion names no sales motion: the template shows the default M1 Enterprise, and the next Save stores it.",
+            "title": "Motion Defaulted",
             "type": "boolean"
           },
           "new_flow": {
