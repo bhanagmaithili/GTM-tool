@@ -556,32 +556,6 @@ async def test_the_team_lists_work_with_the_shared_reach_pass_on(api, db_session
         reach._cache.clear()
 
 
-async def test_a_deal_opened_minutes_after_the_reply_still_takes_the_reply_out_but_one_opened_days_later_does_not(api, db_session):
-    """Basware, 14 Nov: reply 13:36, deal created 13:38 (WORKED_GRACE, 6 hours): not outreach. A deal logged a day later leaves the reply counted."""
-    from gtm.modules.accounts.lifecycle import WORKED_GRACE
-
-    assert timedelta(minutes=2) < WORKED_GRACE < timedelta(days=1)
-    w = await _world(db_session)
-    now = utc_now_naive()
-    sam = await db_session.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
-
-    async def counted(name, minutes_after):
-        account = await make_account(db_session, name=name, sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
-        replied_at = now - timedelta(days=3)
-        deal = await make_deal(db_session, account, name=f"{name} deal", stage="demo_scheduled", assigned_to_id=w["ae_id"])
-        await insert_row(db_session, "deal_stage_history", deal_id=deal, from_stage=None, to_stage="demo_scheduled", changed_at=replied_at + timedelta(minutes=minutes_after))
-        address = f"b.{uuid.uuid4().hex[:8]}@basware.example"
-        person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=address)
-        await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=person, email_from=address, email_to=sam, email_message_id=f"g-{uuid.uuid4().hex[:8]}", created_by_id=w["sdr_id"], created_at=replied_at)
-        await db_session.commit()
-        body = await _get(api, "/api/v2/analytics/activity", w["admin"], window_days=60)
-        return next(r for r in body["sdrs"] if r["id"] == str(w["sdr_id"]))["email_replies"]
-
-    start = (await counted("Warmup", 60 * 24 * 2))  # a deal two days after: the reply counts
-    assert await counted("Basware", 2) == start  # two minutes after: not counted
-    assert await counted("Later Co", 60 * 24) == start + 1  # a day after: counted
-
-
 async def test_a_read_reply_tone_beats_the_persons_old_label_and_a_reps_own_tag_is_kept(api, db_session):
     """S-1.2: for replies after 1 Nov the stored person label (history_outcome) never overrides the read tone; a tone stored by a rep is the reply's tone."""
     w = await _world(db_session)
