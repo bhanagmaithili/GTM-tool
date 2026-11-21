@@ -5,6 +5,7 @@ import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { PieceFields } from "./PieceFields";
 import { isNewFlowPiece, onNewFlow } from "./newFlowFlag";
 
+vi.mock("./PieceAttachments", () => ({ PieceAttachments: () => null })); // the attachments have their own test
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Priya" }, { id: "u2", name: "Raghav" }] }) }));
 
 const piece = (over: Record<string, unknown> = {}) => ({ id: "p1", kind: "article", can_edit: true, new_flow: true, rich_editor: true, required_missing: [], byline: null, cta_text: null, cta_route: null, editor: null, ...over }) as unknown as ContentPieceDetail;

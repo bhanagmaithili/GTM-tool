@@ -136,6 +136,37 @@ class ChainState(BaseModel):
     state: Literal["done", "current", "waiting"]
 
 
+class PieceFile(BaseModel):
+    id: uuid.UUID
+    name: str
+    content_type: str
+    kind: Literal["image", "pdf"]
+    size: int = Field(description="Bytes.")
+    uploaded_by: PersonRef | None = None
+    uploaded_at: datetime
+    is_cover: bool = False
+    url: str = Field(description="The authenticated download address (no public address exists).")
+
+
+class PieceFiles(BaseModel):
+    files: list[PieceFile]
+    max_bytes: int
+    max_files: int
+    can_change: bool = Field(description="You may add, remove or choose the cover: its author or an admin, until it is posted.")
+
+
+class CoverChange(BaseModel):
+    file_id: uuid.UUID | None = Field(None, description="One of the piece's own image files; empty clears the cover.")
+
+
+class FilesUsage(BaseModel):
+    files: int
+    pieces: int
+    bytes: int
+    max_bytes: int
+    max_files: int
+
+
 class MissingField(BaseModel):
     field: str = Field(description="Which required field: title, body, meta_description, slug, cta, sources or internal_links.")
     reason: str = Field(description="What to do about it, in plain words.")
@@ -213,6 +244,8 @@ class ContentPiece(BaseModel):
     editor: Literal["rich", "plain"] | None = Field(None, description="The piece's own editor choice; empty = the channel's setting.")
     new_flow: bool = Field(False, description="The piece's channel is on the new content flow (mp_channel.new_flow). False for every channel until the cutover.")
     rich_editor: bool = Field(True, description="Open the rich editor (the piece's choice, else the channel's Editor setting, else rich). Only used when new_flow is true.")
+    cover_file_id: uuid.UUID | None = Field(None, description="The piece's cover image: one of its own image files (new flow).")
+    attachment_count: int = Field(0, description="How many files are attached (new flow).")
     required_missing: list[MissingField] = Field(default_factory=list, description="New flow only: the channel's ticked required fields that are still empty, with what to do. Empty on any other channel.")
     accepted_fail: AcceptedFail | None = Field(None, description="An approved piece whose Checker failed: how many fails were accepted, why, and by whom.")
 
