@@ -249,3 +249,36 @@ async def test_replies_are_the_answers_by_every_channel_with_their_own_tone_and_
     row = next(r for r in body["campaigns"] if r["id"] == str(sequence))
     assert (row["replies"], row["positive"], row["negative"], row["other"]) == (3, 2, 1, 0)
     assert row["dials"] == 2 and row["connected"] == 2 and row["reached"] == 5
+
+
+async def test_one_meeting_counts_once_the_rest_are_a_no_campaign_row_bounces_and_the_strip_show_and_the_test_campaign_does_not(api, db_session):
+    """S-1.6: Meetings are distinct meetings tied to a reply (never above replies); a meeting no reply led to is in the No campaign row; Bounced is a sub-label on Email; Test is hidden."""
+    from app.models.contact import Contact
+    from sqlalchemy import text
+
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Strip")
+    hidden = await sequence_with(db_session, rep, [email_step(0)], name="Test")
+    company = await company_for(db_session, rep, name="Shared Co")
+    ann_contact, _, ann = await contact_in(db_session, rep, sequence, "Ann", company=company)
+    bob_contact, _, bob = await contact_in(db_session, rep, sequence, "Bob", company=company)
+    _, _, ghost = await contact_in(db_session, rep, hidden, "Ghost")
+    for enrollment in (ann, bob, ghost):
+        await sent(db_session, enrollment, 1, 30)
+    for enrollment in (ann, bob):
+        await replied(db_session, enrollment, 10, tone="positive")
+    await db_session.execute(text("UPDATE sequence_step_runs SET bounced_at = now() - interval '2 hours' WHERE enrollment_id = :e"), {"e": ann.id})
+    emails = [(await db_session.scalar(select(Contact.email).where(Contact.id == c))).lower() for c in (ann_contact, bob_contact)]
+    when = utc_now_naive() - timedelta(hours=5)
+    await meeting(db_session, "Both of them", company, rep, when, [{"email": emails[0]}, {"email": emails[1]}])  # one meeting, two people
+    await meeting(db_session, "Nobody replied", await company_for(db_session, rep, name="Other Co"), rep, when, [])
+    await db_session.commit()
+    body = await get(api, rep.user_id, "/funnel")
+    row = next(r for r in body["campaigns"] if r["id"] == str(sequence))
+    assert row["meetings"] == 1 and row["meetings"] <= row["replies"] == 2 and row["bounced"] == 1
+    assert body["no_campaign"]["meetings"] == 1 and "Test" not in [r["label"] for r in body["campaigns"]]
+    assert body["total"]["sent"] == row["sent"]  # the hidden campaign is not in the total either
+    assert body["strip"]["inboxes"] >= 0 and "manual_linkedin" in body["strip"]
+    lines = (await api.get(f"{BASE}/breakup", params={"window_days": 7, "parent": f"{sequence}~all"}, headers=bearer(token_for(ADMIN[0], "admin")))).json()["breakups"][0]["channels"]
+    assert next(line for line in lines if line["channel"] == "email")["note"] == "1 bounced"

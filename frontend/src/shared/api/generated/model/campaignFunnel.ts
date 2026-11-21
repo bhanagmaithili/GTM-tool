@@ -5,11 +5,16 @@
  * OpenAPI spec version: 2
  */
 import type { CampaignFunnelRow } from './campaignFunnelRow';
+import type { CampaignFunnelNoCampaign } from './campaignFunnelNoCampaign';
 import type { FunnelNote } from './funnelNote';
+import type { CampaignFunnelStrip } from './campaignFunnelStrip';
 import type { FunnelRow } from './funnelRow';
 
 export interface CampaignFunnel {
   campaigns: CampaignFunnelRow[];
+  /** Meetings booked in the period that no campaign reply led to (meetings only). None when a rep filter is on. */
+  no_campaign?: CampaignFunnelNoCampaign;
   note: FunnelNote;
+  strip?: CampaignFunnelStrip;
   total: FunnelRow;
 }

@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { useGetAnalyticsCampaignFunnel } from "@/shared/api/generated/analytics/analytics";
 import type { CampaignFunnelRow } from "@/shared/api/generated/model";
+import { formatNumber } from "@/shared/lib/format";
 import { Button, Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
 import { CardTitle } from "../journey/CardTitle";
 import { v2Params, type AnalyticsScope } from "../useAnalyticsScope";
@@ -81,6 +82,14 @@ export function CampaignsTab({ scope }: { scope: AnalyticsScope }) {
             </CardTitle>
           }
         />
+        {data.strip ? (
+          <p className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-2 text-sm text-fg-muted" data-testid="campaign-strip">
+            <span>{formatNumber(data.strip.drafts_waiting)} drafts waiting for approval</span>
+            <span>{formatNumber(data.strip.inboxes)} sending inboxes</span>
+            <span>{formatNumber(data.strip.manual_linkedin)} LinkedIn steps by hand</span>
+            {data.strip.drafts_by_rep.length ? <span>Waiting: {data.strip.drafts_by_rep.map((r) => `${r.name} ${formatNumber(r.waiting)}`).join(" · ")}</span> : null}
+          </p>
+        ) : null}
         <ul className="flex flex-wrap gap-2 px-4 pb-2">
           {rows.map((row) => (
             <li key={row.id}>
@@ -95,7 +104,7 @@ export function CampaignsTab({ scope }: { scope: AnalyticsScope }) {
           ))}
         </ul>
         <FunnelTable
-          rows={[...rows, data.total]}
+          rows={[...rows, ...(data.no_campaign ? [data.no_campaign] : []), data.total]}
           first="Campaign"
           columns={columns}
           empty="No campaign sent anything in this period"

@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.analytics.journey_schemas import DraftsWaiting
+
 Measure = Literal["sent", "replies", "positive", "negative", "other", "meetings", "meetings_at_account"]
 
 
@@ -26,6 +28,7 @@ class FunnelRow(BaseModel):
     dials: int
     connected: int
     uses_calls: bool = Field(description="False for a rep or step that never dials: shown as 'no calls', not a zero rate.")
+    bounced: int = Field(0, description="Emails of the campaign that bounced in the period: a sub-label on the Email row, not part of sent.")
     reached: int = Field(0, description="Different people touched in the period (any email, call or LinkedIn touch of the campaign).")
 
 
@@ -41,10 +44,21 @@ class FunnelNote(BaseModel):
     min_for_a_rate: int
 
 
+class FunnelStrip(BaseModel):
+    """The operational line above the table: what waits on people."""
+
+    drafts_waiting: int
+    drafts_by_rep: list[DraftsWaiting]
+    inboxes: int
+    manual_linkedin: int = Field(description="LinkedIn steps the rep has to do by hand.")
+
+
 class CampaignFunnel(BaseModel):
     campaigns: list[CampaignFunnelRow]
     total: FunnelRow
     note: FunnelNote
+    no_campaign: FunnelRow | None = Field(None, description="Meetings booked in the period that no campaign reply led to (meetings only). None when a rep filter is on.")
+    strip: FunnelStrip | None = None
 
 
 class CampaignDetail(BaseModel):

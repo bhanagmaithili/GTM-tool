@@ -10,6 +10,8 @@ import type { FunnelRowDetail } from './funnelRowDetail';
  * One line of the funnel. Replies split into positive, negative and other, so the three add up to replies.
  */
 export interface FunnelRow {
+  /** Emails of the campaign that bounced in the period: a sub-label on the Email row, not part of sent. */
+  bounced?: number;
   connected: number;
   detail?: FunnelRowDetail;
   dials: number;

@@ -67,7 +67,7 @@ function Line({
     drill ? (_row, measure) => drill(measure) : undefined,
   );
   return (
-    <tr className="bg-surface-raised">
+    <tr className={cn("border-l-4 bg-surface-raised", edge(line.channel))}>
       <th scope="row" className={cn(PINNED, INDENT[level])}>
         <span className="flex items-center gap-1">
           {lead}
@@ -86,6 +86,15 @@ function Line({
       <NumberCells<FunnelRow> row={line} columns={columns} />
     </tr>
   );
+}
+
+/** A tint on the row's left edge by channel (calls, email, LinkedIn), the same in light and dark; the tone stays as text. */
+export function edge(channel: string | null | undefined): string {
+  const name = channel ?? "";
+  if (name.startsWith("call")) return "border-l-amber-500/60";
+  if (name.startsWith("email")) return "border-l-sky-500/60";
+  if (name.includes("linkedin")) return "border-l-violet-500/60";
+  return "border-l-transparent";
 }
 
 function Message({ span, children }: { span: number; children: ReactNode }) {

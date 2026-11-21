@@ -64,7 +64,8 @@ export function FunnelTable({
         emptyText={empty}
         lead={
           breakup &&
-          ((row) => (
+          ((row) =>
+            row.key === "no_campaign" ? null : (
             <Chevron
               open={breakup.state.isOpen(breakup.parent(row))}
               name={`Open ${name(row)} by channel`}
@@ -76,7 +77,7 @@ export function FunnelTable({
         after={
           breakup &&
           ((row) =>
-            breakup.state.isOpen(breakup.parent(row)) ? (
+            row.key !== "no_campaign" && breakup.state.isOpen(breakup.parent(row)) ? (
               <BreakupLines
                 parent={breakup.parent(row)}
                 state={breakup.state}

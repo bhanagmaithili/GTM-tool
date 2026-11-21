@@ -15084,8 +15084,29 @@
             "title": "Campaigns",
             "type": "array"
           },
+          "no_campaign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FunnelRow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Meetings booked in the period that no campaign reply led to (meetings only). None when a rep filter is on."
+          },
           "note": {
             "$ref": "#/components/schemas/FunnelNote"
+          },
+          "strip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FunnelStrip"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "total": {
             "$ref": "#/components/schemas/FunnelRow"
@@ -15103,6 +15124,12 @@
         "properties": {
           "active": {
             "title": "Active",
+            "type": "integer"
+          },
+          "bounced": {
+            "default": 0,
+            "description": "Emails of the campaign that bounced in the period: a sub-label on the Email row, not part of sent.",
+            "title": "Bounced",
             "type": "integer"
           },
           "connected": {
@@ -16543,6 +16570,12 @@
       "ChannelLine": {
         "description": "A row opened by channel, or a channel opened by rep. Same columns as the row above, and the lines add up to it.",
         "properties": {
+          "bounced": {
+            "default": 0,
+            "description": "Emails of the campaign that bounced in the period: a sub-label on the Email row, not part of sent.",
+            "title": "Bounced",
+            "type": "integer"
+          },
           "channel": {
             "anyOf": [
               {
@@ -44858,6 +44891,12 @@
       "FunnelRow": {
         "description": "One line of the funnel. Replies split into positive, negative and other, so the three add up to replies.",
         "properties": {
+          "bounced": {
+            "default": 0,
+            "description": "Emails of the campaign that bounced in the period: a sub-label on the Email row, not part of sent.",
+            "title": "Bounced",
+            "type": "integer"
+          },
           "connected": {
             "title": "Connected",
             "type": "integer"
@@ -45040,6 +45079,39 @@
           "pct_of_added"
         ],
         "title": "FunnelStep",
+        "type": "object"
+      },
+      "FunnelStrip": {
+        "description": "The operational line above the table: what waits on people.",
+        "properties": {
+          "drafts_by_rep": {
+            "items": {
+              "$ref": "#/components/schemas/DraftsWaiting"
+            },
+            "title": "Drafts By Rep",
+            "type": "array"
+          },
+          "drafts_waiting": {
+            "title": "Drafts Waiting",
+            "type": "integer"
+          },
+          "inboxes": {
+            "title": "Inboxes",
+            "type": "integer"
+          },
+          "manual_linkedin": {
+            "description": "LinkedIn steps the rep has to do by hand.",
+            "title": "Manual Linkedin",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "drafts_waiting",
+          "drafts_by_rep",
+          "inboxes",
+          "manual_linkedin"
+        ],
+        "title": "FunnelStrip",
         "type": "object"
       },
       "FxRates": {
