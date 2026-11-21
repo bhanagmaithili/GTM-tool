@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -55,6 +55,7 @@ class WorkflowStep(BaseModel):
 class WorkflowChannelRow(BaseModel):
     id: uuid.UUID
     name: str
+    display_name: str = Field(description="The spec name from the registry (the plan's own wording can carry extra words such as '(6 sequences)'). Show this one.")
     category: str | None = Field(description="Worked out by rule from the channel list, never stored.")
     type_key: str | None
     type_label: str | None
@@ -70,6 +71,8 @@ class WorkflowChannelRow(BaseModel):
     editable: bool = Field(description="True for the piece-based types, whose full setup Phase 1 builds.")
     setup_started: bool
     missing: int = Field(description="Required fields still empty.")
+    template_ready: bool = Field(False, description="The channel template is complete: owner, approver, persona, motion, at least one step in use and an output goal. Drives the 'Configured today' pill and the Open setup button.")
+    template_gaps: list[str] = Field(default_factory=list, description="What is still missing for template_ready, in plain words.")
     target_label: str | None
     fit: str | None
 
@@ -120,6 +123,8 @@ class WorkflowChannelDetail(BaseModel):
     identity: WorkflowIdentity
     last_changed_by: PersonRef | None = Field(None, description="Who made the newest change recorded for this channel (None when it was a data load or nothing is recorded).")
     last_changed_at: datetime | None = None
+    next_slot_on: date | None = Field(None, description="The publish date of the earliest slot of this channel that is not published yet (today or later); None when there is none.")
+    last_problem: str | None = Field(None, description="Why the newest run of this channel that needs attention needs it; None when none does.")
 
 
 class WorkflowSetupBody(BaseModel):

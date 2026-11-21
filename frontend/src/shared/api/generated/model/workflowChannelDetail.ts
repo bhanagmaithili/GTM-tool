@@ -8,6 +8,8 @@ import type { WorkflowChannelRow } from './workflowChannelRow';
 import type { WorkflowIdentity } from './workflowIdentity';
 import type { WorkflowChannelDetailLastChangedAt } from './workflowChannelDetailLastChangedAt';
 import type { WorkflowChannelDetailLastChangedBy } from './workflowChannelDetailLastChangedBy';
+import type { WorkflowChannelDetailLastProblem } from './workflowChannelDetailLastProblem';
+import type { WorkflowChannelDetailNextSlotOn } from './workflowChannelDetailNextSlotOn';
 import type { PersonRef } from './personRef';
 import type { WorkflowSection } from './workflowSection';
 import type { WorkflowOption } from './workflowOption';
@@ -20,7 +22,11 @@ export interface WorkflowChannelDetail {
   last_changed_at?: WorkflowChannelDetailLastChangedAt;
   /** Who made the newest change recorded for this channel (None when it was a data load or nothing is recorded). */
   last_changed_by?: WorkflowChannelDetailLastChangedBy;
+  /** Why the newest run of this channel that needs attention needs it; None when none does. */
+  last_problem?: WorkflowChannelDetailLastProblem;
   missing_required: string[];
+  /** The publish date of the earliest slot of this channel that is not published yet (today or later); None when there is none. */
+  next_slot_on?: WorkflowChannelDetailNextSlotOn;
   people: PersonRef[];
   sections: WorkflowSection[];
   statuses: WorkflowOption[];
