@@ -131,9 +131,11 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
         return gap
     if gap := await agent_gate.pre_send(session, seq, run, step):  # Slice 0: a new-flow channel's written contract names a missing input; the run waits, nothing is sent
         return gap
-    drafter = step.user_id or seq.owner_id
-    piece = await ensure_piece(session, seq, run, drafter, now)
     slot = await agent_binding.slot_of(session, bound, SLOTS[step.agent or "pipeline"])
+    if slot is None:  # a named agent with no slot row: a plain refusal (before any piece is made), never an exception
+        run.agent_state, run.agent_message = "waiting", stage_gate.no_slot(bound)
+        return run.agent_message
+    piece = await ensure_piece(session, seq, run, step.user_id or seq.owner_id, now)
     studio = _queue(session, run, agent=step.agent or "pipeline", stage="draft", now=now, extra={"piece_id": str(piece.id), **(bound.extra if bound else {})}, slot=slot)  # type: ignore[arg-type]
     run.agent_state, run.agent_run_id = "queued", studio.id
     run.agent_message = f"Drafting with {LABEL[step.agent or 'pipeline']} in Studio. The draft will appear in Review and send."

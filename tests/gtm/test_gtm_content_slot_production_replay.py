@@ -6,6 +6,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
+import pytest
 from sqlalchemy import select
 
 from gtm.modules.content_myday import service as myday
@@ -155,3 +156,43 @@ async def test_a_done_slot_shows_its_real_piece_and_a_missing_piece_is_needs_att
     await db_session.flush()
     gone = next(i for i in (await slots.listing(db_session)).started if i.run_id == rid)
     assert gone.lane == "needs_attention" and "piece could not be found" in gone.note  # never Done without a piece
+
+
+async def _real_agent_slot(db_session, monkeypatch, *, slot_row):
+    from tests.gtm.spend_cap_helpers import allow_real_agents
+
+    await _production_channel(db_session)
+    await allow_real_agents(db_session)
+    run = await _create_slots_now(db_session)
+    rid = run.id
+    await _approve_keywords(db_session, rid)
+    settings = await agent.load_settings(db_session)
+    settings.event_sweeps = {**(settings.event_sweeps or {}), agent.SWITCH_KEY: True}
+    if slot_row == "disabled":
+        from gtm.modules.sourcing.models import StudioJobSlotRecord
+
+        db_session.add(StudioJobSlotRecord(key=f"{agent_binding.SLOT_PREFIX}social-drafter", kind="agent", schedule="", enabled=False))
+    await db_session.flush()
+
+    async def real(session, seq, r):
+        return agent_binding.Binding(name="Social drafter", slot_key=f"{agent_binding.SLOT_PREFIX}social-drafter", extra={})
+
+    monkeypatch.setattr(agent_binding, "resolve", real)
+    if slot_row == "missing":  # skip the binding's own slot check so the queue itself meets the missing row
+        async def ok(session, name, bound, r):
+            return None
+
+        monkeypatch.setattr(agent_binding, "why_not", ok)
+    await slots.save_brief(db_session, rid, BRIEF, today=TODAY)
+    fresh = await db_session.get(Run, rid)
+    await db_session.refresh(fresh)
+    return rid, fresh
+
+
+@pytest.mark.parametrize("slot_row", ["missing", "disabled"])
+async def test_a_named_real_agent_with_no_usable_slot_row_is_a_plain_refusal_never_an_exception_and_nothing_is_queued(db_session, monkeypatch, slot_row):
+    rid, fresh = await _real_agent_slot(db_session, monkeypatch, slot_row=slot_row)
+    assert fresh.piece_id is None and "isn't set up yet" in (fresh.agent_message or ""), fresh.agent_message
+    lane = next(i for i in (await slots.listing(db_session)).started if i.run_id == rid)
+    assert lane.lane == "needs_attention" and "isn't set up yet" in lane.note
+    assert (await db_session.scalars(select(StudioRunRecord))).all() == []

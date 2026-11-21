@@ -57,10 +57,17 @@ async def package_new_flow(session: AsyncSession, seq: Sequence | None, run: Run
         run.agent_message = f"Approved. Not packaged: {refusal}"
     elif bound.stub:
         await stub_package(session, run, piece, now)
+    elif (slot := await agent_binding.slot_of(session, bound, default_slot)) is None:
+        run.agent_message = f"Approved. Not packaged: {no_slot(bound)}"
     else:
-        studio = agent._queue(session, run, agent="pipeline", stage="package", now=now, extra={"piece_id": str(piece.id), **bound.extra}, slot=await agent_binding.slot_of(session, bound, default_slot))  # type: ignore[arg-type]
+        studio = agent._queue(session, run, agent="pipeline", stage="package", now=now, extra={"piece_id": str(piece.id), **bound.extra}, slot=slot)  # type: ignore[arg-type]
         run.agent_state, run.agent_run_id, run.agent_message = "package_queued", studio.id, "Approved. The agent chosen on this channel is packaging it. Nothing is posted or sent."
     return True
+
+
+def no_slot(bound: agent_binding.Binding) -> str:
+    """The plain reason when a named real agent has no usable Studio slot row (never an exception, nothing queued)."""
+    return f"The Studio agent '{bound.name}' chosen on this channel isn't set up yet, so this step is for a person."
 
 
 def guard(run: Run, slot_key: str) -> None:

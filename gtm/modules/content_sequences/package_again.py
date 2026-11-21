@@ -39,6 +39,8 @@ async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step
     if bound is None and (why := await agent.unavailable(session, "pipeline")) is not None:
         return why
     slot = await agent_binding.slot_of(session, bound, agent.PIPELINE_SLOT) if bound is not None else await session.get(StudioJobSlotRecord, agent.PIPELINE_SLOT)
+    if slot is None:  # a named agent with no slot row: a plain refusal, never an exception
+        return stage_gate.no_slot(bound) if bound is not None else "The agent's Studio slot is not set up."
     studio = agent._queue(session, run, agent="pipeline", stage="package", now=now, extra={"piece_id": str(piece.id), "package_again": True, **(bound.extra if bound else {})}, slot=slot)  # type: ignore[arg-type]
     run.agent_state, run.agent_run_id = "package_queued", studio.id
     run.agent_message = "Packaging again with the content pipeline in Studio (a second paid run). The approved piece is not changed. Nothing is posted or sent."
