@@ -11,6 +11,7 @@ import { Button, Field, Page, Select, Skeleton, Switch, Tag, toast } from "@/sha
 import { PeopleMultiSelect } from "./detail/PeopleMultiSelect";
 import { When } from "./detail/When";
 import { ChannelGoalsCard } from "../goals/ChannelGoalsCard";
+import { NotActiveTag } from "./NotActiveTag";
 import { FieldInput, shown, visible, type Values } from "./FieldInput";
 import { connectionWarnings } from "./detail/connectionWarnings";
 import { DetailShell } from "./detail/DetailShell";
@@ -32,9 +33,12 @@ function SectionForm({ section, values, onChange, people, readOnly, warnings = [
   return (
     <SectionFrame title={section.name} note={section.note && readOnly ? section.note : undefined} muted={readOnly}>
       {(section.fields ?? []).filter((f) => visible(f, values)).map((f) => (
-        <Field key={f.key} label={f.label} hint={f.note || undefined}>
-          <FieldInput field={f} value={shown(f, values)} onChange={(v) => onChange(f.key, v)} people={people} readOnly={readOnly} />
-        </Field>
+        <div key={f.key} className="flex flex-col items-start gap-1">
+          <Field label={f.label} hint={f.note || undefined} className="w-full">
+            <FieldInput field={f} value={shown(f, values)} onChange={(v) => onChange(f.key, v)} people={people} readOnly={readOnly} />
+          </Field>
+          {f.inactive ? <NotActiveTag /> : null}
+        </div>
       ))}
       {warnings.map((w) => <p key={w} role="status" className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-fg">{w}</p>)}
     </SectionFrame>

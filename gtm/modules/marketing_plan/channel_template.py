@@ -61,6 +61,7 @@ class TemplateStep(BaseModel):
     resubmitted: str | None = Field(None, description="An approve step only: back (straight back to who sent it back) | through (through every later step again).")
     comment_required: bool | None = Field(None, description="An approve step only: a comment is required when sending back.")
     tell_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10, description="People told when the step is done.")
+    start_days: int | None = Field(None, ge=0, le=30, description="Starts 'fixed' only: how many business days before the publish date the step starts.")
 
     @model_validator(mode="after")
     def _only_where_it_applies(self) -> TemplateStep:
@@ -80,6 +81,8 @@ class TemplateStep(BaseModel):
             raise ValueError("Only an approve step can send the work back, so send-back, rounds, resubmit and comment belong to approve steps.")
         if len(set(self.tell_ids)) != len(self.tell_ids):
             raise ValueError("Tell each person once.")
+        if self.start_days is not None and self.starts != "fixed":
+            raise ValueError("Days before the publish date belong to a step that starts on a fixed day.")
         return self
 
 
@@ -189,11 +192,20 @@ def kind_of_step(name: str) -> TemplateStepKind:
     return "agent"
 
 
+# The spec's step timing per type and step name: (starts, due). due is business days before the publish date, "0" = on the publish date. Steps not listed here have no timing set.
+TIMING: dict[str, dict[str, tuple[str, str]]] = {
+    "piece": {"Research": ("slot", "10"), "Topic and brief": ("previous", "7"), "Draft": ("previous", "5"), "Author review": ("previous", "3"), "Approval": ("previous", "2"), "Publish": ("previous", "0")},
+    "community_answer": {"Find threads": ("slot", "3"), "Draft": ("previous", "2"), "Approval": ("previous", "1"), "Post by hand": ("previous", "0")},
+}
+
+
 def defaults_for(type_key: str | None) -> ChannelTemplate:
     """A type's default template: its registry default steps as typed steps, spaced one day apart, weekly, post."""
     ctype = channel_types.BY_KEY.get(type_key or "")
     people_only = bool(ctype and ctype.key in NO_AGENT_TYPES)
-    steps = [TemplateStep(kind=kind_of_step(name), label=name, offset_days=min(n, 365), **({"who": "person"} if people_only else {})) for n, name in enumerate(ctype.steps if ctype else ())]
+    timing = TIMING.get(type_key or "", {})
+    steps = [TemplateStep(kind=kind_of_step(name), label=name, offset_days=min(n, 365), **({"who": "person"} if people_only else {}), **({"starts": timing[name][0], "due": timing[name][1]} if name in timing else {}))
+             for n, name in enumerate(ctype.steps if ctype else ())]
     return ChannelTemplate(steps=steps, rhythm="once" if people_only else "weekly")
 
 

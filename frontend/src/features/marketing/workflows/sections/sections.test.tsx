@@ -21,7 +21,7 @@ vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => 
 
 const steps = [{ kind: "theme_request", label: "Topic", offset_days: 0 }, { kind: "agent", label: "Draft", offset_days: 1 }, { kind: "approve", label: "Approval", offset_days: 3 }];
 const options = { step_kinds: [{ value: "theme_request", label: "Ask for the theme" }, { value: "agent", label: "Agent step" }, { value: "review", label: "Review" }, { value: "approve", label: "Approve" }, { value: "publish", label: "Publish" }],
-  rhythms: [{ value: "weekly", label: "Every week" }, { value: "custom", label: "Every N days" }], piece_kinds: [{ value: "post", label: "Social post" }], studio_agents: [], who: [{ value: "agent", label: "Agent" }, { value: "person", label: "A person" }], agent_actions: [{ value: "draft", label: "Write a draft from the brief" }], starts: [{ value: "slot", label: "When the slot opens" }], dues: [{ value: "3", label: "3 business days before" }], rounds: [{ value: "2", label: "2" }, { value: "3", label: "3" }], resubmits: [{ value: "back", label: "Straight back" }] };
+  rhythms: [{ value: "weekly", label: "Every week" }, { value: "custom", label: "Every N days" }], piece_kinds: [{ value: "post", label: "Social post" }], studio_agents: [], who: [{ value: "agent", label: "Agent" }, { value: "person", label: "A person" }], agent_actions: [{ value: "draft", label: "Write a draft from the brief" }], starts: [{ value: "slot", label: "When the slot opens" }, { value: "fixed", label: "On a fixed day before the publish date" }], dues: [{ value: "3", label: "3 business days before" }], rounds: [{ value: "2", label: "2" }, { value: "3", label: "3" }], resubmits: [{ value: "back", label: "Straight back" }] };
 const view = (over = {}) => ({ channel_id: "c1", channel_name: "Blog", new_flow: false, editable: true, saved: true, template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps }, defaults: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps: steps.slice(0, 1) }, options, approval: { status: "not_approved" }, ...over });
 const data = { channel: { id: "c1", template_ready: true, template_gaps: [] }, people: [{ id: "u1", name: "Harika" }, { id: "u2", name: "Raghav" }], sections: [] } as unknown as WorkflowChannelDetail;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
@@ -169,5 +169,20 @@ describe("ApproveSetupButton", () => {
     wrap(<ApproveSetupButton data={data} />);
     h.role = "ceo";
     expect(screen.queryByRole("button", { name: "Approve setup" })).toBeNull();
+  });
+});
+
+describe("Saved, not active yet", () => {
+  it("steps: the controls nothing reads yet carry the muted tag, the working ones do not", async () => {
+    h.view = view();
+    wrap(<SectionSteps data={data} readOnly={false} />);
+    await userEvent.click(screen.getByRole("button", { name: "Step 3 more" }));
+    const tags = screen.getAllByText("Saved, not active yet");
+    expect(tags.length).toBeGreaterThanOrEqual(6); // who, agent does, starts, due, tell when done, and the approve step's send-back, rounds, resubmit, comment
+    expect(screen.getByLabelText("Step 3 starts").parentElement?.textContent).toContain("Saved, not active yet");
+    expect(screen.getByLabelText("Step 3 person").parentElement?.textContent ?? "").not.toContain("Saved, not active yet");
+    expect(screen.queryByLabelText("Step 3 start days before publish")).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("Step 3 starts"), "fixed");
+    await userEvent.type(screen.getByLabelText("Step 3 start days before publish"), "7"); // a fixed start takes a number of days before the publish date
   });
 });

@@ -109601,6 +109601,20 @@
             "description": "An approve step only: the position (from 1) of the earlier step that work is sent back to.",
             "title": "Send Back To"
           },
+          "start_days": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Starts 'fixed' only: how many business days before the publish date the step starts.",
+            "title": "Start Days"
+          },
           "starts": {
             "anyOf": [
               {
@@ -115533,6 +115547,12 @@
         "properties": {
           "default": {
             "title": "Default"
+          },
+          "inactive": {
+            "default": false,
+            "description": "Saved, but nothing reads it yet: the page shows a muted 'Saved, not active yet' tag.",
+            "title": "Inactive",
+            "type": "boolean"
           },
           "key": {
             "title": "Key",

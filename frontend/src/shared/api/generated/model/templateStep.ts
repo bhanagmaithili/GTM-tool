@@ -14,6 +14,7 @@ import type { TemplateStepPersonId } from './templateStepPersonId';
 import type { TemplateStepResubmitted } from './templateStepResubmitted';
 import type { TemplateStepRounds } from './templateStepRounds';
 import type { TemplateStepSendBackTo } from './templateStepSendBackTo';
+import type { TemplateStepStartDays } from './templateStepStartDays';
 import type { TemplateStepStarts } from './templateStepStarts';
 import type { TemplateStepStudioAgent } from './templateStepStudioAgent';
 import type { TemplateStepWho } from './templateStepWho';
@@ -45,6 +46,8 @@ export interface TemplateStep {
   rounds?: TemplateStepRounds;
   /** An approve step only: the position (from 1) of the earlier step that work is sent back to. */
   send_back_to?: TemplateStepSendBackTo;
+  /** Starts 'fixed' only: how many business days before the publish date the step starts. */
+  start_days?: TemplateStepStartDays;
   /** slot | previous | fixed: when the step starts. */
   starts?: TemplateStepStarts;
   /** An agent step only: one of the Studio agents the options list. Empty: the existing pipeline / sequence agent. */

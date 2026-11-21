@@ -55,6 +55,14 @@ OUTPUT = (
     Field("ends_on", "End date", "date", (), None, False, "", when="ends", when_in=("date",)),
     Field("skip_holidays", "Skip company holidays", "onoff", (), True, False, "Slots that fall on a holiday move to the next working day."),
 )
+# A project is a one-off: its output goal is one slot ("Once"), preselected, with only the start date to choose. The slots-ahead, publish days and end of a recurring goal do not apply.
+PROJECT_OUTPUT = (
+    Field("units", "Units per period", "dropdown", _o("1"), "1", True, "A project is made once."),
+    Field("period", "Period", "dropdown", PERIODS, "once", True, "Once: one slot, on the start date."),
+    Field("starts_on", "Starts on", "date", (), None, True, "The date of the one slot."),
+    Field("skip_holidays", "Skip company holidays", "onoff", (), True, False, "A slot that falls on a holiday moves to the next working day."),
+)
+PROJECT_TYPE = "project"
 PEOPLE = (
     Field("researcher", "Researcher", "person", (), None, False, "Reviews research. Needed only when a research step is used."),
     Field("approvers", "Approver", "people", (), None, True, "The first one is the channel's approver. Events, ABM and paid add a reviewer for account lists or spend."),
@@ -120,6 +128,18 @@ PROJECT = (
     Field("work_link", "Link to the work", "text", (), None, False, "Where the work is tracked or drafted.", 500),
 )
 IDENTITY = (Field("what_for", "What it is for", "text", (), None, False, "Up to 200 characters."),)
+
+# Fields that are saved but that nothing reads yet (checked against the code that consumes the setup): the page shows them with a muted "Saved, not active yet" tag so nobody assumes they work.
+INACTIVE: frozenset[tuple[str, str]] = frozenset({
+    ("Identity", "what_for"),
+    ("People", "backup"), ("People", "escalate_after"), ("People", "escalate_to"),
+    *(("Content template", k) for k in ("piece_type", "allow_attachments", "attachment_types", "max_length", "voice", "checker", "default_cta", "byline", "cta_link")),
+    *(("Destination and publishing", k) for k in ("profiles", "publish_mode", "preferred_time", "time_zone", "marked_posted", "live_pattern", "tell_posted")),
+    *(("Research inputs", k) for k in ("min_impressions", "suggestions")),
+    *(("Notifications", k) for k in ("send_by", "digest", "chat_space")),
+    *(("AI-answers tracking", k) for k in ("prompts", "engines", "check", "competitors", "gap_is")),
+    *(("Communities", k) for k in ("finding", "per_week", "disclosure", "thread_link")),
+})
 
 # Section name (as the types list them) -> its fields. The sections that have no fields here (Result goals, Workflow steps) are built from other records.
 SECTIONS: dict[str, tuple[Field, ...]] = {
@@ -234,13 +254,20 @@ def check_steps(steps: Any) -> list[dict[str, Any]]:
     return out
 
 
-def missing_required(type_sections: tuple[str, ...], setup: dict[str, Any], has_owner: bool, has_approver: bool) -> list[str]:
+def fields_for(section: str, type_key: str | None = None) -> tuple[Field, ...]:
+    """A section's fields for a channel type: the same everywhere except a project's output goal."""
+    if section == "Output goal and schedule" and type_key == PROJECT_TYPE:
+        return PROJECT_OUTPUT
+    return SECTIONS.get(section, ())
+
+
+def missing_required(type_sections: tuple[str, ...], setup: dict[str, Any], has_owner: bool, has_approver: bool, type_key: str | None = None) -> list[str]:
     """The required fields still empty, in plain words: a channel can be saved half done, but cannot be made Active until these are filled."""
     gaps = []
     if not has_owner:
         gaps.append("People: Owner or author")
     for name in type_sections:
-        for f in SECTIONS.get(name, ()):
+        for f in fields_for(name, type_key):
             if not f.required:
                 continue
             if f.key == "approvers":
@@ -254,11 +281,11 @@ def missing_required(type_sections: tuple[str, ...], setup: dict[str, Any], has_
     return gaps
 
 
-def apply_defaults(section_names: tuple[str, ...], sections: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def apply_defaults(section_names: tuple[str, ...], sections: dict[str, dict[str, Any]], type_key: str | None = None) -> dict[str, dict[str, Any]]:
     """Store the defaults the page shows as picked: for every section of the type, a field with an implied default and no value gets it (a dependent field only when its controlling value holds)."""
     out = {k: dict(v) for k, v in sections.items()}
     for name in section_names:
-        fields = SECTIONS.get(name)
+        fields = fields_for(name, type_key)
         if not fields:
             continue
         values = out.setdefault(name, {})
