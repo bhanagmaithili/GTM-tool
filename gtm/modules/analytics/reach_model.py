@@ -65,7 +65,7 @@ class Person:
 
 
 # What a person's answer counts as on the tone tiles (S-1.2, S-1.4): the tone of the reply or the call itself, never the person's old label. "Other" stands in for an answer nobody has read.
-NOT_AN_OUTREACH_RESPONSE = "none"  # placeholder for the stored value of "not an outreach response" until Rakesh decides what to keep
+NOT_AN_OUTREACH_RESPONSE = "none"  # the value of "not an outreach response" in history_outcome (Rakesh, 21 Nov); design only, nothing writes it from here
 Tone = tuple[datetime, str]  # (when, "positive" | "negative" | "other"): the person's latest answer in the period on that channel
 
 

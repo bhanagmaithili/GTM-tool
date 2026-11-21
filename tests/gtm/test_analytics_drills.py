@@ -554,3 +554,49 @@ async def test_the_team_lists_work_with_the_shared_reach_pass_on(api, db_session
             assert not any(isinstance(part, reach._Anyone) for part in key)  # the equals-everything marker never sits in a key
     finally:
         reach._cache.clear()
+
+
+async def test_a_deal_opened_minutes_after_the_reply_still_takes_the_reply_out_but_one_opened_days_later_does_not(api, db_session):
+    """Basware, 14 Nov: reply 13:36, deal created 13:38 (WORKED_GRACE, 6 hours): not outreach. A deal logged a day later leaves the reply counted."""
+    from gtm.modules.accounts.lifecycle import WORKED_GRACE
+
+    assert timedelta(minutes=2) < WORKED_GRACE < timedelta(days=1)
+    w = await _world(db_session)
+    now = utc_now_naive()
+    sam = await db_session.scalar(text("SELECT email FROM users WHERE id = :u"), {"u": w["sdr_id"]})
+
+    async def counted(name, minutes_after):
+        account = await make_account(db_session, name=name, sdr_id=w["sdr_id"], assigned_to_id=w["ae_id"])
+        replied_at = now - timedelta(days=3)
+        deal = await make_deal(db_session, account, name=f"{name} deal", stage="demo_scheduled", assigned_to_id=w["ae_id"])
+        await insert_row(db_session, "deal_stage_history", deal_id=deal, from_stage=None, to_stage="demo_scheduled", changed_at=replied_at + timedelta(minutes=minutes_after))
+        address = f"b.{uuid.uuid4().hex[:8]}@basware.example"
+        person = await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=address)
+        await add_activity(db_session, type="email", medium="email", source="personal_email_sync", contact_id=person, email_from=address, email_to=sam, email_message_id=f"g-{uuid.uuid4().hex[:8]}", created_by_id=w["sdr_id"], created_at=replied_at)
+        await db_session.commit()
+        body = await _get(api, "/api/v2/analytics/activity", w["admin"], window_days=60)
+        return next(r for r in body["sdrs"] if r["id"] == str(w["sdr_id"]))["email_replies"]
+
+    start = (await counted("Warmup", 60 * 24 * 2))  # a deal two days after: the reply counts
+    assert await counted("Basware", 2) == start  # two minutes after: not counted
+    assert await counted("Later Co", 60 * 24) == start + 1  # a day after: counted
+
+
+async def test_a_read_reply_tone_beats_the_persons_old_label_and_a_reps_own_tag_is_kept(api, db_session):
+    """S-1.2: for replies after 1 Nov the stored person label (history_outcome) never overrides the read tone; a tone stored by a rep is the reply's tone."""
+    w = await _world(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Label Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    people = [await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"lb{i}.{uuid.uuid4().hex[:6]}@label.example") for i in range(3)]
+    base = dict(type="linkedin", medium="linkedin", source="watchtower", created_at=now - RECENT)
+    metas = [{"event": "reply_received", "reply_tone": "positive", "reply_tone_confidence": "high", "reply_tone_by": "model"},
+             {"event": "reply_received", "reply_tone": "negative", "reply_tone_confidence": "high", "reply_tone_by": "rep"},
+             {"event": "reply_received"}]
+    for person, meta in zip(people, metas):
+        await add_activity(db_session, **base, contact_id=person, content="words", metadata=meta)
+    # Old 1 Nov labels say the opposite of every read.
+    for person, label in zip(people, ("replied_negative", "replied_positive", "replied_positive")):
+        await db_session.execute(text("UPDATE contacts SET history_outcome = :l WHERE id = :p"), {"l": label, "p": person})
+    await db_session.commit()
+    line = (await _get(api, "/api/v2/analytics/activity", w["admin"]))["team"]
+    assert (line["linkedin_replies"], line["linkedin_positive"], line["linkedin_negative"]) == (3, 1, 1)  # the unread one is other, not its old positive label

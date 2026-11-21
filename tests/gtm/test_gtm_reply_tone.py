@@ -193,3 +193,21 @@ async def test_a_reply_with_no_campaign_is_read_and_booking_mail_is_not(db_sessi
     tones = (await db_session.execute(text("SELECT metadata->>'reply_tone' FROM activities WHERE type = 'linkedin'"))).scalars().all()
     assert tones == ["positive"]
     assert await reply_tone.run(db_session, utc_now_naive()) == 0 and len(fake.calls) == 1
+
+
+async def test_an_old_reply_with_no_campaign_is_not_read_even_with_the_backfill_on(db_session, monkeypatch):
+    """No new backfill (CRM Agent, 21 Nov): the backfill window still covers campaign replies, but a reply with no campaign is read only while new."""
+    from datetime import timedelta
+    from tests.gtm.factories import add_activity
+
+    fake = FakeAi()
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    contact, enrollment = await scene(db_session)
+    await db_session.execute(text("UPDATE enrollments SET replied_at = NULL WHERE id = :id"), {"id": enrollment.id})
+    await reply_tone.set_on(db_session, True)
+    from gtm.modules.outreach import settings as outreach_settings
+    await outreach_settings.save_state(db_session, {reply_tone.BACKFILL: True})
+    old = utc_now_naive() - timedelta(days=20)
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="watchtower", contact_id=contact, content="Old note", created_at=old, metadata={"event": "reply_received", "event_type": "reply_received"})
+    await db_session.commit()
+    assert await reply_tone.run(db_session, utc_now_naive()) == 0 and fake.calls == []

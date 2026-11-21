@@ -75,6 +75,8 @@ WHERE a.created_at >= :since AND a.content IS NOT NULL AND a.contact_id IS NOT N
   AND (a.metadata->>'event_type' = 'reply_received' OR a.source = 'email_reply'
        OR (a.source IN ('personal_email_sync', 'gmail_sync') AND lower(COALESCE(a.metadata->>'raw_email_from', a.email_from, '')) !~ '@(beacon\\.li|beaconli\\.co|beaconli\\.com|beaconai\\.co)>?\\s*$'))
   AND a.metadata->>'reply_tone_by' IS NULL AND COALESCE((a.metadata->>'reply_tone_tries')::int, 0) < :tries
+  -- The older backfill window stays for replies on a campaign, as before; a reply with no campaign is only read while it is new (no new backfill).
+  AND (a.created_at >= :recent OR EXISTS (SELECT 1 FROM enrollments WHERE contact_id = a.contact_id AND replied_at IS NOT NULL AND reply_outcome IS NULL))
 ORDER BY a.created_at DESC LIMIT :batch
 """)
 
@@ -151,7 +153,7 @@ async def run(session: AsyncSession, now: datetime) -> int:
     if not state.get(SWITCH):
         return 0
     days = LOOKBACK_DAYS if state.get(BACKFILL) else NEW_DAYS
-    rows = (await session.execute(_WAITING, {"since": now - timedelta(days=days), "tries": MAX_TRIES, "batch": BATCH})).all()
+    rows = (await session.execute(_WAITING, {"since": now - timedelta(days=days), "recent": now - timedelta(days=NEW_DAYS), "tries": MAX_TRIES, "batch": BATCH})).all()
     done = 0
     for row in rows:
         if mail.INBOUND_NOT_AN_ANSWER.match(row.email_subject or ""):

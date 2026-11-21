@@ -99,6 +99,10 @@ def _rule() -> tuple[Callable[[], Select | CompoundSelect], Callable[[], Select]
     return IN_A_DEAL.get(workspace.current(), IN_A_DEAL[workspace.SALES])
 
 
+# A deal opened (or moved into a worked stage) within this long AFTER a touch is treated as worked at the touch: the rep replied or booked and the deal was logged a little later
+# (Basware, 14 Nov: reply 13:36 IST, deal created 13:38, two minutes). A deal made days later still leaves the touch counted.
+WORKED_GRACE = timedelta(hours=6)
+
 _history = table("deal_stage_history", column("deal_id", UUID), column("to_stage", String), column("changed_at", DateTime))
 
 
@@ -106,7 +110,7 @@ def _worked_at(company: ColumnElement, at: ColumnElement) -> ColumnElement[bool]
     """Whether this company had a deal in a worked stage (or won, for Sales) at ``at``: the stage a deal had then is its last stage change at or before it; a deal with no history at all is judged by its stage now."""
     in_stage = _rule()[2]
     d, h = deals, _history
-    last = select(h.c.to_stage).where(h.c.deal_id == d.c.id, h.c.changed_at <= at).order_by(h.c.changed_at.desc()).limit(1).correlate_except(h).scalar_subquery()
+    last = select(h.c.to_stage).where(h.c.deal_id == d.c.id, h.c.changed_at <= at + WORKED_GRACE).order_by(h.c.changed_at.desc()).limit(1).correlate_except(h).scalar_subquery()
     no_history = ~exists().where(h.c.deal_id == d.c.id)
     return exists().where(d.c.company_id == company, d.c.deleted_at.is_(None), in_stage(func.coalesce(last, case((no_history, d.c.stage)))))
 
@@ -114,7 +118,7 @@ def _worked_at(company: ColumnElement, at: ColumnElement) -> ColumnElement[bool]
 def _deal_worked_at(deal_id: ColumnElement, at: ColumnElement) -> ColumnElement[bool]:
     in_stage = _rule()[2]
     d, h = deals, _history
-    last = select(h.c.to_stage).where(h.c.deal_id == d.c.id, h.c.changed_at <= at).order_by(h.c.changed_at.desc()).limit(1).correlate_except(h).scalar_subquery()
+    last = select(h.c.to_stage).where(h.c.deal_id == d.c.id, h.c.changed_at <= at + WORKED_GRACE).order_by(h.c.changed_at.desc()).limit(1).correlate_except(h).scalar_subquery()
     no_history = ~exists().where(h.c.deal_id == d.c.id)
     return exists().where(d.c.id == deal_id, d.c.deleted_at.is_(None), in_stage(func.coalesce(last, case((no_history, d.c.stage)))))
 
