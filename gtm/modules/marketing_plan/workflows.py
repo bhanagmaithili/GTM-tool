@@ -25,7 +25,7 @@ from gtm.platform.schemas import PersonRef
 STATUS_OPTIONS = [WorkflowOption(value=v, label=label) for v, label in setup_spec.STATUSES]
 MOTION_FEEDS = {"be-found": "Be found", "be-there": "Be there", "abm": "ABM", "advocacy": "Advocacy", "events": "Be there"}  # the Events motion feeds Be there (spec 3.1)
 PHASE_NOTE = "Phase 2/3: this type's module is not built yet, so its setup is shown here read-only."
-STEPS_NOTE = "This is the template for the channel. A new sequence copies it when it is created, and changes apply to new periods; a sequence already running keeps its own steps."
+STEPS_NOTE = "This is the template for the channel's steps. Changes apply to new work; work already in progress keeps its own steps."
 
 
 def status_of(channel: ChannelRecord) -> tuple[str, str | None]:
