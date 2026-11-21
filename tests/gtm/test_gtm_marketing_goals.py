@@ -110,14 +110,12 @@ async def test_the_history_table_is_append_only(db_session):
     await db_session.rollback()
 
 
-async def test_motion_and_category_goals_count_toward_a_channel_and_are_not_a_sum(api, db_session, monkeypatch):
+async def test_motion_and_category_goals_count_toward_a_channel_and_are_not_a_sum(api, db_session):
     ceo, h, channel = await _setup(db_session)
     await api.post(BASE, json={"level": "motion", "applies_to": "Be found", "metric": "organic_sessions", "target": 50000, "measured": "month", "owner_user_id": str(ceo)}, headers=h)
     await api.post(BASE, json={"level": "category", "applies_to": "Content", "metric": "qualified_leads", "target": 30, "measured": "quarter", "owner_user_id": str(ceo)}, headers=h)
     mine = (await api.get(f"{BASE}/by-channel/{channel.id}", headers=h)).json()
-    assert [g["level"] for g in mine["counts_toward"]] == ["motion"] and mine["channel_goals"] == []  # no category known for the channel until the registry says so
-    monkeypatch.setattr(service, "category_of", lambda c: "Content")
-    mine = (await api.get(f"{BASE}/by-channel/{channel.id}", headers=h)).json()
+    assert mine["category"] == "Content" and mine["channel_goals"] == []  # Blog articles is a Content channel by the registry
     assert sorted(g["level"] for g in mine["counts_toward"]) == ["category", "motion"]
     assert {g["target"] for g in mine["counts_toward"]} == {50000, 30}  # each its own target
     filtered = (await api.get(BASE, params={"level": "category"}, headers=h)).json()["items"]
@@ -172,3 +170,17 @@ async def test_a_partnerships_workspace_call_is_refused_even_for_the_ceo_and_rea
     await api.get(BASE, headers=ceo_h)
     await api.get(f"{BASE}/options", headers=ceo_h)
     assert before is None and await db_session.scalar(select(GoalRecord.id).limit(1)) is None
+
+
+async def test_the_channel_page_gets_the_output_goal_beside_the_result_goals_read_only(api, db_session):
+    ceo, h, channel = await _setup(db_session)
+    empty = (await api.get(f"{BASE}/by-channel/{channel.id}", headers=h)).json()
+    assert empty["output"]["label"] is None and empty["output"]["new_flow"] is False and empty["output"]["publish_days"] == []
+    channel.target_count, channel.target_per = 2, "week"
+    channel.setup = {"sections": {"Output goal and schedule": {"units": "2", "period": "week", "publish_days": ["Mon", "Thu"], "create_ahead": "2", "starts_on": "2026-12-01", "ends": "none", "skip_holidays": True}}}
+    channel.new_flow = True
+    await db_session.commit()
+    out = (await api.get(f"{BASE}/by-channel/{channel.id}", headers=h)).json()["output"]
+    assert out == {"label": "2 per week", "units": 2, "period": "week", "publish_days": ["Mon", "Thu"], "create_ahead_weeks": 2, "starts_on": "2026-12-01", "ends_on": None, "skip_holidays": True, "new_flow": True}
+    other = (await db_session.scalars(select(ChannelRecord).where(ChannelRecord.name == "Reddit"))).one()
+    assert (await api.get(f"{BASE}/by-channel/{other.id}", headers=h)).json()["category"] is None  # a plan name the registry does not recognise has no category, so no category goal counts toward it

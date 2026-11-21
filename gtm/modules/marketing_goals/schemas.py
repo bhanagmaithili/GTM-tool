@@ -81,6 +81,22 @@ class TargetChange(BaseModel):
     reason: str | None = None
 
 
+class OutputGoal(BaseModel):
+    """The channel's output goal (units per period), read only here: it lives on the channel and is edited in the setup's Output goal and schedule section; it plans the slots in Plan, never a result goal."""
+
+    label: str | None = Field(description="For example '2 per week'; None while not set.")
+    units: int | None = None
+    period: str | None = None
+    publish_days: list[str] = Field(default_factory=list)
+    create_ahead_weeks: int | None = None
+    starts_on: str | None = None
+    ends_on: str | None = None
+    skip_holidays: bool | None = None
+    new_flow: bool = Field(description="Slots are made only for a channel on the new flow (off by default).")
+
+
 class ChannelGoals(BaseModel):
+    category: str | None = Field(None, description="The channel's category, from the channel registry.")
+    output: OutputGoal
     channel_goals: list[GoalView]
     counts_toward: list[GoalView] = Field(description="Higher-level goals (its motion, its category) that count this channel, read only. Each is its own target, not a sum of the channels'.")
