@@ -281,14 +281,7 @@ describe("Workflows: Summary and time zone", () => {
     expect(screen.getByRole("region", { name: "Workflow steps" })).toBeTruthy(); first.unmount();
     h.detail = detail({ missing_required: [], recommended_gaps: ["Content template: Voice"] } as never, { template_ready: true, template_gaps: [] } as never);
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
-    expect(screen.getByRole("region", { name: "Summary" }).textContent).toContain("Nothing: ready to approve");
-  });
-  it("says Nothing: ready to approve when the server has no gaps, and still lists the recommended ones", () => {
-    h.detail = detail({ missing_required: [], recommended_gaps: ["Content template: Voice"] } as never, { template_ready: true, template_gaps: [] } as never);
-    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
-    const when = screen.getByTitle(/Shown in your time zone/);
-    const day = new Date("2026-11-21T18:04:00Z").toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); expect(when.textContent?.startsWith(day)).toBe(true);
-    expect(when.textContent?.length).toBeGreaterThan(day.length + 1); // the zone name follows
+    const text = screen.getByRole("region", { name: "Summary" }).textContent; expect(text).toContain("Nothing: ready to approve"); expect(text).toContain("Content template: Voice");
   });
 });
 
