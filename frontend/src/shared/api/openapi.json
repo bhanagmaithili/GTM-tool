@@ -112047,6 +112047,679 @@
         "title": "WorkZoneWrite",
         "type": "object"
       },
+      "WorkflowChannelDetail": {
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/WorkflowChannelRow"
+          },
+          "missing_required": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Required",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "statuses": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowOption"
+            },
+            "title": "Statuses",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "steps_are_default": {
+            "description": "True while the list is the type's default; saving a change makes it this channel's own.",
+            "title": "Steps Are Default",
+            "type": "boolean"
+          },
+          "steps_note": {
+            "title": "Steps Note",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowTypeInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "channel",
+          "type",
+          "sections",
+          "steps",
+          "steps_are_default",
+          "steps_note",
+          "missing_required",
+          "people",
+          "statuses"
+        ],
+        "title": "WorkflowChannelDetail",
+        "type": "object"
+      },
+      "WorkflowChannelList": {
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowChannelRow"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "statuses": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowOption"
+            },
+            "title": "Statuses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "channels",
+          "categories",
+          "statuses"
+        ],
+        "title": "WorkflowChannelList",
+        "type": "object"
+      },
+      "WorkflowChannelRow": {
+        "properties": {
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Worked out by rule from the channel list, never stored.",
+            "title": "Category"
+          },
+          "editable": {
+            "description": "True for the piece-based types, whose full setup Phase 1 builds.",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "feeds": {
+            "description": "The motions it feeds, worked out from the primary motion.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Feeds",
+            "type": "array"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "missing": {
+            "description": "Required fields still empty.",
+            "title": "Missing",
+            "type": "integer"
+          },
+          "motion_key": {
+            "title": "Motion Key",
+            "type": "string"
+          },
+          "motion_name": {
+            "title": "Motion Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "new_flow": {
+            "title": "New Flow",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "setup_started": {
+            "title": "Setup Started",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "active, paused, draft or parked: the channel's one stored state, read in four words.",
+            "title": "Status",
+            "type": "string"
+          },
+          "status_label": {
+            "title": "Status Label",
+            "type": "string"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason"
+          },
+          "target_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Label"
+          },
+          "type_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Key"
+          },
+          "type_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Label"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "type_key",
+          "type_label",
+          "motion_key",
+          "motion_name",
+          "feeds",
+          "status",
+          "status_label",
+          "status_reason",
+          "owner",
+          "approver",
+          "new_flow",
+          "editable",
+          "setup_started",
+          "missing",
+          "target_label",
+          "fit"
+        ],
+        "title": "WorkflowChannelRow",
+        "type": "object"
+      },
+      "WorkflowField": {
+        "properties": {
+          "default": {
+            "title": "Default"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "description": "dropdown, multi, onoff, text, number, date, person or people.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown only when this other field of the section has one of when_in.",
+            "title": "When"
+          },
+          "when_in": {
+            "items": {
+              "type": "string"
+            },
+            "title": "When In",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "kind"
+        ],
+        "title": "WorkflowField",
+        "type": "object"
+      },
+      "WorkflowNewFlowBody": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "WorkflowNewFlowBody",
+        "type": "object"
+      },
+      "WorkflowOption": {
+        "properties": {
+          "disabled": {
+            "default": false,
+            "description": "Shown greyed and refused: it needs something that is not built yet.",
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "WorkflowOption",
+        "type": "object"
+      },
+      "WorkflowSection": {
+        "properties": {
+          "editable": {
+            "description": "False for a type whose module is not built: the section is shown read-only.",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "values": {
+            "additionalProperties": true,
+            "description": "What is saved now (a person is an id, tick boxes a list).",
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "editable"
+        ],
+        "title": "WorkflowSection",
+        "type": "object"
+      },
+      "WorkflowSetupBody": {
+        "description": "What the setup page saves. Every part is optional: only what is sent changes. Sections map a section name to the fields sent for it.",
+        "properties": {
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
+          },
+          "sections": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sections",
+            "type": "object"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "active, paused, draft or parked.",
+            "title": "Status"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why, when parking.",
+            "title": "Status Reason"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          }
+        },
+        "title": "WorkflowSetupBody",
+        "type": "object"
+      },
+      "WorkflowStep": {
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "comment_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Required"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on": {
+            "default": true,
+            "title": "On",
+            "type": "boolean"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "resubmitted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resubmitted"
+          },
+          "rounds": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rounds"
+          },
+          "send_back_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Back To"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          },
+          "tell": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tell"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Who"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "WorkflowStep",
+        "type": "object"
+      },
+      "WorkflowTypeInfo": {
+        "properties": {
+          "channels": {
+            "description": "How many of the 52 channels have this type.",
+            "title": "Channels",
+            "type": "integer"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "sections",
+          "steps",
+          "editable",
+          "channels"
+        ],
+        "title": "WorkflowTypeInfo",
+        "type": "object"
+      },
       "WorkingHours": {
         "properties": {
           "days": {
@@ -154836,6 +155509,206 @@
         "summary": "Save Tool Values",
         "tags": [
           "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channel-types": {
+      "get": {
+        "description": "The 13 channel types: the unit of work, the sections of the setup page and the default steps.",
+        "operationId": "workflow_channel_types",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowTypeInfo"
+                  },
+                  "title": "Response Workflow Channel Types",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Workflow Channel Types",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels": {
+      "get": {
+        "description": "All 52 channels with their category, type, status and owner, worked out from the plan and the channel list. Read only.",
+        "operationId": "workflow_channels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowChannelList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Workflow Channels",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels/{channel_id}": {
+      "get": {
+        "description": "One channel's setup: the sections of its type with their fields and saved values, the steps and what is still missing.",
+        "operationId": "workflow_channel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowChannelDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Channel",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels/{channel_id}/new-flow": {
+      "put": {
+        "description": "Switch the channel's new flag on or off (off by default). Only the flag is stored: nothing reads it yet, so no screen or schedule changes.",
+        "operationId": "workflow_new_flow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowNewFlowBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowChannelDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow New Flow",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels/{channel_id}/setup": {
+      "put": {
+        "description": "Save what was sent of the channel's setup (piece, AI-answers and community-answer channels). Other kinds are refused until their module is built. Sends and posts nothing.",
+        "operationId": "workflow_save_setup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowSetupBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowChannelDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Save Setup",
+        "tags": [
+          "marketing workflows"
         ]
       }
     },

@@ -1,0 +1,48 @@
+"""Workflows (Phase 1, T1): the channel registry and setup. Marketing admins only (the CEO by role, others by name): every route depends on MarketingAdmin, so anyone else gets a 403.
+Nothing here posts, sends or schedules, and nothing starts a Studio run."""
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter
+
+from gtm.modules.marketing_plan import workflows
+from gtm.modules.marketing_plan.access import MarketingAdmin
+from gtm.modules.marketing_plan.workflows_schemas import WorkflowChannelDetail, WorkflowChannelList, WorkflowNewFlowBody, WorkflowSetupBody, WorkflowTypeInfo
+from gtm.platform.db import DbSession
+
+router = APIRouter(prefix="/marketing/workflows", tags=["marketing workflows"])
+
+
+@router.get("/channels", response_model=WorkflowChannelList)
+async def workflow_channels(session: DbSession, actor: MarketingAdmin) -> WorkflowChannelList:
+    """All 52 channels with their category, type, status and owner, worked out from the plan and the channel list. Read only."""
+    return await workflows.list_channels(session)
+
+
+@router.get("/channel-types", response_model=list[WorkflowTypeInfo])
+async def workflow_channel_types(session: DbSession, actor: MarketingAdmin) -> list[WorkflowTypeInfo]:
+    """The 13 channel types: the unit of work, the sections of the setup page and the default steps."""
+    return workflows.types()
+
+
+@router.get("/channels/{channel_id}", response_model=WorkflowChannelDetail)
+async def workflow_channel(channel_id: uuid.UUID, session: DbSession, actor: MarketingAdmin) -> WorkflowChannelDetail:
+    """One channel's setup: the sections of its type with their fields and saved values, the steps and what is still missing."""
+    return await workflows.detail(session, channel_id)
+
+
+@router.put("/channels/{channel_id}/setup", response_model=WorkflowChannelDetail)
+async def workflow_save_setup(channel_id: uuid.UUID, body: WorkflowSetupBody, session: DbSession, actor: MarketingAdmin) -> WorkflowChannelDetail:
+    """Save what was sent of the channel's setup (piece, AI-answers and community-answer channels). Other kinds are refused until their module is built. Sends and posts nothing."""
+    await workflows.save_setup(session, actor.user_id, channel_id, body)
+    await session.commit()
+    return await workflows.detail(session, channel_id)
+
+
+@router.put("/channels/{channel_id}/new-flow", response_model=WorkflowChannelDetail)
+async def workflow_new_flow(channel_id: uuid.UUID, body: WorkflowNewFlowBody, session: DbSession, actor: MarketingAdmin) -> WorkflowChannelDetail:
+    """Switch the channel's new flag on or off (off by default). Only the flag is stored: nothing reads it yet, so no screen or schedule changes."""
+    await workflows.set_new_flow(session, actor.user_id, channel_id, body.on)
+    await session.commit()
+    return await workflows.detail(session, channel_id)

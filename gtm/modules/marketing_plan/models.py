@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -60,6 +60,8 @@ class ChannelRecord(Base):
     result_source: Mapped[str | None] = mapped_column(String(200))
     result_as_of: Mapped[datetime | None] = mapped_column(DateTime)
     linked_event_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    setup: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"), default=dict)  # the setup page's sections (Phase 1, T1); {} = nothing set
+    new_flow: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)  # the channel uses the new content flow (off until Rakesh signs the cutover)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     import_key: Mapped[str | None] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

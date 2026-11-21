@@ -17,8 +17,8 @@ from gtm.modules.marketing_plan.vocabulary import CAPABILITY
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, Unprocessable
 
-TargetPer = Literal["week", "fortnight", "month", "once"]
-PERIOD_DAYS = {"week": 7, "fortnight": 14, "month": 30}
+TargetPer = Literal["week", "fortnight", "month", "quarter", "year", "once"]
+PERIOD_DAYS = {"week": 7, "fortnight": 14, "month": 30, "quarter": 91, "year": 365}
 MAX_COUNT = 31
 
 
@@ -46,7 +46,7 @@ def check(count: int | None, per: str | None) -> None:
             raise Unprocessable("A once target has no number.")
         return
     if per not in PERIOD_DAYS or count is None:
-        raise Unprocessable("Say how many, and per week, per fortnight or per month.")
+        raise Unprocessable("Say how many, and per week, per fortnight, per month, per quarter or per year.")
     if not 1 <= count <= min(MAX_COUNT, PERIOD_DAYS[per]):
         raise Unprocessable(f"A target is between 1 and {min(MAX_COUNT, PERIOD_DAYS[per])} per {per} (at most one a day).")
 
