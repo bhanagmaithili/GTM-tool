@@ -4,7 +4,7 @@ import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
 import type { ContentPlanMenu } from "@/shared/api/generated/model";
 import type { Hub } from "./hubs";
-import { FINANCE_HUB, FINANCE_ICONS, MARKETING_HUBS, newMarketingHubs, tabPath, tabsHere } from "./hubs";
+import { FINANCE_HUB, FINANCE_ICONS, MARKETING_HUBS, NEW_LAYOUT_TOP, newMarketingHubs, tabPath, tabsHere } from "./hubs";
 import { isMarketingRole, marketingSalesMenu } from "./marketingFence";
 
 export interface CreateAction {
@@ -44,10 +44,14 @@ export interface NavItem {
   exact?: boolean;
   /** A Marketing hub: `also` holds its other tabs, so none of the Sales special cases below apply. */
   hub?: boolean;
+  /** A page listed under a group header in the new Marketing layout: its own route, its own menu item, no icon of its own. */
+  plain?: boolean;
 }
 
 export interface NavGroup {
   label?: string;
+  /** The label is a group header with its pages always listed under it (the new Marketing layout). */
+  header?: boolean;
   items: NavItem[];
 }
 
@@ -175,8 +179,32 @@ const FINANCE_GROUP: NavGroup = { label: "Finance", items: FINANCE_HUB.tabs.map(
 
 export const MARKETING_NAV: NavGroup[] = [{ items: hubItems(MARKETING_HUBS) }, FINANCE_GROUP];
 
-/** The new Marketing menu (spec section 1) for the people the server names; everyone else never calls this. */
-export const newMarketingNav = (menu: ContentPlanMenu): NavGroup[] => [{ items: hubItems(newMarketingHubs(menu)) }, FINANCE_GROUP];
+/** A group header with its pages always listed under it, each page its own menu item. */
+const headerGroup = (hub: Hub): NavGroup | null => {
+  const tabs = tabsHere(hub);
+  if (tabs.length === 0) return null;
+  return { label: hub.label, header: true, items: tabs.map((tab): NavItem => ({ label: tab.label, icon: hub.icon, to: tabPath(tab.to), also: (tab.also ?? []).map(tabPath), hub: true, plain: true, exact: tab.exact, capability: tab.capability, anyCapability: tab.anyCapability })) };
+};
+
+/** The page of a header group that the address on screen belongs to: the one whose own address matches it best (Channels is a prefix of Goals' address, so Goals wins there). */
+export function activePage(items: NavItem[], pathname: string): NavItem | null {
+  const hits = items.filter((item) => isActive(item, pathname));
+  return hits.reduce<NavItem | null>((best, item) => (!best || item.to.length > best.to.length ? item : best), null);
+}
+
+/** The new Marketing menu (spec section 1): My day, then CONTENT and WORKFLOWS as headers with their pages listed under them, Events and Leads, the previous menu under its own heading, then Finance. A group appears only when one of its pages exists and the person may open it. */
+export const newMarketingNav = (menu: ContentPlanMenu): NavGroup[] => {
+  const hubs = newMarketingHubs(menu);
+  const hub = (key: string) => hubs.filter((h) => h.key === key);
+  return [
+    { items: hubItems(hub("my-day")) },
+    ...hub("content").map(headerGroup).filter((g): g is NavGroup => g !== null),
+    ...hub("workflows").map(headerGroup).filter((g): g is NavGroup => g !== null),
+    { items: hubItems([...hub("events"), ...hub("leads")]) },
+    { label: "Previous menu", items: hubItems(hubs.filter((h) => !NEW_LAYOUT_TOP.includes(h.key))) },
+    FINANCE_GROUP,
+  ];
+};
 
 /** The menu of every workspace in the registry. */
 const WORKSPACE_NAV: Record<Workspace, NavGroup[]> = { sales: NAV, partner: PARTNER_NAV, marketing: MARKETING_NAV };
