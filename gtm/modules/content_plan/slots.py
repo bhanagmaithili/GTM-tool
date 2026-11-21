@@ -91,7 +91,7 @@ async def create_ahead(session: AsyncSession, today: date, now: datetime, first:
     out: list[dict[str, Any]] = []
     hols = await holidays(session)
     on = await flag.channels_on(session)
-    for channel in sorted((n for k, n in (await flag.shown_names(session)).items() if k in on), key=flag.norm):  # the channel's own name, never the matching key
+    for channel in sorted({n for k, n in (await flag.shown_names(session)).items() if k in on}, key=flag.norm):  # the channel's own name, never the matching key; one line per channel (a set: the plan name and the displayed name both point at it)
         template = await channel_flow.template_steps(session, channel)
         if template is None:
             out.append({"channel": channel, "created": 0, "note": NO_TEMPLATE.format(channel=channel)})
@@ -252,7 +252,7 @@ async def listing(session: AsyncSession, *, channel: str | None = None) -> SlotL
     if not on:
         return SlotList(to_plan=[], in_queue=[], channels=[], notes=[])
     shown = await flag.shown_names(session)
-    notes = [NO_TEMPLATE.format(channel=n) for k, n in sorted(shown.items()) if k in on and await channel_flow.template_steps(session, n) is None]  # said on the Plan page: set the channel up first
+    notes = [NO_TEMPLATE.format(channel=n) for n in sorted({n for k, n in shown.items() if k in on}) if await channel_flow.template_steps(session, n) is None]  # said on the Plan page: set the channel up first
     rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.in_(("to_plan", "in_queue", "triggered"))).order_by(Run.publish_on, Run.period_start))).all()
     rows = [(r, s) for r, s in rows if flag.norm(run_template.channel_name(r, s)) in on]
     channels = sorted({(flag.display(s.channel) if s is not None else shown.get(r.channel_key or "", r.channel_key)) for r, s in rows if run_template.channel_name(r, s)}, key=flag.norm)

@@ -17,7 +17,9 @@ def norm(channel: str | None) -> str:
 
 
 async def channels_on(session: AsyncSession) -> set[str]:
-    return {norm(name) for name in (await session.scalars(select(ChannelRecord.name).where(ChannelRecord.new_flow.is_(True)))).all()}
+    """The keys of the channels on the new flow: each by its plan name AND by the name people see (the registry's), so a channel is found whichever of the two a caller holds (the Plan dropdown shows the second)."""
+    names = (await session.scalars(select(ChannelRecord.name).where(ChannelRecord.new_flow.is_(True)))).all()
+    return {norm(name) for name in names} | {norm(display(name)) for name in names}
 
 
 def display(name: str | None) -> str | None:
@@ -28,7 +30,8 @@ def display(name: str | None) -> str | None:
 
 async def shown_names(session: AsyncSession) -> dict[str, str]:
     """Normalised channel name -> the name people see (a slot with no sequence only holds the key)."""
-    return {norm(n): display(n) or n for n in (await session.scalars(select(ChannelRecord.name))).all()}
+    names = (await session.scalars(select(ChannelRecord.name))).all()
+    return {**{norm(display(n)): display(n) or n for n in names}, **{norm(n): display(n) or n for n in names}}  # by the plan name and by the displayed name (a slot's key may be either)
 
 
 async def is_on(session: AsyncSession, channel: str | None) -> bool:
@@ -39,4 +42,6 @@ async def channel_of(session: AsyncSession, name: str | None) -> ChannelRecord |
     """The channel record a sequence's channel name stands for."""
     if not name:
         return None
-    return next((c for c in (await session.scalars(select(ChannelRecord).order_by(ChannelRecord.sort_order, ChannelRecord.name))).all() if norm(c.name) == norm(name)), None)
+    records = (await session.scalars(select(ChannelRecord).order_by(ChannelRecord.sort_order, ChannelRecord.name))).all()
+    wanted = norm(name)
+    return next((c for c in records if norm(c.name) == wanted), None) or next((c for c in records if norm(display(c.name)) == wanted), None)  # by the plan's own name, else by the name people see
