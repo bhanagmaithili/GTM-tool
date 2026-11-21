@@ -32,3 +32,19 @@ async def test_a_channel_that_is_off_stays_closed(api, db_session):
     s = await _setup(api, db_session, channel="Newsletter")
     await _on(api, s, channel="LinkedIn company page", db=db_session)  # a different channel is on
     assert (await api.get(f"{URL}/{s['pid']}/page", headers=s["harikas"])).json() == {"open": False}
+
+
+async def test_pieces_list_is_by_channel_flag_and_role(api, db_session):
+    s = await _setup(api, db_session)
+    assert (await api.get(f"{URL}/pieces", headers=s["others"])).status_code == 403  # marketing, not named
+    assert (await api.get(f"{URL}/pieces", headers=s["harikas"])).status_code == 403  # not named yet
+    assert (await api.get(f"{URL}/pieces", headers=s["raghavs"])).json() == {"rows": [], "channels": []}  # no channel is on yet
+    await _on(api, s, db=db_session)
+    body = (await api.get(f"{URL}/pieces", headers=s["harikas"])).json()
+    assert [r["title"] for r in body["rows"]] == ["Encore launch post"]
+    assert body["rows"][0]["status"] == "approved" and body["channels"] == ["LinkedIn company page"]
+    assert (await api.get(f"{URL}/pieces?status=draft", headers=s["harikas"])).json()["rows"] == []
+    assert len((await api.get(f"{URL}/pieces?status=approved&channel=LinkedIn company page", headers=s["raghavs"])).json()["rows"]) == 1
+    assert (await api.get(f"{URL}/pieces?channel=Blog articles", headers=s["raghavs"])).json()["rows"] == []
+    ae = await make_user(db_session, role="ae")
+    assert (await api.get(f"{URL}/pieces", headers=bearer(token_for(ae, "ae")))).status_code == 403

@@ -11,7 +11,7 @@ from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_publish import access
 from gtm.modules.marketing_plan import channel_types
-from gtm.modules.content_publish.schemas import Destination, ProfileChoice, PublishRow
+from gtm.modules.content_publish.schemas import Destination, PieceListRow, ProfileChoice, PublishRow
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -84,3 +84,18 @@ async def save_settings(session: DbSession, people: list[uuid.UUID]) -> None:
     stored = dict(row.event_sweeps or {})
     stored[access.KEY] = {"people": access.parse_people(people)}
     row.event_sweeps = stored
+
+
+async def piece_rows(session: DbSession, on: set[str], status: str | None, channel: str | None):
+    """Every piece of the channels on the new flow by where it is, newest change first. Read only; test pieces left out."""
+    query = select(Piece).where(queues.not_test()).order_by(Piece.updated_at.desc(), Piece.id).limit(500)
+    if status:
+        query = query.where(Piece.status == status)
+    pieces = [p for p in (await session.scalars(query)).all() if access.channel_on(on, p.channel)]
+    channels = sorted({e.name for p in pieces if (e := channel_types.entry_of(p.channel))})
+    if channel:
+        pieces = [p for p in pieces if (e := channel_types.entry_of(p.channel)) and e.name == channel]
+    ids = {i for p in pieces for i in (p.owner_id, p.author_id) if i}
+    names = {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
+    rows = [PieceListRow(piece_id=p.id, title=p.title, kind=p.kind, channel=p.channel, status=p.status, waiting_on=names.get(p.owner_id), waiting_on_id=p.owner_id, author=names.get(p.author_id), updated_at=p.updated_at) for p in pieces]
+    return rows, channels
