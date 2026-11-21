@@ -57,6 +57,19 @@ def test_the_reader_takes_the_agent_step_of_the_channel_template(monkeypatch):
     assert agent_binding._template_agent(_tpl("not on the list")) == ""  # a value off the list is no template at all
 
 
+def test_the_reader_skips_switched_off_steps_and_other_agent_actions_and_ignores_the_other_fields(monkeypatch):
+    monkeypatch.setattr(channel_template, "STUDIO_AGENTS", (("stub (test)", "Stub"), ("real", "Real")))
+
+    def tpl(*steps):
+        return {"template": {"steps": list(steps)}}
+
+    assert agent_binding._template_agent(tpl({"kind": "agent", "studio_agent": "real", "enabled": False})) == ""
+    assert agent_binding._template_agent(tpl({"kind": "agent", "studio_agent": "real", "agent_action": "checker"})) == ""
+    assert agent_binding._template_agent(tpl({"kind": "agent", "studio_agent": "real", "agent_action": "package"}, {"kind": "agent", "studio_agent": "stub (test)", "agent_action": "draft"})) == "stub (test)"
+    assert agent_binding._template_agent(tpl({"kind": "agent", "studio_agent": "real", "who": "agent", "starts": "previous", "due": "3"})) == "real"  # the other keys are tolerated
+    assert agent_binding._template_agent(tpl({"kind": "agent", "studio_agent": "real", "enabled": False}, {"kind": "agent", "studio_agent": "stub (test)"})) == "stub (test)"
+
+
 def test_the_stub_modes():
     for mode, partial in (("good", False), ("truncated", True), ("malformed", False), ("empty", False)):
         out, was = agent_stub.answer(mode, theme="Encore recap", notes="stub: " + mode, name="Weekly post", channel="LinkedIn", persona="Head of Implementation")
