@@ -34,7 +34,7 @@ export function PlanPage() {
   const [params] = useSearchParams();
   const [openId, setOpenId] = useState<string | null>(params.get("slot")); // My day opens a slot's own drawer: /marketing/content/...?slot=<run id>
   const list = useSlots(channel);
-  const all = [...(list.data?.to_plan ?? []), ...(list.data?.in_queue ?? [])];
+  const all = [...(list.data?.to_plan ?? []), ...(list.data?.in_queue ?? []), ...(list.data?.started ?? [])];
   const open = all.find((i) => i.run_id === openId) ?? null;
   const shown = (items: SlotItem[]) => items.filter((i) => matches(i, week, owner));
   const owners = ownersOf(all);
@@ -115,6 +115,7 @@ export function PlanPage() {
             ))}
             <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={shown(list.data?.to_plan ?? [])} onOpen={setOpenId} showMissing />
             <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={shown(list.data?.in_queue ?? [])} onOpen={setOpenId} />
+            <SlotTable title="Started" empty="Nothing has started yet. A slot starts the moment its brief is complete and its keyword set is approved." items={shown(list.data?.started ?? [])} onOpen={setOpenId} showState />
           </>
         )}
       </div>
@@ -124,7 +125,9 @@ export function PlanPage() {
   );
 }
 
-function SlotTable({ title, empty, items, onOpen, showMissing }: { title: string; empty: string; items: SlotItem[]; onOpen: (id: string) => void; showMissing?: boolean }) {
+const LANE: Record<string, { label: string; color: "blue" | "amber" | "green" | "gray" }> = { running: { label: "Running", color: "blue" }, needs_attention: { label: "Needs attention", color: "amber" }, done: { label: "Done", color: "green" } };
+
+function SlotTable({ title, empty, items, onOpen, showMissing, showState }: { title: string; empty: string; items: SlotItem[]; onOpen: (id: string) => void; showMissing?: boolean; showState?: boolean }) {
   return (
     <section aria-label={title}>
       <h2 className="mb-2 text-sm font-semibold">
@@ -139,7 +142,7 @@ function SlotTable({ title, empty, items, onOpen, showMissing }: { title: string
               <th className="py-2 pr-3 font-medium">Publish date</th>
               <th className="py-2 pr-3 font-medium">Channel</th>
               <th className="py-2 pr-3 font-medium">Topic</th>
-              <th className="py-2 pr-3 font-medium">{showMissing ? "Still needed" : "Starts"}</th>
+              <th className="py-2 pr-3 font-medium">{showState ? "State" : showMissing ? "Still needed" : "Starts"}</th>
             </tr>
           </thead>
           <tbody>
@@ -148,7 +151,7 @@ function SlotTable({ title, empty, items, onOpen, showMissing }: { title: string
                 <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}</td>
                 <td className="py-2 pr-3">{item.channel ?? ""}</td>
                 <td className="py-2 pr-3 text-fg-muted">{item.brief.topic || "No topic yet"}</td>
-                <td className="py-2 pr-3">{showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
+                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.note ? <span className="ml-2 text-xs text-fg-muted">{item.note}</span> : null}</span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
               </tr>
             ))}
           </tbody>

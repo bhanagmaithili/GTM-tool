@@ -23,6 +23,9 @@ export interface SlotItem {
   planned_on: string | null;
   starts_on: string;
   slot_state: "to_plan" | "in_queue" | "triggered";
+  lane?: "to_plan" | "in_queue" | "running" | "needs_attention" | "done";
+  note?: string | null;
+  piece_id?: string | null;
   brief: SlotBrief;
   missing: string[];
   research_state: "none" | "suggested" | "approved" | "rejected";
@@ -32,6 +35,7 @@ export interface SlotItem {
 export interface SlotList {
   to_plan: SlotItem[];
   in_queue: SlotItem[];
+  started?: SlotItem[];
   channels: string[];
   notes: string[];
 }

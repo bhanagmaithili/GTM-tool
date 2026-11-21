@@ -6,6 +6,7 @@ their agent) never sees it. Triggering only sets the existing 'waiting' state; t
 from __future__ import annotations
 
 import uuid
+import logging
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -23,6 +24,8 @@ from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequen
 from gtm.modules.marketing_plan import channel_template
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
+
+logger = logging.getLogger(__name__)
 
 WAITING_NOTE = "Planned in Content > Plan: waiting for the agent. It drafts from the brief once the runner starts it."
 
@@ -204,26 +207,39 @@ async def get(session: AsyncSession, run_id: uuid.UUID) -> tuple[Run, Sequence |
     return run, seq
 
 
+def _lane(run: Run) -> tuple[str, str | None]:
+    """The named state of a slot: To plan, In queue, then once started Running, Needs attention (with the reason) or Done."""
+    if run.slot_state != "triggered":
+        return (run.slot_state or "to_plan"), None
+    if run.agent_state in ("needs_attention", "failed"):
+        return "needs_attention", run.agent_message
+    if run.agent_state in ("drafted", "packaged") or run.piece_id is not None:
+        return "done", None
+    return "running", run.agent_message
+
+
 def _item(run: Run, seq: Sequence | None, rset: ResearchSet | None, shown: dict[str, str] | None = None) -> SlotItem:
     brief = brief_of(run)
     state = rset.state if rset is not None else "none"
-    return SlotItem(run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else (shown or {}).get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state=run.slot_state,  # type: ignore[arg-type]
+    lane, note = _lane(run)
+    return SlotItem(lane=lane, note=note, piece_id=run.piece_id, run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else (shown or {}).get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state=run.slot_state,  # type: ignore[arg-type]
                     brief=brief, missing=missing_of(brief, state), research_state=state, research_keywords=[ResearchKeyword(**k) for k in (rset.keywords if rset is not None else [])])  # fmt: skip
 
 
 async def listing(session: AsyncSession, *, channel: str | None = None) -> SlotList:
-    """Open slots of new-flow channels: To plan (brief not complete) and In queue (brief complete, waiting for the day). Triggered slots are past Plan."""
+    """Slots of new-flow channels in a NAMED state, none ever missing: To plan (brief not complete), In queue (brief complete, not yet started) and Started (Running, Needs attention with its reason, or Done)."""
     on = await flag.channels_on(session)
     if not on:
         return SlotList(to_plan=[], in_queue=[], channels=[], notes=[])
     shown = await flag.shown_names(session)
     notes = [NO_TEMPLATE.format(channel=n) for k, n in sorted(shown.items()) if k in on and await channel_flow.template_steps(session, n) is None]  # said on the Plan page: set the channel up first
-    rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.in_(("to_plan", "in_queue"))).order_by(Run.publish_on, Run.period_start))).all()
+    rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.in_(("to_plan", "in_queue", "triggered"))).order_by(Run.publish_on, Run.period_start))).all()
     rows = [(r, s) for r, s in rows if flag.norm(run_template.channel_name(r, s)) in on]
     channels = sorted({(flag.display(s.channel) if s is not None else shown.get(r.channel_key or "", r.channel_key)) for r, s in rows if run_template.channel_name(r, s)}, key=flag.norm)
     sets = {r.run_id: r for r in (await session.scalars(select(ResearchSet).where(ResearchSet.run_id.in_([r.id for r, _ in rows])))).all()} if rows else {}
     items = await _owned(session, [_item(r, s, sets.get(r.id), shown) for r, s in rows if not channel or flag.norm(flag.display(run_template.channel_name(r, s))) == flag.norm(flag.display(channel))])
-    return SlotList(to_plan=[i for i in items if i.slot_state == "to_plan"], in_queue=[i for i in items if i.slot_state == "in_queue"], channels=channels, notes=notes)
+    return SlotList(to_plan=[i for i in items if i.slot_state == "to_plan"], in_queue=[i for i in items if i.slot_state == "in_queue"], started=sorted((i for i in items if i.slot_state == "triggered"), key=lambda i: i.publish_on or date.max, reverse=True)[:100],
+                    channels=channels, notes=notes)
 
 
 async def one(session: AsyncSession, run_id: uuid.UUID) -> SlotItem:
@@ -333,40 +349,104 @@ async def trigger_due(session: AsyncSession, today: date, now: datetime) -> int:
             continue
         started += int(await _start_slot(session, run, seq, today))
     await session.flush()
+    await restart_stuck(session, today, on)
     return started
 
 
+async def restart_stuck(session: AsyncSession, today: date, on: set[str]) -> int:
+    """The sweep's safety net for slots with no sequence that were triggered but whose draft never began (no agent state, or still waiting, and no piece): repair their step copies from the template and start the draft,
+    or put them in Needs attention with the reason. Idempotent, app-run, no data job; a journal line per run. Returns how many it looked at."""
+    rows = (await session.scalars(select(Run).where(Run.slot_state == "triggered", Run.sequence_id.is_(None), Run.piece_id.is_(None), (Run.agent_state.is_(None)) | (Run.agent_state == "waiting")).order_by(Run.period_start).limit(50))).all()
+    seen = 0
+    for run in rows:
+        if flag.norm(run_template.channel_name(run, None)) not in on:
+            continue
+        seen += 1
+        logger.info("slot sweep: restarting the draft of slot %s (state %s)", run.id, run.agent_state)
+        await repair_steps(session, run)
+        if agent.agent_step((await run_template.of_run(session, run)).steps) is None:
+            await _attention(session, run, "this slot has no agent Draft step, so nothing can draft it")
+            continue
+        if run.agent_state is None:
+            run.agent_state, run.agent_message = "waiting", WAITING_NOTE
+        await _begin_draft(session, run, today)
+    await session.flush()
+    return seen
+
+
+async def repair_steps(session: AsyncSession, run: Run) -> int:
+    """Re-derive each agent step's slot key on a slot's own step copy: a copy made on an earlier revision holds the template's agent name (the stub's) or nothing, which the draft machinery cannot use. Idempotent; WHICH
+    agent drafts is read from the channel template by agent_binding (the hard guard), so the key is always 'pipeline'. Returns how many rows it changed."""
+    changed = 0
+    for row in (await run_steps.rows_of(session, [run.id])).get(run.id) or []:
+        if row.kind == "agent" and row.agent not in ("pipeline", "sequence_run"):
+            row.agent = "pipeline"
+            changed += 1
+    if changed:
+        await session.flush()
+    return changed
+
+
+async def _attention(session: AsyncSession, run: Run, reason: str) -> None:
+    """The slot says so in words: the run goes to Needs attention with the reason (Plan's lane, My day, the channel's Last problem). Never silent."""
+    from gtm.modules.content_sequences import agent_gate  # lazy: keeps the worker's import order
+
+    run.agent_state, run.agent_message = agent_gate.STATE, f"Needs attention: {reason.rstrip('.')}. Nothing was spent."
+    await session.flush()
+
+
 async def _start_slot(session: AsyncSession, run: Run, seq: Sequence | None, today: date) -> bool:
-    """Trigger one In-queue slot: open it today, give the run its theme and notes from the brief, retime its steps from the publish date and (when it has an agent Draft step) set the existing 'waiting' state. Nothing is queued,
-    drafted or paid for here: ``agent.start_due`` decides, under the runner's switch, the agent switch and the pay gate. A brief that is no longer complete goes back to To plan. True when it started."""
+    """Trigger one In-queue slot: open it today, give the run its theme and notes from the brief, repair and retime its steps from the publish date and (when it has an agent Draft step) set the existing 'waiting' state.
+    A slot with no sequence then starts its draft at once (_begin_draft); a slot that cannot start its draft says why (Needs attention), never silently. A brief that is no longer complete goes back to To plan. True when it started."""
     brief = brief_of(run)
     rset = await research.get_set(session, run.id)
     if missing_of(brief, rset.state if rset is not None else "none"):
         run.slot_state = "to_plan"  # the research set was withdrawn since it was queued: back to the owner
         return False
     run.slot_state, run.theme, run.notes, run.period_start = "triggered", (brief.topic or "").strip(), _notes(brief), today
+    await repair_steps(session, run)
     await retime(session, run, await holidays(session))
-    if agent.agent_step((await run_template.of_run(session, run)).steps) is not None and run.agent_state is None:
+    has_agent = agent.agent_step((await run_template.of_run(session, run)).steps) is not None
+    if has_agent and run.agent_state is None:
         run.agent_state, run.agent_message = "waiting", WAITING_NOTE
     await session.flush()
-    if run.agent_state == "waiting" and run.sequence_id is None:
-        await _begin_draft(session, run, today)  # a new-flow slot does not wait for the daily job
+    if run.sequence_id is None:  # a new-flow slot does not wait for the daily job
+        if not has_agent:
+            await _attention(session, run, "this slot has no agent Draft step, so nothing can draft it")
+        elif run.agent_state == "waiting":
+            await _begin_draft(session, run, today)
     return True
 
 
 async def _begin_draft(session: AsyncSession, run: Run, today: date) -> None:
-    """Start the draft of a just-triggered new-flow slot, by the same rules agent.start_due uses (its Starts gate, its theme), through agent.start_draft: the agent bound on the channel template drafts (the in-CRM stub needs no
-    switch and spends nothing); a real Studio agent still needs the agent switch, its slot and the pay gate, and otherwise leaves the run waiting with the reason. Never touches an old sequence's run."""
+    """Start the draft of a triggered new-flow slot, by the same rules agent.start_due uses (its Starts gate, its theme), through agent.start_draft: the agent bound on the channel template drafts (the in-CRM stub needs no
+    switch and spends nothing); a real Studio agent still needs the agent switch, its slot and the pay gate. Whatever stops it (no usable agent, no template, a refusal, ANY exception) puts the run in Needs attention
+    with the reason: nothing is swallowed. Never touches an old sequence's run."""
+    try:
+        async with session.begin_nested():  # a failure rolls back its own partial writes, never the slot's trigger
+            why = await _try_draft(session, run, today)
+    except Exception as exc:  # noqa: BLE001 - every failure must reach a person in words
+        logger.exception("slot %s: the draft could not be started", run.id)
+        await _attention(session, run, f"the draft could not be started ({type(exc).__name__}: {str(exc)[:160]})")
+        return
+    if why and run.agent_state not in ("queued", "drafted", "packaged"):
+        await _attention(session, run, why)
+
+
+async def _try_draft(session: AsyncSession, run: Run, today: date) -> str | None:
+    """None when the draft started or is not due yet; else why it cannot start."""
     from gtm.modules.content_sequences.run_seq import seq_of  # lazy: keeps the worker's import order
 
     seq = await seq_of(session, run)
     if seq is None:
-        return
+        return "this slot's channel has no saved template (or it is gone), so no agent is known"
     steps = await run_steps.steps_for(session, seq.id, run)
     step = agent.agent_step(steps)
-    if step is None or run.period_start + timedelta(days=step.offset_days) > today or agent.theme_missing(steps, run):
-        return
-    await agent.start_draft(session, seq, run, steps, utc_now_naive())
+    if step is None:
+        return "this slot has no agent Draft step"
+    if run.period_start + timedelta(days=step.offset_days) > today or agent.theme_missing(steps, run):
+        return None  # its Starts day has not come, or the theme is not in: it waits, which is not a problem
+    return await agent.start_draft(session, seq, run, steps, utc_now_naive())
 
 
 async def sweep(session: AsyncSession, today: date, now: datetime) -> int:

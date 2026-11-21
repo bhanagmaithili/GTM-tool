@@ -128,11 +128,11 @@ def reason_of(message: str | None) -> str:
 async def attention_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[str, ChannelRecord], steps_of: dict[uuid.UUID, list[str]], today: date) -> list[StepOn]:
     """A new-flow run whose agent answer broke its contract (run.agent_state is Needs attention, Studio's reason in agent_message): ONE line for the piece's owner, opening the new piece page. The service drops the
     piece's normal current-step line. A run with no piece yet has no page to open, so it gives no line. Read only."""
-    rows = (await session.execute(select(Run, Sequence, Piece).join(Sequence, Sequence.id == Run.sequence_id).join(Piece, Piece.id == Run.piece_id)
+    rows = (await session.execute(select(Run, Sequence, Piece).outerjoin(Sequence, Sequence.id == Run.sequence_id).join(Piece, Piece.id == Run.piece_id)
                                   .where(Run.agent_state == NEEDS_ATTENTION, Piece.owner_id == viewer_id, queues.not_test()).order_by(Run.period_start, Run.id))).all()
     out: list[StepOn] = []
     for run, seq, piece in rows:
-        channel = channels.get(program_match.channel_key(piece.channel or seq.channel, loose=True))
+        channel = channels.get(program_match.channel_key(piece.channel or (seq.channel if seq is not None else run.channel_key), loose=True))  # a new-flow slot has no sequence
         if channel is None:
             continue
         out.append(StepOn("piece", piece.id, piece.title, channel.id, ATTENTION_STEP, run.period_start, "late" if run.period_start < today else "waiting",

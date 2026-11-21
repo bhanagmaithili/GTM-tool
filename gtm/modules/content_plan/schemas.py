@@ -115,12 +115,16 @@ class SlotItem(BaseModel):
     missing: list[str] = Field(description="What the brief still needs before the slot can go in the queue, in plain words.")
     research_state: Literal["none", "suggested", "approved", "rejected"] = "none"
     research_keywords: list[ResearchKeyword] = Field(default_factory=list)
+    lane: Literal["to_plan", "in_queue", "running", "needs_attention", "done"] = Field("to_plan", description="Where the slot is, in words: To plan, In queue, Running (started, the draft is on its way), Needs attention (the reason is in note) or Done (its piece exists).")
+    note: str | None = Field(None, description="The reason a started slot waits or needs attention, in plain words.")
+    piece_id: uuid.UUID | None = Field(None, description="The piece the draft made, once it exists.")
     owner: SlotOwner | None = Field(None, description="Who runs the slot's channel (the template's owner, else the channel's own owner); null when no person is named.")
 
 
 class SlotList(BaseModel):
     to_plan: list[SlotItem]
     in_queue: list[SlotItem]
+    started: list[SlotItem] = Field(default_factory=list, description="Slots that have started (Running, Needs attention, Done), newest first: a started slot never leaves Plan.")
     channels: list[str]
     notes: list[str] = Field(default_factory=list, description="Channels on the new flow that make no slots, and why (for example the channel is not set up and approved yet).")
 
