@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { OutreachMeetingCounts } from './outreachMeetingCounts';
 
 export interface RepActivity {
   /** Connection requests the person accepted, by the rep's Watchtower link with them: part of linkedin_connects. */
@@ -45,6 +46,8 @@ export interface RepActivity {
   name: string;
   negative: number;
   new_meetings: number;
+  /** First meetings from outreach: booked in the period, and with a date in it (S-1.9). */
+  outreach?: OutreachMeetingCounts;
   overdue: number;
   positive: number;
   qualified: number;

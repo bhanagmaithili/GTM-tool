@@ -6,7 +6,7 @@ from collections import Counter
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.analytics import accounts_view, drill, funnel as funnel_view, meeting_counts, prospecting_view, reach as reach_rules
+from gtm.modules.analytics import accounts_view, drill, outreach_meetings, funnel as funnel_view, meeting_counts, prospecting_view, reach as reach_rules
 from gtm.modules.analytics import milestones as steps
 from gtm.modules.analytics import roster as team
 from gtm.modules.analytics.activity_view import activity_row, overdue_tasks, waiting_drafts, weekly_targets
@@ -17,6 +17,7 @@ from gtm.modules.analytics.journey_schemas import MineAnswer, MyAttainment, Wait
 from gtm.modules.analytics.vocabulary import WON, Stages
 from gtm.modules.analytics.window import Window
 from gtm.modules.plan import attainment
+from gtm.platform import workspace
 
 
 async def mine(session: AsyncSession, facts: list[DealFact], window: Window, stages: Stages, *, me: uuid.UUID) -> MineAnswer:
@@ -29,6 +30,8 @@ async def mine(session: AsyncSession, facts: list[DealFact], window: Window, sta
     meetings = await meeting_counts.counts(session, window, facts, stages)
     overdue, drafts = await overdue_tasks(session), await waiting_drafts(session)
     activity = activity_row(member, reach, items, window, meetings, overdue, drafts)
+    if workspace.current() == workspace.SALES:  # S-1.9: the two meeting columns; Partnerships keeps its own
+        activity.outreach = outreach_meetings.counts(await outreach_meetings.load(session, window, facts, stages), window, me, role)
     live = await drill.live_accounts(session)
     # The people tiles count the people the Prospects page can list: those at accounts that still exist.
     reached, responded = drill.people_ids(reach, me, "reached", live), drill.people_ids(reach, me, "responded", live)

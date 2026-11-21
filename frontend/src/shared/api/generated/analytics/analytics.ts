@@ -45,6 +45,7 @@ import type {
   GetAnalyticsMovementParams,
   GetAnalyticsNoCampaignMeetingsParams,
   GetAnalyticsOutcomesParams,
+  GetAnalyticsOutreachMeetingsParams,
   GetAnalyticsPartnerCloseDateParams,
   GetAnalyticsPartnerFunnelParams,
   GetAnalyticsPartnersMineParams,
@@ -59,6 +60,7 @@ import type {
   Movement,
   NoCampaignMeetings,
   Outcomes,
+  OutreachMeetings,
   PartnerCloseDate,
   PartnerFunnelAnswer,
   PartnerMine,
@@ -1821,6 +1823,122 @@ export function useGetAnalyticsMineActivity<TData = Awaited<ReturnType<typeof ge
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAnalyticsMineActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The first meetings from outreach behind a number in the Meetings booked / Meetings in period columns. Your own, or anyone's with the right to see every scorecard.
+ * @summary Get Analytics Outreach Meetings
+ */
+export const getGetAnalyticsOutreachMeetingsUrl = (params: GetAnalyticsOutreachMeetingsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["rep_id","geography"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/analytics/mine/outreach-meetings?${stringifiedParams}` : `/api/v2/analytics/mine/outreach-meetings`
+}
+
+export const getAnalyticsOutreachMeetings = async (params: GetAnalyticsOutreachMeetingsParams, options?: RequestInit): Promise<OutreachMeetings> => {
+  
+  return apiFetch<OutreachMeetings>(getGetAnalyticsOutreachMeetingsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsOutreachMeetingsQueryKey = (params?: GetAnalyticsOutreachMeetingsParams,) => {
+    return [
+    `/api/v2/analytics/mine/outreach-meetings`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAnalyticsOutreachMeetingsQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>, TError = HTTPValidationError>(params: GetAnalyticsOutreachMeetingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsOutreachMeetingsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>> = ({ signal }) => getAnalyticsOutreachMeetings(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsOutreachMeetingsQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>>
+export type GetAnalyticsOutreachMeetingsQueryError = HTTPValidationError
+
+
+export function useGetAnalyticsOutreachMeetings<TData = Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>, TError = HTTPValidationError>(
+ params: GetAnalyticsOutreachMeetingsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsOutreachMeetings<TData = Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>, TError = HTTPValidationError>(
+ params: GetAnalyticsOutreachMeetingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsOutreachMeetings<TData = Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>, TError = HTTPValidationError>(
+ params: GetAnalyticsOutreachMeetingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Analytics Outreach Meetings
+ */
+
+export function useGetAnalyticsOutreachMeetings<TData = Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>, TError = HTTPValidationError>(
+ params: GetAnalyticsOutreachMeetingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsOutreachMeetings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsOutreachMeetingsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

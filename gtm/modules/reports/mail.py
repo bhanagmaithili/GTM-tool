@@ -228,7 +228,7 @@ def received(row) -> bool:
     return _low(row.source) in {"personal_email_sync", "gmail_sync"} and bool(address) and ours(address) is None and not is_test_prospect(address)
 
 
-async def load_rows(session: AsyncSession, start: datetime, end: datetime, outreach_only: bool = True) -> list:
+async def load_rows(session: AsyncSession, start: datetime, end: datetime, outreach_only: bool = True, contact_ids: set[uuid.UUID] | None = None) -> list:
     """Every email row in [start, end), naive UTC, oldest first, with just the event keys these rules read.
 
     ``outreach_only`` (the default) leaves out what is not outreach to a prospect: mail with people at a customer or at an account where a deal is being worked, and calendar answers
@@ -251,7 +251,7 @@ async def load_rows(session: AsyncSession, start: datetime, end: datetime, outre
                # The classic dashboard's rule too: an email counts only when it's clearly an account's (gtm.modules.mailboxes.privacy).
                privacy.emails_seen(a, privacy.NOBODY),
                or_(a.c.source == "email_reply", func.coalesce(meta("event_type"), "email_sent").in_(("email_sent", "reply_received", "manual_email_logged"))),
-               and_(a.c.created_at >= start, a.c.created_at < end),
+               and_(a.c.created_at >= start, a.c.created_at < end), *([a.c.contact_id.in_(contact_ids)] if contact_ids is not None else []),
                # Mail with people at an account whose deal is being worked right now, or that is already a customer, is correspondence, not outreach (Rakesh, 20 Nov): it counts as neither sent nor a reply, anywhere that reads these rows.
                *([lifecycle.not_outreach_off(a.c.contact_id, a.c.deal_id, a.c.created_at), func.coalesce(a.c.email_subject.op("!~*")(CALENDAR_ANSWER), True)] if outreach_only else []),
                *([lifecycle.not_outreach_deal(a.c.deal_id)] if outreach_only else []))

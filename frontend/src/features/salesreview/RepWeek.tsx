@@ -14,6 +14,13 @@ import {
   NumberTable,
   type Column,
 } from "@/features/analytics/journey/NumberTable";
+import {
+  bookedSub,
+  NO_MEETINGS,
+  OutreachMeetingsSheet,
+  periodSub,
+  type MeetingDrill,
+} from "@/features/analytics/journey/OutreachMeetingsSheet";
 import type { AnalyticsScope } from "@/features/analytics/useAnalyticsScope";
 
 type Open = (
@@ -28,6 +35,7 @@ const rate = (row: RepActivity) =>
 function columns(
   open: Open,
   targets: Map<string, RepTarget>,
+  openMeetings: (row: RepActivity, column: MeetingDrill["column"]) => void,
 ): Column<RepActivity>[] {
   return [
     {
@@ -88,16 +96,20 @@ function columns(
       sub: (r) => (r.responded ? answeredLabel(r.responded, r.positive, r.negative) : ""),
     },
     {
-      key: "booked",
+      key: "meetings_booked",
       label: "Meetings booked",
-      hint: "Deals reaching a first meeting (Demo or Discovery scheduled) in the window, each once. For an AE, every meeting on their calendar with prospects.",
-      value: (r) => (r.role === "ae" ? r.meetings : r.booked),
-      open: (r) =>
-        open(
-          r,
-          r.role === "ae" ? "meetings" : "demos_scheduled",
-          "Meetings booked",
-        ),
+      hint: "First meetings from outreach booked (created) in the window: no open deal at the account when it was booked, and an outbound step reached someone there in the 60 days before. Deal meetings are not counted.",
+      value: (r) => (r.outreach ?? NO_MEETINGS).booked ?? 0,
+      sub: (r) => bookedSub(r.outreach ?? NO_MEETINGS),
+      open: (r) => openMeetings(r, "booked"),
+    },
+    {
+      key: "meetings_in_period",
+      label: "Meetings in period",
+      hint: "The same first meetings whose meeting date is inside the window, with how many were held, no-shows or rescheduled. A meeting still ahead is none of these yet.",
+      value: (r) => (r.outreach ?? NO_MEETINGS).in_period ?? 0,
+      sub: (r) => periodSub(r.outreach ?? NO_MEETINGS),
+      open: (r) => openMeetings(r, "in_period"),
     },
     {
       key: "target",
@@ -132,13 +144,14 @@ export function RepWeek({
     { query: { placeholderData: keepPreviousData } },
   );
   const [drill, setDrill] = useState<ActivityDrill | null>(null);
+  const [meetingDrill, setMeetingDrill] = useState<MeetingDrill | null>(null);
   if (activity.isLoading) return <Skeleton className="h-64" />;
   if (activity.error || !activity.data)
     return <ErrorState title="Couldn't load the reps' activity" />;
   const open: Open = (row, metric, title) =>
     setDrill({ metric, repId: row.id, repName: row.name, title });
   const byUser = new Map(targets.map((target) => [target.user_id, target]));
-  const cols = columns(open, byUser);
+  const cols = columns(open, byUser, (row, column) => setMeetingDrill({ repId: row.id, repName: row.name, column, counts: row.outreach ?? NO_MEETINGS }));
   const block = (title: string, rows: RepActivity[]) =>
     rows.length ? (
       <Card className="min-w-0" aria-label={title}>
@@ -160,6 +173,7 @@ export function RepWeek({
     <div className="flex flex-col gap-4" data-tour="review-reps">
       {block("AEs", aes)}
       {block("SDRs", sdrs)}
+      {meetingDrill ? <OutreachMeetingsSheet drill={meetingDrill} scope={scope} onClose={() => setMeetingDrill(null)} /> : null}
       {drill ? (
         <ActivitySheet
           drill={drill}

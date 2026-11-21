@@ -20,6 +20,7 @@ import { ActivityKindSheet, type KindDrill } from "./ActivityKindSheet";
 import { MineActivityList } from "./MineActivityList";
 import { CampaignsTab } from "../campaigns/CampaignsTab";
 import { CardTitle } from "./CardTitle";
+import { bookedSub, NO_MEETINGS, OutreachMeetingsSheet, periodSub } from "./OutreachMeetingsSheet";
 import { FunnelRows } from "./FunnelRows";
 import { MomentumBar } from "./MomentumBar";
 
@@ -32,9 +33,11 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
   const [params, setParams] = useSearchParams();
   const mine = useGetAnalyticsMine(v2Params(scope), { query: { placeholderData: keepPreviousData } });
   const [panel, setPanel] = useState<Omit<KindDrill, "repId" | "repName"> | null>(null);
+  const [meetings, setMeetings] = useState<"booked" | "in_period" | null>(null);
   if (mine.isLoading) return <StillLoading onRetry={() => void mine.refetch()} />;
   if (mine.error || !mine.data) return <ErrorState title="Couldn't load your numbers" />;
   const d = mine.data;
+  const outreach = d.activity.outreach ?? NO_MEETINGS;
   const me = { ...d.activity, linkedin_connects: d.activity.linkedin_connects ?? 0, linkedin_messages: d.activity.linkedin_messages ?? 0 };
   const ae = d.role === "ae";
   // Targets are weekly, so they only sit beside a week's numbers.
@@ -80,10 +83,11 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
             <StatTile label="New meetings" to={drillLink("new_meetings", scope, me.new_meetings, true)} value={formatNumber(me.new_meetings)} hint="Deals you own where the account reached Demo scheduled for the first time in the period, each once, on the day it got there. A repeat meeting isn't new." detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
             <StatTile label="Demos held" to={drillLink("demo_done", scope, me.demos, true)} value={formatNumber(me.demos)} detail={weekly?.demos_done ? `Weekly target ${weekly.demos_done}` : undefined} hint="Accounts whose first meeting (discovery or demo) first happened in the period, on deals you own." />
           </>
-        ) : (
-          <StatTile label="Meetings booked" to={drillLink("meeting", scope, me.booked, true)} value={formatNumber(me.booked)} detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} hint="Accounts where you booked a first meeting in the period." />
-        )}
+        ) : null}
+        <StatTile label="Meetings booked" onOpen={() => setMeetings("booked")} value={formatNumber(outreach.booked ?? 0)} detail={bookedSub(outreach) || undefined} hint="First meetings from outreach booked in the period: no open deal at the account when it was booked, and an outbound step reached someone there in the 60 days before. Deal meetings are not counted." />
+        <StatTile label="Meetings in period" onOpen={() => setMeetings("in_period")} value={formatNumber(outreach.in_period ?? 0)} detail={periodSub(outreach) || undefined} hint="The same first meetings whose meeting date is inside the period, with how many were held, no-shows or rescheduled." />
       </div>
+      {meetings ? <OutreachMeetingsSheet drill={{ repId: "", repName: "You", column: meetings, counts: outreach }} scope={scope} onClose={() => setMeetings(null)} /> : null}
       {panel ? <ActivityKindSheet drill={{ ...panel, repId: "", repName: "You" }} scope={scope} onClose={() => setPanel(null)} /> : null}
       {list ? <MineActivityList kind={list} scope={scope} connected={connected && list === "calls"} onClose={() => openList(null)} /> : null}
       <section aria-label="Your outreach" className="flex flex-col gap-2">
