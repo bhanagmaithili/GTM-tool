@@ -155,7 +155,7 @@ describe("ToolConnectionsCard", () => {
   it("shows the optional Name field on every card and saves it like any non-secret value", () => {
     state.calls = [];
     const before = state.tool;
-    state.tool = { ...state.tool, fields: [...state.tool.fields, { name: "display_name", label: "Name (shown on Workflows > Connections)", secret: false, saved: false, value: null }] } as typeof state.tool;
+    state.tool = { ...state.tool, fields: [...(state.tool.fields as unknown[]), { name: "display_name", label: "Name (shown on Workflows > Connections)", secret: false, saved: false, value: null }] } as typeof state.tool;
     show();
     fireEvent.change(screen.getByLabelText("Name (shown on Workflows > Connections)"), { target: { value: "Beacon newsletter" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
