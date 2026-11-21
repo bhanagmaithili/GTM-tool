@@ -57,3 +57,22 @@ async def test_a_real_studio_agent_is_not_started_by_a_save_without_its_switch_a
     assert saved.slot_state == "triggered" and run.piece_id is None and run.agent_state == "waiting"  # triggered, but no agent is bound: it waits with its reason, spends nothing
     assert (await db_session.scalars(select(StudioRunRecord))).all() == []
     assert flag.norm(CHANNEL)  # (the channel stays on the new flow)
+
+
+async def test_a_slot_made_before_the_slot_key_change_still_starts_its_stub_draft_and_the_piece_shows_in_the_pieces_list(db_session):
+    from gtm.modules.content_publish import service as publish_service
+    from gtm.modules.content_sequences.models import ContentRunStepRecord as RunStep
+
+    owner, approver = await _ready_channel(db_session, agent_binding.STUB)
+    item = await slots.add_one(db_session, CHANNEL, date(2026, 12, 14), TODAY, NOW)
+    rows = (await db_session.scalars(select(RunStep).where(RunStep.run_id == item.run_id))).all()
+    for row in rows:
+        if row.kind == "agent":
+            row.agent = agent_binding.STUB  # how a slot made on the previous revision looks: the template's agent name, not the slot key
+    await db_session.flush()
+    saved = await slots.save_brief(db_session, item.run_id, BRIEF, today=TODAY)
+    run = await db_session.get(Run, item.run_id)
+    await db_session.refresh(run)
+    assert saved.slot_state == "triggered" and run.agent_state == "drafted" and run.piece_id is not None, (run.agent_state, run.agent_message)
+    shown, channels = await publish_service.piece_rows(db_session, {CHANNEL}, None, None)  # the Pieces list (any viewer on the Marketing menu)
+    assert [r.title for r in shown if r.piece_id == run.piece_id] and channels == [CHANNEL]

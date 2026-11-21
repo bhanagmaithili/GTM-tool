@@ -22,12 +22,18 @@ from gtm.platform.errors import Conflict
 from gtm.modules.tasks.repo import tasks
 
 
+def slot_key_of(kind: str, agent: str | None) -> str | None:
+    """The slot key an agent step runs on. A slot made before the template steps carried the key holds the template's own agent name ("stub (test)", a Studio agent) in its step copy; the draft machinery only knows
+    the slot keys, so any other name on an agent step reads as the pipeline key. WHICH agent drafts is read from the channel template by agent_binding (the hard guard), never from this field."""
+    return "pipeline" if kind == "agent" and agent and agent not in ("pipeline", "sequence_run") else agent
+
+
 def effective(template: list[Step], rows: list[RunStep] | None) -> list[Step]:
     """The run's steps in its own order, switched-off ones left out. No rows: the template list itself (a no-op for an old run)."""
     if not rows:
         return template
     live = [r for r in sorted(rows, key=lambda r: r.position) if r.enabled]
-    return [Step(id=r.step_id or r.id, sequence_id=template[0].sequence_id if template else None, position=i, kind=r.kind, label=r.label, user_id=r.user_id, offset_days=r.offset_days, channel=r.channel, approver_id=r.approver_id, agent=r.agent) for i, r in enumerate(live)]
+    return [Step(id=r.step_id or r.id, sequence_id=template[0].sequence_id if template else None, position=i, kind=r.kind, label=r.label, user_id=r.user_id, offset_days=r.offset_days, channel=r.channel, approver_id=r.approver_id, agent=slot_key_of(r.kind, r.agent)) for i, r in enumerate(live)]
 
 
 async def rows_of(session: AsyncSession, run_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[RunStep]]:
