@@ -103,3 +103,17 @@ export function useCreateSlots() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
   });
 }
+
+export interface RunNowResult {
+  slot: SlotItem;
+  message: string;
+}
+
+/** Admin only (a test): start one new-flow slot at once, whatever its dates, the way saving a complete brief does. The server keeps every guard (agent named, switch and pay gate for a real agent). */
+export function useRunNow() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) => apiFetch<RunNowResult>(`${BASE}/slots/${runId}/run-now`, { method: "POST" }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
+  });
+}

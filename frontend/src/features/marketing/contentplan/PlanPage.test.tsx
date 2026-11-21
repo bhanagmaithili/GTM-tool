@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { ApiError } from "@/shared/api/http";
 import { PlanPage } from "./PlanPage";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn(), add: vi.fn(), create: vi.fn(), admin: true, error: null as unknown }));
+const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn(), add: vi.fn(), create: vi.fn(), run: vi.fn(), admin: true, error: null as unknown }));
 vi.mock("@/shared/session/me", () => ({ useCan: () => api.admin }));
 vi.mock("./planApi", async (original) => ({
   ...(await original<typeof import("./planApi")>()),
@@ -18,6 +18,7 @@ vi.mock("./planApi", async (original) => ({
   useMoveDate: () => ({ mutateAsync: api.move, isPending: false }),
   useAddSlot: () => ({ mutateAsync: api.add, isPending: false }),
   useCreateSlots: () => ({ mutateAsync: api.create, isPending: false }),
+  useRunNow: () => ({ mutateAsync: api.run, isPending: false }),
 }));
 
 const brief = (over = {}) => ({ topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null, ...over });
@@ -43,6 +44,7 @@ describe("PlanPage", () => {
     api.move.mockReset().mockResolvedValue({});
     api.add.mockReset().mockResolvedValue({});
     api.create.mockReset().mockResolvedValue({ created: 0, channels: [] });
+    api.run.mockReset().mockResolvedValue({ slot: {}, message: "Started: the draft is on its way." });
     api.admin = true;
   });
 
@@ -146,5 +148,22 @@ describe("PlanPage", () => {
     api.admin = false;
     show();
     expect(screen.queryByRole("button", { name: "Create slots now" })).toBeNull();
+  });
+
+  it("Run now is an admin button on each slot waiting to start; it starts that slot without opening the brief and says what happened", async () => {
+    show();
+    const buttons = screen.getAllByRole("button", { name: /^Run now:/ });
+    expect(buttons.length).toBe(2);
+    await userEvent.click(buttons[0]);
+    expect(api.run).toHaveBeenCalledWith("r1");
+    expect(await screen.findByText("Started: the draft is on its way.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    api.run.mockRejectedValueOnce(new Error("Pick the agent for this step first."));
+    await userEvent.click(screen.getAllByRole("button", { name: /^Run now:/ })[1]);
+    expect(await screen.findByText("Pick the agent for this step first.")).toBeTruthy();
+    cleanup();
+    api.admin = false;
+    show();
+    expect(screen.queryByRole("button", { name: /^Run now:/ })).toBeNull();
   });
 });
