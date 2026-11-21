@@ -18,6 +18,8 @@ export interface Goal {
   id: string;
   level: "motion" | "category" | "channel";
   applies_to: string;
+  motion_id: string | null;
+  category: string | null;
   channel_id: string | null;
   metric: string;
   metric_label: string;
@@ -48,7 +50,13 @@ export interface ChannelGoals {
   channel_goals: Goal[];
   counts_toward: Goal[];
 }
+export interface AppliesChoice {
+  value: string;
+  label: string;
+}
 export interface GoalOptions {
+  applies: Record<"motion" | "category" | "channel", AppliesChoice[]>;
+  people: Person[];
   levels: string[];
   categories: string[];
   metrics: Record<string, string>;
@@ -58,7 +66,7 @@ export interface GoalOptions {
   orange_below: number;
 }
 export interface NewGoal {
-  level: "channel";
+  level: "motion" | "category" | "channel";
   applies_to: string;
   metric: string;
   target: number;
@@ -81,11 +89,18 @@ const URL = "/api/v2/marketing/goals";
 const key = (channelId: string) => ["marketing", "goals", "channel", channelId] as const;
 
 export const useChannelGoals = (channelId: string) => useQuery({ queryKey: key(channelId), queryFn: () => apiFetch<ChannelGoals>(`${URL}/by-channel/${channelId}`), retry: false });
-export const useGoalOptions = () => useQuery({ queryKey: ["marketing", "goals", "options"], queryFn: () => apiFetch<GoalOptions>(`${URL}/options`), retry: false, staleTime: 5 * 60_000 });
+export const useGoals = (filters: { level?: string; owner?: string; archived?: boolean }, enabled = true) => {
+  const q = new URLSearchParams();
+  if (filters.level) q.set("level", filters.level);
+  if (filters.owner) q.set("owner", filters.owner);
+  if (filters.archived) q.set("archived", "true");
+  return useQuery({ queryKey: ["marketing", "goals", "list", filters], queryFn: () => apiFetch<{ items: Goal[] }>(`${URL}${q.toString() ? `?${q}` : ""}`), retry: false, enabled });
+};
+export const useGoalOptions = (opts: { enabled?: boolean } = {}) => useQuery({ queryKey: ["marketing", "goals", "options"], queryFn: () => apiFetch<GoalOptions>(`${URL}/options`), retry: false, staleTime: 5 * 60_000, enabled: opts.enabled ?? true });
 
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-export function useAddGoal(_channelId: string) {
+export function useAddGoal() {
   const client = useQueryClient();
   return useMutation({ mutationFn: (body: NewGoal) => apiFetch<Goal>(URL, json(body)), onSuccess: () => client.invalidateQueries({ queryKey: ["marketing", "goals"] }) });
 }

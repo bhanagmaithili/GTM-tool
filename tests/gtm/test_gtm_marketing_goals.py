@@ -184,3 +184,11 @@ async def test_the_channel_page_gets_the_output_goal_beside_the_result_goals_rea
     assert out == {"label": "2 per week", "units": 2, "period": "week", "publish_days": ["Mon", "Thu"], "create_ahead_weeks": 2, "starts_on": "2026-12-01", "ends_on": None, "skip_holidays": True, "new_flow": True}
     other = (await db_session.scalars(select(ChannelRecord).where(ChannelRecord.name == "Reddit"))).one()
     assert (await api.get(f"{BASE}/by-channel/{other.id}", headers=h)).json()["category"] is None  # a plan name the registry does not recognise has no category, so no category goal counts toward it
+
+
+async def test_the_options_carry_the_applies_to_list_for_each_level_and_the_people_who_can_own(api, db_session):
+    ceo, h, channel = await _setup(db_session)
+    options = (await api.get(f"{BASE}/options", headers=h)).json()
+    assert [c["label"] for c in options["applies"]["motion"]][:1] == ["Be found"] and {c["label"] for c in options["applies"]["category"]} >= {"Content", "ABM", "Events"}
+    assert {"value": str(channel.id), "label": "Blog articles"} in options["applies"]["channel"]
+    assert str(ceo) in {p["id"] for p in options["people"]}
