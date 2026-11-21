@@ -6485,6 +6485,7 @@ export * from './slotReadMaxRunMinutes';
 export * from './slotReadStudioId';
 export * from './slotReadUpdatedAt';
 export * from './slotReadWebhookHint';
+export * from './slotRunNowResult';
 export * from './slotRunStarted';
 export * from './slotStatus';
 export * from './slotStatusReason';

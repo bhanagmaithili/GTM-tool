@@ -101846,6 +101846,24 @@
         "title": "SlotRead",
         "type": "object"
       },
+      "SlotRunNowResult": {
+        "properties": {
+          "message": {
+            "description": "One plain line: started, or why the draft did not begin.",
+            "title": "Message",
+            "type": "string"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/SlotItem"
+          }
+        },
+        "required": [
+          "slot",
+          "message"
+        ],
+        "title": "SlotRunNowResult",
+        "type": "object"
+      },
       "SlotRunStarted": {
         "properties": {
           "run_id": {
@@ -132740,6 +132758,50 @@
           }
         },
         "summary": "Put Slot Publish On",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/slots/{run_id}/run-now": {
+      "post": {
+        "description": "Admin only (a test): trigger one new-flow slot at once, whatever its dates, and start its draft the way saving a complete brief does. Every guard stays (agent named, the agent switch and the pay gate for a real agent).",
+        "operationId": "run_slot_now",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotRunNowResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Slot Now",
         "tags": [
           "content-plan"
         ]
