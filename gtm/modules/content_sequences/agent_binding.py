@@ -39,9 +39,10 @@ class Binding:
 
 
 def _template_agent(setup: dict | None, label: str | None = None) -> str:
-    """The Studio agent named on the channel template's agent step ('' when none); with several agent steps, the one with the run's step label, else the first named."""
+    """The Studio agent named on the channel template's DRAFT agent step ('' when none); with several, the one with the run's step label, else the first named. A step switched off is skipped, and a step whose
+    agent action is something other than draft (research, gap, checker, package, audit, live, none) is not the drafting agent, so it never takes the draft. The other step fields are ignored here."""
     template = channel_template.template_of(setup)
-    named = [s for s in (template.steps if template else []) if s.kind == "agent" and (s.studio_agent or "").strip()]
+    named = [s for s in (template.steps if template else []) if s.kind == "agent" and getattr(s, "enabled", True) and (getattr(s, "agent_action", None) or "draft") == "draft" and (s.studio_agent or "").strip()]
     pick = next((s for s in named if label and s.label == label), named[0] if named else None)
     return (pick.studio_agent or "").strip() if pick else ""
 
