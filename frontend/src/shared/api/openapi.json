@@ -21959,6 +21959,42 @@
         "title": "ContentChannelLoad",
         "type": "object"
       },
+      "ContentNewFlowIn": {
+        "properties": {
+          "channel": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Channel",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel",
+          "on"
+        ],
+        "title": "ContentNewFlowIn",
+        "type": "object"
+      },
+      "ContentNewFlowView": {
+        "properties": {
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          }
+        },
+        "required": [
+          "channels"
+        ],
+        "title": "ContentNewFlowView",
+        "type": "object"
+      },
       "ContentPiece": {
         "properties": {
           "accepted_fail": {
@@ -23479,6 +23515,102 @@
           "created_at"
         ],
         "title": "ContentPieceEvent",
+        "type": "object"
+      },
+      "ContentPlanAccess": {
+        "properties": {
+          "admin": {
+            "title": "Admin",
+            "type": "boolean"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "boolean"
+          },
+          "research": {
+            "title": "Research",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "admin",
+          "research",
+          "plan"
+        ],
+        "title": "ContentPlanAccess",
+        "type": "object"
+      },
+      "ContentPlanPeople": {
+        "properties": {
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Names",
+            "type": "object"
+          },
+          "planners": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Planners",
+            "type": "array"
+          },
+          "researchers": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Researchers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "researchers",
+          "planners",
+          "names"
+        ],
+        "title": "ContentPlanPeople",
+        "type": "object"
+      },
+      "ContentPlanPeopleIn": {
+        "properties": {
+          "planners": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planners"
+          },
+          "researchers": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Researchers"
+          }
+        },
+        "title": "ContentPlanPeopleIn",
         "type": "object"
       },
       "ContentRunChange": {
@@ -90668,6 +90800,164 @@
         "title": "RequestCreate",
         "type": "object"
       },
+      "ResearchItem": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "publish_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publish On"
+          },
+          "research": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchSetView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sequence_name": {
+            "title": "Sequence Name",
+            "type": "string"
+          },
+          "slot_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot State"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          }
+        },
+        "required": [
+          "run_id",
+          "channel",
+          "sequence_name",
+          "publish_on",
+          "slot_state",
+          "topic"
+        ],
+        "title": "ResearchItem",
+        "type": "object"
+      },
+      "ResearchKeyword": {
+        "properties": {
+          "clicks": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "impressions": {
+            "default": 0,
+            "description": "Search Console impressions over the last 12 weeks. There is no search volume, difficulty or intent: no tool for them is licensed.",
+            "minimum": 0.0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "keyword": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Keyword",
+            "type": "string"
+          },
+          "source": {
+            "default": "search_console",
+            "enum": [
+              "search_console",
+              "hand"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyword"
+        ],
+        "title": "ResearchKeyword",
+        "type": "object"
+      },
+      "ResearchKeywordsIn": {
+        "properties": {
+          "keywords": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchKeyword"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Keywords",
+            "type": "array"
+          }
+        },
+        "required": [
+          "keywords"
+        ],
+        "title": "ResearchKeywordsIn",
+        "type": "object"
+      },
+      "ResearchList": {
+        "properties": {
+          "channels": {
+            "description": "The channels on the new flow that have a slot, for the Channel dropdown.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "channels"
+        ],
+        "title": "ResearchList",
+        "type": "object"
+      },
       "ResearchRun": {
         "properties": {
           "cost_usd": {
@@ -90836,6 +91126,84 @@
         "title": "ResearchRunRow",
         "type": "object"
       },
+      "ResearchSetView": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "keywords": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchKeyword"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "min_impressions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Impressions"
+          },
+          "state": {
+            "enum": [
+              "suggested",
+              "approved",
+              "rejected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested At"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "keywords"
+        ],
+        "title": "ResearchSetView",
+        "type": "object"
+      },
       "ResearchSource": {
         "properties": {
           "domain": {
@@ -90913,6 +91281,37 @@
           "ref"
         ],
         "title": "ResearchSource",
+        "type": "object"
+      },
+      "ResearchSuggestIn": {
+        "properties": {
+          "min_impressions": {
+            "default": 100,
+            "description": "One of 50, 100, 250, 500.",
+            "title": "Min Impressions",
+            "type": "integer"
+          },
+          "suggestions": {
+            "default": 5,
+            "description": "One of 3, 5, 8, 10.",
+            "title": "Suggestions",
+            "type": "integer"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Narrow the queries to ones that share a word with this; the slot's topic when left out.",
+            "title": "Topic"
+          }
+        },
+        "title": "ResearchSuggestIn",
         "type": "object"
       },
       "ResearchView": {
@@ -112901,6 +113300,679 @@
         "title": "WorkZoneWrite",
         "type": "object"
       },
+      "WorkflowChannelDetail": {
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/WorkflowChannelRow"
+          },
+          "missing_required": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Required",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "statuses": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowOption"
+            },
+            "title": "Statuses",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "steps_are_default": {
+            "description": "True while the list is the type's default; saving a change makes it this channel's own.",
+            "title": "Steps Are Default",
+            "type": "boolean"
+          },
+          "steps_note": {
+            "title": "Steps Note",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowTypeInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "channel",
+          "type",
+          "sections",
+          "steps",
+          "steps_are_default",
+          "steps_note",
+          "missing_required",
+          "people",
+          "statuses"
+        ],
+        "title": "WorkflowChannelDetail",
+        "type": "object"
+      },
+      "WorkflowChannelList": {
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowChannelRow"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "statuses": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowOption"
+            },
+            "title": "Statuses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "channels",
+          "categories",
+          "statuses"
+        ],
+        "title": "WorkflowChannelList",
+        "type": "object"
+      },
+      "WorkflowChannelRow": {
+        "properties": {
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Worked out by rule from the channel list, never stored.",
+            "title": "Category"
+          },
+          "editable": {
+            "description": "True for the piece-based types, whose full setup Phase 1 builds.",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "feeds": {
+            "description": "The motions it feeds, worked out from the primary motion.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Feeds",
+            "type": "array"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "missing": {
+            "description": "Required fields still empty.",
+            "title": "Missing",
+            "type": "integer"
+          },
+          "motion_key": {
+            "title": "Motion Key",
+            "type": "string"
+          },
+          "motion_name": {
+            "title": "Motion Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "new_flow": {
+            "title": "New Flow",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "setup_started": {
+            "title": "Setup Started",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "active, paused, draft or parked: the channel's one stored state, read in four words.",
+            "title": "Status",
+            "type": "string"
+          },
+          "status_label": {
+            "title": "Status Label",
+            "type": "string"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason"
+          },
+          "target_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Label"
+          },
+          "type_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Key"
+          },
+          "type_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Label"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "type_key",
+          "type_label",
+          "motion_key",
+          "motion_name",
+          "feeds",
+          "status",
+          "status_label",
+          "status_reason",
+          "owner",
+          "approver",
+          "new_flow",
+          "editable",
+          "setup_started",
+          "missing",
+          "target_label",
+          "fit"
+        ],
+        "title": "WorkflowChannelRow",
+        "type": "object"
+      },
+      "WorkflowField": {
+        "properties": {
+          "default": {
+            "title": "Default"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "description": "dropdown, multi, onoff, text, number, date, person or people.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown only when this other field of the section has one of when_in.",
+            "title": "When"
+          },
+          "when_in": {
+            "items": {
+              "type": "string"
+            },
+            "title": "When In",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "kind"
+        ],
+        "title": "WorkflowField",
+        "type": "object"
+      },
+      "WorkflowNewFlowBody": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "WorkflowNewFlowBody",
+        "type": "object"
+      },
+      "WorkflowOption": {
+        "properties": {
+          "disabled": {
+            "default": false,
+            "description": "Shown greyed and refused: it needs something that is not built yet.",
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "WorkflowOption",
+        "type": "object"
+      },
+      "WorkflowSection": {
+        "properties": {
+          "editable": {
+            "description": "False for a type whose module is not built: the section is shown read-only.",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "values": {
+            "additionalProperties": true,
+            "description": "What is saved now (a person is an id, tick boxes a list).",
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "editable"
+        ],
+        "title": "WorkflowSection",
+        "type": "object"
+      },
+      "WorkflowSetupBody": {
+        "description": "What the setup page saves. Every part is optional: only what is sent changes. Sections map a section name to the fields sent for it.",
+        "properties": {
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
+          },
+          "sections": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sections",
+            "type": "object"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "active, paused, draft or parked.",
+            "title": "Status"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why, when parking.",
+            "title": "Status Reason"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          }
+        },
+        "title": "WorkflowSetupBody",
+        "type": "object"
+      },
+      "WorkflowStep": {
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "comment_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Required"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on": {
+            "default": true,
+            "title": "On",
+            "type": "boolean"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "resubmitted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resubmitted"
+          },
+          "rounds": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rounds"
+          },
+          "send_back_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Back To"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          },
+          "tell": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tell"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Who"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "WorkflowStep",
+        "type": "object"
+      },
+      "WorkflowTypeInfo": {
+        "properties": {
+          "channels": {
+            "description": "How many of the 52 channels have this type.",
+            "title": "Channels",
+            "type": "integer"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "sections",
+          "steps",
+          "editable",
+          "channels"
+        ],
+        "title": "WorkflowTypeInfo",
+        "type": "object"
+      },
       "WorkingHours": {
         "properties": {
           "days": {
@@ -128432,6 +129504,410 @@
         "tags": [
           "content",
           "content"
+        ]
+      }
+    },
+    "/api/v2/content-plan/access": {
+      "get": {
+        "description": "What this person may open in Content. Anyone signed in may ask; everyone but the named people gets all False.",
+        "operationId": "my_access",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPlanAccess"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Access",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/new-flow": {
+      "get": {
+        "operationId": "get_new_flow",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentNewFlowView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get New Flow",
+        "tags": [
+          "content-plan"
+        ]
+      },
+      "put": {
+        "description": "Switch one channel onto the new flow (off by default). Changes nothing on any existing sequence.",
+        "operationId": "put_new_flow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentNewFlowIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentNewFlowView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put New Flow",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/people": {
+      "get": {
+        "operationId": "get_people",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPlanPeople"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get People",
+        "tags": [
+          "content-plan"
+        ]
+      },
+      "put": {
+        "description": "Name the researcher and the planner by user id. Only active users; nothing is seeded.",
+        "operationId": "put_people",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPlanPeopleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPlanPeople"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put People",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/research": {
+      "get": {
+        "operationId": "list_research",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(none|suggested|approved|rejected)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Research",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/research/{run_id}/approve": {
+      "post": {
+        "operationId": "approve_research",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Research",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/research/{run_id}/keywords": {
+      "put": {
+        "operationId": "edit_research",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchKeywordsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Research",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/research/{run_id}/reject": {
+      "post": {
+        "operationId": "reject_research",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Research",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/research/{run_id}/suggest": {
+      "post": {
+        "description": "Suggest a keyword set from the stored Search Console queries (impressions and clicks only). Reads rows already synced; no tool is called.",
+        "operationId": "suggest_research",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchSuggestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Research",
+        "tags": [
+          "content-plan"
         ]
       }
     },
@@ -156300,6 +157776,206 @@
         "summary": "Save Tool Values",
         "tags": [
           "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channel-types": {
+      "get": {
+        "description": "The 13 channel types: the unit of work, the sections of the setup page and the default steps.",
+        "operationId": "workflow_channel_types",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowTypeInfo"
+                  },
+                  "title": "Response Workflow Channel Types",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Workflow Channel Types",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels": {
+      "get": {
+        "description": "All 52 channels with their category, type, status and owner, worked out from the plan and the channel list. Read only.",
+        "operationId": "workflow_channels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowChannelList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Workflow Channels",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels/{channel_id}": {
+      "get": {
+        "description": "One channel's setup: the sections of its type with their fields and saved values, the steps and what is still missing.",
+        "operationId": "workflow_channel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowChannelDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Channel",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels/{channel_id}/new-flow": {
+      "put": {
+        "description": "Switch the channel's new flag on or off (off by default). Only the flag is stored: nothing reads it yet, so no screen or schedule changes.",
+        "operationId": "workflow_new_flow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowNewFlowBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowChannelDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow New Flow",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels/{channel_id}/setup": {
+      "put": {
+        "description": "Save what was sent of the channel's setup (piece, AI-answers and community-answer channels). Other kinds are refused until their module is built. Sends and posts nothing.",
+        "operationId": "workflow_save_setup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowSetupBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowChannelDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Save Setup",
+        "tags": [
+          "marketing workflows"
         ]
       }
     },
