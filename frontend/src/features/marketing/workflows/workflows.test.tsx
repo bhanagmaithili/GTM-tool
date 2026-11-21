@@ -81,7 +81,7 @@ describe("Workflows: a channel's setup", () => {
     expect(screen.getByText("Steps section")).toBeTruthy();
     await openSection("Result goals");
     expect(within(screen.getByLabelText("Goals")).getByText("Goals card for id1")).toBeTruthy();
-    await openSection("People");
+    await openSection("People and approval");
     expect(screen.getByText("People section")).toBeTruthy();
     expect(screen.getByText("Approval section")).toBeTruthy(); // the goals card replaces the old 'set on the Goals page' note
   });
@@ -165,7 +165,7 @@ describe("Workflows: Identity, People and the footer", () => {
     h.detail = withFields();
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
     const names = within(screen.getByRole("navigation", { name: "Sections" })).getAllByRole("button").map((b) => b.textContent);
-    expect(names).toEqual(["Summary", "Identity", "Output goal and schedule", "Result goals", "People", "Workflow steps", "New flow"]);
+    expect(names).toEqual(["Summary", "Identity", "Output goal and schedule", "Result goals", "People and approval", "Workflow steps", "New flow", "Advanced"]);
     await openSection("Identity");
     expect((screen.getByLabelText("What it is for") as HTMLInputElement).value).toBe("Answers buyers' questions");
     expect(screen.getByLabelText("Category").tagName).toBe("SELECT");
@@ -173,7 +173,7 @@ describe("Workflows: Identity, People and the footer", () => {
   it("People shows CP1's author/approvers once, plus backup and escalation from the type, with no checkbox list", async () => {
     h.detail = withFields();
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
-    await openSection("People");
+    await openSection("People and approval");
     expect(screen.getByText("People section")).toBeTruthy();
     expect(screen.getByLabelText("Backup")).toBeTruthy();
     expect(screen.queryByLabelText("Researcher")).toBeNull(); // CP1's section carries researcher and approvers

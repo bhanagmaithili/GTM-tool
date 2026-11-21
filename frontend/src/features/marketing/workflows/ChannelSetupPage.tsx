@@ -105,11 +105,6 @@ export function ChannelSetupPage() {
           {(identity?.fields ?? []).filter((f) => visible(f, merged(identity!))).map((f) => (
             <Field key={f.key} label={f.label} hint={f.note || undefined}><FieldInput field={f} value={shown(f, merged(identity!))} onChange={(v) => onField("Identity")(f.key, v)} people={data.people} readOnly={readOnly || !identity!.editable} /></Field>
           ))}
-          <Field label="Owner or author"><PersonSelect label="Owner or author" people={data.people} value={owner} readOnly={readOnly} onChange={setOwner} /></Field>
-          <Field label="Status" hint="Paused stops new slots; work already open continues.">
-            <Select aria-label="Status" value={status} disabled={readOnly} onChange={(e) => setStatus(e.target.value)}>{data.statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</Select>
-          </Field>
-          {status === "parked" && !readOnly ? <Field label="Why it is parked"><input aria-label="Why it is parked" className="h-8 w-full rounded-md border border-line bg-surface px-2 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} /></Field> : null}
         </SectionFrame>
       ),
     },
@@ -119,7 +114,7 @@ export function ChannelSetupPage() {
     })),
     ...(data.sections.some((s) => s.name === "Result goals") ? [{ id: "Result goals", label: "Result goals", node: <SectionFrame title="Goals" muted={readOnly}><ChannelGoalsCard channelId={ch.id} people={data.people} /></SectionFrame> }] : []),
     {
-      id: "People", label: "People",
+      id: "People and approval", label: "People and approval",
       node: (
         <div className="flex flex-col gap-3">
           <SectionFrame title="People and approval" muted={readOnly}><SectionPeople data={data} readOnly={readOnly} /></SectionFrame>
@@ -137,6 +132,18 @@ export function ChannelSetupPage() {
             {isCeo ? <span className="text-sm text-fg-muted">Only the CEO switches a channel on.</span> : <span className="text-xs font-medium text-fg-muted">Switching a channel on is done by the CEO after sign-off</span>}
             <Switch label="New flow for this channel" checked={ch.new_flow} disabled={readOnly || !isCeo || flow.isPending} onChange={toggleFlow} />
           </div>
+        </SectionFrame>
+      ),
+    },
+    {
+      id: "Advanced", label: "Advanced",
+      node: (
+        <SectionFrame title="Advanced" note="Rarely changed." muted={readOnly}>
+          <Field label="Owner or author"><PersonSelect label="Owner or author" people={data.people} value={owner} readOnly={readOnly} onChange={setOwner} /></Field>
+          <Field label="Status" hint="Paused stops new slots; work already open continues.">
+            <Select aria-label="Status" value={status} disabled={readOnly} onChange={(e) => setStatus(e.target.value)}>{data.statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</Select>
+          </Field>
+          {status === "parked" && !readOnly ? <Field label="Why it is parked"><input aria-label="Why it is parked" className="h-8 w-full rounded-md border border-line bg-surface px-2 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} /></Field> : null}
         </SectionFrame>
       ),
     },

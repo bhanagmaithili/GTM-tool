@@ -52,9 +52,9 @@ describe("PersonSelect", () => {
 
 describe("section rail", () => {
   const mk = (...labels: string[]) => labels.map((l) => ({ id: l, label: l, node: <p>{l} body</p> }));
-  it("orders Summary first, the spec's core next, the type's own after, Notifications and New flow last", () => {
-    const out = inRailOrder(mk("Notifications", "Content template", "Workflow steps", "Identity", "Summary", "Destination and publishing", "People", "Output goal and schedule", "Result goals", "New flow")).map((s) => s.label);
-    expect(out).toEqual(["Summary", "Identity", "Output goal and schedule", "Result goals", "People", "Workflow steps", "Content template", "Destination and publishing", "Notifications", "New flow"]);
+  it("orders Summary first, the spec's core next, the type's own after, Notifications, New flow and Advanced last", () => {
+    const out = inRailOrder(mk("Notifications", "Content template", "Workflow steps", "Identity", "Summary", "Destination and publishing", "People and approval", "Output goal and schedule", "Result goals", "Advanced", "New flow")).map((s) => s.label);
+    expect(out).toEqual(["Summary", "Identity", "Output goal and schedule", "Result goals", "People and approval", "Workflow steps", "Content template", "Destination and publishing", "Notifications", "New flow", "Advanced"]);
   });
   it("shows one section at a time, switches from the rail, and offers Back", () => {
     render(<MemoryRouter><DetailShell header={<h1>Blog articles</h1>} sections={mk("Summary", "Workflow steps")} /></MemoryRouter>);
