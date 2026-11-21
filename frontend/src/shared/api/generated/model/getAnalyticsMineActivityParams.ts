@@ -44,4 +44,8 @@ rep_id?: string[];
  * America, Rest of the World or unassigned.
  */
 geography?: string[];
+/**
+ * Count the days in this time zone instead of the workspace's. Only the Sales review sends it.
+ */
+tz?: string | null;
 };

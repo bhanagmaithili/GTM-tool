@@ -368,6 +368,16 @@ def _activity_bucket_granularity(window_start: datetime, window_end: datetime) -
     return "daily" if (window_end - window_start).days <= _DAILY_BUCKET_MAX_WINDOW_DAYS else "weekly"
 
 
+def _viewer_zone(name: Optional[str], workspace: ZoneInfo) -> ZoneInfo:
+    """The viewer's own zone when named and real, else the workspace's (the Sales review alone sends one)."""
+    if name:
+        try:
+            return ZoneInfo(name)
+        except (ValueError, OSError, KeyError):
+            pass
+    return workspace
+
+
 def _resolve_analytics_window(
     window_days: int,
     from_date: Optional[str],
@@ -1166,10 +1176,11 @@ async def sales_activity_drilldown(
     to_date: Annotated[Optional[str], Query(description="ISO date YYYY-MM-DD — override window end")] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    tz: Annotated[Optional[str], Query(max_length=64, description="Count days in this zone instead of the workspace's; only the Sales review sends it.")] = None,
 ):
     analytics_settings = await get_analytics_settings(session)
     window_start, window_end = _resolve_analytics_window(
-        window_days, from_date, to_date, tz=workspace_zoneinfo(analytics_settings)
+        window_days, from_date, to_date, tz=_viewer_zone(tz, workspace_zoneinfo(analytics_settings))
     )
     filter_geographies = {_normalize_geography_key(g) for g in geography if g}
     user_rows = (await session.execute(select(User.id, User.name, User.email, User.role, User.is_active))).all()

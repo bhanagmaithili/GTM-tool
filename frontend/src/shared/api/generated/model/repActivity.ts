@@ -46,6 +46,8 @@ export interface RepActivity {
   name: string;
   negative: number;
   new_meetings: number;
+  /** Of the people who answered, those whose latest outcome is neither positive nor negative, counted directly (not responded minus the two). */
+  other?: number;
   /** First meetings from outreach: booked in the period, and with a date in it (S-1.9). */
   outreach?: OutreachMeetingCounts;
   overdue: number;

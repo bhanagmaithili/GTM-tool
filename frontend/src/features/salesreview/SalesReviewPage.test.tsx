@@ -73,15 +73,22 @@ vi.mock("@/shared/api/generated/analytics/analytics", () => ({
   useGetAnalyticsActivity: (params: object) => api.activity(params),
 }));
 
+const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 const rep = (fields: object = {}) => ({
   id: "u1",
   name: "Ada",
   role: "ae",
+  accounts_touched: 14,
   reached: 5,
   responded: 3,
   email_replies: 2,
+  linkedin_replies: 1,
+  responded_calls: 2,
   positive: 1,
   negative: 0,
+  other: 2,
+  outreach: { booked: 2, in_period: 2, goal_percent: 50, goal_target: 4, goal_per_week: 4 },
   calls: 40,
   connected: 10,
   emails: 30,
@@ -100,11 +107,11 @@ const review = {
   window: {
     kind: "last_7_days",
     label: "Last 7 days",
+    tz: "Asia/Kolkata",
     start: "2026-11-04",
     end: "2026-11-10",
     options: [
       ["last_7_days", "Last 7 days"],
-      ["last_5_business_days", "Last 5 business days"],
       ["last_week", "Last week (Mon to Sun)"],
     ],
     remembered: "last_7_days",
@@ -193,7 +200,7 @@ const review = {
     },
   ],
   notes: [
-    "LinkedIn replies are not recorded yet, so conversations leave them out for now.",
+    "Days are counted in your time zone (Asia/Kolkata), so Last 7 days ends today where you are.",
   ],
 };
 
@@ -229,15 +236,30 @@ describe("the weekly sales review", () => {
     expect(api.activity).toHaveBeenCalledWith({
       from_date: "2026-11-04",
       to_date: "2026-11-10",
-    }); // the same days Analytics would be asked for
-    expect(screen.getByText("4 a week")).toBeInTheDocument();
+      tz: "Asia/Kolkata",
+    }); // the same days Analytics would be asked for, in the viewer's zone
     expect(screen.getByText("Acme - Beacon")).toBeInTheDocument();
     expect(screen.getByText(/\+8 stage/)).toBeInTheDocument();
     expect(screen.getByText(/no buyer/)).toBeInTheDocument();
     expect(screen.getByText("Demo done to qualified lead")).toBeInTheDocument();
     expect(
-      screen.getByText(/LinkedIn replies are not recorded yet/),
+      screen.getByText(/Days are counted in your time zone \(Asia\/Kolkata\)/),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/not recorded yet/)).not.toBeInTheDocument();
+  });
+
+  it("shows Accounts touched, a LinkedIn replies number and Responded with its split, and no Conversations or second five-day window", () => {
+    show();
+    const table = screen.getByLabelText("AEs").querySelector("table") as HTMLElement;
+    for (const label of ["Accounts touched", "LinkedIn replies", "Responded"]) expect(within(table).getByText(label)).toBeInTheDocument();
+    expect(within(table).getByText("Goal %")).toBeInTheDocument();
+    expect(within(table).getAllByText("50%").length + within(table).getAllByText("2 of 4").length).toBeGreaterThan(1); // the percentage is text, not colour alone
+    expect(screen.queryByText("Qualified meetings")).not.toBeInTheDocument(); // replaced by Goal %
+    expect(screen.queryByText(/Conversations|not recorded yet/)).not.toBeInTheDocument();
+    expect(within(table).getAllByText("14").length).toBeGreaterThan(0); // Accounts touched
+    expect(within(table).getByText(/3 answered: 1 positive, 0 negative, 2 other \(2 email · 1 LinkedIn · 2 calls\)/)).toBeInTheDocument();
+    for (const name of ["4 accepted", "14"]) expect(within(table).getByRole("button", { name })).toBeInTheDocument(); // each opens its list
+    expect(within(screen.getByRole("combobox", { name: "Window" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["Last 7 days", "Last week (Mon to Sun)"]);
   });
 
   it("remembers the window that was picked, and the monthly tab asks for its own", () => {
@@ -250,7 +272,7 @@ describe("the weekly sales review", () => {
       expect.anything(),
     );
     fireEvent.click(screen.getByRole("radio", { name: "Monthly" }));
-    expect(api.review).toHaveBeenLastCalledWith("monthly", undefined);
+    expect(api.review).toHaveBeenLastCalledWith("monthly", { tz: ZONE }); // the viewer's own zone, asked by this page only
   });
 
   it("picks the review call's notes and approves a suggested action", () => {

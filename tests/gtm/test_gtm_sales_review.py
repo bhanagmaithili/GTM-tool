@@ -11,9 +11,7 @@ from tests.gtm.factories import bearer, make_account, make_deal, make_user, toke
 
 
 @pytest.mark.parametrize(("kind", "today", "start", "end"), [
-    ("last_7_days", date(2026, 11, 11), date(2026, 11, 4), date(2026, 11, 10)),
-    ("last_5_business_days", date(2026, 11, 11), date(2026, 11, 4), date(2026, 11, 10)),  # Wed: Tue Mon Fri Thu Wed back
-    ("last_5_business_days", date(2026, 11, 9), date(2026, 11, 2), date(2026, 11, 6)),  # Monday: the week just gone
+    ("last_7_days", date(2026, 11, 11), date(2026, 11, 5), date(2026, 11, 11)),  # seven days ending today, the viewer's today (S-1.8)
     ("last_week", date(2026, 11, 11), date(2026, 11, 2), date(2026, 11, 8)),  # a Wednesday review shows last Monday to Sunday, never this Monday to Wednesday
     ("last_week", date(2026, 11, 8), date(2026, 10, 26), date(2026, 11, 1)),  # on a Sunday, the week before it
     ("this_month", date(2026, 11, 11), date(2026, 11, 1), date(2026, 11, 11)),
@@ -23,11 +21,6 @@ from tests.gtm.factories import bearer, make_account, make_deal, make_user, toke
 def test_the_windows(kind, today, start, end):
     days = windows.of(kind, today)
     assert (days.start, days.end) == (start, end)
-
-
-def test_five_business_days_skip_the_weekend():
-    days = windows.of("last_5_business_days", date(2026, 11, 11))
-    assert days.start.weekday() < 5 and days.end.weekday() < 5 and (days.end - days.start).days == 6  # Wed 4 Nov to Tue 10 Nov spans a weekend
 
 
 def test_a_stall_limit_in_business_days_is_shown_in_calendar_days():

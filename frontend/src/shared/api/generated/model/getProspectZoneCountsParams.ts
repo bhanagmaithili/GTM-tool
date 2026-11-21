@@ -117,4 +117,8 @@ drill_user?: string | null;
 drill_days?: number;
 drill_from?: string | null;
 drill_to?: string | null;
+/**
+ * The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.
+ */
+drill_tz?: string | null;
 };

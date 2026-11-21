@@ -1,15 +1,22 @@
-import { answeredLabel } from "@/features/analytics/answered";
+import { answeredParts } from "@/features/analytics/answered";
 import { keepPreviousData } from "@tanstack/react-query";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { useGetAnalyticsActivity } from "@/shared/api/generated/analytics/analytics";
-import type { RepActivity, RepTarget } from "@/shared/api/generated/model";
+import type { RepActivity } from "@/shared/api/generated/model";
 import { formatNumber } from "@/shared/lib/format";
 import { Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
 import {
   ActivitySheet,
   type ActivityDrill,
 } from "@/features/analytics/ActivitySheet";
+import {
+  ActivityKindSheet,
+  type KindDrill,
+} from "@/features/analytics/journey/ActivityKindSheet";
+import { drillLinkFor, drillLink } from "@/features/analytics/journey/drillFilter";
+import { goalSub, goalTone } from "@/features/analytics/journey/GoalPercent";
 import {
   NumberTable,
   type Column,
@@ -28,16 +35,39 @@ type Open = (
   metric: ActivityDrill["metric"],
   title: string,
 ) => void;
+type OpenKind = (
+  row: RepActivity,
+  drill: Omit<KindDrill, "repId" | "repName">,
+) => void;
+
+/** "12 email · 3 LinkedIn · 4 calls": how the people who answered answered (a person who answered two ways is in each). */
+const split = (r: RepActivity) =>
+  `${formatNumber(r.email_replies ?? 0)} email · ${formatNumber(r.linkedin_replies ?? 0)} LinkedIn · ${formatNumber(r.responded_calls ?? 0)} calls`;
+
+/** Positive and negative as the Activity page counts them, and Other counted directly (not responded minus the two). */
+const answered = (r: RepActivity) => {
+  const { positive, negative } = answeredParts(r.responded, r.positive, r.negative);
+  return `${formatNumber(r.responded)} answered: ${positive} positive, ${negative} negative, ${r.other ?? 0} other`;
+};
 
 const rate = (row: RepActivity) =>
   row.calls ? Math.round((100 * row.connected) / row.calls) : null;
 
 function columns(
   open: Open,
-  targets: Map<string, RepTarget>,
+  openKind: OpenKind,
+  touched: { open: (row: RepActivity) => void; team: number; openTeam: () => void },
   openMeetings: (row: RepActivity, column: MeetingDrill["column"]) => void,
 ): Column<RepActivity>[] {
   return [
+    {
+      key: "accounts-touched",
+      label: "Accounts touched",
+      hint: "Different accounts they sent something to in the period: an email, a call dial, a LinkedIn connect or message. Replies don't count. The same count as Analytics; the total is the team's own, so an account two reps touched counts once.",
+      value: (r) => r.accounts_touched ?? 0,
+      open: touched.open,
+      total: { value: touched.team, open: touched.openTeam },
+    },
     {
       key: "calls",
       label: "Calls dialed",
@@ -79,21 +109,29 @@ function columns(
       hint: "LinkedIn touches: connects and messages. In-mails are logged by hand and count here only when logged.",
       value: (r) => r.linkedin,
       sub: (r) => (r.accepted ? `${formatNumber(r.accepted)} accepted` : ""),
+      subOpen: (r) =>
+        openKind(r, {
+          kind: "linkedin_accepted",
+          title: "Accepted connection requests",
+        }),
       open: (r) => open(r, "linkedin_reachouts", "LinkedIn"),
     },
     {
       key: "li-replies",
       label: "LinkedIn replies",
-      hint: "Not recorded yet: Watchtower will record replies it matches to a prospect, and they will count here and as conversations.",
-      value: () => null,
-      noTotal: true,
+      hint: "Different people who wrote back on LinkedIn (a reply the Watchtower monitor matched to them). They are counted in Responded too.",
+      value: (r) => r.linkedin_replies ?? 0,
+      open: (r) =>
+        openKind(r, { kind: "linkedin_replies", title: "LinkedIn replies" }),
     },
     {
-      key: "conversations",
-      label: "Conversations",
-      hint: "Different people whose call connected or who replied by email (LinkedIn replies join once they are recorded). Positive and negative are their latest outcome.",
+      key: "responded",
+      label: "Responded",
+      hint: "Different people whose call connected, who emailed back or who wrote back on LinkedIn, each once. Positive and negative are their latest outcome; Other is everyone else who answered. Click for the people, by way of answering.",
       value: (r) => r.responded,
-      sub: (r) => (r.responded ? answeredLabel(r.responded, r.positive, r.negative) : ""),
+      sub: (r) => (r.responded ? `${answered(r)} (${split(r)})` : ""),
+      open: (r) =>
+        openKind(r, { kind: "responded", title: "Responded", row: r }),
     },
     {
       key: "meetings_booked",
@@ -112,18 +150,19 @@ function columns(
       open: (r) => openMeetings(r, "in_period"),
     },
     {
-      key: "target",
-      label: "Qualified meetings",
-      hint: "Qualified first meetings against the Sales Plan's target: the monthly target over four, rounded up, for a week.",
+      key: "goal",
+      label: "Goal %",
+      hint: "Meetings booked over the goal for the period: 4 a week for an AE, 3 for an SDR, times the weeks in the period. Red under 50%, orange 50 to 75%, green above 75%; the percentage is always shown.",
       value: (r) => {
-        const target = targets.get(r.id);
-        return target
-          ? target.count !== null && target.count !== undefined
-            ? `${target.count} of ${target.target}`
-            : `${target.target} a ${target.per}`
-          : null;
+        const percent = (r.outreach ?? NO_MEETINGS).goal_percent;
+        return percent === null || percent === undefined ? null : `${Math.round(percent)}%`;
       },
+      sub: (r) => goalSub((r.outreach ?? NO_MEETINGS).booked, (r.outreach ?? NO_MEETINGS).goal_target),
       noTotal: true,
+      tone: (r) => {
+        const percent = (r.outreach ?? NO_MEETINGS).goal_percent;
+        return percent === null || percent === undefined ? undefined : goalTone(percent);
+      },
     },
   ];
 }
@@ -132,15 +171,18 @@ function columns(
 export function RepWeek({
   from,
   to,
-  targets,
+  tz,
 }: {
   from: string;
   to: string;
-  targets: RepTarget[];
+  /** The viewer's own time zone: the days are counted in it, here and in every list behind a number. */
+  tz: string;
 }) {
-  const scope: AnalyticsScope = { windowDays: 7, from, to, reps: [], geo: [] };
+  const scope: AnalyticsScope = { windowDays: 7, from, to, reps: [], geo: [], tz };
+  const navigate = useNavigate();
+  const [kindDrill, setKindDrill] = useState<KindDrill | null>(null);
   const activity = useGetAnalyticsActivity(
-    { from_date: from, to_date: to },
+    { from_date: from, to_date: to, tz },
     { query: { placeholderData: keepPreviousData } },
   );
   const [drill, setDrill] = useState<ActivityDrill | null>(null);
@@ -150,8 +192,17 @@ export function RepWeek({
     return <ErrorState title="Couldn't load the reps' activity" />;
   const open: Open = (row, metric, title) =>
     setDrill({ metric, repId: row.id, repName: row.name, title });
-  const byUser = new Map(targets.map((target) => [target.user_id, target]));
-  const cols = columns(open, byUser, (row, column) => setMeetingDrill({ repId: row.id, repName: row.name, column, counts: row.outreach ?? NO_MEETINGS }));
+  const openKind: OpenKind = (row, found) =>
+    setKindDrill({ ...found, repId: row.id, repName: row.name });
+  const team = activity.data.team;
+  const go = (to: string | undefined) => to && navigate(to);
+  const cols = columns(open, openKind, {
+    open: (row) =>
+      go(drillLinkFor("touched", row.id, scope, row.accounts_touched ?? 0)),
+    team: team?.accounts_touched ?? 0,
+    openTeam: () =>
+      go(drillLink("team_touched", scope, team?.accounts_touched ?? 0)),
+  }, (row, column) => setMeetingDrill({ repId: row.id, repName: row.name, column, counts: row.outreach ?? NO_MEETINGS }));
   const block = (title: string, rows: RepActivity[]) =>
     rows.length ? (
       <Card className="min-w-0" aria-label={title}>
@@ -174,6 +225,13 @@ export function RepWeek({
       {block("AEs", aes)}
       {block("SDRs", sdrs)}
       {meetingDrill ? <OutreachMeetingsSheet drill={meetingDrill} scope={scope} onClose={() => setMeetingDrill(null)} /> : null}
+      {kindDrill ? (
+        <ActivityKindSheet
+          drill={kindDrill}
+          scope={scope}
+          onClose={() => setKindDrill(null)}
+        />
+      ) : null}
       {drill ? (
         <ActivitySheet
           drill={drill}

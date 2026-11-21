@@ -75,9 +75,10 @@ async def deal_filters(
     drill_days: Annotated[int, Query(ge=1, le=36500, description="The last N days, today included, unless drill_from is set.")] = 7,
     drill_from: date | None = None,
     drill_to: date | None = None,
+    drill_tz: Annotated[str | None, Query(max_length=64, description="The time zone the figure's days were counted in; the workspace's when empty. Only the Sales review sets it.")] = None,
 ) -> DealFilters:
     plan_ids = frozenset(await plan_links.deal_ids(session, actor, plan, plan_user, plan_period, plan_on)) if plan else None
-    behind = await drill_links.optional_ids(session, actor, "deals", drill, drill_user, drill_days, drill_from, drill_to)
+    behind = await drill_links.optional_ids(session, actor, "deals", drill, drill_user, drill_days, drill_from, drill_to, drill_tz)
     if behind is not None:
         plan_ids = behind if plan_ids is None else plan_ids & behind
     return DealFilters(
