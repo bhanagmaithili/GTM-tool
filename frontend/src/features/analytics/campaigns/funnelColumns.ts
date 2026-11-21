@@ -33,6 +33,9 @@ function rate(part: number, whole: number, min: number): string {
   return whole < min ? `${text} · few` : text;
 }
 
+/** The No campaign row holds meetings no reply led to: it has no sends, reach or replies by definition, so those cells read "—", not 0. */
+const none = (r: FunnelRow) => r.key === "no_campaign";
+
 /** The funnel's columns, the same for every campaign, step, and rep with channel. A click opens the people the number counts; with nothing to open, the numbers are plain. */
 export function funnelColumns(
   min: number,
@@ -45,14 +48,14 @@ export function funnelColumns(
       key: "sent",
       label: "Sent",
       hint: "Sent counts every kind of touch in the period: emails, calls made, LinkedIn requests and messages, WhatsApp, iMessage and video pitch. A to-do for the rep is not a touch. Open a row to see it by channel.",
-      value: (r) => r.sent,
+      value: (r) => (none(r) ? null : r.sent),
       open: to(() => "sent"),
     },
     {
       key: "reached",
       label: "Reached",
       hint: "Different people touched in the period by any email, call or LinkedIn touch of the campaign.",
-      value: (r) => r.reached ?? 0,
+      value: (r) => (none(r) ? null : (r.reached ?? 0)),
       open: to(() => "reached"),
     },
     {
@@ -66,15 +69,15 @@ export function funnelColumns(
       key: "replies",
       label: "Replies",
       hint: "People who answered in the period, each once per campaign: an email back, a LinkedIn reply or a connected call. The same answers as the Responded card. An accepted connection request is not a reply.",
-      value: (r) => r.replies,
-      sub: (r) => rate(r.replies, r.sent, min),
+      value: (r) => (none(r) ? null : r.replies),
+      sub: (r) => (none(r) ? "" : rate(r.replies, r.sent, min)),
       open: to(() => "replies"),
     },
     {
       key: "positive",
       label: "Positive",
       hint: "Answers that read interested (the reply's own read, or a call that booked or asked for a follow-up), or that a rep tagged positive, or that ended in a booked meeting.",
-      value: (r) => r.positive,
+      value: (r) => (none(r) ? null : r.positive),
       sub: (r) => rate(r.positive, r.replies, min),
       open: to(() => "positive"),
     },
@@ -82,7 +85,7 @@ export function funnelColumns(
       key: "negative",
       label: "Negative",
       hint: "Replies a rep tagged Not interested, or that asked to stop.",
-      value: (r) => r.negative,
+      value: (r) => (none(r) ? null : r.negative),
       sub: (r) => rate(r.negative, r.replies, min),
       open: to(() => "negative"),
     },
@@ -90,7 +93,7 @@ export function funnelColumns(
       key: "other",
       label: "Other replies",
       hint: "Replies that are neither: out of office, not now, a question. Positive, negative and other add up to replies.",
-      value: (r) => r.other,
+      value: (r) => (none(r) ? null : r.other),
       open: to(() => "other"),
     },
     {
