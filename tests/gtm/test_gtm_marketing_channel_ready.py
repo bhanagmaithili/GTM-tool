@@ -71,7 +71,9 @@ async def test_each_missing_part_is_named_and_only_marketing_admins_may_approve(
     for role in ("marketing_head", "marketing", "admin", "sales_head", "superadmin", "ae", "sdr", "viewer"):
         _, h = await _person(db_session, role)
         assert (await api.put(f"{BASE}/{channel.id}/template/approval", json={"approved": True}, headers=h)).status_code == 403, role
-    assert (await api.put(f"{BASE}/{channel.id}/template/approval", json={"approved": True}, headers=raghav)).status_code == 200  # a marketing admin by name
+    assert (await api.put(f"{BASE}/{channel.id}/template/approval", json={"approved": True}, headers=raghav)).status_code == 422  # incomplete: refused with the reason, even for a marketing admin
+    await api.put(f"{BASE}/{channel.id}/template", json=_template(owner), headers=ceo)
+    assert (await api.put(f"{BASE}/{channel.id}/template/approval", json={"approved": True}, headers=raghav)).status_code == 200  # a marketing admin by name, once complete
 
 
 async def test_a_project_channel_with_a_once_goal_and_no_start_date_is_not_ready_and_the_button_gap_names_it(api, db_session):
@@ -87,11 +89,8 @@ async def test_a_project_channel_with_a_once_goal_and_no_start_date_is_not_ready
     assert ready is False and "Starts on" in reason  # the gate names the missing start date
     row = next(c for c in (await api.get(BASE, headers=ceo)).json()["channels"] if c["id"] == str(channel.id))
     assert row["template_ready"] is False and any("Starts on" in g for g in row["template_gaps"])  # so the Approve setup button is disabled with that reason
-    early = await api.put(f"{BASE}/{channel.id}/template/approval", json={"approved": True}, headers=ceo)  # the button is greyed, but even a direct call cannot make the channel ready:
-    assert early.status_code == 200
-    await db_session.refresh(channel)
-    ready, reason = await channel_ready.channel_ready(db_session, channel)
-    assert ready is False and "Starts on" in reason
+    early = await api.put(f"{BASE}/{channel.id}/template/approval", json={"approved": True}, headers=ceo)  # the button is greyed, and a direct call is refused with the same reason
+    assert early.status_code == 422 and "Starts on" in early.text
     done = await api.put(f"{BASE}/{channel.id}/setup", json={"sections": {"Output goal and schedule": {"period": "once", "starts_on": "2026-12-15"}}}, headers=ceo)
     assert done.status_code == 200, done.text
     assert (await api.put(f"{BASE}/{channel.id}/template/approval", json={"approved": True}, headers=ceo)).status_code == 200

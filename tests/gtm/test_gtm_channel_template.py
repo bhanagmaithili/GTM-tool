@@ -92,9 +92,15 @@ async def test_the_template_approval_records_who_and_when_and_resets_when_the_te
     assert (await api.put(f"{url}/approval", json={"approved": True}, headers=raghav)).status_code == 422  # nothing saved yet
     await api.put(url, json={"steps": STEPS}, headers=raghav)
     assert (await api.put(f"{url}/approval", json={"approved": True}, headers=harika)).status_code == 403
+    refused = await api.put(f"{url}/approval", json={"approved": True}, headers=raghav)  # saved with only steps: no direct call can approve an incomplete template
+    assert refused.status_code == 422 and "Still to fill in" in refused.text and "persona" in refused.text
+    channel.target_count, channel.target_per = 4, "month"  # the output goal lives on the channel
+    await db_session.commit()
+    complete = {"steps": STEPS, "owner_id": str(raghav_id), "approver_ids": [str(raghav_id)], "persona": "Heads of delivery", "motion": "A - Be found"}
+    assert (await api.put(url, json=complete, headers=raghav)).status_code == 200
     done = (await api.put(f"{url}/approval", json={"approved": True}, headers=raghav)).json()["approval"]
     assert done["status"] == "approved" and done["approved_by"]["id"] == str(raghav_id) and done["approved_at"] and done["changed_since"] is False
-    again = (await api.put(url, json={"steps": STEPS, "persona": "Someone new"}, headers=ceo)).json()["approval"]
+    again = (await api.put(url, json={**complete, "persona": "Someone new"}, headers=ceo)).json()["approval"]
     assert again["status"] == "not_approved" and again["changed_since"] is True
     assert (await api.put(f"{url}/approval", json={"approved": False}, headers=ceo)).json()["approval"]["status"] == "not_approved"
 

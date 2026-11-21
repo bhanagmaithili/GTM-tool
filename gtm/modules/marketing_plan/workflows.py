@@ -364,6 +364,8 @@ async def approve_template(session: AsyncSession, actor_id: uuid.UUID, channel_i
         raise NotFound("That channel isn't in the plan.")
     if channel_template.template_of(channel.setup) is None:
         raise Unprocessable("Save the template first: only a saved setup can be approved.")
+    if approved and (still := channel_ready.all_gaps(channel)):  # the same list the button and the slot gate read: no direct call can approve an incomplete template
+        raise Unprocessable("This setup cannot be approved yet. Still to fill in: " + "; ".join(still) + ".")
     from gtm.platform.types import utc_now_naive
 
     setup = dict(channel.setup or {})
