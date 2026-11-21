@@ -19,11 +19,11 @@ vi.mock("./planApi", async (original) => ({
 const brief = (over = {}) => ({ topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null, ...over });
 const slot = (over = {}) => ({ run_id: "r1", channel: "Blog articles", sequence_name: "Blog", publish_on: "2026-12-09", planned_on: "2026-12-09", starts_on: "2026-12-02", slot_state: "to_plan", brief: brief(), missing: ["A topic", "A keyword set"], research_state: "none", research_keywords: [], ...over });
 
-function show() {
+function show(entry = "/") {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[entry]}>
           <PlanPage />
         </MemoryRouter>
       </TooltipProvider>
@@ -77,5 +77,18 @@ describe("PlanPage", () => {
     api.list.mockReturnValue({ to_plan: [], in_queue: [], channels: [], notes: ["Blog articles: no approved sequence, so no slots are made. Approve this channel's sequence first."] });
     show();
     expect(screen.getByRole("status").textContent).toContain("no approved sequence");
+  });
+
+  it("opens the slot's own drawer when the address names it with ?slot=", () => {
+    show("/?slot=r1");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("opens no drawer without ?slot= or when the slot is not in the list", () => {
+    show();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    show("/?slot=nope");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

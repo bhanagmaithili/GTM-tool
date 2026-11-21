@@ -19,7 +19,7 @@ async def new_flow_channels(session: AsyncSession) -> dict[str, ChannelRecord]:
     return {program_match.channel_key(c.name, loose=True): c for c in rows}
 
 
-async def lines(session: AsyncSession, viewer_id: uuid.UUID, today: date) -> StepLines:
+async def lines(session: AsyncSession, viewer_id: uuid.UUID, today: date, access: dict[str, bool] | None = None) -> StepLines:
     channels = await new_flow_channels(session)
     if not channels:
         return StepLines(lines=[])
@@ -27,7 +27,7 @@ async def lines(session: AsyncSession, viewer_id: uuid.UUID, today: date) -> Ste
     for channel in channels.values():  # the channel's own steps (its template or the type's default), switched-off ones left out
         steps_of[channel.id] = [s.name for s in (await workflows.detail(session, channel.id)).steps if s.on]
     names = {c.id: c.name for c in channels.values()}
-    found = [*await adapter.pieces_on(session, viewer_id, channels, steps_of, today), *await adapter.slots_on(session, viewer_id, channels, steps_of, today)]
+    found = [*await adapter.pieces_on(session, viewer_id, channels, steps_of, today), *await adapter.slots_on(session, viewer_id, channels, steps_of, today, access or {})]
     found.sort(key=lambda s: (s.due_on is None, s.due_on or date.max, s.title.lower(), s.target_id))
-    return StepLines(lines=[StepLine(key=f"{s.kind}:{s.id}", kind=s.kind, title=s.title, channel=names[s.channel_id], channel_id=s.channel_id, step=s.step, due_on=s.due_on, state=s.state, sentence=s.sentence,
+    return StepLines(lines=[StepLine(key=f"{s.kind}:{s.id}{s.suffix}", kind=s.kind, title=s.title, channel=names[s.channel_id], channel_id=s.channel_id, step=s.step, due_on=s.due_on, state=s.state, sentence=s.sentence,
                                      screen=s.screen, target_id=s.target_id) for s in found])  # type: ignore[arg-type]

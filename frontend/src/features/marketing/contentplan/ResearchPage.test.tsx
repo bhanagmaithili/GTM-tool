@@ -20,11 +20,11 @@ vi.mock("./researchApi", async (original) => ({
 const item = (over = {}) => ({ run_id: "r1", channel: "Blog articles", sequence_name: "Blog", publish_on: "2026-12-09", slot_state: "in_queue", topic: "PSA billing", research: null, ...over });
 const set = (state: string) => ({ id: "s1", state, keywords: [{ keyword: "psa billing", impressions: 600, clicks: 20, source: "search_console" }], min_impressions: 100, suggested_at: null, approved_by_name: null, approved_at: null });
 
-function show() {
+function show(entry = "/") {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[entry]}>
           <ResearchPage />
         </MemoryRouter>
       </TooltipProvider>
@@ -71,5 +71,18 @@ describe("ResearchPage", () => {
     await userEvent.click(screen.getByText("PSA billing"));
     expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: /suggest keywords/i }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("opens the slot's own drawer when the address names it with ?slot=", () => {
+    show("/?slot=r2");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("opens no drawer without ?slot= or when the slot is not in the list", () => {
+    show();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    show("/?slot=nope");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

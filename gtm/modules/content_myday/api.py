@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from gtm.modules.content.service import require_marketing
+from gtm.modules.content_plan import access as plan_access
 from gtm.modules.content_myday import service
 from gtm.modules.content_myday.schemas import StepLines
 from gtm.modules.events.checklist import TEAM_ZONE
@@ -30,4 +31,4 @@ async def content_myday_items(
     if workspace.current(session) != workspace.MARKETING:
         raise Forbidden("This page is in the Marketing workspace.")
     zone = tz or await work_zone.of_rep(session, actor.user_id) or TEAM_ZONE
-    return await service.lines(session, actor.user_id, local_day(zone).date)
+    return await service.lines(session, actor.user_id, local_day(zone).date, await plan_access.my_access(session, actor))
