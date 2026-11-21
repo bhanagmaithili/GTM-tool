@@ -13,7 +13,7 @@ from gtm.modules.marketing_goals.history import TargetRow
 from gtm.modules.marketing_goals.models import GoalRecord, GoalTargetRecord
 from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.platform.errors import Unprocessable
-from tests.gtm.test_gtm_marketing_control import MARKETING, _person, _plan
+from tests.gtm.test_gtm_marketing_control import _person, _plan
 
 BASE = "/api/v2/marketing/goals"
 
