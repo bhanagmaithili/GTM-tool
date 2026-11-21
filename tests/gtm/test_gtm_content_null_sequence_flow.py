@@ -23,6 +23,7 @@ from gtm.modules.marketing_plan import channel_template
 from gtm.modules.marketing_plan.channel_template import ChannelTemplate, stored
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from tests.gtm import studio_answers as fx
+from tests.gtm.spend_cap_helpers import allow_real_agents
 from tests.gtm.test_gtm_content_plan_research import switch_flow
 from tests.gtm.test_gtm_content_sequence_agent import _marketer, _on, _slots
 from tests.gtm.factories import bearer, make_user, token_for
@@ -82,6 +83,7 @@ async def _queued(api, session, monkeypatch):
 
 async def test_the_daily_check_queues_one_studio_run_for_a_slot_with_no_sequence_and_build_reads_it(api, db_session, monkeypatch, duck_seq):
     run, studio = await _queued(api, db_session, monkeypatch)
+    await allow_real_agents(db_session)  # the spend cap defaults to 0: a real agent needs a cap
     assert run.agent_state == "queued" and run.agent_run_id == studio.id and run.sequence_id is None
     payload = await agent.build(db_session, studio, NOW)
     assert payload["content_run_id"] == str(run.id) and payload["theme"] == "handover" and payload["sequence"]["channel"] == CHANNEL

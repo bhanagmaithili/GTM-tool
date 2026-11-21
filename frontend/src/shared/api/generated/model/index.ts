@@ -6612,6 +6612,8 @@ export * from './speedRowWho';
 export * from './spendActual';
 export * from './spendActualCostPerMeeting';
 export * from './spendAmount';
+export * from './spendCap';
+export * from './spendCapBody';
 export * from './spendColumns';
 export * from './spendEvent';
 export * from './spendEventDateEnd';

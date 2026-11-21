@@ -103888,6 +103888,56 @@
         "title": "SpendAmount",
         "type": "object"
       },
+      "SpendCap": {
+        "properties": {
+          "cap_usd": {
+            "description": "The daily budget for real agent runs from new-flow channels, in US dollars. 0 means none is allowed.",
+            "title": "Cap Usd",
+            "type": "number"
+          },
+          "counted_today_usd": {
+            "description": "What new-flow real agent runs started today (IST) are counted at so far.",
+            "title": "Counted Today Usd",
+            "type": "number"
+          },
+          "default_cap_usd": {
+            "title": "Default Cap Usd",
+            "type": "number"
+          },
+          "estimate_usd": {
+            "description": "What one real agent run is counted at when Studio sends no dollar figure (a conservative estimate).",
+            "title": "Estimate Usd",
+            "type": "number"
+          },
+          "overridden": {
+            "description": "True when an admin has set the cap; false when the default (0) is in force.",
+            "title": "Overridden",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cap_usd",
+          "default_cap_usd",
+          "overridden",
+          "estimate_usd",
+          "counted_today_usd"
+        ],
+        "title": "SpendCap",
+        "type": "object"
+      },
+      "SpendCapBody": {
+        "properties": {
+          "cap_usd": {
+            "title": "Cap Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cap_usd"
+        ],
+        "title": "SpendCapBody",
+        "type": "object"
+      },
       "SpendColumns": {
         "properties": {
           "approved": {
@@ -161271,6 +161321,88 @@
           }
         },
         "summary": "Workflow Save Limit",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/spend-cap": {
+      "delete": {
+        "description": "Reset to default: the cap goes back to 0, so no real agent runs from a new-flow channel.",
+        "operationId": "workflow_reset_spend_cap",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendCap"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Workflow Reset Spend Cap",
+        "tags": [
+          "marketing workflows"
+        ]
+      },
+      "get": {
+        "description": "The daily budget for real agent runs from new-flow channels (default 0: none allowed), what one run is counted at, and what is counted today.",
+        "operationId": "workflow_spend_cap",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendCap"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Workflow Spend Cap",
+        "tags": [
+          "marketing workflows"
+        ]
+      },
+      "put": {
+        "description": "Set the daily cap in US dollars: a number from 0 to 10,000, otherwise 422 with the reason. The in-CRM stub agent is never counted or refused.",
+        "operationId": "workflow_save_spend_cap",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendCapBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendCap"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Save Spend Cap",
         "tags": [
           "marketing workflows"
         ]

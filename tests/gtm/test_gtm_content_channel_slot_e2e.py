@@ -16,6 +16,7 @@ from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequen
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.marketing_plan import channel_template
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from tests.gtm.spend_cap_helpers import allow_real_agents
 from tests.gtm.factories import make_user
 from tests.gtm.test_gtm_content_plan_research import CHANNEL, switch_flow
 from tests.gtm.test_gtm_content_sequence_agent import _slots
@@ -74,6 +75,7 @@ async def test_a_slot_run_goes_start_due_then_build_then_finish_and_lands_a_piec
     assert await agent.start_due(db_session, date(2026, 12, 8), now) == 1
     queued = (await db_session.scalars(select(StudioRunRecord))).all()
     assert len(queued) == 1 and queued[0].request["stage"] == "draft" and queued[0].request["content_run_id"] == str(run.id) and queued[0].job_slot == "marketing.agent.real"
+    await allow_real_agents(db_session)  # the spend cap defaults to 0: a real agent needs a cap
     payload = await agent.build(db_session, queued[0], now)
     assert (payload["stage"], payload["theme"], payload["sequence"]["channel"], payload["nothing_is_sent"]) == ("draft", "Encore recap", CHANNEL, True)
     out = json.dumps({"status": "succeeded", "draft": {"title": "Encore: 6 weeks, not 14", "body": BODY}, "check": ["facts ok"]})

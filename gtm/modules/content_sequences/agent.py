@@ -17,7 +17,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent_binding, agent_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs
+from gtm.modules.content_sequences import agent_binding, agent_gate, agent_spend, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs
 from gtm.modules.content_sequences.agent_parts import MAX_DRAFTS, drafts_in  # noqa: F401 - drafts_in is re-exported (agent.drafts_in)
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -170,6 +170,8 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     seq = await seq_of(session, run)
     if run is None or seq is None:
         raise StudioError("That sequence run has gone since this was queued.")
+    if why := await agent_spend.refuse(session, studio, run, seq, now):  # new-flow agent spend cap: no real agent call without a daily budget; settled as Needs attention, never retried
+        raise StudioError(why)
     request = studio.request or {}
     payload: dict[str, Any] = {
         "run_type": RUN_TYPE, "stage": request.get("stage"), "agent": request.get("agent"), "content_run_id": str(run.id), "period_start": run.period_start.isoformat(),

@@ -43,11 +43,9 @@ from gtm.modules.sequences import template_writer
 from gtm.modules.intake import automation as lead_automation, location as lead_location, qualify_leads
 from gtm.modules.advocacy import reference_slot
 from gtm.modules.marketing_ads import service as ads_review
-from gtm.modules.sourcing import runs_marketing as marketing_runs
-from gtm.modules.sourcing import backlog, connection, exa_cap, ingest, known, pacing, past_context, qualify, returning, review, rework, slot_health, source_state, tick_steps
+from gtm.modules.sourcing import backlog, connection, exa_cap, ingest, known, pacing, past_context, qualify, returning, review, rework, slot_health, source_state, tick_steps, runs_marketing as marketing_runs, settings as sourcing_settings
 from gtm.modules.sourcing.run_counts import counts_of as _counts
 from gtm.modules.sourcing.run_failures import after_failure as _after_failure
-from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import REQUIRED_SLOT_KIND, WRONG_KIND_MESSAGE, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, SCHEDULE_WINDOW_MINUTES, SECTION_OF, START_RETRY_SECONDS, TEST_RUN_DEFAULTS
 from gtm.modules.watchtower import queue as watch_queue
@@ -196,6 +194,8 @@ async def _could_not_start(session: AsyncSession, run: StudioRunRecord, error: s
 
 @workspace.in_runs_workspace
 async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, now: datetime) -> None:
+    if await marketing_runs.refuse_start(session, run, now):  # new-flow agent spend cap: a named agent's run is refused here, before anything reaches Studio
+        return
     slot = await sourcing_settings.get_slot(session, run.job_slot)
     # Studio gives no run ID, so this is what the run's known by.
     run.execution_id = str(run.id)

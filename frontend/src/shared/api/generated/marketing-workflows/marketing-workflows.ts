@@ -27,6 +27,8 @@ import type {
   ChannelTemplate,
   ChannelTemplateView,
   HTTPValidationError,
+  SpendCap,
+  SpendCapBody,
   TemplateApprovalBody,
   WorkflowChannelDetail,
   WorkflowChannelList,
@@ -982,6 +984,250 @@ export const useWorkflowSaveLimit = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getWorkflowSaveLimitMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Reset to default: the cap goes back to 0, so no real agent runs from a new-flow channel.
+ * @summary Workflow Reset Spend Cap
+ */
+export const getWorkflowResetSpendCapUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/spend-cap`
+}
+
+export const workflowResetSpendCap = async ( options?: RequestInit): Promise<SpendCap> => {
+  
+  return apiFetch<SpendCap>(getWorkflowResetSpendCapUrl(),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getWorkflowResetSpendCapMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowResetSpendCap>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof workflowResetSpendCap>>, TError,void, TContext> => {
+
+const mutationKey = ['workflowResetSpendCap'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof workflowResetSpendCap>>, void> = () => {
+          
+
+          return  workflowResetSpendCap(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WorkflowResetSpendCapMutationResult = NonNullable<Awaited<ReturnType<typeof workflowResetSpendCap>>>
+    
+    export type WorkflowResetSpendCapMutationError = unknown
+
+    /**
+ * @summary Workflow Reset Spend Cap
+ */
+export const useWorkflowResetSpendCap = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowResetSpendCap>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof workflowResetSpendCap>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getWorkflowResetSpendCapMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The daily budget for real agent runs from new-flow channels (default 0: none allowed), what one run is counted at, and what is counted today.
+ * @summary Workflow Spend Cap
+ */
+export const getWorkflowSpendCapUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/spend-cap`
+}
+
+export const workflowSpendCap = async ( options?: RequestInit): Promise<SpendCap> => {
+  
+  return apiFetch<SpendCap>(getWorkflowSpendCapUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getWorkflowSpendCapQueryKey = () => {
+    return [
+    `/api/v2/marketing/workflows/spend-cap`
+    ] as const;
+    }
+
+    
+export const getWorkflowSpendCapQueryOptions = <TData = Awaited<ReturnType<typeof workflowSpendCap>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowSpendCap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getWorkflowSpendCapQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof workflowSpendCap>>> = ({ signal }) => workflowSpendCap({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof workflowSpendCap>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type WorkflowSpendCapQueryResult = NonNullable<Awaited<ReturnType<typeof workflowSpendCap>>>
+export type WorkflowSpendCapQueryError = unknown
+
+
+export function useWorkflowSpendCap<TData = Awaited<ReturnType<typeof workflowSpendCap>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowSpendCap>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof workflowSpendCap>>,
+          TError,
+          Awaited<ReturnType<typeof workflowSpendCap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWorkflowSpendCap<TData = Awaited<ReturnType<typeof workflowSpendCap>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowSpendCap>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof workflowSpendCap>>,
+          TError,
+          Awaited<ReturnType<typeof workflowSpendCap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWorkflowSpendCap<TData = Awaited<ReturnType<typeof workflowSpendCap>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowSpendCap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Workflow Spend Cap
+ */
+
+export function useWorkflowSpendCap<TData = Awaited<ReturnType<typeof workflowSpendCap>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowSpendCap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getWorkflowSpendCapQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Set the daily cap in US dollars: a number from 0 to 10,000, otherwise 422 with the reason. The in-CRM stub agent is never counted or refused.
+ * @summary Workflow Save Spend Cap
+ */
+export const getWorkflowSaveSpendCapUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/spend-cap`
+}
+
+export const workflowSaveSpendCap = async (spendCapBody: SpendCapBody, options?: RequestInit): Promise<SpendCap> => {
+  
+  return apiFetch<SpendCap>(getWorkflowSaveSpendCapUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      spendCapBody,)
+  }
+);}
+
+
+
+
+export const getWorkflowSaveSpendCapMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowSaveSpendCap>>, TError,{data: SpendCapBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof workflowSaveSpendCap>>, TError,{data: SpendCapBody}, TContext> => {
+
+const mutationKey = ['workflowSaveSpendCap'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof workflowSaveSpendCap>>, {data: SpendCapBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  workflowSaveSpendCap(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WorkflowSaveSpendCapMutationResult = NonNullable<Awaited<ReturnType<typeof workflowSaveSpendCap>>>
+    export type WorkflowSaveSpendCapMutationBody = SpendCapBody
+    export type WorkflowSaveSpendCapMutationError = HTTPValidationError
+
+    /**
+ * @summary Workflow Save Spend Cap
+ */
+export const useWorkflowSaveSpendCap = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowSaveSpendCap>>, TError,{data: SpendCapBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof workflowSaveSpendCap>>,
+        TError,
+        {data: SpendCapBody},
+        TContext
+      > => {
+
+      const mutationOptions = getWorkflowSaveSpendCapMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
