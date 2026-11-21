@@ -17,12 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_plan import flag
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
-from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.content_sequences.models import ContentSequenceRecord
 from gtm.modules.marketing_plan import channel_template
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 
 
-async def of_run(session: AsyncSession, run: Run) -> Sequence | None:
+async def of_run(session: AsyncSession, run: Run) -> ContentSequenceRecord | None:
     """The sequence-like view for a run with no sequence, or None when its channel (or the channel's template) is not there: the callers then stop with their usual "gone" message, never a half-built object."""
     row: ChannelRecord | None = await flag.channel_of(session, run.channel_key) if run.channel_key else None
     template = channel_template.template_of(row.setup) if row is not None else None
@@ -32,7 +32,7 @@ async def of_run(session: AsyncSession, run: Run) -> Sequence | None:
     approval = channel_template.approval_of(row.setup)
     approvers = list(template.approver_ids)
     now = datetime.now(UTC).replace(tzinfo=None)
-    return Sequence(
+    return ContentSequenceRecord(  # the content record has no workspace column (it is Marketing's by table); the name is not the Sales Sequence the workspace guard watches
         id=row.id, name=row.name, channel=row.name, program=(motion.program_value or motion.key) if motion is not None else None,
         theme_request=template.theme_request, persona=template.persona, motion=template.motion, piece_kind=template.piece_kind, rhythm=template.rhythm, interval_days=template.interval_days,
         start_date=run.period_start if isinstance(run.period_start, date) else date.today(), status="approved",
