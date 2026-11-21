@@ -87,14 +87,14 @@ async def save_settings(session: DbSession, people: list[uuid.UUID]) -> None:
 
 
 async def piece_rows(session: DbSession, on: set[str], status: str | None, channel: str | None):
-    """Every piece of the channels on the new flow by where it is, newest change first. Read only; test pieces left out."""
-    query = select(Piece).where(queues.not_test()).order_by(Piece.updated_at.desc(), Piece.id).limit(500)
+    """Every piece of the channels on the new flow by where it is, newest change first. Read only; test pieces left out. The channel filter is in the query, before the limit, so a busy channel never pushes another out of the 500."""
+    typed = [c for c in (await session.scalars(select(Piece.channel).where(Piece.channel.is_not(None)).distinct())).all() if access.channel_on(on, c)]
+    channels = sorted({e.name for c in typed if (e := channel_types.entry_of(c))})
+    wanted = [c for c in typed if not channel or ((e := channel_types.entry_of(c)) and e.name == channel)]
+    query = select(Piece).where(queues.not_test(), Piece.channel.in_(wanted)).order_by(Piece.updated_at.desc(), Piece.id).limit(500)
     if status:
         query = query.where(Piece.status == status)
-    pieces = [p for p in (await session.scalars(query)).all() if access.channel_on(on, p.channel)]
-    channels = sorted({e.name for p in pieces if (e := channel_types.entry_of(p.channel))})
-    if channel:
-        pieces = [p for p in pieces if (e := channel_types.entry_of(p.channel)) and e.name == channel]
+    pieces = list((await session.scalars(query)).all())
     ids = {i for p in pieces for i in (p.owner_id, p.author_id) if i}
     names = {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
     rows = [PieceListRow(piece_id=p.id, title=p.title, kind=p.kind, channel=p.channel, status=p.status, waiting_on=names.get(p.owner_id), waiting_on_id=p.owner_id, author=names.get(p.author_id), updated_at=p.updated_at) for p in pieces]

@@ -12,6 +12,8 @@ from gtm.modules.sourcing.settings import load as load_settings
 from sqlalchemy import select
 
 from gtm.modules.marketing_plan import channel_types
+from gtm.modules.content_plan.access import people as plan_people
+from gtm.modules.marketing_plan.access import is_marketing_admin
 from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.platform.auth import Actor
 from gtm.platform.db import DbSession
@@ -26,6 +28,19 @@ async def stored(session: DbSession) -> dict:
 
 def may_see(actor: Actor, cfg: dict) -> bool:
     return actor.can("marketing_workspace") and (actor.can("marketing_admin") or str(actor.user_id) in set(cfg.get("people") or []))
+
+
+async def may_open_pieces(session: DbSession, actor: Actor) -> bool:
+    """The Pieces list and the piece page's door: the same people the Marketing menu shows Pieces to. Marketing admins (Raghav, the CEO), the named planner and researcher (Content > Plan and Research settings), and the people named for Publish."""
+    named = await plan_people(session)
+    return is_marketing_admin(actor) or actor.user_id in named["planners"] or actor.user_id in named["researchers"] or may_see(actor, await stored(session))
+
+
+async def need_pieces_access(session: DbSession, actor: Actor) -> set[str]:
+    service.require_marketing(actor)
+    if not await may_open_pieces(session, actor):
+        raise Forbidden("Pieces is not open to you yet.")
+    return await on_channels(session)
 
 
 async def on_channels(session: DbSession) -> set[str]:
