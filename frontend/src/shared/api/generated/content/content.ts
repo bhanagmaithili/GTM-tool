@@ -74,6 +74,8 @@ import type {
   PublishTargets,
   PublishTargetsChange,
   ReviewLoad,
+  RunStepsChange,
+  RunStepsRead,
   Say,
   SendBackByLink,
   SequencePageRows,
@@ -4603,6 +4605,180 @@ export const useSkipPeriod = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSkipPeriodMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The run's own steps; ``editable`` is false (and the list empty) for a run made before its channel was on the new flow.
+ * @summary Get Run Steps
+ */
+export const getGetRunStepsUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/runs/${runId}/steps`
+}
+
+export const getRunSteps = async (runId: string, options?: RequestInit): Promise<RunStepsRead> => {
+  
+  return apiFetch<RunStepsRead>(getGetRunStepsUrl(runId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetRunStepsQueryKey = (runId?: string,) => {
+    return [
+    `/api/v2/content-sequences/runs/${runId}/steps`
+    ] as const;
+    }
+
+    
+export const getGetRunStepsQueryOptions = <TData = Awaited<ReturnType<typeof getRunSteps>>, TError = HTTPValidationError>(runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRunSteps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRunStepsQueryKey(runId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRunSteps>>> = ({ signal }) => getRunSteps(runId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(runId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRunSteps>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRunStepsQueryResult = NonNullable<Awaited<ReturnType<typeof getRunSteps>>>
+export type GetRunStepsQueryError = HTTPValidationError
+
+
+export function useGetRunSteps<TData = Awaited<ReturnType<typeof getRunSteps>>, TError = HTTPValidationError>(
+ runId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRunSteps>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRunSteps>>,
+          TError,
+          Awaited<ReturnType<typeof getRunSteps>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRunSteps<TData = Awaited<ReturnType<typeof getRunSteps>>, TError = HTTPValidationError>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRunSteps>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRunSteps>>,
+          TError,
+          Awaited<ReturnType<typeof getRunSteps>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRunSteps<TData = Awaited<ReturnType<typeof getRunSteps>>, TError = HTTPValidationError>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRunSteps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Run Steps
+ */
+
+export function useGetRunSteps<TData = Awaited<ReturnType<typeof getRunSteps>>, TError = HTTPValidationError>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRunSteps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRunStepsQueryOptions(runId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Reorder, switch on/off and relabel this period's steps. Its owner, creator or an admin.
+ * @summary Change Run Steps
+ */
+export const getChangeRunStepsUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/runs/${runId}/steps`
+}
+
+export const changeRunSteps = async (runId: string,
+    runStepsChange: RunStepsChange, options?: RequestInit): Promise<RunStepsRead> => {
+  
+  return apiFetch<RunStepsRead>(getChangeRunStepsUrl(runId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      runStepsChange,)
+  }
+);}
+
+
+
+
+export const getChangeRunStepsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeRunSteps>>, TError,{runId: string;data: RunStepsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeRunSteps>>, TError,{runId: string;data: RunStepsChange}, TContext> => {
+
+const mutationKey = ['changeRunSteps'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeRunSteps>>, {runId: string;data: RunStepsChange}> = (props) => {
+          const {runId,data} = props ?? {};
+
+          return  changeRunSteps(runId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeRunStepsMutationResult = NonNullable<Awaited<ReturnType<typeof changeRunSteps>>>
+    export type ChangeRunStepsMutationBody = RunStepsChange
+    export type ChangeRunStepsMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Run Steps
+ */
+export const useChangeRunSteps = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeRunSteps>>, TError,{runId: string;data: RunStepsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeRunSteps>>,
+        TError,
+        {runId: string;data: RunStepsChange},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeRunStepsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

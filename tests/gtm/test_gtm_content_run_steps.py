@@ -35,7 +35,8 @@ def _template(seq):
     return [Step(id=uuid.uuid4(), sequence_id=seq.id, position=i, kind=k, agent=a, user_id=u, offset_days=d) for i, (k, a, u, d) in enumerate(kinds)]
 
 
-def _rows(template, **per):
+def _rows(template, per=None):
+    per = per or {}
     return [SimpleNamespace(id=uuid.uuid4(), step_id=t.id, position=i, enabled=per.get(i, {}).get("enabled", True), kind=t.kind, label=per.get(i, {}).get("label", t.label), user_id=t.user_id, offset_days=t.offset_days, channel=None, approver_id=None, agent=t.agent) for i, t in enumerate(template)]
 
 
@@ -62,14 +63,14 @@ def test_with_no_rows_the_join_is_a_no_op_and_an_old_run_resolves_exactly_as_bef
 def test_reorder_switch_off_and_a_custom_label_change_what_every_screen_reads():
     seq = _seq()
     template = _template(seq)
-    off = run_steps.effective(template, _rows(template, **{1: {"enabled": False}}))
+    off = run_steps.effective(template, _rows(template, {1: {"enabled": False}}))
     assert [s.kind for s in off] == ["theme_request", "approve", "publish"] and [s.position for s in off] == [0, 1, 2]  # the agent step is skipped and the rest renumbered
     res = na.resolve(_facts(seq, off, _run(seq, theme="x", agent_state=None), None, {}))
     assert len(res.states) == 3  # the progress strip has three steps, not four
     rows = _rows(template)
     rows[2].position, rows[3].position = 3, 2  # publish before approve
     assert [s.kind for s in run_steps.effective(template, rows)] == ["theme_request", "agent", "publish", "approve"]
-    named = run_steps.effective(template, _rows(template, **{2: {"label": "Raghav signs off"}}))
+    named = run_steps.effective(template, _rows(template, {2: {"label": "Raghav signs off"}}))
     assert na.plain_step(named[2]) == "Raghav signs off" and na.plain_step(template[2]) == "Approve"
     assert [s.id for s in off] == [template[0].id, template[2].id, template[3].id]  # tasks stay keyed on the template step id
 
@@ -86,7 +87,7 @@ STEPS = [{"kind": "theme_request", "label": "Give the theme", "offset_days": 0},
 async def _approved(api, db_session):
     owner, mine = await _marketer(db_session)
     approver, theirs = await _marketer(db_session, "marketing_head")
-    made = await api.post(BASE, headers=mine, json={"name": "Weekly post", "channel": "LinkedIn company page", "start_date": "2026-11-16", "approver_id": str(approver)})
+    made = await api.post(BASE, headers=mine, json={"name": "Weekly post", "channel": "LinkedIn company page", "start_date": "2026-11-16", "approver_id": str(approver), "persona": "Head of Implementation", "motion": "M2 - mid-market, Tier 1"})
     sid = made.json()["id"]
     await api.put(f"{BASE}/{sid}/steps", headers=mine, json=[{**s, "user_id": str(owner)} for s in STEPS])
     await api.post(f"{BASE}/{sid}/submit", headers=mine)

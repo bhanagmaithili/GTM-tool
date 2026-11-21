@@ -5,13 +5,11 @@ dialog. Nothing here starts a run. Shown to the people those endpoints accept: t
 """
 from __future__ import annotations
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import PieceRunActions
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
-from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.platform.auth import Actor
 
 

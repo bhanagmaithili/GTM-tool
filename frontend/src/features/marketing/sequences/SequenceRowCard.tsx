@@ -86,7 +86,7 @@ export function SequenceRowCard({ row, onEdit, onPause }: { row: SequencePageRow
               </li>
             ))}
           </ol>
-          {row.run_id ? <RunStepsEditor runId={row.run_id} canEdit={row.can_edit} /> : null}
+          {row.run_id ? <RunStepsEditor runId={row.run_id} canEdit={row.can_edit ?? false} /> : null}
           {pausing ? (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span>No new pieces are made until you resume. Pieces already made are not changed.</span>
