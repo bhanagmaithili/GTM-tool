@@ -249,7 +249,7 @@ export function useGetPublishSettings<TData = Awaited<ReturnType<typeof getPubli
 
 
 /**
- * Admins only: which channels use the new Publish flow and who may open it. Everything is off until set.
+ * Admins only: who may open the new Publish page besides Raghav. Which channels it shows is each channel's own new-flow switch (Workflows).
  * @summary Put Publish Settings
  */
 export const getPutPublishSettingsUrl = () => {

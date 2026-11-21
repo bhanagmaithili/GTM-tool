@@ -6,8 +6,6 @@
  */
 
 export interface NewFlowSettings {
-  /** @maxItems 60 */
-  channels?: string[];
   /** @maxItems 20 */
   people?: string[];
 }

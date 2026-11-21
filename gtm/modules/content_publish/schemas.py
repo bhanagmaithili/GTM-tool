@@ -37,7 +37,6 @@ class PublishList(BaseModel):
 
 
 class NewFlowSettings(BaseModel):
-    channels: list[str] = Field(default_factory=list, max_length=60)
     people: list[uuid.UUID] = Field(default_factory=list, max_length=20)
 
 

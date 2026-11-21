@@ -19,7 +19,7 @@ export default function PublishPage() {
     <Page>
       <PageHeader title="Publish" description="Approved pieces by destination. Framer is a draft a person publishes; LinkedIn is posted by hand; Brevo is a draft. Nothing is posted or sent from here." />
       <div className="flex flex-col gap-3 p-4 md:px-6">
-        <Link to="/marketing/review" className="text-sm text-brand underline">Back to Review and send</Link>
+        <Link to="/marketing/review-send" className="text-sm text-brand underline">Back to Review and send</Link>
         <Field label="Destination" className="max-w-xs">
           <Select value={destination} onChange={(event) => setDestination(event.target.value as Destination | "")}>
             <option value="">All destinations</option>

@@ -10,6 +10,7 @@ from gtm.modules.content import linkedin_profiles, publish, queues, tool_publish
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_publish import access
+from gtm.modules.marketing_plan import channel_types
 from gtm.modules.content_publish.schemas import Destination, ProfileChoice, PublishRow
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.db import DbSession
@@ -30,7 +31,8 @@ def destination_of(piece: Piece) -> Destination | None:
         return "framer"
     if piece.kind == "newsletter":
         return "brevo"
-    if piece.kind in HAND_KINDS and "linkedin" in (piece.channel or "").lower():
+    entry = channel_types.entry_of(piece.channel)  # the registry's name for the channel, so a loosely typed channel still lands
+    if piece.kind in HAND_KINDS and "linkedin" in (entry.name if entry else piece.channel or "").lower():
         return "linkedin"
     return None
 
@@ -48,9 +50,9 @@ async def _chosen(session: DbSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, s
     return {pid: (body or "")[len(PROFILE_TAG):] for pid, body in rows}  # the last choice wins
 
 
-async def rows(session: DbSession, cfg: dict, destination: Destination | None) -> list[PublishRow]:
+async def rows(session: DbSession, on: set[str], destination: Destination | None) -> list[PublishRow]:
     wanted = (await session.scalars(select(Piece).where(Piece.status.in_(("approved", "posted")), queues.not_test()).order_by(Piece.updated_at.desc(), Piece.id).limit(500))).all()
-    pieces = [(p, d) for p in wanted if access.channel_on(cfg, p.channel) and (d := destination_of(p)) and (destination in (None, d))]
+    pieces = [(p, d) for p in wanted if access.channel_on(on, p.channel) and (d := destination_of(p)) and (destination in (None, d))]
     choices = await profile_choices(session)
     chosen = await _chosen(session, [p.id for p, _ in pieces])
     marked = {pid: by for pid, by in (await session.execute(select(Event.piece_id, Event.by_id).where(Event.piece_id.in_([p.id for p, _ in pieces if p.status == "posted"]), Event.kind == "posted").order_by(Event.created_at, Event.id))).all()}
@@ -74,11 +76,11 @@ def linkedin_address(url: str) -> str:
 
 async def settings_view(session: DbSession) -> dict:
     cfg = await access.stored(session)
-    return {"channels": list(cfg.get("channels") or []), "people": [uuid.UUID(i) for i in cfg.get("people") or []]}
+    return {"people": [uuid.UUID(i) for i in cfg.get("people") or []]}
 
 
-async def save_settings(session: DbSession, channels: list[str], people: list[uuid.UUID]) -> None:
+async def save_settings(session: DbSession, people: list[uuid.UUID]) -> None:
     row = await load_settings(session)
     stored = dict(row.event_sweeps or {})
-    stored[access.KEY] = {"channels": sorted({c.strip() for c in channels if c.strip()}), "people": access.parse_people(people)}
+    stored[access.KEY] = {"people": access.parse_people(people)}
     row.event_sweeps = stored
