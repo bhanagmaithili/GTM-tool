@@ -4,10 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ChannelGoalsCategory } from './channelGoalsCategory';
 import type { GoalView } from './goalView';
+import type { OutputGoal } from './outputGoal';
 
 export interface ChannelGoals {
+  /** The channel's category, from the channel registry. */
+  category?: ChannelGoalsCategory;
   channel_goals: GoalView[];
   /** Higher-level goals (its motion, its category) that count this channel, read only. Each is its own target, not a sum of the channels'. */
   counts_toward: GoalView[];
+  output: OutputGoal;
 }

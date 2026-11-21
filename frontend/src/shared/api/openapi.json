@@ -16554,6 +16554,18 @@
       },
       "ChannelGoals": {
         "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The channel's category, from the channel registry.",
+            "title": "Category"
+          },
           "channel_goals": {
             "items": {
               "$ref": "#/components/schemas/GoalView"
@@ -16568,9 +16580,13 @@
             },
             "title": "Counts Toward",
             "type": "array"
+          },
+          "output": {
+            "$ref": "#/components/schemas/OutputGoal"
           }
         },
         "required": [
+          "output",
           "channel_goals",
           "counts_toward"
         ],
@@ -69960,6 +69976,107 @@
           "lost_after_qualified_stages"
         ],
         "title": "Outcomes",
+        "type": "object"
+      },
+      "OutputGoal": {
+        "description": "The channel's output goal (units per period), read only here: it lives on the channel and is edited in the setup's Output goal and schedule section; it plans the slots in Plan, never a result goal.",
+        "properties": {
+          "create_ahead_weeks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Create Ahead Weeks"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For example '2 per week'; None while not set.",
+            "title": "Label"
+          },
+          "new_flow": {
+            "description": "Slots are made only for a channel on the new flow (off by default).",
+            "title": "New Flow",
+            "type": "boolean"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "publish_days": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Publish Days",
+            "type": "array"
+          },
+          "skip_holidays": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Holidays"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "units": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Units"
+          }
+        },
+        "required": [
+          "label",
+          "new_flow"
+        ],
+        "title": "OutputGoal",
         "type": "object"
       },
       "OutreachLine": {
