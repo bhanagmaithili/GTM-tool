@@ -38,11 +38,13 @@ interface RowProps {
   to?: string;
   onClick?: () => void;
   tour?: string;
+  /** Tighter rows: used only inside the new Marketing layout, so Sales and Partnerships look the same. */
+  dense?: boolean;
 }
 
-export function Row({ icon: Icon, label, collapsed, active = false, count, dot = false, to, onClick, tour }: RowProps) {
+export function Row({ icon: Icon, label, collapsed, active = false, count, dot = false, to, onClick, tour, dense = false }: RowProps) {
   const className = cn(
-    "group/nav flex h-7 w-full items-center gap-2 rounded-md px-2 text-sm transition-colors",
+    dense ? "group/nav flex h-6 w-full items-center gap-2 rounded-md px-2 text-sm transition-colors" : "group/nav flex h-7 w-full items-center gap-2 rounded-md px-2 text-sm transition-colors",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
     active ? "bg-surface font-semibold text-accent shadow-[0_1px_2px_rgb(0_40_25/0.12),inset_3px_0_0_var(--ui-accent)]" : "text-fg-muted hover:bg-surface-overlay hover:text-fg",
     collapsed && "justify-center px-0",
@@ -74,11 +76,11 @@ export function Row({ icon: Icon, label, collapsed, active = false, count, dot =
 }
 
 /** A page listed under a group header (the new Marketing menu): its own menu item, indented under the header, lit when it is the page on screen. Collapsed, only the group's icon row is shown. */
-export function PagesRow({ item, active, collapsed, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; onNavigate?: () => void }) {
-  if (collapsed) return <Row icon={item.icon} label={item.label} collapsed to={item.to} active={active} onClick={onNavigate} />;
+export function PagesRow({ item, active, collapsed, onNavigate, dense = false }: { item: NavItem; active: boolean; collapsed: boolean; onNavigate?: () => void; dense?: boolean }) {
+  if (collapsed) return <Row icon={item.icon} label={item.label} collapsed to={item.to} active={active} onClick={onNavigate} dense={dense} />;
   return (
     <NavLink to={item.to} aria-current={active ? "page" : undefined} onClick={onNavigate}
-      className={cn("flex h-7 w-full items-center rounded-md px-2 pl-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "bg-surface font-semibold text-accent shadow-[0_1px_2px_rgb(0_40_25/0.12),inset_3px_0_0_var(--ui-accent)]" : "text-fg-muted hover:bg-surface-overlay hover:text-fg")}>
+      className={cn("flex w-full items-center rounded-md px-2 pl-3 text-sm transition-colors", dense ? "h-6" : "h-7", " focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "bg-surface font-semibold text-accent shadow-[0_1px_2px_rgb(0_40_25/0.12),inset_3px_0_0_var(--ui-accent)]" : "text-fg-muted hover:bg-surface-overlay hover:text-fg")}>
       <span className="min-w-0 truncate">{item.label}</span>
     </NavLink>
   );
@@ -127,6 +129,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   const home = asWorkspace(me?.home_workspace);
   const workspace = useWorkingIn(home);
   const marketingMenu = useMarketingMenu(workspace);
+  const dense = workspace === "marketing" && Boolean(marketingMenu?.new_menu); // tighter rows and gaps in the new Marketing layout only
   const queryClient = useQueryClient();
   // The bell and Inbox ask for the workspace shown here. On a fresh load of a shared page that's the person's home one, known once they load.
   useLayoutEffect(() => {
@@ -192,12 +195,13 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
 
       <nav aria-label="Main" className={cn("min-h-48 flex-1 overflow-y-auto px-3 pb-3", collapsed && "px-2")}>
         {navFor((capability) => meCan(me, capability), workspace, me?.role, marketingMenu).map((group, index) => (
-          <div key={group.label ?? index} className={cn(index > 0 && "mt-4")}>
+          <div key={group.label ?? index} className={cn(index > 0 && (dense ? "mt-2.5" : "mt-4"))}>
             {group.label && !collapsed ? <p className={cn("mb-1 px-2 text-2xs font-medium text-fg-subtle", group.header && "uppercase tracking-wide")}>{group.label}</p> : null}
             <div className="flex flex-col gap-px">
-              {group.items.map((item) => item.plain ? <PagesRow key={item.to} item={item} active={activePage(group.items, pathname)?.to === item.to} collapsed={collapsed} onNavigate={onNavigate} /> : (
+              {group.items.map((item) => item.plain ? <PagesRow key={item.to} item={item} active={activePage(group.items, pathname)?.to === item.to} collapsed={collapsed} onNavigate={onNavigate} dense={dense} /> : (
                 <Row
                   key={item.to}
+                  dense={dense}
                   icon={item.icon}
                   label={item.label}
                   collapsed={collapsed}
@@ -213,7 +217,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
         ))}
       </nav>
 
-      <div className={cn("flex shrink-0 flex-col gap-px border-t border-line p-3", collapsed && "items-center px-2")}>
+      <div className={cn("flex shrink-0 flex-col gap-px border-t border-line", dense ? "p-2" : "p-3", collapsed && "items-center px-2")}>
         <GiveFeedback collapsed={collapsed} onClick={onGiveFeedback} />
         {feedback.data?.can_see ? <Row icon={MessagesSquare} label="Feedback" collapsed={collapsed} to="/feedback" active={pathname.startsWith("/feedback")} count={feedback.data.to_do} onClick={onNavigate} /> : null}
         <Row
