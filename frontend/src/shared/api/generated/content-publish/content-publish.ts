@@ -27,9 +27,11 @@ import type {
   ContentPieceDetail,
   HTTPValidationError,
   LinkedinPosted,
+  ListPiecesParams,
   ListPublishRowsParams,
   NewFlowSettings,
   PieceDoor,
+  PieceList,
   PublishList,
   PublishProfileIn
 } from '.././model';
@@ -138,6 +140,114 @@ export function useListPublishRows<TData = Awaited<ReturnType<typeof listPublish
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListPublishRowsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Content > Pieces: every piece of the channels on the new flow, by where it is. Read only; each row opens the piece page. Same door as the page: Raghav's role or named people.
+ * @summary List Pieces
+ */
+export const getListPiecesUrl = (params?: ListPiecesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/content-publish/pieces?${stringifiedParams}` : `/api/v2/content-publish/pieces`
+}
+
+export const listPieces = async (params?: ListPiecesParams, options?: RequestInit): Promise<PieceList> => {
+  
+  return apiFetch<PieceList>(getListPiecesUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListPiecesQueryKey = (params?: ListPiecesParams,) => {
+    return [
+    `/api/v2/content-publish/pieces`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListPiecesQueryOptions = <TData = Awaited<ReturnType<typeof listPieces>>, TError = HTTPValidationError>(params?: ListPiecesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPieces>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPiecesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPieces>>> = ({ signal }) => listPieces(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPieces>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPiecesQueryResult = NonNullable<Awaited<ReturnType<typeof listPieces>>>
+export type ListPiecesQueryError = HTTPValidationError
+
+
+export function useListPieces<TData = Awaited<ReturnType<typeof listPieces>>, TError = HTTPValidationError>(
+ params: undefined |  ListPiecesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPieces>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPieces>>,
+          TError,
+          Awaited<ReturnType<typeof listPieces>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPieces<TData = Awaited<ReturnType<typeof listPieces>>, TError = HTTPValidationError>(
+ params?: ListPiecesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPieces>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPieces>>,
+          TError,
+          Awaited<ReturnType<typeof listPieces>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPieces<TData = Awaited<ReturnType<typeof listPieces>>, TError = HTTPValidationError>(
+ params?: ListPiecesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPieces>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Pieces
+ */
+
+export function useListPieces<TData = Awaited<ReturnType<typeof listPieces>>, TError = HTTPValidationError>(
+ params?: ListPiecesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPieces>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPiecesQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -76318,6 +76318,123 @@
         "title": "PieceFiles",
         "type": "object"
       },
+      "PieceList": {
+        "properties": {
+          "channels": {
+            "description": "The channels on the new flow that have pieces, for the Channel filter.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PieceListRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "channels"
+        ],
+        "title": "PieceList",
+        "type": "object"
+      },
+      "PieceListRow": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "piece_id": {
+            "format": "uuid",
+            "title": "Piece Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "in_review",
+              "sent_back",
+              "approved",
+              "posted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "waiting_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who it is waiting on now.",
+            "title": "Waiting On"
+          },
+          "waiting_on_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting On Id"
+          }
+        },
+        "required": [
+          "piece_id",
+          "title",
+          "kind",
+          "channel",
+          "status",
+          "waiting_on",
+          "waiting_on_id",
+          "author",
+          "updated_at"
+        ],
+        "title": "PieceListRow",
+        "type": "object"
+      },
       "PieceRunActions": {
         "description": "The paid-run buttons the drawer shows for the sequence run that made this piece. Each calls the run's own endpoint, asks first, and only runs on the click.",
         "properties": {
@@ -131595,6 +131712,79 @@
           }
         },
         "summary": "List Publish Rows",
+        "tags": [
+          "content-publish"
+        ]
+      }
+    },
+    "/api/v2/content-publish/pieces": {
+      "get": {
+        "description": "Content > Pieces: every piece of the channels on the new flow, by where it is. Read only; each row opens the piece page. Same door as the page: Raghav's role or named people.",
+        "operationId": "list_pieces",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "in_review",
+                    "sent_back",
+                    "approved",
+                    "posted"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Pieces",
         "tags": [
           "content-publish"
         ]
