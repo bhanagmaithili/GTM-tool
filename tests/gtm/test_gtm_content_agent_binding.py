@@ -54,7 +54,7 @@ def test_the_reader_takes_the_agent_step_of_the_channel_template(monkeypatch):
     monkeypatch.setattr(channel_template, "STUDIO_AGENTS", (("stub (test)", "Stub"),))
     assert agent_binding._template_agent(_tpl("stub (test)")) == "stub (test)"
     assert agent_binding._template_agent(_tpl(None)) == "" and agent_binding._template_agent({}) == "" and agent_binding._template_agent(None) == ""
-    assert agent_binding._template_agent(_tpl("not on the list")) == ""  # a value off the list is no template at all
+    assert agent_binding._template_agent(_tpl("any-slot-suffix")) == "any-slot-suffix"  # the name is checked against the CRM's Studio slots when the template is saved (CP1) and when the run starts, not here
 
 
 def test_the_reader_skips_switched_off_steps_and_other_agent_actions_and_ignores_the_other_fields(monkeypatch):
@@ -155,3 +155,40 @@ async def test_the_stub_mode_can_also_be_a_channel_setting(api, db_session, monk
     _channel(monkeypatch, on=True, setup=_tpl("stub (test)", stub_mode="empty"))
     _, run = await _queue_one(api, db_session)
     assert run["agent_state"] == agent_gate.STATE and "no draft text" in (run["agent_message"] or "")
+
+
+async def _for(monkeypatch, db_session, setup, stage, steps=None):
+    from types import SimpleNamespace as N
+
+    from gtm.modules.content_sequences import run_steps
+
+    async def on(session, seq):
+        return True
+
+    async def setup_of(session, seq):
+        return setup
+
+    monkeypatch.setattr(run_steps, "new_flow_on", on)
+    monkeypatch.setattr(agent_binding, "_setup_of", setup_of)
+    if steps is not None:
+        monkeypatch.setattr(channel_template, "template_of", lambda _setup: N(steps=[N(label=None, enabled=True, **step) for step in steps]))
+    return await agent_binding.for_stage(db_session, N(), N(), stage)
+
+
+async def test_a_later_stage_with_no_agent_on_its_own_step_follows_a_stub_drafter(db_session, monkeypatch):
+    for stage in ("redraft", "recheck", "package"):  # (a) the draft agent is the stub: the stub answers the stage locally
+        bound = await _for(monkeypatch, db_session, _tpl("stub (test)"), stage)
+        assert bound is not None and bound.stub and not bound.refusal, stage
+
+
+async def test_a_later_stage_with_no_agent_on_its_own_step_is_refused_for_a_real_drafter(db_session, monkeypatch):
+    for stage in ("recheck", "package"):  # (b) a real draft agent is never reused as checker or packager, and never the old slot
+        refused = await _for(monkeypatch, db_session, _tpl("some-real-agent"), stage)
+        assert refused is not None and refused.refusal == agent_binding.PICK and not refused.stub, stage
+
+
+async def test_a_name_on_the_stages_own_step_wins_over_the_stub_drafter(db_session, monkeypatch):
+    steps = [{"kind": "agent", "agent_action": None, "studio_agent": "stub (test)"}, {"kind": "review", "agent_action": "checker", "studio_agent": "chk"}, {"kind": "publish", "agent_action": "package", "studio_agent": "pkg"}]
+    for stage, want in (("recheck", "chk"), ("package", "pkg")):  # (c)
+        bound = await _for(monkeypatch, db_session, {}, stage, steps)
+        assert bound is not None and bound.name == want and not bound.stub and bound.slot_key == f"marketing.agent.{want}", stage

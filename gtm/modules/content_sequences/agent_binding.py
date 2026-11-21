@@ -85,6 +85,8 @@ async def for_stage(session: AsyncSession, seq: Sequence, run: Run, stage: str) 
         return None
     setup = await _setup_of(session, seq)
     name = _template_agent(setup, None, ACTION_OF[stage])
+    if not name and _template_agent(setup, None, "draft") == STUB:
+        name = STUB  # (a) no agent on this stage's own step and the DRAFT agent is the stub: the stub answers this stage locally (no Studio, no cost). (b) a real draft agent is never reused for another stage; (c) a name on the stage's own step wins.
     if not name:
         return Binding(name="", slot_key=None, refusal=PICK)
     return Binding(name=name, slot_key=None if name == STUB else f"{SLOT_PREFIX}{name}", setup=setup or {}, extra={"studio_agent": name, "contract_version": CONTRACT_VERSION})
