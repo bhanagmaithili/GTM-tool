@@ -205,6 +205,14 @@ class PieceFaqItem(BaseModel):
     answer: str
 
 
+class PieceRunActions(BaseModel):
+    """The paid-run buttons the drawer shows for the sequence run that made this piece. Each calls the run's own endpoint, asks first, and only runs on the click."""
+
+    run_id: uuid.UUID
+    can_draft_now: bool = Field(False, description="An empty agent draft (not drafted, still waiting, or failed): Draft it now (POST /content-sequences/runs/{run_id}/draft).")
+    can_package_again: bool = Field(False, description="The approved piece's package failed: Package again (POST /content-sequences/runs/{run_id}/package-again).")
+
+
 class ContentPieceDetail(ContentPiece):
     events: list[ContentPieceEvent]
     faq_items: list[PieceFaqItem] = Field(default_factory=list, description="An article's '## FAQ' section split into up to five question and answer pairs for the website; derived from the text, never changes it. Empty for every other kind or an article with no FAQ.")
@@ -216,6 +224,7 @@ class ContentPieceDetail(ContentPiece):
     theme_task_id: uuid.UUID | None = Field(None, description="An empty draft: the open My day task that waits for its theme (/marketing/my-day?task=<id>); empty when there is none.")
     posted_how: Literal["link", "brevo", "no_link"] | None = Field(None, description="How a posted piece was marked: with a public link, as sent from Brevo (no link), or with no link.")
     measure_note: str | None = Field(None, description="Posted without a link: 'Measure not started: no link'; empty otherwise.")
+    run_actions: PieceRunActions | None = Field(None, description="Draft it now / Package again for the run that made this piece, only for someone who may press them; empty otherwise.")
     readable: bool = Field(False, description="Whether this piece's draft opens on a Preview with an Edit tab: the admin switch is on and the piece is a page, article or comparison page.")
 
 

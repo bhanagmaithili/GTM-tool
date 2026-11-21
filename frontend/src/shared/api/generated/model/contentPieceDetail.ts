@@ -40,6 +40,7 @@ import type { ContentPieceDetailPublishState } from './contentPieceDetailPublish
 import type { ContentPieceDetailPublisher } from './contentPieceDetailPublisher';
 import type { ContentPieceDetailRecheckNote } from './contentPieceDetailRecheckNote';
 import type { ContentPieceDetailResearchNotes } from './contentPieceDetailResearchNotes';
+import type { ContentPieceDetailRunActions } from './contentPieceDetailRunActions';
 import type { ContentPieceDetailStagingLink } from './contentPieceDetailStagingLink';
 import type { ContentPieceDetailStatus } from './contentPieceDetailStatus';
 import type { ContentPieceDetailThemeTaskId } from './contentPieceDetailThemeTaskId';
@@ -128,6 +129,8 @@ export interface ContentPieceDetail {
   rechecking?: boolean;
   /** The research notes an author pasted for an article or a comparison page (what the content pipeline's drafter reads as research); empty for every other kind or until set. */
   research_notes?: ContentPieceDetailResearchNotes;
+  /** Draft it now / Package again for the run that made this piece, only for someone who may press them; empty otherwise. */
+  run_actions?: ContentPieceDetailRunActions;
   /** Which approval stage it is in. Only a video has a second one: the script first, then the final file. */
   stage?: number;
   /** A page's staging preview address (http or https), when the website step wrote one; empty for every other piece. */

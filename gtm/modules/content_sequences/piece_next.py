@@ -64,7 +64,7 @@ def waits_for_theme(out: next_action.Resolved | None) -> bool:
 
 def _drafting(out: next_action.Resolved) -> bool:
     """The agent itself is on the draft (no person's task): it is queued, or the run has not started it yet."""
-    return out.kind == "agent" and out.state == "on_track" and out.task_id is None
+    return out.kind == "agent" and out.state == "on_track" and out.task_id is None and out.focus != "edit"  # a FAILED draft that left a piece also has no task id (Take action opens the piece, M-1), but nobody is drafting it
 
 
 def one_line(out: next_action.Resolved) -> str:
