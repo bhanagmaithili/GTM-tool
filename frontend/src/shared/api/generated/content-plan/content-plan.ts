@@ -1168,7 +1168,7 @@ export function useSlotOptions<TData = Awaited<ReturnType<typeof slotOptions>>, 
 
 
 /**
- * Save the brief. A complete one puts the slot In queue; an incomplete one leaves it in To plan. Starts nothing.
+ * Save the brief. A complete one (with its keyword set approved) puts the slot In queue and starts it at once: it opens today with its steps due from the publish date; the paid draft still waits for the runner's switch, the agent switch and the pay gate. An incomplete one leaves it in To plan.
  * @summary Put Slot Brief
  */
 export const getPutSlotBriefUrl = (runId: string,) => {
