@@ -28,7 +28,7 @@ async def list_publish_rows(session: DbSession, actor: CurrentActor, destination
 @router.get("/pieces", response_model=PieceList)
 async def list_pieces(session: DbSession, actor: CurrentActor, status: Status | None = None, channel: str | None = None) -> PieceList:
     """Content > Pieces: every piece of the channels on the new flow, by where it is. Read only; each row opens the piece page. Same door as the page: Raghav's role or named people."""
-    on = await access.need_access(session, actor)
+    on = await access.need_pieces_access(session, actor)
     rows, channels = await service.piece_rows(session, on, status, channel)
     return PieceList(rows=rows, channels=channels)
 
@@ -54,7 +54,7 @@ async def piece_page_door(piece_id: uuid.UUID, session: DbSession, actor: Curren
     """The piece page's door: open only when the piece's channel has the new flow on and you are Raghav's role or named. Reads only; the page's buttons use the existing approval endpoints."""
     content.require_marketing(actor)
     piece = await content.get(session, piece_id)
-    if not access.may_see(actor, await access.stored(session)):
+    if not await access.may_open_pieces(session, actor):
         return PieceDoor(open=False)
     return PieceDoor(open=access.channel_on(await access.on_channels(session), piece.channel))
 
