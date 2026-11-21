@@ -324,15 +324,7 @@ async def start_package(session: AsyncSession, piece: Piece, now: datetime) -> N
     seq, step = tpl.seq, agent_step(tpl.steps)
     if seq is None or step is None or step.agent != "pipeline":
         return
-    bound, refusal = await stage_gate.route(session, seq, run)  # a new-flow run: the stub packages locally, a real agent only through its own slot, none = the guard's text
-    if bound is not None:
-        if refusal:
-            run.agent_message = f"Approved. Not packaged: {refusal}"
-        elif bound.stub:
-            await stage_gate.stub_package(session, run, piece, now)
-        else:
-            studio = _queue(session, run, agent="pipeline", stage="package", now=now, extra={"piece_id": str(piece.id), **bound.extra}, slot=await agent_binding.slot_of(session, bound, PIPELINE_SLOT))  # type: ignore[arg-type]
-            run.agent_state, run.agent_run_id, run.agent_message = "package_queued", studio.id, "Approved. The agent chosen on this channel is packaging it. Nothing is posted or sent."
+    if await stage_gate.package_new_flow(session, seq, run, piece, now, PIPELINE_SLOT):  # a new-flow run: the stub packages locally, a real agent only through its own slot, none = the guard's text
         return
     if (why := await unavailable(session, "pipeline")) is not None:
         run.agent_message = f"Approved. Not packaged: {why.split(',')[0].lower()}."

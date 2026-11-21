@@ -46,6 +46,23 @@ async def stub_package(session: AsyncSession, run: Run, piece: Piece, now: datet
     session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body="The stub agent (test) packaged this piece after approval. Nothing was posted or sent.", created_at=now))
 
 
+async def package_new_flow(session: AsyncSession, seq: Sequence | None, run: Run, piece: Piece, now: datetime, default_slot: str) -> bool:
+    """The approve hook's package stage for a new-flow run. False for an old-flow run (the caller keeps its own path)."""
+    from gtm.modules.content_sequences import agent  # lazy: agent imports this module
+
+    bound, refusal = await route(session, seq, run)
+    if bound is None:
+        return False
+    if refusal:
+        run.agent_message = f"Approved. Not packaged: {refusal}"
+    elif bound.stub:
+        await stub_package(session, run, piece, now)
+    else:
+        studio = agent._queue(session, run, agent="pipeline", stage="package", now=now, extra={"piece_id": str(piece.id), **bound.extra}, slot=await agent_binding.slot_of(session, bound, default_slot))  # type: ignore[arg-type]
+        run.agent_state, run.agent_run_id, run.agent_message = "package_queued", studio.id, "Approved. The agent chosen on this channel is packaging it. Nothing is posted or sent."
+    return True
+
+
 def guard(run: Run, slot_key: str) -> None:
     """A last line of defence in agent._queue: a channel-keyed (new-flow) run is never queued on the old pipeline or sequence-agent slot."""
     if run.sequence_id is None and slot_key in OLD_SLOTS:
