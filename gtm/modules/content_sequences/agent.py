@@ -17,7 +17,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service
+from gtm.modules.content_sequences import agent_binding, agent_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service
 from gtm.modules.content_sequences.agent_parts import MAX_DRAFTS, drafts_in  # noqa: F401 - drafts_in is re-exported (agent.drafts_in)
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -113,8 +113,7 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
         return "This sequence has no agent Draft step."
     if run.agent_state not in (None, "waiting", "failed", agent_gate.STATE):
         return "The agent already drafted this period."
-    why = await unavailable(session, step.agent or "pipeline")
-    if why:
+    if why := await agent_binding.why_not(session, step.agent or "pipeline", bound := await agent_binding.resolve(session, seq, run)):  # S3: bound = the agent chosen on a new-flow channel's step (None = today's agent)
         return why
     if theme_missing(steps, run):
         run.agent_state, run.agent_message = "waiting", WAIT_FOR_THEME
@@ -132,10 +131,11 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
         return gap
     drafter = step.user_id or seq.owner_id
     piece = await ensure_piece(session, seq, run, drafter, now)
-    slot = await session.get(StudioJobSlotRecord, SLOTS[step.agent or "pipeline"])
-    studio = _queue(session, run, agent=step.agent or "pipeline", stage="draft", now=now, extra={"piece_id": str(piece.id)}, slot=slot)  # type: ignore[arg-type]
+    slot = await agent_binding.slot_of(session, bound, SLOTS[step.agent or "pipeline"])
+    studio = _queue(session, run, agent=step.agent or "pipeline", stage="draft", now=now, extra={"piece_id": str(piece.id), **(bound.extra if bound else {})}, slot=slot)  # type: ignore[arg-type]
     run.agent_state, run.agent_run_id = "queued", studio.id
     run.agent_message = f"Drafting with {LABEL[step.agent or 'pipeline']} in Studio. The draft will appear in Review and send."
+    await agent_binding.settle(session, seq, run, studio, bound, now)  # S3: the stub agent answers here, inside the CRM; nothing for any other agent
     return None
 
 
