@@ -23,9 +23,13 @@ export const plain = (value: string): string =>
       .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
       .replace(/\\n/g, "\n")
       .replace(/\\"/g, '"'),
-  ).replace(BARE_TAG, "");  // bracketed tags go first, so a bracketed id never leaves empty brackets behind
+  ).replace(BARE_TAG, "").replace(UTM_TOKEN, "");  // bracketed tags go first, so a bracketed id never leaves empty brackets behind
 
+/** An unfilled link placeholder the agent left in the words ("{UTM_LINK}"): hidden, with the space before it, never shown raw. */
+const UTM_TOKEN = /[ \t]*\{UTM_[A-Z_]*\}/g;
 const ID = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
+/** A value that is nothing but an id (an Asset ID): the Preview hides it, the stored text is untouched. */
+export const bareId = (value: unknown): boolean => typeof value === "string" && new RegExp(`^\\s*${ID}\\s*$`, "i").test(value);
 /** A source tag with no brackets around it ("S:fact:<id>") left in running words: hidden like the bracketed kind. */
 const BARE_TAG = new RegExp(`[ \\t]*\\bS:[a-z_]+:${ID}\\b`, "gi");
 const SOURCE_TOKEN = new RegExp(`\\[?S:([a-z_]+):(${ID})\\]?|${ID}`, "gi");
@@ -46,7 +50,7 @@ export function sourceWords(text: string, names: Record<string, string> = {}): s
 const WORDS: Record<string, string> = { beacon: "Beacon", ai: "AI", seo: "SEO", roi: "ROI", url: "URL", faq: "FAQ", cta: "Call to action", kpi: "KPI", id: "ID" };
 /** A key as a label: what_beacon_did -> "What Beacon did". */
 export function humanise(key: string): string {
-  const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").split(/[_\-\s]+/).filter(Boolean).map((word) => WORDS[word.toLowerCase()] ?? word.toLowerCase());
+  const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").split(/[_\-\s]+/).filter(Boolean).filter((word, i, all) => !(i === all.length - 1 && all.length > 1 && word.toLowerCase() === "md")).map((word) => WORDS[word.toLowerCase()] ?? word.toLowerCase());
   const said = words.join(" ");
   return said ? said.charAt(0).toUpperCase() + said.slice(1) : key;
 }
