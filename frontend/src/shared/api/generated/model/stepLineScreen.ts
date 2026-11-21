@@ -11,6 +11,7 @@ export type StepLineScreen = typeof StepLineScreen[keyof typeof StepLineScreen];
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const StepLineScreen = {
   piece: 'piece',
+  piece_new: 'piece_new',
   plan: 'plan',
   research: 'research',
 } as const;
