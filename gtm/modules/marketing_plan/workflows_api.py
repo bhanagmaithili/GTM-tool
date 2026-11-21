@@ -6,7 +6,7 @@ import uuid
 
 from fastapi import APIRouter
 
-from gtm.modules.marketing_plan import workflows
+from gtm.modules.marketing_plan import workflows, workflows_agents
 from gtm.modules.marketing_plan.channel_template import AgentModeBody, ChannelTemplate, ChannelTemplateView, TemplateApprovalBody
 from gtm.modules.marketing_plan.access import MarketingAdmin, MarketingCeo
 from gtm.modules.marketing_plan.workflows_schemas import WorkflowChannelDetail, WorkflowChannelList, WorkflowNewFlowBody, WorkflowSetupBody, WorkflowTypeInfo
@@ -74,6 +74,6 @@ async def workflow_approve_template(channel_id: uuid.UUID, body: TemplateApprova
 @router.put("/channels/{channel_id}/template/agent-mode", response_model=ChannelTemplateView)
 async def workflow_agent_mode(channel_id: uuid.UUID, body: AgentModeBody, session: DbSession, actor: MarketingAdmin) -> ChannelTemplateView:
     """The admin switch: test (the stub inside the CRM) or live (the agents for this kind of channel). Live is refused with the reason unless every agent has a ready Studio slot and the daily spend cap is above 0. Never automatic."""
-    await workflows.set_agent_mode(session, actor.user_id, channel_id, body.mode)
+    await workflows_agents.set_agent_mode(session, actor.user_id, channel_id, body.mode)
     await session.commit()
     return await workflows.template_detail(session, channel_id)

@@ -85,6 +85,12 @@ async def check_names(session: AsyncSession, names: list[str], keep: set[str] | 
         raise Unprocessable("These agents are not set up as Studio slots: " + ", ".join(bad) + ". Pick an agent from the list.")
 
 
+async def check_template(session: AsyncSession, template: Any, stored: Any | None) -> None:
+    """check_names for a template about to be saved: every step's agent must be the stub or an existing slot; names already on the stored template are left alone."""
+    keep = {st.studio_agent for st in (stored.steps if stored else []) if st.studio_agent}
+    await check_names(session, [st.studio_agent for st in template.steps if st.studio_agent], keep)
+
+
 async def _stored(session: AsyncSession) -> dict[str, Any]:
     from gtm.modules.sourcing.settings import load as load_settings  # noqa: PLC0415
 

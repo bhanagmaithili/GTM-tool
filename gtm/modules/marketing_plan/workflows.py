@@ -151,7 +151,7 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     _, ctype = _type_of(channel)
     sections = [WorkflowSection(name=n, fields=[_field(f, n, setup_defaults.for_section(channel.name, n)) for f in setup_spec.fields_for(n, ctype.key if ctype else None)], values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
                 for n in (ctype.sections if ctype else ())]
-    raghav = await default_approver(session)
+    raghav = await setup_defaults.default_approver(session)
     for section in sections:
         if section.name == "Destination and publishing" and raghav is not None and "tell_posted" not in section.values and section.editable:
             section.values = {**section.values, "tell_posted": [str(raghav)]}  # the spec's default for Tell when posted (shown; stored when the section is saved)
@@ -309,12 +309,6 @@ async def set_new_flow(session: AsyncSession, actor_id: uuid.UUID, channel_id: u
     await session.flush()
 
 
-async def default_approver(session: AsyncSession) -> uuid.UUID | None:
-    """Raghav, the Content approver by the spec: the one active user whose name starts with Raghav (None when there is none or more than one, so nobody is guessed)."""
-    found = (await session.scalars(select(UserRecord.id).where(UserRecord.is_active.is_(True), UserRecord.name.ilike("Raghav%")))).all()
-    return found[0] if len(found) == 1 else None
-
-
 def _template_view(channel: ChannelRecord, names: dict[uuid.UUID, str] | None = None, approver: uuid.UUID | None = None) -> channel_template.ChannelTemplateView:
     entry, ctype = _type_of(channel)
     defaults = channel_template.defaults_for(ctype.key if ctype else None)
@@ -333,7 +327,7 @@ async def template_detail(session: AsyncSession, channel_id: uuid.UUID) -> chann
     channel = await session.get(ChannelRecord, channel_id)
     if channel is None:
         raise NotFound("That channel isn't in the plan.")
-    view = _template_view(channel, await _approver_names(session, channel), await default_approver(session))
+    view = _template_view(channel, await _approver_names(session, channel), await setup_defaults.default_approver(session))
     view.options.agents = [channel_template.AgentOption(**o) for o in await agent_defaults.options(session)]
     return view
 
@@ -379,12 +373,10 @@ async def save_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: 
         raise Unprocessable("Motion: choose one of the sales motions M1 to M5.")
     if ctype.key in channel_template.NO_AGENT_TYPES and any(step.kind == "agent" or step.studio_agent or step.agent_action not in (None, "none") for step in template.steps):
         raise Unprocessable("A project has steps done by people only: no agent step, Studio agent or agent action.")
-    stored_agents = {st.studio_agent for st in (channel_template.template_of(channel.setup).steps if channel_template.template_of(channel.setup) else []) if st.studio_agent}
-    await agent_defaults.check_names(session, [st.studio_agent for st in template.steps if st.studio_agent], stored_agents)  # an agent must be the stub or an existing marketing.agent.* slot
-    saved_mode = channel_template.template_of(channel.setup)
-    template = template.model_copy(update={"agent_mode": saved_mode.agent_mode if saved_mode else "test"})  # the mode changes only through the admin switch, never through a plain save
-    people = [template.owner_id, *template.approver_ids, *(s.person_id for s in template.steps), *(s.approver_id for s in template.steps), *(t for s in template.steps for t in s.tell_ids)]
-    await edit.require_users(session, *people)
+    saved = channel_template.template_of(channel.setup)
+    await agent_defaults.check_template(session, template, saved)  # an agent must be the stub or an existing marketing.agent.* slot
+    template = template.model_copy(update={"agent_mode": saved.agent_mode if saved else "test"})  # the mode changes only through the admin switch, never through a plain save
+    await edit.require_users(session, template.owner_id, *template.approver_ids, *(s.person_id for s in template.steps), *(s.approver_id for s in template.steps), *(t for s in template.steps for t in s.tell_ids))
     await _store_template(session, actor_id, channel, template)
 
 
@@ -407,26 +399,3 @@ async def approve_template(session: AsyncSession, actor_id: uuid.UUID, channel_i
     trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"setup approval": (before, "approved" if approved else "not_approved")})
     trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"{'Approved' if approved else 'Withdrew the approval of'} the setup of {channel.name}. Nothing was sent or started.")
     await session.flush()
-
-
-async def set_agent_mode(session: AsyncSession, actor_id: uuid.UUID, channel_id: uuid.UUID, mode: str) -> None:
-    """The admin switch: Test puts every agent step on the stub; Live fills the agents for this kind of channel, refused with a plain reason (nothing changes) unless every agent it needs has a ready Studio slot and the
-    daily spend cap is above 0. A change that alters the steps re-opens approval. Never automatic; starts nothing."""
-    channel = await session.get(ChannelRecord, channel_id)
-    if channel is None:
-        raise NotFound("That channel isn't in the plan.")
-    entry, ctype = _type_of(channel)
-    if ctype is None or not ctype.editable or ctype.key in channel_template.NO_AGENT_TYPES:
-        raise Unprocessable("This kind of channel has no agent steps, so there is no agent mode to switch.")
-    template = channel_template.template_of(channel.setup)
-    if template is None:
-        raise Unprocessable("Save the people and steps first: the agent mode applies to the saved steps.")
-    if mode == "live":
-        plan = await agent_defaults.plan_for(session, entry.name if entry else None)
-        why = await agent_defaults.live_refusal(session, plan, template.motion)
-        if why:
-            raise Unprocessable(why)
-        steps = agent_defaults.go_live(list(template.steps), plan)
-    else:
-        steps = agent_defaults.go_test(list(template.steps))
-    await _store_template(session, actor_id, channel, template.model_copy(update={"steps": steps, "agent_mode": mode}))

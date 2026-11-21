@@ -6,9 +6,14 @@ Nothing here sends, posts or schedules.
 """
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from gtm.modules.marketing_plan import channel_types
+from gtm.platform.identity import UserRecord
 
 # registry channel name -> (piece type, destination)
 CHANNELS: dict[str, tuple[str, str]] = {
@@ -49,3 +54,9 @@ def fill(channel_name: str | None, section_names: tuple[str, ...], sections: dic
         for key, value in for_section(channel_name, name).items():
             out.setdefault(name, {}).setdefault(key, value)
     return out
+
+
+async def default_approver(session: AsyncSession) -> uuid.UUID | None:
+    """Raghav, the Content approver by the spec: the one active user whose name starts with Raghav (None when there is none or more than one, so nobody is guessed)."""
+    found = (await session.scalars(select(UserRecord.id).where(UserRecord.is_active.is_(True), UserRecord.name.ilike("Raghav%")))).all()
+    return found[0] if len(found) == 1 else None
