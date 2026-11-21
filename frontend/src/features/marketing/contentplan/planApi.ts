@@ -74,7 +74,6 @@ export function useMoveDate() {
 export interface NewSlot {
   channel: string;
   publish_on: string;
-  topic?: string;
 }
 
 /** Add an unplanned piece: a slot made by hand for a channel. Starts nothing; it lands in To plan. */

@@ -8,10 +8,9 @@ export function AddPieceDialog({ channels, defaultChannel, onClose }: { channels
   const add = useAddSlot();
   const [channel, setChannel] = useState(defaultChannel || channels[0] || "");
   const [date, setDate] = useState("");
-  const [topic, setTopic] = useState("");
   const save = async () => {
     try {
-      await add.mutateAsync({ channel, publish_on: date, ...(topic.trim() ? { topic: topic.trim() } : {}) });
+      await add.mutateAsync({ channel, publish_on: date });
       toast.success("Added to To plan.");
       onClose();
     } catch (error) {
@@ -21,7 +20,7 @@ export function AddPieceDialog({ channels, defaultChannel, onClose }: { channels
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} side="right" title="Add an unplanned piece">
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-fg-muted">A piece you add by hand lands in To plan. Write its brief there; nothing starts until its day.</p>
+        <p className="text-sm text-fg-muted">A piece you add by hand lands in To plan. Pick a working day; write its brief there. Nothing starts until its day.</p>
         <Field label="Channel">
           <Select value={channel} onChange={(e) => setChannel(e.target.value)}>
             {channels.map((c) => (
@@ -33,9 +32,6 @@ export function AddPieceDialog({ channels, defaultChannel, onClose }: { channels
         </Field>
         <Field label="Publish date">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </Field>
-        <Field label="Topic (optional)">
-          <Input value={topic} onChange={(e) => setTopic(e.target.value)} />
         </Field>
         <div className="flex gap-2">
           <Button disabled={add.isPending || !channel || !date} onClick={save}>
