@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_plan.slot_repair import WAITING_NOTE, attention as _attention, begin_draft as _begin_draft, fill_default_cta, repair_steps, restart_stuck, retime  # noqa: F401 (re-exported: callers use slots.retime etc.)
-from gtm.modules.content_plan import channel_flow, flag, output_goal, project, research, schedule
+from gtm.modules.content_plan import addable, channel_flow, flag, output_goal, project, research, schedule
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions, SlotOwner
 from gtm.modules.content_sequences import agent, run_steps, run_template
@@ -145,6 +145,8 @@ async def add_one(session: AsyncSession, channel: str, publish_on: date, today: 
     name = (await flag.shown_names(session)).get(flag.norm(channel)) if flag.norm(channel) in await flag.channels_on(session) else None
     if name is None:
         raise Unprocessable("The new flow is off for this channel.")
+    if addable.is_project(name):
+        raise Unprocessable(f"{name} is a project: it is made once, with its own slot, and is not a piece you can add here.")
     template = await channel_flow.template_steps(session, name)
     if template is None:
         raise Unprocessable(NO_TEMPLATE.format(channel=name))
@@ -253,7 +255,7 @@ async def listing(session: AsyncSession, *, channel: str | None = None) -> SlotL
     """Slots of new-flow channels in a NAMED state, none ever missing: To plan (brief not complete), In queue (brief complete, not yet started) and Started (Running, Needs attention with its reason, or Done)."""
     on = await flag.channels_on(session)
     if not on:
-        return SlotList(to_plan=[], in_queue=[], channels=[], notes=[])
+        return SlotList(to_plan=[], in_queue=[], channels=[], addable=[], notes=[])
     shown = await flag.shown_names(session)
     notes = [NO_TEMPLATE.format(channel=n) for n in sorted({n for k, n in shown.items() if k in on}) if await channel_flow.template_steps(session, n) is None]  # said on the Plan page: set the channel up first
     rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.in_(("to_plan", "in_queue", "triggered"))).order_by(Run.publish_on, Run.period_start))).all()
@@ -262,7 +264,7 @@ async def listing(session: AsyncSession, *, channel: str | None = None) -> SlotL
     sets = {r.run_id: r for r in (await session.scalars(select(ResearchSet).where(ResearchSet.run_id.in_([r.id for r, _ in rows])))).all()} if rows else {}
     items = await _owned(session, [_item(r, s, sets.get(r.id), shown) for r, s in rows if not channel or flag.norm(flag.display(run_template.channel_name(r, s))) == flag.norm(flag.display(channel))])
     return SlotList(to_plan=[i for i in items if i.slot_state == "to_plan"], in_queue=[i for i in items if i.slot_state == "in_queue"], started=sorted((i for i in items if i.slot_state == "triggered"), key=lambda i: i.publish_on or date.max, reverse=True)[:100],
-                    channels=channels, notes=notes)
+                    channels=channels, addable=await addable.addable(session), notes=notes)
 
 
 async def one(session: AsyncSession, run_id: uuid.UUID) -> SlotItem:

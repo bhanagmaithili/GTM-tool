@@ -116,7 +116,7 @@ describe("PlanPage", () => {
   it("filters by week and owner and adds an unplanned piece with an optional topic", async () => {
     api.list.mockReturnValue({
       to_plan: [slot({ owner: { id: "u1", name: "Harika" } }), slot({ run_id: "r3", publish_on: "2026-12-16", owner: { id: "u2", name: "Vinay" }, brief: brief({ topic: "Second" }) })],
-      in_queue: [], channels: ["Blog articles", "Employee share kit"], notes: ["Slots come from the goals."],
+      in_queue: [], channels: ["Blog articles"], addable: ["Blog articles", "Employee share kit", "Newsletter"], notes: ["Slots come from the goals."],
     });
     show();
     expect(screen.getByText("Slots come from the goals.")).toBeTruthy();

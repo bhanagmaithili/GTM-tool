@@ -43,6 +43,7 @@ export interface SlotList {
   in_queue: SlotItem[];
   started?: SlotItem[];
   channels: string[];
+  addable?: string[]; // what "Add an unplanned piece" offers: new flow, set up and approved, Active, not a Project
   notes: string[];
 }
 export interface SlotOptions {

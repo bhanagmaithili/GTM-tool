@@ -131,7 +131,7 @@ export function PlanPage() {
           </>
         )}
       </div>
-      {adding ? <AddPieceDialog channels={list.data?.channels ?? []} defaultChannel={channel} onClose={() => setAdding(false)} /> : null}
+      {adding ? <AddPieceDialog channels={list.data?.addable ?? []} defaultChannel={(list.data?.addable ?? []).includes(channel) ? channel : ""} onClose={() => setAdding(false)} /> : null}
       {open ? <BriefDrawer key={open.run_id + open.slot_state + (open.publish_on ?? "")} item={open} onClose={() => setOpenId(null)} /> : null}
     </Page>
   );

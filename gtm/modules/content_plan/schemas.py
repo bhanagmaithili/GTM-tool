@@ -132,6 +132,7 @@ class SlotList(BaseModel):
     in_queue: list[SlotItem]
     started: list[SlotItem] = Field(default_factory=list, description="Slots that have started (Running, Needs attention, Done), newest first: a started slot never leaves Plan.")
     channels: list[str]
+    addable: list[str] = Field(default_factory=list, description="The channels 'Add an unplanned piece' offers: on the new flow, set up and approved, Active, and not a Project. Does not depend on a slot existing.")
     notes: list[str] = Field(default_factory=list, description="Channels on the new flow that make no slots, and why (for example the channel is not set up and approved yet).")
 
 
