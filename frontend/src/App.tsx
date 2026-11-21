@@ -91,6 +91,7 @@ const ShareKitPage = lazy(() => import("@/features/marketing/sharekit/ShareKitPa
 const ExpansionPage = lazy(() => import("@/features/marketing/expansion/ExpansionPage"));
 const CampaignsPage = lazy(() => import("@/features/marketing/campaigns/CampaignsPage"));
 const PublishPage = lazy(() => import("@/features/marketing/publish/PublishPage"));
+const PiecePage = lazy(() => import("@/features/marketing/piecepage/PiecePage"));
 const PublishSlotsPage = lazy(() => import("@/features/marketing/toolpublish/PublishSlotsPage"));
 const MarketingCalendarPage = lazy(() => import("@/features/marketing/calendar/CalendarPage"));
 const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
@@ -237,6 +238,7 @@ export default function App() {
                     <Route path="marketing/review-send" element={<WorkspacePage workspace="marketing"><ContentReviewPage /></WorkspacePage>} />
                     <Route path="marketing/campaigns" element={<WorkspacePage workspace="marketing"><CampaignsPage /></WorkspacePage>} />
                     <Route path="marketing/publish" element={<WorkspacePage workspace="marketing"><PublishPage /></WorkspacePage>} />
+                    <Route path="marketing/pieces/:id" element={<WorkspacePage workspace="marketing"><PiecePage /></WorkspacePage>} />
                     <Route path="marketing/publish-slots" element={<WorkspacePage workspace="marketing"><PublishSlotsPage /></WorkspacePage>} />
                     <Route path="marketing/sequences" element={<WorkspacePage workspace="marketing"><ContentSequencesPage /></WorkspacePage>} />
                     {/* Events is one shared page (/events); a Marketing-style path for it lands there instead of a dead end. */}
