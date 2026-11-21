@@ -20,6 +20,9 @@ import type { ContentPieceDetailCheckSummary } from './contentPieceDetailCheckSu
 import type { ContentPieceDetailCheckVerdict } from './contentPieceDetailCheckVerdict';
 import type { LinkedClaim } from './linkedClaim';
 import type { ContentPieceDetailCompetitor } from './contentPieceDetailCompetitor';
+import type { ContentPieceDetailCtaRoute } from './contentPieceDetailCtaRoute';
+import type { ContentPieceDetailCtaText } from './contentPieceDetailCtaText';
+import type { ContentPieceDetailEditor } from './contentPieceDetailEditor';
 import type { ContentPieceDetailEmptyNote } from './contentPieceDetailEmptyNote';
 import type { ContentPieceEvent } from './contentPieceEvent';
 import type { ContentPieceDetailFactNames } from './contentPieceDetailFactNames';
@@ -39,6 +42,7 @@ import type { ContentPieceDetailPublish } from './contentPieceDetailPublish';
 import type { ContentPieceDetailPublishState } from './contentPieceDetailPublishState';
 import type { ContentPieceDetailPublisher } from './contentPieceDetailPublisher';
 import type { ContentPieceDetailRecheckNote } from './contentPieceDetailRecheckNote';
+import type { MissingField } from './missingField';
 import type { ContentPieceDetailResearchNotes } from './contentPieceDetailResearchNotes';
 import type { ContentPieceDetailRunActions } from './contentPieceDetailRunActions';
 import type { ContentPieceDetailStagingLink } from './contentPieceDetailStagingLink';
@@ -90,6 +94,12 @@ export interface ContentPieceDetail {
   /** The competitor a comparison page compares us with; empty for every other kind until set. */
   competitor?: ContentPieceDetailCompetitor;
   created_at: string;
+  /** Where the piece's call to action points, if set. */
+  cta_route?: ContentPieceDetailCtaRoute;
+  /** The call to action's words set on the piece, if any. */
+  cta_text?: ContentPieceDetailCtaText;
+  /** The piece's own editor choice; empty = the channel's setting. */
+  editor?: ContentPieceDetailEditor;
   /** An empty draft: what the drawer says it waits for, in the same resolver's words as the row ("No draft yet. Waiting for a theme."); empty when the piece has text. */
   empty_note?: ContentPieceDetailEmptyNote;
   events: ContentPieceEvent[];
@@ -106,6 +116,8 @@ export interface ContentPieceDetail {
   link: ContentPieceDetailLink;
   /** Posted without a link: 'Measure not started: no link'; empty otherwise. */
   measure_note?: ContentPieceDetailMeasureNote;
+  /** The piece's channel is on the new content flow (mp_channel.new_flow). False for every channel until the cutover. */
+  new_flow?: boolean;
   /** The second line of its Review & send row: the next step in words for the person looking. */
   next_step?: ContentPieceDetailNextStep;
   /** Who it is waiting on now. */
@@ -127,8 +139,12 @@ export interface ContentPieceDetail {
   recheck_note?: ContentPieceDetailRecheckNote;
   /** A Checker run on this draft is queued or running now. */
   rechecking?: boolean;
+  /** New flow only: the channel's ticked required fields that are still empty, with what to do. Empty on any other channel. */
+  required_missing?: MissingField[];
   /** The research notes an author pasted for an article or a comparison page (what the content pipeline's drafter reads as research); empty for every other kind or until set. */
   research_notes?: ContentPieceDetailResearchNotes;
+  /** Open the rich editor (the piece's choice, else the channel's Editor setting, else rich). Only used when new_flow is true. */
+  rich_editor?: boolean;
   /** Draft it now / Package again for the run that made this piece, only for someone who may press them; empty otherwise. */
   run_actions?: ContentPieceDetailRunActions;
   /** Which approval stage it is in. Only a video has a second one: the script first, then the final file. */
