@@ -218,3 +218,35 @@ describe("Booth capture", () => {
     expect(navFor(() => true, "partner").flatMap((g) => g.items.map((i) => i.label))).not.toContain("Booth capture");
   });
 });
+
+describe("the new Marketing menu (spec section 1), only for the people the server names", () => {
+  const everything = () => true;
+  const labels = (menu: import("@/shared/api/generated/model").ContentPlanMenu | null, role = "marketing") => navFor(everything, "marketing", role, menu).flatMap((g) => g.items.map((i) => i.label));
+  const today = labels(null);
+
+  it("gives Raghav My day, Content, Workflows, Events and Leads, without the old stand-alone hubs", () => {
+    const raghav = labels({ new_menu: true, content: ["plan", "research", "publish"], workflows: true }, "marketing_head");
+    expect(raghav.slice(0, 5)).toEqual(["My day", "Content", "Workflows", "Events", "Leads"]);
+    const content = navFor(everything, "marketing", "marketing_head", { new_menu: true, content: ["plan", "research", "publish"], workflows: true })[0].items.find((i) => i.label === "Content");
+    expect(content?.to).toBe("/marketing/content/plan");
+    expect(content?.also).toEqual(["/marketing/content/research", "/marketing/publish"]); // Pieces stays hidden until a list page exists
+    expect(raghav.slice(5)).toEqual(expect.arrayContaining(["Plan", "Sequences", "Review & send", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]));
+  });
+
+  it("gives Harika Plan and Publish and Vinay Research only, and neither sees Workflows", () => {
+    const harika = navFor(everything, "marketing", "marketing", { new_menu: true, content: ["plan", "publish"], workflows: false })[0].items;
+    expect(harika.map((i) => i.label).slice(0, 4)).toEqual(["My day", "Content", "Events", "Leads"]);
+    expect(harika.map((i) => i.label)).toEqual(expect.arrayContaining(["Review & send", "Sequences", "Plan"])); // their daily work stays in the menu below the new groups
+    expect(harika[1].to).toBe("/marketing/content/plan");
+    const vinay = navFor(everything, "marketing", "marketing", { new_menu: true, content: ["research"], workflows: false })[0].items;
+    expect(vinay[1].to).toBe("/marketing/content/research");
+    expect(vinay.map((i) => i.label)).toEqual(expect.arrayContaining(["Review & send", "Sequences"]));
+  });
+
+  it("leaves everyone else on today's menu exactly, however the answer came back", () => {
+    expect(labels({ new_menu: false, content: [], workflows: false })).toEqual(today);
+    expect(labels(undefined as never)).toEqual(today);
+    expect(today).toContain("Control panel");
+    expect(navFor(everything, "sales", "marketing_head", { new_menu: true, content: ["plan"], workflows: true })).toEqual(navFor(everything, "sales", "marketing_head"));
+  });
+});

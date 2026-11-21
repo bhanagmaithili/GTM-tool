@@ -23792,6 +23792,32 @@
         "title": "ContentPlanAccess",
         "type": "object"
       },
+      "ContentPlanMenu": {
+        "properties": {
+          "content": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Content",
+            "type": "array"
+          },
+          "new_menu": {
+            "title": "New Menu",
+            "type": "boolean"
+          },
+          "workflows": {
+            "title": "Workflows",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "new_menu",
+          "content",
+          "workflows"
+        ],
+        "title": "ContentPlanMenu",
+        "type": "object"
+      },
       "ContentPlanPeople": {
         "properties": {
           "names": {
@@ -130971,6 +130997,28 @@
           }
         },
         "summary": "My Access",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/menu": {
+      "get": {
+        "description": "Which Marketing menu groups this person sees: read only. new_menu is False for everyone but Raghav, the named planner and the named researcher.",
+        "operationId": "my_menu",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPlanMenu"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Menu",
         "tags": [
           "content-plan"
         ]

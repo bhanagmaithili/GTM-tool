@@ -84,6 +84,22 @@ async def my_access(session: AsyncSession, actor: Actor) -> dict[str, bool]:
     return {"admin": boss, "research": boss or actor.user_id in named["researchers"], "plan": boss or actor.user_id in named["planners"]}
 
 
+async def my_menu(session: AsyncSession, actor: Actor) -> dict:
+    """Which Marketing menu groups this person sees (the layout in spec section 1). The new layout is only for the named people: Raghav (a marketing admin who is not the CEO),
+    the named planner (Harika) and the named researcher (Vinay). Everyone else, the CEO included, keeps today's menu, so ``new_menu`` is False and nothing else is set."""
+    from gtm.modules.content_publish import access as publish_access  # late: content_publish imports from content, which this module must not pull in at load
+
+    named = await people(session)
+    boss = is_marketing_admin(actor) and actor.role != "ceo"
+    plan, research = actor.user_id in named["planners"], actor.user_id in named["researchers"]
+    new_menu = actor.can("marketing_workspace") and (boss or plan or research)
+    if not new_menu:
+        return {"new_menu": False, "content": [], "workflows": False}
+    publish = publish_access.may_see(actor, await publish_access.stored(session))
+    content = [name for name, on in (("plan", boss or plan), ("research", boss or research), ("publish", boss or plan or publish)) if on]
+    return {"new_menu": True, "content": content, "workflows": boss}
+
+
 Planner = Annotated[Actor, Depends(planner)]
 Researcher = Annotated[Actor, Depends(researcher)]
 Admin = Annotated[Actor, Depends(admin)]

@@ -2,7 +2,9 @@ import { Share2, GraduationCap, BriefcaseBusiness, Building2, Calculator, Calend
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
-import { FINANCE_HUB, FINANCE_ICONS, MARKETING_HUBS, tabPath, tabsHere } from "./hubs";
+import type { ContentPlanMenu } from "@/shared/api/generated/model";
+import type { Hub } from "./hubs";
+import { FINANCE_HUB, FINANCE_ICONS, MARKETING_HUBS, newMarketingHubs, tabPath, tabsHere } from "./hubs";
 import { isMarketingRole, marketingSalesMenu } from "./marketingFence";
 
 export interface CreateAction {
@@ -163,16 +165,18 @@ export const PARTNER_NAV: NavGroup[] = [
  * Marketing's menu (X-12): ten items, each the first tab of a hub (see hubs.ts), then Finance for Finance and admins. Training, Feedback, Ask Zippy, Team and Settings are the
  * sidebar's own bottom rows. An item whose hub has no page in this build is left out, so the menu never links a page that is not there.
  */
-export const MARKETING_NAV: NavGroup[] = [
-  {
-    items: MARKETING_HUBS.map((hub): NavItem | null => {
-      const tabs = tabsHere(hub);
-      if (tabs.length === 0) return null;
-      return { label: hub.label, icon: hub.icon, to: tabPath(tabs[0].to), also: [...new Set(tabs.slice(1).flatMap((tab) => [tab.to, ...(tab.also ?? [])]).map(tabPath))].filter((path) => path !== tabPath(tabs[0].to)), hub: true, exact: tabs.length === 1 && tabs[0].exact, badge: hub.badge, capability: hub.capability, anyCapability: hub.anyCapability };
-    }).filter((item): item is NavItem => item !== null),
-  },
-  { label: "Finance", items: FINANCE_HUB.tabs.map((tab) => ({ label: tab.label, icon: FINANCE_ICONS[tab.to], to: tab.to, hub: true, capability: FINANCE_HUB.capability })) },
-];
+const hubItems = (hubs: Hub[]): NavItem[] => hubs.map((hub): NavItem | null => {
+  const tabs = tabsHere(hub);
+  if (tabs.length === 0) return null;
+  return { label: hub.label, icon: hub.icon, to: tabPath(tabs[0].to), also: [...new Set(tabs.slice(1).flatMap((tab) => [tab.to, ...(tab.also ?? [])]).map(tabPath))].filter((path) => path !== tabPath(tabs[0].to)), hub: true, exact: tabs.length === 1 && tabs[0].exact, badge: hub.badge, capability: hub.capability, anyCapability: hub.anyCapability };
+}).filter((item): item is NavItem => item !== null);
+
+const FINANCE_GROUP: NavGroup = { label: "Finance", items: FINANCE_HUB.tabs.map((tab) => ({ label: tab.label, icon: FINANCE_ICONS[tab.to], to: tab.to, hub: true, capability: FINANCE_HUB.capability })) };
+
+export const MARKETING_NAV: NavGroup[] = [{ items: hubItems(MARKETING_HUBS) }, FINANCE_GROUP];
+
+/** The new Marketing menu (spec section 1) for the people the server names; everyone else never calls this. */
+export const newMarketingNav = (menu: ContentPlanMenu): NavGroup[] => [{ items: hubItems(newMarketingHubs(menu)) }, FINANCE_GROUP];
 
 /** The menu of every workspace in the registry. */
 const WORKSPACE_NAV: Record<Workspace, NavGroup[]> = { sales: NAV, partner: PARTNER_NAV, marketing: MARKETING_NAV };
@@ -181,10 +185,10 @@ const WORKSPACE_NAV: Record<Workspace, NavGroup[]> = { sales: NAV, partner: PART
 const PARTNER_ONLY = new Set(["/partner-sourcing"]);
 
 /** The sidebar as this person sees it in a workspace: items they may open, and no group left empty. */
-export function navFor(can: (capability: string) => boolean, workspace: Workspace = "sales", role?: string): NavGroup[] {
+export function navFor(can: (capability: string) => boolean, workspace: Workspace = "sales", role?: string, menu?: ContentPlanMenu | null): NavGroup[] {
   // Marketing people look at Sales' pipeline, accounts and prospects and nothing else of it (Rakesh, 16 Nov).
   if (workspace === "sales" && isMarketingRole(role)) return marketingSalesMenu(NAV);
-  const groups = workspace !== "sales" ? WORKSPACE_NAV[workspace] : NAV.map((group) => ({ ...group, items: group.items.filter((item) => !PARTNER_ONLY.has(item.to)) }));
+  const groups = workspace === "marketing" && menu?.new_menu ? newMarketingNav(menu) : workspace !== "sales" ? WORKSPACE_NAV[workspace] : NAV.map((group) => ({ ...group, items: group.items.filter((item) => !PARTNER_ONLY.has(item.to)) }));
   const allowed = (item: NavItem) => (!item.capability || can(item.capability)) && (!item.anyCapability || item.anyCapability.some((capability) => can(capability)));
   return groups.map((group) => ({ ...group, items: group.items.filter(allowed) })).filter((group) => group.items.length > 0);
 }

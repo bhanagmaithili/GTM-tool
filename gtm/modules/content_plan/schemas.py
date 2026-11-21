@@ -71,6 +71,12 @@ class ContentPlanAccess(BaseModel):
     plan: bool
 
 
+class ContentPlanMenu(BaseModel):
+    new_menu: bool
+    content: list[str]
+    workflows: bool
+
+
 # ---- Plan (M-2.9) ----
 READERS = ("VP Professional Services", "Delivery director", "CFO", "Founder or CEO", "Revenue operations")
 ANGLES = ("How-to", "Comparison", "Opinion", "Customer story", "Data and benchmark", "Product update")

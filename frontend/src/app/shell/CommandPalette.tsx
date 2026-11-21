@@ -38,6 +38,7 @@ import { canOpenSection } from "@/features/settings/settingsAccess";
 import { searchSettings, settingsUrl } from "@/features/settings/settingsSearch";
 import { useDataSettings } from "@/features/settings/useDataSettings";
 import { useZippy } from "@/features/zippy/context";
+import { useMarketingMenu } from "./useMarketingMenu";
 import { MORE_PAGES, createActionsFor, navFor, preferRebuilt } from "./nav";
 
 function iconFor(kind: string): LucideIcon {
@@ -64,6 +65,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [query, setQuery] = useState("");
   const term = useDebounced(query.trim(), 200);
   const workspace = useWorkingIn(asWorkspace(me?.home_workspace));
+  const marketingMenu = useMarketingMenu(workspace);
   const search = useQuery({
     // The results are the workspace's own, so switching workspace asks again.
     queryKey: ["shell", "search", workspace, term],
@@ -90,7 +92,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const openSections = useMemo(() => (me ? SECTIONS.filter((section) => canOpenSection(section, me.is_admin && !me.view_only, me.capabilities)) : []), [me]);
   const dataSettings = useDataSettings(openSections, slash);
   const settingHits = slash && me ? searchSettings(openSections, settingsQuery, 30, dataSettings, Boolean(me.is_admin && !me.view_only)) : [];
-  const visible = navFor((capability) => meCan(me, capability), workspace, me?.role);
+  const visible = navFor((capability) => meCan(me, capability), workspace, me?.role, marketingMenu);
   const pages = slash ? [] : [...visible.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
   const creates = slash ? [] : createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));
   // Searching until the answer for what's typed has arrived: while the pause after typing runs, while a request is out, and
