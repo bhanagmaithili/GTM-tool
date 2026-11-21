@@ -7,7 +7,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import select
 
 from gtm.modules.content_plan import access, research, slots
-from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, ResearchSuggestIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn
+from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, ResearchSuggestIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -113,6 +113,15 @@ async def slot_options(_: access.Planner) -> SlotOptions:
 @router.get("/slots", response_model=SlotList)
 async def list_slots(session: DbSession, _: access.Planner, channel: str | None = Query(None, max_length=120)) -> SlotList:
     return await slots.listing(session, channel=channel)
+
+
+@router.post("/slots", response_model=SlotItem)
+async def add_slot(body: SlotAddIn, session: DbSession, _: access.Planner) -> SlotItem:
+    """Add an unplanned piece: ONE slot by hand for a new-flow channel that is set up and approved, on a working day the person picks. Makes the run row and its step copies only; starts nothing."""
+    now = utc_now_naive()
+    item = await slots.add_one(session, body.channel, body.publish_on, now.date(), now, body.topic)
+    await session.commit()
+    return item
 
 
 @router.put("/slots/{run_id}/brief", response_model=SlotItem)

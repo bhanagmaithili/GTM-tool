@@ -1,23 +1,46 @@
 """Slots from a new-flow channel's own setup (Marketing S2), not from an approved sequence.
 
-Two seams, both STUBS until the other tracks land (nothing here sends, posts or pays):
-  * ``template_steps``: the channel's typed template steps (CP1's channel-template shape). Returns None while a channel has no template, so ``create_ahead`` keeps using the approved-sequence path.
+Two seams (nothing here sends, posts or pays):
+  * ``template_steps``: the channel's typed template steps (CP1's ``setup["template"]``).
   * ``is_ready``: the channel is set up and approved (S4's ``channel_ready``; returns (ok, reason)).
 """
 
 from __future__ import annotations
+
+import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_plan import flag
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.content_sequences.run_template import ChannelSettings
+from gtm.modules.marketing_plan import channel_template
 from gtm.modules.marketing_plan.models import ChannelRecord
 
 
 async def template_steps(session: AsyncSession, channel: str) -> list[Step] | None:
-    """The channel's own steps as unsaved Step rows, or None when the channel has no template yet (stub: always None until CP1 lands)."""
-    return None
+    """The channel's own steps (CP1's ``setup["template"]``) as unsaved Step rows, in order, switched-off steps left out, or None when the channel has no saved template or no step is on."""
+    row = await flag.channel_of(session, channel)
+    template = channel_template.template_of(row.setup) if row is not None else None
+    steps = [t for t in template.steps if getattr(t, "enabled", True)] if template is not None else []
+    if template is None or not steps:
+        return None
+    first_approver = template.approver_ids[0] if template.approver_ids else None
+    return [
+        Step(
+            id=uuid.uuid4(),
+            sequence_id=None,
+            position=i,
+            kind=t.kind,
+            label=t.label,
+            user_id=t.person_id or template.owner_id,
+            offset_days=t.offset_days,
+            channel=None,
+            approver_id=(t.approver_id or first_approver) if t.kind == "approve" else None,
+            agent=t.studio_agent or None,
+        )
+        for i, t in enumerate(steps)
+    ]
 
 
 async def is_ready(session: AsyncSession, channel: ChannelRecord) -> tuple[bool, str]:
@@ -41,4 +64,12 @@ async def settings_of(session: AsyncSession, channel_key: str) -> ChannelSetting
     t = template_of(row.setup) if row is not None else None
     if t is None:
         return None
-    return ChannelSettings(owner_id=t.owner_id, approver_ids=tuple(t.approver_ids), persona=t.persona, motion=t.motion, piece_kind=t.piece_kind, rhythm=t.rhythm, interval_days=t.interval_days)
+    return ChannelSettings(
+        owner_id=t.owner_id,
+        approver_ids=tuple(t.approver_ids),
+        persona=t.persona,
+        motion=t.motion,
+        piece_kind=t.piece_kind,
+        rhythm=t.rhythm,
+        interval_days=t.interval_days,
+    )

@@ -125,7 +125,7 @@ async def test_a_channel_with_no_template_goal_start_date_or_not_active_says_why
     await switch_flow(db_session, CHANNEL, True)
     await db_session.commit()
     _ready(monkeypatch, template=False)
-    assert "no template" in (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["note"]
+    assert "set up and approve" in (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["note"]
     _ready(monkeypatch)
     seq = await _channel(db_session, goal_body=False)
     assert "output goal" in (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["note"]

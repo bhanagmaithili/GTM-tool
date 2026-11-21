@@ -99,7 +99,7 @@ async def test_a_new_flow_channel_with_no_template_gets_a_note_no_slots_and_neve
     )
     out = await slots.create_ahead(db_session, MON, utc_now_naive())
     await db_session.commit()
-    assert out[0]["created"] == 0 and "no template" in out[0]["note"]
+    assert out[0]["created"] == 0 and "set up and approve" in out[0]["note"]
     assert await _channel_slots(db_session) == [] and await _runs(db_session, seq) == []
     assert reads == []
 
@@ -173,3 +173,193 @@ async def test_migration_911_goes_up_down_up_and_down_drops_channel_runs(db_sess
     assert (
         await db_session.execute(text("SELECT count(*) FROM content_sequence_runs WHERE sequence_id IS NULL"))
     ).scalar() == 0
+
+
+async def test_template_steps_reads_cp1s_saved_template_in_order_with_owner_and_approver_defaults(db_session):
+    owner, approver, studio = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    row = await switch_flow(db_session, CHANNEL, True)
+    row.setup = {
+        "template": {
+            "owner_id": str(owner),
+            "approver_ids": [str(approver)],
+            "steps": [
+                {"kind": "theme_request", "label": "Theme", "offset_days": 0},
+                {"kind": "agent"},
+                {"kind": "approve", "offset_days": 3},
+                {"kind": "review", "person_id": str(studio), "offset_days": 4},
+            ],
+        }
+    }
+    await db_session.commit()
+    got = await channel_flow.template_steps(db_session, CHANNEL)
+    assert [(s.position, s.kind, s.user_id, s.approver_id, s.offset_days) for s in got] == [
+        (0, "theme_request", owner, None, 0),
+        (1, "agent", owner, None, 0),
+        (2, "approve", owner, approver, 3),
+        (3, "review", studio, None, 4),
+    ]
+    row.setup = {}
+    await db_session.commit()
+    assert await channel_flow.template_steps(db_session, CHANNEL) is None
+
+
+async def test_notes_name_the_channel_as_its_owner_wrote_it_not_the_matching_key(db_session):
+    row = await switch_flow(db_session, "LinkedIn company page", True)
+    row.setup = {}
+    await db_session.commit()
+    line = next(
+        x
+        for x in await slots.create_ahead(db_session, MON, utc_now_naive())
+        if flag.norm(x["channel"]) == flag.norm("LinkedIn company page")
+    )
+    assert line["channel"] == "LinkedIn company page" and line["note"].startswith("LinkedIn company page:")
+    listing = await slots.listing(db_session)
+    assert any(n.startswith("LinkedIn company page:") for n in listing.notes) and not any(
+        n.startswith("linkedin company page") for n in listing.notes
+    )
+
+
+# ---- "Add an unplanned piece" (G8): POST /content-plan/slots ----
+
+
+async def _hand(api, headers, channel, day):
+    return await api.post(
+        "/content-plan/slots", headers=headers, json={"channel": channel, "publish_on": day.isoformat()}
+    )
+
+
+async def test_a_planner_adds_one_slot_by_hand_with_the_templates_steps_and_nothing_starts(
+    api, db_session, monkeypatch
+):
+    from datetime import datetime, time
+
+    from tests.gtm.test_gtm_content_plan_research import BASE, _name, _team
+
+    monkeypatch.setattr("gtm.modules.content_plan.api.utc_now_naive", lambda: datetime.combine(MON, time(9)))
+    raghav, ceo, vinay, harika, other = await _team(db_session)
+    await _name(api, raghav, vinay, harika)
+    await _set_up_channel(db_session)
+    _patch(monkeypatch, template=_steps(), ready=True)
+    before = [
+        (await db_session.execute(text(f"SELECT count(*) FROM {t}"))).scalar()
+        for t in ("studio_run_log", "content_pieces", "tasks")
+    ]
+    day = MON.replace(day=9)
+    got = await api.post(f"{BASE}/slots", headers=raghav[1], json={"channel": CHANNEL, "publish_on": day.isoformat()})
+    assert got.status_code == 200, got.text
+    body = got.json()
+    assert body["channel"] == CHANNEL and body["publish_on"] == day.isoformat() and body["slot_state"] == "to_plan"
+    run = (await _channel_slots(db_session))[0]
+    assert run.sequence_id is None and run.channel_key == KEY and run.agent_state is None and run.piece_id is None
+    assert [
+        s.kind
+        for s in (
+            await db_session.scalars(select(RunStep).where(RunStep.run_id == run.id).order_by(RunStep.position))
+        ).all()
+    ] == ["theme", "agent"]
+    assert [
+        (await db_session.execute(text(f"SELECT count(*) FROM {t}"))).scalar()
+        for t in ("studio_run_log", "content_pieces", "tasks")
+    ] == before
+    assert (
+        await api.post(f"{BASE}/slots", headers=raghav[1], json={"channel": CHANNEL, "publish_on": day.isoformat()})
+    ).status_code == 422  # one slot a day
+    assert (
+        await api.post(
+            f"{BASE}/slots", headers=harika[1], json={"channel": CHANNEL, "publish_on": MON.replace(day=10).isoformat()}
+        )
+    ).status_code == 200  # the named planner
+    assert (
+        await api.post(
+            f"{BASE}/slots", headers=other[1], json={"channel": CHANNEL, "publish_on": MON.replace(day=11).isoformat()}
+        )
+    ).status_code == 403
+    assert (
+        await api.post(
+            f"{BASE}/slots", headers=vinay[1], json={"channel": CHANNEL, "publish_on": MON.replace(day=11).isoformat()}
+        )
+    ).status_code == 403
+
+
+async def test_adding_by_hand_refuses_a_weekend_a_past_day_no_template_not_ready_and_an_off_channel(
+    api, db_session, monkeypatch
+):
+    from datetime import datetime, time
+
+    from tests.gtm.test_gtm_content_plan_research import BASE, _team
+
+    monkeypatch.setattr("gtm.modules.content_plan.api.utc_now_naive", lambda: datetime.combine(MON, time(9)))
+    raghav, *_ = await _team(db_session)
+    await _set_up_channel(db_session)
+
+    async def post(day, channel=CHANNEL):
+        return await api.post(
+            f"{BASE}/slots", headers=raghav[1], json={"channel": channel, "publish_on": day.isoformat()}
+        )
+
+    _patch(monkeypatch, template=_steps(), ready=True)
+    assert (await post(MON.replace(day=12))).status_code == 422  # a Saturday
+    assert (await post(MON.replace(day=4))).status_code == 422  # before today
+    _patch(monkeypatch, template=_steps(), ready=False)
+    not_ready = await post(MON.replace(day=9))
+    assert not_ready.status_code == 422 and "Setup is incomplete." in not_ready.text
+    _patch(monkeypatch, template=None, ready=True)
+    assert (await post(MON.replace(day=9))).status_code == 422
+    _patch(monkeypatch, template=_steps(), ready=True)
+    assert (await post(MON.replace(day=9), channel="Some other channel")).status_code == 422
+    assert await _channel_slots(db_session) == []
+
+
+async def test_a_hand_made_slot_keeps_its_topic_and_carries_the_channels_owner_and_no_note_says_sequence(
+    api, db_session, monkeypatch
+):
+    from datetime import datetime, time
+
+    from tests.gtm.factories import make_user
+    from tests.gtm.test_gtm_content_plan_research import BASE, _team
+
+    monkeypatch.setattr("gtm.modules.content_plan.api.utc_now_naive", lambda: datetime.combine(MON, time(9)))
+    raghav, *_ = await _team(db_session)
+    owner = await make_user(db_session, role="marketing", name="Channel Owner")
+    row = await switch_flow(db_session, CHANNEL, True)
+    row.state, row.setup = (
+        "on_track",
+        {
+            "sections": {"Output goal and schedule": GOAL},
+            "template": {"owner_id": str(owner), "steps": [{"kind": "theme_request"}]},
+        },
+    )
+    await db_session.commit()
+    _patch(monkeypatch, template=_steps(), ready=True)
+    got = await api.post(
+        f"{BASE}/slots",
+        headers=raghav[1],
+        json={"channel": CHANNEL, "publish_on": MON.replace(day=9).isoformat(), "topic": "  PSA   billing "},
+    )
+    assert (
+        got.status_code == 200
+        and got.json()["brief"]["topic"] == "PSA billing"
+        and got.json()["owner"] == {"id": str(owner), "name": "Channel Owner"}
+    )
+    _patch(monkeypatch, template=None, ready=False)
+    notes = (await slots.listing(db_session)).notes + [
+        x["note"] for x in await slots.create_ahead(db_session, MON, utc_now_naive())
+    ]
+    assert (
+        notes
+        and all("sequence" not in n.lower() for n in notes)
+        and any("set up and approve this channel" in n for n in notes)
+    )
+
+
+async def test_a_step_switched_off_in_the_template_is_not_copied_and_the_rest_keep_their_order(db_session):
+    row = await switch_flow(db_session, CHANNEL, True)
+    row.setup = {
+        "template": {"steps": [{"kind": "theme_request"}, {"kind": "agent", "enabled": False}, {"kind": "review"}]}
+    }
+    await db_session.commit()
+    got = await channel_flow.template_steps(db_session, CHANNEL)
+    assert [(s.position, s.kind) for s in got] == [(0, "theme_request"), (1, "review")]
+    row.setup = {"template": {"steps": [{"kind": "agent", "enabled": False}]}}
+    await db_session.commit()
+    assert await channel_flow.template_steps(db_session, CHANNEL) is None

@@ -10,15 +10,17 @@ from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_plan import channel_flow, flag, output_goal, research, schedule
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
-from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions
+from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions, SlotOwner
 from gtm.modules.content_sequences import agent, run_steps, run_template
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.marketing_plan import channel_template
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
 
 WAITING_NOTE = "Planned in Content > Plan: waiting for the agent. It drafts from the brief once the runner starts it."
@@ -31,14 +33,7 @@ async def holidays(session: AsyncSession) -> frozenset[date]:
     return timing.window_for(await engine.settings(session), None, None).holidays
 
 
-async def sequence_for(session: AsyncSession, channel: str) -> Sequence | None:
-    """The sequence a channel's slots hang on: the oldest APPROVED one for that channel, the one the old runner would use (a draft, awaiting-approval or paused sequence is never used). Plan never makes a sequence."""
-    rows = (await session.scalars(select(Sequence).where(Sequence.status == "approved").order_by(Sequence.created_at, Sequence.id))).all()
-    return next((s for s in rows if flag.norm(s.channel) == flag.norm(channel)), None)
-
-
-NO_TEMPLATE = "{channel}: set up the channel: no template, so no slots are made."
-NO_APPROVED = "{channel}: no approved sequence, so no slots are made. Approve this channel's sequence first."
+NO_TEMPLATE = "{channel}: set up and approve this channel to start slots."
 
 
 def _planned(run: Run) -> date | None:
@@ -84,13 +79,72 @@ async def create_ahead(session: AsyncSession, today: date, now: datetime) -> lis
     Clean flow: slots come only from the channel's own template. A new-flow channel with no template gets a note and no slots; no sequence is ever read."""
     out: list[dict[str, Any]] = []
     hols = await holidays(session)
-    for channel in sorted(await flag.channels_on(session)):
+    on = await flag.channels_on(session)
+    for channel in sorted((n for k, n in (await flag.shown_names(session)).items() if k in on), key=flag.norm):  # the channel's own name, never the matching key
         template = await channel_flow.template_steps(session, channel)
         if template is None:
             out.append({"channel": channel, "created": 0, "note": NO_TEMPLATE.format(channel=channel)})
             continue
         out.append(await _create_from_channel(session, channel, template, today, now, hols))
     return out
+
+
+async def owner_of(session: AsyncSession, channel: str | None) -> SlotOwner | None:
+    """Who runs the channel: the template's owner, else the channel's own owner person (a role-only owner has no person to show). For the Plan page's Owner filter."""
+    row = await flag.channel_of(session, channel)
+    if row is None:
+        return None
+    template = channel_template.template_of(row.setup)
+    uid = (template.owner_id if template is not None else None) or row.owner_user_id
+    if uid is None:
+        return None
+    name = (await research.names_of(session, {uid})).get(uid)
+    return SlotOwner(id=uid, name=name or "") if name else None
+
+
+async def _owned(session: AsyncSession, items: list[SlotItem]) -> list[SlotItem]:
+    cache: dict[str, SlotOwner | None] = {}
+    for item in items:
+        key = flag.norm(item.channel)
+        if key not in cache:
+            cache[key] = await owner_of(session, item.channel)
+        item.owner = cache[key]
+    return items
+
+
+async def add_one(session: AsyncSession, channel: str, publish_on: date, today: date, now: datetime, topic: str | None = None) -> SlotItem:
+    """One slot made by hand ("Add an unplanned piece"): the same run a created-ahead slot is (no sequence, channel_key, to_plan, the template's steps copied), on a day the person picks.
+    Only for a new-flow channel that is set up and approved. Makes a run row and its step copies and nothing else: no piece, no task, no agent run; that all waits for the slot's start day."""
+    name = (await flag.shown_names(session)).get(flag.norm(channel)) if flag.norm(channel) in await flag.channels_on(session) else None
+    if name is None:
+        raise Unprocessable("The new flow is off for this channel.")
+    template = await channel_flow.template_steps(session, name)
+    if template is None:
+        raise Unprocessable(NO_TEMPLATE.format(channel=name))
+    row = await flag.channel_of(session, name)
+    ok, reason = await channel_flow.is_ready(session, row)
+    if not ok:
+        raise Unprocessable(f"{name} is not set up and approved yet. {reason}".strip())
+    hols = await holidays(session)
+    if publish_on < today:
+        raise Unprocessable("Pick today or a later day.")
+    if not schedule.is_working(publish_on, hols):
+        raise Unprocessable("Pick a working day.")
+    key = flag.norm(name)
+    if await session.scalar(select(Run.id).where(Run.sequence_id.is_(None), Run.channel_key == key, Run.publish_on == publish_on, Run.slot_state.is_not(None))) is not None:
+        raise Unprocessable("Another slot of this channel is already on that day.")
+    start = schedule.shift_working(publish_on, -schedule.LEAD_BUSINESS_DAYS, hols)
+    run = Run(id=uuid.uuid4(), sequence_id=None, channel_key=key, period_start=start, slot_state="to_plan", publish_on=publish_on, brief={"planned_on": publish_on.isoformat(), "by_hand": True, **({"topic": " ".join(topic.split())} if topic and topic.strip() else {})}, created_at=now)
+    try:
+        async with session.begin_nested():
+            session.add(run)
+            await session.flush()
+    except IntegrityError as exc:
+        raise Unprocessable("Another slot of this channel is already on that day.") from exc
+    await run_steps.snapshot(session, run, template)
+    brief = brief_of(run)
+    item = SlotItem(run_id=run.id, channel=name, sequence_name=name, publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state="to_plan", brief=brief, missing=missing_of(brief, "none"), research_state="none", research_keywords=[])
+    return (await _owned(session, [item]))[0]
 
 
 def brief_of(run: Run) -> SlotBrief:
@@ -155,19 +209,19 @@ async def listing(session: AsyncSession, *, channel: str | None = None) -> SlotL
     on = await flag.channels_on(session)
     if not on:
         return SlotList(to_plan=[], in_queue=[], channels=[], notes=[])
-    notes = [NO_TEMPLATE.format(channel=c) for c in sorted(on) if await channel_flow.template_steps(session, c) is None]  # said on the Plan page: set the channel up first
+    shown = await flag.shown_names(session)
+    notes = [NO_TEMPLATE.format(channel=n) for k, n in sorted(shown.items()) if k in on and await channel_flow.template_steps(session, n) is None]  # said on the Plan page: set the channel up first
     rows = (await session.execute(select(Run, Sequence).outerjoin(Sequence, Sequence.id == Run.sequence_id).where(Run.slot_state.in_(("to_plan", "in_queue"))).order_by(Run.publish_on, Run.period_start))).all()
     rows = [(r, s) for r, s in rows if flag.norm(run_template.channel_name(r, s)) in on]
-    shown = await flag.shown_names(session)
     channels = sorted({(s.channel if s is not None else shown.get(r.channel_key or "", r.channel_key)) for r, s in rows if run_template.channel_name(r, s)}, key=flag.norm)
     sets = {r.run_id: r for r in (await session.scalars(select(ResearchSet).where(ResearchSet.run_id.in_([r.id for r, _ in rows])))).all()} if rows else {}
-    items = [_item(r, s, sets.get(r.id), shown) for r, s in rows if not channel or flag.norm(run_template.channel_name(r, s)) == flag.norm(channel)]
+    items = await _owned(session, [_item(r, s, sets.get(r.id), shown) for r, s in rows if not channel or flag.norm(run_template.channel_name(r, s)) == flag.norm(channel)])
     return SlotList(to_plan=[i for i in items if i.slot_state == "to_plan"], in_queue=[i for i in items if i.slot_state == "in_queue"], channels=channels, notes=notes)
 
 
 async def one(session: AsyncSession, run_id: uuid.UUID) -> SlotItem:
     run, seq = await get(session, run_id)
-    return _item(run, seq, await research.get_set(session, run.id), await flag.shown_names(session))
+    return (await _owned(session, [_item(run, seq, await research.get_set(session, run.id), await flag.shown_names(session))]))[0]
 
 
 async def save_brief(session: AsyncSession, run_id: uuid.UUID, brief: SlotBrief) -> SlotItem:
@@ -183,7 +237,7 @@ async def save_brief(session: AsyncSession, run_id: uuid.UUID, brief: SlotBrief)
     run.brief = {**stored, **data}
     run.slot_state = "in_queue" if not missing_of(brief, state) else "to_plan"
     await session.flush()
-    return _item(run, seq, rset, await flag.shown_names(session))
+    return (await _owned(session, [_item(run, seq, rset, await flag.shown_names(session))]))[0]
 
 
 async def move_date(session: AsyncSession, run_id: uuid.UUID, new_day: date) -> SlotItem:
@@ -206,7 +260,7 @@ async def move_date(session: AsyncSession, run_id: uuid.UUID, new_day: date) -> 
         raise Conflict("That day clashes with another run of this channel.")
     run.publish_on, run.period_start = new_day, start
     await session.flush()
-    return _item(run, seq, await research.get_set(session, run.id), await flag.shown_names(session))
+    return (await _owned(session, [_item(run, seq, await research.get_set(session, run.id), await flag.shown_names(session))]))[0]
 
 
 def _notes(brief: SlotBrief) -> str:

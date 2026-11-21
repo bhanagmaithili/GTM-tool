@@ -98,6 +98,11 @@ class SlotBrief(BaseModel):
     notes: str | None = Field(None, max_length=4000)
 
 
+class SlotOwner(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
 class SlotItem(BaseModel):
     run_id: uuid.UUID
     channel: str | None
@@ -110,13 +115,14 @@ class SlotItem(BaseModel):
     missing: list[str] = Field(description="What the brief still needs before the slot can go in the queue, in plain words.")
     research_state: Literal["none", "suggested", "approved", "rejected"] = "none"
     research_keywords: list[ResearchKeyword] = Field(default_factory=list)
+    owner: SlotOwner | None = Field(None, description="Who runs the slot's channel (the template's owner, else the channel's own owner); null when no person is named.")
 
 
 class SlotList(BaseModel):
     to_plan: list[SlotItem]
     in_queue: list[SlotItem]
     channels: list[str]
-    notes: list[str] = Field(default_factory=list, description="Channels on the new flow that make no slots, and why (for example no approved sequence).")
+    notes: list[str] = Field(default_factory=list, description="Channels on the new flow that make no slots, and why (for example the channel is not set up and approved yet).")
 
 
 class SlotOptions(BaseModel):
@@ -129,6 +135,12 @@ class SlotOptions(BaseModel):
 
 class SlotPublishIn(BaseModel):
     publish_on: date
+
+
+class SlotAddIn(BaseModel):
+    channel: str = Field(min_length=1, max_length=120, description="The channel's name as shown on the Plan page (a channel on the new flow that is set up and approved).")
+    publish_on: date = Field(description="A working day, today or later, with no other slot of this channel on it.")
+    topic: str | None = Field(None, max_length=300, description="Optional: saved as the slot's brief topic.")
 
 
 class CreateAheadResult(BaseModel):
