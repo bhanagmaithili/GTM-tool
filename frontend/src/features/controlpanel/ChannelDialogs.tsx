@@ -12,7 +12,7 @@ type Common = { motionKey: string; states: PlanChoice[]; worksIn: PlanChoice[]; 
 const STOPPED = ["parked", "blocked"];
 const POINTS = [{ value: "events", label: "Events" }, { value: "be-found", label: "A. Be found" }, { value: "be-there", label: "B. Be there" }, { value: "abm", label: "C. ABM hunt list" }, { value: "advocacy", label: "D. Advocacy and upsells" }];
 
-const PER = [{ value: "week", label: "per week" }, { value: "fortnight", label: "per fortnight" }, { value: "month", label: "per month" }, { value: "once", label: "once (no repeat)" }];
+const PER = [{ value: "week", label: "per week" }, { value: "fortnight", label: "per fortnight" }, { value: "month", label: "per month" }, { value: "quarter", label: "per quarter" }, { value: "year", label: "per year" }, { value: "once", label: "once (no repeat)" }];
 const OTHER = "__other__";
 
 /** A choice from a list, with "Something else" only when the list does not have it: the stored value is always shown, never lost. */

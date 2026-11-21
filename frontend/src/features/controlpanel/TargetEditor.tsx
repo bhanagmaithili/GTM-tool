@@ -4,7 +4,7 @@ import { useControlSetChannelTarget } from "@/shared/api/generated/marketing-con
 import { Button, Dialog, Field, Input, toast } from "@/shared/ui";
 import { Choice, problem, useRefreshPlan } from "./forms";
 
-const PER = [{ value: "week", label: "per week" }, { value: "fortnight", label: "per fortnight" }, { value: "month", label: "per month" }, { value: "once", label: "once (no repeat)" }];
+const PER = [{ value: "week", label: "per week" }, { value: "fortnight", label: "per fortnight" }, { value: "month", label: "per month" }, { value: "quarter", label: "per quarter" }, { value: "year", label: "per year" }, { value: "once", label: "once (no repeat)" }];
 
 type Props = { channelId: string; label?: string | null; count?: number | null; per?: string | null; canEdit: boolean; onSaved?: () => void };
 
