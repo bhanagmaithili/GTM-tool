@@ -12,6 +12,10 @@ import { WorkflowChannelsPage } from "./WorkflowChannelsPage";
 
 const h = vi.hoisted(() => ({ role: "ceo", detail: null as unknown, save: vi.fn(), flow: vi.fn(), rows: [] as unknown[], error: null as unknown }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role } }) }));
+vi.mock("./sections/SectionPeople", () => ({ SectionPeople: () => <p>People section</p> }));
+vi.mock("./sections/SectionSteps", () => ({ SectionSteps: () => <p>Steps section</p> }));
+vi.mock("./sections/SectionApproval", () => ({ SectionApproval: () => <p>Approval section</p> }));
+const openSection = async (name: string) => userEvent.click(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name }));
 vi.mock("../goals/ChannelGoalsCard", () => ({ ChannelGoalsCard: ({ channelId }: { channelId: string }) => <p>Goals card for {channelId}</p> }));
 vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
   useWorkflowChannels: () => ({ isPending: false, isError: !!h.error, error: h.error, data: h.error ? undefined : { channels: h.rows, categories: ["Content", "Events"], statuses: [{ value: "active", label: "Active" }, { value: "draft", label: "Draft (not started)" }] } }),
@@ -64,12 +68,20 @@ describe("Workflows: a channel's setup", () => {
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
     expect(screen.getByRole("link", { name: /Back to Channels/ }).getAttribute("href")).toBe("/marketing/workflows");
     expect(screen.queryByRole("textbox", { name: "Channel name" })).toBeNull();
+    await openSection("Destination and publishing");
     const option = screen.getByRole("option", { name: /Post automatically/ }) as HTMLOptionElement;
     expect(option.disabled).toBe(true);
+    await openSection("New flow");
     expect((screen.getByRole("switch", { name: "New flow for this channel" }) as HTMLElement).getAttribute("aria-checked")).toBe("false");
     expect(document.body.textContent).toContain("Still to fill in before it can be Active: Output goal and schedule: Starts on.");
+    await openSection("Workflow steps");
     expect(document.body.textContent).toContain("A new sequence copies it");
-    expect(within(screen.getByLabelText("Goals")).getByText("Goals card for id1")).toBeTruthy(); // the goals card replaces the old 'set on the Goals page' note
+    expect(screen.getByText("Steps section")).toBeTruthy();
+    await openSection("Result goals");
+    expect(within(screen.getByLabelText("Goals")).getByText("Goals card for id1")).toBeTruthy();
+    await openSection("People and approval");
+    expect(screen.getByText("People section")).toBeTruthy();
+    expect(screen.getByText("Approval section")).toBeTruthy(); // the goals card replaces the old 'set on the Goals page' note
   });
 
   it("saves only what changed, in the section it changed in", async () => {
@@ -78,6 +90,7 @@ describe("Workflows: a channel's setup", () => {
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
     const save = screen.getByRole("button", { name: "Save setup" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);  // nothing changed yet
+    await openSection("Output goal and schedule");
     await userEvent.selectOptions(screen.getByLabelText("Units per period"), "3");
     await userEvent.click(save);
     expect(h.save).toHaveBeenCalledTimes(1);
@@ -89,26 +102,29 @@ describe("Workflows: a channel's setup", () => {
     h.detail = detail();
     h.flow.mockClear();
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
+    await openSection("New flow");
     await userEvent.click(screen.getByRole("switch", { name: "New flow for this channel" }));
     expect(h.flow).toHaveBeenCalledWith({ channelId: "id1", data: { on: true } }, expect.anything());
     expect(document.body.textContent).toContain("nothing is scheduled or sent");
   });
 
-  it("makes the new flow switch read-only for anyone but the CEO, with the sign-off line, while setup stays editable", () => {
+  it("makes the new flow switch read-only for anyone but the CEO, with the sign-off line, while setup stays editable", async () => {
     h.detail = detail();
     h.role = "marketing_head";
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
     h.role = "ceo";
+    await openSection("New flow");
     expect((screen.getByRole("switch", { name: "New flow for this channel" }) as HTMLButtonElement).disabled).toBe(true);
     expect(document.body.textContent).toContain("Switching a channel on is done by the CEO after sign-off");
     expect(screen.getByRole("button", { name: "Save setup" })).toBeTruthy();
   });
 
-  it("shows another kind of channel read-only with its Phase 2/3 note and no Save button", () => {
+  it("shows another kind of channel read-only with its Phase 2/3 note and no Save button", async () => {
     h.detail = detail({ sections: [section("Identity", [], {}, false), section("Campaign", [], {}, false)] as never }, { name: "LinkedIn ads", editable: false, type_label: "Paid campaign" });
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id2");
     expect(screen.queryByRole("button", { name: "Save setup" })).toBeNull();
     expect(document.body.textContent).toContain("Phase 2/3");
+    await openSection("New flow");
     expect((screen.getByRole("switch", { name: "New flow for this channel" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
