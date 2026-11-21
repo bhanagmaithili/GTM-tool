@@ -97,7 +97,7 @@ async def _save(api, h):
 async def test_the_secret_is_sealed_and_the_switch_needs_all_three_fields(api, db_session, sealed):
     h = await _admin(db_session)
     zoom = next(i for i in (await api.get(BASE, headers=h)).json()["items"] if i["tool"] == "zoom")
-    assert zoom["enabled"] is False and zoom["ready"] is False and [f["secret"] for f in zoom["fields"]] == [False, False, True]
+    assert zoom["enabled"] is False and zoom["ready"] is False and [f["secret"] for f in zoom["fields"]] == [False, False, True, False]  # the last is the optional name every card carries
     await api.put(f"{BASE}/zoom/values", json={"values": {"account_id": "acc-1"}}, headers=h)
     assert (await api.put(f"{BASE}/zoom/switch", json={"enabled": True}, headers=h)).status_code == 422
     saved = await _save(api, h)

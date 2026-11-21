@@ -28,6 +28,14 @@ describe("CheckerPanel", () => {
     expect(screen.getByText(/body/)).toBeInTheDocument();
   });
 
+  it("says which checker the channel named, and says nothing for None", () => {
+    const { rerender } = render(<CheckerPanel piece={piece({ check_verdict: "pass", check_issues: [], checker_label: "Long-form checker" })} />);
+    expect(screen.getByText("Checked by: Long-form checker (set on the channel).")).toBeInTheDocument();
+    rerender(<CheckerPanel piece={piece({ check_verdict: "pass", check_issues: [], checker_label: null })} />);
+    expect(screen.queryByText(/Checked by/)).not.toBeInTheDocument();
+    expect(screen.getByText("Checker: passed")).toBeInTheDocument(); // the pipeline's own check part is still shown, just not labelled
+  });
+
   it("shows a pass without an alert", () => {
     render(<CheckerPanel piece={piece({ check_verdict: "pass", check_issues: [] })} />);
     expect(screen.getByText("Checker: passed")).toBeInTheDocument();

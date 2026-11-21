@@ -12,32 +12,26 @@ from gtm.modules.marketing_plan import channel_template
 from gtm.modules.marketing_plan.models import ChannelRecord
 
 
-def gaps(channel: ChannelRecord) -> list[str]:
-    """What is still missing from the template, in plain words: owner, approver, persona, motion, a step, the output goal (piece kind and rhythm always have a value)."""
-    template = channel_template.template_of(channel.setup)
-    if template is None:
-        return ["the channel template has not been saved"]
-    out: list[str] = []
-    if not (template.owner_id or channel.owner_user_id or channel.owner_role):
-        out.append("an owner")
-    if not (template.approver_ids or channel.approver_user_id or channel.approver_role):
-        out.append("an approver")
-    if not template.persona:
-        out.append("the persona")
-    if not template.motion:
-        out.append("the motion")
-    if not template.steps:
-        out.append("at least one step")
-    if not (channel.target_per == "once" or (channel.target_count and channel.target_per)):
-        out.append("the output goal")
-    return out
+def all_gaps(channel: ChannelRecord) -> list[str]:
+    """Everything still missing before a new-flow channel's setup can be approved or make slots, in plain words: CP1's template rule (owner, approver, persona, motion, a step in use, an output goal) AND the
+    setup page's own "Starts on" for a one-off (once / project) output goal. One list, so the Approve setup button, the pill and this gate can never disagree."""
+    from gtm.modules.marketing_plan import setup_spec, workflows  # noqa: PLC0415 - workflows imports this module
+
+    ctype = workflows._type_of(channel)[1]  # noqa: SLF001
+    goal = bool(channel.target_count and channel.target_per) or channel.target_per == "once" or (ctype is not None and ctype.key == setup_spec.PROJECT_TYPE)
+    base = channel_template.ready_gaps(channel.setup, has_owner=bool(channel.owner_user_id or channel.owner_role), has_approver=workflows._has_approver(channel), has_output_goal=goal)  # noqa: SLF001
+    one_off = channel.target_per == "once" or (ctype is not None and ctype.key == setup_spec.PROJECT_TYPE)  # a one-off goal is ONE slot on its start date: without the date no slot can be made
+    extra = [m for m in workflows.missing_of(channel) if one_off and m == "Output goal and schedule: Starts on"]
+    return base + [m for m in extra if m not in base]
 
 
 def check(channel: ChannelRecord) -> tuple[bool, str]:
     """(ready, reason): the reason says in plain words what is missing; empty when ready."""
     if not channel.new_flow:
         return True, ""  # an old channel keeps the old flow and the old sequence approval
-    missing = gaps(channel)
+    if channel_template.template_of(channel.setup) is None:
+        return False, "The setup is not complete: the channel template has not been saved."
+    missing = all_gaps(channel)
     if missing:
         return False, "The setup is not complete: " + ", ".join(missing) + "."
     approval = channel_template.approval_of(channel.setup)

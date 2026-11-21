@@ -106,7 +106,7 @@ async def test_the_card_keeps_the_key_sealed_and_the_switch_needs_both_fields(ap
     h = await _admin(db_session)
     card = next(i for i in (await api.get(BASE, headers=h)).json()["items"] if i["tool"] == "framer")
     assert card["label"] == "Framer (website)" and card["enabled"] is False and card["ready"] is False
-    assert [(f["name"], f["secret"]) for f in card["fields"]] == [("project_url", False), ("api_key", True)]
+    assert [(f["name"], f["secret"]) for f in card["fields"]] == [("project_url", False), ("api_key", True), ("display_name", False)]  # the last is the optional name every card carries
     await api.put(f"{BASE}/framer/values", json={"values": {"project_url": PROJECT}}, headers=h)
     assert (await api.put(f"{BASE}/framer/switch", json={"enabled": True}, headers=h)).status_code == 422
     saved = await api.put(f"{BASE}/framer/values", json={"values": {"api_key": KEY}}, headers=h)

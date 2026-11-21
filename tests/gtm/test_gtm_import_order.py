@@ -24,6 +24,7 @@ ORDERS = {
     "piece_types_first": ["gtm.modules.content.piece_types", "gtm.modules.content.piece_fields", "gtm.modules.content_sequences.template_inputs", "app.celery_app"],
     "limits_first": ["gtm.modules.marketing_plan.limits", "gtm.modules.content_sequences.agent_contract", "gtm.modules.marketing_plan.workflows_limits_api", "app.celery_app"],
     "contract_then_limits": ["gtm.modules.content_sequences.agent_contract", "gtm.modules.content_sequences.agent_gate", "gtm.modules.marketing_plan.limits"],
+    "checkers_first": ["gtm.modules.content.checkers", "gtm.modules.content.piece_fields", "gtm.modules.content_sequences.template_inputs", "gtm.modules.marketing_plan.setup_spec", "app.celery_app"],
     "plan_first": ["gtm.modules.content_plan.slots", "gtm.modules.content.service", "gtm.modules.marketing_backlog.fill_waiting", "app.celery_app"],
 }
 

@@ -23,7 +23,7 @@ export function FieldInput({ field, value, onChange, people, readOnly }: { field
       <Select aria-label={label} value={String(value ?? "")} disabled={readOnly} onChange={(e) => onChange(e.target.value)}>
         {field.required ? null : <option value="">Not set</option>}
         {field.required && !value ? <option value="">Choose…</option> : null}
-        {(field.options ?? []).map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}{o.disabled ? " (not available yet)" : ""}</option>)}
+        {(field.options ?? []).map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}{o.disabled && !o.label.endsWith(")") ? " (not available yet)" : ""}</option>)}
       </Select>
     );
   }

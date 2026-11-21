@@ -5,6 +5,7 @@ agent that does not read a key simply ignores it, and a payload without them is 
 
 VOICE  ``voice_style`` (beacon | founder | customer_story) and ``voice_style_label`` ("Founder voice"), at the top level and in ``request``. It is NOT ``author_voice`` (that is whose words, a person); the live Studio Draft agent
 reads no voice_style key today, so it reaches the stub or a real agent only as input.
+CHECKER  ``checker`` ("long") and ``checker_label`` ("Long-form checker"), same places, only when the channel names a checker that exists (content.checkers); None, unset or "social" (not built) passes nothing.
 PIECE TYPE  the channel's Piece type becomes the call's ``format`` and ``request.asset_type`` (the mapping, in one place: content.piece_types); a channel with no Piece type keeps the piece kind it always sent.
 """
 from __future__ import annotations
@@ -30,11 +31,18 @@ def voice_inputs(template: dict[str, Any]) -> dict[str, Any]:
     return {"voice_style": key, "voice_style_label": VOICES[key]} if key in VOICES else {}
 
 
+def checker_inputs(template: dict[str, Any]) -> dict[str, Any]:
+    from gtm.modules.content import checkers  # lazy: the content package imports content_sequences
+
+    label = checkers.label_of(template.get("checker"))
+    return {"checker": str(template["checker"]), "checker_label": label} if label else {}
+
+
 async def add_to(session: AsyncSession, payload: dict[str, Any], channel: str | None, stage: str | None) -> None:
     """Add the channel template's optional inputs to a draft call's payload (top level and ``request``). A channel with the new flow off, or a package or re-check call, is left untouched."""
     if stage in DRAFT_STAGES_OFF or (template := await template_of(session, channel)) is None:
         return
-    extra = voice_inputs(template)
+    extra = {**voice_inputs(template), **checker_inputs(template)}
     payload.update(extra)
     if isinstance(payload.get("request"), dict):
         payload["request"].update(extra)

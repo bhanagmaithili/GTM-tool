@@ -147,3 +147,24 @@ def test_every_catalog_tool_exists_in_the_tool_registry_and_names_are_unique():
                 spec = SPECS[e.tool]
                 assert e.account_field in {f.name for f in spec.fields} and e.account_field not in spec.secret_names
     assert {s for s in SPECS} <= {e.tool for e in catalog.ENTRIES if e.tool}  # a new tool must be given a kind here
+
+
+async def test_a_name_typed_once_on_the_settings_card_comes_back_as_account_name_and_none_when_not_typed(api, db_session):
+    h = await _admin(db_session)
+    db_session.add(ToolConnection(tool="youtube", enabled=True, settings={"channel_id": "UC123", "display_name": "Beacon on YouTube"}, secrets=_sec(client_id="a", client_secret=SECRET, refresh_token="c"), last_status="ok"))
+    db_session.add(ToolConnection(tool="g2", enabled=True, settings={"product_id": "42"}, secrets=_sec(api_token=SECRET), last_status="ok"))
+    await db_session.flush()
+    rows = await _rows(api, h)
+    assert rows["youtube"]["account_name"] == "Beacon on YouTube" and rows["youtube"]["account"] == "UC123"
+    assert rows["g2"]["account_name"] is None  # nothing typed: no lookup is made to find one
+
+
+async def test_every_tool_card_has_the_one_optional_name_field_and_is_ready_without_it():
+    from gtm.modules.tool_sync import service
+    from gtm.modules.tool_sync.registry import NAME_FIELD, SPECS
+
+    for spec in SPECS.values():
+        assert [f.name for f in spec.fields].count(NAME_FIELD.name) == 1 and NAME_FIELD.optional and not NAME_FIELD.secret
+        required = {f.name: "x" for f in spec.fields if not f.optional}
+        row = ToolConnection(tool=spec.tool, enabled=True, settings={k: v for k, v in required.items() if k not in spec.secret_names}, secrets=_sec(**{k: v for k, v in required.items() if k in spec.secret_names}))
+        assert service._ready(spec, row)  # no name typed, still ready

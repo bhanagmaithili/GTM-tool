@@ -13,6 +13,7 @@ const ITEMS = [
   { key: "google_ads", tool: "Google Ads", kind: "ads", account: "1234567890", status: "not_connected", note: "Nothing saved yet.", last_sync: null, used_by: [], capabilities: caps(["read"]) },
 ];
 const state: { error: boolean; me: { role: string; is_admin: boolean; capabilities: string[] } } = { error: false, me: { role: "ceo", is_admin: true, capabilities: [] } };
+vi.mock("@/shared/api/generated/me/me", () => ({ useGetWorkTimezone: () => ({ data: { work_timezone: "Asia/Kolkata" } }) })); // the person's Work time zone, the source the page uses
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: state.me }) }));
 vi.mock("@/shared/api/generated/marketing-connections/marketing-connections", () => ({
   useListMarketingConnections: () => (state.error ? { data: undefined, isLoading: false, error: new ApiError(403, "Forbidden") } : { data: { items: ITEMS }, isLoading: false, error: null }),
@@ -27,6 +28,7 @@ describe("ConnectionsPage", () => {
     for (const name of ["Research sources", "Destinations", "Ad platforms"]) expect(screen.getByRole("region", { name })).toBeInTheDocument();
     const table = within(screen.getAllByRole("table")[0]);
     expect(table.getByText("Connected")).toBeInTheDocument();
+    expect(table.getByText("Nov 20, 2:30 PM IST")).toBeInTheDocument(); // 09:00 UTC in the work zone, the zone named
     expect(within(screen.getAllByRole("table")[1]).getByText("Needs sign-in")).toBeInTheDocument();
     expect(screen.getByText("Framer refused the key (401).")).toBeInTheDocument();
     expect(screen.getByText("sc-domain:beacon.li")).toBeInTheDocument();

@@ -18,6 +18,7 @@ import type { CheckIssue } from './checkIssue';
 import type { CheckRow } from './checkRow';
 import type { ContentPieceCheckSummary } from './contentPieceCheckSummary';
 import type { ContentPieceCheckVerdict } from './contentPieceCheckVerdict';
+import type { ContentPieceCheckerLabel } from './contentPieceCheckerLabel';
 import type { LinkedClaim } from './linkedClaim';
 import type { ContentPieceCompetitor } from './contentPieceCompetitor';
 import type { ContentPieceCoverFileId } from './contentPieceCoverFileId';
@@ -80,6 +81,8 @@ export interface ContentPiece {
   check_summary?: ContentPieceCheckSummary;
   /** What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call. */
   check_verdict?: ContentPieceCheckVerdict;
+  /** New flow only: the checker the channel's Content template names ("Long-form checker"); empty for None, an unset choice, a checker that does not exist and any other channel. The check's own verdict is check_verdict. */
+  checker_label?: ContentPieceCheckerLabel;
   /** The competitor claims it uses, with what each is today. */
   claims?: LinkedClaim[];
   /** The competitor a comparison page compares us with; empty for every other kind until set. */

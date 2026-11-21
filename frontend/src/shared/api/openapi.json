@@ -21702,6 +21702,18 @@
             "description": "The connected account, from saved non-secret values only (a site, a page or an ad account id).",
             "title": "Account"
           },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name typed once on the tool's Settings card (no lookup is made). Null when none was typed.",
+            "title": "Account Name"
+          },
           "capabilities": {
             "items": {
               "$ref": "#/components/schemas/ConnectionCapability"
@@ -22505,6 +22517,18 @@
             ],
             "description": "What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call.",
             "title": "Check Verdict"
+          },
+          "checker_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New flow only: the checker the channel's Content template names (\"Long-form checker\"); empty for None, an unset choice, a checker that does not exist and any other channel. The check's own verdict is check_verdict.",
+            "title": "Checker Label"
           },
           "claims": {
             "description": "The competitor claims it uses, with what each is today.",
@@ -23535,6 +23559,18 @@
             "description": "The agent pipeline made this draft, so it gets a Checker run: Send for review waits for it.",
             "title": "Checker Applies",
             "type": "boolean"
+          },
+          "checker_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New flow only: the checker the channel's Content template names (\"Long-form checker\"); empty for None, an unset choice, a checker that does not exist and any other channel. The check's own verdict is check_verdict.",
+            "title": "Checker Label"
           },
           "claims": {
             "description": "The competitor claims it uses, with what each is today.",
@@ -115267,6 +115303,14 @@
               "$ref": "#/components/schemas/PersonRef"
             },
             "title": "People",
+            "type": "array"
+          },
+          "recommended_gaps": {
+            "description": "Required setup fields still empty that the Approve setup button and the slot gate do not ask for ('Section: Field'): recommended before the first piece publishes, never blocking Approve.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommended Gaps",
             "type": "array"
           },
           "sections": {
