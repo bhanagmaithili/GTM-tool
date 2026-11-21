@@ -47,6 +47,7 @@ async def create_content_piece(body: ContentPieceCreate, session: DbSession, act
     await links.check_claims(session, body.claim_ids)
     approver_id = body.approver_id or await posting.standing_approver(session, body.kind)
     await service.check_approver(session, approver_id)
+    await piece_fields.need_new_flow_for(session, service.tidy(body.channel), body.model_dump(include={"cta_text", "cta_route", "editor"}))
     now = utc_now_naive()
     piece = Record(id=uuid.uuid4(), kind=body.kind, title=service.need_title(body.title), body=body.body, link=service.tidy(body.link), channel=service.tidy(body.channel),
                    program=service.tidy(body.program), status="draft", author_id=actor.user_id, owner_id=actor.user_id, approver_id=approver_id,
@@ -73,6 +74,7 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
     service.need(service.may_edit(actor, piece), "Only its author or an admin can change it.")
     service.need_status(piece, *service.EDITABLE)
     sent = body.model_dump(exclude_unset=True)
+    await piece_fields.need_new_flow_for(session, service.tidy(sent["channel"]) if "channel" in sent else piece.channel, sent)  # call to action / editor only on a new-flow channel
     if "approver_id" in sent:
         await service.check_approver(session, sent["approver_id"])
         piece.approver_id = sent["approver_id"]

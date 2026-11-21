@@ -62,6 +62,7 @@ async def test_required_fields_are_said_in_words_on_the_read_and_on_send_for_rev
 
 
 async def test_cta_and_editor_save_clear_and_refuse_a_bad_editor(api, db_session):
+    await _flow_on(db_session)
     piece, mine, _, _ = await _piece(api, db_session)
     saved = await api.patch(f"{PIECES}/{piece['id']}", headers=mine, json={"cta_text": " Book a demo ", "cta_route": "https://www.beacon.li/contact-us", "editor": "plain"})
     assert saved.status_code == 200 and (saved.json()["cta_text"], saved.json()["editor"]) == ("Book a demo", "plain")
@@ -81,6 +82,7 @@ async def test_the_editor_is_the_pieces_choice_then_the_channels_setting_then_ri
 async def test_framer_uses_the_pieces_own_call_to_action_and_falls_back_to_the_drafts(api, db_session):
     draft = json.dumps({"h1": "Why onboarding stalls", "answer_first": "It stalls on handovers.", "sections": [{"heading": "Why", "body": "Handovers."}], "cta": {"text": "Request a demo", "route": "demo_request"}})
     links = json.dumps({"demo_request": "https://www.beacon.li/contact-us", "guide": "https://www.beacon.li/guide"})
+    await _flow_on(db_session)
     _, head = await _marketer(db_session, "admin")
     assert (await api.put(f"{PIECES}/publish-slots/{SLOT}", headers=head, json={"enabled": True, "settings": {**SETTINGS, "cta_links": links}})).status_code == 200
     plain, mine, theirs, _ = await _piece(api, db_session, body=draft)
@@ -95,22 +97,61 @@ async def test_framer_uses_the_pieces_own_call_to_action_and_falls_back_to_the_d
     assert 'href="https://www.beacon.li/guide">Read the guide</a>' in by_id[own["id"]]["Body"] and "Request a demo" not in by_id[own["id"]]["Body"]
 
 
-async def test_framer_author_is_the_byline_when_set_else_the_author(api, db_session):
+async def _author_sent(api, db_session, with_byline: bool):
     _, head = await _marketer(db_session, "admin")
     await api.put(f"{PIECES}/publish-slots/{SLOT}", headers=head, json={"enabled": True, "settings": SETTINGS})
     named = await make_user(db_session, role="marketing")
     await db_session.execute(text("UPDATE users SET name = 'Priya Founder' WHERE id = :id"), {"id": named})
+    author, mine = await _marketer(db_session)
+    await db_session.execute(text("UPDATE users SET name = 'Amy Author' WHERE id = :id"), {"id": author})
+    approver, theirs = await _marketer(db_session)
+    extra = {"byline_id": str(named)} if with_byline else {}
+    made = (await api.post(PIECES, headers=mine, json={"title": "Why", "kind": "page", "channel": CHANNEL, "body": "# Why\n\nWords.\n", "approver_id": str(approver), **extra})).json()
+    await db_session.execute(text("UPDATE content_pieces SET publish_meta_title = 'T | Beacon', publish_meta_description = 'D.', publish_slug = :s WHERE id = :id"), {"s": "b-" + made["id"][:8], "id": made["id"]})
     await db_session.commit()
-    one, mine, theirs, _ = await _piece(api, db_session, body="# Why\n\nWords.\n", byline_id=str(named))
-    two, mine2, theirs2, author2 = await _piece(api, db_session, body="# Why\n\nWords.\n")
-    for piece, who, approver in ((one, mine, theirs), (two, mine2, theirs2)):
-        await db_session.execute(text("UPDATE content_pieces SET publish_meta_title = 'T | Beacon', publish_meta_description = 'D.', publish_slug = :s WHERE id = :id"), {"s": "b-" + piece["id"][:8], "id": piece["id"]})
-        await db_session.commit()
-        await api.post(f"{PIECES}/{piece['id']}/submit", headers=who)
-        assert (await api.post(f"{PIECES}/{piece['id']}/approve", headers=approver)).status_code == 200
-    by_id = {u["crm_id"]: u["fields"] for u in FAKE.upserts}
-    assert by_id[one["id"]]["Author"] == "Priya Founder"
-    assert by_id[two["id"]]["Author"] not in ("", "Priya Founder")
+    await api.post(f"{PIECES}/{made['id']}/submit", headers=mine)
+    assert (await api.post(f"{PIECES}/{made['id']}/approve", headers=theirs)).status_code == 200
+    return {u["crm_id"]: u["fields"] for u in FAKE.upserts}[made["id"]]["Author"]
+
+
+async def test_framer_author_is_the_byline_on_a_new_flow_channel_and_the_author_otherwise(api, db_session):
+    assert await _author_sent(api, db_session, with_byline=True) == "Amy Author"  # an old channel with a byline set sends the author, as before this slice
+    FAKE.upserts.clear()
+    await _flow_on(db_session)
+    assert await _author_sent(api, db_session, with_byline=True) == "Priya Founder"
+    assert await _author_sent(api, db_session, with_byline=False) == "Amy Author"
+
+
+async def test_an_old_piece_ignores_its_own_cta_in_framer_even_if_one_is_stored(api, db_session):
+    draft = json.dumps({"h1": "Why", "answer_first": "Words.", "sections": [{"heading": "Why", "body": "Handovers."}], "cta": {"text": "Request a demo", "route": "demo_request"}})
+    links = json.dumps({"demo_request": "https://www.beacon.li/contact-us", "guide": "https://www.beacon.li/guide"})
+    _, head = await _marketer(db_session, "admin")
+    await api.put(f"{PIECES}/publish-slots/{SLOT}", headers=head, json={"enabled": True, "settings": {**SETTINGS, "cta_links": links}})
+    piece, mine, theirs, _ = await _piece(api, db_session, body=draft)
+    await db_session.execute(text("UPDATE content_pieces SET cta_text = 'Read the guide', cta_route = 'guide', publish_meta_title = 'T | Beacon', publish_meta_description = 'D.', publish_slug = 'old-one' WHERE id = :id"), {"id": piece["id"]})  # stored directly: the API refuses it on an old channel
+    await db_session.commit()
+    await api.post(f"{PIECES}/{piece['id']}/submit", headers=mine)
+    assert (await api.post(f"{PIECES}/{piece['id']}/approve", headers=theirs)).status_code == 200
+    body = {u["crm_id"]: u["fields"] for u in FAKE.upserts}[piece["id"]]["Body"]
+    assert 'href="https://www.beacon.li/contact-us">Request a demo</a>' in body and "Read the guide" not in body
+    assert (await api.get(f"{PIECES}/{piece['id']}", headers=mine)).json()["cta_text"] is None  # and the read shows nothing of its own
+
+
+async def test_cta_and_editor_are_refused_in_words_on_an_old_channel_but_the_byline_and_clearing_are_not(api, db_session):
+    _, mine = await _marketer(db_session)
+    for extra in ({"cta_text": "Book a demo"}, {"cta_route": "demo_request"}, {"editor": "plain"}):
+        made = await api.post(PIECES, headers=mine, json={"title": "Old", "kind": "page", "channel": CHANNEL, **extra})
+        assert made.status_code == 422 and "new content flow" in made.text, extra
+    ok = await api.post(PIECES, headers=mine, json={"title": "Old", "kind": "page", "channel": CHANNEL, "cta_text": "", "editor": None})
+    assert ok.status_code in (200, 201)
+    pid = ok.json()["id"]
+    for extra in ({"cta_text": "Book a demo"}, {"cta_route": "https://www.beacon.li/x"}, {"editor": "rich"}):
+        assert (await api.patch(f"{PIECES}/{pid}", headers=mine, json=extra)).status_code == 422, extra
+    named = await make_user(db_session, role="marketing")
+    assert (await api.patch(f"{PIECES}/{pid}", headers=mine, json={"byline_id": str(named)})).status_code == 200  # the existing byline behaviour is untouched
+    assert (await api.patch(f"{PIECES}/{pid}", headers=mine, json={"cta_text": None, "cta_route": "", "editor": None})).status_code == 200  # clearing is always allowed
+    await _flow_on(db_session)
+    assert (await api.patch(f"{PIECES}/{pid}", headers=mine, json={"cta_text": "Book a demo"})).status_code == 200  # the same piece once its channel is on the new flow
 
 
 async def test_the_channels_framer_collection_is_a_fallback_and_the_slots_own_setting_wins(api, db_session):

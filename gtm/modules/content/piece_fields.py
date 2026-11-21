@@ -6,6 +6,7 @@ The channel is matched through the registry (``channel_types.entry_of``) like th
 from __future__ import annotations
 
 import re
+import uuid
 from typing import Any
 
 from sqlalchemy import select
@@ -34,6 +35,27 @@ async def records(session: AsyncSession) -> dict[str, ChannelRecord]:
 def record_of(on: dict[str, ChannelRecord], channel: str | None) -> ChannelRecord | None:
     entry = channel_types.entry_of(channel)
     return on.get(entry.name) if entry else None
+
+
+async def channel_on(session: AsyncSession, channel: str | None) -> bool:
+    """Whether a channel name belongs to a channel whose new flow is on."""
+    return record_of(await records(session), channel) is not None
+
+
+async def own_cta(session: AsyncSession, piece: Piece) -> tuple[str | None, str | None]:
+    """The piece's own call to action, for the Framer text: only when its channel is on the new flow. Anywhere else the draft's own call to action is used, exactly as before this slice."""
+    return (piece.cta_text, piece.cta_route) if await channel_on(session, piece.channel) else (None, None)
+
+
+async def byline_for_framer(session: AsyncSession, piece: Piece) -> uuid.UUID | None:
+    """Who the Framer Author is: the byline only on a new-flow channel, else the author (as before this slice)."""
+    return piece.byline_id if piece.byline_id and await channel_on(session, piece.channel) else None
+
+
+async def need_new_flow_for(session: AsyncSession, channel: str | None, sent: dict[str, Any]) -> None:
+    """Setting the call to action or the editor on a piece whose channel is not on the new flow is refused (422) in plain words. Clearing them (empty or null) is always allowed. The byline is not touched here."""
+    if any(sent.get(k) not in (None, "") for k in ("cta_text", "cta_route", "editor")) and not await channel_on(session, channel):
+        raise Unprocessable("The call to action and the editor choice are only for pieces on a channel that uses the new content flow. This piece's channel does not yet, so they were not saved.")
 
 
 def _template(record: ChannelRecord) -> dict[str, Any]:
@@ -83,8 +105,9 @@ async def decorate(session: AsyncSession, pieces: list[Piece], items: list[Conte
     """Fill the new-flow fields on the read: the piece's own cta/editor, whether its channel is on the new flow, the editor to open, and what is still missing."""
     on = await records(session)
     for piece, item in zip(pieces, items, strict=True):
-        item.cta_text, item.cta_route, item.editor = piece.cta_text, piece.cta_route, piece.editor
         record = record_of(on, piece.channel) if on else None
+        if record is not None:  # an old channel reads exactly as before: no call to action or editor choice of its own
+            item.cta_text, item.cta_route, item.editor = piece.cta_text, piece.cta_route, piece.editor
         item.new_flow = record is not None
         item.rich_editor = rich_editor(piece, record)
         item.required_missing = [MissingField(field=f, reason=r) for f, r in missing(piece, record)] if record else []

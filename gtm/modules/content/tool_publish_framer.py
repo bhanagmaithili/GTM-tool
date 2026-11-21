@@ -92,7 +92,7 @@ async def _collection(call: Call, channel: Channel, from_setup: str | None = Non
 
 
 async def _author(session: AsyncSession, piece: Piece) -> str:
-    who = piece.byline_id or piece.author_id  # the byline the author set on the piece, else the author
+    who = await piece_fields.byline_for_framer(session, piece) or piece.author_id  # the byline only on a new-flow channel, else the author as before
     user = await session.scalar(select(UserRecord).where(UserRecord.id == who)) if who else None
     return (user.name or user.email) if user else ""
 
@@ -142,14 +142,15 @@ async def _write(call: Call, piece: Piece, row: Row, channel: Channel, seen: dra
     return Outcome(state="staged", external_id=str(item["id"]), note=None, details=sent)
 
 
-def _view(call: Call, piece: Piece, row: Row | None = None) -> draft_text.View:
-    return draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, _text(call.settings, "cta_links"), piece.kind, str(((row.details if row else None) or {}).get("competitor") or ""), piece.cta_text, piece.cta_route)  # the piece's own call to action wins over the draft's; a structured draft becomes the words and meta Framer needs; plain text is as it was
+async def _view(call: Call, piece: Piece, row: Row | None = None) -> draft_text.View:
+    cta_text, cta_route = await piece_fields.own_cta(call.session, piece)  # only on a new-flow channel
+    return draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, _text(call.settings, "cta_links"), piece.kind, str(((row.details if row else None) or {}).get("competitor") or ""), cta_text, cta_route)  # the piece's own call to action wins over the draft's; a structured draft becomes the words and meta Framer needs; plain text is as it was
 
 
 def _start(channel: Channel):
     async def start(call: Call, piece: Piece, row: Row) -> Outcome:
         """On final approval: one draft item in the channel's collection. An item the row already knows of is never made twice (and Framer is asked by CRM ID, so even a lost row finds its item)."""
-        seen = _view(call, piece, row)
+        seen = await _view(call, piece, row)
         await _check_ready(call, piece, row, channel, seen)
         if row.external_id:
             return Outcome(state="staged")
@@ -170,7 +171,7 @@ def _update(channel: Channel):
         collection_id = str(details.get("collection_id") or "")
         if not row.external_id or not collection_id:
             raise ToolSaysNo(NO_ITEM)
-        seen = _view(call, piece, row)
+        seen = await _view(call, piece, row)
         await _check_ready(call, piece, row, channel, seen)
         item = await _asking(call.client.find_item(collection_id, str(piece.id)))
         if item is None:
