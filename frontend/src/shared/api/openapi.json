@@ -15189,7 +15189,7 @@
           },
           "reached": {
             "default": 0,
-            "description": "Different people touched in the period (any email, call or LinkedIn touch of the campaign).",
+            "description": "Different people touched in the period (any email, call or LinkedIn touch of the campaign), plus anyone who answered it, so replies are never above it.",
             "title": "Reached",
             "type": "integer"
           },
@@ -16637,7 +16637,7 @@
           },
           "reached": {
             "default": 0,
-            "description": "Different people touched in the period (any email, call or LinkedIn touch of the campaign).",
+            "description": "Different people touched in the period (any email, call or LinkedIn touch of the campaign), plus anyone who answered it, so replies are never above it.",
             "title": "Reached",
             "type": "integer"
           },
@@ -44934,7 +44934,7 @@
           },
           "reached": {
             "default": 0,
-            "description": "Different people touched in the period (any email, call or LinkedIn touch of the campaign).",
+            "description": "Different people touched in the period (any email, call or LinkedIn touch of the campaign), plus anyone who answered it, so replies are never above it.",
             "title": "Reached",
             "type": "integer"
           },

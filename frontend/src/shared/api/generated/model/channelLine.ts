@@ -31,7 +31,7 @@ export interface ChannelLine {
   note?: ChannelLineNote;
   other: number;
   positive: number;
-  /** Different people touched in the period (any email, call or LinkedIn touch of the campaign). */
+  /** Different people touched in the period (any email, call or LinkedIn touch of the campaign), plus anyone who answered it, so replies are never above it. */
   reached?: number;
   replies: number;
   /** The channel by rep. Empty for a rep line, and for someone who only sees their own campaigns. */
