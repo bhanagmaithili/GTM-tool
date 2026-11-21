@@ -1,38 +1,31 @@
-"""The per-channel "new flow" flag: OFF for every channel until Raghav switches it on. Nothing in Content > Plan or Research reads a channel that is off.
+"""The per-channel "new flow" flag: it is the channel's own ``new_flow`` switch (``mp_channel.new_flow``, set from Workflows > Channels), OFF for every channel until Raghav switches it on. Nothing in Content > Plan
+or Research reads a channel that is off.
 
-Stored in the Marketing settings map (sourcing_settings.event_sweeps) under ``content_plan_new_flow`` as a list of channel names until the channel setup record (Phase 1 track A) holds it; then
-only ``channels_on`` changes. A channel is matched by its name, case and spacing ignored, the same loose rule the plan uses.
+A channel is matched by its name, case, spacing and a trailing count such as "(5)" ignored, the same loose rule the plan uses to tie a sequence's channel name to its channel.
 """
 from __future__ import annotations
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm.attributes import flag_modified
 
-from gtm.modules.sourcing.settings import load
-
-KEY = "content_plan_new_flow"
+from gtm.modules.marketing_plan import program_match
+from gtm.modules.marketing_plan.models import ChannelRecord
 
 
 def norm(channel: str | None) -> str:
-    return " ".join((channel or "").lower().split())
+    return program_match.channel_key(channel, loose=True)
 
 
 async def channels_on(session: AsyncSession) -> set[str]:
-    return {norm(c) for c in ((await load(session)).event_sweeps or {}).get(KEY) or [] if isinstance(c, str)}
+    return {norm(name) for name in (await session.scalars(select(ChannelRecord.name).where(ChannelRecord.new_flow.is_(True)))).all()}
 
 
 async def is_on(session: AsyncSession, channel: str | None) -> bool:
     return bool(channel) and norm(channel) in await channels_on(session)
 
 
-async def set_channel(session: AsyncSession, channel: str, on: bool) -> list[str]:
-    row = await load(session)
-    stored = dict(row.event_sweeps or {})
-    names = [c for c in stored.get(KEY) or [] if isinstance(c, str) and norm(c) != norm(channel)]
-    if on:
-        names.append(channel.strip())
-    stored[KEY] = sorted(names, key=norm)
-    row.event_sweeps = stored
-    flag_modified(row, "event_sweeps")
-    await session.commit()
-    return stored[KEY]
+async def channel_of(session: AsyncSession, name: str | None) -> ChannelRecord | None:
+    """The channel record a sequence's channel name stands for."""
+    if not name:
+        return None
+    return next((c for c in (await session.scalars(select(ChannelRecord).order_by(ChannelRecord.sort_order, ChannelRecord.name))).all() if norm(c.name) == norm(name)), None)

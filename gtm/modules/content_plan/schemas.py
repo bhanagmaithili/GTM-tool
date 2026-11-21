@@ -65,15 +65,6 @@ class ContentPlanPeopleIn(BaseModel):
     planners: list[uuid.UUID] | None = None
 
 
-class ContentNewFlowIn(BaseModel):
-    channel: str = Field(min_length=1, max_length=120)
-    on: bool
-
-
-class ContentNewFlowView(BaseModel):
-    channels: list[str]
-
-
 class ContentPlanAccess(BaseModel):
     admin: bool
     research: bool

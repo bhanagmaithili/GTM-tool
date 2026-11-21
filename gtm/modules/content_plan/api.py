@@ -6,8 +6,8 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.content_plan import access, flag, research
-from gtm.modules.content_plan.schemas import ResearchKeywordsIn, ContentPlanAccess, ContentNewFlowIn, ContentNewFlowView, ContentPlanPeopleIn, ContentPlanPeople, ResearchItem, ResearchList, ResearchSuggestIn
+from gtm.modules.content_plan import access, research
+from gtm.modules.content_plan.schemas import ResearchKeywordsIn, ContentPlanAccess, ContentPlanPeopleIn, ContentPlanPeople, ResearchItem, ResearchList, ResearchSuggestIn
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -46,18 +46,6 @@ async def put_people(body: ContentPlanPeopleIn, session: DbSession, _: access.Ad
     named = await access.save_people(session, change)
     ids = {i for v in named.values() for i in v}
     return ContentPlanPeople(researchers=named["researchers"], planners=named["planners"], names=await research.names_of(session, ids))
-
-
-@router.get("/new-flow", response_model=ContentNewFlowView)
-async def get_new_flow(session: DbSession, _: access.Admin) -> ContentNewFlowView:
-    return ContentNewFlowView(channels=sorted(await flag.channels_on(session)))
-
-
-@router.put("/new-flow", response_model=ContentNewFlowView)
-async def put_new_flow(body: ContentNewFlowIn, session: DbSession, _: access.Admin) -> ContentNewFlowView:
-    """Switch one channel onto the new flow (off by default). Changes nothing on any existing sequence."""
-    await flag.set_channel(session, body.channel, body.on)
-    return ContentNewFlowView(channels=sorted(await flag.channels_on(session)))
 
 
 @router.get("/research", response_model=ResearchList)

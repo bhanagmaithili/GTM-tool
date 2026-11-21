@@ -4,12 +4,13 @@ from __future__ import annotations
 import uuid
 from datetime import date, timedelta
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from gtm.modules.content_plan import research
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.google_sync.models import SearchQueryRow
+from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.platform import workspace
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import bearer, make_user, token_for
@@ -43,6 +44,22 @@ async def _name(api, raghav, vinay, harika):
     assert done.status_code == 200, done.text
 
 
+async def switch_flow(session, channel, on=True):
+    """The channel's own new-flow switch (mp_channel.new_flow, set from Workflows > Channels): off for every channel until someone turns it on."""
+    row = await session.scalar(select(ChannelRecord).where(ChannelRecord.name == channel))
+    if row is None:
+        motion = await session.scalar(select(MotionRecord).where(MotionRecord.key == "be-found"))
+        if motion is None:
+            motion = MotionRecord(key="be-found", letter="A", name="Be found", program_value="be-found")
+            session.add(motion)
+            await session.flush()
+        row = ChannelRecord(motion_id=motion.id, name=channel, state="on_track")
+        session.add(row)
+    row.new_flow = on
+    await session.flush()
+    return row
+
+
 async def _slot(session, *, channel=CHANNEL, slot_state="in_queue", publish_on=None, theme=None, on=True, api=None, raghav=None):
     seq = Sequence(id=uuid.uuid4(), name=f"{channel} sequence", channel=channel, start_date=date(2026, 12, 1), status="approved")
     session.add(seq)
@@ -50,9 +67,7 @@ async def _slot(session, *, channel=CHANNEL, slot_state="in_queue", publish_on=N
     run = Run(id=uuid.uuid4(), sequence_id=seq.id, period_start=publish_on or date(2026, 12, 7), publish_on=publish_on or date(2026, 12, 7), slot_state=slot_state, theme=theme)
     session.add(run)
     await session.flush()
-    if on:
-        done = await api.put(f"{BASE}/new-flow", headers=raghav[1], json={"channel": channel, "on": True})
-        assert done.status_code == 200, done.text
+    await switch_flow(session, channel, on)
     return run
 
 
@@ -156,7 +171,7 @@ async def test_who_may_open_what(api, db_session):
     finance, agency = await _person(db_session, "finance"), await _person(db_session, "agency")
     research_routes = [("get", f"{BASE}/research", None), ("post", f"{BASE}/research/{run.id}/suggest", {}), ("put", f"{BASE}/research/{run.id}/keywords", {"keywords": [{"keyword": "x"}]}),
                        ("post", f"{BASE}/research/{run.id}/approve", None), ("post", f"{BASE}/research/{run.id}/reject", None)]
-    admin_routes = [("get", f"{BASE}/people", None), ("put", f"{BASE}/people", {}), ("get", f"{BASE}/new-flow", None), ("put", f"{BASE}/new-flow", {"channel": CHANNEL, "on": True})]
+    admin_routes = [("get", f"{BASE}/people", None), ("put", f"{BASE}/people", {})]
 
     async def call(who, method, url, body):
         return (await getattr(api, method)(url, headers=who[1], **({"json": body} if body is not None else {}))).status_code
@@ -169,7 +184,7 @@ async def test_who_may_open_what(api, db_session):
             assert await call(who, method, url, body) == 403, (method, url)
     for who in (raghav, ceo, vinay):
         assert await call(who, "get", f"{BASE}/research", None) == 200
-    assert await call(ceo, "get", f"{BASE}/people", None) == 200 and await call(raghav, "get", f"{BASE}/new-flow", None) == 200
+    assert await call(ceo, "get", f"{BASE}/people", None) == 200
     assert (await api.get(f"{BASE}/access", headers=vinay[1])).json() == {"admin": False, "research": True, "plan": False}
     assert (await api.get(f"{BASE}/access", headers=harika[1])).json() == {"admin": False, "research": False, "plan": True}
     assert (await api.get(f"{BASE}/access", headers=raghav[1])).json() == {"admin": True, "research": True, "plan": True}
