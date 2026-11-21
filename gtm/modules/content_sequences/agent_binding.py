@@ -78,10 +78,10 @@ async def _reason(session: AsyncSession, agent_name: str, bound: Binding | None)
         return await agent.unavailable(session, agent_name)
     if bound.refusal:
         return bound.refusal
+    if bound.stub:
+        return None  # the in-CRM stub never reaches Studio and costs nothing: no switch is needed for it
     if not await agent.switch_on(session):
         return "Agent drafting is switched off, so this Draft step is for a person to write."
-    if bound.stub:
-        return None
     slot = await session.get(StudioJobSlotRecord, bound.slot_key or "")
     return None if slot is not None and slot.ready else f"The Studio agent '{bound.name}' chosen on this channel isn't set up yet, so this Draft step is for a person to write."
 

@@ -37,7 +37,7 @@ async def template_steps(session: AsyncSession, channel: str) -> list[Step] | No
             offset_days=t.offset_days,
             channel=None,
             approver_id=(t.approver_id or first_approver) if t.kind == "approve" else None,
-            agent=t.studio_agent or None,
+            agent="pipeline" if t.kind == "agent" else None,  # the slot key the draft step runs on; WHICH agent drafts (the stub or a Studio agent) is read from the channel template by agent_binding (the hard guard)
         )
         for i, t in enumerate(steps)
     ]

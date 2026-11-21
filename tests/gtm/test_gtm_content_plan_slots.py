@@ -201,12 +201,11 @@ async def test_a_complete_brief_puts_the_slot_in_the_queue_and_an_incomplete_one
     assert part.status_code == 200 and part.json()["slot_state"] == "to_plan"
     assert part.json()["missing"] == ["A keyword set", "An angle"] and part.json()["brief"]["cta"] == "Book a demo"
     done = await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json=FULL)
-    assert done.json()["slot_state"] == "in_queue" and done.json()["missing"] == []
+    assert done.json()["slot_state"] == "triggered" and done.json()["missing"] == []  # complete: it starts at once (no waiting for the daily job)
     listed = (await api.get(f"{BASE}/slots", headers=harika[1])).json()
-    assert [i["run_id"] for i in listed["in_queue"]] == [str(run.id)] and len(listed["to_plan"]) == 3 and listed["channels"] == [CHANNEL]
+    assert listed["in_queue"] == [] and len(listed["to_plan"]) == 3 and listed["channels"] == [CHANNEL]
     assert [i["run_id"] for i in (await api.get(f"{BASE}/slots", headers=harika[1], params={"channel": "Other"})).json()["to_plan"]] == []
-    cleared = await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json={**FULL, "topic": ""})
-    assert cleared.json()["slot_state"] == "to_plan"  # taking the topic away puts it back
+    assert (await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json={**FULL, "topic": ""})).status_code == 409  # started: the brief is closed
 
 
 async def test_lists_only_accept_values_from_the_spec_and_proof_points_only_the_approved_kinds(api, db_session):
@@ -223,18 +222,25 @@ async def test_the_approved_research_set_is_the_keyword_set_and_a_withdrawn_one_
     raghav, _ceo, vinay, harika, _other = await _team(db_session)
     await _name(api, raghav, vinay, harika)
     _, run = await _slot(db_session, api, raghav)
+    rid = run.id
     body = {**FULL, "keyword_source": "approved_set", "hand_keywords": []}
-    waiting = await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json=body)
+    waiting = await api.put(f"{BASE}/slots/{rid}/brief", headers=harika[1], json=body)
     assert waiting.json()["slot_state"] == "to_plan" and any("approved keyword set" in m for m in waiting.json()["missing"])
-    db_session.add(ResearchSet(id=uuid.uuid4(), run_id=run.id, keywords=[{"keyword": "psa billing", "impressions": 300, "clicks": 9, "source": "search_console"}], state="suggested"))
+    db_session.add(ResearchSet(id=uuid.uuid4(), run_id=rid, keywords=[{"keyword": "psa billing", "impressions": 300, "clicks": 9, "source": "search_console"}], state="suggested"))
     await db_session.commit()
-    assert (await api.post(f"{BASE}/research/{run.id}/approve", headers=vinay[1])).status_code == 200
-    ready = await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json=body)
-    assert ready.json()["slot_state"] == "in_queue" and ready.json()["research_state"] == "approved" and ready.json()["research_keywords"][0]["keyword"] == "psa billing"
-    assert (await api.post(f"{BASE}/research/{run.id}/reject", headers=vinay[1])).status_code == 200
+    assert (await api.post(f"{BASE}/research/{rid}/approve", headers=vinay[1])).status_code == 200
+    db_session.expire_all()
+    assert (await db_session.get(Run, rid)).slot_state == "triggered"  # the approval completed the brief, so the slot started
+    (await db_session.get(Run, rid)).slot_state = "to_plan"  # reopen it to save the brief again with the approved set in place
+    await db_session.commit()
+    ready = await api.put(f"{BASE}/slots/{rid}/brief", headers=harika[1], json=body)
+    assert ready.json()["slot_state"] == "triggered" and ready.json()["research_state"] == "approved" and ready.json()["research_keywords"][0]["keyword"] == "psa billing"
+    (await db_session.get(Run, rid)).slot_state = "in_queue"  # a slot left In queue (not yet started) when the set is withdrawn
+    await db_session.commit()
+    assert (await api.post(f"{BASE}/research/{rid}/reject", headers=vinay[1])).status_code == 200
     await slots.trigger_due(db_session, MON + timedelta(days=60), utc_now_naive())
-    await db_session.refresh(await db_session.get(Run, run.id))
-    assert (await db_session.get(Run, run.id)).slot_state == "to_plan"  # its keyword set was withdrawn: it does not start, it goes back to its owner
+    await db_session.refresh(await db_session.get(Run, rid))
+    assert (await db_session.get(Run, rid)).slot_state == "to_plan"  # its keyword set was withdrawn: it does not start, it goes back to its owner
 
 
 async def test_the_publish_date_moves_by_up_to_five_working_days_on_a_working_day_without_a_clash(api, db_session):
@@ -252,23 +258,64 @@ async def test_the_publish_date_moves_by_up_to_five_working_days_on_a_working_da
 # ---- triggering ----
 
 
-async def test_a_queued_slot_starts_on_its_day_with_its_brief_and_only_sets_waiting_when_an_agent_step_exists(api, db_session):
+async def test_a_complete_brief_starts_the_slot_at_once_with_its_brief_and_only_sets_waiting_when_an_agent_step_exists(api, db_session):
     raghav, _ceo, vinay, harika, _other = await _team(db_session)
     await _name(api, raghav, vinay, harika)
     seq, run = await _slot(db_session, api, raghav, steps=True)
-    await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json=FULL)
-    now = utc_now_naive()
     before = [(await db_session.execute(text(f"SELECT count(*) FROM {t}"))).scalar() for t in ("studio_run_log", "content_pieces")]
-    opened = run.period_start + timedelta(days=2)
-    assert await slots.trigger_due(db_session, opened, now) == 1  # no date is waited for: a complete brief with its keyword set starts the slot
-    fresh = await db_session.get(Run, run.id)
-    await db_session.refresh(fresh)
-    assert fresh.period_start == opened  # the slot opened today
+    rid = run.id
+    saved = await api.put(f"{BASE}/slots/{rid}/brief", headers=harika[1], json=FULL)
+    assert saved.status_code == 200 and saved.json()["slot_state"] == "triggered"  # started on save: no waiting for the daily job
+    db_session.expire_all()
+    fresh = await db_session.get(Run, rid)
+    assert fresh.period_start == utc_now_naive().date()  # the slot opened today
     assert fresh.slot_state == "triggered" and fresh.theme == "PSA billing" and "Reader: CFO" in fresh.notes and "Angle: How-to" in fresh.notes and "Notes: Keep it short." in fresh.notes
-    assert fresh.agent_state == "waiting" and fresh.piece_id is None and fresh.agent_run_id is None  # waiting only: the runner's switch and the pay gate decide
+    assert fresh.agent_state == "waiting" and fresh.piece_id is None and fresh.agent_run_id is None  # waiting only: the runner's switch, the agent switch and the pay gate decide
     assert before == [(await db_session.execute(text(f"SELECT count(*) FROM {t}"))).scalar() for t in ("studio_run_log", "content_pieces")]
-    assert (await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json=FULL)).status_code == 409  # started: the brief is closed
+    assert (await api.put(f"{BASE}/slots/{rid}/brief", headers=harika[1], json=FULL)).status_code == 409  # started: the brief is closed
     assert [i.run_id for i in (await slots.listing(db_session)).in_queue] == []
+
+
+async def test_the_daily_sweep_still_starts_a_slot_left_in_queue_and_opens_it_that_day(api, db_session):
+    raghav, _ceo, vinay, harika, _other = await _team(db_session)
+    await _name(api, raghav, vinay, harika)
+    seq, run = await _slot(db_session, api, raghav, steps=True)
+    rid = run.id
+    await api.put(f"{BASE}/slots/{rid}/brief", headers=harika[1], json=FULL)
+    db_session.expire_all()
+    fresh = await db_session.get(Run, rid)
+    fresh.slot_state, fresh.agent_state = "in_queue", None  # as if it had been left queued
+    await db_session.commit()
+    opened = utc_now_naive().date() + timedelta(days=2)
+    assert await slots.trigger_due(db_session, opened, utc_now_naive()) == 1
+    db_session.expire_all()
+    again = await db_session.get(Run, rid)
+    assert again.slot_state == "triggered" and again.period_start == opened and again.agent_state == "waiting"
+
+
+async def test_the_researchers_approval_starts_a_slot_whose_brief_was_otherwise_complete(api, db_session):
+    raghav, _ceo, vinay, harika, _other = await _team(db_session)
+    await _name(api, raghav, vinay, harika)
+    _, run = await _slot(db_session, api, raghav, steps=True)
+    rid = run.id
+    body = {**FULL, "keyword_source": "approved_set", "hand_keywords": []}
+    assert (await api.put(f"{BASE}/slots/{rid}/brief", headers=harika[1], json=body)).json()["slot_state"] == "to_plan"  # waiting for the keyword set
+    db_session.add(ResearchSet(id=uuid.uuid4(), run_id=rid, keywords=[{"keyword": "psa billing", "impressions": 300, "clicks": 9, "source": "search_console"}], state="suggested"))
+    await db_session.commit()
+    assert (await api.post(f"{BASE}/research/{rid}/approve", headers=vinay[1])).status_code == 200
+    db_session.expire_all()
+    started = await db_session.get(Run, rid)
+    assert started.slot_state == "triggered" and started.agent_state == "waiting" and started.theme == "PSA billing"
+
+
+async def test_a_slot_on_a_flow_off_channel_is_never_started_by_a_save(api, db_session):
+    raghav, _ceo, vinay, harika, _other = await _team(db_session)
+    await _name(api, raghav, vinay, harika)
+    _, run = await _slot(db_session, api, raghav)
+    await switch_flow(db_session, CHANNEL, False)
+    await db_session.commit()
+    assert (await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json=FULL)).status_code in (403, 409)
+    assert (await db_session.get(Run, run.id)).slot_state != "triggered"
 
 
 async def test_a_slot_on_a_sequence_with_no_agent_step_starts_with_no_agent_state(api, db_session):
@@ -291,6 +338,8 @@ async def test_the_approved_keywords_reach_the_runs_research_inputs_without_a_se
     await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json={**FULL, "keyword_source": "approved_set", "hand_keywords": []})
     got = await research_inputs.for_run(db_session, await db_session.get(Run, run.id), None, "article")
     assert any(i["source"] == "research set" and "psa billing (300 impressions, 9 clicks)" in i["summary"] for i in got["research"])
+    (await db_session.get(Run, run.id)).slot_state = "to_plan"  # (the first save started it; reopen it to change the keywords)
+    await db_session.commit()
     hand = await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json=FULL)
     assert hand.status_code == 200
     got = await research_inputs.for_run(db_session, await db_session.get(Run, run.id), None, "article")
