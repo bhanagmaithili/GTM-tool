@@ -27,7 +27,7 @@ def test_each_meeting_is_behind_the_right_numbers():
         found(before, inside, "scheduled"),  # still ahead / unmarked: none of held, no-show, rescheduled
     ]
     out = counts(rows, WINDOW, AE, "ae")
-    assert out == OutreachMeetingCounts(booked=2, booked_in_period=1, booked_future=1, in_period=4, in_period_booked=1, in_period_earlier=3, held=1, no_show=1, rescheduled=1)
+    assert out == OutreachMeetingCounts(booked=2, booked_in_period=1, booked_future=1, in_period=4, in_period_booked=1, in_period_earlier=3, held=1, no_show=1, rescheduled=1, goal_per_week=4.0, goal_target=4.0, goal_percent=50.0)
     assert [in_kind(f, WINDOW, "held") for f in rows] == [False, True, False, False, False]
 
 
@@ -37,3 +37,15 @@ def test_an_ae_is_credited_by_the_account_an_sdr_by_the_outreach_and_anyone_else
     two = found(START, START, ae=other_ae, sdr=SDR)
     assert mine([one, two], WINDOW, AE, "ae") == [one] and mine([one, two], WINDOW, SDR, "sdr") == [two]
     assert mine([one, two], WINDOW, AE, "admin") == [one] and mine([one, two], WINDOW, SDR, "admin") == [two]
+
+
+def test_goal_percent_scales_with_the_weeks_in_the_period_and_differs_by_role():
+    from gtm.modules.analytics.outreach_meetings import goal
+
+    week = Window(START, START + timedelta(days=7))
+    month = Window(START, START + timedelta(days=28))
+    assert goal(2, week, "ae") == (4.0, 4.0, 50.0) and goal(3, week, "sdr") == (3.0, 3.0, 100.0)
+    assert goal(8, month, "ae") == (4.0, 16.0, 50.0)  # four weeks: target 16
+    assert goal(1, month, "sdr")[1:] == (12.0, 8.3)
+    assert goal(5, week, "admin") == (None, None, None)
+    assert goal(1, Window(START, START + timedelta(hours=5)), "ae")[1] == 0.57  # a part day counts as a day over seven

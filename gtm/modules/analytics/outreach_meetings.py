@@ -30,6 +30,8 @@ from gtm.platform.ownership import credited_ae
 TOUCH_WITHIN = dt.timedelta(days=60)
 OUTBOUND = {"call": "Call", "email": "Email", "linkedin_connect": "LinkedIn connect", "linkedin_message": "LinkedIn message"}
 HELD, NO_SHOW, RESCHEDULED = "completed", "no_show", "rescheduled"
+# Meetings booked a week each person is held to (Rakesh, 21 Nov): the Goal % is meetings booked over this times the weeks in the period.
+GOAL_PER_WEEK = {"ae": 4.0, "sdr": 3.0}
 
 
 @dataclass(frozen=True)
@@ -138,8 +140,20 @@ def in_kind(f: Found, window: Window, kind: str) -> bool:
     }.get(kind, False)  # fmt: skip
 
 
+def goal(booked: int, window: Window, role: str) -> tuple[float | None, float | None, float | None]:
+    """(per week, target for the period, percent) for an AE or an SDR; a period's weeks are its calendar days over seven."""
+    per_week = GOAL_PER_WEEK.get(role)
+    if per_week is None:
+        return None, None, None
+    days = max(-(-(window.end - window.start).total_seconds() // 86400), 1)
+    target = per_week * days / 7
+    return per_week, round(target, 2), round(100 * booked / target, 1)
+
+
 def counts(found: list[Found], window: Window, person: uuid.UUID, role: str):
     from gtm.modules.analytics.meeting_schemas import OutreachMeetingCounts
 
     mine_ = mine(found, window, person, role)
-    return OutreachMeetingCounts(**{kind: sum(in_kind(f, window, kind) for f in mine_) for kind in OutreachMeetingCounts.model_fields})
+    made = {kind: sum(in_kind(f, window, kind) for f in mine_) for kind in OutreachMeetingCounts.model_fields if not kind.startswith("goal")}
+    per_week, target, percent = goal(made["booked"], window, role)
+    return OutreachMeetingCounts(**made, goal_per_week=per_week, goal_target=target, goal_percent=percent)

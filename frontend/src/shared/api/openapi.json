@@ -69468,6 +69468,42 @@
             "title": "Booked In Period",
             "type": "integer"
           },
+          "goal_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Meetings booked a week this person is held to: 4 for an AE, 3 for an SDR; None for anyone else.",
+            "title": "Goal Per Week"
+          },
+          "goal_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Meetings booked over goal_target, in percent. Red under 50, orange 50 to 75, green above 75 on the page.",
+            "title": "Goal Percent"
+          },
+          "goal_target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "goal_per_week times the weeks in the period (a part week counts as a whole day count over 7).",
+            "title": "Goal Target"
+          },
           "held": {
             "default": 0,
             "description": "Of those, held (completed).",

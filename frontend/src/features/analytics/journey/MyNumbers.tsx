@@ -20,6 +20,7 @@ import { ActivityKindSheet, type KindDrill } from "./ActivityKindSheet";
 import { MineActivityList } from "./MineActivityList";
 import { CampaignsTab } from "../campaigns/CampaignsTab";
 import { CardTitle } from "./CardTitle";
+import { goalSub, goalTone } from "./GoalPercent";
 import { bookedSub, NO_MEETINGS, OutreachMeetingsSheet, periodSub } from "./OutreachMeetingsSheet";
 import { FunnelRows } from "./FunnelRows";
 import { MomentumBar } from "./MomentumBar";
@@ -85,6 +86,9 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
           </>
         ) : null}
         <StatTile label="Meetings booked" onOpen={() => setMeetings("booked")} value={formatNumber(outreach.booked ?? 0)} detail={bookedSub(outreach) || undefined} hint="First meetings from outreach booked in the period: no open deal at the account when it was booked, and an outbound step reached someone there in the 60 days before. Deal meetings are not counted." />
+        {outreach.goal_percent !== null && outreach.goal_percent !== undefined ? (
+          <StatTile label="Goal %" value={`${Math.round(outreach.goal_percent)}%`} tone={{ danger: "bad", warning: "warn", success: "good" }[goalTone(outreach.goal_percent)] as "bad" | "warn" | "good"} detail={`${goalSub(outreach.booked, outreach.goal_target)} meetings booked`} hint="Meetings booked over your goal for the period: 4 a week for an AE, 3 for an SDR, times the weeks in the period. Red under 50%, orange 50 to 75%, green above 75%." />
+        ) : null}
         <StatTile label="Meetings in period" onOpen={() => setMeetings("in_period")} value={formatNumber(outreach.in_period ?? 0)} detail={periodSub(outreach) || undefined} hint="The same first meetings whose meeting date is inside the period, with how many were held, no-shows or rescheduled." />
       </div>
       {meetings ? <OutreachMeetingsSheet drill={{ repId: "", repName: "You", column: meetings, counts: outreach }} scope={scope} onClose={() => setMeetings(null)} /> : null}

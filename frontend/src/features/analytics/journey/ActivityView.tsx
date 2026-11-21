@@ -11,6 +11,7 @@ import { Card, CardHeader, ErrorState } from "@/shared/ui";
 import { StillLoading } from "../StillLoading";
 import { ActivitySheet, type ActivityDrill } from "../ActivitySheet";
 import { answeredLabel } from "../answered";
+import { goalSub, goalTone } from "./GoalPercent";
 import { bookedSub, NO_MEETINGS, OutreachMeetingsSheet, periodSub, type MeetingDrill } from "./OutreachMeetingsSheet";
 import { ActivityKindSheet, type KindDrill } from "./ActivityKindSheet";
 import { scopeLabel, scopeRange, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
@@ -59,6 +60,7 @@ function columns(open: Open, openKind: OpenKind, ae: boolean, others = false, ac
     ...(ae && !others ? [{ key: "new_meetings", label: "New meetings", hint: "Deals they own where the account reached Demo scheduled for the first time in the period, each once, on the day it got there. A repeat meeting, or a deal coming back to Demo scheduled, isn't new.", value: (r: RepActivity) => r.new_meetings, open: (r: RepActivity) => open(r, "ae_new_meetings", "New meetings") }] : []),
     { key: "meetings_booked", label: "Meetings booked", hint: "First meetings from outreach booked (created) in the period: no open deal at the account when it was booked, and an outbound step reached someone there in the 60 days before. Deal meetings are not counted. An AE gets the accounts they own, an SDR the meetings their outreach led to.", value: (r) => (r.outreach ?? NO_MEETINGS).booked ?? 0, sub: (r) => bookedSub(r.outreach ?? NO_MEETINGS), open: openMeetings ? (r) => openMeetings(r, "booked") : undefined },
     { key: "meetings_in_period", label: "Meetings in period", hint: "The same first meetings whose meeting date is inside the period, with what became of them: held, no-shows, rescheduled. A meeting still ahead is none of these yet.", value: (r) => (r.outreach ?? NO_MEETINGS).in_period ?? 0, sub: (r) => periodSub(r.outreach ?? NO_MEETINGS), open: openMeetings ? (r) => openMeetings(r, "in_period") : undefined },
+    { key: "goal", label: "Goal %", hint: "Meetings booked over the goal for the period: 4 a week for an AE, 3 for an SDR, times the weeks in the period. Red under 50%, orange 50 to 75%, green above 75%; the percentage is always shown.", value: (r) => ((r.outreach ?? NO_MEETINGS).goal_percent === null || (r.outreach ?? NO_MEETINGS).goal_percent === undefined ? null : `${Math.round((r.outreach ?? NO_MEETINGS).goal_percent as number)}%`), sub: (r) => goalSub((r.outreach ?? NO_MEETINGS).booked, (r.outreach ?? NO_MEETINGS).goal_target), noTotal: true, tone: (r) => ((r.outreach ?? NO_MEETINGS).goal_percent === null || (r.outreach ?? NO_MEETINGS).goal_percent === undefined ? undefined : goalTone((r.outreach ?? NO_MEETINGS).goal_percent as number)) },
     { key: "demos", label: "Demos held", hint: others ? "Deals they own or sourced reaching Demo done in the period, each once." : ae ? "Deals they own reaching Demo done in the period, each once." : "Deals they sourced reaching Demo done in the period, each once.", value: (r) => r.demos, open: (r) => open(r, dealList(r, "ae_demos_done", "demos_done", "either_demos_done"), "Demos held") },
     { key: "qualified", label: "Qualified", value: (r) => r.qualified, open: (r) => open(r, dealList(r, "ae_demos_converted", "demos_converted", "either_demos_converted"), "Qualified") },
     { key: "overdue", label: "Overdue tasks", value: (r) => r.overdue, alert: (r) => r.overdue > 10 },
@@ -96,7 +98,7 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
   const openKind: OpenKind = (row, found) => setKindDrill({ ...found, repId: row.id, repName: row.name });
   const targetLine = [
     targets.emails_sent ? `${targets.emails_sent} emails` : "",
-    targets.demos_booked ? `${targets.demos_booked} meetings booked` : "",
+
     targets.calls_connected ? `${targets.calls_connected} calls connected` : "",
   ].filter(Boolean).join(", ");
   return (
@@ -112,9 +114,11 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
       <Section icon={<Headset aria-hidden className="size-4 text-fg-muted" />} title="SDRs">
         <NumberTable rows={sdrs} columns={columns(open, openKind, false, false, toAccounts, toMeetings)} total rowKey={(r) => r.id} first={{ label: "SDR", value: (r) => r.name }} />
         {targetLine && scope.windowDays === 7 && !scope.from ? <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Weekly targets: {targetLine}.</p> : null}
+        <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Meetings goal: {sdrs[0]?.outreach?.goal_per_week ?? 3} booked a week for each SDR; Goal % is meetings booked over the goal for the period's weeks.</p>
       </Section>
       <Section icon={<Briefcase aria-hidden className="size-4 text-fg-muted" />} title="AEs">
         <NumberTable rows={aes} columns={columns(open, openKind, true, false, toAccounts, toMeetings)} total rowKey={(r) => r.id} first={{ label: "AE", value: (r) => r.name }} />
+        {aes.length ? <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Meetings goal: {aes[0]?.outreach?.goal_per_week ?? 4} booked a week for each AE; Goal % is meetings booked over the goal for the period's weeks.</p> : null}
       </Section>
       <Section icon={<UserRound aria-hidden className="size-4 text-fg-muted" />} title="Also selling" hint="They hold deals or reached out but aren't on the sales plan, so the plan's measures don't apply.">
         <NumberTable rows={others} columns={columns(open, openKind, true, true, toAccounts, toMeetings)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />

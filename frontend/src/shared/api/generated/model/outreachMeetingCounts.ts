@@ -4,6 +4,9 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { OutreachMeetingCountsGoalPerWeek } from './outreachMeetingCountsGoalPerWeek';
+import type { OutreachMeetingCountsGoalPercent } from './outreachMeetingCountsGoalPercent';
+import type { OutreachMeetingCountsGoalTarget } from './outreachMeetingCountsGoalTarget';
 
 /**
  * First meetings from outreach for one person: booked in the period, and with a date in it. Deal meetings are not counted.
@@ -15,6 +18,12 @@ export interface OutreachMeetingCounts {
   booked_future?: number;
   /** Of those, meeting date inside the period. */
   booked_in_period?: number;
+  /** Meetings booked a week this person is held to: 4 for an AE, 3 for an SDR; None for anyone else. */
+  goal_per_week?: OutreachMeetingCountsGoalPerWeek;
+  /** Meetings booked over goal_target, in percent. Red under 50, orange 50 to 75, green above 75 on the page. */
+  goal_percent?: OutreachMeetingCountsGoalPercent;
+  /** goal_per_week times the weeks in the period (a part week counts as a whole day count over 7). */
+  goal_target?: OutreachMeetingCountsGoalTarget;
   /** Of those, held (completed). */
   held?: number;
   /** Meetings whose date is inside the period. */

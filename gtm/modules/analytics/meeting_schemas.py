@@ -22,6 +22,9 @@ class OutreachMeetingCounts(BaseModel):
     held: int = Field(0, description="Of those, held (completed).")
     no_show: int = Field(0, description="Of those, no-shows.")
     rescheduled: int = Field(0, description="Of those, rescheduled. A meeting still ahead, or never marked, is none of these.")
+    goal_per_week: float | None = Field(None, description="Meetings booked a week this person is held to: 4 for an AE, 3 for an SDR; None for anyone else.")
+    goal_target: float | None = Field(None, description="goal_per_week times the weeks in the period (a part week counts as a whole day count over 7).")
+    goal_percent: float | None = Field(None, description="Meetings booked over goal_target, in percent. Red under 50, orange 50 to 75, green above 75 on the page.")
 
 
 class OutreachMeeting(BaseModel):
