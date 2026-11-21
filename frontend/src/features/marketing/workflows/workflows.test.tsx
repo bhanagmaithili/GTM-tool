@@ -154,6 +154,14 @@ describe("Workflows: the steps of a channel the template API does not take", () 
   });
 });
 
+describe("Workflows: a link straight to one section", () => {
+  it("opens the section named in ?open=", () => {
+    h.detail = detail();
+    wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1?open=New%20flow");
+    expect(screen.getByRole("switch", { name: "New flow for this channel" })).toBeTruthy();
+  });
+});
+
 describe("the Workflows menu item", () => {
   it("is listed only with the marketing_admin capability, so nobody else has a menu item", () => {
     const labels = (can: (c: string) => boolean) => navFor(can, "marketing").flatMap((g) => g.items.map((i) => i.label));

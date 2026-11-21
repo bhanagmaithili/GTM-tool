@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 
 import { getWorkflowChannelQueryKey, getWorkflowChannelsQueryKey, useWorkflowChannel, useWorkflowNewFlow, useWorkflowSaveSetup } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
 import type { WorkflowChannelDetail, WorkflowSection, WorkflowStep } from "@/shared/api/generated/model";
@@ -36,6 +36,7 @@ function SectionForm({ section, values, onChange, people, readOnly }: { section:
 /** One channel's setup: Back, then who owns it, its status and the sections of its type. The three piece-based types are editable; the others read-only until their module is built. Nothing is sent or posted. */
 export function ChannelSetupPage() {
   const { channelId } = useParams();
+  const [params] = useSearchParams();
   const query = useWorkflowChannel(channelId ?? "", { query: { enabled: Boolean(channelId) } });
   const queryClient = useQueryClient();
   const save = useWorkflowSaveSetup();
@@ -123,6 +124,7 @@ export function ChannelSetupPage() {
         {ch.editable && data.missing_required.length ? <p className="text-xs text-fg-muted">Still to fill in before it can be Active: {data.missing_required.join("; ")}.</p> : null}
       </>}
       sections={rail}
+      initial={params.get("open") ?? undefined}
     />
   );
 }

@@ -6,7 +6,7 @@ export function SectionFrame({ title, note, muted, children }: { title: string; 
     <section aria-label={title} className={"flex min-w-0 flex-col gap-3 rounded-lg border border-line-subtle bg-surface p-4 break-words " + (muted ? "text-fg-muted" : "")}>
       <h2 className="text-sm font-semibold text-fg">{title}</h2>
       {note ? <p className="text-xs text-fg-muted">{note}</p> : null}
-      <div className="flex min-w-0 flex-col gap-3 overflow-x-auto">{children}</div>
+      <div className="flex min-w-0 flex-col gap-3">{children}</div>
     </section>
   );
 }
