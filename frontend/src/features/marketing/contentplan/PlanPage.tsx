@@ -7,7 +7,7 @@ import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spi
 import { type SlotBrief, type SlotItem, useMoveDate, useSaveBrief, useSlotOptions, useSlots } from "./planApi";
 import { LoadFailed } from "../NoAccess";
 import { AddPieceDialog } from "./PlanParts";
-import { matches, noSequenceTalk, ownersOf, weekLabel, weeksOf } from "./planFilters";
+import { matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
 
 const EMPTY: SlotBrief = { topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null };
 
@@ -80,7 +80,7 @@ export function PlanPage() {
           <LoadFailed error={list.error} title="Plan didn't load" />
         ) : (
           <>
-            {noSequenceTalk(list.data?.notes ?? []).map((n) => (
+            {(list.data?.notes ?? []).map((n) => (
               <p key={n} role="status" className="text-sm text-muted-foreground">
                 {n}
               </p>

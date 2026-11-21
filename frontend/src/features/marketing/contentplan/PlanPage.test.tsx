@@ -19,7 +19,7 @@ vi.mock("./planApi", async (original) => ({
 }));
 
 const brief = (over = {}) => ({ topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null, ...over });
-const slot = (over = {}) => ({ run_id: "r1", channel: "Blog articles", sequence_name: "Blog", publish_on: "2026-12-09", planned_on: "2026-12-09", starts_on: "2026-12-02", slot_state: "to_plan", brief: brief(), missing: ["A topic", "A keyword set"], research_state: "none", research_keywords: [], ...over });
+const slot = (over = {}) => ({ run_id: "r1", channel: "Blog articles", sequence_name: "Blog", publish_on: "2026-12-09", planned_on: "2026-12-09", starts_on: "2026-12-02", slot_state: "to_plan", brief: brief(), missing: ["A topic", "A keyword set"], research_state: "none", research_keywords: [], owner: null, ...over });
 
 function show(entry = "/") {
   return render(
@@ -76,10 +76,10 @@ describe("PlanPage", () => {
     expect(api.move).toHaveBeenCalledWith({ runId: "r1", publishOn: "2026-12-11" });
   });
 
-  it("never mentions a sequence, even when the backend sends a note about one", () => {
-    api.list.mockReturnValue({ to_plan: [], in_queue: [], channels: [], notes: ["Blog articles: no approved sequence, so no slots are made. Approve this channel's sequence first."] });
+  it("shows the backend's note that a channel must be set up and approved", () => {
+    api.list.mockReturnValue({ to_plan: [], in_queue: [], channels: [], notes: ["Employee share kit: set up and approve this channel to start slots."] });
     show();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Employee share kit: set up and approve this channel to start slots.");
   });
 
   it("opens the slot's own drawer when the address names it with ?slot=", () => {
@@ -106,13 +106,12 @@ describe("PlanPage", () => {
     api.error = null;
   });
 
-  it("filters by week and owner, hides any note about a sequence, and adds an unplanned piece", async () => {
+  it("filters by week and owner and adds an unplanned piece with an optional topic", async () => {
     api.list.mockReturnValue({
       to_plan: [slot({ owner: { id: "u1", name: "Harika" } }), slot({ run_id: "r3", publish_on: "2026-12-16", owner: { id: "u2", name: "Vinay" }, brief: brief({ topic: "Second" }) })],
-      in_queue: [], channels: ["Blog articles", "Employee share kit"], notes: ["employee share kit: no approved sequence, so no slots are made.", "Slots come from the goals."],
+      in_queue: [], channels: ["Blog articles", "Employee share kit"], notes: ["Slots come from the goals."],
     });
     show();
-    expect(screen.queryByText(/sequence/i)).toBeNull();
     expect(screen.getByText("Slots come from the goals.")).toBeTruthy();
     expect(screen.getByText("No topic yet")).toBeTruthy();
     expect(screen.getByText("Second")).toBeTruthy();
@@ -127,7 +126,8 @@ describe("PlanPage", () => {
     const dialog = within(screen.getByRole("dialog"));
     await userEvent.selectOptions(dialog.getByRole("combobox", { name: "Channel" }), "Employee share kit");
     await userEvent.type(dialog.getByLabelText("Publish date"), "2026-12-10");
+    await userEvent.type(dialog.getByLabelText("Topic (optional)"), "Kit refresh");
     await userEvent.click(dialog.getByRole("button", { name: "Add to To plan" }));
-    expect(api.add).toHaveBeenCalledWith({ channel: "Employee share kit", publish_on: "2026-12-10" });
+    expect(api.add).toHaveBeenCalledWith({ channel: "Employee share kit", publish_on: "2026-12-10", topic: "Kit refresh" });
   });
 });

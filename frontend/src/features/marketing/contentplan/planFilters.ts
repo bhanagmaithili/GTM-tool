@@ -18,6 +18,3 @@ export function matches(item: SlotItem, week: string, owner: string): boolean {
   if (week && (!item.publish_on || weekStart(item.publish_on) !== week)) return false;
   return !owner || item.owner?.id === owner;
 }
-
-/** The page never talks about sequences: the backend's note about one is not shown. */
-export const noSequenceTalk = (notes: string[]) => notes.filter((n) => !/sequence/i.test(n));
