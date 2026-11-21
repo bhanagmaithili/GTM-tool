@@ -115,7 +115,7 @@ async def test_slots_are_made_once_per_date_only_for_a_channel_on_the_new_flow(a
     assert first.status_code == 200 and first.json()["created"] == 4
     runs = await _channel_runs(db_session)
     assert [r.publish_on for r in runs] == [date(2026, 12, 8), date(2026, 12, 10), date(2026, 12, 15), date(2026, 12, 17)]
-    assert all(r.slot_state == "to_plan" and r.period_start == schedule.shift_working(r.publish_on, -5, frozenset()) for r in runs)
+    assert all(r.slot_state == "to_plan" and r.period_start == schedule.shift_working(r.publish_on, -schedule.LEAD_BUSINESS_DAYS, frozenset()) for r in runs)
     again = await api.post(f"{BASE}/slots/create-ahead", headers=raghav[1])
     assert again.json()["created"] == 0 and len(await _channel_runs(db_session)) == 4  # a second run makes no second slot
 
@@ -243,7 +243,7 @@ async def test_the_publish_date_moves_by_up_to_five_working_days_on_a_working_da
     seq, run = await _slot(db_session, api, raghav)  # 8 Dec 2026, a Tuesday
     ok = await api.put(f"{BASE}/slots/{run.id}/publish-on", headers=harika[1], json={"publish_on": "2026-12-14"})
     assert ok.status_code == 200 and ok.json()["publish_on"] == "2026-12-14" and ok.json()["planned_on"] == "2026-12-08"
-    assert ok.json()["starts_on"] == "2026-12-07"
+    assert ok.json()["starts_on"] == "2026-12-09"
     assert (await api.put(f"{BASE}/slots/{run.id}/publish-on", headers=harika[1], json={"publish_on": "2026-12-16"})).status_code == 422  # six working days from the planned 8 Dec... 
     assert (await api.put(f"{BASE}/slots/{run.id}/publish-on", headers=harika[1], json={"publish_on": "2026-12-12"})).status_code == 422  # a Saturday
     second = next(r for r in await _runs(db_session, seq) if r.id != run.id)

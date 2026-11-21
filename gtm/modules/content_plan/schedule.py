@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from gtm.modules.content_plan.output_goal import OutputGoal
 from gtm.modules.content_sequences.service import add_months
 
-LEAD_BUSINESS_DAYS = 5  # a slot starts this many working days before its publish date (spec 5's default Due: "5 business days before"); the flexible step list (task H) will own this
+LEAD_BUSINESS_DAYS = 3  # a slot starts this many working days before its publish date (the requirements: the step runs on the start day, 3 working days before publish); the flexible step list owns it later
 
 
 def is_working(day: date, holidays: frozenset[date]) -> bool:
