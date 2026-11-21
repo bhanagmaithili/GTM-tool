@@ -219,7 +219,7 @@ describe("Booth capture", () => {
   });
 });
 
-describe("the new Marketing menu (spec section 1), only for the people the server names", () => {
+describe("the new Marketing menu (spec section 1), for everyone on the Marketing menu, each entry by their own rights", () => {
   const everything = () => true;
   const labels = (menu: import("@/shared/api/generated/model").ContentPlanMenu | null, role = "marketing") => navFor(everything, "marketing", role, menu).flatMap((g) => g.items.map((i) => i.label));
   const today = labels(null);
@@ -241,6 +241,14 @@ describe("the new Marketing menu (spec section 1), only for the people the serve
     const vinay = navFor(everything, "marketing", "marketing", { new_menu: true, content: ["research"], workflows: false })[0].items;
     expect(vinay[1].to).toBe("/marketing/content/research");
     expect(vinay.map((i) => i.label)).toEqual(expect.arrayContaining(["Review & send", "Sequences"]));
+  });
+
+  it("leaves the Content group out when someone may open none of its pages, and keeps the rest and the old groups", () => {
+    const items = navFor(everything, "marketing", "marketing", { new_menu: true, content: [], workflows: false })[0].items.map((i) => i.label);
+    expect(items.slice(0, 3)).toEqual(["My day", "Events", "Leads"]);
+    expect(items).not.toContain("Content");
+    expect(items).not.toContain("Workflows");
+    expect(items).toEqual(expect.arrayContaining(["Review & send", "Sequences"]));
   });
 
   it("leaves everyone else on today's menu exactly, however the answer came back", () => {
