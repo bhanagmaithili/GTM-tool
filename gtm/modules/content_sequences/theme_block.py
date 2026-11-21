@@ -18,6 +18,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_sequences import agent, run_steps, service
+from gtm.modules.content_sequences.run_seq import require_seq, seq_of
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -56,7 +57,7 @@ async def theme_task(session: AsyncSession, task_id: uuid.UUID):
     run, step = await session.get(Run, ids[0]), await session.get(Step, ids[1])
     if run is None or step is None or step.kind != "theme_request" or step.sequence_id != run.sequence_id:
         return None
-    seq = await session.get(Sequence, run.sequence_id)
+    seq = await seq_of(session, run)
     return None if seq is None else (task, run, seq, step)
 
 
@@ -132,7 +133,7 @@ async def theme_and_start(run_id: uuid.UUID, body: ThemeAndStart, session: DbSes
     run = await session.get(Run, run_id, with_for_update=True)  # one press, one paid run: a second press waits here, then finds the run queued
     if run is None:
         raise NotFound("That run doesn't exist.")
-    seq = await service.get(session, run.sequence_id)
+    seq = await require_seq(session, run)
     found = await _open_theme_task(session, run)
     service.need(may_act(actor, seq, found[0] if found else None), "Only its owner, its creator, an admin or whoever the theme task is assigned to can start the draft.")
     if not body.confirm_paid:
@@ -159,7 +160,7 @@ async def skip_period(run_id: uuid.UUID, body: SkipPeriod, session: DbSession, a
     run = await session.get(Run, run_id, with_for_update=True)
     if run is None:
         raise NotFound("That run doesn't exist.")
-    seq = await service.get(session, run.sequence_id)
+    seq = await require_seq(session, run)
     found = await _open_theme_task(session, run)
     service.need(may_act(actor, seq, found[0] if found else None), "Only its owner, its creator, an admin or whoever the theme task is assigned to can skip the period.")
     reason, now = body.reason.strip(), utc_now_naive()

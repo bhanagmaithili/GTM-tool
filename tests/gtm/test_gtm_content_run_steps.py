@@ -155,14 +155,15 @@ async def test_a_slot_run_made_ahead_on_a_new_flow_channel_gets_its_step_rows_an
     from tests.gtm.test_gtm_content_plan_slots import MON, _channel, _runs
 
     seq = await _channel(db_session, steps=True)  # the channel is ON for the new flow and has one agent step
-    assert await slots.create_ahead(db_session, MON, utc_now_naive())
+    from tests.gtm import legacy_slots
+
+    assert await legacy_slots.make(db_session, seq, MON, utc_now_naive())
     made = await _runs(db_session, seq)
     assert len(made) == 4
     for run in made:
         rows = (await db_session.scalars(select(RunStep).where(RunStep.run_id == run.id))).all()
         assert [(r.kind, r.agent, r.enabled, r.position) for r in rows] == [("agent", "pipeline", True, 0)]
-    again = await slots.create_ahead(db_session, MON, utc_now_naive())
-    assert all(line["created"] == 0 for line in again)  # a second pass makes no second slot and no second copy
+    assert await legacy_slots.make(db_session, seq, MON, utc_now_naive()) == 0  # a second pass makes no second slot and no second copy
     assert len((await db_session.scalars(select(RunStep))).all()) == 4
     steps = await run_steps.steps_for(db_session, seq.id, made[0])
     assert [s.kind for s in steps] == ["agent"] and agent.agent_step(steps) is not None  # a copy on, nothing switched off: the agent step is still the agent step

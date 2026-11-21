@@ -20,6 +20,11 @@ async def channels_on(session: AsyncSession) -> set[str]:
     return {norm(name) for name in (await session.scalars(select(ChannelRecord.name).where(ChannelRecord.new_flow.is_(True)))).all()}
 
 
+async def shown_names(session: AsyncSession) -> dict[str, str]:
+    """Normalised channel name -> the name people see (a slot with no sequence only holds the key)."""
+    return {norm(n): n for n in (await session.scalars(select(ChannelRecord.name))).all()}
+
+
 async def is_on(session: AsyncSession, channel: str | None) -> bool:
     return bool(channel) and norm(channel) in await channels_on(session)
 
