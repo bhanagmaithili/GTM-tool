@@ -21959,42 +21959,6 @@
         "title": "ContentChannelLoad",
         "type": "object"
       },
-      "ContentNewFlowIn": {
-        "properties": {
-          "channel": {
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Channel",
-            "type": "string"
-          },
-          "on": {
-            "title": "On",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "channel",
-          "on"
-        ],
-        "title": "ContentNewFlowIn",
-        "type": "object"
-      },
-      "ContentNewFlowView": {
-        "properties": {
-          "channels": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Channels",
-            "type": "array"
-          }
-        },
-        "required": [
-          "channels"
-        ],
-        "title": "ContentNewFlowView",
-        "type": "object"
-      },
       "ContentPiece": {
         "properties": {
           "accepted_fail": {
@@ -25857,6 +25821,29 @@
           "roles_missing"
         ],
         "title": "CoverageRow",
+        "type": "object"
+      },
+      "CreateAheadResult": {
+        "properties": {
+          "channels": {
+            "description": "Per channel on the new flow: how many slots were made, or why none were.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "channels"
+        ],
+        "title": "CreateAheadResult",
         "type": "object"
       },
       "CreditedDeal": {
@@ -99971,6 +99958,101 @@
         "title": "SkippedAccount",
         "type": "object"
       },
+      "SlotBrief": {
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angle"
+          },
+          "cta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "Book a demo",
+            "title": "Cta"
+          },
+          "hand_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Hand Keywords",
+            "type": "array"
+          },
+          "keyword_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approved_set",
+                  "hand"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved set for this slot (from Research), or keywords typed by hand.",
+            "title": "Keyword Source"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "proof_points": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Proof Points",
+            "type": "array"
+          },
+          "reader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reader"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          }
+        },
+        "title": "SlotBrief",
+        "type": "object"
+      },
       "SlotChange": {
         "properties": {
           "enabled": {
@@ -100121,6 +100203,202 @@
           "key"
         ],
         "title": "SlotCreate",
+        "type": "object"
+      },
+      "SlotItem": {
+        "properties": {
+          "brief": {
+            "$ref": "#/components/schemas/SlotBrief"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "missing": {
+            "description": "What the brief still needs before the slot can go in the queue, in plain words.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "planned_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date the channel schedule gave it; the owner may move it by up to 5 working days.",
+            "title": "Planned On"
+          },
+          "publish_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publish On"
+          },
+          "research_keywords": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchKeyword"
+            },
+            "title": "Research Keywords",
+            "type": "array"
+          },
+          "research_state": {
+            "default": "none",
+            "enum": [
+              "none",
+              "suggested",
+              "approved",
+              "rejected"
+            ],
+            "title": "Research State",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sequence_name": {
+            "title": "Sequence Name",
+            "type": "string"
+          },
+          "slot_state": {
+            "enum": [
+              "to_plan",
+              "in_queue",
+              "triggered"
+            ],
+            "title": "Slot State",
+            "type": "string"
+          },
+          "starts_on": {
+            "description": "The day the slot triggers (its run's period start).",
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "channel",
+          "sequence_name",
+          "publish_on",
+          "starts_on",
+          "slot_state",
+          "brief",
+          "missing"
+        ],
+        "title": "SlotItem",
+        "type": "object"
+      },
+      "SlotList": {
+        "properties": {
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "in_queue": {
+            "items": {
+              "$ref": "#/components/schemas/SlotItem"
+            },
+            "title": "In Queue",
+            "type": "array"
+          },
+          "to_plan": {
+            "items": {
+              "$ref": "#/components/schemas/SlotItem"
+            },
+            "title": "To Plan",
+            "type": "array"
+          }
+        },
+        "required": [
+          "to_plan",
+          "in_queue",
+          "channels"
+        ],
+        "title": "SlotList",
+        "type": "object"
+      },
+      "SlotOptions": {
+        "properties": {
+          "angles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Angles",
+            "type": "array"
+          },
+          "ctas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ctas",
+            "type": "array"
+          },
+          "max_move_days": {
+            "default": 5,
+            "title": "Max Move Days",
+            "type": "integer"
+          },
+          "proof_points": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Proof Points",
+            "type": "array"
+          },
+          "readers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Readers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "readers",
+          "angles",
+          "ctas",
+          "proof_points"
+        ],
+        "title": "SlotOptions",
+        "type": "object"
+      },
+      "SlotPublishIn": {
+        "properties": {
+          "publish_on": {
+            "format": "date",
+            "title": "Publish On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "publish_on"
+        ],
+        "title": "SlotPublishIn",
         "type": "object"
       },
       "SlotRead": {
@@ -129521,67 +129799,6 @@
         ]
       }
     },
-    "/api/v2/content-plan/new-flow": {
-      "get": {
-        "operationId": "get_new_flow",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContentNewFlowView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get New Flow",
-        "tags": [
-          "content-plan"
-        ]
-      },
-      "put": {
-        "description": "Switch one channel onto the new flow (off by default). Changes nothing on any existing sequence.",
-        "operationId": "put_new_flow",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ContentNewFlowIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContentNewFlowView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Put New Flow",
-        "tags": [
-          "content-plan"
-        ]
-      }
-    },
     "/api/v2/content-plan/people": {
       "get": {
         "operationId": "get_people",
@@ -129898,6 +130115,206 @@
           }
         },
         "summary": "Suggest Research",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/slots": {
+      "get": {
+        "operationId": "list_slots",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Slots",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/slots/create-ahead": {
+      "post": {
+        "description": "Make the empty slots now (the daily runner does it too). Makes run rows only: no piece, no task, no agent run.",
+        "operationId": "create_slots_ahead",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateAheadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Slots Ahead",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/slots/options": {
+      "get": {
+        "operationId": "slot_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Slot Options",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/slots/{run_id}/brief": {
+      "put": {
+        "description": "Save the brief. A complete one puts the slot In queue; an incomplete one leaves it in To plan. Starts nothing.",
+        "operationId": "put_slot_brief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlotBrief"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Slot Brief",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/slots/{run_id}/publish-on": {
+      "put": {
+        "operationId": "put_slot_publish_on",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlotPublishIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Slot Publish On",
         "tags": [
           "content-plan"
         ]

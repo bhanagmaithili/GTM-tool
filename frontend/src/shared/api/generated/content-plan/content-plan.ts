@@ -24,17 +24,22 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  ContentNewFlowIn,
-  ContentNewFlowView,
   ContentPlanAccess,
   ContentPlanPeople,
   ContentPlanPeopleIn,
+  CreateAheadResult,
   HTTPValidationError,
   ListResearchParams,
+  ListSlotsParams,
   ResearchItem,
   ResearchKeywordsIn,
   ResearchList,
-  ResearchSuggestIn
+  ResearchSuggestIn,
+  SlotBrief,
+  SlotItem,
+  SlotList,
+  SlotOptions,
+  SlotPublishIn
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -146,178 +151,6 @@ export function useMyAccess<TData = Awaited<ReturnType<typeof myAccess>>, TError
 
 
 /**
- * @summary Get New Flow
- */
-export const getGetNewFlowUrl = () => {
-
-
-  
-
-  return `/api/v2/content-plan/new-flow`
-}
-
-export const getNewFlow = async ( options?: RequestInit): Promise<ContentNewFlowView> => {
-  
-  return apiFetch<ContentNewFlowView>(getGetNewFlowUrl(),
-  {      
-    ...options,
-    method: 'GET'
-    
-    
-  }
-);}
-
-
-
-
-
-export const getGetNewFlowQueryKey = () => {
-    return [
-    `/api/v2/content-plan/new-flow`
-    ] as const;
-    }
-
-    
-export const getGetNewFlowQueryOptions = <TData = Awaited<ReturnType<typeof getNewFlow>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNewFlow>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetNewFlowQueryKey();
-
-  
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNewFlow>>> = ({ signal }) => getNewFlow({ signal, ...requestOptions });
-
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNewFlow>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetNewFlowQueryResult = NonNullable<Awaited<ReturnType<typeof getNewFlow>>>
-export type GetNewFlowQueryError = unknown
-
-
-export function useGetNewFlow<TData = Awaited<ReturnType<typeof getNewFlow>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNewFlow>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getNewFlow>>,
-          TError,
-          Awaited<ReturnType<typeof getNewFlow>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetNewFlow<TData = Awaited<ReturnType<typeof getNewFlow>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNewFlow>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getNewFlow>>,
-          TError,
-          Awaited<ReturnType<typeof getNewFlow>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetNewFlow<TData = Awaited<ReturnType<typeof getNewFlow>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNewFlow>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get New Flow
- */
-
-export function useGetNewFlow<TData = Awaited<ReturnType<typeof getNewFlow>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNewFlow>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetNewFlowQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
-
-  return query;
-}
-
-
-
-
-/**
- * Switch one channel onto the new flow (off by default). Changes nothing on any existing sequence.
- * @summary Put New Flow
- */
-export const getPutNewFlowUrl = () => {
-
-
-  
-
-  return `/api/v2/content-plan/new-flow`
-}
-
-export const putNewFlow = async (contentNewFlowIn: ContentNewFlowIn, options?: RequestInit): Promise<ContentNewFlowView> => {
-  
-  return apiFetch<ContentNewFlowView>(getPutNewFlowUrl(),
-  {      
-    ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      contentNewFlowIn,)
-  }
-);}
-
-
-
-
-export const getPutNewFlowMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putNewFlow>>, TError,{data: ContentNewFlowIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof putNewFlow>>, TError,{data: ContentNewFlowIn}, TContext> => {
-
-const mutationKey = ['putNewFlow'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putNewFlow>>, {data: ContentNewFlowIn}> = (props) => {
-          const {data} = props ?? {};
-
-          return  putNewFlow(data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PutNewFlowMutationResult = NonNullable<Awaited<ReturnType<typeof putNewFlow>>>
-    export type PutNewFlowMutationBody = ContentNewFlowIn
-    export type PutNewFlowMutationError = HTTPValidationError
-
-    /**
- * @summary Put New Flow
- */
-export const usePutNewFlow = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putNewFlow>>, TError,{data: ContentNewFlowIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof putNewFlow>>,
-        TError,
-        {data: ContentNewFlowIn},
-        TContext
-      > => {
-
-      const mutationOptions = getPutNewFlowMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
  * @summary Get People
  */
 export const getGetPeopleUrl = () => {
@@ -878,6 +711,429 @@ export const useSuggestResearch = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSuggestResearchMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary List Slots
+ */
+export const getListSlotsUrl = (params?: ListSlotsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/content-plan/slots?${stringifiedParams}` : `/api/v2/content-plan/slots`
+}
+
+export const listSlots = async (params?: ListSlotsParams, options?: RequestInit): Promise<SlotList> => {
+  
+  return apiFetch<SlotList>(getListSlotsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListSlotsQueryKey = (params?: ListSlotsParams,) => {
+    return [
+    `/api/v2/content-plan/slots`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListSlotsQueryOptions = <TData = Awaited<ReturnType<typeof listSlots>>, TError = HTTPValidationError>(params?: ListSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSlotsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSlots>>> = ({ signal }) => listSlots(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSlotsQueryResult = NonNullable<Awaited<ReturnType<typeof listSlots>>>
+export type ListSlotsQueryError = HTTPValidationError
+
+
+export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TError = HTTPValidationError>(
+ params: undefined |  ListSlotsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSlots>>,
+          TError,
+          Awaited<ReturnType<typeof listSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TError = HTTPValidationError>(
+ params?: ListSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSlots>>,
+          TError,
+          Awaited<ReturnType<typeof listSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TError = HTTPValidationError>(
+ params?: ListSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Slots
+ */
+
+export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TError = HTTPValidationError>(
+ params?: ListSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSlotsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Make the empty slots now (the daily runner does it too). Makes run rows only: no piece, no task, no agent run.
+ * @summary Create Slots Ahead
+ */
+export const getCreateSlotsAheadUrl = () => {
+
+
+  
+
+  return `/api/v2/content-plan/slots/create-ahead`
+}
+
+export const createSlotsAhead = async ( options?: RequestInit): Promise<CreateAheadResult> => {
+  
+  return apiFetch<CreateAheadResult>(getCreateSlotsAheadUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getCreateSlotsAheadMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSlotsAhead>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSlotsAhead>>, TError,void, TContext> => {
+
+const mutationKey = ['createSlotsAhead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSlotsAhead>>, void> = () => {
+          
+
+          return  createSlotsAhead(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSlotsAheadMutationResult = NonNullable<Awaited<ReturnType<typeof createSlotsAhead>>>
+    
+    export type CreateSlotsAheadMutationError = unknown
+
+    /**
+ * @summary Create Slots Ahead
+ */
+export const useCreateSlotsAhead = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSlotsAhead>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSlotsAhead>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getCreateSlotsAheadMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Slot Options
+ */
+export const getSlotOptionsUrl = () => {
+
+
+  
+
+  return `/api/v2/content-plan/slots/options`
+}
+
+export const slotOptions = async ( options?: RequestInit): Promise<SlotOptions> => {
+  
+  return apiFetch<SlotOptions>(getSlotOptionsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getSlotOptionsQueryKey = () => {
+    return [
+    `/api/v2/content-plan/slots/options`
+    ] as const;
+    }
+
+    
+export const getSlotOptionsQueryOptions = <TData = Awaited<ReturnType<typeof slotOptions>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slotOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSlotOptionsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof slotOptions>>> = ({ signal }) => slotOptions({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof slotOptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SlotOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof slotOptions>>>
+export type SlotOptionsQueryError = unknown
+
+
+export function useSlotOptions<TData = Awaited<ReturnType<typeof slotOptions>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof slotOptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof slotOptions>>,
+          TError,
+          Awaited<ReturnType<typeof slotOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSlotOptions<TData = Awaited<ReturnType<typeof slotOptions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slotOptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof slotOptions>>,
+          TError,
+          Awaited<ReturnType<typeof slotOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSlotOptions<TData = Awaited<ReturnType<typeof slotOptions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slotOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Slot Options
+ */
+
+export function useSlotOptions<TData = Awaited<ReturnType<typeof slotOptions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slotOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSlotOptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Save the brief. A complete one puts the slot In queue; an incomplete one leaves it in To plan. Starts nothing.
+ * @summary Put Slot Brief
+ */
+export const getPutSlotBriefUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-plan/slots/${runId}/brief`
+}
+
+export const putSlotBrief = async (runId: string,
+    slotBrief: SlotBrief, options?: RequestInit): Promise<SlotItem> => {
+  
+  return apiFetch<SlotItem>(getPutSlotBriefUrl(runId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      slotBrief,)
+  }
+);}
+
+
+
+
+export const getPutSlotBriefMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putSlotBrief>>, TError,{runId: string;data: SlotBrief}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putSlotBrief>>, TError,{runId: string;data: SlotBrief}, TContext> => {
+
+const mutationKey = ['putSlotBrief'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putSlotBrief>>, {runId: string;data: SlotBrief}> = (props) => {
+          const {runId,data} = props ?? {};
+
+          return  putSlotBrief(runId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutSlotBriefMutationResult = NonNullable<Awaited<ReturnType<typeof putSlotBrief>>>
+    export type PutSlotBriefMutationBody = SlotBrief
+    export type PutSlotBriefMutationError = HTTPValidationError
+
+    /**
+ * @summary Put Slot Brief
+ */
+export const usePutSlotBrief = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putSlotBrief>>, TError,{runId: string;data: SlotBrief}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putSlotBrief>>,
+        TError,
+        {runId: string;data: SlotBrief},
+        TContext
+      > => {
+
+      const mutationOptions = getPutSlotBriefMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Put Slot Publish On
+ */
+export const getPutSlotPublishOnUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-plan/slots/${runId}/publish-on`
+}
+
+export const putSlotPublishOn = async (runId: string,
+    slotPublishIn: SlotPublishIn, options?: RequestInit): Promise<SlotItem> => {
+  
+  return apiFetch<SlotItem>(getPutSlotPublishOnUrl(runId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      slotPublishIn,)
+  }
+);}
+
+
+
+
+export const getPutSlotPublishOnMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putSlotPublishOn>>, TError,{runId: string;data: SlotPublishIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putSlotPublishOn>>, TError,{runId: string;data: SlotPublishIn}, TContext> => {
+
+const mutationKey = ['putSlotPublishOn'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putSlotPublishOn>>, {runId: string;data: SlotPublishIn}> = (props) => {
+          const {runId,data} = props ?? {};
+
+          return  putSlotPublishOn(runId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutSlotPublishOnMutationResult = NonNullable<Awaited<ReturnType<typeof putSlotPublishOn>>>
+    export type PutSlotPublishOnMutationBody = SlotPublishIn
+    export type PutSlotPublishOnMutationError = HTTPValidationError
+
+    /**
+ * @summary Put Slot Publish On
+ */
+export const usePutSlotPublishOn = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putSlotPublishOn>>, TError,{runId: string;data: SlotPublishIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putSlotPublishOn>>,
+        TError,
+        {runId: string;data: SlotPublishIn},
+        TContext
+      > => {
+
+      const mutationOptions = getPutSlotPublishOnMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

@@ -5,6 +5,6 @@
  * OpenAPI spec version: 2
  */
 
-export interface ContentNewFlowView {
-  channels: string[];
-}
+export type ListSlotsParams = {
+channel?: string | null;
+};
