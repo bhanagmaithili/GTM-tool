@@ -319,11 +319,18 @@ async def people(
     """The people behind a number on the funnel: the same filter of the same facts."""
     found = await facts(session, window, reps)
     replied: dict[uuid.UUID, Reply] = {}
-    if measure == "sent":
-        wanted = [s for s in found.sends if s.sequence_id == sequence_id and _matches(s, key)]
-        rows = {s.enrollment_id: (s.at, s.step, s.kind, s.variant, s.rep_id, None) for s in sorted(wanted, key=lambda s: s.at or dt.datetime.min)}
+    if measure in ("sent", "reached", "active"):
+        if measure == "active":  # In it now: the campaign's open enrolments, whatever the period
+            open_now = (await session.execute(select(_enrollments.c.id, _enrollments.c.sender_id).where(_enrollments.c.sequence_id == sequence_id, _enrollments.c.status.in_(OPEN_ENROLLMENT), *([_enrollments.c.sender_id.in_(reps)] if reps else [])))).all()
+            rows = {eid: (None, None, None, None, sender, None) for eid, sender in open_now}
+        else:
+            wanted = [s for s in found.sends if s.sequence_id == sequence_id and _matches(s, key)]
+            rows = {s.enrollment_id: (s.at, s.step, s.kind, s.variant, s.rep_id, None) for s in sorted(wanted, key=lambda s: s.at or dt.datetime.min)}
         contacts = await _contacts_of(session, list(rows))
         listing = [(eid, contacts.get(eid), *rows[eid]) for eid in rows]
+        if measure == "reached":  # each person once, as the Reached count has them
+            seen: set[uuid.UUID] = set()
+            listing = [item for item in listing if item[1] and not (item[1][0] in seen or seen.add(item[1][0]))]
     else:
         chosen = [r for r in found.replies if r.sequence_id == sequence_id and _matches(r, key) and _in_measure(r, measure)]
         contacts = await _contacts_of(session, [r.enrollment_id for r in chosen])

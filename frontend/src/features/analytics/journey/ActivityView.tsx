@@ -1,6 +1,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { Briefcase, Headset, UserRound } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { useGetAnalyticsActivity } from "@/shared/api/generated/analytics/analytics";
 import type { RepActivity } from "@/shared/api/generated/model";
@@ -13,6 +14,7 @@ import { answeredLabel } from "../answered";
 import { ActivityKindSheet, type KindDrill } from "./ActivityKindSheet";
 import { scopeLabel, scopeRange, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 import { CampaignCard } from "./CampaignCard";
+import { drillLinkFor } from "./drillFilter";
 import { CardTitle } from "./CardTitle";
 import { NumberTable, type Column } from "./NumberTable";
 import { many, share } from "./share";
@@ -28,8 +30,9 @@ function dealList(row: RepActivity, ae: ActivityMetric, sdr: ActivityMetric, eit
   return row.role === "ae" ? ae : row.role === "sdr" ? sdr : either;
 }
 
-function columns(open: Open, openKind: OpenKind, ae: boolean, others = false): Column<RepActivity>[] {
+function columns(open: Open, openKind: OpenKind, ae: boolean, others = false, accounts?: (row: RepActivity) => void): Column<RepActivity>[] {
   return [
+    { key: "accounts_touched", label: "Accounts touched", hint: "Different accounts they sent something to in the period: an email, a call dial, a LinkedIn connect or message. Replies don't count. Not People reached, which counts people.", value: (r) => r.accounts_touched ?? 0, open: accounts },
     { key: "reached", label: "People reached", hint: "Different people they reached with any kind of touch: a call, an email, LinkedIn, WhatsApp, iMessage or a video pitch.", value: (r) => r.reached },
     { key: "calls", channel: "call", label: "Calls", hint: "Calls logged, one per call, leaving out calls on deals past the demo. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => openKind(r, { kind: "calls", title: "Calls" }) },
     { key: "connected", channel: "call", label: "Calls connected", hint: "The calls above that connected.", value: (r) => r.connected, open: (r) => openKind(r, { kind: "calls", title: "Connected calls", connected: true }) },
@@ -78,9 +81,14 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
   const [drill, setDrill] = useState<ActivityDrill | null>(null);
   const [kindDrill, setKindDrill] = useState<KindDrill | null>(null);
   const [unassignedOpen, setUnassignedOpen] = useState(false);
+  const navigate = useNavigate();
   if (activity.isLoading) return <StillLoading onRetry={() => void activity.refetch()} />;
   if (activity.error || !activity.data) return <ErrorState title="Couldn't load activity" />;
   const { sdrs, aes, others, no_rep: noRep, sdr_targets: targets, campaign, team } = activity.data;
+  const toAccounts = (row: RepActivity) => {
+    const to = drillLinkFor("touched", row.id, scope, row.accounts_touched ?? 0);
+    if (to) navigate(to);
+  };
   const unassignedTouches = (noRep.unassigned_calls ?? 0) + (noRep.unassigned_emails ?? 0) + (noRep.unassigned_linkedin ?? 0);
   const open: Open = (row, metric, title) => setDrill({ metric, repId: row.id, repName: row.name, title });
   const openKind: OpenKind = (row, found) => setKindDrill({ ...found, repId: row.id, repName: row.name });
@@ -100,14 +108,14 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
         />
       ) : null}
       <Section icon={<Headset aria-hidden className="size-4 text-fg-muted" />} title="SDRs">
-        <NumberTable rows={sdrs} columns={columns(open, openKind, false)} total rowKey={(r) => r.id} first={{ label: "SDR", value: (r) => r.name }} />
+        <NumberTable rows={sdrs} columns={columns(open, openKind, false, false, toAccounts)} total rowKey={(r) => r.id} first={{ label: "SDR", value: (r) => r.name }} />
         {targetLine && scope.windowDays === 7 && !scope.from ? <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Weekly targets: {targetLine}.</p> : null}
       </Section>
       <Section icon={<Briefcase aria-hidden className="size-4 text-fg-muted" />} title="AEs">
-        <NumberTable rows={aes} columns={columns(open, openKind, true)} total rowKey={(r) => r.id} first={{ label: "AE", value: (r) => r.name }} />
+        <NumberTable rows={aes} columns={columns(open, openKind, true, false, toAccounts)} total rowKey={(r) => r.id} first={{ label: "AE", value: (r) => r.name }} />
       </Section>
       <Section icon={<UserRound aria-hidden className="size-4 text-fg-muted" />} title="Also selling" hint="They hold deals or reached out but aren't on the sales plan, so the plan's measures don't apply.">
-        <NumberTable rows={others} columns={columns(open, openKind, true, true)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />
+        <NumberTable rows={others} columns={columns(open, openKind, true, true, toAccounts)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />
         {noRep.emails || noRep.calls || noRep.linkedin ? (
           <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">
             No current rep: {many(noRep.emails, "email")}, {many(noRep.calls, "call")} and {many(noRep.linkedin, "LinkedIn touch", "LinkedIn touches")} from people who have left. They count in the team's work, not on anyone's row.

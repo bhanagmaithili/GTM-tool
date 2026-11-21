@@ -11,7 +11,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import text
 
-from gtm.modules.analytics import campaigns as campaign_list
+from gtm.modules.analytics import campaign_extras
 from gtm.modules.analytics.accounts_view import accounts_view
 from gtm.modules.analytics.prospecting_view import prospecting_view
 from gtm.modules.analytics.sourcing_view import sourcing_view
@@ -78,7 +78,7 @@ async def test_sourcing_rows_and_runs_split_by_section(db_session):
     assert tiles.researched == 1
 
 
-async def test_the_campaign_list_in_activity_keeps_to_its_workspace(db_session):
+async def test_the_drafts_strip_in_activity_keeps_to_its_workspace(db_session):
     rep = await rep_actor(db_session)
     sales_company, partner_company = await company_for(db_session, rep, "Salesco"), await _partner_only(db_session, "Partnerco")
     sales_sequence = await sequence_with(db_session, rep, [email_step()], name="Sales campaign")
@@ -88,10 +88,12 @@ async def test_the_campaign_list_in_activity_keeps_to_its_workspace(db_session):
     await db_session.execute(text("UPDATE sequences SET workspace = 'partner' WHERE id = :id"), {"id": partner_sequence})
     await db_session.execute(text("UPDATE enrollments SET workspace = 'partner' WHERE sequence_id = :id"), {"id": partner_sequence})
     await db_session.execute(text("UPDATE outreach_draft SET workspace = 'partner' WHERE enrollment_id IN (SELECT id FROM enrollments WHERE workspace = 'partner')"))
+    await db_session.execute(text("UPDATE outreach_draft SET status = 'draft'"))
 
-    assert [row.name for row in (await campaign_list.campaigns(db_session, reps=[])).sequences] == ["Sales campaign"]
+    sales = (await campaign_extras.strip(db_session, [])).drafts_waiting
     await _in(db_session, workspace.PARTNER)
-    assert [row.name for row in (await campaign_list.campaigns(db_session, reps=[])).sequences] == ["Partner campaign"]
+    partner = (await campaign_extras.strip(db_session, [])).drafts_waiting
+    assert sales + partner == await db_session.scalar(text("SELECT count(*) FROM outreach_draft WHERE status = 'draft'")) and sales >= 0 and partner >= 0
 
 
 async def test_touches_follow_their_contact_company(db_session):

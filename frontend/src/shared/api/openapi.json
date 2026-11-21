@@ -15541,6 +15541,7 @@
         "type": "object"
       },
       "Campaigns": {
+        "description": "What waits on people, as the small strip on Activity (the campaigns table is on the Campaigns tab).",
         "properties": {
           "by_rep": {
             "items": {
@@ -15556,28 +15557,12 @@
           "manual_linkedin": {
             "title": "Manual Linkedin",
             "type": "integer"
-          },
-          "older": {
-            "items": {
-              "$ref": "#/components/schemas/OlderCampaign"
-            },
-            "title": "Older",
-            "type": "array"
-          },
-          "sequences": {
-            "items": {
-              "$ref": "#/components/schemas/SequenceRow"
-            },
-            "title": "Sequences",
-            "type": "array"
           }
         },
         "required": [
-          "sequences",
           "by_rep",
           "inboxes",
-          "manual_linkedin",
-          "older"
+          "manual_linkedin"
         ],
         "title": "Campaigns",
         "type": "object"
@@ -67483,6 +67468,104 @@
         "title": "NoCampaign",
         "type": "object"
       },
+      "NoCampaignMeeting": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "booked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booked At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "account",
+          "account_id",
+          "scheduled_at",
+          "booked_at"
+        ],
+        "title": "NoCampaignMeeting",
+        "type": "object"
+      },
+      "NoCampaignMeetings": {
+        "properties": {
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/NoCampaignMeeting"
+            },
+            "title": "Meetings",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "meetings"
+        ],
+        "title": "NoCampaignMeetings",
+        "type": "object"
+      },
       "NoRep": {
         "properties": {
           "calls": {
@@ -68197,34 +68280,6 @@
           "nothing_to_do"
         ],
         "title": "OlderAccountsApproved",
-        "type": "object"
-      },
-      "OlderCampaign": {
-        "properties": {
-          "bounced": {
-            "title": "Bounced",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "replied": {
-            "title": "Replied",
-            "type": "integer"
-          },
-          "sent": {
-            "title": "Sent",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name",
-          "sent",
-          "replied",
-          "bounced"
-        ],
-        "title": "OlderCampaign",
         "type": "object"
       },
       "OlderDeal": {
@@ -87955,6 +88010,12 @@
             "title": "Accepted",
             "type": "integer"
           },
+          "accounts_touched": {
+            "default": 0,
+            "description": "Different accounts with any outbound touch by them in the period: an email sent, a call dial, a LinkedIn connect or message. Not People reached (who they reached, any touch).",
+            "title": "Accounts Touched",
+            "type": "integer"
+          },
           "booked": {
             "title": "Booked",
             "type": "integer"
@@ -96674,59 +96735,6 @@
           "status"
         ],
         "title": "SequencePreviewPerson",
-        "type": "object"
-      },
-      "SequenceRow": {
-        "properties": {
-          "accepted": {
-            "title": "Accepted",
-            "type": "integer"
-          },
-          "active": {
-            "title": "Active",
-            "type": "integer"
-          },
-          "bounced": {
-            "title": "Bounced",
-            "type": "integer"
-          },
-          "connected": {
-            "title": "Connected",
-            "type": "integer"
-          },
-          "meetings": {
-            "title": "Meetings",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "positive": {
-            "title": "Positive",
-            "type": "integer"
-          },
-          "replied": {
-            "title": "Replied",
-            "type": "integer"
-          },
-          "sent": {
-            "title": "Sent",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name",
-          "active",
-          "sent",
-          "replied",
-          "positive",
-          "meetings",
-          "accepted",
-          "connected",
-          "bounced"
-        ],
-        "title": "SequenceRow",
         "type": "object"
       },
       "SequenceRule": {
@@ -105794,6 +105802,11 @@
         "properties": {
           "accepted": {
             "title": "Accepted",
+            "type": "integer"
+          },
+          "accounts_touched": {
+            "default": 0,
+            "title": "Accounts Touched",
             "type": "integer"
           },
           "calls": {
@@ -119185,6 +119198,119 @@
         ]
       }
     },
+    "/api/v2/analytics/campaigns/no-campaign-meetings": {
+      "get": {
+        "description": "The meetings booked in the period that no campaign reply led to: the list behind the No campaign row.",
+        "operationId": "get_analytics_no_campaign_meetings",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoCampaignMeetings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics No Campaign Meetings",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/v2/analytics/campaigns/{sequence_id}/funnel": {
       "get": {
         "description": "One campaign by step and by rep with channel, in the same columns.",
@@ -119330,6 +119456,8 @@
             "schema": {
               "enum": [
                 "sent",
+                "reached",
+                "active",
                 "replies",
                 "positive",
                 "negative",

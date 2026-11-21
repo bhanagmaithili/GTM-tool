@@ -350,3 +350,25 @@ async def test_partnerships_keeps_its_own_rule_for_a_reply(api, db_session):
     mine = [r for r in found.replies if r.sequence_id == sequence]
     assert len(mine) == 1 and mine[0].outcome == "positive"  # from replied_at alone, as before
     assert workspace.SALES  # the default for Sales stays by-answers (see the tests above)
+
+
+async def test_reached_in_it_now_and_no_campaign_each_open_the_list_they_count(api, db_session):
+    """S-1.3: every number opens its list: Reached and In it now as people, No campaign as meetings."""
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Lists")
+    for first in ("Ann", "Bob"):
+        _, _, enrollment = await contact_in(db_session, rep, sequence, first)
+        await sent(db_session, enrollment, 1, 30)
+        if first == "Bob":
+            await sent(db_session, enrollment, 2, 20)  # two touches, still one person reached
+    await meeting(db_session, "Nobody replied", await company_for(db_session, rep, name="Lonely Co"), rep, utc_now_naive() - timedelta(hours=5), [])
+    await db_session.commit()
+    body = await get(api, rep.user_id, "/funnel")
+    row = next(r for r in body["campaigns"] if r["id"] == str(sequence))
+    for measure, count in (("reached", row["reached"]), ("active", row["active"])):
+        listed = await get(api, rep.user_id, f"/{sequence}/people", measure=measure, key="all")
+        assert count == 2 and listed["total"] == len(listed["people"]) == count, measure
+    meetings_list = await get(api, rep.user_id, "/no-campaign-meetings")
+    assert meetings_list["total"] == len(meetings_list["meetings"]) == body["no_campaign"]["meetings"] >= 1
+    assert "Lonely Co" in {m["account"] for m in meetings_list["meetings"]}

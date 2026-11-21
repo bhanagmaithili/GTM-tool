@@ -1,6 +1,6 @@
 import { Send } from "lucide-react";
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { useGetAnalyticsCampaignFunnel } from "@/shared/api/generated/analytics/analytics";
 import type { CampaignFunnelRow } from "@/shared/api/generated/model";
@@ -11,6 +11,7 @@ import { v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 import { CampaignDetail, Honest } from "./CampaignDetail";
 import { FunnelTable } from "./FunnelTable";
 import { funnelColumns, TITLES, type FunnelMeasure } from "./funnelColumns";
+import { NoCampaignSheet } from "./NoCampaignSheet";
 import { PeopleSheet, type PeopleDrill } from "./PeopleSheet";
 import { parentOf, useBreakups } from "./useBreakups";
 
@@ -27,12 +28,15 @@ export function CampaignsTab({ scope }: { scope: AnalyticsScope }) {
       return next;
     });
   const [drill, setDrill] = useState<PeopleDrill | null>(null);
+  const [noCampaign, setNoCampaign] = useState(false);
   const breakups = useBreakups(scope, picked);
   const { data, isLoading, error } = useGetAnalyticsCampaignFunnel(
     v2Params(scope),
   );
   const sheet = drill ? (
     <PeopleSheet drill={drill} scope={scope} onClose={() => setDrill(null)} />
+  ) : noCampaign ? (
+    <NoCampaignSheet scope={scope} onClose={() => setNoCampaign(false)} />
   ) : null;
   if (picked) {
     return (
@@ -67,6 +71,7 @@ export function CampaignsTab({ scope }: { scope: AnalyticsScope }) {
   const columns = funnelColumns(data.note.min_for_a_rate, (row, measure) => {
     const campaign = row as CampaignFunnelRow;
     if (campaign.id) people(campaign, measure, "all", campaign.label);
+    else if (row.key === "no_campaign") setNoCampaign(true);
   });
   const rows: CampaignFunnelRow[] = data.campaigns;
   return (
@@ -84,7 +89,7 @@ export function CampaignsTab({ scope }: { scope: AnalyticsScope }) {
         />
         {data.strip ? (
           <p className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-2 text-sm text-fg-muted" data-testid="campaign-strip">
-            <span>{formatNumber(data.strip.drafts_waiting)} drafts waiting for approval</span>
+            <Link to="/review-send" className="underline">{formatNumber(data.strip.drafts_waiting)} drafts waiting for approval</Link>
             <span>{formatNumber(data.strip.inboxes)} sending inboxes</span>
             <span>{formatNumber(data.strip.manual_linkedin)} LinkedIn steps by hand</span>
             {data.strip.drafts_by_rep.length ? <span>Waiting: {data.strip.drafts_by_rep.map((r) => `${r.name} ${formatNumber(r.waiting)}`).join(" · ")}</span> : null}

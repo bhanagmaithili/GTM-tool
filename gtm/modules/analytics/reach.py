@@ -158,7 +158,7 @@ async def _load(
     rows = (await session.execute(select(people.c.id, people.c.company_id, people.c.sdr_id, people.c.assigned_to_id, people.c.history_outcome, people.c.email))).all()
     known = {row.id: Person(row.company_id, row.sdr_id, row.assigned_to_id, row.history_outcome) for row in rows if not is_test_prospect(row.email)}
     tested = {row.id for row in rows if row.id not in known}
-    deal_rows = (await session.execute(select(deals.c.id, deals.c.stage, deals.c.geography))).all()
+    deal_rows = (await session.execute(select(deals.c.id, deals.c.stage, deals.c.geography, deals.c.company_id))).all()
     # A call on a deal past the demo is the AE working an opportunity, not prospecting, as the lists behind these numbers say.
     past_demo = {*stages.qualified, WON}
     advanced = {row.id for row in deal_rows if row.stage in past_demo}
@@ -175,6 +175,16 @@ async def _load(
             return True
         person = known.get(contact_id) if contact_id else None
         return deal_id in region_deals or bool(person and person.account in region_accounts)
+
+    live = set((await session.scalars(select(accounts.c.id).where(accounts.c.deleted_at.is_(None), accounts.c.merged_into_id.is_(None)))).all())
+    deal_account = {row.id: row.company_id for row in deal_rows}
+
+    def touch_account(work: Work, contact_id: uuid.UUID | None, deal_id: uuid.UUID | None) -> None:
+        """An outbound touch reaches its person's account, else its deal's (S-1.1); a touch with neither belongs to no account."""
+        person = known.get(contact_id) if contact_id else None
+        account = (person.account if person else None) or deal_account.get(deal_id)
+        if account in live:
+            work.touched.add(account)
 
     by_rep: dict[uuid.UUID | None, Work] = defaultdict(Work)
     owners = await touch_owners.touch_owners(session)
@@ -194,6 +204,7 @@ async def _load(
             continue
         work = by_rep[call.rep_id]
         work.calls += 1
+        touch_account(work, call.contact_id, call.deal_id)
         work.connected += call.connected
         work.voicemails += bool(call.voicemail)
         tone = call_tone(kinds.flags.get(call.disposition or "")) if call.connected else ""
@@ -210,7 +221,7 @@ async def _load(
                 elif tone == "negative":
                     work.called_negative.add(call.contact_id)
 
-    await _emails(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned, lambda *a: remember(email_tones, *a))
+    await _emails(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned, lambda *a: remember(email_tones, *a), touch_account)
     await _bounces(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned)
 
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
@@ -251,6 +262,7 @@ async def _load(
                         work.events[li_lines[slot]] = line
             continue
         work.linkedin += 1
+        touch_account(work, row.contact_id, row.deal_id)
         connect = row.event == "linkedin_connect"
         work.connects += connect
         work.messages += not connect
@@ -268,7 +280,7 @@ def _frozen(reach: Reach) -> Reach:
     for work in reach.by_rep.values():
         work.reached, work.responded, work.email_replied = frozenset(work.reached), frozenset(work.responded), frozenset(work.email_replied)
         work.linkedin_replied, work.called = frozenset(work.linkedin_replied), frozenset(work.called)
-        work.called_positive, work.called_negative = frozenset(work.called_positive), frozenset(work.called_negative)
+        work.called_positive, work.called_negative, work.touched = frozenset(work.called_positive), frozenset(work.called_negative), frozenset(work.touched)
         work.events = tuple(work.events)  # type: ignore[assignment]
     return Reach(MappingProxyType(reach.by_rep), MappingProxyType(reach.people), MappingProxyType(reach.email_tones), MappingProxyType(reach.linkedin_tones), MappingProxyType(reach.call_tones))  # type: ignore[arg-type]
 
@@ -280,7 +292,7 @@ def _with_doer(why: str, rep: uuid.UUID | None, doer: uuid.UUID | None, owners: 
     return f"{why} · made by {owners.names.get(doer, 'nobody on the team') if doer else 'nobody on the team'}"
 
 
-async def _emails(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None, owners: ownership.TouchOwners, keep_unassigned: bool = False, remember=lambda *a: None) -> None:
+async def _emails(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None, owners: ownership.TouchOwners, keep_unassigned: bool = False, remember=lambda *a: None, touch=lambda *a: None) -> None:
     rows = await mail.load_rows(session, start, end)
     if not rows:
         return
@@ -300,6 +312,7 @@ async def _emails(session: AsyncSession, start: datetime, end: datetime, known: 
                     continue
                 rep = credit.rep
                 by_rep[rep].emails += 1
+                touch(by_rep[rep], row.contact_id, row.deal_id)
                 if (rep is not None and rep == keep) or (rep is None and keep_unassigned):
                     by_rep[rep].events.append(Event(row.created_at, "email", row.contact_id, row.deal_id, person=row.email_to, subject=row.email_subject, why=_with_doer(credit.why, rep, sender, owners), account_owner=credit.account_owner))
                 if row.contact_id in known:

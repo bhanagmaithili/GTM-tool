@@ -7,6 +7,7 @@ from pydantic import BaseModel
 class TeamLine(BaseModel):
     """The whole team's funnel in one line (R4.8): everyone on the plan, people who have left and the touches nobody's number holds. Each number opens the list it counts."""
 
+    accounts_touched: int = 0
     reached: int
     calls: int
     connected: int

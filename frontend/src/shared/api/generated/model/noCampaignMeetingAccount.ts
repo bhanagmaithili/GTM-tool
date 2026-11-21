@@ -5,9 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export interface OlderCampaign {
-  bounced: number;
-  name: string;
-  replied: number;
-  sent: number;
-}
+export type NoCampaignMeetingAccount = string | null;

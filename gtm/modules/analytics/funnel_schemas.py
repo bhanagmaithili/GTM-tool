@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from gtm.modules.analytics.journey_schemas import DraftsWaiting
 
-Measure = Literal["sent", "replies", "positive", "negative", "other", "meetings", "meetings_at_account"]
+Measure = Literal["sent", "reached", "active", "replies", "positive", "negative", "other", "meetings", "meetings_at_account"]
 
 
 class FunnelRow(BaseModel):
@@ -42,6 +42,20 @@ class FunnelNote(BaseModel):
     classified: int = Field(description="Replies that came out positive or negative; the rest are other or not read yet.")
     meeting_window_days: int
     min_for_a_rate: int
+
+
+class NoCampaignMeeting(BaseModel):
+    id: uuid.UUID
+    title: str | None
+    account: str | None
+    account_id: uuid.UUID | None
+    scheduled_at: dt.datetime | None
+    booked_at: dt.datetime | None
+
+
+class NoCampaignMeetings(BaseModel):
+    total: int
+    meetings: list[NoCampaignMeeting]
 
 
 class FunnelStrip(BaseModel):

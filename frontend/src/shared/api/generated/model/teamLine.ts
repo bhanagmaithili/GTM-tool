@@ -10,6 +10,7 @@
  */
 export interface TeamLine {
   accepted: number;
+  accounts_touched?: number;
   calls: number;
   connected: number;
   email_negative: number;

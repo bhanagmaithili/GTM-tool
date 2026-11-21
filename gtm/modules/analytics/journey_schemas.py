@@ -206,6 +206,7 @@ class RepActivity(BaseModel):
     id: uuid.UUID
     name: str
     role: str
+    accounts_touched: int = Field(0, description="Different accounts with any outbound touch by them in the period: an email sent, a call dial, a LinkedIn connect or message. Not People reached (who they reached, any touch).")
     reached: int
     responded: int
     email_replies: int = 0
@@ -258,37 +259,18 @@ class WeeklyTargets(BaseModel):
     demos_done: float | None = None
 
 
-class SequenceRow(BaseModel):
-    name: str
-    active: int
-    sent: int
-    replied: int
-    positive: int
-    meetings: int
-    accepted: int
-    connected: int
-    bounced: int
-
-
 class DraftsWaiting(BaseModel):
     id: uuid.UUID
     name: str
     waiting: int
 
 
-class OlderCampaign(BaseModel):
-    name: str
-    sent: int
-    replied: int
-    bounced: int
-
-
 class Campaigns(BaseModel):
-    sequences: list[SequenceRow]
+    """What waits on people, as the small strip on Activity (the campaigns table is on the Campaigns tab)."""
+
     by_rep: list[DraftsWaiting]
     inboxes: int
     manual_linkedin: int
-    older: list[OlderCampaign]
 
 
 class ActivityAnswer(BaseModel):

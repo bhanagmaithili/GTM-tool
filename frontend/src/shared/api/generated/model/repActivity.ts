@@ -8,6 +8,8 @@
 export interface RepActivity {
   /** Connection requests the person accepted, by the rep's Watchtower link with them: part of linkedin_connects. */
   accepted?: number;
+  /** Different accounts with any outbound touch by them in the period: an email sent, a call dial, a LinkedIn connect or message. Not People reached (who they reached, any touch). */
+  accounts_touched?: number;
   booked: number;
   /** Of the people whose call connected, those whose latest connected call's own outcome is negative (not interested, poor fit, do not contact). The rest of responded_calls is other. */
   call_negative?: number;
