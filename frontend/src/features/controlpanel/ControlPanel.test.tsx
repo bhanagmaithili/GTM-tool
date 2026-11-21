@@ -37,7 +37,7 @@ describe("who sees the Control panel", () => {
     expect(labels((c) => c !== "marketing_admin", "marketing")).not.toContain("Control panel");
     expect(labels(() => true, "sales")).not.toContain("Control panel");
     expect(labels(() => true, "partner")).not.toContain("Control panel");
-    expect(MARKETING_NAV.flatMap((g) => g.items).filter((i) => i.capability === "marketing_admin").map((i) => i.label)).toEqual(["Control panel", "Workflows"]);  // Workflows (Phase 1) sits behind the same permission
+    expect(MARKETING_NAV.flatMap((g) => g.items).filter((i) => i.capability === "marketing_admin").map((i) => i.label)).toEqual(["Content", "Control panel", "Workflows"]);  // Content (track D) and Workflows (Phase 1) sit behind the same permission
     // Channel review (the monthly review page) is a tab of the Control panel item (X-12), behind the same permission.
     const review = MARKETING_HUBS.find((hub) => hub.key === "control")!.tabs.find((tab) => tab.label === "Channel review")!;
     expect(review).toMatchObject({ to: "/marketing/review", capability: "marketing_admin" });
