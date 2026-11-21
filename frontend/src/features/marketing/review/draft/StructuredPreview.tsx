@@ -1,14 +1,26 @@
 import { Fragment } from "react";
 
-import { type Obj, SOURCE_KEY, empty, humanise, isObj, orderedKeys, plain, sourceWords, titleKey } from "./structured";
+import { type Obj, SOURCE_KEY, bareId, empty as bare, humanise, isObj, orderedKeys, plain, sourceWords, titleKey } from "./structured";
 
 /** What each cited approved fact says, by fact id (the piece detail carries it): a Source cell shows these words, not the id. */
 type Names = Record<string, string>;
 /** True when a cell is nothing but source tags and ids, whatever its key is called. */
 const sourceCell = (text: string): boolean => /\bS:[a-z_]+:[0-9a-f]{8}-/i.test(text) && text.replace(/\[?S:[a-z_]+:[0-9a-f-]{36}\]?/gi, "").replace(/[\s,;|]+/g, "") === "";
 
+/** Nothing to show: no words, or only an id. */
+const empty = (value: unknown): boolean => (Array.isArray(value) ? value.every(empty) : isObj(value) ? Object.values(value).every(empty) : bareId(value) || bare(value));
+
 const PLACEHOLDER = /\[[^\]\n]*(?:confirm|tbc|tbd|placeholder|insert)[^\]\n]*\]/gi;
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** **bold** as bold text. Built as elements, never as HTML, so nothing in the words can run. */
+function Bold({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/\*\*([^*\n]+)\*\*/).map((part, index) => (index % 2 === 1 ? <strong key={index}>{part}</strong> : part))}
+    </>
+  );
+}
 
 /** Words with the [to confirm] placeholders and the quotes the Checker flagged marked, so a reader sees what is still open. */
 function Rich({ text, highlights }: { text: string; highlights: string[] }) {
@@ -18,7 +30,7 @@ function Rich({ text, highlights }: { text: string; highlights: string[] }) {
     <>
       {text.split(new RegExp(`(${source})`, "gi")).map((part, index) => {
         const marked = index % 2 === 1;
-        return <Fragment key={index}>{marked ? <mark className="rounded bg-warning/20 px-0.5">{part}</mark> : part}</Fragment>;
+        return <Fragment key={index}>{marked ? <mark className="rounded bg-warning/20 px-0.5">{part}</mark> : <Bold text={part} />}</Fragment>;
       })}
     </>
   );
