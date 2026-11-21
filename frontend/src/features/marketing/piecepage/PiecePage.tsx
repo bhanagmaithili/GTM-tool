@@ -1,0 +1,130 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+
+import {
+  getGetContentPieceCountsQueryKey,
+  getGetContentPieceQueryKey,
+  getListContentPiecesQueryKey,
+  useApproveContentPiece,
+  useChangeContentPiece,
+  useCommentOnContentPiece,
+  useGetContentPiece,
+  useSendBackContentPiece,
+  useSubmitContentPiece,
+} from "@/shared/api/generated/content/content";
+import type { ContentPieceDetail } from "@/shared/api/generated/model";
+import { Button, EmptyState, ErrorState, Field, Page, PageHeader, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
+import { AcceptFail } from "../review/AcceptFail";
+import { CheckerPanel } from "../review/CheckerPanel";
+import { PieceHistory } from "../review/PieceHistory";
+import { kindLabel, STATUS } from "../review/pieces";
+import { PieceStepper } from "./PieceStepper";
+import { usePieceDoor } from "./piecePageApi";
+
+const BACK = "/marketing/review-send";
+
+/** The piece page (Phase 1, M-2.10): review and approval on one page. The owner's view edits and sends for review; the approver's view reads, comments, approves or sends back (a note is needed). Every button calls the existing approval endpoints; this page decides nothing. Opens only for a channel on the new flow. Nothing is posted from here. */
+export default function PiecePage() {
+  const { id = "" } = useParams();
+  const door = usePieceDoor(id);
+  const piece = useGetContentPiece(id, { query: { enabled: door.data?.open === true } });
+  return (
+    <Page>
+      <div className="p-4 pb-0 md:px-6">
+        <Link to={BACK} className="inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-muted">← Back to Review and send</Link>
+      </div>
+      {door.isLoading || (door.data?.open && piece.isLoading) ? <div className="p-4 md:px-6"><Skeleton className="h-64 w-full" /></div> : door.isError || !door.data?.open ? (
+        <div className="p-4 md:px-6"><EmptyState title="This piece opens in Review and send" description="Its channel isn't on the new piece page yet." /></div>
+      ) : piece.isError || !piece.data ? (
+        <div className="p-4 md:px-6"><ErrorState title="Couldn't open this piece" /></div>
+      ) : <Body piece={piece.data} />}
+    </Page>
+  );
+}
+
+function Body({ piece }: { piece: ContentPieceDetail }) {
+  const queryClient = useQueryClient();
+  const [text, setText] = useState(piece.body);
+  const [note, setNote] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const change = useChangeContentPiece();
+  const submit = useSubmitContentPiece();
+  const approve = useApproveContentPiece();
+  const back = useSendBackContentPiece();
+  const comment = useCommentOnContentPiece();
+  const busy = [change, submit, approve, back, comment].some((m) => m.isPending);
+  const status = STATUS[piece.status] ?? { label: piece.status, color: "gray" as const };
+  const empty = !text.trim();
+  const checkerPending = !!piece.checker_applies && !piece.check_at && !piece.check_verdict;
+  const failed = piece.check_verdict === "fail";
+  const noNote = !note.trim();
+
+  const run = async (action: () => Promise<unknown>, done: string, clear = false) => {
+    try {
+      await action();
+      toast.success(done);
+      setBlocked(null);
+      if (clear) setNote("");
+      for (const key of [getGetContentPieceQueryKey(piece.id), getListContentPiecesQueryKey(), getGetContentPieceCountsQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "That didn't go through";
+      setBlocked(message);
+      toast.error(message);
+    }
+  };
+  const save = () => change.mutateAsync({ pieceId: piece.id, data: { body: text } });
+
+  return (
+    <>
+      <PageHeader title={piece.title} description={`${kindLabel(piece.kind)}${piece.channel ? ` · ${piece.channel}` : ""}`} />
+      <div className="grid gap-6 p-4 md:px-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
+            <Tag color={status.color}>{status.label}</Tag>
+            <span>Drafted by {piece.author?.name ?? "someone"}</span>
+            {piece.owner ? <span>Waiting on {piece.owner.name}</span> : null}
+          </div>
+          {piece.accepted_fail ? <p className="text-sm text-fg-muted">Accepted with {piece.accepted_fail.count} Checker fail{piece.accepted_fail.count === 1 ? "" : "s"}: {piece.accepted_fail.reason}</p> : null}
+          <Field label="Draft">
+            <Textarea rows={16} value={text} readOnly={!piece.can_edit} className={piece.can_edit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => setText(event.target.value)} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            {piece.can_edit ? <Button disabled={busy || empty || text === piece.body} onClick={() => void run(save, "Draft saved")}>Save draft</Button> : null}
+            {piece.can_submit ? (
+              <Button variant="primary" disabled={busy || empty || checkerPending} onClick={() => void run(async () => { if (text !== piece.body) await save(); await submit.mutateAsync({ pieceId: piece.id }); }, "Sent for review")}>Send for review</Button>
+            ) : null}
+            {piece.can_edit && !piece.can_submit ? <span className="self-center text-sm text-fg-muted">Pick an approver to send it for review.</span> : null}
+            {piece.can_submit && checkerPending ? <span className="self-center text-sm text-fg-muted">Send for review waits for the Checker to read the draft.</span> : null}
+          </div>
+          <CheckerPanel piece={piece} />
+          {piece.can_review || piece.status === "in_review" || piece.status === "sent_back" ? (
+            <Field label={piece.can_review ? "Your note (needed to send it back)" : "Add a comment"}>
+              <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
+            </Field>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {piece.can_review ? (
+              <>
+                <Button variant="primary" disabled={busy} onClick={() => (failed ? setAsking(true) : void run(() => approve.mutateAsync({ pieceId: piece.id, data: {} }), "Approved"))}>Approve</Button>
+                <Button disabled={busy || noNote} onClick={() => void run(() => back.mutateAsync({ pieceId: piece.id, data: { body: note.trim() } }), "Sent back to the author", true)}>Send back</Button>
+              </>
+            ) : null}
+            {piece.can_review || piece.status === "in_review" || piece.status === "sent_back" ? (
+              <Button disabled={busy || noNote} onClick={() => void run(() => comment.mutateAsync({ pieceId: piece.id, data: { body: note.trim() } }), "Comment added", true)}>Comment</Button>
+            ) : null}
+          </div>
+          {asking ? (
+            <AcceptFail busy={busy} onCancel={() => setAsking(false)} onApprove={(reason) => { setAsking(false); void run(() => approve.mutateAsync({ pieceId: piece.id, data: { reason } }), "Approved"); }} />
+          ) : null}
+          {blocked ? <p role="alert" className="rounded-md border border-danger px-3 py-2 text-sm text-danger">{blocked}</p> : null}
+          <PieceHistory events={piece.events} />
+        </div>
+        <aside aria-label="Steps" className="lg:pt-1">
+          <PieceStepper piece={piece} />
+        </aside>
+      </div>
+    </>
+  );
+}
