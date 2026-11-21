@@ -1,19 +1,19 @@
 """Marketing goals with an append-only target history (Phase 1 track B, M-2.5).
 
-Revision ID: 906
+Revision ID: 905
 Revises: 904
 Create Date: 2026-11-21
 
 Two new tables, nothing backfilled, no existing row touched (the Results tiles keep their own targets):
   * mp_goal: one result goal at motion, category or channel level (a check keeps exactly one of motion_id / category / channel_id by level).
   * mp_goal_target: the goal's targets with the date each applies from; append-only (the code refuses updates and deletes).
-Number and parent are placeholders: 905 is the channel setup columns (track A); Build renumbers and re-parents on assembly.
+Renumbered by Build on assembly (train 547): written as 906 on 904; track A (channel setup columns) was not in the train, so this took 905.
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "906"
+revision = "905"
 down_revision = "904"
 branch_labels = None
 depends_on = None
