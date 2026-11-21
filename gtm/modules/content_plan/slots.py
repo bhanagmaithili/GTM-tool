@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content_plan import flag, output_goal, research, schedule
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions
-from gtm.modules.content_sequences import agent, service
+from gtm.modules.content_sequences import agent, run_steps, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
@@ -76,7 +76,10 @@ async def create_ahead(session: AsyncSession, today: date, now: datetime) -> lis
             start = schedule.shift_working(day, -schedule.LEAD_BUSINESS_DAYS, hols if goal.skip_holidays else frozenset())
             won = await session.execute(insert(Run).values(id=uuid.uuid4(), sequence_id=seq.id, period_start=start, slot_state="to_plan", publish_on=day, brief={"planned_on": day.isoformat()}, created_at=now)
                                         .on_conflict_do_nothing(constraint="uq_content_run_period").returning(Run.id))  # fmt: skip
-            made += 1 if won.scalar_one_or_none() is not None else 0
+            slot_id = won.scalar_one_or_none()
+            if slot_id is not None:
+                made += 1
+                await run_steps.snapshot(session, await session.get(Run, slot_id), await service.steps_of(session, seq.id))  # track H: the slot run gets its own copy of the steps (this channel is on the new flow)
         out.append({"channel": channel, "created": made, "note": None if made else "Already up to date."})
     return out
 

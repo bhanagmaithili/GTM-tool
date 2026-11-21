@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content import site_fix
 from gtm.modules.content_plan import flag as plan_flag
 from gtm.modules.content_plan import slots as plan_slots
-from gtm.modules.content_sequences import agent, backlog, measure_tasks, service
+from gtm.modules.content_sequences import agent, backlog, measure_tasks, run_steps, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.marketing_backlog import fill_waiting
@@ -43,6 +43,8 @@ async def _make_run(session: AsyncSession, seq: Sequence, period: date, now: dat
         return False
     drafter = next((st.user_id for st in steps if st.kind == "agent" and st.user_id), None) or seq.owner_id
     run = await session.get(Run, run_id)
+    if await run_steps.new_flow_on(session, seq):  # Phase 1 track H: a channel on the new flow gives the run its own copy of the steps (order, on/off, label); every other channel is exactly as before
+        steps = run_steps.effective(steps, await run_steps.snapshot(session, run, steps))
     await backlog.theme_for(session, run, await target.of_channel(session, seq.program, seq.channel))  # an accepted backlog item (X-8) gives the run its theme; none until that exists
     step = agent.agent_step(steps)
     if step is not None or any(st.kind in ("review", "approve", "publish") for st in steps):

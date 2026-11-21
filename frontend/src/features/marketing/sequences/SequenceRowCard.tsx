@@ -6,6 +6,7 @@ import type { SequencePageRow } from "@/shared/api/generated/model";
 import { formatDate } from "@/shared/lib/format";
 import { Button } from "@/shared/ui";
 import { ProgressStrip } from "./ProgressStrip";
+import { RunStepsEditor } from "./RunStepsEditor";
 import { APPROVAL_SETTINGS_PATH, CONTROL_PANEL_PATH, takeActionPath } from "./takeAction";
 
 const HEAD_COLOUR: Record<string, string> = { late: "text-danger", due_soon: "text-warning", waiting: "text-warning", awaiting_approval: "text-warning", on_track: "text-success", paused: "text-fg-muted", draft: "text-fg-muted" };
@@ -85,6 +86,7 @@ export function SequenceRowCard({ row, onEdit, onPause }: { row: SequencePageRow
               </li>
             ))}
           </ol>
+          {row.run_id ? <RunStepsEditor runId={row.run_id} canEdit={row.can_edit ?? false} /> : null}
           {pausing ? (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span>No new pieces are made until you resume. Pieces already made are not changed.</span>

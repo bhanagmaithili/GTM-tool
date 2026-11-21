@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -83,3 +83,24 @@ class ContentRunRecord(Base):
     publish_on: Mapped[date | None] = mapped_column(Date)  # a slot's publish date
     brief: Mapped[dict | None] = mapped_column(JSONB)  # a slot's brief: topic, keyword set, reader, angle, call to action, proof points, notes
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ContentRunStepRecord(Base):
+    """One step of ONE run: a copy of the channel's template step taken when the run was made (Phase 1 track H). Only runs made on a channel with the new flow ON have rows; a run with none reads the sequence's own steps, exactly as before.
+    The copy carries the run's own order, on/off and label, so editing the template later never changes a run that already exists. "Done" is not stored: it is still worked out from the piece, the run and its tasks."""
+
+    __tablename__ = "content_run_steps"
+    __table_args__ = (UniqueConstraint("run_id", "position", name="uq_content_run_step_position"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    step_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the template step this was copied from (no foreign key: editing the template later never touches a run). Its task stays keyed content_run:<run>:<step_id>, as for every run, so every reader of that key keeps working
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("content_sequence_runs.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)  # the run's own order, 0 first (switched-off steps keep their place)
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"), default=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    label: Mapped[str | None] = mapped_column(String(200))
+    user_id: Mapped[uuid.UUID | None] = _user()
+    offset_days: Mapped[int] = mapped_column(Integer, server_default="0")
+    channel: Mapped[str | None] = mapped_column(String(120))
+    approver_id: Mapped[uuid.UUID | None] = _user()
+    agent: Mapped[str | None] = mapped_column(String(24))

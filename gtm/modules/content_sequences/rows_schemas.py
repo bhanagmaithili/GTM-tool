@@ -46,6 +46,7 @@ class SequencePageRow(BaseModel):
     sentence: str
     owner: PersonRef | None = None
     who: PersonRef | None = Field(None, description="The person who has the next step.")
+    run_id: uuid.UUID | None = None  # the period's run (Phase 1 track H: its own steps are read and changed by run)
     period_start: date | None = None
     how_often: str | None = Field(None, description="Read from the channel's target (or the sequence's own rhythm when the channel has none).")
     how_often_from_channel: bool = False

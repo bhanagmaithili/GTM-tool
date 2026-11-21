@@ -95361,6 +95361,134 @@
         "title": "RunStart",
         "type": "object"
       },
+      "RunStepChange": {
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out: the label stays. Empty text: back to the standard name.",
+            "title": "Label"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "RunStepChange",
+        "type": "object"
+      },
+      "RunStepItem": {
+        "properties": {
+          "done": {
+            "default": false,
+            "title": "Done",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The run-step id (what a change refers to).",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "plain_label": {
+            "title": "Plain Label",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "kind",
+          "plain_label",
+          "enabled"
+        ],
+        "title": "RunStepItem",
+        "type": "object"
+      },
+      "RunStepsChange": {
+        "properties": {
+          "steps": {
+            "description": "Every step of the period once, in the order wanted.",
+            "items": {
+              "$ref": "#/components/schemas/RunStepChange"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "RunStepsChange",
+        "type": "object"
+      },
+      "RunStepsRead": {
+        "properties": {
+          "editable": {
+            "description": "True only for a run that has its own copy of the steps.",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "steps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RunStepItem"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "editable"
+        ],
+        "title": "RunStepsRead",
+        "type": "object"
+      },
       "RunView": {
         "properties": {
           "attention": {
@@ -98260,6 +98388,18 @@
           "piece_kind": {
             "title": "Piece Kind",
             "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
           },
           "sentence": {
             "title": "Sentence",
@@ -131561,6 +131701,102 @@
         "summary": "Skip Period",
         "tags": [
           "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/runs/{run_id}/steps": {
+      "get": {
+        "description": "The run's own steps; ``editable`` is false (and the list empty) for a run made before its channel was on the new flow.",
+        "operationId": "get_run_steps",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStepsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Run Steps",
+        "tags": [
+          "content"
+        ]
+      },
+      "put": {
+        "description": "Reorder, switch on/off and relabel this period's steps. Its owner, creator or an admin.",
+        "operationId": "change_run_steps",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunStepsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStepsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Run Steps",
+        "tags": [
           "content"
         ]
       }

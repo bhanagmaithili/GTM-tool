@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content import competitor, piece_extras
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import next_action
+from gtm.modules.content_sequences import next_action, run_steps
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.events.checklist import local_due_date, zone_for
@@ -34,7 +34,7 @@ async def resolved(session: AsyncSession, piece: Piece, today: date | None = Non
     seq = await session.get(Sequence, run.sequence_id) if run else None
     if run is None or seq is None:
         return await _part_of(session, piece)
-    steps = list((await session.scalars(select(Step).where(Step.sequence_id == seq.id).order_by(Step.position))).all())
+    steps = run_steps.effective(list((await session.scalars(select(Step).where(Step.sequence_id == seq.id).order_by(Step.position))).all()), (await run_steps.rows_of(session, [run.id])).get(run.id))  # a run with its own copy reads that
     keys = {f"content_run:{run.id}:{st.id}": st for st in steps}
     open_tasks: dict[uuid.UUID, next_action.OpenTask] = {}
     for tid, key, due, assignee in (await session.execute(select(tasks.c.id, tasks.c.system_key, tasks.c.due_at, tasks.c.assigned_to_id).where(tasks.c.status == "open", tasks.c.system_key.in_(list(keys))))).all():

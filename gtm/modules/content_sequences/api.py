@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import delete, select
 
 from gtm.modules.content import competitor, readable
-from gtm.modules.content_sequences import agent, brief_inputs, measure_settings_api, overview, package_again, redraft, review_load, rows_api, runner, service, theme_block
+from gtm.modules.content_sequences import agent, brief_inputs, measure_settings_api, overview, package_again, redraft, review_load, rows_api, run_steps, run_steps_api, runner, service, theme_block
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as ContentSeq
 from gtm.modules.content_sequences.models import ContentStepRecord as ContentStep
@@ -24,6 +24,7 @@ router = APIRouter(prefix="/content-sequences", tags=["content"])
 router.include_router(measure_settings_api.router)  # S3: /measure-days
 router.include_router(review_load.router)
 router.include_router(rows_api.router)  # /rows: the Sequences page
+router.include_router(run_steps_api.router)  # /runs/{id}/steps: a run's own copy of the steps (Phase 1 track H)
 router.include_router(theme_block.router)  # /theme-tasks/{id}, /runs/{id}/theme-and-start, /runs/{id}/skip-period: the My day Choose-the-theme block
 router.include_router(overview.router)  # fixed paths (/runs/in-progress, /by-channel) first, so /{sequence_id} never swallows them
 
@@ -113,7 +114,7 @@ async def draft_content_run_now(run_id: uuid.UUID, session: DbSession, actor: Cu
     seq = await service.get(session, run.sequence_id)
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can start the agent.")
     service.need_status(seq, "approved")
-    why = await agent.start_draft(session, seq, run, await service.steps_of(session, seq.id), utc_now_naive())
+    why = await agent.start_draft(session, seq, run, await run_steps.steps_for(session, seq.id, run), utc_now_naive())
     if why is not None:
         await session.commit()  # keeps a "waiting for the theme" note; nothing else changed
         raise Conflict(why)
@@ -131,7 +132,7 @@ async def redraft_content_run(run_id: uuid.UUID, session: DbSession, actor: Curr
     seq = await service.get(session, run.sequence_id)
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can redraft it.")
     service.need_status(seq, "approved")
-    why = await redraft.start(session, seq, run, await service.steps_of(session, seq.id), utc_now_naive())
+    why = await redraft.start(session, seq, run, await run_steps.steps_for(session, seq.id, run), utc_now_naive())
     if why is not None:
         await session.rollback()
         raise Conflict(why)
@@ -149,7 +150,7 @@ async def package_again_content_run(run_id: uuid.UUID, session: DbSession, actor
     seq = await service.get(session, run.sequence_id)
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can package it again.")
     service.need_status(seq, "approved")
-    why = await package_again.start(session, seq, run, await service.steps_of(session, seq.id), utc_now_naive())
+    why = await package_again.start(session, seq, run, await run_steps.steps_for(session, seq.id, run), utc_now_naive())
     if why is not None:
         await session.rollback()
         raise Conflict(why)

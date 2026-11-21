@@ -16,6 +16,7 @@ import type { SequencePageRowNextPiece } from './sequencePageRowNextPiece';
 import type { SequencePageRowOwner } from './sequencePageRowOwner';
 import type { SequencePageRowPeriodStart } from './sequencePageRowPeriodStart';
 import type { SequencePageRowPieceId } from './sequencePageRowPieceId';
+import type { SequencePageRowRunId } from './sequencePageRowRunId';
 import type { SequencePageRowState } from './sequencePageRowState';
 import type { SequencePageRowStepLabel } from './sequencePageRowStepLabel';
 import type { StepStrip } from './stepStrip';
@@ -46,6 +47,7 @@ export interface SequencePageRow {
   period_start?: SequencePageRowPeriodStart;
   piece_id?: SequencePageRowPieceId;
   piece_kind: string;
+  run_id?: SequencePageRowRunId;
   sentence: string;
   state: SequencePageRowState;
   step_label?: SequencePageRowStepLabel;
