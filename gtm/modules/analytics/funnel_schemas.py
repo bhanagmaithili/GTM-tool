@@ -29,7 +29,7 @@ class FunnelRow(BaseModel):
     connected: int
     uses_calls: bool = Field(description="False for a rep or step that never dials: shown as 'no calls', not a zero rate.")
     bounced: int = Field(0, description="Emails of the campaign that bounced in the period: a sub-label on the Email row, not part of sent.")
-    reached: int = Field(0, description="Different people touched in the period (any email, call or LinkedIn touch of the campaign).")
+    reached: int = Field(0, description="Different people touched in the period (any email, call or LinkedIn touch of the campaign), plus anyone who answered it, so replies are never above it.")
 
 
 class CampaignFunnelRow(FunnelRow):
