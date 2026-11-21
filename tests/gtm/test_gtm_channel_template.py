@@ -237,4 +237,17 @@ async def test_the_motion_is_one_of_the_five_sales_motions_and_a_marketing_motio
     channel.setup = {**stored}
     await db_session.flush()
     listed = (await api.get(f"{BASE}/channels", headers=raghav)).json()["channels"]
-    assert "motion" in next(c for c in listed if c["id"] == str(channel.id))["template_gaps"]  # shows as "Choose a motion" and is a gap
+    assert "motion" not in next(c for c in listed if c["id"] == str(channel.id))["template_gaps"]  # it counts as the default M1: no surprise "not ready"
+    shown = (await api.get(url, headers=raghav)).json()
+    assert shown["template"]["motion"] == "M1 Enterprise" and shown["motion_defaulted"] is True  # the dropdown shows M1 with the note
+    assert (await db_session.execute(select(ChannelRecord.setup).where(ChannelRecord.id == channel.id))).scalar_one()["template"]["motion"] == "Be there"  # the stored text is untouched until a Save
+    from gtm.modules.content_plan import channel_flow
+
+    settings = await channel_flow.settings_of(db_session, channel.name)
+    assert settings is not None and settings.motion == "M1 Enterprise"  # the Brief agent's input carries an M token
+    assert channel_template.effective_motion("Be there") == "M1 Enterprise" and channel_template.effective_motion("") is None and channel_template.effective_motion("M4 Outcome-priced support") == "M4 Outcome-priced support"
+    unchanged = {"steps": STEPS, "motion": "Be there", "persona": "CFOs", "owner_id": str(raghav_id), "approver_ids": [str(raghav_id)]}
+    assert (await api.put(url, json=unchanged, headers=raghav)).status_code == 200  # an unchanged older text is never refused
+    assert (await api.put(url, json={**unchanged, "motion": "Something else"}, headers=raghav)).status_code == 422  # a changed value must be a sales motion
+    saved = (await api.put(url, json={**unchanged, "motion": shown["template"]["motion"]}, headers=raghav)).json()
+    assert saved["template"]["motion"] == "M1 Enterprise" and saved["motion_defaulted"] is False  # the next Save stores the default

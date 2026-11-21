@@ -60,11 +60,14 @@ export function SectionPeople({ data, readOnly, showAuthor = true, onPatch, rese
           : <PeopleMultiSelect label="Approvers" people={data.people} value={d.approver_ids} onChange={(ids) => set({ approver_ids: ids.slice(-2) })} />}
       </Field>
       <Field label="Persona" hint="Who the content is for, in words. Goes to the Brief agent."><Input aria-label="Persona" maxLength={300} value={d.persona ?? ""} disabled={locked} onChange={(e) => set({ persona: e.target.value || null })} /></Field>
+      <div className="flex flex-col">
       <Field label="Motion" hint="The sales motion this channel's content is for (M1 to M5). The Brief agent reads it. Separate from Motions it feeds on Identity.">
         <Select aria-label="Motion" value={motionOf(d.motion, view.options.motions ?? [])} disabled={locked} onChange={(e) => set({ motion: e.target.value || null })}>
           <option value="">Choose a motion</option>{(view.options.motions ?? []).map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
         </Select>
       </Field>
+      {view.motion_defaulted && draft === null ? <p className="mt-1 text-xs text-fg-muted" data-testid="motion-default-note">Default, saved on the next Save.</p> : null}
+      </div>
       <div className="flex flex-wrap gap-3">
         <Field label="Piece kind"><Select aria-label="Piece kind" value={d.piece_kind} disabled={locked} onChange={(e) => set({ piece_kind: e.target.value as Draft["piece_kind"] })}>{view.options.piece_kinds.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
         <Field label="Rhythm"><Select aria-label="Rhythm" value={d.rhythm} disabled={locked} onChange={(e) => set({ rhythm: e.target.value as Draft["rhythm"] })}>{view.options.rhythms.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>

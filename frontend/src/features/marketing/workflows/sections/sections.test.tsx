@@ -93,10 +93,16 @@ describe("Channel template sections", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save people" }));
     expect(h.save.mock.calls[0][0].data).toMatchObject({ motion: "M1 Enterprise" }); // stored as the token with its label
     a.unmount();
-    h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], motion: "Be there", steps } });
+    h.view = view({ motion_defaulted: true, template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], motion: "M1 Enterprise", steps } }); // the server shows the default M1 for an older text such as "Be there"
+    const b = wrap(<SectionPeople data={data} readOnly={false} />);
+    expect((screen.getByLabelText("Motion") as HTMLSelectElement).value).toBe("M1 Enterprise");
+    expect(screen.getByTestId("motion-default-note").textContent).toBe("Default, saved on the next Save.");
+    b.unmount();
+    h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps } }); // an empty motion has no default: a person chooses
     wrap(<SectionPeople data={data} readOnly={false} />);
     expect((screen.getByLabelText("Motion") as HTMLSelectElement).value).toBe("");
     expect((screen.getByLabelText("Motion") as HTMLSelectElement).options[0].textContent).toBe("Choose a motion");
+    expect(screen.queryByTestId("motion-default-note")).toBeNull();
   });
 
   it("people: saves author, persona and rhythm with the template's steps", async () => {

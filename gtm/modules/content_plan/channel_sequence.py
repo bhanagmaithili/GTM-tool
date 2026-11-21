@@ -34,7 +34,7 @@ async def of_run(session: AsyncSession, run: Run) -> ContentSequenceRecord | Non
     now = datetime.now(UTC).replace(tzinfo=None)
     return ContentSequenceRecord(  # the content record has no workspace column (it is Marketing's by table); the name is not the Sales Sequence the workspace guard watches
         id=row.id, name=row.name, channel=row.name, program=(motion.program_value or motion.key) if motion is not None else None,
-        theme_request=template.theme_request, persona=template.persona, motion=template.motion, piece_kind=template.piece_kind, rhythm=template.rhythm, interval_days=template.interval_days,
+        theme_request=template.theme_request, persona=template.persona, motion=channel_template.effective_motion(template.motion), piece_kind=template.piece_kind, rhythm=template.rhythm, interval_days=template.interval_days,
         start_date=run.period_start if isinstance(run.period_start, date) else date.today(), status="approved",
         owner_id=template.owner_id or row.owner_user_id, approver_id=approvers[0] if approvers else row.approver_user_id,
         approver_role=None if approvers or row.approver_user_id else row.approver_role, second_approver_id=approvers[1] if len(approvers) > 1 else None, second_approver_role=None,

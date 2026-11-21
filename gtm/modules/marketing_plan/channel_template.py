@@ -53,6 +53,17 @@ def sales_motion_of(text: str | None) -> str | None:
     return f"M{found.group(1)}" if found else None
 
 
+DEFAULT_MOTION = "M1 Enterprise"  # Reqs' default for a saved motion that names no sales motion; it is shown and used, and the stored text is only rewritten by the next Save
+
+
+def effective_motion(text: str | None) -> str | None:
+    """The motion that counts: the text itself when it names a sales motion (M1 to M5), else the default M1 for a non-empty text that does not (for example "Be there"); None for an empty one (a person chooses)."""
+    said = (text or "").strip()
+    if not said:
+        return None
+    return said if sales_motion_of(said) else DEFAULT_MOTION
+
+
 STUDIO_AGENTS: tuple[tuple[str, str], ...] = (("stub (test)", "Stub agent (test only: answers inside the CRM, no Studio, no cost)"),)  # (value, label) of the Studio agents a step may use; the sample agents join later. Empty on a step = the existing agent.
 
 
@@ -173,6 +184,7 @@ class ChannelTemplateView(BaseModel):
     new_flow: bool = Field(description="The template is read by the new flow only; a channel on the old flow keeps its Sequences page.")
     editable: bool = Field(description="False for a type whose module is not built (Phase 2/3).")
     saved: bool = Field(description="False until someone saves a template: the shown template is then the defaults.")
+    motion_defaulted: bool = Field(False, description="True when the saved motion names no sales motion: the template shows the default M1 Enterprise, and the next Save stores it.")
     template: ChannelTemplate = Field(description="What is saved, or the defaults while nothing is saved.")
     defaults: ChannelTemplate = Field(description="The type's defaults: steps from the registry's default steps, weekly rhythm, post kind.")
     options: ChannelTemplateOptions
@@ -258,8 +270,8 @@ def ready_gaps(setup: dict[str, Any] | None, *, has_owner: bool, has_approver: b
         gaps.append("approver")
     if not (template and template.persona):
         gaps.append("persona")
-    if not (template and sales_motion_of(template.motion)):
-        gaps.append("motion")  # a sales motion M1 to M5 (a marketing motion such as Be there does not count)
+    if not (template and effective_motion(template.motion)):
+        gaps.append("motion")  # empty only: a text with no sales motion counts as the default M1 (effective_motion)
     if not (template and any(step.enabled for step in template.steps)):
         gaps.append("at least one step")
     if not has_output_goal:

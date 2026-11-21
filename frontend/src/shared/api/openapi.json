@@ -17278,6 +17278,12 @@
             "title": "Editable",
             "type": "boolean"
           },
+          "motion_defaulted": {
+            "default": false,
+            "description": "True when the saved motion names no sales motion: the template shows the default M1 Enterprise, and the next Save stores it.",
+            "title": "Motion Defaulted",
+            "type": "boolean"
+          },
           "new_flow": {
             "description": "The template is read by the new flow only; a channel on the old flow keeps its Sequences page.",
             "title": "New Flow",
