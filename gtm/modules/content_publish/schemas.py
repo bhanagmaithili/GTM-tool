@@ -46,3 +46,7 @@ class PublishProfileIn(BaseModel):
 
 class LinkedinPosted(BaseModel):
     url: str = Field(max_length=2000, description="The post address on LinkedIn. Required.")
+
+
+class PieceDoor(BaseModel):
+    open: bool = Field(description="True when this piece's channel is on the new flow and you may use the piece page. The page opens only then; otherwise the piece stays in Review and send.")
