@@ -18,6 +18,7 @@ import type { CheckIssue } from './checkIssue';
 import type { CheckRow } from './checkRow';
 import type { ContentPieceDetailCheckSummary } from './contentPieceDetailCheckSummary';
 import type { ContentPieceDetailCheckVerdict } from './contentPieceDetailCheckVerdict';
+import type { ContentPieceDetailCheckerLabel } from './contentPieceDetailCheckerLabel';
 import type { LinkedClaim } from './linkedClaim';
 import type { ContentPieceDetailCompetitor } from './contentPieceDetailCompetitor';
 import type { ContentPieceDetailCoverFileId } from './contentPieceDetailCoverFileId';
@@ -92,6 +93,8 @@ export interface ContentPieceDetail {
   check_verdict?: ContentPieceDetailCheckVerdict;
   /** The agent pipeline made this draft, so it gets a Checker run: Send for review waits for it. */
   checker_applies?: boolean;
+  /** New flow only: the checker the channel's Content template names ("Long-form checker"); empty for None, an unset choice, a checker that does not exist and any other channel. The check's own verdict is check_verdict. */
+  checker_label?: ContentPieceDetailCheckerLabel;
   /** The competitor claims it uses, with what each is today. */
   claims?: LinkedClaim[];
   /** The competitor a comparison page compares us with; empty for every other kind until set. */
