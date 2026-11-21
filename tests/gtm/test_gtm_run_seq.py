@@ -45,3 +45,12 @@ async def test_the_owner_of_a_run_is_its_sequences_and_a_run_with_no_sequence_ha
     await db_session.flush()
     assert await owner_of(db_session, Run(id=uuid.uuid4(), sequence_id=seq.id, period_start=date(2026, 11, 16))) is None
     assert await owner_of(db_session, _no_sequence_run()) is None and await owner_of(db_session, None) is None and owner
+
+
+def test_agent_still_reads_studio_answers_through_the_moved_parser():
+    from gtm.modules.content_sequences import agent, agent_parts
+
+    assert agent.drafts_in is agent_parts.drafts_in and agent.MAX_DRAFTS == agent_parts.MAX_DRAFTS == 5
+    drafts, notes = agent.drafts_in({"drafts": [{"title": "T", "body": "B"}], "research_notes": "n"})
+    assert drafts[0]["body"] == "B" and notes == "n"
+    assert agent.drafts_in("plain words")[0][0]["body"] == "plain words" and agent.drafts_in(5) == ([], None)
