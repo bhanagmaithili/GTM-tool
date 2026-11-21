@@ -25,7 +25,7 @@ export function StepRow({ step, index, count, steps, people, options, locked, al
       <div className="flex flex-wrap items-center gap-2">
         <span className="w-5 text-xs text-fg-muted">{n}.</span>
         <Switch label={`Use step ${n}`} checked={step.enabled !== false} disabled={locked} onChange={(on) => onChange({ enabled: on })} />
-        <Select aria-label={`Step ${n} kind`} className="w-44 shrink-0" value={step.kind} disabled={locked} onChange={(e) => onKind(e.target.value as TemplateStep["kind"])}>{kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</Select>
+        <Select aria-label={`Step ${n} kind`} className="w-auto min-w-44 max-w-full shrink-0" value={step.kind} disabled={locked} onChange={(e) => onKind(e.target.value as TemplateStep["kind"])}>{kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</Select>
         <Input aria-label={`Step ${n} label`} className="max-w-56" placeholder="Name of the step" value={step.label ?? ""} disabled={locked} onChange={(e) => onChange({ label: e.target.value || null })} />
         {locked ? null : (
           <span className="ml-auto flex gap-1">
