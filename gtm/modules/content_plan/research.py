@@ -140,3 +140,22 @@ async def items(session: AsyncSession, *, channel: str | None = None, state: str
             continue
         out.append(ResearchItem(run_id=run.id, channel=seq.channel, sequence_name=seq.name, publish_on=run.publish_on, slot_state=run.slot_state, topic=topic_of(run), research=view(row, names)))
     return out, channels
+
+
+def keyword_items(run: object, row: ResearchSet | None) -> list[dict]:
+    """What the run's research inputs get from Plan: the approved keyword set, and any keywords the owner typed by hand. In the pipeline's {title, url, summary, source} shape."""
+    brief = getattr(run, "brief", None)
+    brief = brief if isinstance(brief, dict) else {}
+    out = []
+    if brief.get("keyword_source") == "approved_set" and row is not None and row.state == "approved":
+        words = "; ".join(f"{k['keyword']} ({int(k.get('impressions') or 0)} impressions, {int(k.get('clicks') or 0)} clicks)" for k in row.keywords or [])
+        out.append({"title": "Approved keyword set for this slot", "url": None, "summary": words[:1500], "source": "research set"})
+    elif brief.get("keyword_source") == "hand" and brief.get("hand_keywords"):
+        out.append({"title": "Keywords from the owner", "url": None, "summary": "; ".join(str(k) for k in brief["hand_keywords"])[:1500], "source": "slot brief"})
+    return out
+
+
+async def run_items(session: AsyncSession, run: object) -> list[dict]:
+    if getattr(run, "slot_state", None) is None:
+        return []
+    return keyword_items(run, await get_set(session, run.id))  # type: ignore[attr-defined]

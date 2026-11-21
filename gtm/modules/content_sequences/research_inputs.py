@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content import competitor, research_notes
+from gtm.modules.content_plan import research as research_sets
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import next_action, refresh_inputs, seo_evidence
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Idea
@@ -80,7 +81,7 @@ async def for_run(session: AsyncSession, run: Any, piece: Piece | None, kind: st
     notes = (await research_notes.values(session, [piece])).get(piece.id) if piece is not None else None
     pasted = notes_items(notes, source="author's research notes")
     sources = library_items(library)
-    said = _run_notes(run)
+    said = [*_run_notes(run), *await research_sets.run_items(session, run)]  # Content > Plan: the slot's approved keyword set, read through, no second copy
     if kind == "comparison_page":
         return {"research": [*said, *evidence, *brief, *seo, *sources, *pasted][:MAX_TOTAL], "competitor_research": pasted}
     if kind == "article":

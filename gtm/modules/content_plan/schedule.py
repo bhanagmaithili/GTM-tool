@@ -1,0 +1,93 @@
+"""Where a channel's slots fall (spec 4.2). Pure date arithmetic, no database: ``slot_dates`` for a goal, today and the company holidays."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from gtm.modules.content_plan.output_goal import OutputGoal
+from gtm.modules.content_sequences.service import add_months
+
+LEAD_BUSINESS_DAYS = 5  # a slot starts this many working days before its publish date (spec 5's default Due: "5 business days before"); the flexible step list (task H) will own this
+
+
+def is_working(day: date, holidays: frozenset[date]) -> bool:
+    return day.weekday() < 5 and day not in holidays
+
+
+def next_working(day: date, holidays: frozenset[date]) -> date:
+    while not is_working(day, holidays):
+        day += timedelta(days=1)
+    return day
+
+
+def shift_working(day: date, n: int, holidays: frozenset[date]) -> date:
+    """``day`` moved by n working days (negative = earlier)."""
+    step = 1 if n >= 0 else -1
+    left = abs(n)
+    while left:
+        day += timedelta(days=step)
+        if is_working(day, holidays):
+            left -= 1
+    return day
+
+
+def working_days_between(a: date, b: date, holidays: frozenset[date]) -> int:
+    """How many working days b is after a (negative when before)."""
+    if a == b:
+        return 0
+    lo, hi, sign = (a, b, 1) if a < b else (b, a, -1)
+    count, day = 0, lo
+    while day < hi:
+        day += timedelta(days=1)
+        if is_working(day, holidays):
+            count += 1
+    return count * sign
+
+
+def _next_start(goal: OutputGoal, start: date) -> date:
+    if goal.period == "week":
+        return start + timedelta(days=7)
+    if goal.period == "fortnight":
+        return start + timedelta(days=14)
+    return add_months(start, {"month": 1, "quarter": 3, "year": 12}[goal.period])
+
+
+def slot_dates(goal: OutputGoal, today: date, holidays: frozenset[date] = frozenset()) -> list[date]:
+    """The publish dates to have slots for, from today to the 'create slots ahead' horizon, never before the start date or after the end date.
+
+    Each period (from the start date, stepping by the period) gets ``units`` slots: spread over its publish days when some are ticked, else evenly over its working days. A slot that falls on a company
+    holiday (when skipping them) moves to the next working day; one slot per day, so a period with more units than days gets as many as there are days."""
+    if goal.starts_on is None:
+        return []
+    lower, upper = max(today, goal.starts_on), today + timedelta(weeks=goal.ahead_weeks)
+    if goal.ends_on is not None:
+        upper = min(upper, goal.ends_on)
+    skip = holidays if goal.skip_holidays else frozenset()
+    out: list[date] = []
+    taken: set[date] = set()
+    start = goal.starts_on
+    while start <= upper:
+        end = _next_start(goal, start)
+        if end > lower:
+            days, day = [], start
+            while day < end:
+                if (day.weekday() in goal.publish_days) if goal.publish_days else day.weekday() < 5:
+                    days.append(day)
+                day += timedelta(days=1)
+            used: set[int] = set()
+            for i in range(goal.units):
+                if not days or len(used) >= len(days):
+                    break
+                idx = int((i + 0.5) * len(days) / goal.units)
+                while idx in used:
+                    idx = (idx + 1) % len(days)
+                used.add(idx)
+                chosen = days[idx]
+                if chosen in skip:
+                    chosen = next_working(chosen + timedelta(days=1), skip)
+                while chosen in taken:
+                    chosen = next_working(chosen + timedelta(days=1), skip)
+                taken.add(chosen)
+                if lower <= chosen <= upper:
+                    out.append(chosen)
+        start = end
+    return sorted(set(out))

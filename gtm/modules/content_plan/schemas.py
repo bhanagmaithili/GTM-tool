@@ -69,3 +69,61 @@ class ContentPlanAccess(BaseModel):
     admin: bool
     research: bool
     plan: bool
+
+
+# ---- Plan (M-2.9) ----
+READERS = ("VP Professional Services", "Delivery director", "CFO", "Founder or CEO", "Revenue operations")
+ANGLES = ("How-to", "Comparison", "Opinion", "Customer story", "Data and benchmark", "Product update")
+CTAS = ("Book a demo", "Read the guide", "Subscribe", "None")
+PROOF_POINTS = ("Approved customer numbers", "Case study", "Review-site rating", "Benchmark data")
+KEYWORD_SOURCES = ("approved_set", "hand")
+MAX_MOVE_DAYS = 5
+SlotState = Literal["to_plan", "in_queue", "triggered"]
+
+
+class SlotBrief(BaseModel):
+    topic: str | None = Field(None, max_length=300)
+    keyword_source: Literal["approved_set", "hand"] | None = Field(None, description="The approved set for this slot (from Research), or keywords typed by hand.")
+    hand_keywords: list[str] = Field(default_factory=list, max_length=MAX_KEYWORDS)
+    reader: str | None = None
+    angle: str | None = None
+    cta: str | None = "Book a demo"
+    proof_points: list[str] = Field(default_factory=list)
+    notes: str | None = Field(None, max_length=4000)
+
+
+class SlotItem(BaseModel):
+    run_id: uuid.UUID
+    channel: str | None
+    sequence_name: str
+    publish_on: date | None
+    planned_on: date | None = Field(None, description="The date the channel schedule gave it; the owner may move it by up to 5 working days.")
+    starts_on: date = Field(description="The day the slot triggers (its run's period start).")
+    slot_state: SlotState
+    brief: SlotBrief
+    missing: list[str] = Field(description="What the brief still needs before the slot can go in the queue, in plain words.")
+    research_state: Literal["none", "suggested", "approved", "rejected"] = "none"
+    research_keywords: list[ResearchKeyword] = Field(default_factory=list)
+
+
+class SlotList(BaseModel):
+    to_plan: list[SlotItem]
+    in_queue: list[SlotItem]
+    channels: list[str]
+
+
+class SlotOptions(BaseModel):
+    readers: list[str]
+    angles: list[str]
+    ctas: list[str]
+    proof_points: list[str]
+    max_move_days: int = MAX_MOVE_DAYS
+
+
+class SlotPublishIn(BaseModel):
+    publish_on: date
+
+
+class CreateAheadResult(BaseModel):
+    created: int
+    channels: list[dict] = Field(description="Per channel on the new flow: how many slots were made, or why none were.")
