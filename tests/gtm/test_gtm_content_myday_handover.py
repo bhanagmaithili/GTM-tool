@@ -77,11 +77,11 @@ async def test_each_hand_over_of_a_new_flow_piece_is_one_line_on_the_right_perso
     assert await _show(api, raghav) == [] and await _show(api, author) == []
     assert [await _bell(db_session, x) for x in (author, raghav, publisher)] == [[], [], ["piece_approved_make_live"]]
     assert (await db_session.execute(text("SELECT count(*) FROM notifications WHERE type LIKE 'piece_%'"))).scalar() == 2  # nothing else was written
-    # 4. the publisher marks it posted: their line is gone for everybody and no NEW bell is written. KNOWN GAP (content/bell.py, outside this track): the make-live alert is put away only lazily by bell.sweep on the next producer call, so it stays open on the publisher's bell after mark-posted
+    # 4. the publisher marks it posted: their line is gone for everybody and no NEW bell is written. The make-live alert on the publisher's bell is closed by mark-posted itself (content/bell.clear_make_live)
     posted = await api.post(f"/api/v2/content-pieces/{piece.id}/mark-posted", headers=publisher[1], json={"url": "https://example.com/share-kit"})
     assert posted.status_code == 200 and posted.json()["status"] == "posted", posted.text[:200]
     assert [await _show(api, x) for x in (author, raghav, publisher)] == [[], [], []]
-    assert [await _bell(db_session, x) for x in (author, raghav)] == [[], []]  # nobody else is told
+    assert [await _bell(db_session, x) for x in (author, raghav, publisher)] == [[], [], []]  # nobody is told, and the publisher's make-live alert is closed
     assert (await db_session.execute(text("SELECT count(*) FROM notifications WHERE type LIKE 'piece_%'"))).scalar() == 2  # no third alert was written
 
 
