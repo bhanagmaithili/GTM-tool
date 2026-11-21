@@ -372,3 +372,32 @@ async def test_reached_in_it_now_and_no_campaign_each_open_the_list_they_count(a
     meetings_list = await get(api, rep.user_id, "/no-campaign-meetings")
     assert meetings_list["total"] == len(meetings_list["meetings"]) == body["no_campaign"]["meetings"] >= 1
     assert "Lonely Co" in {m["account"] for m in meetings_list["meetings"]}
+
+
+async def test_the_new_list_routes_follow_the_same_scope_as_the_row_they_open_for_each_role(api, db_session):
+    """Access: someone who only sees their own campaigns gets none of the team's No campaign meetings and only their own people and drafts; the full-view role gets all."""
+    await an_admin(db_session)
+    rep, other = await rep_actor(db_session), await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Scoped")
+    _, _, mine = await contact_in(db_session, rep, sequence, "Ann")
+    _, _, theirs = await contact_in(db_session, other, sequence, "Bob")
+    await sent(db_session, mine, 1, 5)
+    await sent(db_session, theirs, 1, 5)
+    await meeting(db_session, "Team meeting", await company_for(db_session, other, name="Elsewhere Co"), other, utc_now_naive() - timedelta(hours=3), [])
+    await db_session.commit()
+    # Own-only role: the team's meetings are not theirs, the row is hidden, the list is empty.
+    own_funnel = await get(api, rep.user_id, "/funnel", role="ae")
+    assert own_funnel["no_campaign"] is None
+    assert (await get(api, rep.user_id, "/no-campaign-meetings", role="ae")) == {"total": 0, "meetings": []}
+    # Full-view role: the row and its list agree and hold the team's meeting.
+    full_funnel = await get(api, rep.user_id, "/funnel")
+    full = await get(api, rep.user_id, "/no-campaign-meetings")
+    assert full["total"] == len(full["meetings"]) == full_funnel["no_campaign"]["meetings"] >= 1 and "Elsewhere Co" in {m["account"] for m in full["meetings"]}
+    # People behind Reached and In it now: own-only sees only their own enrolments.
+    for measure in ("reached", "active"):
+        own = await get(api, rep.user_id, f"/{sequence}/people", role="ae", measure=measure, key="all")
+        everyone = await get(api, rep.user_id, f"/{sequence}/people", measure=measure, key="all")
+        assert own["total"] == 1 and everyone["total"] == 2, measure
+        assert {p["name"] for p in own["people"]} <= {p["name"] for p in everyone["people"]} and len(own["people"]) == 1
+    # The strip's drafts by rep: own-only sees only themselves.
+    assert {r["id"] for r in own_funnel["strip"]["drafts_by_rep"]} <= {str(rep.user_id)}
