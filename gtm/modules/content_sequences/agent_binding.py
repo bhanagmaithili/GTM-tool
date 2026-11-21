@@ -41,14 +41,17 @@ class Binding:
         return self.name == STUB
 
 
-ACTION_OF = {"draft": "draft", "redraft": "draft", "recheck": "checker", "package": "package"}  # the stage a run is in -> the template step's agent action that names its agent
+ACTION_OF = {"draft": "draft", "redraft": "draft", "research": "research", "recheck": "checker", "package": "package"}  # the stage a run is in -> the template step's agent action that names its agent
 
 
 def _template_agent(setup: dict | None, label: str | None = None, action: str = "draft") -> str:
-    """The Studio agent named on the channel template's DRAFT agent step ('' when none); with several, the one with the run's step label, else the first named. A step switched off is skipped, and a step whose
-    agent action is something other than draft (research, gap, checker, package, audit, live, none) is not the drafting agent, so it never takes the draft. The other step fields are ignored here."""
+    """The Studio agent the channel template names for one stage role ('' when none). CP1's shape: the draft agent and the research agent are the studio_agent of an AGENT step (agent_action draft, or research); the checker is the studio_agent of
+    the review step whose agent_action is "checker" and the packager of the publish step whose agent_action is "package" (any step kind). A step switched off is skipped; with several, the one with the run's step label, else the first named."""
     template = channel_template.template_of(setup)
-    named = [s for s in (template.steps if template else []) if s.kind == "agent" and getattr(s, "enabled", True) and (getattr(s, "agent_action", None) or "draft") == action and (s.studio_agent or "").strip().lower() not in ("", "none")]
+    def acts_as(step) -> str | None:
+        return getattr(step, "agent_action", None) or ("draft" if step.kind == "agent" else None)
+
+    named = [s for s in (template.steps if template else []) if getattr(s, "enabled", True) and acts_as(s) == action and (action in ("checker", "package") or s.kind == "agent") and (s.studio_agent or "").strip().lower() not in ("", "none")]
     pick = next((s for s in named if label and s.label == label), named[0] if named else None)
     return (pick.studio_agent or "").strip() if pick else ""
 
