@@ -100443,6 +100443,14 @@
             "title": "In Queue",
             "type": "array"
           },
+          "notes": {
+            "description": "Channels on the new flow that make no slots, and why (for example no approved sequence).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "to_plan": {
             "items": {
               "$ref": "#/components/schemas/SlotItem"
