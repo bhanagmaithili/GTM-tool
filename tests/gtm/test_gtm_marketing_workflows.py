@@ -249,3 +249,26 @@ async def test_a_default_the_page_shows_is_stored_on_save_and_never_listed_as_st
     content = next(s for s in after["sections"] if s["name"] == "Content template")
     assert content["values"]["editor"] == "rich"  # the default was stored
     assert "Units per period" in " ".join(after["missing_required"])  # still to be chosen by a person
+
+
+async def test_category_and_motions_default_from_the_registry_can_be_overridden_and_are_audited_and_the_detail_says_who_changed_it_last(api, db_session):
+    await _loaded(db_session)
+    raghav_id, raghav = await _person(db_session, "marketing_head", grant=True)
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}"
+    first = (await api.get(url, headers=raghav)).json()
+    ident = first["identity"]
+    assert ident["category"] == "Content" and ident["category_default"] == "Content" and ident["overridden"] is False and ident["motions"] == ident["motions_default"] == ["Be found"]
+    assert len(ident["category_options"]) == 7 and ident["motion_options"] == ["Be found", "Be there", "ABM", "Advocacy"]
+    assert first["last_changed_by"] is None and first["last_changed_at"] is None  # nothing recorded yet
+    done = (await api.put(f"{url}/setup", json={"identity": {"category": "Organic and AEO", "motions": ["Advocacy", "Be found"]}}, headers=raghav))
+    assert done.status_code == 200, done.text
+    after = done.json()
+    assert after["identity"]["category"] == "Organic and AEO" and after["identity"]["category_default"] == "Content" and after["identity"]["motions"] == ["Be found", "Advocacy"] and after["identity"]["overridden"] is True
+    assert after["channel"]["category"] == "Organic and AEO" and after["channel"]["feeds"] == ["Be found", "Advocacy"]  # the list and the Channel types page follow the override
+    assert after["last_changed_by"]["id"] == str(raghav_id) and after["last_changed_at"]
+    assert await db_session.scalar(text("SELECT count(*) FROM mp_trail WHERE field IN ('category', 'motions')")) == 2
+    for bad in ({"category": "Not a category"}, {"motions": ["Be found", "Nonsense"]}):
+        assert (await api.put(f"{url}/setup", json={"identity": bad}, headers=raghav)).status_code == 422, bad
+    back = (await api.put(f"{url}/setup", json={"identity": {"category": "", "motions": []}}, headers=raghav)).json()["identity"]
+    assert back["category"] == "Content" and back["motions"] == ["Be found"] and back["overridden"] is False

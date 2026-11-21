@@ -46,12 +46,15 @@ describe("Channel template sections", () => {
     h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps: [{ kind: "agent", label: "Draft" }, { kind: "review", label: "Review" }, { kind: "approve", label: "Approval", send_back_to: 2 }] } });
     h.save.mockClear();
     wrap(<SectionSteps data={data} readOnly={false} />);
-    for (const field of ["who does it", "person", "what the agent does", "starts", "due"]) expect(screen.getByLabelText(`Step 3 ${field}`)).toBeTruthy();
-    expect(screen.getAllByText(/Step 3 tell when done/).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Step 3 person")).toBeTruthy();
+    expect(screen.queryByLabelText("Step 3 starts")).toBeNull(); // the advanced controls are under More, closed by default
+    await userEvent.click(screen.getByRole("button", { name: "Step 3 more" }));
+    for (const field of ["who does it", "what the agent does", "starts", "due"]) expect(screen.getByLabelText(`Step 3 ${field}`)).toBeTruthy();
+    expect(screen.getByLabelText("Add to step 3 tell when done")).toBeTruthy();
     expect(screen.getByLabelText("Step 3 send back to")).toBeTruthy();
-    expect(screen.queryByLabelText("Step 2 send back to")).toBeNull(); // only an approval can send work back
     expect(screen.getByLabelText("Step 3 rounds allowed")).toBeTruthy();
     expect(screen.getByLabelText("Step 3 when resubmitted")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Step 1 more" }));
     await userEvent.selectOptions(screen.getByLabelText("Step 1 who does it"), "agent");
     await userEvent.selectOptions(screen.getByLabelText("Step 3 rounds allowed"), "3");
     await userEvent.click(screen.getByRole("button", { name: "Remove step 1" })); // the send-back to step 2 now points at step 1

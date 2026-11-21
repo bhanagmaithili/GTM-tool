@@ -114961,6 +114961,32 @@
           "channel": {
             "$ref": "#/components/schemas/WorkflowChannelRow"
           },
+          "identity": {
+            "$ref": "#/components/schemas/WorkflowIdentity"
+          },
+          "last_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Changed At"
+          },
+          "last_changed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who made the newest change recorded for this channel (None when it was a data load or nothing is recorded)."
+          },
           "missing_required": {
             "items": {
               "type": "string"
@@ -115025,7 +115051,8 @@
           "steps_note",
           "missing_required",
           "people",
-          "statuses"
+          "statuses",
+          "identity"
         ],
         "title": "WorkflowChannelDetail",
         "type": "object"
@@ -115291,6 +115318,113 @@
         "title": "WorkflowField",
         "type": "object"
       },
+      "WorkflowIdentity": {
+        "description": "The channel's category and motions: worked out from the registry (the default), with an optional stored override.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The category in effect: the override, or the default.",
+            "title": "Category"
+          },
+          "category_default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the channel list (the registry).",
+            "title": "Category Default"
+          },
+          "category_options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Category Options",
+            "type": "array"
+          },
+          "motion_options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Motion Options",
+            "type": "array"
+          },
+          "motions": {
+            "description": "The motions it feeds, in effect: the override, or the default.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
+          "motions_default": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Motions Default",
+            "type": "array"
+          },
+          "overridden": {
+            "description": "True when the category or motions were set on this channel's setup.",
+            "title": "Overridden",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "category",
+          "category_default",
+          "category_options",
+          "motions",
+          "motions_default",
+          "motion_options",
+          "overridden"
+        ],
+        "title": "WorkflowIdentity",
+        "type": "object"
+      },
+      "WorkflowIdentityIn": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the seven categories; an empty string goes back to the default from the channel list.",
+            "title": "Category"
+          },
+          "motions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One or more of Be found, Be there, ABM, Advocacy; an empty list goes back to the default.",
+            "title": "Motions"
+          }
+        },
+        "title": "WorkflowIdentityIn",
+        "type": "object"
+      },
       "WorkflowNewFlowBody": {
         "properties": {
           "on": {
@@ -115374,6 +115508,17 @@
       "WorkflowSetupBody": {
         "description": "What the setup page saves. Every part is optional: only what is sent changes. Sections map a section name to the fields sent for it.",
         "properties": {
+          "identity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowIdentityIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Category and motions override (spec 4.1). Only what is sent changes."
+          },
           "owner_user_id": {
             "anyOf": [
               {

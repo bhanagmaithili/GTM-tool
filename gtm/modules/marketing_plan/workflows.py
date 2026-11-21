@@ -13,10 +13,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.marketing_plan import channel_template, channel_types, edit, setup_spec, target, trail
-from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
+from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TrailRecord
 from gtm.modules.marketing_plan.vocabulary import group_of
 from gtm.modules.marketing_plan.workflows_schemas import (
-    WorkflowChannelDetail, WorkflowChannelList, WorkflowChannelRow, WorkflowField, WorkflowOption, WorkflowSection, WorkflowStep, WorkflowTypeInfo,
+    WorkflowChannelDetail, WorkflowChannelList, WorkflowIdentity, WorkflowChannelRow, WorkflowField, WorkflowOption, WorkflowSection, WorkflowStep, WorkflowTypeInfo,
 )
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -69,13 +69,26 @@ def missing_of(channel: ChannelRecord) -> list[str]:
     return setup_spec.missing_required(ctype.sections, sections, bool(channel.owner_user_id or channel.owner_role), _has_approver(channel))
 
 
+def identity_of(channel: ChannelRecord, motion: MotionRecord) -> WorkflowIdentity:
+    """Category and motions in effect for a channel: the stored override (setup["identity"]) over the registry's default."""
+    entry, _ = _type_of(channel)
+    stored = (channel.setup or {}).get("identity") or {}
+    default_motions = [entry.motion] if entry else ([MOTION_FEEDS[motion.key]] if motion.key in MOTION_FEEDS else [])
+    default_category = entry.category if entry else None
+    category = stored.get("category") or default_category
+    motions = [m for m in channel_types.FEEDS if m in (stored.get("motions") or [])] or default_motions
+    return WorkflowIdentity(category=category, category_default=default_category, category_options=list(channel_types.CATEGORIES), motions=motions, motions_default=default_motions, motion_options=list(channel_types.FEEDS),
+                            overridden=bool(stored.get("category") or stored.get("motions")))
+
+
 def _row(channel: ChannelRecord, motion: MotionRecord, users: dict[uuid.UUID, UserRecord]) -> WorkflowChannelRow:
     entry, ctype = _type_of(channel)
     status, reason = status_of(channel)
     labels = dict(setup_spec.STATUSES)
-    feeds = [entry.motion] if entry else ([MOTION_FEEDS[motion.key]] if motion.key in MOTION_FEEDS else [])
+    identity = identity_of(channel, motion)
+    feeds = identity.motions
     return WorkflowChannelRow(
-        id=channel.id, name=channel.name, category=entry.category if entry else None, type_key=ctype.key if ctype else None, type_label=ctype.label if ctype else None, motion_key=motion.key,
+        id=channel.id, name=channel.name, category=identity.category, type_key=ctype.key if ctype else None, type_label=ctype.label if ctype else None, motion_key=motion.key,
         motion_name=motion.name, feeds=feeds, status=status, status_label=labels[status], status_reason=reason, owner=_person(users, channel.owner_user_id), approver=_person(users, channel.approver_user_id),
         new_flow=bool(channel.new_flow), editable=bool(ctype and ctype.editable), setup_started=bool(_sections(channel.setup or {}) or (channel.setup or {}).get("steps")), missing=len(missing_of(channel)),
         target_label=target.label(channel.target_count, channel.target_per), fit=entry.fit if entry else None)
@@ -130,7 +143,16 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     default = [{"name": s, "on": True} for s in (ctype.steps if ctype else ())]
     people = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
     return WorkflowChannelDetail(channel=row, type=WorkflowTypeInfo(**types_by_key()[ctype.key].model_dump()) if ctype else None, sections=sections, steps=[WorkflowStep(**s) for s in (own if own is not None else default)],
-                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS)
+                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS, identity=identity_of(channel, motion), **await _last_changed(session, channel))
+
+
+async def _last_changed(session: AsyncSession, channel: ChannelRecord) -> dict[str, Any]:
+    """The newest recorded change to this channel: who and when (a data load has no person)."""
+    row = (await session.execute(select(TrailRecord.at, TrailRecord.by_user_id).where(TrailRecord.record_kind == "channel", TrailRecord.record_id == channel.id).order_by(TrailRecord.at.desc()).limit(1))).first()
+    if row is None:
+        return {"last_changed_by": None, "last_changed_at": None}
+    user = await session.get(UserRecord, row.by_user_id) if row.by_user_id else None
+    return {"last_changed_by": PersonRef(id=user.id, name=user.name) if user else None, "last_changed_at": row.at}
 
 
 def types_by_key() -> dict[str, WorkflowTypeInfo]:
@@ -173,6 +195,23 @@ async def save_setup(session: AsyncSession, actor_id: uuid.UUID, channel_id: uui
             channel.approver_user_id, channel.approver_role = ids[0], None
     elif any(people.get(k) for k in ("researcher", "backup", "escalate_to")):
         await edit.require_users(session, *(uuid.UUID(people[k]) for k in ("researcher", "backup", "escalate_to") if people.get(k)))
+    if body.identity is not None:
+        before = identity_of(channel, motion)
+        stored = dict(setup.get("identity") or {})
+        if body.identity.category is not None:
+            if body.identity.category and body.identity.category not in channel_types.CATEGORIES:
+                raise Unprocessable("Category: pick one of the seven categories.")
+            stored["category"] = body.identity.category or None
+        if body.identity.motions is not None:
+            bad = [m for m in body.identity.motions if m not in channel_types.FEEDS]
+            if bad:
+                raise Unprocessable("Motions: tick only Be found, Be there, ABM or Advocacy.")
+            stored["motions"] = [m for m in channel_types.FEEDS if m in body.identity.motions] or None
+        setup["identity"] = {k: v for k, v in stored.items() if v}
+        channel.setup = {**setup}
+        after = identity_of(channel, motion)
+        diffs["category"] = (before.category, after.category)
+        diffs["motions"] = (", ".join(before.motions), ", ".join(after.motions))
     if body.steps is not None:
         setup["steps"] = setup_spec.check_steps(body.steps)
         diffs["steps"] = ("template", f"{len(setup['steps'])} steps")

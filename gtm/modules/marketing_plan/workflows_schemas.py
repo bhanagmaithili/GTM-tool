@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -89,6 +90,23 @@ class WorkflowTypeInfo(BaseModel):
     channels: int = Field(description="How many of the 52 channels have this type.")
 
 
+class WorkflowIdentity(BaseModel):
+    """The channel's category and motions: worked out from the registry (the default), with an optional stored override."""
+
+    category: str | None = Field(description="The category in effect: the override, or the default.")
+    category_default: str | None = Field(description="From the channel list (the registry).")
+    category_options: list[str]
+    motions: list[str] = Field(description="The motions it feeds, in effect: the override, or the default.")
+    motions_default: list[str]
+    motion_options: list[str]
+    overridden: bool = Field(description="True when the category or motions were set on this channel's setup.")
+
+
+class WorkflowIdentityIn(BaseModel):
+    category: str | None = Field(None, description="One of the seven categories; an empty string goes back to the default from the channel list.")
+    motions: list[str] | None = Field(None, description="One or more of Be found, Be there, ABM, Advocacy; an empty list goes back to the default.")
+
+
 class WorkflowChannelDetail(BaseModel):
     channel: WorkflowChannelRow
     type: WorkflowTypeInfo | None
@@ -99,6 +117,9 @@ class WorkflowChannelDetail(BaseModel):
     missing_required: list[str]
     people: list[PersonRef]
     statuses: list[WorkflowOption]
+    identity: WorkflowIdentity
+    last_changed_by: PersonRef | None = Field(None, description="Who made the newest change recorded for this channel (None when it was a data load or nothing is recorded).")
+    last_changed_at: datetime | None = None
 
 
 class WorkflowSetupBody(BaseModel):
@@ -108,6 +129,7 @@ class WorkflowSetupBody(BaseModel):
     owner_user_id: uuid.UUID | None = None
     sections: dict[str, dict[str, Any]] = Field(default_factory=dict)
     steps: list[dict[str, Any]] | None = None
+    identity: WorkflowIdentityIn | None = Field(None, description="Category and motions override (spec 4.1). Only what is sent changes.")
 
 
 class WorkflowNewFlowBody(BaseModel):
