@@ -6,6 +6,6 @@ import { apiFetch } from "@/shared/api/http";
 export const usePieceDoor = (pieceId: string) =>
   useQuery({
     queryKey: ["/api/v2/content-publish", pieceId, "page"],
-    queryFn: () => apiFetch<{ open: boolean }>(`/api/v2/content-publish/${pieceId}/page`),
+    queryFn: () => apiFetch<{ open: boolean; needs_attention?: string | null }>(`/api/v2/content-publish/${pieceId}/page`),
     retry: false,
   });

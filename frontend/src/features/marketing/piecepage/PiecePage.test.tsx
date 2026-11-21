@@ -79,6 +79,20 @@ describe("PiecePage", () => {
   });
 });
 
+describe("needs attention", () => {
+  it("shows the reason on the step the piece is on, in the stepper", async () => {
+    open(piece({ status: "draft", can_edit: true, can_review: false, can_submit: true }), { open: true, needs_attention: "Studio sent back no draft text. Nothing was retried or spent." } as never);
+    expect((await screen.findByRole("alert")).textContent).toBe("Studio sent back no draft text. Nothing was retried or spent.");
+    expect(screen.getByText("Needs attention")).toBeTruthy();
+  });
+  it("marks only the current step", () => {
+    const steps = stepsOf(piece({ status: "draft" }) as never, "Because");
+    expect(steps.map((s) => s.state)).toEqual(["attention", "waiting", "waiting", "waiting"]);
+    expect(steps[0].note).toBe("Because");
+    expect(stepsOf(piece({ status: "draft" }) as never).map((s) => s.state)).toEqual(["current", "waiting", "waiting", "waiting"]);
+  });
+});
+
 describe("stepsOf", () => {
   const base = piece() as never;
   it("walks Draft, Approval, Ready to publish, Posted", () => {

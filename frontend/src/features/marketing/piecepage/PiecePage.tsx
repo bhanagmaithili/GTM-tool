@@ -38,12 +38,12 @@ export default function PiecePage() {
         <div className="p-4 md:px-6"><EmptyState title="This piece opens in Review and send" description="Its channel isn't on the new piece page yet." /></div>
       ) : piece.isError || !piece.data ? (
         <div className="p-4 md:px-6"><ErrorState title="Couldn't open this piece" /></div>
-      ) : <Body piece={piece.data} />}
+      ) : <Body piece={piece.data} attention={door.data?.needs_attention ?? null} />}
     </Page>
   );
 }
 
-function Body({ piece }: { piece: ContentPieceDetail }) {
+function Body({ piece, attention }: { piece: ContentPieceDetail; attention: string | null }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState(piece.body);
   const [note, setNote] = useState("");
@@ -122,7 +122,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
           <PieceHistory events={piece.events} />
         </div>
         <aside aria-label="Steps" className="lg:pt-1">
-          <PieceStepper piece={piece} />
+          <PieceStepper piece={piece} attention={attention} />
         </aside>
       </div>
     </>

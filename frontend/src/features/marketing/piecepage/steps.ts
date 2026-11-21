@@ -1,6 +1,6 @@
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 
-export type StepState = "done" | "current" | "waiting";
+export type StepState = "done" | "current" | "waiting" | "attention";
 export interface Step {
   label: string;
   who: string | null;
@@ -9,7 +9,7 @@ export interface Step {
 }
 
 /** The vertical stepper's lines: Draft, the channel's approval steps (the piece's own chain, or one Approval), Ready to publish, Posted. Read from the piece; nothing here decides who approves. */
-export function stepsOf(piece: ContentPieceDetail): Step[] {
+export function stepsOf(piece: ContentPieceDetail, attention?: string | null): Step[] {
   const status = piece.status;
   const drafting = status === "draft" || status === "sent_back";
   const rounds = piece.events.filter((event) => event.kind === "sent_back").length;
@@ -27,5 +27,7 @@ export function stepsOf(piece: ContentPieceDetail): Step[] {
   }
   steps.push({ label: "Ready to publish", who: null, state: status === "posted" ? "done" : status === "approved" ? "current" : "waiting" });
   steps.push({ label: "Posted", who: null, state: status === "posted" ? "done" : "waiting" });
+  const now = steps.find((step) => step.state === "current");
+  if (attention && now) Object.assign(now, { state: "attention", note: attention }); // the agent's answer failed its contract: the step it is on says so, with Studio's reason
   return steps;
 }
