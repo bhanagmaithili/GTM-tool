@@ -41,7 +41,8 @@ import type {
   SlotItem,
   SlotList,
   SlotOptions,
-  SlotPublishIn
+  SlotPublishIn,
+  SlotRunNowResult
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -1309,6 +1310,77 @@ export const usePutSlotPublishOn = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPutSlotPublishOnMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Admin only (a test): trigger one new-flow slot at once, whatever its dates, and start its draft the way saving a complete brief does. Every guard stays (agent named, the agent switch and the pay gate for a real agent).
+ * @summary Run Slot Now
+ */
+export const getRunSlotNowUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-plan/slots/${runId}/run-now`
+}
+
+export const runSlotNow = async (runId: string, options?: RequestInit): Promise<SlotRunNowResult> => {
+  
+  return apiFetch<SlotRunNowResult>(getRunSlotNowUrl(runId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRunSlotNowMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSlotNow>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runSlotNow>>, TError,{runId: string}, TContext> => {
+
+const mutationKey = ['runSlotNow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runSlotNow>>, {runId: string}> = (props) => {
+          const {runId} = props ?? {};
+
+          return  runSlotNow(runId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunSlotNowMutationResult = NonNullable<Awaited<ReturnType<typeof runSlotNow>>>
+    
+    export type RunSlotNowMutationError = HTTPValidationError
+
+    /**
+ * @summary Run Slot Now
+ */
+export const useRunSlotNow = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSlotNow>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runSlotNow>>,
+        TError,
+        {runId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRunSlotNowMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
