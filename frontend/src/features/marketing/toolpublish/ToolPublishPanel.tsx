@@ -111,7 +111,7 @@ export function ToolPublishPanel({ piece }: { piece: Pick<ContentPieceDetail, "i
       ) : data.note && !(isFramer(data.slot) && [FRAMER_STATUS[String(shown.framer ?? "")] ?? "", String(shown.staging_words ?? "")].some((said) => sameWords(said, data.note ?? ""))) ? (
         <p className="text-sm text-fg-muted">{data.note}</p>
       ) : null}
-      {Object.entries(shown).filter(([name, value]) => !HIDDEN_DETAILS.has(name) && (name in DETAIL_LABEL || data.detail_names.includes(name)) && typeof value === "string" && value).map(([name, value]) => (
+      {Object.entries(shown).filter(([name, value]) => !HIDDEN_DETAILS.has(name) && (!isFramer(data.slot) || name in DETAIL_LABEL || data.detail_names.includes(name)) && typeof value === "string" && value).map(([name, value]) => (
         <p key={name} className="text-sm text-fg-muted">
           {DETAIL_LABEL[name] ?? name}: {String(value)}
         </p>
