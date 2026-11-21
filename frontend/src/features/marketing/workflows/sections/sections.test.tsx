@@ -21,7 +21,7 @@ const steps = [{ kind: "theme_request", label: "Topic", offset_days: 0 }, { kind
 const options = { step_kinds: [{ value: "theme_request", label: "Ask for the theme" }, { value: "agent", label: "Agent step" }, { value: "review", label: "Review" }, { value: "approve", label: "Approve" }, { value: "publish", label: "Publish" }],
   rhythms: [{ value: "weekly", label: "Every week" }, { value: "custom", label: "Every N days" }], piece_kinds: [{ value: "post", label: "Social post" }], studio_agents: [], who: [{ value: "agent", label: "Agent" }, { value: "person", label: "A person" }], agent_actions: [{ value: "draft", label: "Write a draft from the brief" }], starts: [{ value: "slot", label: "When the slot opens" }], dues: [{ value: "3", label: "3 business days before" }], rounds: [{ value: "2", label: "2" }, { value: "3", label: "3" }], resubmits: [{ value: "back", label: "Straight back" }] };
 const view = (over = {}) => ({ channel_id: "c1", channel_name: "Blog", new_flow: false, editable: true, saved: true, template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps }, defaults: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps: steps.slice(0, 1) }, options, approval: { status: "not_approved" }, ...over });
-const data = { channel: { id: "c1" }, people: [{ id: "u1", name: "Harika" }, { id: "u2", name: "Raghav" }], sections: [] } as unknown as WorkflowChannelDetail;
+const data = { channel: { id: "c1", template_ready: true, template_gaps: [] }, people: [{ id: "u1", name: "Harika" }, { id: "u2", name: "Raghav" }], sections: [] } as unknown as WorkflowChannelDetail;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 describe("Channel template sections", () => {
@@ -95,6 +95,17 @@ describe("Channel template sections", () => {
   it("approval: Approve setup for a saved setup, who and when once approved, and a prompt when changed since", async () => {
     h.view = view();
     h.approve.mockClear();
+    const incomplete = { ...data, channel: { id: "c1", template_ready: false, template_gaps: ["approver", "output goal"] } } as unknown as WorkflowChannelDetail;
+    const first = wrap(<SectionApproval data={incomplete} readOnly={false} />);
+    expect((screen.getByRole("button", { name: "Approve setup" }) as HTMLButtonElement).disabled).toBe(true); // always there, greyed with the reason
+    expect(screen.getByTestId("approval-reason").textContent).toBe("Complete first: approver, output goal.");
+    first.unmount();
+    h.view = view({ saved: false });
+    const unsaved = wrap(<SectionApproval data={{ ...incomplete, channel: { id: "c1", template_ready: false, template_gaps: ["owner"] } } as unknown as WorkflowChannelDetail} readOnly={false} />);
+    expect((screen.getByRole("button", { name: "Approve setup" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("approval-reason").textContent).toContain("Save the people and steps first, and complete: owner");
+    unsaved.unmount();
+    h.view = view();
     const { unmount } = wrap(<SectionApproval data={data} readOnly={false} />);
     await userEvent.click(screen.getByRole("button", { name: "Approve setup" }));
     expect(h.approve.mock.calls[0][0]).toEqual({ channelId: "c1", data: { approved: true } });
