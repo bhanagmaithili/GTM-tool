@@ -108,6 +108,7 @@ from gtm.modules.content_publish.api import router as content_publish_router
 from gtm.modules.content.site_fix_api import router as content_site_fix_router
 from gtm.modules.content_sequences.api import router as content_sequences_router
 from gtm.modules.content_sequence_templates.api import router as content_sequence_templates_router
+from gtm.modules.content_plan.api import router as content_plan_router
 from gtm.modules.advocacy.api import router as advocacy_router
 from gtm.modules.advocacy.api import settings_router as advocacy_settings_router
 from gtm.modules.advocacy.asks_api import router as advocacy_asks_router
@@ -174,6 +175,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     content_router,
     content_sequences_router,
     content_sequence_templates_router,
+    content_plan_router,
     advocacy_router,
     advocacy_settings_router,
     advocacy_asks_router,

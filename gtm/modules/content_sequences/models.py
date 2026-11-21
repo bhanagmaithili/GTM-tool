@@ -79,4 +79,7 @@ class ContentRunRecord(Base):
     agent_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the Studio run that drafted it
     package: Mapped[dict | None] = mapped_column(JSONB)  # what the pipeline's package call returned, once the piece was approved
     agent_piece_ids: Mapped[list] = mapped_column(JSONB, server_default="[]")  # every piece the agent made (the sequence agent makes up to 5)
+    slot_state: Mapped[str | None] = mapped_column(String(12))  # Content > Plan: to_plan | in_queue | triggered. NULL for every run made by the runner (the old flow is unchanged)
+    publish_on: Mapped[date | None] = mapped_column(Date)  # a slot's publish date
+    brief: Mapped[dict | None] = mapped_column(JSONB)  # a slot's brief: topic, keyword set, reader, angle, call to action, proof points, notes
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
