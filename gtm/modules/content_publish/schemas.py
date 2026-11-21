@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Destination = Literal["framer", "linkedin", "brevo"]
+Destination = Literal["framer", "linkedin", "brevo", "chat", "other"]
 
 
 class ProfileChoice(BaseModel):
@@ -42,6 +42,10 @@ class NewFlowSettings(BaseModel):
 
 class PublishProfileIn(BaseModel):
     profile: str = Field(max_length=64, description="'company' or a user id with a saved profile.")
+
+
+class MarkPostedIn(BaseModel):
+    url: str = Field(max_length=2000, description="The address where it was posted. Required for hand-posting; a test address is allowed.")
 
 
 class LinkedinPosted(BaseModel):

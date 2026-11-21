@@ -5,14 +5,16 @@ import re
 import uuid
 from urllib.parse import urlparse
 
-from sqlalchemy import select
+from sqlalchemy import false, or_, select
 
 from gtm.modules.content import linkedin_profiles, publish, queues, tool_publish_flow
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content_plan import flag
 from gtm.modules.content_publish import access
 from gtm.modules.content_sequences import agent_gate
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
+from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.modules.marketing_plan import channel_types
 from gtm.modules.content_publish.schemas import Destination, PieceListRow, ProfileChoice, PublishRow
 from gtm.modules.sourcing.settings import load as load_settings
@@ -26,10 +28,14 @@ NOTES = {
     "framer": "Staged as a draft in Framer. A person publishes it there; the CRM marks it posted when the hourly live-page check sees the page.",
     "brevo": "A draft only. Sending needs Rakesh's word; nothing is sent from here.",
     "linkedin": "By hand: Copy text, Open LinkedIn, post it, then Mark as posted with the post address.",
+    "chat": "By hand: Copy text, post it in the internal chat space, then Mark as posted with where you posted it. Nothing is posted from here.",
+    "other": "By hand: Copy text, publish it where this channel publishes, then Mark as posted with the address. Nothing is posted from here.",
 }
+CHOSEN_DESTINATION = {"Framer": "framer", "Brevo": "brevo", "LinkedIn profile": "linkedin", "LinkedIn company page": "linkedin", "Internal chat space": "chat"}  # the channel setup's Destination choices; anything else is Other (manual)
 
 
-def destination_of(piece: Piece) -> Destination | None:
+def destination_of(piece: Piece, chosen: str | None = None) -> Destination:
+    """Where an approved piece goes. Every approved piece of a new-flow channel has one: detected from the piece (Framer page, newsletter, LinkedIn post), else the channel setup's Destination, else a share kit is the internal chat space, else Other (manual)."""
     if publish.eligible(piece) and piece.publish_target:
         return "framer"
     if piece.kind == "newsletter":
@@ -37,7 +43,27 @@ def destination_of(piece: Piece) -> Destination | None:
     entry = channel_types.entry_of(piece.channel)  # the registry's name for the channel, so a loosely typed channel still lands
     if piece.kind in HAND_KINDS and "linkedin" in (entry.name if entry else piece.channel or "").lower():
         return "linkedin"
-    return None
+    if chosen:
+        return CHOSEN_DESTINATION.get(chosen, "other")
+    return "chat" if piece.kind == "share_kit" or "share kit" in (entry.name if entry else "").lower() else "other"
+
+
+async def flow_channels(session: DbSession) -> tuple[set[str], dict[str, str]]:
+    """The channel keys of the channels whose new flow is on (what a slot run is keyed on), and the Destination each chose in its setup, by registry name."""
+    keys: set[str] = set()
+    chosen: dict[str, str] = {}
+    for row in (await session.scalars(select(ChannelRecord).where(ChannelRecord.new_flow.is_(True)))).all():
+        keys.add(flag.norm(row.name))
+        if (entry := channel_types.entry_of(row.name)) is not None and (word := str((((row.setup or {}).get("sections") or {}).get("Destination and publishing") or {}).get("destination") or "")):
+            chosen[entry.name] = word
+    return keys, chosen
+
+
+async def run_pieces(session: DbSession, keys: set[str]) -> set[uuid.UUID]:
+    """Pieces made by the slot runs of new-flow channels (a run keyed on the channel), whatever the piece's own channel text says."""
+    if not keys:
+        return set()
+    return {i for i in (await session.scalars(select(Run.piece_id).where(Run.channel_key.in_(keys), Run.piece_id.is_not(None)))).all()}
 
 
 async def profile_choices(session: DbSession) -> list[ProfileChoice]:
@@ -55,7 +81,15 @@ async def _chosen(session: DbSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, s
 
 async def rows(session: DbSession, on: set[str], destination: Destination | None) -> list[PublishRow]:
     wanted = (await session.scalars(select(Piece).where(Piece.status.in_(("approved", "posted")), queues.not_test()).order_by(Piece.updated_at.desc(), Piece.id).limit(500))).all()
-    pieces = [(p, d) for p in wanted if access.channel_on(on, p.channel) and (d := destination_of(p)) and (destination in (None, d))]
+    keys, chosen_dest = await flow_channels(session)
+    linked = await run_pieces(session, keys)
+    pieces = []
+    for p in wanted:
+        if access.channel_on(on, p.channel) or p.id in linked:
+            entry = channel_types.entry_of(p.channel)
+            d = destination_of(p, chosen_dest.get(entry.name) if entry else None)
+            if destination in (None, d):
+                pieces.append((p, d))
     choices = await profile_choices(session)
     chosen = await _chosen(session, [p.id for p, _ in pieces])
     marked = {pid: by for pid, by in (await session.execute(select(Event.piece_id, Event.by_id).where(Event.piece_id.in_([p.id for p, _ in pieces if p.status == "posted"]), Event.kind == "posted").order_by(Event.created_at, Event.id))).all()}
@@ -63,10 +97,17 @@ async def rows(session: DbSession, on: set[str], destination: Destination | None
     out = []
     for p, d in pieces:
         state = "posted" if p.status == "posted" else ("staged" if d != "linkedin" and p.publish_state in ("staged", "edited") else "ready")
-        hand = d == "linkedin" and p.status == "approved" and not await tool_publish_flow.by_tool_only(session, p)
+        hand = p.status == "approved" and not await tool_publish_flow.by_tool_only(session, p)
         out.append(PublishRow(piece_id=p.id, title=p.title, channel=p.channel, destination=d, state=state, publish_date=p.approved_at, text=p.body, profile=chosen.get(p.id), profiles=choices if d == "linkedin" else [],
                               post_address=p.posted_url, posted_at=p.posted_at, posted_by=names.get(marked.get(p.id)), can_mark_posted=hand, note=NOTES[d]))
     return out
+
+
+def any_address(url: str) -> str:
+    parts = urlparse((url or "").strip())
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise Unprocessable("Add the address where it was posted, starting with https://. A test address is fine.")
+    return url.strip()
 
 
 def linkedin_address(url: str) -> str:
@@ -91,10 +132,12 @@ async def save_settings(session: DbSession, people: list[uuid.UUID]) -> None:
 
 async def piece_rows(session: DbSession, on: set[str], status: str | None, channel: str | None):
     """Every piece of the channels on the new flow by where it is, newest change first. Read only; test pieces left out. The channel filter is in the query, before the limit, so a busy channel never pushes another out of the 500."""
+    keys, _ = await flow_channels(session)
+    linked = await run_pieces(session, keys)
     typed = [c for c in (await session.scalars(select(Piece.channel).where(Piece.channel.is_not(None)).distinct())).all() if access.channel_on(on, c)]
     channels = sorted({e.name for c in typed if (e := channel_types.entry_of(c))})
     wanted = [c for c in typed if not channel or ((e := channel_types.entry_of(c)) and e.name == channel)]
-    query = select(Piece).where(queues.not_test(), Piece.channel.in_(wanted)).order_by(Piece.updated_at.desc(), Piece.id).limit(500)
+    query = select(Piece).where(queues.not_test(), or_(Piece.channel.in_(wanted), Piece.id.in_(linked) if not channel else false())).order_by(Piece.updated_at.desc(), Piece.id).limit(500)
     if status:
         query = query.where(Piece.status == status)
     pieces = list((await session.scalars(query)).all())

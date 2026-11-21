@@ -10,7 +10,7 @@ from gtm.modules.content import posting, service as content
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.schemas import ContentPieceDetail, MarkPosted, Status
 from gtm.modules.content_publish import access, service
-from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, NewFlowSettings, PieceDoor, PieceList, PublishProfileIn, PublishList
+from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, MarkPostedIn, NewFlowSettings, PieceDoor, PieceList, PublishProfileIn, PublishList
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound, Unprocessable
@@ -56,7 +56,8 @@ async def piece_page_door(piece_id: uuid.UUID, session: DbSession, actor: Curren
     piece = await content.get(session, piece_id)
     if not await access.may_open_pieces(session, actor):
         return PieceDoor(open=False)
-    if not access.channel_on(await access.on_channels(session), piece.channel):
+    keys, _ = await service.flow_channels(session)
+    if not (access.channel_on(await access.on_channels(session), piece.channel) or piece.id in await service.run_pieces(session, keys)):
         return PieceDoor(open=False)
     return PieceDoor(open=True, needs_attention=await service.attention_of(session, piece.id))
 
@@ -87,4 +88,17 @@ async def mark_linkedin_posted(piece_id: uuid.UUID, body: LinkedinPosted, sessio
     """LinkedIn: after posting by hand, say where. The post address is required. Delegates to Mark as posted, so the asset and the measure are the same as today."""
     piece = await _linkedin_piece(session, actor, piece_id)
     address = service.linkedin_address(body.url)
+    return await posting.mark_content_piece_posted(piece.id, MarkPosted(url=address, how="link"), session, actor)
+
+
+@router.post("/{piece_id}/mark-posted", response_model=ContentPieceDetail)
+async def mark_posted_by_hand(piece_id: uuid.UUID, body: MarkPostedIn, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """Hand-posting, any destination: after posting it where it goes, say where. The address is required (a test address is allowed); a LinkedIn piece needs a LinkedIn address. Nothing is posted or sent from here; it delegates to Mark as posted."""
+    on = await access.need_access(session, actor)
+    piece = await content.get(session, piece_id)
+    keys, _ = await service.flow_channels(session)
+    if not (access.channel_on(on, piece.channel) or piece.id in await service.run_pieces(session, keys)):
+        raise NotFound("That piece is not on the new flow.")
+    content.need_status(piece, "approved")
+    address = service.linkedin_address(body.url) if service.destination_of(piece) == "linkedin" else service.any_address(body.url)
     return await posting.mark_content_piece_posted(piece.id, MarkPosted(url=address, how="link"), session, actor)
