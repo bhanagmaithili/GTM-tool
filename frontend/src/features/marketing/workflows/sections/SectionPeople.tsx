@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useWorkflowSaveSetup } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
 import type { ChannelTemplate, WorkflowChannelDetail } from "@/shared/api/generated/model";
@@ -10,14 +10,20 @@ type Draft = Pick<ChannelTemplate, "owner_id" | "approver_ids" | "persona" | "mo
 const pick = (t: ChannelTemplate): Draft => ({ owner_id: t.owner_id ?? null, approver_ids: t.approver_ids ?? [], persona: t.persona ?? null, motion: t.motion ?? null, piece_kind: t.piece_kind, rhythm: t.rhythm, interval_days: t.interval_days ?? null, theme_request: t.theme_request ?? null });
 
 /** People and what each new piece of the channel starts with: author (owner), researcher, up to two approvers, persona, motion text, piece kind, rhythm and the theme request wording. Saves with the rest of the template. Starts nothing. */
-export function SectionPeople({ data, readOnly, showAuthor = true }: { data: WorkflowChannelDetail; readOnly: boolean; showAuthor?: boolean }) {
+export type PeoplePatch = { template?: Partial<ChannelTemplate>; researcher?: string | null };
+
+export function SectionPeople({ data, readOnly, showAuthor = true, onPatch, resetKey }: { data: WorkflowChannelDetail; readOnly: boolean; showAuthor?: boolean; onPatch?: (patch: PeoplePatch | null) => void; resetKey?: number }) {
   const { view, query, save, saving } = useChannelTemplate(data.channel.id);
   const saveSetup = useWorkflowSaveSetup();
   const savedResearcher = ((data.sections.find((s) => s.name === "People")?.values ?? {}) as Record<string, unknown>).researcher as string | undefined;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [researcher, setResearcher] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setDraft(null); setResearcher(null); }, [view]);
+  const patchRef = useRef(onPatch);
+  patchRef.current = onPatch;
+  useEffect(() => { setDraft(null); setResearcher(null); }, [view, resetKey]); // a new answer from the server, or the page's Cancel, drops the local draft
+  // With onPatch the page saves everything with its one Save setup: this section only reports what is pending (null when nothing is).
+  useEffect(() => { patchRef.current?.(draft === null && researcher === null ? null : { ...(draft ? { template: { ...draft, interval_days: draft.rhythm === "custom" ? draft.interval_days : null } } : {}), ...(researcher !== null ? { researcher: researcher || null } : {}) }); }, [draft, researcher]);
   if (query.isPending) return <Skeleton className="h-48 w-full" />;
   if (query.isError || !view) return <p role="alert" className="text-sm text-danger">{problem(query.error)}</p>;
   const locked = readOnly || !view.editable;
@@ -55,7 +61,7 @@ export function SectionPeople({ data, readOnly, showAuthor = true }: { data: Wor
         {d.rhythm === "custom" ? <Field label="Days between periods"><Input aria-label="Days between periods" type="number" min={1} max={366} className="w-24" value={d.interval_days ?? ""} disabled={locked} onChange={(e) => set({ interval_days: Number(e.target.value) || null })} /></Field> : null}
       </div>
       <Field label="What the theme request asks for" hint="The first task's wording. Empty uses the standard wording."><Textarea aria-label="Theme request" rows={3} maxLength={2000} value={d.theme_request ?? ""} disabled={locked} onChange={(e) => set({ theme_request: e.target.value || null })} /></Field>
-      {locked ? <p className="text-xs text-fg-muted">{view.editable ? "Only marketing admins change this." : "Phase 2/3: shown read-only."}</p> : (
+      {locked ? <p className="text-xs text-fg-muted">{view.editable ? "Only marketing admins change this." : "Phase 2/3: shown read-only."}</p> : onPatch ? null : (
         <div className="flex flex-col gap-1"><p className="text-xs text-fg-muted">Save people saves this section only: the people, persona, motion, piece kind, rhythm and theme wording.</p><Button variant="primary" size="sm" className="self-start" disabled={draft === null && researcher === null} loading={saving || saveSetup.isPending} onClick={onSave}>Save people</Button></div>
       )}
     </section>
