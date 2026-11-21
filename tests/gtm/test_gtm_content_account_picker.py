@@ -62,3 +62,41 @@ async def test_the_choice_is_saved_on_the_piece_through_the_existing_change(api,
     saved = (await api.patch(f"/api/v2/content-pieces/{made['id']}", headers=h, json={"account_id": str(account)})).json()
     assert saved["account"]["name"] == "Encore Health"
     assert (await api.patch(f"/api/v2/content-pieces/{made['id']}", headers=h, json={"account_id": None})).json()["account"] is None
+
+
+async def test_a_founder_post_saves_the_person_it_is_for_through_the_existing_change(api, db_session):
+    _, h = await _marketer(db_session)
+    person = await make_user(db_session, role="marketing", name="Rakesh Founder")
+    approver = await make_user(db_session, role="marketing_head")
+    made = (await api.post("/api/v2/content-pieces", headers=h, json={"title": "Founder note", "kind": "founder_post", "body": "Draft", "approver_id": str(approver)})).json()
+    assert made["byline"] is None
+    saved = (await api.patch(f"/api/v2/content-pieces/{made['id']}", headers=h, json={"byline_id": str(person)})).json()
+    assert saved["byline"]["name"] == "Rakesh Founder"
+
+
+async def test_a_youtube_video_is_marked_posted_by_hand_with_a_video_address_even_while_the_old_tool_is_on(api, db_session, monkeypatch):
+    from gtm.modules.content import tool_publish_flow
+    from gtm.modules.marketing_plan import seed
+
+    async def tool_is_on(session, piece):
+        return True  # the old YouTube tool "reports back"; the new flow does not use it
+
+    monkeypatch.setattr(tool_publish_flow, "by_tool_only", tool_is_on)
+    await seed.apply(db_session, dry_run=False)
+    await db_session.execute(text("UPDATE mp_channel SET new_flow = true WHERE name ILIKE 'YouTube%'"))
+    admin = await make_user(db_session, role="admin")
+    for cap in ("marketing_workspace", "marketing_admin"):
+        await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:i, :c, true)"), {"i": admin, "c": cap})
+    await db_session.commit()
+    h = {**bearer(token_for(admin, "admin")), **M}
+    made = (await api.post("/api/v2/content-pieces", headers=h, json={"title": "Encore demo video", "kind": "video", "body": "Script", "channel": "YouTube", "approver_id": str(await make_user(db_session, role="marketing_head"))})).json()
+    pid = made["id"]
+    await db_session.execute(text("UPDATE content_pieces SET status = 'approved', approved_at = now() WHERE id = :i"), {"i": pid})
+    await db_session.commit()
+    rows = (await api.get("/api/v2/content-publish", headers=h)).json()["rows"]
+    assert [(r["destination"], r["can_mark_posted"]) for r in rows] == [("youtube", True)] and "YouTube" in rows[0]["note"]
+    mark = f"/api/v2/content-publish/{pid}/mark-posted"
+    assert (await api.post(mark, headers=h, json={"url": ""})).status_code == 422
+    done = await api.post(mark, headers=h, json={"url": "https://youtu.be/test-video"})
+    assert done.status_code == 200, done.text
+    assert (done.json()["status"], done.json()["posted_url"]) == ("posted", "https://youtu.be/test-video")

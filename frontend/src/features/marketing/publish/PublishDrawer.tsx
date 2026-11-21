@@ -6,7 +6,7 @@ import { copyText, plainText } from "../toolpublish/copyText";
 import { type PublishRow, useChooseProfile, useMarkPosted } from "./publishApi";
 
 const LINKEDIN = "https://www.linkedin.com/";
-const DESTINATION = { framer: "Framer", linkedin: "LinkedIn", brevo: "Brevo", chat: "Internal chat space", other: "Other (manual)" } as const;
+const DESTINATION = { framer: "Framer", linkedin: "LinkedIn", brevo: "Brevo", youtube: "YouTube", chat: "Internal chat space", other: "Other (manual)" } as const;
 const say = (error: unknown) => toast.error(error instanceof Error ? error.message : "That didn't go through. Nothing was posted.");
 
 /** One piece on its way out, in a right-hand drawer. Framer and Brevo are only shown (a person publishes or sends there). LinkedIn is by hand: copy, open, post, then say where. The CRM posts, sends and schedules nothing. */

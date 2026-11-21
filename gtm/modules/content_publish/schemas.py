@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Destination = Literal["framer", "linkedin", "brevo", "chat", "other"]
+Destination = Literal["framer", "linkedin", "brevo", "youtube", "chat", "other"]
 
 
 class ProfileChoice(BaseModel):

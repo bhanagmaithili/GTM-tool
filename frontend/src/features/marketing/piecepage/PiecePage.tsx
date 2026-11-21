@@ -23,6 +23,7 @@ import { PieceHistory } from "../review/PieceHistory";
 import { kindLabel, STATUS } from "../review/pieces";
 import { useMarkPosted } from "../publish/publishApi";
 import { AccountPicker } from "./AccountPicker";
+import { PersonPicker } from "./PersonPicker";
 import { PieceStepper } from "./PieceStepper";
 import { currentPerson, stepsOf } from "./steps";
 import type { FlowStep } from "./piecePageApi";
@@ -67,7 +68,8 @@ function Body({ piece, attention, flow, isTest }: { piece: ContentPieceDetail; a
   const failed = piece.check_verdict === "fail";
   const noNote = !note.trim();
   const needsAccount = piece.can_edit && (piece.kind === "case_study" || piece.chain.some((step) => step.role === "account_owner")); // the approval goes to the account owner: the piece must name the customer account first
-  const noAccount = needsAccount && !piece.account;
+  const needsPerson = piece.can_edit && (piece.kind === "founder_post" || piece.chain.some((step) => step.role === "byline")); // the approval goes to the person it is written for
+  const noAccount = (needsAccount && !piece.account) || (needsPerson && !piece.byline);
   const me = useMe();
   const waitingOn = currentPerson(stepsOf(piece, attention, flow)) ?? piece.owner?.name ?? null;
   const asAdmin = piece.can_review && !!me.data?.id && piece.approver?.id !== me.data.id; // the Approve button is only for the approver; an admin who is not the approver sees it labelled
@@ -101,6 +103,7 @@ function Body({ piece, attention, flow, isTest }: { piece: ContentPieceDetail; a
             {waitingOn && piece.status !== "posted" ? <span>Waiting on {waitingOn}</span> : null}
           </div>
           {piece.accepted_fail ? <p className="text-sm text-fg-muted">Accepted with {piece.accepted_fail.count} Checker fail{piece.accepted_fail.count === 1 ? "" : "s"}: {piece.accepted_fail.reason}</p> : null}
+          {needsPerson ? <PersonPicker piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} /> : null}
           {needsAccount ? <AccountPicker piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} /> : null}
           <Field label="Draft">
             <Textarea rows={16} value={text} readOnly={!piece.can_edit} className={piece.can_edit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => setText(event.target.value)} />
@@ -111,7 +114,7 @@ function Body({ piece, attention, flow, isTest }: { piece: ContentPieceDetail; a
               <Button variant="primary" disabled={busy || empty || checkerPending || noAccount} onClick={() => void run(async () => { if (text !== piece.body) await save(); await submit.mutateAsync({ pieceId: piece.id }); }, "Sent for review")}>Send for review</Button>
             ) : null}
             {piece.can_edit && !piece.can_submit ? <span className="self-center text-sm text-fg-muted">Pick an approver to send it for review.</span> : null}
-            {piece.can_submit && noAccount ? <span className="self-center text-sm text-fg-muted">Send for review needs the customer account: pick one above.</span> : null}
+            {piece.can_submit && noAccount ? <span className="self-center text-sm text-fg-muted">Send for review needs {needsPerson ? "the person it is for" : "the customer account"}: pick one above.</span> : null}
             {piece.can_submit && checkerPending ? <span className="self-center text-sm text-fg-muted">Send for review waits for the Checker to read the draft.</span> : null}
           </div>
           <CheckerPanel piece={piece} />

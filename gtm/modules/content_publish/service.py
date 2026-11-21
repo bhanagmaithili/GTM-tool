@@ -29,9 +29,10 @@ NOTES = {
     "brevo": "A draft only. Sending needs Rakesh's word; nothing is sent from here.",
     "linkedin": "By hand: Copy text, Open LinkedIn, post it, then Mark as posted with the post address.",
     "chat": "By hand: Copy text, post it in the internal chat space, then Mark as posted with where you posted it. Nothing is posted from here.",
+    "youtube": "By hand: upload the video on YouTube, then Mark as posted with the video address. Nothing is uploaded or posted from here.",
     "other": "By hand: Copy text, publish it where this channel publishes, then Mark as posted with the address. Nothing is posted from here.",
 }
-CHOSEN_DESTINATION = {"Framer": "framer", "Brevo": "brevo", "LinkedIn profile": "linkedin", "LinkedIn company page": "linkedin", "Internal chat space": "chat"}  # the channel setup's Destination choices; anything else is Other (manual)
+CHOSEN_DESTINATION = {"Framer": "framer", "Brevo": "brevo", "LinkedIn profile": "linkedin", "LinkedIn company page": "linkedin", "YouTube": "youtube", "Internal chat space": "chat"}  # the channel setup's Destination choices; anything else is Other (manual)
 
 
 def destination_of(piece: Piece, chosen: str | None = None) -> Destination:
@@ -43,6 +44,8 @@ def destination_of(piece: Piece, chosen: str | None = None) -> Destination:
     entry = channel_types.entry_of(piece.channel)  # the registry's name for the channel, so a loosely typed channel still lands
     if piece.kind in HAND_KINDS and "linkedin" in (entry.name if entry else piece.channel or "").lower():
         return "linkedin"
+    if piece.kind == "video" or "youtube" in (entry.name if entry else "").lower() or "video" in (entry.name if entry else "").lower():
+        return "youtube"  # YouTube and Prebuilt demo videos: the video is uploaded by hand; the CRM only records where it is
     if chosen:
         return CHOSEN_DESTINATION.get(chosen, "other")
     return "chat" if piece.kind == "share_kit" or "share kit" in (entry.name if entry else "").lower() else "other"
@@ -97,7 +100,7 @@ async def rows(session: DbSession, on: set[str], destination: Destination | None
     out = []
     for p, d in pieces:
         state = "posted" if p.status == "posted" else ("staged" if d != "linkedin" and p.publish_state in ("staged", "edited") else "ready")
-        hand = p.status == "approved" and not await tool_publish_flow.by_tool_only(session, p)
+        hand = p.status == "approved" and (d == "youtube" or not await tool_publish_flow.by_tool_only(session, p))  # a YouTube video is by hand even while its old tool is on
         out.append(PublishRow(piece_id=p.id, title=p.title, channel=p.channel, destination=d, state=state, publish_date=p.approved_at, text=p.body, profile=chosen.get(p.id), profiles=choices if d == "linkedin" else [],
                               post_address=p.posted_url, posted_at=p.posted_at, posted_by=names.get(marked.get(p.id)), can_mark_posted=hand, is_test=test_title.looks_like_test(p.title), note=NOTES[d]))
     return out

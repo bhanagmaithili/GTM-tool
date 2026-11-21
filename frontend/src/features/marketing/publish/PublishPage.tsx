@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, Field, Page, PageHeader, Select, Skeleton, Tag 
 import { PublishDrawer } from "./PublishDrawer";
 import { type Destination, type PublishRow, usePublishRows } from "./publishApi";
 
-const NAMES = { framer: "Framer", linkedin: "LinkedIn", brevo: "Brevo", chat: "Internal chat space", other: "Other (manual)" } as const;
+const NAMES = { framer: "Framer", linkedin: "LinkedIn", brevo: "Brevo", youtube: "YouTube", chat: "Internal chat space", other: "Other (manual)" } as const;
 const STATE = { ready: ["Ready to publish", "blue"], staged: ["Draft staged", "amber"], posted: ["Posted", "green"] } as const;
 
 /** Publish (Phase 1, M-2.11): approved pieces by destination. Open to Raghav and the people an admin names, for channels on the new flow only; the old Review and send stays as it is. Nothing here posts, sends or schedules. */

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/shared/api/http";
 
 /** The Publish page's calls (gtm/modules/content_publish/api.py), hand-typed until the generated client is regenerated on the assembled tip. None of them posts, sends or schedules. */
-export type Destination = "framer" | "linkedin" | "brevo" | "chat" | "other";
+export type Destination = "framer" | "linkedin" | "brevo" | "youtube" | "chat" | "other";
 
 export interface ProfileChoice {
   key: string;

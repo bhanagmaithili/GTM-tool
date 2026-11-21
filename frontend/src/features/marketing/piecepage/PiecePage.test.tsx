@@ -20,6 +20,7 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   useChangeContentPiece: () => ({ mutateAsync: api.change, isPending: false }),
   useCommentOnContentPiece: () => ({ mutateAsync: api.comment, isPending: false }),
 }));
+vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Rakesh Founder" }, { id: "u2", name: "Co Founder" }] }) }));
 vi.mock("../review/CheckerPanel", () => ({ CheckerPanel: () => null }));
 vi.mock("../review/PieceHistory", () => ({ PieceHistory: () => null }));
 
@@ -158,7 +159,7 @@ describe("the customer account picker (a case study goes to the account owner)",
     show(owner);
     expect(await screen.findByText(/goes to the account owner for approval/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Send for review" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Send for review needs the customer account: pick one above.")).toBeTruthy();
+    expect(screen.getByText(/Send for review needs the customer account: pick one above\./)).toBeTruthy();
     await userEvent.selectOptions(await screen.findByLabelText("Account"), "ac1");
     await waitFor(() => expect(api.change).toHaveBeenCalledWith({ pieceId: "p1", data: { account_id: "ac1" } }));
   });
@@ -172,6 +173,27 @@ describe("the customer account picker (a case study goes to the account owner)",
   it("lets Send for review through once the account is named", async () => {
     show({ ...owner, account: { id: "ac1", name: "Encore Health" } });
     await screen.findByLabelText("Account");
+    await waitFor(() => expect((screen.getByRole("button", { name: "Send for review" }) as HTMLButtonElement).disabled).toBe(false));
+  });
+});
+
+describe("who it is for (a founder or leader post goes to the person it is written for)", () => {
+  const owner = { kind: "founder_post", status: "draft", can_edit: true, can_review: false, can_submit: true, byline: null };
+  it("shows the person picker with its reason, blocks Send for review until a person is named, and saves byline_id", async () => {
+    open(piece(owner));
+    expect(await screen.findByText(/goes to the person it is written for to approve/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Send for review" }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.selectOptions(screen.getByLabelText("Who the post is for"), "u1");
+    await waitFor(() => expect(api.change).toHaveBeenCalledWith({ pieceId: "p1", data: { byline_id: "u1" } }));
+  });
+  it("is not shown for another kind, and Send is open once a person is named", async () => {
+    open(piece({ ...owner, kind: "article" }));
+    await screen.findByRole("button", { name: "Send for review" });
+    expect(screen.queryByText(/goes to the person it is written for/)).toBeNull();
+  });
+  it("lets it go once the person is named", async () => {
+    open(piece({ ...owner, byline: { id: "u1", name: "Rakesh Founder" } }));
+    await screen.findByLabelText("Who the post is for");
     await waitFor(() => expect((screen.getByRole("button", { name: "Send for review" }) as HTMLButtonElement).disabled).toBe(false));
   });
 });
