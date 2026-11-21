@@ -91,3 +91,38 @@ async def test_an_owner_who_may_not_open_plan_sees_no_line_and_the_read_changes_
     assert len(await _lines(api, w["harika"])) == 1
     assert {t: (await db_session.execute(text(f"SELECT count(*) FROM {t}"))).scalar() for t in before} == before
     assert (await db_session.scalar(select(Run.slot_state).where(Run.id == run.id))) == "to_plan"
+
+
+async def _sequenceless(db_session, w, **kw):
+    """A new-flow slot: no sequence, the channel is the run's own key; the owner is the channel's owner."""
+    from datetime import date
+
+    from gtm.modules.content_plan import flag
+
+    channel = await switch_flow(db_session, CHANNEL)
+    channel.owner_user_id = w["harika"][0]
+    run = Run(id=uuid.uuid4(), sequence_id=None, channel_key=flag.norm(CHANNEL), period_start=date(2026, 12, 7), publish_on=date(2026, 12, 7), slot_state="to_plan", **kw)
+    db_session.add(run)
+    await db_session.commit()
+    return run
+
+
+async def test_a_new_flow_slot_with_no_sequence_is_a_plan_line_for_the_channel_owner_and_a_research_line_for_the_researcher(api, db_session):
+    _old, w = await _world(api, db_session, slot_state="in_queue")  # the old-style slot is out of the way (in queue)
+    run = await _sequenceless(db_session, w)
+    mine = await _lines(api, w["harika"])
+    assert list(mine) == [f"slot:{run.id}:plan"] and mine[f"slot:{run.id}:plan"]["channel"] == CHANNEL and mine[f"slot:{run.id}:plan"]["screen"] == "plan"
+    assert await _lines(api, w["raghav"]) == {}
+    run.brief = dict(FULL)
+    await db_session.commit()
+    assert await _lines(api, w["harika"]) == {}
+    theirs = await _lines(api, w["vinay"])
+    assert list(theirs) == [f"slot:{run.id}:research"] and theirs[f"slot:{run.id}:research"]["screen"] == "research"
+
+
+async def test_an_old_slot_with_a_sequence_is_unchanged_by_the_outer_join(api, db_session):
+    run, w = await _world(api, db_session, slot_state="to_plan")
+    other = await _sequenceless(db_session, w)
+    mine = await _lines(api, w["harika"])
+    assert mine[f"slot:{run.id}:plan"]["step"] == "Topic and brief" and mine[f"slot:{run.id}:plan"]["sentence"].startswith("To fill in: A topic")
+    assert set(mine) == {f"slot:{run.id}:plan", f"slot:{other.id}:plan"}
