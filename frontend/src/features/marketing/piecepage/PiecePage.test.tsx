@@ -133,3 +133,15 @@ describe("the channel's own steps", () => {
     expect(button.disabled).toBe(false);
   });
 });
+
+describe("the Test tag", () => {
+  it("shows on the piece page when the door says the title looks like a test", async () => {
+    open(piece({ title: "Dec 4 TEST employee share post" }), { open: true, is_test: true } as never);
+    expect(await screen.findByText("Test")).toBeTruthy();
+  });
+  it("is absent for a normal piece", async () => {
+    open(piece());
+    await screen.findByText("Hello world", { selector: "textarea" }).catch(() => undefined);
+    expect(screen.queryByText("Test")).toBeNull();
+  });
+});

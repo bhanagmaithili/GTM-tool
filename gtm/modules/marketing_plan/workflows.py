@@ -12,8 +12,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import channel_ready, channel_template, channel_types, edit, setup_defaults, setup_spec, target, trail
-from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TrailRecord
+from gtm.modules.marketing_plan import agent_defaults, channel_ready, channel_template, channel_types, edit, setup_defaults, setup_spec, target, trail, workflows_facts
+from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.marketing_plan.vocabulary import group_of
 from gtm.modules.marketing_plan.workflows_schemas import (
     WorkflowChannelDetail, WorkflowChannelList, WorkflowIdentity, WorkflowChannelRow, WorkflowField, WorkflowOption, WorkflowSection, WorkflowStep, WorkflowTypeInfo,
@@ -151,7 +151,7 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     _, ctype = _type_of(channel)
     sections = [WorkflowSection(name=n, fields=[_field(f, n, setup_defaults.for_section(channel.name, n)) for f in setup_spec.fields_for(n, ctype.key if ctype else None)], values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
                 for n in (ctype.sections if ctype else ())]
-    raghav = await default_approver(session)
+    raghav = await setup_defaults.default_approver(session)
     for section in sections:
         if section.name == "Destination and publishing" and raghav is not None and "tell_posted" not in section.values and section.editable:
             section.values = {**section.values, "tell_posted": [str(raghav)]}  # the spec's default for Tell when posted (shown; stored when the section is saved)
@@ -159,35 +159,7 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     default = [{"name": s, "on": True} for s in (ctype.steps if ctype else ())]
     people = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
     return WorkflowChannelDetail(channel=row, type=WorkflowTypeInfo(**types_by_key()[ctype.key].model_dump()) if ctype else None, sections=sections, steps=[WorkflowStep(**s) for s in (own if own is not None else default)],
-                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS, identity=identity_of(channel, motion), **await _last_changed(session, channel), **await _slot_facts(session, channel), recommended_gaps=recommended_of(channel))
-
-
-async def _slot_facts(session: AsyncSession, channel: ChannelRecord) -> dict[str, Any]:
-    """Read only, for the Summary: the next slot not yet published and the newest run that needs attention, both worked out from the channel's runs.
-    A run belongs to the channel by its own channel_key (slots of the new flow; read defensively until that column exists) or by its sequence's channel name."""
-    from gtm.modules.content.models import ContentPieceRecord as Piece
-    from gtm.modules.content_sequences.models import ContentRunRecord as Run, ContentSequenceRecord as Seq
-    from gtm.modules.marketing_plan import program_match
-    from gtm.platform.types import utc_now_naive
-
-    key = program_match.channel_key(channel.name, loose=True)
-    own_key = getattr(Run, "channel_key", None)
-    rows = (await session.execute(select(Run, Seq.channel, Piece.status).outerjoin(Seq, Seq.id == Run.sequence_id).outerjoin(Piece, Piece.id == Run.piece_id)
-                                  .where((Run.slot_state.is_not(None)) | (Run.agent_state == "needs_attention")))).all()
-    mine = [(run, status) for run, seq_channel, status in rows if (program_match.channel_key(seq_channel, loose=True) if run.sequence_id else (getattr(run, "channel_key", None) if own_key is not None else None)) == key]
-    today = utc_now_naive().date()
-    upcoming = [r.publish_on for r, status in mine if r.slot_state is not None and r.publish_on and r.publish_on >= today and status != "posted"]
-    problems = sorted((r for r, _ in mine if r.agent_state == "needs_attention" and r.agent_message), key=lambda r: r.created_at, reverse=True)
-    return {"next_slot_on": min(upcoming) if upcoming else None, "last_problem": problems[0].agent_message if problems else None}
-
-
-async def _last_changed(session: AsyncSession, channel: ChannelRecord) -> dict[str, Any]:
-    """The newest recorded change to this channel: who and when (a data load has no person)."""
-    row = (await session.execute(select(TrailRecord.at, TrailRecord.by_user_id).where(TrailRecord.record_kind == "channel", TrailRecord.record_id == channel.id).order_by(TrailRecord.at.desc()).limit(1))).first()
-    if row is None:
-        return {"last_changed_by": None, "last_changed_at": None}
-    user = await session.get(UserRecord, row.by_user_id) if row.by_user_id else None
-    return {"last_changed_by": PersonRef(id=user.id, name=user.name) if user else None, "last_changed_at": row.at}
+                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS, identity=identity_of(channel, motion), **await workflows_facts.last_changed(session, channel), **await workflows_facts.slot_facts(session, channel), recommended_gaps=recommended_of(channel))
 
 
 def types_by_key() -> dict[str, WorkflowTypeInfo]:
@@ -309,12 +281,6 @@ async def set_new_flow(session: AsyncSession, actor_id: uuid.UUID, channel_id: u
     await session.flush()
 
 
-async def default_approver(session: AsyncSession) -> uuid.UUID | None:
-    """Raghav, the Content approver by the spec: the one active user whose name starts with Raghav (None when there is none or more than one, so nobody is guessed)."""
-    found = (await session.scalars(select(UserRecord.id).where(UserRecord.is_active.is_(True), UserRecord.name.ilike("Raghav%")))).all()
-    return found[0] if len(found) == 1 else None
-
-
 def _template_view(channel: ChannelRecord, names: dict[uuid.UUID, str] | None = None, approver: uuid.UUID | None = None) -> channel_template.ChannelTemplateView:
     entry, ctype = _type_of(channel)
     defaults = channel_template.defaults_for(ctype.key if ctype else None)
@@ -333,7 +299,9 @@ async def template_detail(session: AsyncSession, channel_id: uuid.UUID) -> chann
     channel = await session.get(ChannelRecord, channel_id)
     if channel is None:
         raise NotFound("That channel isn't in the plan.")
-    return _template_view(channel, await _approver_names(session, channel), await default_approver(session))
+    view = _template_view(channel, await _approver_names(session, channel), await setup_defaults.default_approver(session))
+    view.options.agents = [channel_template.AgentOption(**o) for o in await agent_defaults.options(session)]
+    return view
 
 
 async def _approver_names(session: AsyncSession, channel: ChannelRecord) -> dict[uuid.UUID, str]:
@@ -342,6 +310,24 @@ async def _approver_names(session: AsyncSession, channel: ChannelRecord) -> dict
         return {}
     user = await session.get(UserRecord, uuid.UUID(raw))
     return {user.id: user.name} if user else {}
+
+
+async def _store_template(session: AsyncSession, actor_id: uuid.UUID, channel: ChannelRecord, template: channel_template.ChannelTemplate) -> None:
+    """Write the typed template into the channel's setup JSON (an edit after sign-off puts the approval back to not approved) and leave the trail and log lines. Shared by the save and the agent-mode switch."""
+    setup = dict(channel.setup or {})
+    before = setup.get(channel_template.KEY)
+    reset = False
+    setup[channel_template.KEY] = channel_template.stored(template)
+    if before != setup[channel_template.KEY] and (setup.get(channel_template.APPROVAL_KEY) or {}).get("status") == "approved":
+        setup[channel_template.APPROVAL_KEY] = {**setup[channel_template.APPROVAL_KEY], "status": "not_approved", "changed_since": True}  # edited after sign-off: it needs approving again
+        reset = True
+    channel.setup = setup
+    if before != setup[channel_template.KEY]:
+        motion = await session.get(MotionRecord, channel.motion_id)
+        trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"template": ("saved" if before else "defaults", f"{len(template.steps)} steps"), **({"setup approval": ("approved", "not_approved")} if reset else {})})
+        trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Changed the sequence template of {channel.name}: {len(template.steps)} steps. Nothing was started.")
+    await session.flush()
+
 
 
 async def save_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: uuid.UUID, template: channel_template.ChannelTemplate) -> None:
@@ -359,21 +345,11 @@ async def save_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: 
         raise Unprocessable("Motion: choose one of the sales motions M1 to M5.")
     if ctype.key in channel_template.NO_AGENT_TYPES and any(step.kind == "agent" or step.studio_agent or step.agent_action not in (None, "none") for step in template.steps):
         raise Unprocessable("A project has steps done by people only: no agent step, Studio agent or agent action.")
-    people = [template.owner_id, *template.approver_ids, *(s.person_id for s in template.steps), *(s.approver_id for s in template.steps), *(t for s in template.steps for t in s.tell_ids)]
-    await edit.require_users(session, *people)
-    setup = dict(channel.setup or {})
-    before = setup.get(channel_template.KEY)
-    reset = False
-    setup[channel_template.KEY] = channel_template.stored(template)
-    if before != setup[channel_template.KEY] and (setup.get(channel_template.APPROVAL_KEY) or {}).get("status") == "approved":
-        setup[channel_template.APPROVAL_KEY] = {**setup[channel_template.APPROVAL_KEY], "status": "not_approved", "changed_since": True}  # edited after sign-off: it needs approving again
-        reset = True
-    channel.setup = setup
-    if before != setup[channel_template.KEY]:
-        motion = await session.get(MotionRecord, channel.motion_id)
-        trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"template": ("saved" if before else "defaults", f"{len(template.steps)} steps"), **({"setup approval": ("approved", "not_approved")} if reset else {})})
-        trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Changed the sequence template of {channel.name}: {len(template.steps)} steps. Nothing was started.")
-    await session.flush()
+    saved = channel_template.template_of(channel.setup)
+    await agent_defaults.check_template(session, template, saved)  # an agent must be the stub or an existing marketing.agent.* slot
+    template = template.model_copy(update={"agent_mode": saved.agent_mode if saved else "test"})  # the mode changes only through the admin switch, never through a plain save
+    await edit.require_users(session, template.owner_id, *template.approver_ids, *(s.person_id for s in template.steps), *(s.approver_id for s in template.steps), *(t for s in template.steps for t in s.tell_ids))
+    await _store_template(session, actor_id, channel, template)
 
 
 async def approve_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: uuid.UUID, approved: bool) -> None:

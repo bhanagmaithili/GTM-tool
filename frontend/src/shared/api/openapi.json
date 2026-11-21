@@ -5112,6 +5112,40 @@
         "title": "AgentAccessChange",
         "type": "object"
       },
+      "AgentChoice": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "selectable": {
+            "title": "Selectable",
+            "type": "boolean"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "selectable"
+        ],
+        "title": "AgentChoice",
+        "type": "object"
+      },
       "AgentComment": {
         "properties": {
           "at": {
@@ -5141,6 +5175,72 @@
           "at"
         ],
         "title": "AgentComment",
+        "type": "object"
+      },
+      "AgentDefaultsChannel": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "overridden": {
+            "description": "True when an admin has set this channel's agents; false while the seed is in force.",
+            "title": "Overridden",
+            "type": "boolean"
+          },
+          "roles": {
+            "$ref": "#/components/schemas/AgentRoles"
+          },
+          "type_key": {
+            "title": "Type Key",
+            "type": "string"
+          },
+          "type_label": {
+            "title": "Type Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "type_key",
+          "type_label",
+          "roles",
+          "overridden"
+        ],
+        "title": "AgentDefaultsChannel",
+        "type": "object"
+      },
+      "AgentDefaultsView": {
+        "properties": {
+          "agents": {
+            "description": "The enabled marketing.agent.* Studio slots (and the stub) a role may be set to.",
+            "items": {
+              "$ref": "#/components/schemas/AgentChoice"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/AgentDefaultsChannel"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "role_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Role Labels",
+            "type": "object"
+          }
+        },
+        "required": [
+          "channels",
+          "agents",
+          "role_labels"
+        ],
+        "title": "AgentDefaultsView",
         "type": "object"
       },
       "AgentIntent": {
@@ -5256,6 +5356,59 @@
           "told"
         ],
         "title": "AgentLiveResult",
+        "type": "object"
+      },
+      "AgentModeBody": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "test",
+              "live"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "AgentModeBody",
+        "type": "object"
+      },
+      "AgentOption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it cannot be picked ('Slot not set up').",
+            "title": "Reason"
+          },
+          "selectable": {
+            "description": "The stub, or an agent whose Studio slot is set up, enabled and ready.",
+            "title": "Selectable",
+            "type": "boolean"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "selectable"
+        ],
+        "title": "AgentOption",
         "type": "object"
       },
       "AgentProgress-Input": {
@@ -5499,6 +5652,60 @@
           "events"
         ],
         "title": "AgentResearch",
+        "type": "object"
+      },
+      "AgentRoles": {
+        "properties": {
+          "checker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The slot that checks on the review step.",
+            "title": "Checker"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The slot that drafts.",
+            "title": "Draft"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The slot that packages on the publish step.",
+            "title": "Package"
+          },
+          "research": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The slot that does the research (or find threads) step.",
+            "title": "Research"
+          }
+        },
+        "title": "AgentRoles",
         "type": "object"
       },
       "AgentRun": {
@@ -17005,6 +17212,16 @@
       "ChannelTemplate": {
         "description": "What a sequence made from this channel starts with. Every part is optional: an empty part falls back to the channel's own owner and approver, or to the type's defaults.",
         "properties": {
+          "agent_mode": {
+            "default": "test",
+            "description": "test: every agent step uses the stub inside the CRM; live: the agents for this kind of channel. Changed only by the admin switch (PUT .../template/agent-mode).",
+            "enum": [
+              "test",
+              "live"
+            ],
+            "title": "Agent Mode",
+            "type": "string"
+          },
           "approver_ids": {
             "description": "The first approves, the second (optional) after; the channel's approver when empty.",
             "items": {
@@ -17158,6 +17375,14 @@
               "$ref": "#/components/schemas/ChannelTemplateOption"
             },
             "title": "Agent Actions",
+            "type": "array"
+          },
+          "agents": {
+            "description": "Every agent a step may name, with whether its Studio slot is ready: the step's Studio agent list reads this.",
+            "items": {
+              "$ref": "#/components/schemas/AgentOption"
+            },
+            "title": "Agents",
             "type": "array"
           },
           "dues": {
@@ -76585,6 +76810,12 @@
       },
       "PieceDoor": {
         "properties": {
+          "is_test": {
+            "default": false,
+            "description": "The title contains the word TEST: the piece page shows a Test tag.",
+            "title": "Is Test",
+            "type": "boolean"
+          },
           "needs_attention": {
             "anyOf": [
               {
@@ -161170,6 +161401,129 @@
         ]
       }
     },
+    "/api/v2/marketing/workflows/agent-defaults": {
+      "delete": {
+        "description": "Reset to the seed: one channel (?channel=), or all of them.",
+        "operationId": "agent_defaults_reset",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDefaultsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Agent Defaults Reset",
+        "tags": [
+          "marketing workflows"
+        ]
+      },
+      "get": {
+        "description": "Which agent each channel uses when its Agent mode is Live, and the agents that can be picked.",
+        "operationId": "agent_defaults_read",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDefaultsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Agent Defaults Read",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/agent-defaults/{channel}": {
+      "put": {
+        "description": "Set one channel's agents: each must be an enabled marketing.agent.* slot, otherwise 422 with the reason and nothing is saved.",
+        "operationId": "agent_defaults_save",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "title": "Channel",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentRoles"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDefaultsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Agent Defaults Save",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
     "/api/v2/marketing/workflows/channel-types": {
       "get": {
         "description": "The 13 channel types: the unit of work, the sections of the setup page and the default steps.",
@@ -161461,6 +161815,60 @@
           }
         },
         "summary": "Workflow Save Template",
+        "tags": [
+          "marketing workflows"
+        ]
+      }
+    },
+    "/api/v2/marketing/workflows/channels/{channel_id}/template/agent-mode": {
+      "put": {
+        "description": "The admin switch: test (the stub inside the CRM) or live (the agents for this kind of channel). Live is refused with the reason unless every agent has a ready Studio slot and the daily spend cap is above 0. Never automatic.",
+        "operationId": "workflow_agent_mode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentModeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workflow Agent Mode",
         "tags": [
           "marketing workflows"
         ]

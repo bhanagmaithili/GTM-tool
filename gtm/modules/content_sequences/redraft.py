@@ -45,7 +45,7 @@ async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step
         return LOCKED.format(where=WHERE.get(piece.status, piece.status))
     if run.agent_state != "drafted":
         return LOCKED.format(where="approved")
-    bound, refusal = await stage_gate.route(session, seq, run)  # a new-flow run never uses the old pipeline slot
+    bound, refusal = await stage_gate.route(session, seq, run, "redraft")  # a new-flow run never uses the old pipeline slot
     if bound is not None and (refusal or bound.stub):
         return refusal or stage_gate.STUB_NO_STAGE
     if bound is None and (why := await agent.unavailable(session, "pipeline")) is not None:

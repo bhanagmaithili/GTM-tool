@@ -43,12 +43,12 @@ export default function PiecePage() {
         <div className="p-4 md:px-6"><EmptyState title="This piece opens in Review and send" description="Its channel isn't on the new piece page yet." /></div>
       ) : piece.isError || !piece.data ? (
         <div className="p-4 md:px-6"><ErrorState title="Couldn't open this piece" /></div>
-      ) : <Body piece={piece.data} attention={door.data?.needs_attention ?? null} flow={door.data?.steps ?? []} />}
+      ) : <Body piece={piece.data} attention={door.data?.needs_attention ?? null} flow={door.data?.steps ?? []} isTest={door.data?.is_test === true} />}
     </Page>
   );
 }
 
-function Body({ piece, attention, flow }: { piece: ContentPieceDetail; attention: string | null; flow: FlowStep[] }) {
+function Body({ piece, attention, flow, isTest }: { piece: ContentPieceDetail; attention: string | null; flow: FlowStep[]; isTest: boolean }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState(piece.body);
   const [note, setNote] = useState("");
@@ -93,6 +93,7 @@ function Body({ piece, attention, flow }: { piece: ContentPieceDetail; attention
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
             <Tag color={status.color}>{status.label}</Tag>
+            {isTest ? <Tag color="gray">Test</Tag> : null}
             <span>Drafted by {piece.author?.name ?? "someone"}</span>
             {waitingOn && piece.status !== "posted" ? <span>Waiting on {waitingOn}</span> : null}
           </div>

@@ -5,9 +5,12 @@
  * OpenAPI spec version: 2
  */
 import type { ChannelTemplateOption } from './channelTemplateOption';
+import type { AgentOption } from './agentOption';
 
 export interface ChannelTemplateOptions {
   agent_actions: ChannelTemplateOption[];
+  /** Every agent a step may name, with whether its Studio slot is ready: the step's Studio agent list reads this. */
+  agents?: AgentOption[];
   dues: ChannelTemplateOption[];
   /** The five sales motions (M1 to M5) with their labels: the template's Motion is one of these. */
   motions?: ChannelTemplateOption[];

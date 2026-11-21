@@ -70,6 +70,24 @@ def test_the_reader_skips_switched_off_steps_and_other_agent_actions_and_ignores
     assert agent_binding._template_agent(tpl({"kind": "agent", "studio_agent": "real", "enabled": False}, {"kind": "agent", "studio_agent": "stub (test)"})) == "stub (test)"
 
 
+def test_each_stage_role_reads_its_own_step_in_cp1s_shape(monkeypatch):
+    from types import SimpleNamespace as N
+
+    def step(kind, action=None, agent=None, label=None, enabled=True):
+        return N(kind=kind, agent_action=action, studio_agent=agent, label=label, enabled=enabled)
+
+    steps = [step("theme_request"), step("agent", "research", "researcher"), step("agent", None, "drafter"), step("review", "checker", "chk"), step("approve"), step("publish", "package", "pkg"), step("agent", "draft", "off", enabled=False)]
+    monkeypatch.setattr(agent_binding.channel_template, "template_of", lambda setup: N(steps=steps))
+    pick = lambda action: agent_binding._template_agent({}, None, action)  # noqa: E731
+    assert (pick("draft"), pick("research"), pick("checker"), pick("package")) == ("drafter", "researcher", "chk", "pkg")
+    assert agent_binding.ACTION_OF["recheck"] == "checker" and agent_binding.ACTION_OF["redraft"] == "draft"
+    steps[3].studio_agent = "none"  # a stage with no agent named: nothing to route to
+    steps[5].enabled = False
+    assert (pick("checker"), pick("package")) == ("", "")
+    steps[2].agent_action, steps[2].studio_agent = "checker", "wrong-kind"  # an agent step acting as the checker still counts (any kind)
+    assert pick("checker") == "wrong-kind"
+
+
 def test_the_stub_modes():
     for mode, partial in (("good", False), ("truncated", True), ("malformed", False), ("empty", False)):
         out, was = agent_stub.answer(mode, theme="Encore recap", notes="stub: " + mode, name="Weekly post", channel="LinkedIn", persona="Head of Implementation")

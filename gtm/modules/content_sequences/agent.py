@@ -179,7 +179,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     payload: dict[str, Any] = {
         "run_type": RUN_TYPE, "stage": request.get("stage"), "agent": request.get("agent"), "content_run_id": str(run.id), "period_start": run.period_start.isoformat(),
         "sequence": {"name": plain_names.plain(seq.name), "channel": plain_names.plain(seq.channel), "program": plain_names.plain(seq.program), "piece_kind": seq.piece_kind, "rhythm": seq.rhythm},
-        "theme": run.theme, "notes": run.notes, "references": run.references, "nothing_is_sent": True,
+        "theme": run.theme, "notes": run.notes, "references": run.references, "nothing_is_sent": True, **{k: request[k] for k in ("studio_agent", "contract_version") if k in request},
     }  # fmt: skip
     if request.get("agent") == "sequence_run":
         payload["max_drafts"] = MAX_DRAFTS

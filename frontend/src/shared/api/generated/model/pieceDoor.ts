@@ -8,6 +8,8 @@ import type { PieceDoorNeedsAttention } from './pieceDoorNeedsAttention';
 import type { FlowStep } from './flowStep';
 
 export interface PieceDoor {
+  /** The title contains the word TEST: the piece page shows a Test tag. */
+  is_test?: boolean;
   /** When the agent's answer for this piece failed its contract (the run's state is Needs attention): Studio's reason in plain words. Nothing was retried or spent; a person writes the draft or presses Draft now. */
   needs_attention?: PieceDoorNeedsAttention;
   /** True when this piece's channel is on the new flow and you may use the piece page. The page opens only then; otherwise the piece stays in Review and send. */

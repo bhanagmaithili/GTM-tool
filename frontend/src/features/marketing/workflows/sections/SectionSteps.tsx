@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { PersonRef, TemplateStep, WorkflowChannelDetail } from "@/shared/api/generated/model";
 import { Button, Skeleton, toast } from "@/shared/ui";
+import { AgentModeSwitch } from "./AgentModeSwitch";
 import { StepRow } from "./StepRow";
 import { problem, useChannelTemplate } from "./useChannelTemplate";
 
@@ -30,6 +31,7 @@ export function SectionSteps({ data, readOnly, onPatch, resetKey }: { data: Work
   return (
     <section className="flex flex-col gap-3" aria-label="Workflow steps">
       <p className="text-xs text-fg-muted">{view.saved ? "These are this channel's own steps." : "These are the type's default steps. Saving makes them this channel's own."} Each new piece gets its own copy; days count from the start of its slot.</p>
+      <AgentModeSwitch data={data} />
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <ol className="flex flex-col gap-2" aria-label="Template steps">
         {list.map((s, i) => (

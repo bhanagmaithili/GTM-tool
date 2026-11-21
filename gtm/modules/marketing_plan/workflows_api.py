@@ -6,8 +6,8 @@ import uuid
 
 from fastapi import APIRouter
 
-from gtm.modules.marketing_plan import workflows
-from gtm.modules.marketing_plan.channel_template import ChannelTemplate, ChannelTemplateView, TemplateApprovalBody
+from gtm.modules.marketing_plan import workflows, workflows_agents
+from gtm.modules.marketing_plan.channel_template import AgentModeBody, ChannelTemplate, ChannelTemplateView, TemplateApprovalBody
 from gtm.modules.marketing_plan.access import MarketingAdmin, MarketingCeo
 from gtm.modules.marketing_plan.workflows_schemas import WorkflowChannelDetail, WorkflowChannelList, WorkflowNewFlowBody, WorkflowSetupBody, WorkflowTypeInfo
 from gtm.platform.db import DbSession
@@ -67,5 +67,13 @@ async def workflow_save_template(channel_id: uuid.UUID, body: ChannelTemplate, s
 async def workflow_approve_template(channel_id: uuid.UUID, body: TemplateApprovalBody, session: DbSession, actor: MarketingAdmin) -> ChannelTemplateView:
     """Approve (or withdraw the approval of) this channel's saved setup. Raghav and the CEO. It records who and when; nothing is started."""
     await workflows.approve_template(session, actor.user_id, channel_id, body.approved)
+    await session.commit()
+    return await workflows.template_detail(session, channel_id)
+
+
+@router.put("/channels/{channel_id}/template/agent-mode", response_model=ChannelTemplateView)
+async def workflow_agent_mode(channel_id: uuid.UUID, body: AgentModeBody, session: DbSession, actor: MarketingAdmin) -> ChannelTemplateView:
+    """The admin switch: test (the stub inside the CRM) or live (the agents for this kind of channel). Live is refused with the reason unless every agent has a ready Studio slot and the daily spend cap is above 0. Never automatic."""
+    await workflows_agents.set_agent_mode(session, actor.user_id, channel_id, body.mode)
     await session.commit()
     return await workflows.template_detail(session, channel_id)
