@@ -224,6 +224,7 @@ async def trigger_due(session: AsyncSession, today: date, now: datetime) -> int:
         if agent.agent_step(await service.steps_of(session, seq.id)) is not None and run.agent_state is None:
             run.agent_state, run.agent_message = "waiting", WAITING_NOTE
         started += 1
+    await session.flush()
     return started
 
 

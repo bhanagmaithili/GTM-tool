@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import select, text
 
@@ -13,7 +13,7 @@ from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.platform.types import utc_now_naive
-from tests.gtm.test_gtm_content_plan_research import BASE, CHANNEL, _name, _person, _team
+from tests.gtm.test_gtm_content_plan_research import BASE, CHANNEL, _name, _person, _team, switch_flow
 
 MON = date(2026, 12, 7)  # a Monday: tests give every date, none reads the clock
 
@@ -64,18 +64,20 @@ def test_longer_periods_and_working_day_arithmetic():
 # ---- creating slots ----
 
 
-async def _channel(session, api, raghav, *, goal_body=None, steps=False, on=True):
+GOAL = {"units": "2", "period": "week", "publish_days": ["Tue", "Thu"], "create_ahead": "2", "starts_on": MON.isoformat(), "ends": "none", "skip_holidays": True}
+
+
+async def _channel(session, api=None, raghav=None, *, goal_body=None, steps=False, on=True, state="on_track", paused=False):
+    """A sequence for the channel, and the channel itself with its new-flow switch and its output goal in the typed setup (the shape the Workflows setup page saves)."""
     seq = Sequence(id=uuid.uuid4(), name=f"{CHANNEL} sequence", channel=CHANNEL, start_date=date(2026, 12, 1), status="approved")
     session.add(seq)
     await session.flush()
     if steps:
         session.add(Step(id=uuid.uuid4(), sequence_id=seq.id, position=1, kind="agent", agent="pipeline", offset_days=0))
         await session.flush()
-    if on:
-        assert (await api.put(f"{BASE}/new-flow", headers=raghav[1], json={"channel": CHANNEL, "on": True})).status_code == 200
-    if goal_body is not False:
-        body = {"channel": CHANNEL, "units": 2, "period": "week", "publish_days": [1, 3], "ahead_weeks": 2, "starts_on": MON.isoformat(), **(goal_body or {})}
-        assert (await api.put(f"{BASE}/output-goal", headers=raghav[1], json=body)).status_code == 200
+    row = await switch_flow(session, CHANNEL, on)
+    row.state = state
+    row.setup = {"sections": {} if goal_body is False else {"Output goal and schedule": {**GOAL, **(goal_body or {})}}, **({"paused": True} if paused else {})}
     await session.commit()
     return seq
 
@@ -84,12 +86,14 @@ async def _runs(session, seq):
     return list((await session.scalars(select(Run).where(Run.sequence_id == seq.id).order_by(Run.publish_on))).all())
 
 
-async def test_slots_are_made_once_per_date_only_for_a_channel_on_the_new_flow(api, db_session):
+async def test_slots_are_made_once_per_date_only_for_a_channel_on_the_new_flow(api, db_session, monkeypatch):
+    monkeypatch.setattr("gtm.modules.content_plan.api.utc_now_naive", lambda: datetime.combine(MON, time(9)))  # the endpoint's today, pinned
     raghav, *_ = await _team(db_session)
     seq = await _channel(db_session, api, raghav, on=False)
     assert await slots.create_ahead(db_session, MON, utc_now_naive()) == []  # off for every channel: nothing is made
     assert await _runs(db_session, seq) == []
-    await api.put(f"{BASE}/new-flow", headers=raghav[1], json={"channel": CHANNEL, "on": True})
+    await switch_flow(db_session, CHANNEL, True)
+    await db_session.commit()
     first = await api.post(f"{BASE}/slots/create-ahead", headers=raghav[1])
     assert first.status_code == 200 and first.json()["created"] == 4
     runs = await _runs(db_session, seq)
@@ -99,15 +103,33 @@ async def test_slots_are_made_once_per_date_only_for_a_channel_on_the_new_flow(a
     assert again.json()["created"] == 0 and len(await _runs(db_session, seq)) == 4  # a second run makes no second slot
 
 
-async def test_a_channel_with_no_sequence_goal_or_start_date_says_why_and_makes_nothing(api, db_session):
+async def test_a_channel_with_no_sequence_goal_start_date_or_not_active_says_why_and_makes_nothing(api, db_session):
     raghav, *_ = await _team(db_session)
-    await api.put(f"{BASE}/new-flow", headers=raghav[1], json={"channel": CHANNEL, "on": True})
+    await switch_flow(db_session, CHANNEL, True)
+    await db_session.commit()
     assert "no sequence" in (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["note"]
-    seq = await _channel(db_session, api, raghav, goal_body=False)
+    seq = await _channel(db_session, goal_body=False)
     assert "output goal" in (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["note"]
-    await api.put(f"{BASE}/output-goal", headers=raghav[1], json={"channel": CHANNEL, "units": 2, "period": "week"})
+    row = await switch_flow(db_session, CHANNEL, True)
+    row.setup = {"sections": {"Output goal and schedule": {"units": "2", "period": "week"}}}
+    await db_session.commit()
     assert "start date" in (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["note"]
+    for state, paused in (("not_started", False), ("parked", False), ("parked", True)):  # Draft, Parked, Paused: no new slots
+        row.state, row.setup = state, {"sections": {"Output goal and schedule": GOAL}, **({"paused": True} if paused else {})}
+        await db_session.commit()
+        assert "not Active" in (await slots.create_ahead(db_session, MON, utc_now_naive()))[0]["note"], (state, paused)
     assert await _runs(db_session, seq) == []
+
+
+async def test_the_goal_is_read_from_the_channel_setup_and_falls_back_to_its_target_output(db_session):
+    row = await switch_flow(db_session, CHANNEL, True)
+    row.setup = {"sections": {"Output goal and schedule": {**GOAL, "units": "3", "period": "month", "publish_days": ["Mon", "Fri"], "create_ahead": "8", "ends": "date", "ends_on": "2027-03-01", "skip_holidays": False}}}
+    got = output_goal.of_channel(row)
+    assert got == output_goal.OutputGoal(units=3, period="month", publish_days=(0, 4), ahead_weeks=8, starts_on=MON, ends_on=date(2027, 3, 1), skip_holidays=False)
+    row.setup, row.target_count, row.target_per = {}, 2, "fortnight"
+    assert output_goal.of_channel(row).units == 2 and output_goal.of_channel(row).period == "fortnight" and output_goal.of_channel(row).starts_on is None
+    row.target_count, row.target_per = None, None
+    assert output_goal.of_channel(row) is None
 
 
 async def test_creating_slots_starts_no_agent_run_no_piece_and_no_task_and_never_sets_waiting(api, db_session):
@@ -204,7 +226,7 @@ async def test_the_publish_date_moves_by_up_to_five_working_days_on_a_working_da
     assert ok.json()["starts_on"] == "2026-12-07"
     assert (await api.put(f"{BASE}/slots/{run.id}/publish-on", headers=harika[1], json={"publish_on": "2026-12-16"})).status_code == 422  # six working days from the planned 8 Dec... 
     assert (await api.put(f"{BASE}/slots/{run.id}/publish-on", headers=harika[1], json={"publish_on": "2026-12-12"})).status_code == 422  # a Saturday
-    second = (await _runs(db_session, seq))[1]
+    second = next(r for r in await _runs(db_session, seq) if r.id != run.id)
     assert (await api.put(f"{BASE}/slots/{second.id}/publish-on", headers=harika[1], json={"publish_on": "2026-12-14"})).status_code == 409  # another slot has that day
 
 
@@ -269,7 +291,7 @@ async def test_who_may_open_plan_and_who_may_set_the_goal(api, db_session):
     partner_ae = await _person(db_session, "ae", header={workspace.HEADER: "partner"})
     finance, agency = await _person(db_session, "finance"), await _person(db_session, "agency")
     plan_routes = [("get", f"{BASE}/slots", None), ("get", f"{BASE}/slots/options", None), ("put", f"{BASE}/slots/{run.id}/brief", FULL), ("put", f"{BASE}/slots/{run.id}/publish-on", {"publish_on": "2026-12-09"})]
-    admin_routes = [("get", f"{BASE}/output-goal?channel={CHANNEL}", None), ("put", f"{BASE}/output-goal", {"channel": CHANNEL, "units": 2}), ("post", f"{BASE}/slots/create-ahead", None)]
+    admin_routes = [("post", f"{BASE}/slots/create-ahead", None)]
 
     async def call(who, method, url, body):
         return (await getattr(api, method)(url, headers=who[1], **({"json": body} if body is not None else {}))).status_code
@@ -277,21 +299,13 @@ async def test_who_may_open_plan_and_who_may_set_the_goal(api, db_session):
     for who in (vinay, other, ae, sdr, partner_ae, finance, agency):  # the researcher has no Plan page; nobody else has anything
         for method, url, body in plan_routes:
             assert await call(who, method, url, body) == 403, (method, url)
-    for who in (vinay, harika, other, ae, sdr, partner_ae, finance, agency):  # only a marketing admin sets the goal or makes slots
+    for who in (vinay, harika, other, ae, sdr, partner_ae, finance, agency):  # only a marketing admin makes slots
         for method, url, body in admin_routes:
             assert await call(who, method, url, body) == 403, (method, url)
     for who in (raghav, ceo, harika):
         assert await call(who, "get", f"{BASE}/slots", None) == 200
     for who in (raghav, ceo):
-        assert await call(who, "get", f"{BASE}/output-goal?channel={CHANNEL}", None) == 200 and await call(who, "post", f"{BASE}/slots/create-ahead", None) == 200
+        assert await call(who, "post", f"{BASE}/slots/create-ahead", None) == 200
     assert await call(raghav, "put", f"{BASE}/slots/{run.id}/brief", FULL) == 200 and await call(harika, "put", f"{BASE}/slots/{run.id}/publish-on", {"publish_on": "2026-12-09"}) in (200, 409)
     assert (await api.get(f"{BASE}/slots", headers={**raghav[1], workspace.HEADER: "sales"})).status_code == 403
     assert (await api.get(f"{BASE}/slots", headers={k: v for k, v in raghav[1].items() if k != workspace.HEADER})).status_code in (200, 403)
-
-
-async def test_the_output_goal_only_takes_the_spec_options(api, db_session):
-    raghav, *_ = await _team(db_session)
-    for bad in ({"units": 7}, {"period": "decade"}, {"ahead_weeks": 5}, {"publish_days": [6]}, {"starts_on": "2026-12-10", "ends_on": "2026-12-01"}):
-        assert (await api.put(f"{BASE}/output-goal", headers=raghav[1], json={"channel": CHANNEL, **bad})).status_code == 422, bad
-    ok = await api.put(f"{BASE}/output-goal", headers=raghav[1], json={"channel": CHANNEL, "units": 3, "period": "fortnight", "publish_days": [2, 0], "ahead_weeks": 4, "starts_on": "2026-12-07", "skip_holidays": False})
-    assert ok.json() == {"channel": CHANNEL, "units": 3, "period": "fortnight", "publish_days": [0, 2], "ahead_weeks": 4, "starts_on": "2026-12-07", "ends_on": None, "skip_holidays": False}
