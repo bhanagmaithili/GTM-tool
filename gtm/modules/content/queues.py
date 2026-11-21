@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.content_sequences.models import ContentRunStepRecord as RunStep
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 
 Tab = Literal["waiting_on_me", "to_approve", "ready_to_make_live", "my_drafts", "all"]
@@ -50,7 +51,18 @@ def publisher_expr() -> ColumnElement[uuid.UUID | None]:
         .correlate(Piece)
         .scalar_subquery()
     )
-    return func.coalesce(step, Piece.owner_id)
+    # A run with NO sequence (a new-flow channel's run, sequence_id NULL) has no sequence step above (that subquery is unchanged, so an old run reads exactly as before): its make-live person is the publish step of the run's own copy of the steps.
+    own = (
+        select(RunStep.user_id)
+        .select_from(Run)
+        .join(RunStep, (RunStep.run_id == Run.id) & (RunStep.kind == "publish") & RunStep.enabled.is_(True))
+        .where(Run.sequence_id.is_(None), (Run.piece_id == Piece.id) | Run.agent_piece_ids.op("@>")(func.jsonb_build_array(cast(Piece.id, String))))
+        .order_by(RunStep.position)
+        .limit(1)
+        .correlate(Piece)
+        .scalar_subquery()
+    )
+    return func.coalesce(step, own, Piece.owner_id)
 
 
 async def publisher_of(session: AsyncSession, piece: Piece) -> uuid.UUID | None:

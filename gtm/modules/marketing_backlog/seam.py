@@ -59,9 +59,9 @@ async def mark_used(session: AsyncSession, item, run: Run) -> None:
     if row is None:
         return
     now = utc_now_naive()
-    seq = await session.get(Sequence, run.sequence_id)
+    seq = await session.get(Sequence, run.sequence_id) if run.sequence_id is not None else None  # a run with no sequence (a new-flow channel's) reads 'a sequence'
     row.status, row.sequence_id, row.run_id, row.piece_id, row.updated_at = "scheduled", run.sequence_id, run.id, run.piece_id, now
-    service.log(session, row, None, "scheduled", f"Taken as the theme of {seq.name if seq else 'a sequence'} ({run.period_start.isoformat()}).", now)
+    service.log(session, row, None, "scheduled", f"Taken as the theme of {seq.name if seq else 'a run'} ({run.period_start.isoformat()}).", now)
 
 
 async def accepted_count_if_on(session: AsyncSession, channel) -> int | None:
