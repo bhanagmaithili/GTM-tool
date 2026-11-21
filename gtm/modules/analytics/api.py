@@ -251,10 +251,10 @@ async def get_analytics_mine_activity(
 
 @router.get("/mine/outreach-meetings", response_model=OutreachMeetings)
 async def get_analytics_outreach_meetings(
-    session: DbSession, s: InScope, actor: CurrentActor, kind: MeetingKind, user_id: uuid.UUID | None = None,
+    session: DbSession, s: InScope, actor: CurrentActor, kind: MeetingKind, user_id: uuid.UUID | None = None, team: bool = Query(False, description="Every meeting of the whole team, each once (admins and the Head of Sales)."),
 ) -> OutreachMeetings:
     """The first meetings from outreach behind a number in the Meetings booked / Meetings in period columns. Your own, or anyone's with the right to see every scorecard."""
-    return await meeting_rows.rows(session, actor, user_id, s.window, kind)
+    return await meeting_rows.rows(session, actor, user_id, s.window, kind, team)
 
 
 @router.get("/activity/team-rows", response_model=QuotaActivityRows)

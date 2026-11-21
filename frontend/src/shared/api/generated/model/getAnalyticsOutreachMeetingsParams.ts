@@ -10,6 +10,10 @@ export type GetAnalyticsOutreachMeetingsParams = {
 kind: GetAnalyticsOutreachMeetingsKind;
 user_id?: string | null;
 /**
+ * Every meeting of the whole team, each once (admins and the Head of Sales).
+ */
+team?: boolean;
+/**
  * The last N days, today included, in the workspace's time zone.
  * @minimum 1
  * @maximum 36500

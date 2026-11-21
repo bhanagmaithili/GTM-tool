@@ -123,6 +123,11 @@ def mine(found: list[Found], window: Window, person: uuid.UUID, role: str) -> li
     return [f for f in found if (f.ae == person if role == "ae" else f.sdr == person if role == "sdr" else person in (f.ae, f.sdr))]
 
 
+def team(found: list[Found], window: Window, kind: str = "booked") -> list[Found]:
+    """The whole team's meetings: each meeting once, even when it counts for an AE and an SDR (the two credits are one meeting). The team line's number and its list are this."""
+    return [f for f in {f.meeting_id: f for f in found}.values() if in_kind(f, window, kind)]
+
+
 def _booked(f: Found, window: Window) -> bool:
     return f.booked_at in window
 

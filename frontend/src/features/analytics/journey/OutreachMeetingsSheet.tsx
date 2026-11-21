@@ -13,6 +13,8 @@ export interface MeetingDrill {
   repName: string;
   /** Which column it was opened from. */
   column: "booked" | "in_period";
+  /** The whole team's meetings, each once (the team line). */
+  team?: boolean;
   counts: OutreachMeetingCounts;
 }
 
@@ -46,7 +48,7 @@ export const periodSub = (c: OutreachMeetingCounts) =>
 export function OutreachMeetingsSheet({ drill, scope, onClose }: { drill: MeetingDrill; scope: AnalyticsScope; onClose: () => void }) {
   const chips = CHIPS[drill.column];
   const [kind, setKind] = useState<Kind>(chips[0].kind);
-  const { data, isLoading, error } = useGetAnalyticsOutreachMeetings({ kind, ...(drill.repId ? { user_id: drill.repId } : {}), ...v2Params(scope) });
+  const { data, isLoading, error } = useGetAnalyticsOutreachMeetings({ kind, ...(drill.team ? { team: true } : drill.repId ? { user_id: drill.repId } : {}), ...v2Params(scope) });
   return (
     <Dialog
       open
@@ -59,7 +61,7 @@ export function OutreachMeetingsSheet({ drill, scope, onClose }: { drill: Meetin
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Which meetings">
         {chips.map((c) => (
           <button key={c.kind} type="button" className={chip(c.kind === kind)} onClick={() => setKind(c.kind)}>
-            {c.label} ({n(c.count(drill.counts))})
+            {c.label}{drill.team ? "" : ` (${n(c.count(drill.counts))})`}
           </button>
         ))}
       </div>
