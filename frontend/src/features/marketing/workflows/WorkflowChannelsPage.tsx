@@ -31,8 +31,8 @@ function Overview() {
       <CategoryTabs categories={categories} counts={counts} total={all.length} value={category} onChange={setCategory} />
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput aria-label="Search channels" placeholder="Search channels" value={search} onChange={setSearch} />
-        <Select aria-label="New flow" value={flow} onChange={(e) => setFlow(e.target.value)}><option value="">New flow: any</option><option value="on">New flow on</option><option value="off">New flow off</option></Select>
-        <Select aria-label="Owner" value={owner} onChange={(e) => setOwner(e.target.value)}><option value="">Any owner</option>{owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select>
+        <Select aria-label="New flow" className="w-40" value={flow} onChange={(e) => setFlow(e.target.value)}><option value="">Any flow</option><option value="on">New flow on</option><option value="off">New flow off</option></Select>
+        <Select aria-label="Owner" className="w-44" value={owner} onChange={(e) => setOwner(e.target.value)}><option value="">Any owner</option>{owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select>
         <span className="text-xs text-fg-muted">{rows.length} of {all.length} channels</span>
       </div>
       {rows.length === 0 ? <EmptyState title="No channel matches" description="Change a filter to see more." /> : (
@@ -46,8 +46,8 @@ function Overview() {
 
 function ChannelRow({ r }: { r: WorkflowChannelRow }) {
   return (
-    <li className="min-w-0 overflow-hidden rounded-lg border border-line-subtle bg-surface">
-      <Link to={`/marketing/workflows/channels/${r.id}`} className="grid min-w-0 gap-x-3 gap-y-1 break-words px-3 py-2.5 hover:bg-surface-overlay md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+    <li className="min-w-0 shrink-0 overflow-hidden rounded-lg border border-line-subtle bg-surface">
+      <Link to={`/marketing/workflows/channels/${r.id}`} className="grid min-w-0 gap-x-3 gap-y-1 break-words px-3 py-2.5 hover:bg-surface-overlay md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_9.5rem]">
         <span className="min-w-0"><span className="font-medium">{r.name}</span><span className="block text-xs text-fg-muted">{r.category ?? "No category"} · {r.motion_name}</span></span>
         <span className="text-xs text-fg-muted">{r.type_label ?? "No type"}{r.editable ? "" : " · later phase"}</span>
         <span className="text-xs text-fg-muted">Feeds {r.feeds.join(", ") || "none"}</span>

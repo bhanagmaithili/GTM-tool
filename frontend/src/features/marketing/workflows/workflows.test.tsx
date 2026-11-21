@@ -34,6 +34,7 @@ describe("Workflows: Channels", () => {
     expect(within(list).getAllByRole("link")).toHaveLength(52);
     expect(within(list).getByRole("link", { name: /Channel 7/ }).getAttribute("href")).toBe("/marketing/workflows/channels/id7");
     expect(screen.getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, "").trim())).toEqual(["All", "Content", "Organic and AEO", "Customer programs", "Partners and PR", "Events", "ABM", "Demand gen"]); // the same seven, in the same order
+    for (const li of within(list).getAllByRole("listitem")) expect(li.className).toContain("shrink-0"); // in a scrolling flex column a row that may shrink collapses to a stripe
     await userEvent.click(screen.getByRole("tab", { name: /^Events/ }));
     expect(within(screen.getByRole("list", { name: "Channels" })).getAllByRole("link")).toHaveLength(26);
     await userEvent.selectOptions(screen.getByLabelText("Owner"), "u1");
