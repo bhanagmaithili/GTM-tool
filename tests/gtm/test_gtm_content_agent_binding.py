@@ -85,10 +85,14 @@ async def test_flag_off_keeps_todays_agent_even_when_the_template_names_one(api,
     assert len(queued) == 1 and queued[0].job_slot == agent.PIPELINE_SLOT and "studio_agent" not in queued[0].request and run["agent_state"] == "queued"
 
 
-async def test_flag_on_with_no_choice_keeps_todays_agent(api, db_session, monkeypatch):
-    _channel(monkeypatch, on=True, setup=_tpl(None))
-    queued, _ = await _queue_one(api, db_session)
-    assert len(queued) == 1 and queued[0].job_slot == agent.PIPELINE_SLOT and "contract_version" not in queued[0].request
+async def test_a_new_flow_run_with_an_old_approved_sequence_and_no_agent_named_is_refused_and_no_paid_call_is_made(api, db_session, monkeypatch):
+    for setup in (_tpl(None), _tpl("none"), {}):  # no agent on the step, "none", and no template at all
+        _channel(monkeypatch, on=True, setup=setup)
+        queued, run = await _queue_one(api, db_session)  # the sequence is approved and has its own pipeline agent step: it is never read
+        assert queued == [], setup  # not even today's paid draft agent
+        record = await db_session.get(ContentRunRecord, uuid.UUID(run["id"]))
+        assert record.sequence_id is not None and (record.agent_state, record.agent_message) == ("waiting", "Pick the agent for this step first."), setup
+        await db_session.rollback()
 
 
 async def test_a_named_agent_queues_on_its_slot_with_the_contract_version(api, db_session, monkeypatch):

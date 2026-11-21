@@ -44,7 +44,7 @@ def _template_agent(setup: dict | None, label: str | None = None) -> str:
     """The Studio agent named on the channel template's DRAFT agent step ('' when none); with several, the one with the run's step label, else the first named. A step switched off is skipped, and a step whose
     agent action is something other than draft (research, gap, checker, package, audit, live, none) is not the drafting agent, so it never takes the draft. The other step fields are ignored here."""
     template = channel_template.template_of(setup)
-    named = [s for s in (template.steps if template else []) if s.kind == "agent" and getattr(s, "enabled", True) and (getattr(s, "agent_action", None) or "draft") == "draft" and (s.studio_agent or "").strip()]
+    named = [s for s in (template.steps if template else []) if s.kind == "agent" and getattr(s, "enabled", True) and (getattr(s, "agent_action", None) or "draft") == "draft" and (s.studio_agent or "").strip().lower() not in ("", "none")]
     pick = next((s for s in named if label and s.label == label), named[0] if named else None)
     return (pick.studio_agent or "").strip() if pick else ""
 
@@ -55,11 +55,12 @@ async def _setup_of(session: AsyncSession, seq: Sequence) -> dict | None:
 
 
 async def resolve(session: AsyncSession, seq: Sequence, run: Run) -> Binding | None:
-    """The bound agent, or None for today's agent: the channel's new flow must be ON, the run must have an agent step, and the channel template's agent step must name an agent.
-    HARD GUARD: a run of a new-flow channel's slot (no Sequence, channel-keyed) never falls back to today's agent, which is a paid draft; with no usable agent it gets a refusal and never starts."""
-    refuse = Binding(name="", slot_key=None, refusal=PICK) if run.sequence_id is None else None
+    """The bound agent, or None for today's agent (a channel whose new flow is OFF only).
+    HARD GUARD: EVERY run of a new-flow channel, whether or not an old approved sequence exists, uses only the agent named on the channel template's draft step. With none named (or "none") it gets a refusal and never starts;
+    it never reads or uses the old sequence's pipeline / sequence_run choice, which is a paid draft."""
     if not await run_steps.new_flow_on(session, seq):
-        return refuse
+        return None
+    refuse = Binding(name="", slot_key=None, refusal=PICK)
     step = next((s for s in (await run_template.of_run(session, run)).steps if s.kind == "agent"), None)
     if step is None:
         return refuse
@@ -87,9 +88,9 @@ async def _reason(session: AsyncSession, agent_name: str, bound: Binding | None)
 
 async def why_not(session: AsyncSession, agent_name: str, bound: Binding | None, run: Run) -> str | None:
     """Why the agent can't start now, in plain words; None when it can. Today's agent: agent.unavailable, as before. A bound agent: the refusal, the same switch, then its own slot (the stub needs none).
-    On a channel-keyed run the reason is also left on the run as its waiting reason; nothing else is made and no Studio call happens."""
+    On a new-flow run the reason is also left on the run as its waiting reason; nothing else is made and no Studio call happens."""
     why = await _reason(session, agent_name, bound)
-    if why and run.sequence_id is None and run.agent_state in (None, "waiting", "failed"):
+    if why and bound is not None and run.agent_state in (None, "waiting", "failed"):
         run.agent_state, run.agent_message = "waiting", why
     return why
 

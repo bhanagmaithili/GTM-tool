@@ -7,8 +7,9 @@ import pytest
 from sqlalchemy import select
 
 from gtm.modules.content.models import ContentPieceEventRecord, ContentPieceRecord
-from gtm.modules.content_sequences import agent, run_steps, runner
-from gtm.modules.sourcing.models import StudioRunRecord
+from gtm.modules.content_sequences import agent, agent_binding, run_steps, runner
+from gtm.modules.marketing_plan import channel_template
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from tests.gtm import studio_answers as fx
 from tests.gtm.test_gtm_content_sequence_agent import BASE, _on, _setup, _slots, _the_run
 
@@ -19,9 +20,16 @@ async def _queued(api, db_session, monkeypatch, new_flow: bool):
     async def on(session, seq):
         return new_flow
 
+    async def setup_of(session, seq):  # S3 hard guard: a new-flow run uses only the agent its channel template names (a named, ready Studio agent here), never the old sequence's
+        return {"template": {"steps": [{"kind": "theme_request"}, {"kind": "agent", "studio_agent": "real"}, {"kind": "review"}]}}
+
     monkeypatch.setattr(run_steps, "new_flow_on", on)
+    monkeypatch.setattr(agent_binding, "_setup_of", setup_of)
+    monkeypatch.setattr(channel_template, "STUDIO_AGENTS", (("real", "Real"),))
     sid, _, mine, _, admin = await _setup(api, db_session)
     await _slots(db_session)
+    db_session.add(StudioJobSlotRecord(key="marketing.agent.real", kind="agent", schedule="", enabled=True, studio_id="id-real"))
+    await db_session.flush()
     await _on(api, admin)
     await runner.sweep(db_session, date(2026, 11, 18))
     run = await _the_run(api, mine, sid)
