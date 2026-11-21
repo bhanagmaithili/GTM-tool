@@ -97,3 +97,7 @@ async def test_the_template_approval_records_who_and_when_and_resets_when_the_te
     again = (await api.put(url, json={"steps": STEPS, "persona": "Someone new"}, headers=ceo)).json()["approval"]
     assert again["status"] == "not_approved" and again["changed_since"] is True
     assert (await api.put(f"{url}/approval", json={"approved": False}, headers=ceo)).json()["approval"]["status"] == "not_approved"
+
+    trail_rows = (await db_session.execute(text("SELECT text FROM mp_log WHERE text LIKE '%setup of Blog%'"))).scalars().all()
+    assert any(t.startswith("Approved the setup of Blog") and "Nothing was sent or started" in t for t in trail_rows)
+    assert await db_session.scalar(text("SELECT count(*) FROM mp_trail WHERE field = 'setup approval'")) >= 2  # approved, then reset by the edit

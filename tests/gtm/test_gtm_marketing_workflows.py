@@ -231,3 +231,21 @@ async def test_an_unknown_person_is_refused_and_nobody_is_pre_filled(api, db_ses
 
     assert (await api.put(f"{BASE}/channels/{channel.id}/setup", json={"sections": {"People": {"approvers": [str(uuid.uuid4())]}}}, headers=ceo)).status_code == 404
     assert (await api.put(f"{BASE}/channels/{channel.id}/setup", json={"sections": {"People": {"researcher": "not-a-person"}}}, headers=ceo)).status_code == 422
+
+
+async def test_a_default_the_page_shows_is_stored_on_save_and_never_listed_as_still_to_fill_in(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    channel = await _channel(db_session, "Blog articles")
+    url = f"{BASE}/channels/{channel.id}"
+    before = (await api.get(url, headers=ceo)).json()
+    fields = {f["key"]: f for s in before["sections"] for f in s["fields"]}
+    assert fields["editor"]["default"] == "rich"  # the page shows the Editor as Rich text
+    assert fields["units"]["default"] is None and fields["period"]["default"] is None  # the output goal is never shown as picked: it starts real slots
+    missing = " ".join(before["missing_required"])
+    assert "Editor" not in missing and "Units per period" in missing and "Period" in missing  # the list matches what Save stores
+    await api.put(f"{url}/setup", json={"sections": {"Identity": {"what_for": "Articles"}}}, headers=ceo)  # an untouched save
+    after = (await api.get(url, headers=ceo)).json()
+    content = next(s for s in after["sections"] if s["name"] == "Content template")
+    assert content["values"]["editor"] == "rich"  # the default was stored
+    assert "Units per period" in " ".join(after["missing_required"])  # still to be chosen by a person

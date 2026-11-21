@@ -100,7 +100,7 @@ def types() -> list[WorkflowTypeInfo]:
 
 
 def _field(f: setup_spec.Field) -> WorkflowField:
-    return WorkflowField(key=f.key, label=f.label, kind=f.kind, options=[WorkflowOption(value=v, label=label, disabled=v in f.disabled) for v, label in f.options], default=f.default, required=f.required, note=f.note,
+    return WorkflowField(key=f.key, label=f.label, kind=f.kind, options=[WorkflowOption(value=v, label=label, disabled=v in f.disabled) for v, label in f.options], default=f.default if f.implied else None, required=f.required, note=f.note,
                          when=f.when, when_in=list(f.when_in))
 
 
@@ -176,6 +176,7 @@ async def save_setup(session: AsyncSession, actor_id: uuid.UUID, channel_id: uui
     if body.steps is not None:
         setup["steps"] = setup_spec.check_steps(body.steps)
         diffs["steps"] = ("template", f"{len(setup['steps'])} steps")
+    sections = setup_spec.apply_defaults(ctype.sections, sections)  # what the page shows as picked is what Save stores
     setup["sections"] = sections
     channel.setup = setup
     if body.status is not None:
@@ -263,13 +264,15 @@ async def save_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: 
     await edit.require_users(session, *people)
     setup = dict(channel.setup or {})
     before = setup.get(channel_template.KEY)
+    reset = False
     setup[channel_template.KEY] = channel_template.stored(template)
     if before != setup[channel_template.KEY] and (setup.get(channel_template.APPROVAL_KEY) or {}).get("status") == "approved":
         setup[channel_template.APPROVAL_KEY] = {**setup[channel_template.APPROVAL_KEY], "status": "not_approved", "changed_since": True}  # edited after sign-off: it needs approving again
+        reset = True
     channel.setup = setup
     if before != setup[channel_template.KEY]:
         motion = await session.get(MotionRecord, channel.motion_id)
-        trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"template": ("saved" if before else "defaults", f"{len(template.steps)} steps")})
+        trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"template": ("saved" if before else "defaults", f"{len(template.steps)} steps"), **({"setup approval": ("approved", "not_approved")} if reset else {})})
         trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Changed the sequence template of {channel.name}: {len(template.steps)} steps. Nothing was started.")
     await session.flush()
 
@@ -284,8 +287,10 @@ async def approve_template(session: AsyncSession, actor_id: uuid.UUID, channel_i
     from gtm.platform.types import utc_now_naive
 
     setup = dict(channel.setup or {})
+    before = (setup.get(channel_template.APPROVAL_KEY) or {}).get("status", "not_approved")
     setup[channel_template.APPROVAL_KEY] = {"status": "approved", "by": str(actor_id), "at": utc_now_naive().isoformat(), "changed_since": False} if approved else {"status": "not_approved", "changed_since": False}
     channel.setup = setup
     motion = await session.get(MotionRecord, channel.motion_id)
-    trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"{'Approved' if approved else 'Withdrew the approval of'} the channel setup of {channel.name}. Nothing was started.")
+    trail.changes(session, by=actor_id, motion_id=motion.id, kind="channel", record_id=channel.id, action="edit", diffs={"setup approval": (before, "approved" if approved else "not_approved")})
+    trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"{'Approved' if approved else 'Withdrew the approval of'} the setup of {channel.name}. Nothing was sent or started.")
     await session.flush()
