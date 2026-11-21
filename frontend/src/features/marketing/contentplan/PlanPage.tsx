@@ -1,6 +1,6 @@
 import { ArrowLeft, Plus } from "lucide-react";
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useCan } from "@/shared/session/me";
 
@@ -175,7 +175,7 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun,
                 <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}</td>
                 <td className="py-2 pr-3">{item.channel ?? ""}</td>
                 <td className="py-2 pr-3 text-fg-muted">{item.brief.topic || "No topic yet"}</td>
-                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.note ? <span className="mt-1 block max-w-[10rem] text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}{onRun ? <span className="mt-2 block"><RunNowButton item={item} onRun={onRun} running={running} /></span> : null}</span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
+                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.piece_id && item.piece_title ? <Link className="mt-1 block max-w-[14rem] text-xs underline" onClick={(e) => e.stopPropagation()} to={`/marketing/pieces/${item.piece_id}`}>{item.piece_title}{item.piece_status ? ` (${item.piece_status})` : ""}</Link> : null}{item.note ? <span className="mt-1 block max-w-[10rem] text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}{onRun ? <span className="mt-2 block"><RunNowButton item={item} onRun={onRun} running={running} /></span> : null}</span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
                 {onRun && !showState ? <td className="py-2 pr-3"><RunNowButton item={item} onRun={onRun} running={running} /></td> : null}
               </tr>
             ))}

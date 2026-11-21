@@ -135,3 +135,23 @@ async def test_with_the_spend_cap_at_its_default_of_zero_a_real_agents_studio_ru
     await allow_real_agents(db_session)
     again = agent._queue(db_session, run, agent="pipeline", stage="draft", now=NOW, slot=SimpleNamespace(key=f"{agent_binding.SLOT_PREFIX}social-drafter", studio_id="x"))  # type: ignore[arg-type]
     assert await agent_spend.refuse(db_session, again, run, seq, NOW) is None  # with a cap set it is let through
+
+
+async def test_a_done_slot_shows_its_real_piece_and_a_missing_piece_is_needs_attention(db_session):
+    from gtm.modules.content.models import ContentPieceRecord as Piece
+
+    await _production_channel(db_session)
+    run = await _create_slots_now(db_session)
+    rid = run.id
+    await _approve_keywords(db_session, rid)
+    await slots.save_brief(db_session, rid, SlotBrief(**{**BRIEF.model_dump(), "topic": "TEST employee share kit"}), today=TODAY)
+    fresh = await db_session.get(Run, rid)
+    await db_session.refresh(fresh)
+    item = next(i for i in (await slots.listing(db_session)).started if i.run_id == rid)
+    assert item.lane == "done" and item.piece_id == fresh.piece_id and item.piece_title.startswith("TEST employee share kit") and item.piece_status == "draft"  # the slot shows the piece it claims (its title and status), whatever the Pieces list filters
+    piece = await db_session.get(Piece, fresh.piece_id)
+    await db_session.delete(piece)
+    fresh.piece_id = None
+    await db_session.flush()
+    gone = next(i for i in (await slots.listing(db_session)).started if i.run_id == rid)
+    assert gone.lane == "needs_attention" and "piece could not be found" in gone.note  # never Done without a piece

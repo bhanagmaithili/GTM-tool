@@ -118,6 +118,8 @@ class SlotItem(BaseModel):
     lane: Literal["to_plan", "in_queue", "running", "needs_attention", "done"] = Field("to_plan", description="Where the slot is, in words: To plan, In queue, Running (started, the draft is on its way), Needs attention (the reason is in note) or Done (its piece exists).")
     note: str | None = Field(None, description="The reason a started slot waits or needs attention, in plain words.")
     piece_id: uuid.UUID | None = Field(None, description="The piece the draft made, once it exists.")
+    piece_title: str | None = Field(None, description="Its title, read from the piece itself: a Done slot always shows the piece it claims.")
+    piece_status: str | None = None
     owner: SlotOwner | None = Field(None, description="Who runs the slot's channel (the template's owner, else the channel's own owner); null when no person is named.")
 
 

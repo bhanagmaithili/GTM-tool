@@ -26,6 +26,8 @@ export interface SlotItem {
   lane?: "to_plan" | "in_queue" | "running" | "needs_attention" | "done";
   note?: string | null;
   piece_id?: string | null;
+  piece_title?: string | null;
+  piece_status?: string | null;
   brief: SlotBrief;
   missing: string[];
   research_state: "none" | "suggested" | "approved" | "rejected";

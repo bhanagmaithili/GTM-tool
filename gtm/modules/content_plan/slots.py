@@ -113,7 +113,22 @@ async def owner_of(session: AsyncSession, channel: str | None) -> SlotOwner | No
     return SlotOwner(id=uid, name=name or "") if name else None
 
 
+async def _with_pieces(session: AsyncSession, items: list[SlotItem]) -> None:
+    """A slot says Done only with a piece that really exists, shown by its title and status; a missing piece is Needs attention."""
+    from gtm.modules.content.models import ContentPieceRecord as Piece  # lazy: keeps the worker's import order
+
+    ids = [i.piece_id for i in items if i.piece_id]
+    found = {p.id: p for p in (await session.scalars(select(Piece).where(Piece.id.in_(ids)))).all()} if ids else {}
+    for item in items:
+        piece = found.get(item.piece_id) if item.piece_id else None
+        if piece is not None:
+            item.piece_title, item.piece_status = piece.title, piece.status
+        elif item.lane == "done":
+            item.lane, item.note = "needs_attention", "The draft finished but its piece could not be found."
+
+
 async def _owned(session: AsyncSession, items: list[SlotItem]) -> list[SlotItem]:
+    await _with_pieces(session, items)
     cache: dict[str, SlotOwner | None] = {}
     for item in items:
         key = flag.norm(item.channel)
