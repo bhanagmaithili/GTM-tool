@@ -2,12 +2,14 @@ import { ArrowLeft, Plus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
+import { useCan } from "@/shared/session/me";
+
 import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
-import { type SlotBrief, type SlotItem, useMoveDate, useSaveBrief, useSlotOptions, useSlots } from "./planApi";
+import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useSaveBrief, useSlotOptions, useSlots } from "./planApi";
 import { LoadFailed } from "../NoAccess";
 import { AddPieceDialog } from "./PlanParts";
-import { matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
+import { createdLines, matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
 
 const EMPTY: SlotBrief = { topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null };
 
@@ -19,6 +21,16 @@ export function PlanPage() {
   const [week, setWeek] = useState("");
   const [owner, setOwner] = useState("");
   const [adding, setAdding] = useState(false);
+  const admin = useCan("marketing_admin");
+  const create = useCreateSlots();
+  const [made, setMade] = useState<string[]>([]);
+  const createNow = async () => {
+    try {
+      setMade(createdLines(await create.mutateAsync()));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "That didn't work");
+    }
+  };
   const [params] = useSearchParams();
   const [openId, setOpenId] = useState<string | null>(params.get("slot")); // My day opens a slot's own drawer: /marketing/content/...?slot=<run id>
   const list = useSlots(channel);
@@ -69,9 +81,16 @@ export function PlanPage() {
             ))}
           </Select>
         </Field>
-        <Button variant="secondary" className="ml-auto" onClick={() => setAdding(true)}>
-          <Plus className="size-4" /> Add an unplanned piece
-        </Button>
+        <div className="ml-auto flex flex-wrap gap-2">
+          {admin ? (
+            <Button variant="secondary" disabled={create.isPending} onClick={createNow}>
+              Create slots now
+            </Button>
+          ) : null}
+          <Button variant="secondary" onClick={() => setAdding(true)}>
+            <Plus className="size-4" /> Add an unplanned piece
+          </Button>
+        </div>
       </div>
       <div className="flex flex-col gap-8 px-4 pb-6 md:px-6">
         {list.isLoading ? (
@@ -80,6 +99,15 @@ export function PlanPage() {
           <LoadFailed error={list.error} title="Plan didn't load" />
         ) : (
           <>
+            {made.length ? (
+              <div className="flex flex-col gap-1">
+                {made.map((n) => (
+                  <p key={n} role="status" className="text-sm">
+                    {n}
+                  </p>
+                ))}
+              </div>
+            ) : null}
             {(list.data?.notes ?? []).map((n) => (
               <p key={n} role="status" className="text-sm text-muted-foreground">
                 {n}

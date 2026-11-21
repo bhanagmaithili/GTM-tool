@@ -18,3 +18,8 @@ export function matches(item: SlotItem, week: string, owner: string): boolean {
   if (week && (!item.publish_on || weekStart(item.publish_on) !== week)) return false;
   return !owner || item.owner?.id === owner;
 }
+
+/** The plain line after Create slots now: how many were made, and the per-channel note of each channel that made none. */
+export function createdLines(result: { created: number; channels: { channel: string; created: number; note?: string | null }[] }): string[] {
+  return [`${result.created} ${result.created === 1 ? "slot" : "slots"} made`, ...result.channels.filter((c) => !c.created && c.note).map((c) => ((c.note as string).toLowerCase().startsWith(c.channel.toLowerCase()) ? (c.note as string) : `${c.channel}: ${c.note}`))];
+}
