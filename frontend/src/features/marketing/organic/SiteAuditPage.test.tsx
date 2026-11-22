@@ -151,3 +151,32 @@ describe("the severity filter follows the channel's threshold", () => {
     expect(screen.getByText("/l")).toBeTruthy();
   });
 });
+
+
+describe("the Status filter says exactly what it names", () => {
+  const rows = [
+    finding({ id: "o1", page: "/open-1" }), finding({ id: "o2", page: "/open-2" }),
+    ...["f1", "f2", "f3"].map((id) => finding({ id, page: `/fixed-${id}`, status: "fixed", flag: "please_check", fixed_on: "2026-11-19T00:00:00Z" })), finding({ id: "f4", page: "/fixed-f4", status: "fixed", flag: null }),
+  ];
+  it("Open lists only the 2 open rows (the stat says Open 2), Fixed the 4 fixed, Please check the 3 flagged, All all 6", async () => {
+    stubApi(siteAudit({ stats: { open: 2, high: 2, medium: 0, low: 0, pages_checked: 118, fixed_since: 4 }, findings: rows }));
+    show(<SiteAuditPage />);
+    const status = (await screen.findByLabelText(/Status/)) as HTMLSelectElement;
+    expect(status.selectedOptions[0].textContent).toBe("Open");
+    expect(screen.getAllByText(/^\/(open|fixed)-/).map((n) => n.textContent)).toEqual(["/open-1", "/open-2"]);
+    expect(screen.queryByText("Fixed on 19 Nov: please check.")).toBeNull();
+    fireEvent.change(status, { target: { value: "fixed" } });
+    expect(screen.getAllByText(/^\/(open|fixed)-/)).toHaveLength(4);
+    fireEvent.change(status, { target: { value: "check" } });
+    expect(screen.getAllByText(/^\/(open|fixed)-/).map((n) => n.textContent)).toEqual(["/fixed-f1", "/fixed-f2", "/fixed-f3"]);
+    expect(screen.getAllByText("Fixed on 19 Nov: please check.")).toHaveLength(3);
+    fireEvent.change(status, { target: { value: "" } });
+    expect(screen.getAllByText(/^\/(open|fixed)-/)).toHaveLength(6);
+  });
+
+  it("Search Console shows the last stored week when the API gives it", async () => {
+    stubApi(siteAudit({ search_console: { property: "sc-domain:beacon.li", last_read: null, weeks_stored: 12, last_week: "2026-11-15", unmatched_pages: null } }));
+    show(<SiteAuditPage />);
+    expect(await screen.findByText("12 weeks stored, to 15 Nov")).toBeTruthy();
+  });
+});

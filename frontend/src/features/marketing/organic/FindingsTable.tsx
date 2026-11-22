@@ -24,7 +24,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
   const [said, setSaid] = useState<string | null>(null);
   const level = atLeast ?? (threshold || inferred(findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity)));
   const visible = findings.filter((f) => showHidden || !f.hidden_below_threshold);
-  const shown = visible.filter((f) => RANK[f.severity] >= RANK[level] && (!status || f.status === status || (status === "open" && f.flag === "please_check")) && f.page.toLowerCase().includes(search.toLowerCase()));
+  const shown = visible.filter((f) => RANK[f.severity] >= RANK[level] && (status === "" || (status === "check" ? f.status === "fixed" && f.flag === "please_check" : f.status === status)) && f.page.toLowerCase().includes(search.toLowerCase()));
   const hiddenLow = findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity)[0] ?? "low";
   const press = async (f: Finding, what: string) => {
     setSaid(null);
@@ -40,7 +40,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
       <h2 className="text-base font-semibold">Findings</h2>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1 text-sm">Severity <Select value={level} onChange={(e) => setAtLeast(e.target.value)}><option value="high">High</option><option value="medium">Medium and above</option><option value="low">Low and above</option></Select></label>
-        <label className="flex items-center gap-1 text-sm">Status <Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="open">Open</option><option value="fixed">Fixed</option><option value="dismissed">Ignored</option></Select></label>
+        <label className="flex items-center gap-1 text-sm">Status <Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="open">Open</option><option value="check">Please check</option><option value="fixed">Fixed</option><option value="dismissed">Ignored</option><option value="">All</option></Select></label>
         <SearchInput aria-label="Search pages" placeholder="Search pages" value={search} onChange={setSearch} />
       </div>
       {hiddenCount > 0 && !showHidden ? <Notice tone="info">{hiddenBelow(hiddenCount, hiddenLow, CAP(threshold || inferred(findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity))))} <button type="button" className="underline" onClick={() => { setShowHidden(true); setAtLeast("low"); }}>Show them</button></Notice> : null}

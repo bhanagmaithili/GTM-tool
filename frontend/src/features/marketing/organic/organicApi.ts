@@ -21,7 +21,7 @@ export interface Finding {
 export interface SiteAudit {
   next_run: string | null; stats: { open: number; high: number; medium: number; low: number; pages_checked: number | null; fixed_since: number };
   findings: Finding[]; hidden_count: number; threshold?: "low" | "medium" | "high"; runs: RunRow[];
-  search_console: { property: string | null; last_read: string | null; weeks_stored: number | null; unmatched_pages: number | null }; banner: Banner; channel_id: string | null;
+  search_console: { property: string | null; last_read: string | null; weeks_stored: number | null; last_week?: string | null; unmatched_pages: number | null }; banner: Banner; channel_id: string | null;
 }
 
 const KEY = [BASE];
