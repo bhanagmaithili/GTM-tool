@@ -1,6 +1,6 @@
 """Re-checking a draft: one Studio Checker run on the piece's CURRENT text, started by a person (Re-check) or once when the author sends the draft for review after editing it. Display only: the verdict lands on the piece and in History, it never blocks a send or an approval.
 
-Every run is a paid Studio call, so it is never started on its own except once per Send for review (Rakesh approved that), only when the text changed since the last check, never while one is queued or running, and never twice for the same text. It rides the existing pipeline slot and its switch: with the slot off nothing runs and the panel says so.
+Every run is a paid Studio call, so it is never started on its own except once per Send for review (Rakesh approved that), only when the text changed since the last check, never while one is queued or running, and never twice for the same text. It rides the existing pipeline slot and its switch, or on a new-flow channel the named Checker's own slot (marketing.agent.<name>): with the slot off nothing runs and the panel says so.
 
 The keys Studio's 'recheck' stage reads are all here (STAGE, PIECE_KEYS, piece_input): changing them later is a one-line edit. The rest of the input is the pipeline call's own (brief, approved facts, sources, guidelines), built by agent.build.
 """
@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
@@ -54,7 +54,8 @@ async def run_of(session: AsyncSession, piece: Piece) -> Run | None:
 
 async def _runs(session: AsyncSession, piece: Piece) -> list[StudioRunRecord]:
     """Every re-check asked for this piece, newest first."""
-    found = (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.job_slot == agent.PIPELINE_SLOT).order_by(StudioRunRecord.queued_at.desc()).limit(200))).all()
+    slots = or_(StudioRunRecord.job_slot == agent.PIPELINE_SLOT, StudioRunRecord.job_slot.like(f"{agent_binding.SLOT_PREFIX}%"))  # the old pipeline slot, or a named agent's own slot (marketing.agent.checker-short-formats): a re-check rides whichever the channel's checker step names
+    found = (await session.scalars(select(StudioRunRecord).where(slots).order_by(StudioRunRecord.queued_at.desc()).limit(200))).all()
     return [r for r in found if (r.request or {}).get("stage") == STAGE and (r.request or {}).get("piece_id") == str(piece.id)]
 
 
