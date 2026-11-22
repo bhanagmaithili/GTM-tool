@@ -47,8 +47,8 @@ def _reply(run_id, results, status="ok", **more):
     return {"requestMetadata": {"metadata": {"crm_run_id": run_id}}, "agent_response": {"result": json.dumps(body)}}
 
 
-def _result(qid, cited=False, winners=("acme.com",), engine="chatgpt", alert=False):
-    return {"question_id": qid, "engine": engine, "beacon_mentioned": False, "beacon_cited": cited, "vendors_named": ["Acme"], "winning_sources": [{"domain": d, "type": "vendor_blog", "url": f"https://{d}/p"} for d in winners], "opportunity": "Publish an answer page.", "alert": alert}
+def _result(qid, cited=False, winners=("acme.com",), engine="chatgpt", alert=False, named=("Acme",)):
+    return {"question_id": qid, "engine": engine, "beacon_mentioned": False, "beacon_cited": cited, "vendors_named": list(named), "winning_sources": [{"domain": d, "type": "vendor_blog", "url": f"https://{d}/p"} for d in winners], "opportunity": "Publish an answer page.", "alert": alert}
 
 
 async def test_the_request_carries_crm_run_id_and_never_run_id_and_only_the_monitors_keys(api, db_session, studio, monkeypatch):
@@ -69,14 +69,14 @@ async def test_six_items_are_three_calls_of_two_one_after_another_then_the_findi
     second = studio.calls[1]["query"]["crm_run_id"]
     assert second != first["id"] and "run_id" not in studio.calls[1]["query"]
     assert (await db_session.scalar(select(FindingRecord.id))) is None  # nothing is derived after call 1
-    await api.post(f"{BASE}/audits/callback", json=_reply(second, [_result("q2"), _result("q3", winners=("unknown.org",))]), headers=TOKEN)
+    await api.post(f"{BASE}/audits/callback", json=_reply(second, [_result("q2"), _result("q3", winners=("unknown.org",), named=())]), headers=TOKEN)
     assert len(studio.calls) == 3 and [i["question_id"] for i in studio.calls[2]["query"]["items"]] == ["q4", "q5"]
     assert (await db_session.scalar(select(FindingRecord.id))) is None  # still nothing: derive once, after the last call
     third = studio.calls[2]["query"]["crm_run_id"]
     await api.post(f"{BASE}/audits/callback", json=_reply(third, [_result("q4"), _result("q5", cited=True)]), headers=TOKEN)
     assert len(studio.calls) == 3  # no fourth call
     gaps = {f.fingerprint: f for f in await db_session.scalars(select(FindingRecord))}
-    assert set(gaps) == {ai.fingerprint(q, "chatgpt") for q in ("q0", "q2", "q4")}  # q1 and q5 cited Beacon; q3's winner is no competitor's domain: not gaps
+    assert set(gaps) == {ai.fingerprint(q, "chatgpt") for q in ("q0", "q2", "q4")}  # q1 and q5 cited Beacon; q3's winner is no competitor's domain and no competitor is named: not gaps (a named tracked competitor is a gap since hand B's name rule)
     runs = list(await db_session.scalars(select(AuditRunRecord).order_by(AuditRunRecord.started_at)))
     assert [(r.output["part"], r.output["of"], r.status) for r in runs] == [(1, 3, "succeeded"), (2, 3, "succeeded"), (3, 3, "succeeded")]
     assert runs[0].output["summary"].startswith("Part 1 of 3 read") and runs[0].found == 0
