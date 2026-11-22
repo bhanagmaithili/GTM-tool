@@ -57,14 +57,14 @@ async def test_ten_pages_go_as_two_calls_of_five_one_after_another_and_never_mor
     await _site_default_meta(db_session)
     await _pages(db_session, 14)
     first = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
-    assert len(studio.calls) == 1 and len(studio.calls[0]["query"]["data"]["pages"]) == 5  # the agent audits 5 pages per call
+    assert len(studio.calls) == 1 and len(studio.calls[0]["query"]["data"]["pages"]) == 3  # 3 pages per call (5 overran the agent's reply)
     await api.post(f"{BASE}/audits/callback", json=_crm_reply(first["id"], []), headers=TOKEN)
-    assert len(studio.calls) == 2 and len(studio.calls[1]["query"]["data"]["pages"]) == 5
+    assert len(studio.calls) == 2 and len(studio.calls[1]["query"]["data"]["pages"]) == 3
     second_id = studio.calls[1]["query"]["crm_run_id"]
     assert second_id != first["id"] and studio.calls[1]["query"]["run_id"] == second_id  # its own run row and crm_run_id
     assert not {p["page_id"] for p in studio.calls[0]["query"]["data"]["pages"]} & {p["page_id"] for p in studio.calls[1]["query"]["data"]["pages"]}
     await api.post(f"{BASE}/audits/callback", json=_crm_reply(second_id, []), headers=TOKEN)
-    assert len(studio.calls) == 2  # 10 pages = two calls, never a third
+    assert len(studio.calls) == 2  # 6 pages = two calls of 3, never a third
     rows = list(await db_session.scalars(select(AuditRunRecord).order_by(AuditRunRecord.started_at)))
     assert [(r.output["part"], r.output["of"]) for r in rows] == [(1, 2), (2, 2)]
     from gtm.modules.marketing_plan import audits_view
@@ -100,7 +100,7 @@ async def test_with_only_other_domains_there_are_no_pages_and_no_call(api, db_se
 async def test_a_complete_answer_closes_only_findings_about_the_pages_of_that_call(api, db_session, studio):
     _, ceo = await _ready(api, db_session, page=False)
     await _site_default_meta(db_session)
-    await _pages(db_session, 10)
+    await _pages(db_session, 6)
     first = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
     mine = studio.calls[0]["query"]["data"]["pages"][0]["url"]
     other = "https://beacon.li/not-in-this-call"
@@ -170,12 +170,12 @@ async def test_the_dry_run_says_how_many_calls_and_warns_when_the_approved_facts
     await _site_default_meta(db_session)
     await _pages(db_session, 3)
     one = await audits_preflight.dry_run(db_session, "site")
-    assert one["calls"] == 1 and one["calls_text"] == "1 call of up to 5 pages" and one["would_run"] is True
+    assert one["calls"] == 1 and one["calls_text"] == "1 call of up to 3 pages" and one["would_run"] is True
     empty = [w for w in one["warnings"] if w["code"] == "no_facts"]
     assert [w["text"] for w in empty] == ["Approved facts are empty: every number on a page will be reported as an unsourced claim."] and empty[0]["what_to_do"]
     await _pages(db_session, 12, host="www.beacon.li")
     many = await audits_preflight.dry_run(db_session, "site")
-    assert many["calls"] == 2 and many["calls_text"] == "2 calls of up to 5 pages"  # 10 pages of a run, 5 a call
+    assert many["calls"] == 2 and many["calls_text"] == "2 calls of up to 3 pages"  # 6 pages of a run, 3 a call
     account = await make_account(db_session, name="Acme", domain="acme.example")
     db_session.add(ClientFactRecord(account_id=account, named=True, kind="number", claim="Acme cut go-live time by 40%", status="approved"))
     await db_session.commit()
@@ -192,3 +192,19 @@ async def test_an_empty_facts_warning_is_stored_on_the_run_and_does_not_stop_it(
     assert run["status"] == "running" and "no_facts" in [w["code"] for w in stored.output["warnings"]] and studio.calls
     other = await audits_preflight.dry_run(db_session, "links")
     assert other["calls"] == 0 and other["calls_text"] is None and not any(w["code"] == "no_facts" for w in other["warnings"])  # other audits are untouched
+
+
+async def test_six_pages_are_two_calls_of_three_and_a_cut_off_reply_names_the_pages_not_confirmed(api, db_session, studio):
+    _, ceo = await _ready(api, db_session, page=False)
+    await _site_default_meta(db_session)
+    await _pages(db_session, 9)
+    first = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    assert [len(c["query"]["data"]["pages"]) for c in studio.calls] == [3]
+    pages = [p["url"] for p in studio.calls[0]["query"]["data"]["pages"]]
+    cut = '{"findings": [{"title": "Missing meta", "severity": "medium", "fingerprint": "m:1", "asset_ref": "' + pages[0] + '"}, {"title": "Cut off here", "sever'
+    await api.post(f"{BASE}/audits/callback", json={"requestMetadata": {"metadata": {"crm_run_id": first["id"]}}, "agent_response": {"result": cut}}, headers=TOKEN)
+    stored = await db_session.scalar(select(AuditRunRecord).where(AuditRunRecord.id == uuid.UUID(first["id"])))
+    await db_session.refresh(stored)
+    assert stored.status == "succeeded" and stored.summary.startswith("Partial: the answer was cut off (1 findings kept); re-run with fewer pages. Pages not confirmed as checked: ")
+    assert pages[0] not in stored.summary and pages[1] in stored.summary and pages[2] in stored.summary and stored.summary.endswith(".")
+    assert len(studio.calls) == 2 and len(studio.calls[1]["query"]["data"]["pages"]) == 3  # the second call of the run still goes

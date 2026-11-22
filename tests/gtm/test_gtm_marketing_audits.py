@@ -763,7 +763,7 @@ async def test_the_site_audit_is_sent_at_most_five_live_pages_with_the_rules_fac
     run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
     assert run["status"] == "running"
     sent = studio.calls[-1]["query"]["data"]
-    assert 1 <= len(sent["pages"]) <= 5 and all(p["url"].startswith("https://beacon.li/") and p["page_id"] and p["page_type"] in ("blog", "roi_calculator") for p in sent["pages"])
+    assert 1 <= len(sent["pages"]) <= 3 and all(p["url"].startswith("https://beacon.li/") and p["page_id"] and p["page_type"] in ("blog", "roi_calculator") for p in sent["pages"])
     assert len(sent["known_urls"]) == 7 and sent["max_link_checks"] == 50
     assert sent["naming_rules"]["anonymised"] == [{"label": "a UK payroll provider", "aliases": []}]
     assert sent["approved_facts"] and "Secretco" not in json.dumps(sent)
@@ -878,7 +878,7 @@ async def test_website_sanity_is_sent_the_site_audit_payload_and_an_answer_that_
     await db_session.commit()
     run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
     sent = studio.calls[-1]["query"]["data"]
-    assert len(sent["pages"]) == 5 and all(p["page_id"] and p["page_type"] == "comparison" for p in sent["pages"]) and len(sent["known_urls"]) == 8 and sent["max_link_checks"] == 50 and "naming_rules" in sent and "expected" not in sent["pages"][0]
+    assert len(sent["pages"]) == 3 and all(p["page_id"] and p["page_type"] == "comparison" for p in sent["pages"]) and len(sent["known_urls"]) == 8 and sent["max_link_checks"] == 50 and "naming_rules" in sent and "expected" not in sent["pages"][0]
     body = _answer(run["id"], [])
     body["agent_response"]["result"] = "Here is my report:\n\n## Findings\n- Broken link on /w1\n\n```json\n{\"a\": 1}\n``` and ```json\n{\"b\": 2}\n```" + " x" * 300
     await api.post(f"{BASE}/audits/callback", json=body, headers=TOKEN)

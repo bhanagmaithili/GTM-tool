@@ -20,8 +20,8 @@ from gtm.modules.marketing_plan import audits_claims
 from gtm.modules.marketing_plan import audits_sanity as sanity
 from gtm.platform.types import utc_now_naive
 
-PAGES = 5  # the agent audits at most 5 pages PER CALL (the contract)
-RUN_PAGES = 10  # pages one run covers: split into calls of 5, one after another (10 = two calls); never more than this per run
+PAGES = 3  # pages per call: the contract allows 5, but 5 overran the agent's 16,000-token reply (two real runs came back cut off), so 3
+RUN_PAGES = 6  # pages one run covers: split into calls of 3, one after another (6 = two calls); never more than this per run
 HOST = "beacon.li"
 MAX_LINK_CHECKS = 50  # the contract's limit for the agent's own link checks (22 Nov, Phase 2 pilot)
 SETTING = "site_default_meta"  # the Marketing settings (intent block) key an admin or the Marketing agent saves the site's fallback meta description under
@@ -78,7 +78,7 @@ def chunks(pages: list[dict[str, Any]], size: int = PAGES) -> list[list[dict[str
 
 
 async def inputs(session: AsyncSession, subject: dict | None, event: dict | None, need_pages: bool = True) -> tuple[dict[str, Any], str | None]:
-    """``need_pages`` False (website_sanity: Studio adds the sitemap itself) sends the rest even when the CRM knows no live page. ``pages`` holds up to RUN_PAGES rows; the run sends them to the agent 5 at a time."""
+    """``need_pages`` False (website_sanity: Studio adds the sitemap itself) sends the rest even when the CRM knows no live page. ``pages`` holds up to RUN_PAGES rows; the run sends them to the agent 3 at a time."""
     found = list(await session.scalars(select(AssetRecord).where(AssetRecord.url.is_not(None), AssetRecord.status == "posted").order_by(AssetRecord.posted_at.desc().nullslast(), AssetRecord.id).limit(sanity.CAP)))
     assets = [a for a in found if https_url(a.url)]  # the agent audits our own site: a full https beacon.li address
     if not assets and need_pages:

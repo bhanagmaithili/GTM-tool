@@ -121,7 +121,10 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
             run.status, run.ended_at, run.error, run.output = "failed", now, "The CRM could not take the cut-off answer in. It is kept on the run.", body
         else:
             run.status, run.ended_at, run.error, run.output = "succeeded", now, None, {**body, **carried}
-            run.summary = f"Partial: the answer was cut off ({len(kept)} findings kept); re-run with fewer pages."
+            scope = (carried.get("scope") or []) if isinstance(carried, dict) else []
+            seen = {r for r in (findings.norm_ref(f.get("asset_ref") or f.get("url")) for f in kept) if r}
+            missed = [u for u in scope if findings.norm_ref(u) not in seen]  # pages of this call no kept finding mentions: not confirmed as checked
+            run.summary = f"Partial: the answer was cut off ({len(kept)} findings kept); re-run with fewer pages." + (f" Pages not confirmed as checked: {', '.join(missed)}." if missed else "")
     elif out is None:  # not one findings object: say what the agent said (no finding is guessed from prose); the whole body stays on the run
         words = answer_in(body)
         said_text = " ".join((words if isinstance(words, str) else json.dumps(words, default=str) if words not in (None, "") else "").split())[:300]
