@@ -85,6 +85,7 @@ async def apply(session: Any, studio: Any, run: Any, seq: Any, piece: Any, paylo
     name = str(request.get("studio_agent") or "")
     if not name or name == "stub (test)" or request.get("agent") != "pipeline":  # the in-CRM stub answers locally and needs no input
         return payload
+    v2_registry.load()
     spec = SPECS.get(name)
     if spec is None:  # a named agent with no parity-tested builder never runs Live and never falls back to the old payload
         raise StudioError(f"Not sent to Studio: there is no input builder for the agent '{name}' yet, so it cannot run live. Nothing was spent.")
@@ -109,6 +110,7 @@ async def apply(session: Any, studio: Any, run: Any, seq: Any, piece: Any, paylo
 
 def is_v2(name: str | None) -> bool:
     """A named workflow whose input is built from its own contract here (not the old pipeline checklist)."""
+    v2_registry.load()  # the registered specs are in SPECS from here on
     spec = SPECS.get(name or "")
     return spec is not None and not spec.legacy
 
@@ -137,5 +139,3 @@ def keep_test_tag(run: Any, title: str) -> str:
     marked = queues.is_test_title(str(brief.get("topic") or "")) or queues.is_test_title(run.theme or "")
     return f"[TEST] {title}" if marked and not queues.is_test_title(title) else title
 
-
-v2_registry.load()  # last: every registered workflow module is imported once this module is complete (they import from it)
