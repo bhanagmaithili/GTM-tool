@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content import chains, check_rows, competitor, fact_names, faq, links, make_live, next_step, piece_extras, piece_fields, publish, queues, readable, research_notes, site_fix
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content.schemas import CheckIssue, CheckRow, ContentPiece, ContentPieceDetail, ContentPieceEvent, PieceFaqItem
-from gtm.modules.content_sequences import piece_next, piece_run_actions
+from gtm.modules.content.schemas import CheckIssue, CheckRow, ContentPiece, ContentPieceDetail, ContentPieceEvent, PieceCostLine, PieceFaqItem
+from gtm.modules.content_sequences import piece_cost, piece_next, piece_run_actions
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -101,7 +101,7 @@ async def detail(session: AsyncSession, actor: Actor, piece: Piece) -> ContentPi
     posted_how = make_live.how_posted(piece, next((e.body for e in reversed(rows) if e.kind == "posted"), None))
     running, why_not, stale, timed_out = await recheck_state(session, actor, piece)
     again = {"check_stale": stale, "can_recheck": may_recheck(actor, piece) and why_not is None, "rechecking": running, "recheck_note": (why_not or timed_out) if may_recheck(actor, piece) else None}  # the piece's own re-check state (the list leaves these at their defaults)
-    return ContentPieceDetail(**{**(await items(session, actor, [piece]))[0].model_dump(), **again}, events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece), checker_applies=await piece_extras.from_pipeline(session, piece), theme_task_id=await piece_extras.theme_task_id(session, piece) if not (piece.body or "").strip() else None, posted_how=posted_how, run_actions=await piece_run_actions.block(session, actor, piece, await piece_extras.run_of(session, piece.id)), measure_note=make_live.NO_MEASURE if posted_how == "no_link" else None, readable=readable.applies(piece.kind) and await readable.switch_on(session), fact_names=await fact_names.names(session, piece.body),
+    return ContentPieceDetail(**{**(await items(session, actor, [piece]))[0].model_dump(), **again}, events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece), checker_applies=await piece_extras.from_pipeline(session, piece), run_cost=[PieceCostLine(**line) for line in await piece_cost.lines(session, piece.id)], theme_task_id=await piece_extras.theme_task_id(session, piece) if not (piece.body or "").strip() else None, posted_how=posted_how, run_actions=await piece_run_actions.block(session, actor, piece, await piece_extras.run_of(session, piece.id)), measure_note=make_live.NO_MEASURE if posted_how == "no_link" else None, readable=readable.applies(piece.kind) and await readable.switch_on(session), fact_names=await fact_names.names(session, piece.body),
                               faq_items=[PieceFaqItem(**i) for i in faq.split(piece.body)] if piece.kind == "article" else [])  # fmt: skip
 
 

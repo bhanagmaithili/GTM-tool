@@ -180,8 +180,8 @@ async def add_one(session: AsyncSession, channel: str, publish_on: date, today: 
 
 def brief_of(run: Run) -> SlotBrief:
     raw = run.brief if isinstance(run.brief, dict) else {}
-    keep = {k: raw.get(k) for k in ("topic", "keyword_source", "hand_keywords", "reader", "angle", "cta", "proof_points", "notes") if k in raw}
-    return SlotBrief(**{**{"hand_keywords": [], "proof_points": []}, **{k: v for k, v in keep.items() if v is not None}}) if keep else SlotBrief()
+    keep = {k: raw.get(k) for k in ("topic", "keyword_source", "hand_keywords", "reader", "angle", "cta", "proof_points", "proof_text", "notes") if k in raw}
+    return SlotBrief(**{**{"hand_keywords": [], "proof_points": [], "proof_text": []}, **{k: v for k, v in keep.items() if v is not None}}) if keep else SlotBrief()
 
 
 def missing_of(brief: SlotBrief, research_state: str) -> list[str]:
@@ -340,6 +340,8 @@ def _notes(brief: SlotBrief) -> str:
         lines.append(f"Call to action: {brief.cta}")
     if brief.proof_points:
         lines.append("Proof points to use (approved only): " + ", ".join(brief.proof_points))
+    if brief.proof_text:
+        lines.append("Proof points in the owner's words: " + "; ".join(brief.proof_text))
     if (brief.notes or "").strip():
         lines.append(f"Notes: {brief.notes.strip()}")  # type: ignore[union-attr]
     return "\n".join(lines)

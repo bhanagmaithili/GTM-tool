@@ -6,12 +6,13 @@ import { useCan, useMe } from "@/shared/session/me";
 
 import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spinner, Tag, Textarea, toast } from "@/shared/ui";
-import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useRunNow, useSaveBrief, useSlotOptions, useSlots, useStepDone } from "./planApi";
+import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useRunNow, useSaveBrief, useWriteMyself, useSlotOptions, useSlots, useStepDone } from "./planApi";
 import { LoadFailed } from "../NoAccess";
-import { AddPieceDialog } from "./PlanParts";
+import { AddPieceDialog, SlotActions } from "./PlanParts";
+import { ProofText } from "./ProofText";
 import { createdLines, matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
 
-const EMPTY: SlotBrief = { topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], notes: null };
+const EMPTY: SlotBrief = { topic: null, keyword_source: null, hand_keywords: [], reader: null, angle: null, cta: "Book a demo", proof_points: [], proof_text: [], notes: null };
 
 /** Content > Plan: what gets written, and the brief that tells the agent what to write. To plan (the brief is not complete) and In queue (planned, waiting for its day). No review, approval or publish buttons.
  * Saving a brief starts nothing: a slot starts on its day through the existing runner, whose switch and pay gate still decide. */
@@ -24,17 +25,20 @@ export function PlanPage() {
   const admin = useCan("marketing_admin");
   const create = useCreateSlots();
   const runNow = useRunNow();
+  const write = useWriteMyself();
   const [running, setRunning] = useState<string | null>(null);
-  const run = async (id: string) => {
+  const act = (start: (id: string) => Promise<string>) => async (id: string) => {
     setRunning(id);
     try {
-      setMade([(await runNow.mutateAsync(id)).message]);
+      setMade([await start(id)]);
     } catch (error) {
       setMade([error instanceof Error ? error.message : "That didn't work"]);
     } finally {
       setRunning(null);
     }
   };
+  const run = act(async (id) => (await runNow.mutateAsync(id)).message);
+  const writeIt = act(async (id) => { await write.mutateAsync(id); return "Started. Its empty draft is in Review and send, for you to write."; });
   const [made, setMade] = useState<string[]>([]);
   const createNow = async () => {
     try {
@@ -125,9 +129,9 @@ export function PlanPage() {
                 {n}
               </p>
             ))}
-            <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={shown(list.data?.to_plan ?? [])} onOpen={setOpenId} showMissing onRun={admin ? run : undefined} running={running} />
-            <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={shown(list.data?.in_queue ?? [])} onOpen={setOpenId} onRun={admin ? run : undefined} running={running} />
-            <SlotTable title="Started" empty="Nothing has started yet. A slot starts the moment its brief is complete and its keyword set is approved." items={shown(list.data?.started ?? [])} onOpen={setOpenId} showState onRun={admin ? run : undefined} running={running} />
+            <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={shown(list.data?.to_plan ?? [])} onOpen={setOpenId} showMissing onRun={admin ? run : undefined} onWrite={writeIt} running={running} />
+            <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={shown(list.data?.in_queue ?? [])} onOpen={setOpenId} onRun={admin ? run : undefined} onWrite={writeIt} running={running} />
+            <SlotTable title="Started" empty="Nothing has started yet. A slot starts the moment its brief is complete and its keyword set is approved." items={shown(list.data?.started ?? [])} onOpen={setOpenId} showState onRun={admin ? run : undefined} onWrite={writeIt} running={running} />
           </>
         )}
       </div>
@@ -139,7 +143,6 @@ export function PlanPage() {
 
 const LANE: Record<string, { label: string; color: "blue" | "amber" | "green" | "gray" }> = { running: { label: "Running", color: "blue" }, needs_attention: { label: "Needs attention", color: "amber" }, done: { label: "Done", color: "green" } };
 
-/** Admin only (the caller passes onRun): start this slot now. Not for a slot that already has its piece or is Done. */
 /** A PROJECT slot (people steps, no draft): the button for its CURRENT step, shown to the person it is on or a marketing admin: Mark done, Approve (Approval step) or Launch with a date (Launch step). */
 function ProjectStepButton({ item }: { item: SlotItem }) {
   const me = useMe();
@@ -159,16 +162,7 @@ function ProjectStepButton({ item }: { item: SlotItem }) {
   );
 }
 
-function RunNowButton({ item, onRun, running }: { item: SlotItem; onRun: (id: string) => void; running?: string | null }) {
-  if (item.piece_id || item.lane === "done" || item.project) return null;
-  return (
-    <Button variant="secondary" size="sm" disabled={running === item.run_id} aria-label={`Run now: ${item.channel ?? item.sequence_name}, ${item.publish_on ?? "no date"}`} onClick={(e) => { e.stopPropagation(); onRun(item.run_id); }}>
-      Run now
-    </Button>
-  );
-}
-
-function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun, running }: { title: string; empty: string; items: SlotItem[]; onOpen: (id: string) => void; showMissing?: boolean; showState?: boolean; onRun?: (id: string) => void; running?: string | null }) {
+function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun, onWrite, running }: { title: string; empty: string; items: SlotItem[]; onOpen: (id: string) => void; showMissing?: boolean; showState?: boolean; onRun?: (id: string) => void; onWrite?: (id: string) => void; running?: string | null }) {
   return (
     <section aria-label={title}>
       <h2 className="mb-2 text-sm font-semibold">
@@ -185,7 +179,7 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun,
               <th className="py-2 pr-3 font-medium">Channel</th>
               <th className="py-2 pr-3 font-medium">Topic</th>
               <th className="py-2 pr-3 font-medium">{showState ? "State" : showMissing ? "Still needed" : "Starts"}</th>
-              {onRun && !showState ? <th className="py-2 pr-3 font-medium"><span className="sr-only">Run now</span></th> : null}
+              {(onRun || onWrite) && !showState ? <th className="py-2 pr-3 font-medium"><span className="sr-only">Actions</span></th> : null}
             </tr>
           </thead>
           <tbody>
@@ -194,8 +188,8 @@ function SlotTable({ title, empty, items, onOpen, showMissing, showState, onRun,
                 <td className="py-2 pr-3">{item.publish_on ? formatDate(item.publish_on) : "No date"}</td>
                 <td className="py-2 pr-3">{item.channel ?? ""}</td>
                 <td className="py-2 pr-3 text-fg-muted">{item.brief.topic || "No topic yet"}</td>
-                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.piece_id && item.piece_title ? <Link className="mt-1 block max-w-[14rem] text-xs underline" onClick={(e) => e.stopPropagation()} to={`/marketing/pieces/${item.piece_id}`}>{item.piece_title}{item.piece_status ? ` (${item.piece_status})` : ""}</Link> : null}{item.project && item.step_text ? <span className="mt-1 block max-w-[11rem] break-words text-xs text-fg-muted">{item.step_text}</span> : item.note ? <span className="mt-1 block max-w-[10rem] text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}{onRun ? <span className="mt-2 block"><RunNowButton item={item} onRun={onRun} running={running} /></span> : null}<ProjectStepButton item={item} /></span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
-                {onRun && !showState ? <td className="py-2 pr-3"><RunNowButton item={item} onRun={onRun} running={running} /></td> : null}
+                <td className="py-2 pr-3">{showState ? <span><Tag color={LANE[item.lane ?? "running"]?.color ?? "gray"}>{LANE[item.lane ?? "running"]?.label ?? "Started"}</Tag>{item.piece_id && item.piece_title ? <Link className="mt-1 block max-w-[14rem] text-xs underline" onClick={(e) => e.stopPropagation()} to={`/marketing/pieces/${item.piece_id}`}>{item.piece_title}{item.piece_status ? ` (${item.piece_status})` : ""}</Link> : null}{item.project && item.step_text ? <span className="mt-1 block max-w-[11rem] break-words text-xs text-fg-muted">{item.step_text}</span> : item.note ? <span className="mt-1 block max-w-[10rem] text-xs text-fg-muted">{item.note.replace(/^Needs attention:\s*/, "")}</span> : null}{onRun ? <span className="mt-2 block"><SlotActions item={item} onRun={onRun} busy={running} /></span> : null}<ProjectStepButton item={item} /></span> : showMissing ? <Tag color="amber">{item.missing.length} to fill in</Tag> : formatDate(item.starts_on)}</td>
+                {(onRun || onWrite) && !showState ? <td className="py-2 pr-3"><SlotActions item={item} onRun={onRun} onWrite={onWrite} busy={running} /></td> : null}
               </tr>
             ))}
           </tbody>
@@ -297,6 +291,7 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
           ))}
           <p className="text-xs text-fg-muted">Only approved facts are used.</p>
         </fieldset>
+        <ProofText lines={brief.proof_text ?? []} onChange={(proof_text) => set({ proof_text })} />
         <Field label="Notes to the agent">
           <Textarea rows={4} value={brief.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} />
         </Field>

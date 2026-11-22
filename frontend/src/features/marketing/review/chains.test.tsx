@@ -19,6 +19,19 @@ describe("ChainProgress", () => {
     expect(steps[0]).toHaveTextContent("DoneProduct checkHarika");
     expect(steps[1]).toHaveTextContent("NowFinal approvalto be decided");
   });
+
+  it("says the first Approve is not final: a visible two-step state naming what is still needed", () => {
+    render(<ChainProgress steps={[{ label: "Writer check", approver: person, role: null, state: "done" }, { label: "Head approval", approver: { id: "u2", name: "Raghav" }, role: null, state: "current" }]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Writer check approved, final approval needed.");
+    expect(screen.getByRole("status")).toHaveTextContent("Next: Head approval (Raghav)");
+  });
+
+  it("says nothing extra before the first approval or after the last", () => {
+    const { rerender } = render(<ChainProgress steps={[{ label: "Writer check", approver: person, role: null, state: "current" }, { label: "Head approval", approver: null, role: null, state: "waiting" }]} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    rerender(<ChainProgress steps={[{ label: "Writer check", approver: person, role: null, state: "done" }, { label: "Head approval", approver: null, role: null, state: "done" }]} />);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });
 
 describe("ChainEditor", () => {

@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.content_plan import access, project, research, slot_run_now, slots
+from gtm.modules.content_plan import access, project, research, slot_run_now, slots, write_myself
 from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, SlotStepDone, ResearchSuggestIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn, SlotRunNowResult
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -129,6 +129,15 @@ async def add_slot(body: SlotAddIn, session: DbSession, _: access.Planner) -> Sl
     """Add an unplanned piece: ONE slot by hand for a new-flow channel that is set up and approved, on a working day the person picks. Makes the run row and its step copies only; starts nothing."""
     now = utc_now_naive()
     item = await slots.add_one(session, body.channel, body.publish_on, now.date(), now, body.topic)
+    await session.commit()
+    return item
+
+
+@router.post("/slots/{run_id}/write-myself", response_model=SlotItem)
+async def write_it_myself(run_id: uuid.UUID, session: DbSession, actor: access.Planner) -> SlotItem:
+    """Write it myself: start this slot with an empty draft piece for the person, and no agent (nothing is queued, drafted or paid for)."""
+    now = utc_now_naive()
+    item = await write_myself.write(session, run_id, actor.user_id, now.date(), now)
     await session.commit()
     return item
 

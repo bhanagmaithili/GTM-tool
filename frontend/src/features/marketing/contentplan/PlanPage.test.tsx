@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { ApiError } from "@/shared/api/http";
 import { PlanPage } from "./PlanPage";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn(), add: vi.fn(), create: vi.fn(), run: vi.fn(), done: vi.fn(), admin: true, me: "u1", error: null as unknown }));
+const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), move: vi.fn(), add: vi.fn(), create: vi.fn(), run: vi.fn(), write: vi.fn(), done: vi.fn(), admin: true, me: "u1", error: null as unknown }));
 vi.mock("@/shared/session/me", () => ({ useCan: () => api.admin, useMe: () => ({ data: { id: api.me } }) }));
 vi.mock("./planApi", async (original) => ({
   ...(await original<typeof import("./planApi")>()),
@@ -19,6 +19,7 @@ vi.mock("./planApi", async (original) => ({
   useAddSlot: () => ({ mutateAsync: api.add, isPending: false }),
   useCreateSlots: () => ({ mutateAsync: api.create, isPending: false }),
   useRunNow: () => ({ mutateAsync: api.run, isPending: false }),
+  useWriteMyself: () => ({ mutateAsync: api.write, isPending: false }),
   useStepDone: () => ({ mutate: api.done, isPending: false }),
 }));
 
@@ -46,6 +47,7 @@ describe("PlanPage", () => {
     api.add.mockReset().mockResolvedValue({});
     api.create.mockReset().mockResolvedValue({ created: 0, channels: [] });
     api.run.mockReset().mockResolvedValue({ slot: {}, message: "Started: the draft is on its way." });
+    api.write.mockReset().mockResolvedValue({});
     api.admin = true;
   });
 
@@ -195,5 +197,24 @@ describe("PlanPage", () => {
     expect(api.done).toHaveBeenLastCalledWith({ runId: "p2", launchOn: "2026-12-18" });
     expect(screen.queryByRole("button", { name: /^Run now:/ })).toBeNull();
     api.admin = true;
+  });
+
+  it("Write it myself starts a slot by hand for a planner who is not an admin, asks no agent, and says where the draft is", async () => {
+    api.admin = false;
+    show();
+    expect(screen.queryByRole("button", { name: /^Run now:/ })).toBeNull();
+    await userEvent.click(screen.getAllByRole("button", { name: /^Write it myself:/ })[0]);
+    expect(api.write).toHaveBeenCalledWith("r1");
+    expect(api.run).not.toHaveBeenCalled();
+    expect(await screen.findByText(/empty draft is in Review and send/)).toBeTruthy();
+  });
+
+  it("the brief takes proof points as claim text, one per line, and saves them with the brief", async () => {
+    show();
+    await userEvent.click(screen.getByText("No topic yet"));
+    const field = await screen.findByLabelText(/Proof points as claims/);
+    await userEvent.type(field, "Cut go-live to six weeks{enter}Used by 12 customers");
+    await userEvent.click(screen.getByRole("button", { name: "Save brief" }));
+    expect(api.save.mock.calls[0][0].body.proof_text).toEqual(["Cut go-live to six weeks", "Used by 12 customers"]);
   });
 });

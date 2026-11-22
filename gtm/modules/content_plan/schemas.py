@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 MIN_IMPRESSIONS_OPTIONS = (50, 100, 250, 500)
 SUGGESTION_OPTIONS = (3, 5, 8, 10)
@@ -95,7 +95,16 @@ class SlotBrief(BaseModel):
     angle: str | None = None
     cta: str | None = "Book a demo"
     proof_points: list[str] = Field(default_factory=list)
+    proof_text: list[str] = Field(default_factory=list, max_length=10, description="Proof points as claim text, in the person's own words (one claim per line, 300 characters each): what a v2 drafter reads as brief.proof_points. The labels above stay for the older drafter.")
     notes: str | None = Field(None, max_length=4000)
+
+    @field_validator("proof_text")
+    @classmethod
+    def _claims(cls, lines: list[str]) -> list[str]:
+        kept = [" ".join(line.split()) for line in lines if line and line.strip()]
+        if any(len(line) > 300 for line in kept):
+            raise ValueError("Each proof point is at most 300 characters.")
+        return kept
 
 
 class SlotOwner(BaseModel):

@@ -264,6 +264,14 @@ class PieceRunActions(BaseModel):
     can_package_again: bool = Field(False, description="The approved piece's package failed: Package again (POST /content-sequences/runs/{run_id}/package-again).")
 
 
+class PieceCostLine(BaseModel):
+    stage: str = Field(description="Draft, Research, Check or Package.")
+    agent: str
+    calls: int | None = Field(None, description="Model calls Studio says it made (usage.agent_calls); empty when it did not say.")
+    cost_usd: float | None = Field(None, description="Studio's own dollar figure for the call; empty when it sent none (never an estimate).")
+    at: datetime
+
+
 class ContentPieceDetail(ContentPiece):
     events: list[ContentPieceEvent]
     faq_items: list[PieceFaqItem] = Field(default_factory=list, description="An article's '## FAQ' section split into up to five question and answer pairs for the website; derived from the text, never changes it. Empty for every other kind or an article with no FAQ.")
@@ -271,6 +279,7 @@ class ContentPieceDetail(ContentPiece):
     staging_link: str | None = Field(None, description="A page's staging preview address (http or https), when the website step wrote one; empty for every other piece.")
     finding: FindingBlock | None = Field(None, description="The audit finding a Website fix was made from; empty for every other piece.")
     fact_names: dict[str, str] = Field(default_factory=dict, description="What each approved fact the draft cites says, by fact id (an anonymised fact never carries its customer's name), so the Preview can show a Source cell as words, not an id. Display only; empty when the draft cites none.")
+    run_cost: list[PieceCostLine] = Field(default_factory=list, description="The real Studio calls made for this piece with their model calls and dollars as Studio reported them; empty for a piece no real agent worked on. Display only.")
     checker_applies: bool = Field(False, description="The agent pipeline made this draft, so it gets a Checker run: Send for review waits for it.")
     theme_task_id: uuid.UUID | None = Field(None, description="An empty draft: the open My day task that waits for its theme (/marketing/my-day?task=<id>); empty when there is none.")
     posted_how: Literal["link", "brevo", "no_link"] | None = Field(None, description="How a posted piece was marked: with a public link, as sent from Brevo (no link), or with no link.")

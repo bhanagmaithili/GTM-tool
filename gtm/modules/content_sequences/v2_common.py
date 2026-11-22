@@ -38,7 +38,7 @@ def _text(value: Any) -> str | None:
 def _brief(src: Source) -> dict[str, Any]:
     raw = src.brief
     cta = raw.get("call_to_action") or raw.get("cta")
-    out = {"topic": _text(raw.get("topic")) or _text(src.theme), "reader": _text(raw.get("reader")), "angle": _text(raw.get("angle")), "call_to_action": _text(cta), "proof_points": [p for p in raw.get("proof_points") or [] if _text(p)]}
+    out = {"topic": _text(raw.get("topic")) or _text(src.theme), "reader": _text(raw.get("reader")), "angle": _text(raw.get("angle")), "call_to_action": _text(cta), "proof_points": [p for p in raw.get("proof_text") or raw.get("proof_points") or [] if _text(p)]}  # claim text the owner typed wins over the older labels (H6)
     return {k: v for k, v in out.items() if v}  # notes, timing, by_hand, planned_on, keyword_source and hand_keywords are the CRM's own and never go
 
 

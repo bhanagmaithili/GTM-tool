@@ -40,6 +40,7 @@ import { DraftItNow } from "./DraftItNow";
 import { PackageAgainButton } from "../sequences/PackageAgainButton";
 import { ToolPublishPanel } from "../toolpublish/ToolPublishPanel";
 import { ChainProgress } from "./ChainProgress";
+import { type CostLine, RunCost } from "./RunCost";
 import { useFocusControl } from "./focusControl";
 import { kindLabel, STATUS } from "./pieces";
 import { AcceptFail } from "./AcceptFail";
@@ -118,6 +119,7 @@ function Body({ piece, focus }: { piece: ContentPieceDetail; focus?: string | nu
       {piece.accepted_fail ? <p className="text-sm text-fg-muted">Accepted with {piece.accepted_fail.count} Checker fail{piece.accepted_fail.count === 1 ? "" : "s"}: {piece.accepted_fail.reason}{piece.accepted_fail.by ? ` (${piece.accepted_fail.by.name})` : ""}</p> : null}
       <ChainProgress steps={piece.chain} authorId={piece.author?.id} />
       <StageNote piece={piece} />
+      <RunCost lines={(piece as { run_cost?: CostLine[] }).run_cost} />
       <div data-focus="final-file">
   <FinalFileLink piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       </div>

@@ -13,6 +13,7 @@ export interface SlotBrief {
   angle: string | null;
   cta: string | null;
   proof_points: string[];
+  proof_text?: string[]; // proof points as claim text, one per line: what a v2 drafter reads
   notes: string | null;
 }
 export interface SlotItem {
@@ -121,6 +122,15 @@ export function useStepDone() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ runId, launchOn }: { runId: string; launchOn?: string }) => apiFetch<SlotItem>(`${BASE}/slots/${runId}/steps/next/done`, { method: "POST", body: JSON.stringify({ launch_on: launchOn ?? null }), headers: { "Content-Type": "application/json" } }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
+  });
+}
+
+/** Write it myself: start this slot with an empty draft piece for the person and no agent. Nothing is drafted, sent or paid for. */
+export function useWriteMyself() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) => apiFetch<SlotItem>(`${BASE}/slots/${runId}/write-myself`, { method: "POST" }),
     onSettled: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
   });
 }

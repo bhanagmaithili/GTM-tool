@@ -177,10 +177,13 @@ async def save_setup(session: AsyncSession, actor_id: uuid.UUID, channel_id: uui
     setup = dict(channel.setup or {})
     sections = {k: dict(v) for k, v in _sections(setup).items()}
     diffs: dict[str, tuple[Any, Any]] = {}
+    stored_before = {k: dict(v) for k, v in sections.items()}
     for name, sent in (body.sections or {}).items():
         if name not in ctype.sections or name not in setup_spec.SECTIONS:
             raise Unprocessable(f"{name}: this kind of channel has no such section.")
         sections[name] = setup_spec.check_section(name, sent, sections.get(name))
+        if sections[name] != stored_before.get(name, {}):
+            diffs[name] = ("saved", "changed")  # so the page's Last changed line moves on any section save (a Content template edit too), without copying text into the trail
     # The output goal is the channel's Target output: units and period move together.
     out = sections.get("Output goal and schedule") or {}
     if "Output goal and schedule" in (body.sections or {}) and {"units", "period"} & set(body.sections["Output goal and schedule"]):
