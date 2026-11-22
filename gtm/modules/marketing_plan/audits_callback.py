@@ -115,7 +115,7 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
     elif out is None and (kept := salvage(answer_in(body))):  # a JSON answer cut off mid-way: the findings that arrived whole are kept, nothing is closed
         try:
             async with session.begin_nested():
-                await findings.apply(session, audit, run, {"findings": kept}, complete=False, checked=set())
+                await findings.apply(session, audit, run, audits_site_query.normalise({"findings": kept}) if audit.key in audits_preflight.WORDED else {"findings": kept}, complete=False, checked=set())  # a cut-off native answer: finding_key / evidence / suggested_fix are mapped like a whole one
         except Exception:  # noqa: BLE001  the answer must never be lost to a bug in taking it in
             logger.exception("The cut-off answer for run %s could not be taken in", run.id)
             run.status, run.ended_at, run.error, run.output = "failed", now, "The CRM could not take the cut-off answer in. It is kept on the run.", body

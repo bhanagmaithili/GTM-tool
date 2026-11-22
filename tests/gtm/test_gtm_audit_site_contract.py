@@ -208,3 +208,22 @@ async def test_six_pages_are_two_calls_of_three_and_a_cut_off_reply_names_the_pa
     assert stored.status == "succeeded" and stored.summary.startswith("Partial: the answer was cut off (1 findings kept); re-run with fewer pages. Pages not confirmed as checked: ")
     assert pages[0] not in stored.summary and pages[1] in stored.summary and pages[2] in stored.summary and stored.summary.endswith(".")
     assert len(studio.calls) == 2 and len(studio.calls[1]["query"]["data"]["pages"]) == 3  # the second call of the run still goes
+
+
+def test_a_finding_with_no_page_key_gets_its_page_from_the_fingerprint_or_the_one_address_in_its_text():
+    hint = findings.page_hint
+    assert hint({"fingerprint": "unsourced_claim:https://beacon.li/blog/x", "title": "T"}) == "https://beacon.li/blog/x"
+    assert hint({"finding_key": "meta:beacon.li/pricing"}) == "beacon.li/pricing"
+    assert hint({"title": "Source the 40% statistic", "detail": "On https://www.beacon.li/blog/y the claim is not sourced."}) == "https://www.beacon.li/blog/y"
+    assert hint({"detail": "Seen on https://beacon.li/a and also https://beacon.li/b"}) is None  # two pages: ambiguous, no page rather than the wrong one
+    assert hint({"fingerprint": "h1:example.com/x", "detail": "nothing here"}) is None and hint({}) is None
+    assert findings.read({"findings": [{"title": "Source the statistic", "detail": "On beacon.li/blog/z.", "severity": "medium"}]})[0]["asset_ref"] == "beacon.li/blog/z"
+
+
+async def test_a_cut_off_native_answer_keeps_its_findings_with_their_pages_and_details(api, db_session, studio):
+    _, ceo = await _ready(api, db_session)
+    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    cut = '{"findings": [{"finding_key": "unsourced_claim:https://beacon.li/live-1", "severity": "high", "title": "Source the 40% statistic", "evidence": "The page says 40% faster.", "suggested_fix": "Cite an approved fact."}, {"title": "Cut off here", "sever'
+    await api.post(f"{BASE}/audits/callback", json={"requestMetadata": {"metadata": {"crm_run_id": run["id"]}}, "agent_response": {"result": cut}}, headers=TOKEN)
+    row = await db_session.scalar(select(FindingRecord))
+    assert row.asset_ref == "beacon.li/live-1" and row.fingerprint == "unsourced_claim:https://beacon.li/live-1" and "Suggested fix: Cite an approved fact." in row.detail

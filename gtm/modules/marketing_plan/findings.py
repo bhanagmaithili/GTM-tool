@@ -68,6 +68,20 @@ def page_of(ref: str | None) -> tuple[str, str] | None:
     return f"https://{text}", (f"/{rest}" if rest else host)
 
 
+_PAGE = re.compile(r"(?:https?://)?(?:www\.)?beacon\.li(?:/[^\s)\]>,;\"']*)?", re.I)
+
+
+def page_hint(row: dict[str, Any]) -> str | None:
+    """The page a finding is about when the agent named none in a page key: the address after the check name in its fingerprint / finding_key ('unsourced_claim:https://beacon.li/blog/x'), else the ONE beacon.li address its text mentions
+    (two different ones are ambiguous: no page is better than the wrong page)."""
+    key = str(row.get("fingerprint") or row.get("finding_key") or "")
+    tail = key.partition(":")[2].strip()
+    if tail and _PAGE.fullmatch(tail):
+        return tail
+    found = {m.group(0).rstrip(".") for m in _PAGE.finditer(" ".join(str(row.get(k) or "") for k in ("detail", "evidence", "title")))}
+    return next(iter(found)) if len(found) == 1 else None
+
+
 META_KEYS = ("issue", "excerpt", "customer", "approved_alternative")  # the claims audit's own words about a finding, kept as sent (text, each cut to 1000)
 
 
@@ -86,7 +100,7 @@ def read(raw: Any) -> list[dict[str, Any]]:
         severity = str(row.get("severity") or "medium").lower()
         out.append({"title": str(row["title"]).strip()[:300], "detail": (str(row["detail"]).strip() if row.get("detail") else None), "channel": (str(row["channel"]).strip()[:200] or None) if row.get("channel") else None,
                     "severity": severity if severity in SEVERITIES else "medium", "fingerprint": row.get("fingerprint"), "raw": row,
-                    "asset_ref": norm_ref(row.get("asset_ref") or row.get("asset") or row.get("url")), "screenshot_url": (str(row.get("screenshot_url") or "").strip()[:2000] or None), "meta": _meta(row)})  # fmt: skip
+                    "asset_ref": norm_ref(row.get("asset_ref") or row.get("asset") or row.get("url") or page_hint(row)), "screenshot_url": (str(row.get("screenshot_url") or "").strip()[:2000] or None), "meta": _meta(row)})  # fmt: skip
     return out
 
 
