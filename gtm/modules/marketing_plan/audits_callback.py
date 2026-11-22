@@ -102,8 +102,14 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
     out = parse_output(answer_in(body))
     if audit is not None and audit.key in audits_preflight.WORDED and isinstance(out, dict):
         out = audits_site_query.normalise(out)  # the agent's own reply shape or the CRM's: both become the CRM's
+    if audit is not None and audit.key == "ai_answers" and isinstance(out, dict) and isinstance(out.get("results"), list):
+        from gtm.modules.marketing_plan import audits_ai_chain
+
+        out, folded = await audits_ai_chain.fold(session, out, run.output if isinstance(run.output, dict) else {})  # the monitor's results[]: kept per call, the findings derived once after the last call
+        if folded is not None:
+            run.output = {**(run.output if isinstance(run.output, dict) else {}), "folded": folded}
     now = utc_now_naive()
-    carried = {k: v for k, v in (run.output if isinstance(run.output, dict) else {}).items() if k in ("sent", "warnings", "part", "of", "scope", "next")}  # what the run was sent stays beside the answer
+    carried = {k: v for k, v in (run.output if isinstance(run.output, dict) else {}).items() if k in ("sent", "warnings", "part", "of", "scope", "next", "folded")}  # what the run was sent stays beside the answer
     if said in _FAILED or body.get("error"):
         run.status, run.ended_at, run.error, run.output = "failed", now, str(body.get("error") or "Studio marked the run failed.")[:500], {**body, **carried}
     elif out is None and (kept := salvage(answer_in(body))):  # a JSON answer cut off mid-way: the findings that arrived whole are kept, nothing is closed
@@ -128,6 +134,8 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
             async with session.begin_nested():
                 if audit.key == proposals.KEY:  # Propose Tier 1 changes: suggestions for John to decide, not findings
                     run.new_found, run.found = (await proposals.take_in(session, run.id, out))[0], len(out.get("proposals") or out.get("findings") or [])
+                elif out.get("chunk_only"):  # one call of the AI answers monitor's chain: its results are kept on the run, nothing is derived or closed until the last call
+                    pass
                 elif audit.key == listing_check.KEY:  # the weekly directory check: it marks listings Posted, it does not file findings
                     await listing_check.take_in(session, audit, run, out)
                 else:
@@ -151,11 +159,19 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
                 except Exception:  # noqa: BLE001  the findings are already in: a bad numbers block never loses the answer
                     logger.exception("AI answers numbers for run %s could not be taken in", run.id)
             run.summary = str(out.get("summary") or "")[:1000] or None
+    if run.status == "failed" and audit is not None and audit.key == "ai_answers":
+        from gtm.modules.marketing_plan import audits_ai_chain
+
+        run.error = audits_ai_chain.failed_words(run.error, carried)  # which call of the chain failed, in plain words
     if run.status == "failed" and audit is not None and audit.key == "answer_check":
         from gtm.modules.community_watch import answer_check
 
         await answer_check.release(session, run.id, run.error)  # its cards go back to Not checked, to be tried again
     await session.commit()
+    if audit is not None and audit.key == "ai_answers" and run.status == "succeeded" and carried.get("next"):
+        from gtm.modules.marketing_plan import audits_ai_chain
+
+        await audits_ai_chain.start_next(session, audit, run)  # the monitor takes 2 items a call: the next call goes out after this one was answered
     if audit is not None and audit.key in audits_preflight.WORDED and run.status == "succeeded" and carried.get("next"):
         from gtm.modules.marketing_plan import audits_run
 

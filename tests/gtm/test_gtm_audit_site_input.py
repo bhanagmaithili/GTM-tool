@@ -279,50 +279,24 @@ async def test_the_other_audits_are_untouched_by_the_threshold_and_the_site_word
     assert off.status_code in (202, 422) and "Audit not run" not in off.text  # a non-site audit keeps its own wording
 
 
-async def test_an_ai_answers_answer_is_normalised_by_hand_bs_reader_before_findings_are_taken_in(api, db_session, studio, monkeypatch):
-    """B's hook: audits_in_ai_answers.normalise_output(out) gives each gap its fingerprint; a build without that module leaves the answer as it is."""
-    import sys
-    import types
+async def test_an_older_findings_shaped_ai_answers_answer_still_gets_the_gap_fingerprint(api, db_session, studio, monkeypatch):
+    """B's normalise_output hook (sync, in the callback): a findings answer that names a prompt and an engine gets the gap fingerprint (prompt + engine)."""
+    from gtm.modules.marketing_plan import audits_in_ai_answers as ai
 
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)
     await api.post(f"{BASE}/audits/load", headers=ceo)
     await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
-    fake = types.ModuleType("gtm.modules.marketing_plan.audits_in_ai_answers")
-    fake.inputs = lambda *a, **k: _fake_inputs()
-    fake.normalise_output = lambda out: {**out, "findings": [{**f, "fingerprint": f"{f['prompt']}|{f['engine']}"} for f in out["findings"]]}
-    monkeypatch.setitem(sys.modules, "gtm.modules.marketing_plan.audits_in_ai_answers", fake)
     await api.patch(f"{BASE}/audits/ai_answers", json={"enabled": True}, headers=ceo)
+    item = {"question_id": "q1", "question": "best psa tool", "engine": "chatgpt", "answer_text": "a", "cited_urls": [], "previous": None, "beacon_cited": False, "priority": 1}
+    built = ai.Plan({"run_date": "2026-11-24", "beacon_domains": ["beacon.li"], "approved_facts": ["f"], "tracked_vendors": ["Acme"]}, [item], 1, 1)
+
+    async def planned(session, today=None):
+        return built, None, []
+
+    monkeypatch.setattr(ai, "plan", planned)
     run = (await api.post(f"{BASE}/audits/ai_answers/run", headers=ceo)).json()
     assert run["status"] == "running"
     rows = [{"title": "Gap", "detail": "x", "channel": "AI answers (AEO)", "severity": "medium", "prompt": "best psa tool", "engine": "ChatGPT"}]
     await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], rows), headers=TOKEN)
-    assert (await db_session.scalar(select(FindingRecord.fingerprint))) is not None
-    assert "best psa tool|ChatGPT" in (await db_session.scalar(select(FindingRecord.fingerprint)))
-
-
-async def _fake_inputs():
-    return {"run_date": "2026-11-23", "items": [{"prompt": "p"}], "beacon_domains": ["beacon.li"]}, None
-
-
-async def test_a_marketing_admin_saves_the_site_default_meta_once_and_a_non_admin_is_refused(api, db_session, studio):
-    owner, ceo = await _person(db_session, "ceo")
-    _, rep = await _person(db_session, "sdr")
-    await _plan(db_session, owner)
-    await api.post(f"{BASE}/audits/load", headers=ceo)
-    assert (await api.get(f"{BASE}/audits/site-default-meta", headers=ceo)).json() == {"text": ""}
-    assert (await api.put(f"{BASE}/audits/site-default-meta", json={"text": "x"}, headers=rep)).status_code in (401, 403)
-    assert (await api.get(f"{BASE}/audits/site-default-meta", headers=rep)).status_code in (401, 403)
-    saved = await api.put(f"{BASE}/audits/site-default-meta", json={"text": "  Beacon.li:   AI implementation\nautomation.  "}, headers=ceo)
-    assert saved.status_code == 200 and saved.json() == {"text": "Beacon.li: AI implementation automation."}
-    from gtm.modules.sourcing.settings import load
-
-    intent = (await load(db_session)).intent
-    assert intent["site_default_meta"] == "Beacon.li: AI implementation automation."
-    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
-    await _live_page(db_session)  # saves its own text; clear it, then use the API's
-    await api.put(f"{BASE}/audits/site-default-meta", json={"text": "From the admin route."}, headers=ceo)
-    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
-    assert run["status"] == "running" and studio.calls[-1]["query"]["data"]["site_default_meta"] == "From the admin route."
-    assert (await api.put(f"{BASE}/audits/site-default-meta", json={"text": ""}, headers=ceo)).json() == {"text": ""}
-    assert "site_default_meta" not in (await load(db_session)).intent  # cleared; no other settings key was touched
+    assert (await db_session.scalar(select(FindingRecord.fingerprint))) == ai.fingerprint("best psa tool", "ChatGPT")

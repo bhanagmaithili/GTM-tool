@@ -26,6 +26,7 @@ class Gate:
     warnings: list[tuple[str, str, str]] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
     keys: dict[str, int] = field(default_factory=dict)  # key name -> characters as sent (never a value)
+    plan: Any = None  # the AI answers monitor's plan (its calls), for the run to send
     calls: int = 0  # how many calls to the agent the run makes (5 pages each); 0 for an audit sent in one call of its own
 
     @property
@@ -42,7 +43,20 @@ def lacking(key: str, data: dict[str, Any]) -> list[str]:
     return [k for k in REQUIRED.get(key, ()) if data.get(k) is None or (k == "site_default_meta" and not str(data.get(k)).strip())]
 
 
+async def _monitor_gate(session: AsyncSession) -> Gate:
+    """The AI answers monitor (hand B's plan): its refusal words come back unchanged, the run and the dry run read the SAME plan."""
+    from gtm.modules.marketing_plan import audits_in_ai_answers
+
+    plan, skip, _notes = await audits_in_ai_answers.plan(session)
+    if skip or plan is None:
+        return Gate(refusal=("skipped", skip or "Monitor not run.", ""))
+    first = plan.query_of(0)
+    return Gate(inputs=first, plan=plan, calls=len(plan.chunks), keys=sizes(first))
+
+
 async def gate(session: AsyncSession, audit: AuditRecord, subject: dict | None = None, event: dict | None = None) -> Gate:
+    if audit.key == "ai_answers":
+        return await _monitor_gate(session)
     data, skip = await audits_inputs.build(session, audit.key, subject, event)
     if skip:
         word = audits_words.NO_PAGES if audit.key in WORDED and skip.startswith("No data yet: no live page") else ("skipped", skip, "")

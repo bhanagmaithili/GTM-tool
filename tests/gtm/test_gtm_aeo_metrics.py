@@ -63,10 +63,13 @@ async def test_the_ai_answers_callback_files_findings_and_writes_the_numbers_and
 
     from gtm.modules.marketing_plan import audits_in_ai_answers
 
-    async def prepared(session, today=None):  # the monitor now reads BeaconTrack before any run; here it has an answer to send
-        return {"run_date": "2026-11-24", "items": [{"prompt": "p", "engine": "ChatGPT", "answer_text": "a", "cited_urls": []}]}, None, []
+    item = {"question_id": "q1", "question": "p", "engine": "chatgpt", "answer_text": "a", "cited_urls": [], "previous": None, "beacon_cited": False, "priority": 1}
+    built = audits_in_ai_answers.Plan({"run_date": "2026-11-24", "beacon_domains": ["beacon.li"], "approved_facts": ["f"], "tracked_vendors": ["Acme"]}, [item], 1, 1)
 
-    monkeypatch.setattr(audits_in_ai_answers, "prepare", prepared)
+    async def planned(session, today=None):  # the monitor now reads BeaconTrack before any run (its plan); here it has an answer to send
+        return built, None, []
+
+    monkeypatch.setattr(audits_in_ai_answers, "plan", planned)
 
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)

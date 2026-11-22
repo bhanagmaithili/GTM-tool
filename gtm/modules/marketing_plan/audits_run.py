@@ -182,6 +182,10 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
     calls = audits_site_query.parts(inputs.get("pages") or []) if site else []
     if site:
         sent = audits_preflight.sent_of(audits_site_query.data_of(inputs, calls[0]))
+    if audit.key == "ai_answers":  # the monitor's own request (crm_run_id only, never run_id) and its calls one after another
+        from gtm.modules.marketing_plan import audits_ai_chain
+
+        return await audits_ai_chain.begin(session, audit, run, access, gate)
     run.output = {"sent": sent, "warnings": [audits_words.refusal(w) for w in gate.warnings], **_part_of(1, calls)}  # what this run was sent, kept until the answer comes back (the callback keeps it)
     answers = None
     if audit.key == "answer_check":  # W1: the answer links of cards still waiting or not checked
