@@ -119,7 +119,7 @@ async def test_add_to_plan_for_a_finding_follows_the_new_flow_and_asking_twice_r
     refused = await api.post(f"{URL}/findings/{finding.id}/add-to-plan", headers=mine)
     assert refused.status_code == 409 and refused.json()["detail"] == refusals.NOT_NEW_FLOW_FINDING == 'Not added: this channel is not on the new flow yet. Use "Fix it (make a task)" meanwhile.'
     assert await db_session.scalar(select(func.count()).select_from(Piece).where(Piece.finding_id == finding.id)) == 0
-    seo.new_flow = True
+    seo.new_flow, seo.approver_user_id = True, await make_user(db_session, role="marketing_head")  # somebody approves Website fixes
     await db_session.flush()
     one = await api.post(f"{URL}/findings/{finding.id}/add-to-plan", headers=mine)
     two = await api.post(f"{URL}/findings/{finding.id}/add-to-plan", headers=mine)

@@ -16,6 +16,7 @@ from gtm.modules.marketing_plan import audits_run, findings
 from gtm.modules.marketing_plan.audit_models import AuditRunRecord, FindingRecord
 from gtm.modules.tasks.repo import tasks
 from gtm.platform.types import utc_now_naive
+from tests.gtm.factories import make_user
 from tests.gtm.test_gtm_content_addable_channels import _set_up
 from tests.gtm.test_gtm_marketing_organic_reads import URL
 from tests.gtm.test_gtm_marketing_organic_writes import _marketer, _world
@@ -44,7 +45,7 @@ async def test_add_to_plan_on_a_real_finding_refuses_in_words_then_makes_one_vis
     refused = await api.post(f"{URL}/findings/{finding.id}/add-to-plan", headers=mine)
     assert refused.status_code == 409 and refused.json()["detail"] == refusals.NOT_NEW_FLOW_FINDING
     assert await db_session.scalar(select(func.count()).select_from(Piece).where(Piece.finding_id == finding.id)) == 0
-    seo.new_flow = True
+    seo.new_flow, seo.approver_user_id = True, await make_user(db_session, role="marketing_head")  # somebody approves Website fixes: the Technical SEO channel's approver
     await db_session.flush()
     made = await api.post(f"{URL}/findings/{finding.id}/add-to-plan", headers=mine)
     body = made.json()

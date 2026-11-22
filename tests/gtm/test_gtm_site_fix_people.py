@@ -56,3 +56,35 @@ async def test_asking_again_after_a_person_marked_the_website_fix_posted_returns
     assert await db_session.scalar(select(func.count()).select_from(Piece).where(Piece.finding_id == finding.id)) == 1
     row = next(f for f in (await api.get(f"{URL}/site-audit", headers=who["vinay"][1])).json()["findings"] if f["id"] == str(finding.id))
     assert row["piece_id"] == first["piece_id"]
+
+
+async def test_the_approver_comes_from_the_technical_seo_channel_not_the_channel_the_finding_names(api, db_session):
+    """Findings say 'Blog articles' (Data's read). The Blog channel has its own approver; the Website fix is approved by the audit's own channel's approver (Raghav), and the author is whoever pressed."""
+    from gtm.modules.marketing_plan.models import ChannelRecord
+
+    who, finding, _ = await _prod_shape(db_session)
+    seo = await db_session.scalar(select(ChannelRecord).where(ChannelRecord.name.like("Technical SEO%")))
+    blog = await db_session.scalar(select(ChannelRecord).where(ChannelRecord.name.like("Blog articles%")))
+    pat, _ = await _person(db_session, "Pat")
+    seo.setup, seo.approver_user_id, blog.approver_user_id = {}, who["raghav"][0], pat  # no template approver: the channel's own approver (People) approves
+    finding.channel = "Blog articles"
+    await db_session.flush()
+    made = (await api.post(f"{URL}/findings/{finding.id}/add-to-plan", headers=who["vinay"][1])).json()
+    piece = await db_session.get(Piece, uuid.UUID(made["piece_id"]))
+    assert piece.approver_id == who["raghav"][0] != pat and piece.author_id == who["vinay"][0] and piece.channel == "Blog articles"  # filing is as the finding says
+    other = next(f for f in (await db_session.scalars(select(FindingRecord))).all() if f.id != finding.id)
+    again = (await api.post(f"{URL}/findings/{other.id}/add-to-plan", headers=who["raghav"][1])).json()  # the approver presses: someone else authors it
+    second = await db_session.get(Piece, uuid.UUID(again["piece_id"]))
+    assert second.approver_id == who["raghav"][0] and second.author_id == who["harika"][0]  # the channel owner
+
+
+async def test_with_nobody_to_approve_the_page_says_so_in_one_sentence_and_makes_no_piece(api, db_session):
+    from gtm.modules.marketing_plan.models import ChannelRecord
+
+    who, finding, _ = await _prod_shape(db_session)
+    seo = await db_session.scalar(select(ChannelRecord).where(ChannelRecord.name.like("Technical SEO%")))
+    seo.setup, seo.approver_user_id, seo.approver_role = {}, None, None
+    await db_session.flush()
+    refused = await api.post(f"{URL}/findings/{finding.id}/add-to-plan", headers=who["vinay"][1])
+    assert refused.status_code == 409 and refused.json()["detail"] == "Not added: nobody is set to approve Website fixes. Raghav sets the approver in the Technical SEO channel setup."
+    assert await db_session.scalar(select(func.count()).select_from(Piece).where(Piece.finding_id == finding.id)) == 0

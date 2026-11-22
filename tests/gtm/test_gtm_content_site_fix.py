@@ -23,10 +23,20 @@ async def _marketer(session, role="marketing"):
     return user, {**bearer(token_for(user, role)), **MARKETING}
 
 
+async def _standing_approver(session):
+    """The Website fix needs somebody to approve it: the standing approver of the kind (Content approvals settings)."""
+    from gtm.modules.content.posting import APPROVERS_KEY
+    from gtm.modules.sourcing.settings import load
+
+    row = await load(session)
+    row.event_sweeps = {**(row.event_sweeps or {}), APPROVERS_KEY: {"site_fix": str(await make_user(session, role="marketing_head"))}}
+
+
 async def _finding(session, fingerprint="f1", status="open", url="https://beacon.li/pricing", title="Broken pricing link"):
     audit = await session.scalar(select(AuditRecord).where(AuditRecord.key == "site_sanity")) or AuditRecord(key="site_sanity", name="Site sanity", channel="Blog articles")
     session.add(audit)
     await session.flush()
+    await _standing_approver(session)
     row = FindingRecord(audit_id=audit.id, fingerprint=fingerprint, title=title, detail="The link returns a 404.", channel="Blog articles", severity="high", status=status, asset_ref=url)
     session.add(row)
     await session.commit()
