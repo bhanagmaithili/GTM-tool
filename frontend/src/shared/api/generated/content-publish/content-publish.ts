@@ -654,6 +654,7 @@ export const useMarkLinkedinPosted = <TError = HTTPValidationError,
     }
     /**
  * Hand-posting, any destination: after posting it where it goes, say where. The address is required (a test address is allowed); a LinkedIn piece needs a LinkedIn address. Nothing is posted or sent from here; it delegates to Mark as posted.
+Who may: decided PER PIECE (an admin, its author, the channel's owner, the person on its Publish step), not by the Publish page's named-people list: a person on another channel is refused with words.
  * @summary Mark Posted By Hand
  */
 export const getMarkPostedByHandUrl = (pieceId: string,) => {
