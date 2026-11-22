@@ -53,3 +53,16 @@ async def refuse_start(session: AsyncSession, studio: StudioRunRecord, now: date
     from gtm.modules.content_sequences import agent_spend  # lazy: content_sequences imports sourcing
 
     return await agent_spend.refuse_named(session, studio, now)
+
+
+def reopen_late(studio: StudioRunRecord, status: str) -> bool:
+    """A late success for a content-agent run the sweeper already closed is let in again, so the draft is kept (late_result.py)."""
+    from gtm.modules.content_sequences import late_result  # lazy: content_sequences imports sourcing
+
+    return late_result.reopen(studio, status)
+
+
+async def note_late(session: AsyncSession, studio: StudioRunRecord, gave_up: datetime | None, now: datetime) -> None:
+    from gtm.modules.content_sequences import late_result
+
+    await late_result.note(session, studio, gave_up, now)

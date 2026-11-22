@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.migration import unknown_domains
 from gtm.modules.notifications import events as notification_events
-from gtm.modules.sourcing import ingest, runs
+from gtm.modules.sourcing import ingest, runs, runs_marketing as marketing_runs
 from gtm.modules.sourcing.answers import answer_in
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
@@ -85,6 +85,7 @@ async def receive(session: AsyncSession, body: dict[str, Any], now: datetime) ->
 
 
 async def _take_in(session: AsyncSession, run: StudioRunRecord, incoming: Incoming, output: dict[str, Any] | None, body: dict[str, Any], digest: str, now: datetime) -> None:
+    gave_up = run.ended_at if marketing_runs.reopen_late(run, incoming.status if output is not None else "failed") else None  # a late success after the sweeper: the draft is kept, and shown as late
     run.output, run.output_hash = body, digest
     run.usage = (output or {}).get("usage") if isinstance((output or {}).get("usage"), dict) else incoming.usage
     run.next_attempt_at = None
@@ -94,6 +95,8 @@ async def _take_in(session: AsyncSession, run: StudioRunRecord, incoming: Incomi
         await runs.finish(session, run, status="failed", output=None, error="Studio finished, but its output couldn't be read.", now=now)
     else:
         await runs.finish(session, run, status="succeeded", output=output, error=incoming.error, now=now, partial=incoming.status == "partial")
+    if gave_up is not None:
+        await marketing_runs.note_late(session, run, gave_up, now)
     if run.counts and run.counts.get(INGEST_ERROR):
         run.counts = {key: value for key, value in run.counts.items() if key != INGEST_ERROR}
 

@@ -18,7 +18,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.integrations.studio import Studio, StudioError, StudioNotConnected, studio_client
+from gtm.integrations.studio import Studio, StudioError, StudioMaybeSent, StudioNotConnected, studio_client
 from gtm.modules.dealcycle import intake as deal_cycle_intake, payload as deal_cycle_payload
 from gtm.modules.dealcycle.vocabulary import SLOTS as DEAL_CYCLE_SLOTS
 from gtm.modules.deals import stage_notes
@@ -198,15 +198,14 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
         return
     slot = await sourcing_settings.get_slot(session, run.job_slot)
     # Studio gives no run ID, so this is what the run's known by.
-    run.execution_id = str(run.id)
+    run.execution_id, waiting = str(run.id), None
     try:
         payload = await _payload_for(session, run, now)
     except StudioError as exc:
         _fail(run, str(exc), now)
         await _after_failure(session, run, now)
         return
-    data = _flatten(run, payload)
-    text = json.dumps(data, default=str)
+    text = json.dumps(_flatten(run, payload), default=str)
     run.payload_hash = hashlib.sha256(text.encode()).hexdigest()
     run.entity_type, run.entity_id = _entity_of(run)
     try:
@@ -223,14 +222,15 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
     except StudioNotConnected as exc:
         await _could_not_start(session, run, str(exc), now)
         return
+    except StudioMaybeSent as exc:  # the call may have been accepted (timeout): never sent twice, the run waits for its callback and the sweeper
+        waiting = f"{exc}. The call may have reached Studio, so it was not sent again; waiting for the result."
     except StudioError as exc:
         if run.start_attempts >= len(START_RETRY_SECONDS):
             await _could_not_start(session, run, str(exc), now)
             return
-        # It stays queued for the next try. If the call did reach Studio after all, the result still lands on this run, once.
         run.next_attempt_at, run.start_attempts, run.error = now + timedelta(seconds=START_RETRY_SECONDS[run.start_attempts]), run.start_attempts + 1, str(exc)
         return
-    run.status, run.started_at, run.error, run.next_attempt_at = "running", now, None, None
+    run.status, run.started_at, run.error, run.next_attempt_at = "running", now, waiting, None
     if "known_domains" in payload:
         run.counts = {**(run.counts or {}), "known_domains_sent": len(payload["known_domains"])}
     if isinstance(payload.get("limits"), dict) and "exa_searches_per_run" in payload["limits"]:
