@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError, studio_client
-from gtm.modules.marketing_plan import audits_inputs, audits_known, findings
+from gtm.modules.marketing_plan import audits_known, audits_preflight, audits_words, findings
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
 from gtm.modules.marketing_plan.models import MotionRecord
 from gtm.modules.sourcing import connection
@@ -81,6 +81,10 @@ async def expire(session: AsyncSession, now: datetime | None = None) -> int:
     stale = (await session.scalars(select(AuditRunRecord).where(AuditRunRecord.status == "running", AuditRunRecord.started_at < now - TIMEOUT))).all()
     for run in stale:
         run.status, run.ended_at, run.error = "failed", now, "Studio did not answer within 30 minutes. Run it again."
+        worded = await session.scalar(select(AuditRecord.key).where(AuditRecord.id == run.audit_id))
+        if worded in audits_preflight.WORDED:  # the mock's words, kept on the run for the screen and the API
+            run.error = audits_words.NO_ANSWER[1]
+            run.output = {**(run.output if isinstance(run.output, dict) else {}), "refusal": audits_words.refusal(audits_words.NO_ANSWER)}
         from gtm.modules.community_watch import answer_check
 
         await answer_check.release(session, run.id, "the check did not answer in time")  # its cards go back to Not checked, never stay Waiting
@@ -91,13 +95,21 @@ def _callback_url() -> str:
     return f"{get_settings().frontend_url.rstrip('/')}{CALLBACK_PATH}"
 
 
+async def is_running(session: AsyncSession, audit: AuditRecord) -> bool:
+    return await _running(session, audit)
+
+
 async def _running(session: AsyncSession, audit: AuditRecord) -> bool:
     return bool(await session.scalar(select(func.count()).select_from(AuditRunRecord).where(AuditRunRecord.audit_id == audit.id, AuditRunRecord.status == "running")))
 
 
-async def _skipped(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, reason: str) -> AuditRunRecord:
-    """Nothing to send: no paid Studio call, a plain reason, and nothing found before is called fixed (never run blind)."""
-    out = {"findings": [], "summary": reason}
+async def _skipped(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, reason: str, word: tuple[str, str, str] | None = None, sent: dict | None = None) -> AuditRunRecord:
+    """Nothing to send: no paid Studio call, a plain reason, and nothing found before is called fixed (never run blind). ``word`` is the mock's refusal (stored on the run for the screen and the API); ``sent`` the key names and sizes."""
+    out: dict[str, Any] = {"findings": [], "summary": reason}
+    if word:
+        out["refusal"] = audits_words.refusal(word)
+    if sent:
+        out["sent"] = sent
     await findings.apply(session, audit, run, out, complete=False)
     run.status, run.ended_at, run.summary, run.output = "succeeded", utc_now_naive(), reason, out
     await session.commit()
@@ -107,12 +119,12 @@ async def _skipped(session: AsyncSession, audit: AuditRecord, run: AuditRunRecor
 async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None, event: dict | None = None, subject: dict | None = None) -> AuditRunRecord:
     """Start one run. Raises with the reason when it cannot. The run row is saved before Studio is called, so the answer always finds it."""
     await expire(session)
-    reason = blocked(audit, await enabled(session))
-    if reason:
-        raise Unprocessable(reason)
+    word = audits_preflight.blocked_words(audit, blocked(audit, await enabled(session)))
+    if word:
+        raise Unprocessable(word[1])
     await session.execute(select(AuditRecord.id).where(AuditRecord.id == audit.id).with_for_update())  # one start at a time: a beat tick and a Run now cannot both pass the check below
     if await _running(session, audit):
-        raise Unprocessable("This audit is already running.")
+        raise Unprocessable(audits_words.BUSY[1])
     run = AuditRunRecord(audit_id=audit.id, status="running", started_by_id=by, started_at=utc_now_naive())
     session.add(run)
     await session.flush()
@@ -157,9 +169,16 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
         from gtm.modules.marketing_plan import audits_claims
 
         claims_input = await audits_claims.inputs(session, audit.key, run.id)
-    inputs, skip = await audits_inputs.build(session, audit.key, subject, event)  # the audit's own data; nothing to send = no paid run, a plain reason
-    if skip:
-        return await _skipped(session, audit, run, skip)
+    gate = await audits_preflight.gate(session, audit, subject, event)  # the same gate the dry run uses: nothing to send = no paid run, a plain reason; a required input missing = Needs input, no paid run
+    inputs, sent = gate.inputs, audits_preflight.sent_of(gate.inputs)
+    if gate.refusal and gate.refusal[0] == "needs_input":
+        out = {"findings": [], "summary": gate.refusal[1], "refusal": audits_words.refusal(gate.refusal), "sent": sent}
+        run.status, run.ended_at, run.error, run.summary, run.output = "failed", utc_now_naive(), gate.refusal[1], gate.refusal[1], out  # nothing is filed or closed
+        await session.commit()
+        return run
+    if gate.refusal:
+        return await _skipped(session, audit, run, gate.refusal[1], gate.refusal, sent)
+    run.output = {"sent": sent, "warnings": [audits_words.refusal(w) for w in gate.warnings]}  # what this run was sent, kept until the answer comes back (the callback keeps it)
     answers = None
     if audit.key == "answer_check":  # W1: the answer links of cards still waiting or not checked
         from gtm.modules.community_watch import answer_check
@@ -190,11 +209,24 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
         query["listings"] = await listing_check.studio_listings(session)
         await session.commit()
     try:
-        await studio_client().run_agent(access, agent_id=audit.agent_id or "", query=json.dumps({k: v for k, v in query.items() if v}), metadata={"crm_run_id": str(run.id), "job": "marketing_audit", "entity_type": "", "entity_id": ""})
+        await studio_client().run_agent(access, agent_id=audit.agent_id or "", query=json.dumps({k: v for k, v in query.items() if v or (k in audits_preflight.ALWAYS_SENT and audit.key in audits_preflight.WORDED)}, default=str), metadata={"crm_run_id": str(run.id), "job": "marketing_audit", "entity_type": "", "entity_id": ""})
     except StudioError as problem:
         run.status, run.ended_at, run.error = "failed", utc_now_naive(), str(problem)
     await session.commit()
     return run
+
+
+async def run_now(session: AsyncSession, key: str, by: uuid.UUID) -> AuditRunRecord:
+    """Run now: start one audit by its key. A refusal is a Conflict (HTTP 409) with the exact words, never an exception text from inside; nothing is sent unless the audit switch, the audit's own switch and its inputs allow."""
+    from gtm.platform.errors import Conflict, NotFound
+
+    audit = await session.scalar(select(AuditRecord).where(AuditRecord.key == key))
+    if audit is None:
+        raise NotFound("That audit isn't in the plan.")
+    try:
+        return await start(session, audit, by)
+    except Unprocessable as why:
+        raise Conflict(why.detail or "Audit not run.") from None
 
 
 async def run_all(session: AsyncSession, by: uuid.UUID) -> list[dict[str, Any]]:

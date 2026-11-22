@@ -18,7 +18,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import audits_scout
+from gtm.modules.marketing_plan import audits_scout, audits_setting, audits_words
 from gtm.modules.marketing_plan import items as items_mod
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord, FindingRecord
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 SITE_FIX = "gtm.modules.content.site_fix"
 SEVERITIES = ("low", "medium", "high")
 DUE = timedelta(days=7)
+HIDDEN = "hidden_below_threshold"  # finding.meta key: the finding is under "Show findings at least" (kept, no task)
 
 
 def _norm(text: str) -> str:
@@ -156,7 +157,7 @@ async def _task(session: AsyncSession, audit: AuditRecord, finding: FindingRecor
     from gtm.modules.tasks.repo import tasks
 
     motion = await session.get(MotionRecord, audit.motion_id)
-    named = audit.owner_user_id
+    named = (await audits_setting.read(session, audit)).fix_owner_id or audit.owner_user_id  # the channel's Fix owner (Audit section) first
     if about:  # a finding about another audit (did not run on schedule) goes to that audit's named owner
         named = await session.scalar(select(AuditRecord.owner_user_id).where(AuditRecord.key == about)) or named
     owner = await _owner(session, motion, finding.channel or audit.channel, by, named)
@@ -213,6 +214,7 @@ async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, 
 
     await audits_live_check.check(audit.key, rows)  # 'Seen on the page': what a finding quotes is looked for on the live page (no Studio call, nothing changed)
     existing = {f.fingerprint: f for f in await session.scalars(select(FindingRecord).where(FindingRecord.audit_id == audit.id))}
+    setting = await audits_setting.read(session, audit)  # "Show findings at least": below it a finding is kept, makes no task and is counted as hidden
     seen: set[str] = set()
     new = 0
     for row in rows:
@@ -237,6 +239,11 @@ async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, 
             found.detail, found.severity = row["detail"] or found.detail, row["severity"]
             found.asset_ref, found.screenshot_url, found.meta = row["asset_ref"] or found.asset_ref, row["screenshot_url"] or found.screenshot_url, row["meta"] or found.meta
         found.last_run_id, found.last_seen_at = run.id, now
+        below = audits_setting.rank(found.severity) < audits_setting.rank(setting.min_severity)
+        if below != bool((found.meta or {}).get(HIDDEN)):  # reassigned, never mutated in place, so the change is saved
+            found.meta = {**(found.meta or {}), HIDDEN: True} if below else {k: v for k, v in (found.meta or {}).items() if k != HIDDEN} or None
+        if below:
+            continue  # kept and counted, but no task: a person who wants it opens "Show them"
         if audit.key == audits_scout.KEY:  # the scout's finding is a thread to answer: a community card with the answerer's task, not a generic audit task
             if found.status == "open" and found.task_id is None:
                 found.task_id = await audits_scout.card_for(session, audit, row["raw"], run.started_by_id)
@@ -306,3 +313,26 @@ async def gate(session: AsyncSession, *, urls: tuple[str, ...] | list[str] = (),
     if not ids:
         return {"status": "unchecked", "reason": "The claims and website checks are not set up.", "findings": []}
     return {"status": "assured", "reason": "Checked recently, nothing serious open.", "findings": []}
+
+
+async def hidden_count(session: AsyncSession, audit: AuditRecord) -> tuple[int, str]:
+    """(how many open findings are hidden by "Show findings at least", the level it is set to). Words: ``audits_words.hidden``."""
+    level = (await audits_setting.read(session, audit)).min_severity
+    rows = await session.scalars(select(FindingRecord).where(FindingRecord.audit_id == audit.id, FindingRecord.status == "open"))
+    return sum(1 for f in rows if (f.meta or {}).get(HIDDEN)), level
+
+
+async def ensure_task(session: AsyncSession, finding: FindingRecord, by: uuid.UUID | None) -> uuid.UUID:
+    """Fix it: ONE task for the fix owner (the one it already has when it is still open). With nobody to give it to: a Conflict (409) in the mock's words, nothing made."""
+    from gtm.platform.errors import Conflict
+
+    if finding.task_id is not None and await _task_is_open(session, finding.task_id):
+        return finding.task_id
+    audit = await session.get(AuditRecord, finding.audit_id)
+    task_id = await _task(session, audit, finding, by)
+    if task_id is None:
+        raise Conflict(audits_words.NO_OWNER[1])
+    finding.task_id = task_id
+    meta = {k: v for k, v in (finding.meta or {}).items() if k != HIDDEN}
+    finding.meta = meta or None  # a person asked for it: it is no longer hidden
+    return task_id

@@ -63,6 +63,23 @@ async def _live_page(db_session):
 
     db_session.add(AssetRecord(asset_key="live-1", title="Live page", kind="blog", url="https://beacon.li/live-1", status="posted"))
     await db_session.commit()
+    await _site_default_meta(db_session)
+
+
+async def _show_findings_at_least(db_session, level, fix_owner=None):
+    """The Technical SEO channel's Audit section (setup['sections']['Audit']['min_severity']); the fix owner is the channel's owner."""
+    motion = await db_session.scalar(text("SELECT id FROM mp_motion WHERE key = 'be-found'"))
+    db_session.add(ChannelRecord(motion_id=motion, name="Technical SEO and site fixes", owner_user_id=fix_owner, setup={"sections": {"Audit": {"min_severity": level}}}))
+    await db_session.commit()
+
+
+async def _site_default_meta(db_session, text="Beacon.li: AI implementation automation for enterprise SaaS."):
+    """The site audit's required site_default_meta (Marketing settings): without it the run is refused before any call (Needs input)."""
+    from gtm.modules.sourcing.settings import load
+
+    row = await load(db_session)
+    row.intent = {**(row.intent or {}), "site_default_meta": text}
+    await db_session.commit()
 
 @pytest.fixture(autouse=True)
 def _watched_pages_are_readable(monkeypatch, request):
@@ -735,18 +752,19 @@ async def test_the_site_audit_is_sent_at_most_five_live_pages_with_the_rules_fac
     await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
     await api.patch(f"{BASE}/audits/site", json={"enabled": True}, headers=ceo)
     first = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
-    assert first["status"] == "succeeded" and "No data yet" in first["summary"] and not studio.calls  # no live page: no paid call
+    assert first["status"] == "succeeded" and "the site map has no pages" in first["summary"] and not studio.calls  # no live page: no paid call, in the mock's words
     secret = await make_account(db_session, name="Secretco Pay", domain="secretco.com")
     for n in range(7):
         db_session.add(AssetRecord(asset_key=f"a{n}", title=f"Page {n}", kind="blog" if n else "roi_calculator", url=f"https://beacon.li/p{n}", status="posted"))
     db_session.add(ClientFactRecord(account_id=secret, named=False, anonymised_name="a UK payroll provider", kind="number", claim="Secretco Pay cut cycle time by 40%", status="approved"))
     await db_session.commit()
+    await _site_default_meta(db_session)
     await api.post(f"{BASE}/audits/callback", json=_answer(first["id"], []), headers=TOKEN)
     run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
     assert run["status"] == "running"
     sent = studio.calls[-1]["query"]
     assert 1 <= len(sent["pages"]) <= 5 and all(p["url"].startswith("https://beacon.li/") and p["page_id"] and p["page_type"] in ("blog", "roi_calculator") for p in sent["pages"])
-    assert len(sent["known_urls"]) == 7 and sent["max_link_checks"] == 20
+    assert len(sent["known_urls"]) == 7 and sent["max_link_checks"] == 50
     assert sent["naming_rules"]["anonymised"] == [{"label": "a UK payroll provider", "aliases": []}]
     assert sent["approved_facts"] and "Secretco" not in json.dumps(sent)
 
@@ -860,7 +878,7 @@ async def test_website_sanity_is_sent_the_site_audit_payload_and_an_answer_that_
     await db_session.commit()
     run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
     sent = studio.calls[-1]["query"]
-    assert len(sent["pages"]) == 5 and all(p["page_id"] and p["page_type"] == "comparison" for p in sent["pages"]) and len(sent["known_urls"]) == 8 and sent["max_link_checks"] == 20 and "naming_rules" in sent and "expected" not in sent["pages"][0]
+    assert len(sent["pages"]) == 5 and all(p["page_id"] and p["page_type"] == "comparison" for p in sent["pages"]) and len(sent["known_urls"]) == 8 and sent["max_link_checks"] == 50 and "naming_rules" in sent and "expected" not in sent["pages"][0]
     body = _answer(run["id"], [])
     body["agent_response"]["result"] = "Here is my report:\n\n## Findings\n- Broken link on /w1\n\n```json\n{\"a\": 1}\n``` and ```json\n{\"b\": 2}\n```" + " x" * 300
     await api.post(f"{BASE}/audits/callback", json=body, headers=TOKEN)
@@ -909,6 +927,7 @@ async def test_the_same_finding_on_two_pages_makes_two_tasks_that_each_name_thei
     await api.post(f"{BASE}/audits/load", headers=ceo)
     await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
     await api.patch(f"{BASE}/audits/website_sanity", json={"agent_id": "san1", "enabled": True}, headers=ceo)
+    await _show_findings_at_least(db_session, "low")  # the page-naming of tasks is checked for low findings too
     run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
     same = "Remove the publishing-preview placeholder"
     rows = [{"title": same, "detail": "Paste headings above to preview.", "channel": "Blog articles", "severity": "medium", "fingerprint": "t:a", "asset_ref": "https://www.beacon.li/blog/a"},

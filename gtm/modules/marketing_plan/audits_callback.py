@@ -4,6 +4,7 @@ The answer is the agent's JSON ``{findings, summary}``. A replay of the same ans
 """
 from __future__ import annotations
 
+import importlib
 import json
 import logging
 import re
@@ -63,6 +64,18 @@ def needs_input(key: str, out: dict[str, Any]) -> str | None:
     return None
 
 
+def _normalised(key: str, out: dict[str, Any]) -> dict[str, Any]:
+    """The AI answers monitor's own reader (hand B: audits_in_ai_answers.normalise_output) gives each gap its fingerprint (prompt + engine) before findings.apply; any other audit, or a build without that module, is unchanged."""
+    if key != "ai_answers":
+        return out
+    try:
+        module = importlib.import_module("gtm.modules.marketing_plan.audits_in_ai_answers")
+    except ImportError:
+        return out
+    reader = getattr(module, "normalise_output", None)
+    return reader(out) if callable(reader) else out
+
+
 def _run_id(body: dict[str, Any]) -> uuid.UUID | None:
     request_metadata = body.get("requestMetadata") if isinstance(body.get("requestMetadata"), dict) else {}
     metadata = request_metadata.get("metadata") if isinstance(request_metadata.get("metadata"), dict) else body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
@@ -88,8 +101,9 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
     said = str(body.get("status") or "").strip().lower()
     out = parse_output(answer_in(body))
     now = utc_now_naive()
+    kept = {k: v for k, v in (run.output if isinstance(run.output, dict) else {}).items() if k in ("sent", "warnings")}  # what the run was sent stays beside the answer
     if said in _FAILED or body.get("error"):
-        run.status, run.ended_at, run.error, run.output = "failed", now, str(body.get("error") or "Studio marked the run failed.")[:500], body
+        run.status, run.ended_at, run.error, run.output = "failed", now, str(body.get("error") or "Studio marked the run failed.")[:500], {**body, **kept}
     elif out is None and (kept := salvage(answer_in(body))):  # a JSON answer cut off mid-way: the findings that arrived whole are kept, nothing is closed
         try:
             async with session.begin_nested():
@@ -105,8 +119,8 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
         said_text = " ".join((words if isinstance(words, str) else json.dumps(words, default=str) if words not in (None, "") else "").split())[:300]
         run.status, run.ended_at, run.output = "failed", now, body
         run.error = f"Needs input: the agent did not answer in the findings format. It said: {said_text}" if said_text else "Needs input: the agent did not answer in the findings format. It sent no answer text."
-    elif (missing := needs_input(audit.key, out)) is not None:
-        run.status, run.ended_at, run.error, run.output = "failed", now, f"Needs input: {missing}"[:500], out  # the answer stays on the run; no finding is filed or closed
+    elif (out := _normalised(audit.key, out)) is not None and (missing := needs_input(audit.key, out)) is not None:
+        run.status, run.ended_at, run.error, run.output = "failed", now, f"Needs input: {missing}"[:500], {**out, **kept}  # the answer stays on the run; no finding is filed or closed
     else:
         try:
             async with session.begin_nested():
@@ -120,7 +134,7 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
             logger.exception("Audit result for run %s could not be taken in", run.id)
             run.status, run.ended_at, run.error, run.output = "failed", now, f"The CRM could not take the answer in ({type(problem).__name__}). It is kept on the run.", body
         else:
-            run.status, run.ended_at, run.error, run.output = "succeeded", now, None, out
+            run.status, run.ended_at, run.error, run.output = "succeeded", now, None, {**out, **kept}
             if audit.key == "ai_answers":  # A4-2: per-engine numbers beside the findings, when the agent sends them (additive, ignored when absent)
                 from gtm.modules.marketing_plan import aeo_metrics
 
