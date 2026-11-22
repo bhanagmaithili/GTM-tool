@@ -55,14 +55,24 @@ async def package_new_flow(session: AsyncSession, seq: Sequence | None, run: Run
         return False
     if refusal:
         run.agent_message = f"Approved. Not packaged: {refusal}"
+        session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=run.agent_message, created_at=now))  # said in the piece's History too, never only on the run
     elif bound.stub:
         await stub_package(session, run, piece, now)
     elif (slot := await agent_binding.slot_of(session, bound, default_slot)) is None:
         run.agent_message = f"Approved. Not packaged: {no_slot(bound)}"
+        session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=run.agent_message, created_at=now))
     else:
         studio = agent._queue(session, run, agent="pipeline", stage="package", now=now, extra={"piece_id": str(piece.id), **bound.extra}, slot=slot)  # type: ignore[arg-type]
         run.agent_state, run.agent_run_id, run.agent_message = "package_queued", studio.id, "Approved. The agent chosen on this channel is packaging it. Nothing is posted or sent."
     return True
+
+
+async def skipped(session: AsyncSession, run: Run, piece: Piece, now: datetime, why: str, *, when: bool = True) -> bool:
+    """The approve hook did not package the piece: say why on the run and in the piece's History (never silently). Returns ``when`` so a caller can use it in a condition."""
+    if when:
+        run.agent_message = f"Approved. Not packaged: {why}"
+        session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=run.agent_message, created_at=now))
+    return when
 
 
 def drafted_by(studio: Any, labels: dict[str, str]) -> tuple[str, str]:

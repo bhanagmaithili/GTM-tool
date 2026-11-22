@@ -329,8 +329,8 @@ async def start_package(session: AsyncSession, piece: Piece, now: datetime) -> N
     by_hand = run.agent_state is None  # a hand-written piece: only a NEW-FLOW run may be packaged, never through the old pipeline branch below (no paid call for an old-flow sequence where a person drafted)
     seq, step = (tpl := await run_template.of_run(session, run)).seq, agent_step(tpl.steps)
     if seq is None or step is None or step.agent != "pipeline":
-        return
-    if await stage_gate.package_new_flow(session, seq, run, piece, now, PIPELINE_SLOT) or by_hand:  # a new-flow run: the stub packages locally, a real agent only through its own slot, none = the guard's text
+        return await stage_gate.skipped(session, run, piece, now, "this run has no agent Draft step to package from.", when=not by_hand) and None
+    if await stage_gate.package_new_flow(session, seq, run, piece, now, PIPELINE_SLOT) or await stage_gate.skipped(session, run, piece, now, "this channel is not on the new flow, so a hand-written piece is not packaged by a paid call.", when=by_hand):  # a new-flow run: the stub packages locally, a real agent only through its own slot, none = the guard's text
         return
     if (why := await unavailable(session, "pipeline")) is not None:
         run.agent_message = f"Approved. Not packaged: {why.split(',')[0].lower()}."

@@ -25,14 +25,17 @@ async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step
         return "Package again is for pages the content pipeline drafted; this sequence has no pipeline Draft step."
     if run.agent_state == "package_queued":
         return "The pipeline is packaging this piece right now. Wait for it to land."
-    if run.agent_state != "package_failed":
-        return "Only a run whose packaging failed can be packaged again."
     piece = await session.get(Piece, run.piece_id) if run.piece_id else None
+    unpackaged = run.agent_state in ("drafted", None) and not run.package and piece is not None and piece.status == "approved"  # approved but never packaged: this makes the package (new-flow channels only, below)
+    if run.agent_state != "package_failed" and not unpackaged:
+        return "Only a run whose packaging failed can be packaged again."
     if piece is None or piece.status != "approved":
         return "Only an approved piece is packaged. This piece is not approved."
     bound, refusal = await stage_gate.route(session, seq, run, "package")  # a new-flow run never uses the old pipeline slot
     if bound is not None and refusal:
         return refusal
+    if bound is None and run.agent_state != "package_failed":
+        return "Only a new-flow channel's approved piece can be packaged from here."  # never the old pipeline slot for a piece nobody packaged
     if bound is not None and bound.stub:
         await stage_gate.stub_package(session, run, piece, now, {"package_again": True})
         return None

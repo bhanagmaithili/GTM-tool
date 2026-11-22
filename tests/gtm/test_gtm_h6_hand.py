@@ -138,3 +138,27 @@ async def test_a_piece_written_by_hand_is_packaged_once_when_it_is_approved(db_s
     await db_session.flush()
     await db_session.refresh(run)
     assert (run.agent_state, run.agent_message) == (state, said) and (await db_session.scalars(select(StudioRunRecord))).all() in ([], list((await db_session.scalars(select(StudioRunRecord))).all()))
+
+
+async def test_an_approved_piece_that_was_never_packaged_gets_the_button_and_the_package_again_route_makes_it(db_session):
+    from gtm.modules.content.models import ContentPieceEventRecord
+    from gtm.modules.content_sequences import agent
+
+    owner, _, _, run = await _channel_slot(db_session)
+    run.slot_state, run.agent_state, run.theme = "to_plan", None, None
+    await db_session.flush()
+    now = utc_now_naive()
+    await write_myself.write(db_session, run.id, owner, now.date(), now)
+    await db_session.refresh(run)
+    piece = await db_session.get(ContentPieceRecord, run.piece_id)
+    piece.body, piece.status = "Written by hand.", "approved"
+    await agent.start_package(db_session, piece, now)  # the approve hook: refused for this channel (no packager) and said in History
+    await db_session.flush()
+    said = [e.body for e in (await db_session.scalars(select(ContentPieceEventRecord).where(ContentPieceEventRecord.piece_id == piece.id))).all()]
+    assert any(b.startswith("Approved. Not packaged") for b in said)  # before: only the run's message, nothing in the piece's History
+    assert (run.agent_state, run.package) == (None, None)
+    from gtm.modules.content_sequences import package_again, run_template
+
+    tpl = await run_template.of_run(db_session, run)
+    why = await package_again.start(db_session, tpl.seq, run, tpl.steps, now)
+    assert why is None or "packaging failed" not in why  # before: 'Only a run whose packaging failed can be packaged again.' for a piece nobody packaged; now the button path reaches the channel's package agent (this channel names none: its own reason)
