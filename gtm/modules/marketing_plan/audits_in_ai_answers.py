@@ -6,7 +6,7 @@ cited_urls[], previous (null: the CRM keeps no earlier answer)}] (<= 2), ``beaco
 SCOPE (``plan``): the last finished week's newest answer for each prompt and engine; only those where Beacon was NOT cited; best priority first; at most ITEMS_PER_RUN (6 = 3 calls). The rest are counted in the notes, not sent.
 ONE GATE: ``prepare`` builds it all; ``inputs`` (what audits_run sends) and ``dry_run`` (the preflight: key names and sizes, never values) both call it. A refusal is the ``skip`` string in the mock's words (screen 6): no paid call.
 OUTPUT (``derive``): the agent answers {status, results:[{question_id, engine, beacon_cited, winning_sources, vendors_named, alert, opportunity, ...}], open_questions, reason}. The CRM derives {findings, summary, complete, checked}: a GAP is a result with
-beacon_cited false AND a winning source on a competitor's domain (the channel's competitors typed as ``Name (domain.com), Name2 (domain2.com)``; a competitor with no domain is named to the agent and shown in the text, but never makes a gap; with no domain at all the run is refused). Finding: title = the question,
+beacon_cited false AND (a winning source on a tracked competitor's domain OR the agent's vendors_named has a tracked competitor's name, any case): BeaconTrack stores no competitor address, so the name is what usually decides. Competitors are typed as ``Name (domain.com), Name2 (domain2.com)`` or by name alone. Finding: title = the question,
 detail line 1 ``Engine: <engine>. Cited instead: <A>, <B>.``, fingerprint = question_id + engine, severity high when the agent raises its alert. The run is never ``complete`` (it checks a bounded set, so nothing is closed as fixed by it); ``checked`` lists the pairs
 returned. No per-engine numbers are derived from it: the set is only the pairs where Beacon was not cited, and would skew the weekly totals BeaconTrack's own sync writes. Read only: nothing is written to BeaconTrack.
 """
@@ -48,7 +48,6 @@ FLAG_COLUMNS = ("cited", "brand_cited", "is_cited", "beacon_cited")  # the yes/n
 NOT_CONNECTED = "Monitor not run: BeaconTrack is not connected. Nothing was sent and nothing was spent."
 NO_COMPETITORS = "Gaps cannot be found: no competitors are set. Add them under AI-answers tracking."
 EMPTY_LIST = "Needs input: the answer list was empty. The preflight shows what was sent. No paid run was made."
-NO_DOMAINS = "Gaps cannot be found: no competitor has a domain. Write them as Name (domain.com) under AI-answers tracking."  # not in the mock yet: Reqs to confirm the words
 TOO_LONG = "Monitor not run: every answer last week is longer than the agent accepts (6,000 characters). Nothing was spent."
 NOTHING_TO_CHECK = "Monitor not run: every answer last week already cited Beacon, so there is nothing to check. Nothing was spent."  # not in the mock yet: Reqs to confirm the words
 
@@ -212,8 +211,6 @@ async def plan(session: AsyncSession, today: date | None = None) -> tuple[Plan |
     vendors = competitors_of(section.get("competitors"))
     if not vendors:
         return None, NO_COMPETITORS, []
-    if not any(v.domain for v in vendors):
-        return None, NO_DOMAINS, [f"{len(vendors)} competitors are set, none with a domain"]  # a gap needs a winning source on a competitor's domain
     monday = last_monday(today)
     try:
         rows, columns = await client.week_answers(monday)
@@ -236,8 +233,7 @@ async def plan(session: AsyncSession, today: date | None = None) -> tuple[Plan |
     if not facts:
         return None, needs_input("approved facts"), ["the CRM has no approved fact to give the agent"]
     base = {"run_date": today.isoformat(), "beacon_domains": list(BEACON_DOMAINS), "approved_facts": facts, "tracked_vendors": [v.name for v in vendors]}
-    nameless = [v.name for v in vendors if not v.domain]
-    built = Plan(base, picked, len(items), sum(1 for i in items if not i["beacon_cited"]), [*problems, *([f"no domain for {', '.join(nameless)}: they are named to the agent but cannot make a gap (write Name (domain.com))"] if nameless else []), f"week of {monday.isoformat()}", f"{len(rows)} answers read", f"{len(picked)} of {len(items)} answers sent in {math.ceil(len(picked) / CHUNK)} calls (those where Beacon was not cited)", *([f"{long} answers skipped: longer than {ANSWER_CHARS:,} characters (never cut)"] if long else [])])
+    built = Plan(base, picked, len(items), sum(1 for i in items if not i["beacon_cited"]), [*problems, f"week of {monday.isoformat()}", f"{len(rows)} answers read", f"{len(picked)} of {len(items)} answers sent in {math.ceil(len(picked) / CHUNK)} calls (those where Beacon was not cited)", *([f"{long} answers skipped: longer than {ANSWER_CHARS:,} characters (never cut)"] if long else [])])
     return built, None, built.notes
 
 
@@ -279,11 +275,10 @@ def derive(out: dict[str, Any], vendors: list[Competitor], questions: dict[str, 
         if r.get("beacon_cited") is not False:
             continue
         sources = [s for s in r.get("winning_sources") or [] if isinstance(s, dict)]
-        hits = [v.name for v in vendors if v.domain and any(_domain_hit(s, {v.domain}) for s in sources)]
-        if not hits:
-            continue  # Beacon was not cited, but no competitor's domain won: not a gap by the rule (a competitor with no domain cannot make one)
         said = {str(x).strip().lower() for x in r.get("vendors_named") or []}
-        cited = list(dict.fromkeys([*hits, *(v.name for v in vendors if v.domain is None and v.name.lower() in said)]))  # a vendor with no domain, named by the agent, still appears in the text
+        cited = [v.name for v in vendors if v.name.lower() in said or (v.domain and any(_domain_hit(s, {v.domain}) for s in sources))]  # BeaconTrack stores no competitor address, so the agent naming a tracked competitor is enough
+        if not cited:
+            continue  # Beacon was not cited, but no tracked competitor won or was named: not a gap
         where = "; ".join(f"{s.get('domain') or ''} ({s.get('type') or 'source'})" for s in sources if s.get("domain"))
         text = [f"Engine: {engine}. Cited instead: {', '.join(cited)}."] + ([f"Winning sources: {where}."] if where else []) + ([str(r["opportunity"]).strip()] if str(r.get("opportunity") or "").strip() else [])
         found.append({"title": questions.get(qid) or qid, "detail": "\n".join(text), "channel": CHANNEL, "severity": "high" if r.get("alert") is True else "medium", "fingerprint": fingerprint(qid, engine),

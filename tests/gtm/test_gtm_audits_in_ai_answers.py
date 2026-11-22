@@ -91,7 +91,7 @@ async def test_only_answers_that_did_not_cite_beacon_are_sent_best_priority_firs
     _connect(monkeypatch, _client())
     await _channel(db_session)
     built, skip, notes = await ai.plan(db_session, TODAY)
-    assert skip is None and any("no domain for Nameonly" in n for n in notes) and built.available == 4 and built.candidates == 2  # chatgpt+speed and claude+tools did not cite Beacon; claude+speed and google+agent did; the retired prompt and perplexity are out
+    assert skip is None and built.available == 4 and built.candidates == 2  # chatgpt+speed and claude+tools did not cite Beacon; claude+speed and google+agent did; the retired prompt and perplexity are out
     assert [(i["question"], i["engine"]) for i in built.items] == [("How do I speed up SaaS implementations?", "chatgpt"), ("Best implementation automation tools", "claude")]  # priority 5 before 3
     first = built.items[0]
     assert first["answer_text"] == "NEWER: use Rival Corp's guide." and first["cited_urls"] == ["https://rival.com/guide"] and first["question_id"] == "q1"  # the newest text; the tracked query's id
@@ -136,7 +136,8 @@ async def test_every_refusal_is_the_mocks_exact_line_and_nothing_is_built(db_ses
     assert built is None and skip == "Needs input: the answer list was empty. The preflight shows what was sent. No paid run was made." and notes
     channel.setup = {"sections": {ai.SECTION: {"competitors": "Nameonly, Other"}}}
     await db_session.commit()
-    assert (await ai.plan(db_session, TODAY))[1] == "Gaps cannot be found: no competitor has a domain. Write them as Name (domain.com) under AI-answers tracking."  # names without domains cannot make a gap
+    _connect(monkeypatch, _client())
+    assert (await ai.plan(db_session, TODAY))[1] is None  # names alone are enough: BeaconTrack stores no competitor address
     channel.setup = {"sections": {ai.SECTION: {"competitors": "Rival Corp (rival.com)"}}}
     await db_session.commit()
     _connect(monkeypatch, _client(), facts={"approved_facts": []})
@@ -168,14 +169,18 @@ def test_a_gap_is_beacon_not_cited_and_a_competitor_domain_winning(monkeypatch):
                                           _result("q3", "google_aio", True, ["rival.com"]), _result("q4", "claude", False, [], ["Nameonly"])], "open_questions": ["Is Rival Corp a client?"]}
     out = ai.derive(answer, vendors, {"q1": "How do I speed up SaaS implementations?"})
     by = {f["fingerprint"]: f for f in out["findings"]}
-    assert len(out["findings"]) == 1  # only q1 (a competitor's domain won); q2 no competitor won; q3 cited Beacon; q4 names a competitor with no domain, which cannot make a gap
+    assert len(out["findings"]) == 2  # q1 (a competitor's domain won) and q4 (a tracked competitor was named); q2 no tracked competitor won or was named; q3 cited Beacon
     gap = by[ai.fingerprint("q1", "chatgpt")]
     assert gap["title"] == "How do I speed up SaaS implementations?" and gap["detail"].splitlines()[0] == "Engine: ChatGPT. Cited instead: Rival Corp." and gap["severity"] == "high" and gap["channel"] == ai.CHANNEL
     assert gap["detail"].splitlines()[1] == "Winning sources: www.rival.com (vendor_blog); reddit.com (vendor_blog)." and gap["detail"].splitlines()[2] == "Publish a how-to." and gap["url"] == "https://www.rival.com/p"
     named = ai.derive({"results": [_result("q9", "claude", False, ["other.io"], ["Nameonly"])]}, vendors)["findings"][0]
-    assert named["title"] == "q9" and named["detail"].splitlines()[0] == "Engine: Claude. Cited instead: Other Inc, Nameonly." and named["severity"] == "medium"  # no question text known: the id is the title; a vendor with no domain still shows in the text
+    assert named["title"] == "q9" and named["detail"].splitlines()[0] == "Engine: Claude. Cited instead: Other Inc, Nameonly." and named["severity"] == "medium"  # no question text known: the id is the title; the matching names are listed
+    by_name = ai.derive({"status": "ok", "results": [{"question_id": "q7", "engine": "chatgpt", "beacon_cited": False, "vendors_named": ["rocketlane"], "winning_sources": []}]}, ai.competitors_of("Rocketlane, Other Inc (other.io)"))
+    assert [f["detail"] for f in by_name["findings"]] == ["Engine: ChatGPT. Cited instead: Rocketlane."] and by_name["findings"][0]["fingerprint"] == ai.fingerprint("q7", "chatgpt")  # a competitor named, no winning source, no domain: a gap
+    assert ai.derive({"results": [{"question_id": "q7", "engine": "chatgpt", "beacon_cited": True, "vendors_named": ["Rocketlane"]}]}, ai.competitors_of("Rocketlane"))["findings"] == []  # Beacon cited: never a gap
+    assert ai.derive({"results": [{"question_id": "q7", "engine": "chatgpt", "beacon_cited": False, "vendors_named": ["Unlisted Co"]}]}, ai.competitors_of("Rocketlane"))["findings"] == []  # not a tracked competitor
     assert ai.fingerprint("q1", "chatgpt") == ai.fingerprint("Q1 ", "ChatGPT") and ai.fingerprint("q1", "chatgpt") != ai.fingerprint("q1", "claude")
-    assert out["complete"] is False and out["checked"] == ["q1|ChatGPT", "q2|Claude", "q3|Google AI Overviews", "q4|Claude"] and "4 question and engine pairs: 1 gap found" in out["summary"] and "Is Rival Corp a client?" in out["summary"]
+    assert out["complete"] is False and out["checked"] == ["q1|ChatGPT", "q2|Claude", "q3|Google AI Overviews", "q4|Claude"] and "4 question and engine pairs: 2 gaps found" in out["summary"] and "Is Rival Corp a client?" in out["summary"]
     assert "results" not in out and "engines" not in out and "metrics" not in out  # no per-engine numbers from a bounded set
     assert ai.derive({"status": "ok", "results": []}, vendors)["findings"] == []  # nothing returned is a run that looked at nothing: needs_input refuses it (complete false, nothing checked)
     assert ai.derive({"findings": [1]}, vendors) == {"findings": [1]}  # not a results answer: unchanged
@@ -232,3 +237,11 @@ def test_cited_addresses_read_from_a_list_objects_json_or_text():
 @pytest.mark.parametrize("today,monday", [(date(2026, 11, 22), "2026-11-09"), (date(2026, 11, 23), "2026-11-16"), (date(2026, 11, 29), "2026-11-16")])
 def test_the_last_finished_week(today, monday):
     assert ai.last_monday(today).isoformat() == monday
+
+
+async def test_a_short_snippet_is_sent_and_an_empty_answer_is_skipped(db_session, monkeypatch):
+    answers = [_row(1, "chatgpt", "How do I speed up SaaS implementations?", "Rival Corp.", False, None, 18), _row(2, "claude", "Best implementation automation tools", "", False, None, 18), _row(3, "chatgpt", "What is an AI implementation agent?", "   ", False, None, 18)]
+    _connect(monkeypatch, _client(answers))
+    await _channel(db_session)
+    built, skip, _ = await ai.plan(db_session, TODAY)
+    assert skip is None and [(i["engine"], i["answer_text"]) for i in built.items] == [("chatgpt", "Rival Corp.")]  # 11 characters is sent; empty or blank answers are not
