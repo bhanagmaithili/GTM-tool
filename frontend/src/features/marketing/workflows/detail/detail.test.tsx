@@ -128,4 +128,24 @@ describe("section rail", () => {
     act(() => { window.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(20); });
     expect(rail.getByRole("button", { name: "Workflow steps" })).toHaveAttribute("aria-current", "true");
   });
+  it("a load jump to a mid-list section (?open=) stays highlighted while layout settles, is re-asserted, and hands over to the page once the person scrolls", () => {
+    vi.useFakeTimers();
+    render(<MemoryRouter><DetailShell header={<h1>x</h1>} sections={mk("Summary", "Identity", "People and approval", "Workflow steps", "Advanced")} initial="Workflow steps" /></MemoryRouter>);
+    const rail = within(screen.getByRole("navigation", { name: "Sections" }));
+    const scroll = Element.prototype.scrollIntoView as unknown as ReturnType<typeof vi.fn>;
+    const target = document.getElementById("section-workflow-steps");
+    expect(rail.getByRole("button", { name: "Workflow steps" })).toHaveAttribute("aria-current", "true");
+    const rect = (id: string, top: number) => vi.spyOn(document.getElementById(id)!, "getBoundingClientRect").mockReturnValue({ top, bottom: top + 400 } as DOMRect);
+    rect("section-summary", -1500); rect("section-identity", -1100); rect("section-people-and-approval", -20); rect("section-workflow-steps", 380); rect("section-advanced", 800); // the page is still settling: geometry says the section above
+    act(() => spy.cb?.([]));
+    act(() => { document.dispatchEvent(new Event("scroll")); vi.advanceTimersByTime(20); });
+    expect(rail.getByRole("button", { name: "Workflow steps" })).toHaveAttribute("aria-current", "true"); // not one section behind
+    const before = scroll.mock.calls.length;
+    act(() => { vi.advanceTimersByTime(1100); });
+    expect(scroll.mock.calls.length).toBeGreaterThan(before); // landed on the target again once the layout settled
+    expect(scroll.mock.contexts[scroll.mock.contexts.length - 1]).toBe(target);
+    act(() => { window.dispatchEvent(new Event("wheel")); });
+    act(() => spy.cb?.([]));
+    expect(rail.getByRole("button", { name: "People and approval" })).toHaveAttribute("aria-current", "true"); // the person scrolled: the page decides again
+  });
 });

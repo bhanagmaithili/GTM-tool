@@ -12,11 +12,12 @@ const behavior = (): ScrollBehavior => (typeof window.matchMedia === "function" 
 export function useSectionSpy(ids: string[], initial?: string) {
   const [active, setActive] = useState(ids[0] ?? "");
   const locked = useRef(false);
+  const pinned = useRef<string | null>(null); // the target of a load jump (#hash or ?open=): it stays highlighted until the person scrolls or clicks, however layout shifts while the page settles
   const timer = useRef<number | undefined>(undefined);
   const joined = ids.join("|");
 
   const pick = useCallback(() => {
-    if (locked.current) return;
+    if (locked.current || pinned.current) return;
     const list = joined ? joined.split("|") : [];
     let current = list[0] ?? "";
     for (const id of list) {
@@ -57,6 +58,7 @@ export function useSectionSpy(ids: string[], initial?: string) {
   const jump = useCallback((id: string) => {
     const el = document.getElementById(domIdOf(id));
     if (!el) return;
+    pinned.current = null;
     locked.current = true;
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => { locked.current = false; }, LOCK_MS);
@@ -72,9 +74,20 @@ export function useSectionSpy(ids: string[], initial?: string) {
     const target = byHash ?? (initial && joined.split("|").includes(initial) ? initial : undefined);
     first.current = false;
     if (!target) return;
-    document.getElementById(domIdOf(target))?.scrollIntoView?.({ block: "start" });
+    const go = () => document.getElementById(domIdOf(target))?.scrollIntoView?.({ block: "start" });
+    pinned.current = target;
     setActive(target);
+    go();
+    const settle = [window.setTimeout(() => { if (pinned.current === target) go(); }, 400), window.setTimeout(() => { if (pinned.current === target) go(); }, LOCK_MS)]; // the content above may still be loading: land on the target again
+    return () => settle.forEach((t) => window.clearTimeout(t));
   }, [joined, initial]);
+
+  useEffect(() => {
+    const release = () => { pinned.current = null; };
+    const events = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
+    for (const name of events) window.addEventListener(name, release, { passive: true });
+    return () => { for (const name of events) window.removeEventListener(name, release); };
+  }, []);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return { active, jump };
