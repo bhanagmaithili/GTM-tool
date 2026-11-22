@@ -12,6 +12,7 @@ import { limitProblem } from "./limitsCheck";
 
 const h = vi.hoisted(() => ({ rows: [] as unknown[], error: false, save: vi.fn(), reset: vi.fn(), success: vi.fn(() => "toast-1"), dismiss: vi.fn() }));
 vi.mock("sonner", async (importOriginal) => ({ ...(await importOriginal<typeof import("sonner")>()), toast: Object.assign(vi.fn(), { success: h.success, dismiss: h.dismiss, error: vi.fn() }) }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: "ceo" } }) }));
 vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
   useWorkflowLimits: () => ({ isPending: false, isError: h.error, data: h.error ? undefined : h.rows }),
   useWorkflowSaveLimit: () => ({ mutate: h.save, isPending: false }),

@@ -7,8 +7,9 @@ import { ApiError } from "@/shared/api/http";
 import { SpendCapRow } from "./SpendCapRow";
 import { capProblem } from "./spendCapCheck";
 
-const h = vi.hoisted(() => ({ row: undefined as unknown, error: false, save: vi.fn(), reset: vi.fn(), success: vi.fn(() => "toast-1"), dismiss: vi.fn() }));
+const h = vi.hoisted(() => ({ role: "ceo", row: undefined as unknown, error: false, save: vi.fn(), reset: vi.fn(), success: vi.fn(() => "toast-1"), dismiss: vi.fn() }));
 vi.mock("sonner", async (importOriginal) => ({ ...(await importOriginal<typeof import("sonner")>()), toast: Object.assign(vi.fn(), { success: h.success, dismiss: h.dismiss, error: vi.fn() }) }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role: h.role } }) }));
 vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => ({
   useWorkflowSpendCap: () => ({ isPending: false, isError: h.error, data: h.error ? undefined : h.row }),
   useWorkflowSaveSpendCap: () => ({ mutate: h.save, isPending: false }),
@@ -17,7 +18,7 @@ vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => 
 }));
 
 const cap = (over: Record<string, unknown> = {}) => ({ cap_usd: 0, default_cap_usd: 0, overridden: false, estimate_usd: 0.5, counted_today_usd: 0, ...over });
-const start = (over: Record<string, unknown> = {}) => { h.success.mockClear(); h.dismiss.mockClear(); h.error = false; h.save.mockReset(); h.reset.mockReset(); h.row = cap(over); };
+const start = (over: Record<string, unknown> = {}) => { h.role = "ceo"; h.success.mockClear(); h.dismiss.mockClear(); h.error = false; h.save.mockReset(); h.reset.mockReset(); h.row = cap(over); };
 const wrap = () => render(<QueryClientProvider client={new QueryClient()}><SpendCapRow /></QueryClientProvider>);
 
 describe("capProblem", () => {
@@ -89,5 +90,21 @@ describe("Spend cap row", () => {
     h.error = true;
     const { container } = wrap();
     expect(container.textContent).toBe("");
+  });
+
+  it("for someone who is not the CEO, saving a cap above 0 is disabled with the reason; 0 and Reset still work", async () => {
+    start({ cap_usd: 4, overridden: true });
+    h.role = "marketing_head";
+    wrap();
+    const input = screen.getByLabelText("Daily cap (USD)");
+    await userEvent.clear(input);
+    await userEvent.type(input, "7");
+    expect(screen.getByText(/Only the CEO can allow real agent spend\./)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Save cap" }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.clear(input);
+    await userEvent.type(input, "0");
+    expect(screen.queryByText(/Only the CEO can allow/)).toBeNull();
+    expect((screen.getByRole("button", { name: "Save cap" }) as HTMLButtonElement).disabled).toBe(false); // setting 0 is allowed
+    expect((screen.getByRole("button", { name: "Reset to default" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
