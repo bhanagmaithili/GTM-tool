@@ -35,7 +35,7 @@ async def test_lists_groups_counts_and_tags_and_the_count_equals_the_list(api, d
     me, headers = await _person(db_session, "marketing")
     now = local_day("UTC").now
     late = await _task(db_session, me, "Late", now - timedelta(days=3))
-    await _task(db_session, me, "Audit thing", now + timedelta(hours=1), source="audit_finding", payload={"finding_id": str(uuid.uuid4())})
+    await _task(db_session, me, "Audit thing", now + timedelta(seconds=5), source="audit_finding", payload={"finding_id": str(uuid.uuid4())})
     await _task(db_session, me, "Far away", now + timedelta(days=30))
     await _task(db_session, me, "Undated", None)
     body = (await api.get(f"{URL}?tz=UTC", headers=headers)).json()
@@ -54,7 +54,7 @@ async def test_done_tab_newest_first(api, db_session):
     me, headers = await _person(db_session, "marketing")
     now = utc_now_naive()
     await _task(db_session, me, "Older", now, status="completed", completed=now - timedelta(days=2))
-    await _task(db_session, me, "Newer", now, status="completed", completed=now - timedelta(hours=1))
+    await _task(db_session, me, "Newer", now, status="completed", completed=now - timedelta(seconds=5))
     await _task(db_session, me, "Dismissed", now, status="dismissed", completed=now)
     assert [i["title"] for i in (await api.get(f"{URL}?tab=done", headers=headers)).json()["items"]] == ["Newer", "Older"]
 
