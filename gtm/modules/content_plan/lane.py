@@ -20,6 +20,12 @@ def of(run: Run) -> tuple[str, str | None]:
         return (run.slot_state or "to_plan"), None
     if project.is_project(run):
         return ("done" if (run.brief or {}).get("launch_on") else "running"), None
+    return of_piece(run)
+
+
+def of_piece(run: Run) -> tuple[str, str | None]:
+    """What the agent run behind a piece says about itself, whichever way the run was made. ``of`` gives a Plan slot's lane and only reads a started slot; a piece page and its Package again must not depend on that: a run the runner made has no
+    slot state at all, and one whose slot was put back still made the piece (Pillar piece, run 74fcd51c, 22 Nov 2026: the run said its package failed and the page said nothing)."""
     if run.agent_state in ("needs_attention", "failed"):
         return "needs_attention", run.agent_message
     if run.agent_state == "waiting" and run.agent_message and run.agent_message != WAITING_NOTE:
@@ -42,8 +48,8 @@ async def settle(session: AsyncSession, items: list[Any]) -> None:
     """A slot of a posted-by-hand channel (no packager in its plan) is never 'Not packaged': once its piece is approved it is Done, with the note that a person posts it. Reads the channel's plan, so it runs where the listing is built."""
     cache: dict[str, bool] = {}
     for item in items:
-        if item.lane != "needs_attention" or not (item.note or "").startswith("Not packaged"):
-            continue
+        if item.lane != "needs_attention" or not (item.note or "").startswith("Not packaged") or package_state.tried(item.note):
+            continue  # a package that was really tried and failed is never "posted by hand"
         key = item.channel or ""
         if key not in cache:
             cache[key] = await package_state.posted_by_hand(session, key)

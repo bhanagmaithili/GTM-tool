@@ -7,11 +7,11 @@ from urllib.parse import urlparse
 
 from sqlalchemy import false, or_, select
 
-from gtm.modules.content import linkedin_profiles, publish, tool_publish_flow
+from gtm.modules.content import linkedin_profiles, piece_extras, publish, tool_publish_flow
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_plan import flag
-from gtm.modules.content_plan.lane import of as lane_of
+from gtm.modules.content_plan.lane import of_piece as lane_of_piece
 from gtm.modules.content_publish import access, test_title
 from gtm.modules.content_sequences import agent_gate, package_state, package_view
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
@@ -166,13 +166,13 @@ async def piece_rows(session: DbSession, on: set[str], status: str | None, chann
 
 async def agent_note_of(session: DbSession, piece_id: uuid.UUID) -> str | None:
     """What the run that made this piece says about itself in plain words, when it matters to the person looking at the piece: waiting (with the agent's reason), drafting or packaging now, a failed draft, or an approved piece that was not packaged. Needs attention has its own line (attention_of); None otherwise."""
-    run = await session.scalar(select(Run).where(Run.piece_id == piece_id).order_by(Run.period_start.desc()).limit(1))
+    run = await piece_extras.run_of(session, piece_id)  # the same run the Package again button is read from (it is also found through the pieces the agent made)
     if run is None or run.agent_state == agent_gate.STATE:
         return None
     if run.agent_state == "waiting":
         return run.agent_message or None
-    lane, note = lane_of(run)
-    if (note or "").startswith("Not packaged") and await package_state.posted_by_hand(session, (await session.get(Piece, piece_id)).channel):
+    lane, note = lane_of_piece(run)  # not the Plan slot's lane: a run the runner made, or one whose slot was put back, still has a reason to show
+    if (note or "").startswith("Not packaged") and await package_state.posted_by_hand(session, (await session.get(Piece, piece_id)).channel, run):
         return None  # a posted-by-hand channel has no package stage: nothing to say
     return note if lane in ("needs_attention", "drafting", "packaging") else None
 
