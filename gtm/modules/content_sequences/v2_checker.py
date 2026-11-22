@@ -16,7 +16,7 @@ from dataclasses import replace
 from typing import Any
 
 from gtm.modules.content_sequences import agent_contract as contract
-from gtm.modules.content_sequences import v2_casestudy, v2_results, v2_wire
+from gtm.modules.content_sequences import v2_casestudy, v2_longform, v2_results, v2_wire
 from gtm.modules.content_sequences.v2_inputs import Refused, Source, size_of
 from gtm.modules.content_sequences.v2_specs import BRIEF, Spec
 
@@ -84,6 +84,20 @@ def _facts(src: Source, room: int, first: tuple[str, ...] = ()) -> list[Any]:
     return out
 
 
+def _add_rivals(src: Source, out: dict[str, Any]) -> None:
+    """A comparison page's typed rival research (the same blocks the Longform drafter was given: v2_longform.rival_blocks, each prefixed '<rival>: ') as approved facts AFTER the CRM's own, as many as fit the budget, so a claim the
+    notes support has a fact to match and one they do not still fails. No notes, no blocks; any other format is untouched."""
+    if _fmt(src) != "comparison":
+        return
+    rival = v2_longform.competitor_of(src) or "the competitor"
+    facts = out["approved_facts"]
+    for body in v2_longform.rival_blocks(src):
+        line = f"{rival}: {body}"
+        facts.append(line if FACTS_AS == "strings" else {"id": f"F{len(facts) + 1}", "fact": line})
+        if _weight(out) > BUDGET:
+            facts.pop()  # does not fit: skipped (a rival block has no CRM fact id, so nothing links back)
+
+
 def _ref(index: int) -> str:
     """What Studio calls the fact at this place in the list, in a claim's ``source``."""
     return f"approved_facts[{index}]" if FACTS_AS == "strings" else f"F{index + 1}"
@@ -123,6 +137,7 @@ def build(src: Source) -> dict[str, Any]:
     if fixed > BUDGET:
         raise Refused(TOO_LONG.format(n=fixed, limit=STUDIO_MAX))
     out["approved_facts"] = _facts(src, BUDGET - fixed, first)
+    _add_rivals(src, out)
     while out["approved_facts"] and _weight(out) > BUDGET:  # whatever the estimate missed: drop the last until it fits
         out["approved_facts"].pop()
         src.fact_ids.pop(_ref(len(out["approved_facts"])), None)
