@@ -1,7 +1,7 @@
 """ai_answers (AI answers (AEO) monitor, Studio agent 6ae9adcf… "Marketing AEO Monitor Agent"): what it is told, built from BeaconTrack at run time, and what its answer means. The contract is the Marketing agent's (PHASE2-STUDIO-CONTRACTS-23NOV.md, POINT 1).
 The agent asks no AI engine anything: it reads answers handed to it as text, two items at most per call. So the CRM collects them (BeaconTrack, read only), picks a BOUNDED set, and sends them in chunks of 2.
 
-INPUT per call (``query_of``): ``crm_run_id`` (never ``run_id``: that key switches the agent to a card-check reply), ``run_date``, ``items`` [{question_id, question, engine (chatgpt|perplexity|gemini|claude|google_aio|exa), answer_text (<= 6,000 chars),
+INPUT per call (``query_of``): ``crm_run_id`` (never ``run_id``: that key switches the agent to a card-check reply), ``run_date``, ``items`` [{question_id, question, engine (chatgpt|perplexity|gemini|claude|google_aio|exa), answer_text (whole, never cut; an answer over 6,000 chars is not sent),
 cited_urls[], previous (null: the CRM keeps no earlier answer)}] (<= 2), ``beacon_domains``, ``approved_facts`` (short true statements, required), ``tracked_vendors`` (the channel's competitor NAMES). Nothing else is sent.
 SCOPE (``plan``): the last finished week's newest answer for each prompt and engine; only those where Beacon was NOT cited; best priority first; at most ITEMS_PER_RUN (6 = 3 calls). The rest are counted in the notes, not sent.
 ONE GATE: ``prepare`` builds it all; ``inputs`` (what audits_run sends) and ``dry_run`` (the preflight: key names and sizes, never values) both call it. A refusal is the ``skip`` string in the mock's words (screen 6): no paid call.
@@ -49,6 +49,7 @@ NOT_CONNECTED = "Monitor not run: BeaconTrack is not connected. Nothing was sent
 NO_COMPETITORS = "Gaps cannot be found: no competitors are set. Add them under AI-answers tracking."
 EMPTY_LIST = "Needs input: the answer list was empty. The preflight shows what was sent. No paid run was made."
 NO_DOMAINS = "Gaps cannot be found: no competitor has a domain. Write them as Name (domain.com) under AI-answers tracking."  # not in the mock yet: Reqs to confirm the words
+TOO_LONG = "Monitor not run: every answer last week is longer than the agent accepts (6,000 characters). Nothing was spent."
 NOTHING_TO_CHECK = "Monitor not run: every answer last week already cited Beacon, so there is nothing to check. Nothing was spent."  # not in the mock yet: Reqs to confirm the words
 
 
@@ -160,14 +161,14 @@ def build_items(rows: list[dict[str, Any]], columns: list[str], prompt_rows: lis
             known = by_text.get(prompt) or {}
             qid = str(known.get(key_col)) if key_col and known.get(key_col) is not None else "q-" + hashlib.sha1(prompt.lower().encode()).hexdigest()[:12]  # noqa: S324 - an id, not a secret
             priority = known.get(pri_col) if pri_col and isinstance(known.get(pri_col), (int, float)) else 0
-            chosen[(prompt, engine)] = {"question_id": qid, "question": prompt, "engine": WIRE.get(engine, engine), "answer_text": answer[:ANSWER_CHARS], "cited_urls": urls, "previous": None,
+            chosen[(prompt, engine)] = {"question_id": qid, "question": prompt, "engine": WIRE.get(engine, engine), "answer_text": answer, "cited_urls": urls, "previous": None,
                                         "beacon_cited": seen or (not flag_col and _beacon_url(urls)), "priority": priority}
     return sorted(chosen.values(), key=lambda i: (i["question"], i["engine"])), []
 
 
 def select_items(items: list[dict[str, Any]], cap: int = ITEMS_PER_RUN) -> list[dict[str, Any]]:
-    """Only the pairs where Beacon was not cited, best priority first, at most ``cap``."""
-    return sorted((i for i in items if not i["beacon_cited"]), key=lambda i: (-i["priority"], i["question"], i["engine"]))[:cap]
+    """Only the pairs where Beacon was not cited AND whose whole answer fits what the agent accepts (never cut: the agent refuses a truncated answer), best priority first, at most ``cap``."""
+    return sorted((i for i in items if not i["beacon_cited"] and len(i["answer_text"]) <= ANSWER_CHARS), key=lambda i: (-i["priority"], i["question"], i["engine"]))[:cap]
 
 
 def sent(item: dict[str, Any]) -> dict[str, Any]:
@@ -226,6 +227,9 @@ async def plan(session: AsyncSession, today: date | None = None) -> tuple[Plan |
     if not items:
         return None, EMPTY_LIST, problems or [f"{len(rows)} answers were read for the week of {monday.isoformat()}, none was usable for the ticked engines ({', '.join(engines)})"]
     picked = select_items(items)
+    long = sum(1 for i in items if not i["beacon_cited"] and len(i["answer_text"]) > ANSWER_CHARS)
+    if not picked and long:
+        return None, TOO_LONG, [f"week of {monday.isoformat()}", f"{long} answers skipped: longer than {ANSWER_CHARS:,} characters"]
     if not picked:
         return None, NOTHING_TO_CHECK, [f"week of {monday.isoformat()}", f"{len(items)} answers, all cited Beacon"]
     facts = await _facts(session)
@@ -233,7 +237,7 @@ async def plan(session: AsyncSession, today: date | None = None) -> tuple[Plan |
         return None, needs_input("approved facts"), ["the CRM has no approved fact to give the agent"]
     base = {"run_date": today.isoformat(), "beacon_domains": list(BEACON_DOMAINS), "approved_facts": facts, "tracked_vendors": [v.name for v in vendors]}
     nameless = [v.name for v in vendors if not v.domain]
-    built = Plan(base, picked, len(items), sum(1 for i in items if not i["beacon_cited"]), [*problems, *([f"no domain for {', '.join(nameless)}: they are named to the agent but cannot make a gap (write Name (domain.com))"] if nameless else []), f"week of {monday.isoformat()}", f"{len(rows)} answers read", f"{len(picked)} of {len(items)} answers sent in {math.ceil(len(picked) / CHUNK)} calls (those where Beacon was not cited)"])
+    built = Plan(base, picked, len(items), sum(1 for i in items if not i["beacon_cited"]), [*problems, *([f"no domain for {', '.join(nameless)}: they are named to the agent but cannot make a gap (write Name (domain.com))"] if nameless else []), f"week of {monday.isoformat()}", f"{len(rows)} answers read", f"{len(picked)} of {len(items)} answers sent in {math.ceil(len(picked) / CHUNK)} calls (those where Beacon was not cited)", *([f"{long} answers skipped: longer than {ANSWER_CHARS:,} characters (never cut)"] if long else [])])
     return built, None, built.notes
 
 

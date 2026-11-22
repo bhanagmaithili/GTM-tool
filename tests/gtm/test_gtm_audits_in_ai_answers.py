@@ -201,13 +201,25 @@ def test_competitors_are_names_with_optional_domains():
     assert [(c.name, c.domain) for c in got] == [("Rival Corp", "rival.com"), ("Other Inc", "other.io"), ("Nameonly", None), ("solo.com", "solo.com")] and ai.competitors_of(None) == [] and ai.competitors_of(" , ") == []
 
 
-def test_answers_cut_to_six_thousand_and_beacon_cited_falls_back_to_a_beacon_address():
+def test_a_beacon_address_counts_as_cited_when_there_is_no_yes_no_column():
     columns = ["platform", "query", "response_snippet", "cited_url", "created_at"]
     items, _ = ai.build_items([{"platform": "claude", "query": "q", "response_snippet": "x" * 9000, "cited_url": "https://www.beacon.li/x", "created_at": "2026-11-17"}], columns, [], [], ["Claude"])
-    assert len(items[0]["answer_text"]) == 6000 and items[0]["beacon_cited"] is True and items[0]["question_id"].startswith("q-") and items[0]["engine"] == "claude"
+    assert len(items[0]["answer_text"]) == 9000 and items[0]["beacon_cited"] is True and items[0]["question_id"].startswith("q-") and items[0]["engine"] == "claude"  # never cut here
     unknown, _ = ai.build_items([{"platform": "SomeNewEngine", "query": "q", "response_snippet": "a", "created_at": "2026-11-17"}], ["platform", "query", "response_snippet", "created_at"], [], [], ["somenewengine"])
     assert unknown[0]["engine"] == "somenewengine"
     assert ai.build_items([{"platform": "x", "query": "q"}], ["platform", "query"], [], [], ["x"])[1] == ["the answers table has no answer text column"]
+
+
+async def test_an_answer_is_sent_whole_or_not_at_all(db_session, monkeypatch):
+    answers = [_row(1, "chatgpt", "How do I speed up SaaS implementations?", "w" * 9000, False, None, 18), _row(2, "claude", "Best implementation automation tools", "f" * 5000, False, None, 18)]
+    _connect(monkeypatch, _client(answers))
+    await _channel(db_session)
+    built, skip, notes = await ai.plan(db_session, TODAY)
+    assert skip is None and [(i["engine"], len(i["answer_text"])) for i in built.items] == [("claude", 5000)]  # 5,000 whole; the 9,000 one is skipped, never cut
+    assert any("1 answers skipped: longer than 6,000 characters" in n for n in notes) and all(len(i["answer_text"]) <= 6000 for c in range(len(built.chunks)) for i in built.query_of(c)["items"])
+    _connect(monkeypatch, _client(answers[:1]))
+    built, skip, notes = await ai.plan(db_session, TODAY)
+    assert built is None and skip == "Monitor not run: every answer last week is longer than the agent accepts (6,000 characters). Nothing was spent." and any("skipped" in n for n in notes)
 
 
 def test_cited_addresses_read_from_a_list_objects_json_or_text():
