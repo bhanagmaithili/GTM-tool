@@ -6,6 +6,7 @@
  */
 import type { PublishRowChannel } from './publishRowChannel';
 import type { PublishRowDestination } from './publishRowDestination';
+import type { PublishRowPackage } from './publishRowPackage';
 import type { PublishRowPostAddress } from './publishRowPostAddress';
 import type { PublishRowPostedAt } from './publishRowPostedAt';
 import type { PublishRowPostedBy } from './publishRowPostedBy';
@@ -23,6 +24,8 @@ export interface PublishRow {
   is_test?: boolean;
   /** What happens next, in plain words. */
   note: string;
+  /** The packager's package for this piece (message text, captions, link, how to share) when the run that made it holds one; empty otherwise, and for a stub's note or a raw Studio answer. */
+  package?: PublishRowPackage;
   piece_id: string;
   post_address?: PublishRowPostAddress;
   posted_at?: PublishRowPostedAt;

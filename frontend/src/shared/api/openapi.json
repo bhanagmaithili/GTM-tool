@@ -72147,6 +72147,70 @@
         "title": "PaceStep",
         "type": "object"
       },
+      "PackageCaption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "PackageCaption",
+        "type": "object"
+      },
+      "PackageView": {
+        "description": "What the packager made for this piece, shown on the Publish step. Display only: nothing here posts or sends.",
+        "properties": {
+          "captions": {
+            "items": {
+              "$ref": "#/components/schemas/PackageCaption"
+            },
+            "title": "Captions",
+            "type": "array"
+          },
+          "how_to_share": {
+            "description": "Steps for the person who shares it, in order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "How To Share",
+            "type": "array"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tracked link in the message.",
+            "title": "Link"
+          },
+          "message_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ready message (internal chat: at most 1,800 characters).",
+            "title": "Message Text"
+          }
+        },
+        "title": "PackageView",
+        "type": "object"
+      },
       "PageContext": {
         "properties": {
           "id": {
@@ -87126,6 +87190,17 @@
             "description": "What happens next, in plain words.",
             "title": "Note",
             "type": "string"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackageView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The packager's package for this piece (message text, captions, link, how to share) when the run that made it holds one; empty otherwise, and for a stub's note or a raw Studio answer."
           },
           "piece_id": {
             "format": "uuid",
