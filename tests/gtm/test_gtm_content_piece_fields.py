@@ -61,6 +61,16 @@ async def test_required_fields_are_said_in_words_on_the_read_and_on_send_for_rev
     assert (await api.post(f"{PIECES}/{piece['id']}/submit", headers=mine)).status_code == 200
 
 
+async def test_sources_and_own_page_links_are_rules_of_long_form_pieces_only(api, db_session):
+    await _flow_on(db_session, sources_required=True, internal_links="2")  # the V8 template on every channel
+    page, _, _, _ = await _piece(api, db_session, body="## Why\n\nJust words.\n")
+    assert {m["field"] for m in page["required_missing"]} == {"sources", "internal_links"}  # an article or page still reports both
+    post, _, _, _ = await _piece(api, db_session, body="A short post with no links or sources.", kind="post")
+    assert post["required_missing"] == []  # a social post, email, script or community answer needs neither
+    video, _, _, _ = await _piece(api, db_session, body="Scene one.", kind="video")
+    assert video["required_missing"] == []
+
+
 async def test_cta_and_editor_save_clear_and_refuse_a_bad_editor(api, db_session):
     await _flow_on(db_session)
     piece, mine, _, _ = await _piece(api, db_session)

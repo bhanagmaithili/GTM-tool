@@ -266,7 +266,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         found, notes = (pipeline.draft_of(parsed) if parsed is not None and pipeline.failure(parsed) is None else ([], None))
         error = error or pipeline.failure(parsed) or (pipeline.partly(parsed) if partial else None)
         checked = checker.parse(parsed) if found else None
-        v2_inputs.keep_email(run, parsed)  # the email drafter's subject/preheader/cta, for the Brevo packager
+        v2_inputs.keep_from_answer(run, studio, parsed)  # the email drafter's subject/preheader/cta (for the Brevo packager) and the approved facts the draft used
         if checked is not None and parsed is not None and parsed.get("brief"):
             checked["brief"] = parsed["brief"]  # kept with the check so a later re-check can send the brief
         if partial:
@@ -300,7 +300,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
     who, where = stage_gate.drafted_by(studio, LABEL)  # the stub says so: no Studio call
     for number, (piece, draft) in enumerate(zip(pieces, found, strict=False), start=1):
         suffix = f" (draft {number})" if len(found) > 1 else ""
-        piece.title = v2_inputs.keep_test_tag(run, draft["title"] or f"{seq.name} ({run.period_start.isoformat()}){suffix}")[:300]
+        piece.title = v2_inputs.land(run, studio, piece, draft["title"] or f"{seq.name} ({run.period_start.isoformat()}){suffix}")[:300]
         piece.body, piece.updated_at = draft["body"], now
         piece.status, piece.owner_id = "draft", drafter  # author first, for every kind: nothing goes to an approver until the author sends it for review
         said = f"{author_first.DRAFT_COMMENT}{who} {where}. " + (f"{checker.short_line({'check': draft['check']})} See the Checker panel. " if draft["check"] and checker.short_line({"check": draft["check"]}) else "") + (f"Warning: {draft['warning']}. " if draft.get("warning") else "") + author_first.READ_FIRST

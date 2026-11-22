@@ -12,4 +12,14 @@ def lift(parsed: dict[str, Any], result: dict[str, Any], out: dict[str, Any]) ->
     out = dict(out)
     for reader in v2_registry.readers():
         out = reader(parsed, result, out)
+    if sources := _claim_sources(result):
+        out["claim_sources"] = sources  # the F ids the draft says it used
     return out
+
+
+def _claim_sources(result: dict[str, Any]) -> list[str]:
+    """The approved-fact ids (F1..Fn) a draft's claims_used name: the result's own, or its first post's."""
+    posts = result.get("posts")
+    used = result.get("claims_used") or ((posts[0] or {}).get("claims_used") if isinstance(posts, list) and posts and isinstance(posts[0], dict) else None) or []
+    found = [str(c.get("source")).strip() for c in used if isinstance(c, dict) and c.get("source")]
+    return sorted({f for f in found if f.startswith("F") and f[1:].isdigit()}, key=lambda f: int(f[1:]))

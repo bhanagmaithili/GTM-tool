@@ -97,3 +97,19 @@ def test_the_long_checker_never_reads_clean_when_a_line_is_unsupported():
     assert got["verdict"] == "flag" and got["unsupported_lines"] == ["Beacon cuts setup by 60%"] and "not supported" in got["summary"]  # pass lowered to flag
     short = pipeline.answer({**env, "workflow": "Mkt v2 Checker Short Formats"})["check"]
     assert short["verdict"] == "pass"  # the short-format checker is read as before
+
+
+def test_the_facts_a_draft_used_land_on_the_piece_through_the_f_id_map():
+    from types import SimpleNamespace
+
+    from gtm.modules.content_sequences import v2_inputs
+
+    parsed = pipeline.answer(SOCIAL)
+    assert parsed["claim_sources"] == ["F2"]
+    studio = SimpleNamespace(request={"fact_ids": {"F1": "fact-uuid-1", "F2": "fact-uuid-2"}})
+    run, piece = SimpleNamespace(brief=None, theme=None), SimpleNamespace(fact_ids=[], title="")
+    v2_inputs.keep_from_answer(run, studio, parsed)
+    assert studio.request["claim_fact_ids"] == ["fact-uuid-2"]
+    assert v2_inputs.land(run, studio, piece, "A title") == "A title" and piece.fact_ids == ["fact-uuid-2"]  # "an approved fact" now counts as the piece's source
+    v2_inputs.land(run, studio, piece, "Again")
+    assert piece.fact_ids == ["fact-uuid-2"]  # once

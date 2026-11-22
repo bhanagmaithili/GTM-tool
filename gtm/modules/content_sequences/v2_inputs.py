@@ -146,7 +146,21 @@ def keep_test_tag(run: Any, title: str) -> str:
 
 
 
-def keep_email(run: Any, parsed: Any) -> None:
-    """The Email Drafter's subject, preheader and call to action (read from its answer) are kept on the run's brief["email"], where the Brevo packager's input reads them later. Only the words; nothing else changes."""
-    if isinstance(parsed, dict) and isinstance(parsed.get("email_parts"), dict):
+def keep_from_answer(run: Any, studio: Any, parsed: Any) -> None:
+    """What a v2 answer leaves on the run: the Email Drafter's subject, preheader and call to action (run.brief["email"], read later by the Brevo packager) and the CRM fact ids its claims_used named (F1..Fn mapped back through the
+    ids kept when the input was built), for ``land`` to put on the piece. Only words and ids; nothing else changes."""
+    if not isinstance(parsed, dict):
+        return
+    if isinstance(parsed.get("email_parts"), dict):
         run.brief = {**(run.brief if isinstance(run.brief, dict) else {}), "email": parsed["email_parts"]}
+    sent = (studio.request or {}).get("fact_ids") or {}
+    if used := [sent[f] for f in parsed.get("claim_sources") or [] if f in sent]:
+        studio.request = {**(studio.request or {}), "claim_fact_ids": used}
+
+
+def land(run: Any, studio: Any, piece: Any, title: str) -> str:
+    """The piece's title (with its Test tag kept) and, when the draft named the approved facts it used, those facts on the piece (piece.fact_ids), so "an approved fact" counts as its source."""
+    used = (studio.request or {}).get("claim_fact_ids") or []
+    if used:
+        piece.fact_ids = list(dict.fromkeys([*(piece.fact_ids or []), *used]))
+    return keep_test_tag(run, title)

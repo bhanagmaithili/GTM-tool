@@ -74,6 +74,9 @@ def _internal_links(body: str) -> int:
     return sum(1 for url in _LINK.findall(body or "") if url.startswith("/") or "beacon.li" in url)
 
 
+LONG_FORM = ("article", "page", "comparison_page", "listing", "case_study")  # the piece kinds that open the rich editor: the only ones the own-page-links and sources rules apply to
+
+
 def missing(piece: Piece, record: ChannelRecord, files: int = 0) -> list[tuple[str, str]]:
     """[(field, plain-words reason)] for each ticked required field that is still empty. Cover image is the piece's own cover file; Attachments is its file count (``files``)."""
     tpl = _template(record)
@@ -96,13 +99,14 @@ def missing(piece: Piece, record: ChannelRecord, files: int = 0) -> list[tuple[s
         out.append(("attachments", "Attach at least one file (Attachments)."))
     if "Call to action" in ticked and not (piece.cta_text or (draft and (draft.cta or draft.cta_blocks))):
         out.append(("cta", "Add a call to action (Call to action box)."))
-    if ("Sources" in ticked or tpl.get("sources_required") is True) and not (piece.fact_ids or _SOURCE.search(body) or _LINK.search(body)):
+    long_form = piece.kind in LONG_FORM  # own-page links and "a source" are rules of a page or article; a social post, email, script or community answer needs neither (the channel's Required fields ticks still apply)
+    if ("Sources" in ticked or (tpl.get("sources_required") is True and long_form)) and not (piece.fact_ids or _SOURCE.search(body) or _LINK.search(body)):
         out.append(("sources", "Add a source: an approved fact, a [S:…] tag or a link to the source."))
     try:
         least = int(tpl.get("internal_links") or 0)
     except (TypeError, ValueError):
         least = 0
-    if least and body.strip() and _internal_links(body) < least:
+    if long_form and least and body.strip() and _internal_links(body) < least:
         out.append(("internal_links", f"Link to at least {least} of our own pages (it has {_internal_links(body)})."))
     return out
 
