@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AiAnswersPage from "./AiAnswersPage";
@@ -36,6 +36,8 @@ describe("a run status the screen does not know never crashes the page", () => {
     vi.restoreAllMocks();
     stubApi(aiAnswers({ gaps: [{ id: "g", prompt: "An odd gap", engine: "X", cited_instead: [], seen_weeks: 1, status: "queued" as never }] }));
     show(<AiAnswersPage />);
+    fireEvent.change(await screen.findByLabelText(/Status/), { target: { value: "" } }); // the default Open filter hides a status that is not open; All shows it, as given
     expect(await screen.findByText("An odd gap")).toBeTruthy();
+    expect(screen.getByText("queued")).toBeTruthy();
   });
 });
