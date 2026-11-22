@@ -91,7 +91,7 @@ def _pick_latest(rows: list[dict[str, Any]], columns: list[str]) -> list[dict[st
 
 
 def build_items(rows: list[dict[str, Any]], columns: list[str], prompt_rows: list[dict[str, Any]], prompt_columns: list[str], engines: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
-    """(items, problems): the newest answer for each prompt and engine, with its text and the addresses it cited. ``problems`` names a column that is missing (the preflight shows it)."""
+    """(items, problems): for each prompt and engine the newest answer's text and the addresses cited across the week. ``problems`` names a column that is missing (the preflight shows it)."""
     engine_col, answer_col, cited_col, prompt_col = (bt.pick(columns, w) for w in (bt.ENGINE_COLUMNS, bt.ANSWER_COLUMNS, bt.CITED_COLUMNS, bt.PROMPT_COLUMNS))
     problems = [f"the answers table has no {label} column" for label, col in (("engine", engine_col), ("answer text", answer_col), ("prompt", prompt_col)) if col is None]
     if problems:
@@ -105,7 +105,9 @@ def build_items(rows: list[dict[str, Any]], columns: list[str], prompt_rows: lis
         engine = DISPLAY.get(aeo_metrics.engine_slug(row.get(engine_col)), str(row.get(engine_col) or "").strip())
         answer = str(row.get(answer_col) or "").strip()
         if prompt and answer and engine in engines:
-            chosen[(prompt, engine)] = {"prompt": prompt, "engine": engine, "answer_text": answer, "cited_urls": bt.url_list(row.get(cited_col)) if cited_col else []}
+            urls = bt.url_list(row.get(cited_col)) if cited_col else []
+            before = chosen.get((prompt, engine))
+            chosen[(prompt, engine)] = {"prompt": prompt, "engine": engine, "answer_text": answer, "cited_urls": list(dict.fromkeys([*(before["cited_urls"] if before else []), *urls]))[:bt.MAX_URLS]}  # the newest answer's text; every address cited in the week (BeaconTrack keeps ONE cited_url per answer row)
     return sorted(chosen.values(), key=lambda i: (i["prompt"], i["engine"])), []
 
 
@@ -148,7 +150,7 @@ async def prepare(session: AsyncSession, today: date | None = None) -> tuple[dic
     items, problems = build_items(rows, columns, prompt_rows, prompt_columns, engines)
     if not items:
         return {}, EMPTY_LIST, problems or [f"{len(rows)} answers were read for the week of {monday.isoformat()}, none was usable for the ticked engines ({', '.join(engines)})"]
-    prompts = list(dict.fromkeys([p for p in (str(r.get(bt.pick(prompt_columns, bt.PROMPT_TEXT_COLUMNS)) or "").strip() for r in prompt_rows) if p] or [i["prompt"] for i in items]))[:200]
+    prompts = list(dict.fromkeys([p for p in (str(r.get(bt.pick(prompt_columns, bt.PROMPT_TEXT_COLUMNS)) or "").strip() for r in prompt_rows if r.get("active") is not False) if p] or [i["prompt"] for i in items]))[:200]
     data = _fit({"run_date": today.isoformat(), "items": items, "beacon_domains": list(BEACON_DOMAINS), "competitors": competitors, "engines": engines, "prompts": prompts, "callback": CALLBACK})
     notes = [f"week of {monday.isoformat()}", f"{len(rows)} answers read", f"{len(data['items'])} of {len(items)} items sent"]
     return {k: v for k, v in data.items() if k in KEYS}, None, [*problems, *notes]

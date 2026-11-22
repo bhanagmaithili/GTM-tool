@@ -70,7 +70,7 @@ async def test_the_monitor_gets_the_weeks_answers_from_beacontrack_in_the_agents
     by = {(i["prompt"], i["engine"]): i for i in data["items"]}
     assert len(by) == 3 and all(set(i) == {"prompt", "engine", "answer_text", "cited_urls"} for i in data["items"])
     one = by[("How do I speed up SaaS implementations?", "ChatGPT")]
-    assert one["answer_text"].startswith("NEWER") and one["cited_urls"] == ["https://rival.com/guide"]  # the newest answer for a prompt and engine
+    assert one["answer_text"].startswith("NEWER") and one["cited_urls"] == ["https://rival.com/guide", "https://beacon.li/blog/speed"]  # the newest answer's text; the addresses cited across the week
     assert by[("Best implementation automation tools", "Claude")]["cited_urls"] == ["https://rival.com/tools", "https://other.io/x"]  # text cell
     assert by[("What is an AI implementation agent?", "Google AI Overviews")]["cited_urls"] == ["https://beacon.li/agent"]  # JSON text cell
     assert not any(i["engine"] == "Perplexity" for i in data["items"]) and data["prompts"] == [p["text"] for p in PROMPTS]
@@ -192,3 +192,30 @@ async def test_rows_shaped_like_the_real_aeo_mentions_and_tracked_queries_tables
     assert skip is None
     assert {(i["prompt"], i["engine"]) for i in data["items"]} == {("How do I speed up SaaS implementations?", "ChatGPT"), ("Best implementation automation tools", "Google AI Overviews"), ("Best implementation automation tools", "Claude")}
     assert next(i for i in data["items"] if i["engine"] == "ChatGPT")["answer_text"] == "Use templates; see Rival." and data["prompts"] == [q["query_text"] for q in queries]
+
+
+async def test_the_real_row_shapes_one_cited_url_per_answer_row_become_a_list_per_prompt_and_engine(db_session, monkeypatch):
+    """Data's read (23 Nov): aeo_mentions rows have cited (boolean) and cited_url (ONE text address or null), no list, no prompt id; the answers join to aeo_tracked_queries by query text; created_at is ISO text with a time zone."""
+    openapi = {"definitions": {"aeo_tracked_queries": {"properties": {"id": {}, "site_id": {}, "query_text": {}, "category": {}, "prompt_type": {}, "priority": {}, "active": {}, "created_at": {}, "updated_at": {}}},
+                               "aeo_mentions": {"properties": {"id": {}, "site_id": {}, "platform": {}, "query": {}, "response_snippet": {}, "sentiment": {}, "cited": {}, "cited_url": {}, "rank": {}, "created_at": {}}}}}
+    queries = [{"id": "p1", "site_id": "beacon-li", "query_text": "best AI implementation platform for enterprise", "category": "General", "prompt_type": "generic", "priority": 5, "active": True},
+               {"id": "p2", "site_id": "beacon-li", "query_text": "retired prompt", "category": "General", "prompt_type": "generic", "priority": 1, "active": False}]
+
+    def row(n, url, cited, text, day):
+        return {"id": f"a{n}", "site_id": "beacon-li", "platform": "chatgpt", "query": "best AI implementation platform for enterprise", "response_snippet": text, "sentiment": "neutral", "cited": cited, "cited_url": url, "rank": None, "created_at": f"2026-11-{day}T09:06:43.251166+00:00"}
+
+    rows = [row(1, None, False, "First look.", 17), row(2, "https://www.beacon.li/", True, "Second look names Beacon.", 18), row(3, "https://rival.com/guide", False, "Newest look names Rival.", 20), row(4, "https://www.beacon.li/", True, "dup", 19)]
+    seen: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.path, request.url.params.multi_items()))
+        return httpx.Response(200, json={"/rest/v1/": openapi, "/rest/v1/aeo_tracked_queries": queries, "/rest/v1/aeo_mentions": rows}.get(request.url.path, []))
+
+    _connect(monkeypatch, BeaconTrack("https://abcd1234.supabase.co", "sb_publishable_x", "aeo_tracked_queries", "aeo_mentions", httpx.AsyncClient(transport=httpx.MockTransport(handler))))
+    await _channel(db_session, {"competitors": "Rival", "engines": ["ChatGPT"]})
+    data, skip, notes = await ai.prepare(db_session, TODAY)
+    assert skip is None and len(data["items"]) == 1, notes
+    item = data["items"][0]
+    assert item["answer_text"] == "Newest look names Rival." and item["cited_urls"] == ["https://www.beacon.li/", "https://rival.com/guide"]  # the newest text, every address cited in the week, once each
+    assert data["prompts"] == ["best AI implementation platform for enterprise"]  # the inactive prompt is not sent
+    assert ("order", "created_at.asc,id.asc") in [p for path, params in seen if path == "/rest/v1/aeo_mentions" for p in params]  # a stable order for paging

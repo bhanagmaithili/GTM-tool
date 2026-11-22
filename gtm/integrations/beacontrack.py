@@ -169,5 +169,5 @@ class BeaconTrack:
         when = pick(columns, DATE_COLUMNS)
         if when is None:
             raise ToolError(f"The answers table {self.answers_table} has no date column I can read (looked for: {', '.join(DATE_COLUMNS)}). Its columns: {', '.join(columns) or 'none seen'}.")
-        params = [("select", "*"), (when, f"gte.{monday.isoformat()}T00:00:00"), (when, f"lt.{(monday + timedelta(days=7)).isoformat()}T00:00:00")]
+        params = [("select", "*"), (when, f"gte.{monday.isoformat()}T00:00:00"), (when, f"lt.{(monday + timedelta(days=7)).isoformat()}T00:00:00"), ("order", f"{when}.asc,id.asc")]  # a stable order: Supabase returns rows unsorted, and a page boundary must not repeat or skip a row
         return await self._rows(self.answers_table, params), columns
