@@ -22,6 +22,9 @@ function flowSteps(piece: ContentPieceDetail, flow: FlowStep[], attention?: stri
   const pointer = pointerOf(piece.status, flow);
   const rounds = piece.events.filter((event) => event.kind === "sent_back").length;
   const steps: Step[] = flow.map((step, i) => ({ label: step.label, who: step.person, state: i < pointer ? "done" : i === pointer ? "current" : "waiting" }));
+  const asset = assetStepOf(flow);
+  const assetLine = asset ? steps[flow.indexOf(asset)] : undefined;
+  if (assetLine && !piece.link) assetLine.note = NO_ASSET; // the step is not silently "Done" with nothing behind it
   const first = steps.find((step) => step.state === "current") ?? steps[steps.length - 1];
   if (first && rounds && (piece.status === "draft" || piece.status === "sent_back")) first.note = `Sent back ${rounds} time${rounds === 1 ? "" : "s"}`;
   const now = steps.find((step) => step.state === "current");
@@ -57,3 +60,10 @@ export function stepsOf(piece: ContentPieceDetail, attention?: string | null, fl
   if (attention && now) Object.assign(now, { state: "attention", note: attention }); // the agent's answer failed its contract: the step it is on says so, with Studio's reason
   return steps;
 }
+
+/** The channel's Asset (design) step, if it has one: a video's file is made outside the CRM, so the step takes a LINK to it (Drive, Figma, YouTube unlisted or any web address). No file is uploaded or stored here. */
+export function assetStepOf(flow: FlowStep[]): FlowStep | undefined {
+  return flow.find((step) => step.kind === "agent" && /asset|design/i.test(step.label));
+}
+
+export const NO_ASSET = "No asset linked yet";

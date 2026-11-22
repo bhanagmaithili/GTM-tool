@@ -208,3 +208,55 @@ describe("who it is for (a founder or leader post goes to the person it is writt
     await waitFor(() => expect((screen.getByRole("button", { name: "Send for review" }) as HTMLButtonElement).disabled).toBe(false));
   });
 });
+
+describe("PiecePage: the Asset (design) step takes a link", () => {
+  const steps = [{ label: "Draft", kind: "agent", person: "Harika" }, { label: "Create design or asset", kind: "agent", person: "Vinay" }, { label: "Approval", kind: "approve", person: "Raghav" }];
+  const author = { status: "draft", kind: "video", channel: "YouTube", can_edit: true, can_review: false, can_submit: true };
+  beforeEach(() => { for (const f of Object.values(api)) f.mockReset(); api.change.mockResolvedValue({}); api.submit.mockResolvedValue({}); });
+
+  it("says there is no asset yet, warns at Send for review, and still lets it go", async () => {
+    open(piece(author), { open: true, steps } as never);
+    expect((await screen.findAllByText("No asset linked yet")).length).toBe(2); // the block and the stepper note
+    expect(screen.getByText(/You can still send it for review/)).toBeTruthy();
+    const send = screen.getByRole("button", { name: "Send for review" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(false);
+    await userEvent.click(send);
+    await waitFor(() => expect(api.submit).toHaveBeenCalled());
+    expect(api.toast).toHaveBeenCalledWith("Sent for review without an asset link");
+  });
+
+  it("saves the link through the piece change route, and refuses a non-web address on the spot", async () => {
+    open(piece(author), { open: true, steps } as never);
+    const input = await screen.findByLabelText("Link to the asset");
+    await userEvent.type(input, "ftp://x");
+    expect(screen.getByText("The link must start with http:// or https://")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Save link" }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.clear(input);
+    await userEvent.type(input, "https://drive.google.com/file/d/abc");
+    await userEvent.click(screen.getByRole("button", { name: "Save link" }));
+    await waitFor(() => expect(api.change).toHaveBeenCalledWith({ pieceId: "p1", data: { link: "https://drive.google.com/file/d/abc" } }));
+  });
+
+  it("shows reviewers the link to open, with no edit box and no warning", async () => {
+    open(piece({ ...author, status: "in_review", can_edit: false, can_review: true, can_submit: false, link: "https://figma.com/file/x" }), { open: true, steps } as never);
+    const open_ = await screen.findByRole("link", { name: "Open the asset" });
+    expect(open_.getAttribute("href")).toBe("https://figma.com/file/x");
+    expect(screen.queryByLabelText("Link to the asset")).toBeNull();
+    expect(screen.queryByText("No asset linked yet")).toBeNull();
+  });
+
+  it("a channel with no asset step shows no asset block at all", async () => {
+    open(piece(author), { open: true, steps: steps.filter((s) => s.label !== "Create design or asset") } as never);
+    await screen.findByRole("button", { name: "Send for review" });
+    expect(screen.queryByText("No asset linked yet")).toBeNull();
+  });
+});
+
+describe("PiecePage: the stepper does not show an empty Asset step as plainly done", () => {
+  it("notes 'No asset linked yet' on the step until a link is saved", () => {
+    const flow = [{ label: "Create design or asset", kind: "agent", person: "Vinay" }, { label: "Approval", kind: "approve", person: "Raghav" }];
+    const base = piece({ status: "in_review" }) as never;
+    expect(stepsOf(base, null, flow)[0].note).toBe("No asset linked yet");
+    expect(stepsOf(piece({ status: "in_review", link: "https://x.test/a" }) as never, null, flow)[0].note).toBeUndefined();
+  });
+});

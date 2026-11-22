@@ -25,8 +25,9 @@ import { useMarkPosted } from "../publish/publishApi";
 import { AccountPicker } from "./AccountPicker";
 import { PersonPicker } from "./PersonPicker";
 import { AgentNote } from "./AgentNote";
+import { AssetLink } from "./AssetLink";
 import { PieceStepper } from "./PieceStepper";
-import { currentPerson, stepsOf } from "./steps";
+import { NO_ASSET, assetStepOf, currentPerson, stepsOf } from "./steps";
 import type { FlowStep } from "./piecePageApi";
 import { usePieceDoor } from "./piecePageApi";
 
@@ -77,6 +78,8 @@ function Body({ piece, attention, agentNote, flow, isTest }: { piece: ContentPie
   const markPosted = useMarkPosted();
   const [address, setAddress] = useState("");
 
+  const assetStep = assetStepOf(flow);
+  const noAsset = !!assetStep && !piece.link; // a warning at Send for review, never a block
   const currentStep = stepsOf(piece, attention, flow).find((step) => step.state === "current" || step.state === "attention");
   const run = async (action: () => Promise<unknown>, done: string | ((result: unknown) => string), clear = false) => {
     try {
@@ -107,15 +110,17 @@ function Body({ piece, attention, agentNote, flow, isTest }: { piece: ContentPie
           {piece.accepted_fail ? <p className="text-sm text-fg-muted">Accepted with {piece.accepted_fail.count} Checker fail{piece.accepted_fail.count === 1 ? "" : "s"}: {piece.accepted_fail.reason}</p> : null}
           {needsPerson ? <PersonPicker piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} /> : null}
           {needsAccount ? <AccountPicker piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} /> : null}
+          {assetStep ? <AssetLink key={piece.link ?? ""} piece={piece} step={assetStep} busy={busy} save={(link) => void run(() => change.mutateAsync({ pieceId: piece.id, data: { link } }), link ? "Asset link saved" : "Asset link removed")} /> : null}
           <Field label="Draft">
             <Textarea rows={16} value={text} readOnly={!piece.can_edit} className={piece.can_edit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => setText(event.target.value)} />
           </Field>
           <div className="flex flex-wrap gap-2">
             {piece.can_edit ? <Button disabled={busy || empty || text === piece.body} onClick={() => void run(save, "Draft saved")}>Save draft</Button> : null}
             {piece.can_submit ? (
-              <Button variant="primary" disabled={busy || empty || checkerPending || noAccount} onClick={() => void run(async () => { if (text !== piece.body) await save(); await submit.mutateAsync({ pieceId: piece.id }); }, "Sent for review")}>Send for review</Button>
+              <Button variant="primary" disabled={busy || empty || checkerPending || noAccount} onClick={() => void run(async () => { if (text !== piece.body) await save(); await submit.mutateAsync({ pieceId: piece.id }); }, noAsset ? "Sent for review without an asset link" : "Sent for review")}>Send for review</Button>
             ) : null}
             {piece.can_edit && !piece.can_submit ? <span className="self-center text-sm text-fg-muted">Pick an approver to send it for review.</span> : null}
+            {piece.can_submit && noAsset ? <span className="self-center text-sm text-warning">{NO_ASSET}. You can still send it for review.</span> : null}
             {piece.can_submit && noAccount ? <span className="self-center text-sm text-fg-muted">Send for review needs {needsPerson ? "the person it is for" : "the customer account"}: pick one above.</span> : null}
             {piece.can_submit && checkerPending ? <span className="self-center text-sm text-fg-muted">Send for review waits for the Checker to read the draft.</span> : null}
           </div>
