@@ -20,14 +20,18 @@ def _template(channel: dict) -> ChannelTemplate:
 
 
 def _own(template: ChannelTemplate, stage: str) -> str:
-    """The name written on the stage's own step, by the plain reading of the template (independent of agent_binding)."""
+    """The name written on the stage's own step, read plainly (independent of agent_binding): checker/package by their agent_action; of the agent steps with no agent_action, the LAST is the draft and the earlier ones the research (labels are never read)."""
+    agent_steps = [s for s in template.steps if s.kind == "agent"]
+    plain = [s for s in agent_steps if not s.agent_action]
+    drafted = any(s.agent_action == "draft" for s in agent_steps)
+
+    def role(s) -> str | None:
+        if s.agent_action:
+            return {"checker": "recheck"}.get(s.agent_action, s.agent_action)
+        return "draft" if (s is plain[-1] and not drafted) else "research" if s.kind == "agent" else None
+
     for s in template.steps:
-        label = (s.label or "").lower()
-        if not s.enabled or not (s.studio_agent or "").strip() or s.studio_agent.strip().lower() == "none":
-            continue
-        research = s.kind == "agent" and (s.agent_action in ("research",) or (s.agent_action is None and label.startswith("research")))
-        draft = s.kind == "agent" and not research and s.agent_action in (None, "draft")
-        if (stage == "research" and research) or (stage == "draft" and draft) or (stage == "recheck" and s.agent_action == "checker") or (stage == "package" and s.agent_action == "package"):
+        if s.enabled and (s.studio_agent or "").strip().lower() not in ("", "none") and role(s) == stage and (s.kind == "agent" or stage in ("recheck", "package")):
             return s.studio_agent.strip()
     return ""
 
@@ -67,3 +71,15 @@ def test_the_esk_shape_is_a_real_draft_agent_with_the_stub_research():
                                  TemplateStep(kind="review", label="Author review", agent_action="checker", studio_agent="checker-short-formats"), TemplateStep(kind="publish", label="Publish", agent_action="package", studio_agent="internal-chat-packager")])
     assert [(r["stage"], r["agent"], r["kind"]) for r in agent_binding.preflight(esk)] == [("research", "stub (test)", "stub"), ("draft", "social-drafter", "real"), ("recheck", "checker-short-formats", "real"), ("package", "internal-chat-packager", "real")]
     assert channel_template  # keeps the import honest for the registry-driven names above
+
+
+@pytest.mark.parametrize("name", ["Community answers", "Reddit and communities"])
+def test_find_threads_is_research_and_draft_is_the_draft(name):
+    channel = next(c for c in DATA if c["channel"] == name)
+    assert [s["label"] for s in channel["steps"] if s["kind"] == "agent" and not s["agent_action"]] == ["Find threads", "Draft"]  # Data's export: no agent_action on either, so the position decides
+    template = _template(channel)
+    real_draft = template.model_copy(update={"steps": [st.model_copy(update={"studio_agent": "community-answer"}) if st.label == "Draft" else st for st in template.steps]})
+    assert agent_binding.stage_name(real_draft, "research") == "stub (test)" and agent_binding.stage_name(real_draft, "draft") == "community-answer"  # a stub on Find threads never makes the draft stub
+    assert {r["stage"]: r["agent"] for r in agent_binding.preflight(real_draft)} == {"research": "stub (test)", "draft": "community-answer", "package": None}
+    real_find = template.model_copy(update={"steps": [st.model_copy(update={"studio_agent": "research"}) if st.label == "Find threads" else st for st in template.steps]})
+    assert agent_binding.stage_name(real_find, "research") == "research" and agent_binding.stage_name(real_find, "draft") == "stub (test)"

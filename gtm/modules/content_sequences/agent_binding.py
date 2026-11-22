@@ -44,15 +44,21 @@ class Binding:
 ACTION_OF = {"draft": "draft", "redraft": "draft", "research": "research", "recheck": "checker", "package": "package"}  # the stage a run is in -> the template step's agent action that names its agent
 
 
-def action_of(step) -> str | None:  # noqa: ANN001
-    """What a step's agent does: its own agent_action; an agent step with none is the research step when its label says Research, else the draft step. Never 'the first agent step'."""
-    if getattr(step, "agent_action", None):
-        return step.agent_action
-    return None if step.kind != "agent" else ("research" if (step.label or "").strip().lower().startswith("research") else "draft")
+def actions_of(steps) -> list[str | None]:  # noqa: ANN001
+    """What each step's agent does, by POSITION, never by label: a step's own agent_action wins. Agent steps with none: when the template says which one drafts, the others research; otherwise the LAST is the draft and any
+    earlier one is research or find-threads. Steps that are not agent steps have none. (Switched-off steps still count for position.)"""
+    steps = list(steps)
+    plain = [i for i, s in enumerate(steps) if s.kind == "agent" and not getattr(s, "agent_action", None)]
+    drafted = any(s.kind == "agent" and getattr(s, "agent_action", None) == "draft" and getattr(s, "enabled", True) for s in steps)
+    out: list[str | None] = [getattr(s, "agent_action", None) or None for s in steps]
+    for i in plain:
+        out[i] = "draft" if (i == plain[-1] and not drafted) else "research"
+    return out
 
 
 def _agent_in(template, label: str | None, action: str) -> str:  # noqa: ANN001
-    named = [s for s in (template.steps if template else []) if getattr(s, "enabled", True) and action_of(s) == action and (action in ("checker", "package") or s.kind == "agent") and (s.studio_agent or "").strip().lower() not in ("", "none")]
+    steps = list(template.steps) if template else []
+    named = [s for s, act in zip(steps, actions_of(steps), strict=True) if getattr(s, "enabled", True) and act == action and (action in ("checker", "package") or s.kind == "agent") and (s.studio_agent or "").strip().lower() not in ("", "none")]
     pick = next((s for s in named if label and s.label == label), named[0] if named else None)
     return (pick.studio_agent or "").strip() if pick else ""
 
@@ -76,8 +82,11 @@ STAGE_LABEL = {"research": "Research", "draft": "Draft", "recheck": "Check", "pa
 
 def preflight(template) -> list[dict[str, str | None]]:  # noqa: ANN001
     """What each stage the template has would run, read only: {stage, label, agent, kind} with kind real | stub | none (none = the run would be refused). Calls nothing and writes nothing."""
+    steps = list(template.steps) if template else []
+    acts = actions_of(steps)
+
     def has(stage: str) -> bool:
-        return any(getattr(s, "enabled", True) and (action_of(s) == ACTION_OF[stage] or (stage == "recheck" and s.kind == "review") or (stage == "package" and s.kind == "publish")) for s in (template.steps if template else []))
+        return any(getattr(s, "enabled", True) and (a == ACTION_OF[stage] or (stage == "recheck" and s.kind == "review") or (stage == "package" and s.kind == "publish")) for s, a in zip(steps, acts, strict=True))
 
     rows = []
     for stage in STAGES:
@@ -99,7 +108,8 @@ async def resolve(session: AsyncSession, seq: Sequence, run: Run) -> Binding | N
     if not await run_steps.new_flow_on(session, seq):
         return None
     refuse = Binding(name="", slot_key=None, refusal=PICK)
-    step = next((s for s in (await run_template.of_run(session, run)).steps if s.kind == "agent" and action_of(s) == "draft"), None)  # the DRAFT step, never the first agent step (a Research step set to stub must not decide the draft)
+    run_steps_ = list((await run_template.of_run(session, run)).steps)
+    step = next((s for s, a in zip(run_steps_, actions_of(run_steps_), strict=True) if s.kind == "agent" and a == "draft"), None)  # the DRAFT step, never the first agent step (a Research step set to stub must not decide the draft)
     if step is None:
         return refuse
     setup = await _setup_of(session, seq)

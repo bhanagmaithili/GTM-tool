@@ -42,7 +42,7 @@ def test_a_real_research_step_does_not_stop_a_stub_draft(monkeypatch):
 
 
 def test_no_draft_step_is_the_refusal(monkeypatch):
-    assert _resolve(monkeypatch, {"template": {"steps": [{"kind": "agent", "label": "Research", "studio_agent": "deep"}]}}, run_labels=("Research",)).refusal == agent_binding.PICK
+    assert _resolve(monkeypatch, {"template": {"steps": [{"kind": "agent", "label": "Research", "agent_action": "research", "studio_agent": "deep"}]}}, run_labels=("Research",)).refusal == agent_binding.PICK
     assert _resolve(monkeypatch, _setup("deep", None)).refusal == agent_binding.PICK
 
 
