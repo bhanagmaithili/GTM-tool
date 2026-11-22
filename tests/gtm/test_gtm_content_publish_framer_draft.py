@@ -169,3 +169,12 @@ async def test_the_existing_check_marks_it_posted_once_a_person_makes_it_live_in
     await db_session.commit()
     shown = (await api.get(URL, headers=s["mine"])).json()["rows"]
     assert shown[0]["state"] == "posted" and shown[0]["framer"]["state"] == "live"
+
+
+async def test_the_piece_page_says_draft_in_framer_not_live_with_the_item_once_it_is_written(api, db_session):
+    s = await _piece(api, db_session)
+    await _flow_on(api, db_session, s)
+    page = f"{URL}/{s['pid']}/page"
+    assert "Draft in Framer" not in str((await api.get(page, headers=s["mine"])).json().get("agent_note"))
+    assert (await api.post(f"{URL}/{s['pid']}/framer-draft", headers=s["mine"], json={"confirmed": True})).status_code == 200
+    assert (await api.get(page, headers=s["mine"])).json()["agent_note"] == "Draft in Framer, not live (item item-1)"

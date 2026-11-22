@@ -173,6 +173,9 @@ async def piece_rows(session: DbSession, on: set[str], status: str | None, chann
 
 async def agent_note_of(session: DbSession, piece_id: uuid.UUID) -> str | None:
     """What the run that made this piece says about itself in plain words, when it matters to the person looking at the piece: waiting (with the agent's reason), drafting or packaging now, a failed draft, or an approved piece that was not packaged. Needs attention has its own line (attention_of); None otherwise."""
+    drafted = await session.scalar(select(ToolRow).where(ToolRow.piece_id == piece_id, ToolRow.state == "staged", ToolRow.external_id.is_not(None)))
+    if drafted is not None and (drafted.details or {}).get("source") == "package":
+        return f"{framer_draft.DRAFT_WORDS} (item {drafted.external_id})"  # the piece page shows it where the package and publish state show
     run = await piece_extras.run_of(session, piece_id)  # the same run the Package again button is read from (it is also found through the pieces the agent made)
     if run is None or run.agent_state == agent_gate.STATE:
         return None
