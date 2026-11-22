@@ -7,13 +7,17 @@
 import type { PublishedOutCitedSince } from './publishedOutCitedSince';
 import type { PublishedOutGapId } from './publishedOutGapId';
 import type { PublishedOutPublishedOn } from './publishedOutPublishedOn';
+import type { PublishedOutQuestion } from './publishedOutQuestion';
 
 export interface PublishedOut {
   /** First week the page was cited; None = 'Not tracked yet' or 'Not cited yet'. */
   cited_since?: PublishedOutCitedSince;
   gap_id?: PublishedOutGapId;
   piece_id: string;
+  /** The day it was published, in IST. */
   published_on?: PublishedOutPublishedOn;
+  /** The question this page answers: the title of the gap (finding) it was made for; None for a page not made from a gap. */
+  question?: PublishedOutQuestion;
   title: string;
   /** False when the live address of the page is missing (so citations cannot be matched). */
   tracked?: boolean;

@@ -88436,7 +88436,20 @@
                 "type": "null"
               }
             ],
+            "description": "The day it was published, in IST.",
             "title": "Published On"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The question this page answers: the title of the gap (finding) it was made for; None for a page not made from a gap.",
+            "title": "Question"
           },
           "title": {
             "title": "Title",

@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * The day it was published, in IST.
+ */
 export type PublishedOutPublishedOn = string | null;

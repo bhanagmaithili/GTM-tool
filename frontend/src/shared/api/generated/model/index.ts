@@ -5720,6 +5720,7 @@ export * from './publishedOut';
 export * from './publishedOutCitedSince';
 export * from './publishedOutGapId';
 export * from './publishedOutPublishedOn';
+export * from './publishedOutQuestion';
 export * from './qualificationIn';
 export * from './qualificationInChecks';
 export * from './qualificationInMotion';
