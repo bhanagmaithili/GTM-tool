@@ -5,6 +5,10 @@ export type PreflightRow = { key: string; input: string; source: string; state: 
 
 const WORD = { ready: { label: "Ready", color: "green" }, missing: { label: "Missing", color: "red" }, to_build: { label: "To build", color: "amber" } } as const;
 
+/** One status per row: a row whose detail says it was "Not checked yet" (the run has not looked at that input) is neutral grey "Not checked", never the amber "To build", which is only for a module that does not exist yet. Missing stays red, Ready green. */
+export const chipOf = (r: Pick<PreflightRow, "state" | "detail">): { label: string; color: "green" | "red" | "amber" | "gray" } =>
+  r.state !== "ready" && (r.detail ?? "").trim().toLowerCase().startsWith("not checked yet") ? { label: "Not checked", color: "gray" } : WORD[r.state] ?? WORD.to_build;
+
 /** What the agent is sent, input by input, read only: the input, where the CRM gets it, and whether it is ready. A run is refused, with the reason on this page, while any row is not ready; a dry run shows the exact list before the first real run. Nothing here runs or sends anything. */
 export function PreflightTable({ title, rows, footnote }: { title: string; rows: PreflightRow[]; footnote?: string }) {
   if (!rows.length) return null;
@@ -21,7 +25,7 @@ export function PreflightTable({ title, rows, footnote }: { title: string; rows:
               <tr key={r.key} className="align-top">
                 <td className="border-b border-line-subtle py-1.5 pr-3 break-words">{r.input}</td>
                 <td className="border-b border-line-subtle py-1.5 pr-3 break-words text-fg-muted">{r.source}{r.detail ? <span className="block text-fg-subtle">{r.detail}</span> : null}</td>
-                <td className="border-b border-line-subtle py-1.5"><Tag color={(WORD[r.state] ?? WORD.to_build).color}>{(WORD[r.state] ?? WORD.to_build).label}</Tag></td>
+                <td className="border-b border-line-subtle py-1.5"><Tag color={chipOf(r).color}>{chipOf(r).label}</Tag></td>
               </tr>
             ))}
           </tbody>

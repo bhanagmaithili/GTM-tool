@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { WorkflowChannelDetail, WorkflowSection } from "@/shared/api/generated/model";
 import { sectionOf } from "../detail/SummarySection";
-import { PreflightTable, type PreflightRow } from "./PreflightTable";
+import { PreflightTable, chipOf, type PreflightRow } from "./PreflightTable";
 import { SectionAiTracking } from "./SectionAiTracking";
 import { SectionAudit } from "./SectionAudit";
 import { TrackingSection, preflightOf } from "./TrackingSection";
@@ -121,5 +121,23 @@ describe("Audit section and preflight", () => {
     expect(sectionOf("fix owner")).toBe("Audit");
     expect(sectionOf("Audit: Fix owner")).toBe("Audit"); // the server's "Section: Field" form
     expect(sectionOf("AI-answers tracking: Competitors tracked")).toBe("AI-answers tracking");
+  });
+
+  it("a row that says Not checked yet wears one neutral grey chip, never To build; To build, Missing and Ready keep their own", () => {
+    const some: PreflightRow[] = [
+      { key: "a", input: "Answers", source: "BeaconTrack", state: "to_build", detail: "Not checked yet: the run reads it at run time" },
+      { key: "b", input: "Competitors", source: "This section", state: "missing", detail: "Add competitor names" },
+      { key: "c", input: "Monitor builder", source: "CRM", state: "to_build", detail: "The dry run does not exist yet" },
+      { key: "d", input: "Beacon domains", source: "Settings", state: "ready" },
+    ];
+    render(<PreflightTable title="Preflight" rows={some} />);
+    const row = (name: string) => within(screen.getByTestId("preflight")).getByText(name).closest("tr") as HTMLElement;
+    expect(row("Answers")).toHaveTextContent("Not checked");
+    expect(row("Answers")).not.toHaveTextContent("To build");
+    expect(row("Competitors")).toHaveTextContent("Missing");
+    expect(row("Monitor builder")).toHaveTextContent("To build");
+    expect(row("Beacon domains")).toHaveTextContent("Ready");
+    expect(chipOf({ state: "missing", detail: "Not checked yet" })).toEqual({ label: "Not checked", color: "gray" });
+    expect(chipOf({ state: "ready", detail: "Not checked yet" }).label).toBe("Ready"); // a passing row is never downgraded
   });
 });
