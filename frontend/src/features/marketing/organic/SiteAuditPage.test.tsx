@@ -1,0 +1,110 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import SiteAuditPage from "./SiteAuditPage";
+import { finding, show, siteAudit, stubApi } from "./testKit";
+import { AUDITS_OFF, NOT_ON_NEW_FLOW_FINDING, NO_FIX_OWNER, noFindings } from "./words";
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("Site audit page: every state of screen 6 on this screen, in the exact words", () => {
+  it.each([
+    ["audits are switched off", AUDITS_OFF],
+    ["the site map has no pages", "Audit not run: the site map has no pages. Nothing was sent to Studio and nothing was spent."],
+    ["Search Console is not connected", "Audit ran without Search Console: pages are not ordered by weight. Connect it in Connections."],
+  ])("banner from the API, as sent: %s", async (_name, text) => {
+    stubApi(siteAudit({ banner: { kind: "bad", text } }));
+    show(<SiteAuditPage />);
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it("Run the audit now: audits off is refused with the exact words on this screen", async () => {
+    const calls = stubApi(siteAudit(), AUDITS_OFF);
+    show(<SiteAuditPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Run the audit now" }));
+    expect(await screen.findByText(AUDITS_OFF)).toBeTruthy();
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/v2/marketing/organic/site-audit/run"]);
+  });
+
+  it("runs: input not provided and no answer in time are shown in the API's words with what to do", async () => {
+    const needs = "Needs input: naming rules were not provided. The preflight shows what was sent. No paid run was made.";
+    const late = "The audit did not finish: no answer from Studio after 30 minutes. It will try again on the next run.";
+    stubApi(siteAudit({ runs: [{ id: "1", at: "2026-11-18T04:49:00Z", what: "Site audit, full", status: "needs_input", message: needs, what_to_do: "Builder fixes; the person does nothing." }, { id: "2", at: "2026-11-19T00:26:00Z", what: "Site audit, full", status: "failed", message: late, what_to_do: "Run now, or wait." }] }));
+    show(<SiteAuditPage />);
+    expect(await screen.findByText(needs)).toBeTruthy();
+    expect(screen.getByText(late)).toBeTruthy();
+    expect(screen.getByText("Builder fixes; the person does nothing.")).toBeTruthy();
+  });
+
+  it("the run finds nothing: No findings, with the pages checked and the date", async () => {
+    stubApi(siteAudit({ runs: [{ id: "1", at: "2026-11-24T00:30:00Z", what: "Site audit", status: "done", message: "", what_to_do: "" }] }));
+    show(<SiteAuditPage />);
+    expect(await screen.findByText(noFindings(118, "24 Nov"))).toBeTruthy();
+    expect(noFindings(118, "24 Nov")).toBe("No findings: 118 pages checked on 24 Nov, nothing wrong.");
+  });
+
+  it("findings below the chosen severity are hidden, said in words, and Show them shows them", async () => {
+    stubApi(siteAudit({ hidden_count: 2, threshold: "medium", findings: [finding({ id: "a", severity: "medium", page: "/visible" }), finding({ id: "b", severity: "low", page: "/hidden-one", hidden_below_threshold: true })] }));
+    show(<SiteAuditPage />);
+    expect(await screen.findByText(/2 low findings are hidden by "Show findings at least: Medium"\./)).toBeTruthy();
+    expect(screen.queryByText("/hidden-one")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show them" }));
+    expect(screen.getByText("/hidden-one")).toBeTruthy();
+  });
+
+  it("Add to Plan while the channel is not on the new flow: the exact words (use Fix it meanwhile)", async () => {
+    stubApi(siteAudit({ findings: [finding()] }), NOT_ON_NEW_FLOW_FINDING);
+    show(<SiteAuditPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add to Plan" }));
+    expect(await screen.findByText(NOT_ON_NEW_FLOW_FINDING)).toBeTruthy();
+    expect(NOT_ON_NEW_FLOW_FINDING).toBe('Not added: this channel is not on the new flow yet. Use "Fix it (make a task)" meanwhile.');
+  });
+
+  it("Fix it with no fix owner: the exact words, no task made", async () => {
+    stubApi(siteAudit({ findings: [finding()] }), NO_FIX_OWNER);
+    show(<SiteAuditPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Fix it (make a task)" }));
+    expect(await screen.findByText(NO_FIX_OWNER)).toBeTruthy();
+    expect(NO_FIX_OWNER).toBe("No task made: the channel has no fix owner. Set one under Audit in the channel setup.");
+  });
+
+  it("a problem gone on the next run: Fixed, please check, with Confirm fixed and It is still wrong", async () => {
+    const calls = stubApi(siteAudit({ findings: [finding({ status: "fixed", flag: "please_check", fixed_on: "2026-12-01T00:00:00Z" })] }));
+    show(<SiteAuditPage />);
+    fireEvent.change(await screen.findByLabelText(/Status/), { target: { value: "fixed" } });
+    expect(await screen.findByText("Fixed on 1 Dec: please check.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "It is still wrong" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/findings/f1/still-wrong"))).toBe(true));
+    expect(screen.getByRole("button", { name: "Confirm fixed" })).toBeTruthy();
+  });
+
+  it("still there after its task was closed: the API's note is shown under the finding", async () => {
+    const note = "Still there on 1 Dec, although the task was closed on 28 Nov. The task was reopened for Vinay.";
+    stubApi(siteAudit({ findings: [finding({ note, task_id: "t1", task_due: "2026-12-08T00:00:00Z" })] }));
+    show(<SiteAuditPage />);
+    expect(await screen.findByText(note)).toBeTruthy();
+    expect(screen.getByText("task due 8 Dec")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open task" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Fix it (make a task)" })).toBeNull(); // one task already
+  });
+
+  it("nothing is sent before a person presses a button, and the numbers come from the API", async () => {
+    const calls = stubApi(siteAudit({ stats: { open: 4, high: 1, medium: 3, low: 0, pages_checked: 77, fixed_since: 2 }, findings: [finding()] }));
+    show(<SiteAuditPage />);
+    expect(await screen.findByText("1 / 3 / 0")).toBeTruthy();
+    expect(screen.getByText("77")).toBeTruthy();
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+
+  it("Search Console: not connected is said in words; connected shows only real values", async () => {
+    stubApi(siteAudit({ search_console: { property: null, last_read: null, weeks_stored: null, unmatched_pages: null } }));
+    const { unmount } = show(<SiteAuditPage />);
+    expect(await screen.findByText(/Search Console is not connected, so pages are not ordered by weight/)).toBeTruthy();
+    unmount();
+    vi.restoreAllMocks();
+    stubApi(siteAudit());
+    show(<SiteAuditPage />);
+    expect(await screen.findByText("12 weeks stored")).toBeTruthy();
+    expect(screen.getByText("20 unmatched pages")).toBeTruthy();
+  });
+});
