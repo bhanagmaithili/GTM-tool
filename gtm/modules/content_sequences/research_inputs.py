@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content import competitor, research_notes
 from gtm.modules.content_plan import research as research_sets
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import next_action, refresh_inputs, seo_evidence
+from gtm.modules.content_sequences import next_action, refresh_inputs, seo_evidence, slot_competitor
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Idea
 
 MAX_ITEMS = 12  # per source of research
@@ -78,12 +78,16 @@ async def for_run(session: AsyncSession, run: Any, piece: Piece | None, kind: st
     idea = await idea_of(session, run)
     evidence, brief = idea_items(idea)
     seo = [] if piece is not None and piece.id in await research_notes.evidence_off(session, [piece]) else await seo_evidence.items(session, piece, idea)  # what Search Console, the website checks and the AI answers audit say; the author can turn it off per piece
-    notes = (await research_notes.values(session, [piece])).get(piece.id) if piece is not None else None
+    notes = await slot_competitor.notes(session, run, piece)
     pasted = notes_items(notes, source="author's research notes")
     sources = library_items(library)
     said = [*_run_notes(run), *await research_sets.run_items(session, run)]  # Content > Plan: the slot's approved keyword set, read through, no second copy
     if kind == "comparison_page":
-        return {"research": [*said, *evidence, *brief, *seo, *sources, *pasted][:MAX_TOTAL], "competitor_research": pasted}
+        out: dict[str, Any] = {"research": [*said, *evidence, *brief, *seo, *sources, *pasted][:MAX_TOTAL], "competitor_research": pasted}
+        own = (await competitor.values(session, [piece])).get(piece.id) if piece is not None else None
+        if not own and (rival := slot_competitor.of_brief(run)[0]):
+            out["competitor"] = rival  # the piece names none (or there is no piece yet): the slot brief's rival reaches the payload; a piece that names one already set it
+        return out
     if kind == "article":
         return {"research": [*said, *evidence, *brief, *seo, *pasted, *sources][:MAX_TOTAL], "competitor_research": []}
     return {"research": [*said, *evidence, *brief, *seo, *sources][:MAX_TOTAL], "competitor_research": []}  # a page: no Research notes box, so what its sources, idea and the run's notes say
@@ -95,8 +99,8 @@ async def gap_message(session: AsyncSession, run: Any, piece: Piece | None, kind
         return said
     if kind not in NEEDS:
         return None
-    notes = (await research_notes.values(session, [piece])).get(piece.id) if piece is not None else None
-    named = (await competitor.values(session, [piece])).get(piece.id) if piece is not None else None
+    notes = await slot_competitor.notes(session, run, piece)  # the piece's own, else what the slot's brief carries (a comparison slot has no piece yet)
+    named = await slot_competitor.rival(session, run, piece)
     missing = [words for words, found in (("name the competitor", named), ("paste public, recent research about them under Research notes (links and key facts, one block per source)", notes)) if not found]
     if not missing:
         return None

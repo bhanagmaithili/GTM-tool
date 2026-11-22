@@ -12,11 +12,14 @@ export interface SlotBrief {
   reader: string | null;
   angle: string | null;
   cta: string | null;
+  competitor?: string | null; // comparison pages only: the rival, read by the draft gate when no piece names one
+  competitor_notes?: string | null; // comparison pages only: public facts about the rival, one block per source
   proof_points: string[];
   proof_text?: string[]; // proof points as claim text, one per line: what a v2 drafter reads
   notes: string | null;
 }
 export interface SlotItem {
+  needs_competitor?: boolean; // a comparison page slot: its brief asks for the rival and the research about them
   run_id: string;
   channel: string | null;
   sequence_name: string;

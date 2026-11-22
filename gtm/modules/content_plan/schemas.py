@@ -94,6 +94,8 @@ class SlotBrief(BaseModel):
     reader: str | None = None
     angle: str | None = None
     cta: str | None = "Book a demo"
+    competitor: str | None = Field(None, max_length=200, description="Comparison pages only: the rival the page is about. Read by the draft gate and the payload when the piece names none.")
+    competitor_notes: str | None = Field(None, max_length=20000, description="Comparison pages only: public facts about the rival, one block per source (blank line between). Read as the research about them.")
     proof_points: list[str] = Field(default_factory=list)
     proof_text: list[str] = Field(default_factory=list, max_length=10, description="Proof points as claim text, in the person's own words (one claim per line, 300 characters each): what a v2 drafter reads as brief.proof_points. The labels above stay for the older drafter.")
     notes: str | None = Field(None, max_length=4000)
@@ -113,6 +115,7 @@ class SlotOwner(BaseModel):
 
 
 class SlotItem(BaseModel):
+    needs_competitor: bool = Field(False, description="A comparison page slot: its brief asks for the rival and the research about them.")
     run_id: uuid.UUID
     channel: str | None
     sequence_name: str

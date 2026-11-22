@@ -229,4 +229,19 @@ describe("PlanPage", () => {
     expect(screen.getByText(/Not packaged: Pick the agent for this step first\./)).toBeTruthy();
     expect(screen.queryByText("Done")).toBeNull();
   });
+
+  it("a comparison page slot's brief asks for the competitor and research notes and saves them; another channel does not", async () => {
+    api.list.mockReturnValue({ to_plan: [slot({ needs_competitor: true })], in_queue: [], channels: ["Comparison pages"], notes: [] });
+    show();
+    await userEvent.click(screen.getByText("No topic yet"));
+    await userEvent.type(screen.getByLabelText("Competitor"), "Acme");
+    await userEvent.type(screen.getByLabelText("Research notes about the competitor"), "Acme pricing: per seat");
+    await userEvent.click(screen.getByRole("button", { name: "Save brief" }));
+    expect(api.save.mock.calls[0][0].body).toMatchObject({ competitor: "Acme", competitor_notes: "Acme pricing: per seat" });
+    cleanup();
+    api.list.mockReturnValue({ to_plan: [slot()], in_queue: [], channels: ["Blog articles"], notes: [] });
+    show();
+    await userEvent.click(screen.getByText("No topic yet"));
+    expect(screen.queryByLabelText("Competitor")).toBeNull();
+  });
 });

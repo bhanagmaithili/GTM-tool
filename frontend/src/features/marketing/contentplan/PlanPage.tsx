@@ -9,6 +9,7 @@ import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spi
 import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useRunNow, useSaveBrief, useWriteMyself, useSlotOptions, useSlots, useStepDone } from "./planApi";
 import { LoadFailed } from "../NoAccess";
 import { AddPieceDialog, SlotActions } from "./PlanParts";
+import { CompetitorFields } from "./CompetitorFields";
 import { ProofText } from "./ProofText";
 import { createdLines, matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
 
@@ -292,6 +293,7 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
           <p className="text-xs text-fg-muted">Only approved facts are used.</p>
         </fieldset>
         <ProofText lines={brief.proof_text ?? []} onChange={(proof_text) => set({ proof_text })} />
+        {item.needs_competitor ? <CompetitorFields brief={brief} onChange={set} /> : null}
         <Field label="Notes to the agent">
           <Textarea rows={4} value={brief.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} />
         </Field>
