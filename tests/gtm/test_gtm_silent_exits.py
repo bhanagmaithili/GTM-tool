@@ -115,7 +115,7 @@ async def test_the_package_of_an_approved_piece_waits_for_a_running_check_and_st
     piece.status = "approved"
     await agent.start_package(db_session, piece, NOW)
     await db_session.flush()
-    package = await _last(db_session)
+    package = next(r for r in (await db_session.scalars(select(StudioRunRecord).order_by(StudioRunRecord.queued_at.desc(), StudioRunRecord.id.desc()))).all() if (r.request or {}).get("stage") == "package")  # by stage: the check and package rows share the fixed time NOW, so newest-first was arbitrary (xdist flake, train 645)
     assert package.request["stage"] == "package" and run.agent_state == "package_queued"
     assert await agent_spend.refuse_named(db_session, package, NOW) is True  # not sent, not failed
     await agent_spend.refuse_named(db_session, package, NOW)  # the next tick: still waiting, still one line
