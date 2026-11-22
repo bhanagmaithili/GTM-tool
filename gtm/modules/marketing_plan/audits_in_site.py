@@ -85,9 +85,16 @@ async def inputs(session: AsyncSession, subject: dict | None, event: dict | None
         return {}, "No data yet: no live page to audit."
     weight = await weights(session)
     assets.sort(key=lambda a: (-weight.get(a.url or "", 0), a.url or ""))  # heaviest first when Search Console has numbers (a stable order otherwise); the pages of a run rotate by week through this order
+    from gtm.modules.marketing_plan.audit_models import AuditRecord, FindingRecord
+    from gtm.modules.marketing_plan.findings import norm_ref
+
+    open_refs = {r for r in (norm_ref(x) for x in await session.scalars(select(FindingRecord.asset_ref).join(AuditRecord, AuditRecord.id == FindingRecord.audit_id).where(AuditRecord.key.in_(("site", "website_sanity")), FindingRecord.status == "open", FindingRecord.asset_ref.is_not(None)))) if r}
+    first = [a for a in assets if norm_ref(a.url) in open_refs]  # pages with an open finding are re-checked first: a fix is only confirmed (or found still wrong) by looking at the page again
+    rest = [a for a in assets if norm_ref(a.url) not in open_refs]
     week = utc_now_naive().isocalendar()[1]
-    start = (week * RUN_PAGES) % len(assets) if assets else 0
-    chosen = (assets + assets)[start:start + RUN_PAGES] if len(assets) > RUN_PAGES else assets
+    room = max(RUN_PAGES - len(first), 0)
+    start = (week * RUN_PAGES) % len(rest) if rest else 0
+    chosen = [*first[:RUN_PAGES], *(((rest + rest)[start:start + room]) if len(rest) > room else rest[:room])]
     urls = [a.url for a in chosen]
     metas = {p.live_url: p.publish_meta_description for p in await session.scalars(select(Piece).where(Piece.live_url.in_(urls)))}
     base = await audits_claims.inputs(session, "site")

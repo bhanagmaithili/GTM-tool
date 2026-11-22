@@ -227,3 +227,32 @@ async def test_a_cut_off_native_answer_keeps_its_findings_with_their_pages_and_d
     await api.post(f"{BASE}/audits/callback", json={"requestMetadata": {"metadata": {"crm_run_id": run["id"]}}, "agent_response": {"result": cut}}, headers=TOKEN)
     row = await db_session.scalar(select(FindingRecord))
     assert row.asset_ref == "beacon.li/live-1" and row.fingerprint == "unsourced_claim:https://beacon.li/live-1" and "Suggested fix: Cite an approved fact." in row.detail
+
+
+async def test_a_cut_off_or_partial_answer_closes_nothing_even_when_it_lists_fetched_pages(api, db_session, studio):
+    _, ceo = await _ready(api, db_session)
+    audit = await db_session.scalar(select(AuditRecord).where(AuditRecord.key == "site"))
+    page = "https://beacon.li/live-1"
+    db_session.add(FindingRecord(audit_id=audit.id, fingerprint="old", title="Old", severity="medium", status="open", asset_ref=findings.norm_ref(page)))
+    await db_session.commit()
+    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    reply = _native_reply(run["id"], [], status="partial", truncated="true", pages=[{"url": page, "fetched": "true"}])  # it fetched the page, was cut off, and did not re-list the finding
+    await api.post(f"{BASE}/audits/callback", json=reply, headers=TOKEN)
+    assert (await db_session.scalar(select(FindingRecord.status).where(FindingRecord.fingerprint == "old"))) == "open"
+    await db_session.commit()
+
+
+async def test_pages_with_an_open_finding_are_sent_first_then_the_weekly_rotation(api, db_session, studio):
+    _, ceo = await _ready(api, db_session, page=False)
+    await _site_default_meta(db_session)
+    await _pages(db_session, 20)
+    audit = await db_session.scalar(select(AuditRecord).where(AuditRecord.key == "site"))
+    flagged = ["https://beacon.li/p17", "https://beacon.li/p3"]
+    for n, url in enumerate(flagged):
+        db_session.add(FindingRecord(audit_id=audit.id, fingerprint=f"f{n}", title=f"Open {n}", severity="medium", status="open", asset_ref=findings.norm_ref(url)))
+    db_session.add(FindingRecord(audit_id=audit.id, fingerprint="gone", title="Fixed one", severity="medium", status="fixed", asset_ref=findings.norm_ref("https://beacon.li/p9")))
+    await db_session.commit()
+    data, _ = await audits_in_site.inputs(db_session, None, None)
+    urls = [p["url"] for p in data["pages"]]
+    assert len(urls) == audits_in_site.RUN_PAGES and set(flagged) <= set(urls) and set(urls[:2]) == set(flagged)  # open findings first
+    assert "https://beacon.li/p9" not in urls[:2] and len(set(urls)) == len(urls)  # a fixed one gets no priority; no page twice

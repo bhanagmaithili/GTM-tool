@@ -143,7 +143,8 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
                     await listing_check.take_in(session, audit, run, out)
                 else:
                     seen_pages = {r for r in (findings.norm_ref(x) for x in (out.get("checked") or [])) if r}
-                    if audit.key in audits_preflight.WORDED:  # a call covers 5 of the site's pages: "complete" means every page of THIS call was checked, so only findings about those pages can be closed
+                    if audit.key in audits_preflight.WORDED:  # a call covers a few of the site's pages: "complete" means every page of THIS call was checked, so only findings about those pages can be closed; a cut-off or partial answer closes NOTHING (its checked list is not trusted)
+                        seen_pages = set() if out.get("complete") is not True else seen_pages
                         seen_pages |= {r for r in (findings.norm_ref(x) for x in (carried.get("scope") or [])) if r} if out.get("complete") is True else set()
                         await findings.apply(session, audit, run, out, complete=False, checked=seen_pages)
                     else:
