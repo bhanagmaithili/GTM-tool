@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * When the CRM last read Search Console (the sync's own time).
+ */
 export type SearchConsoleOutLastRead = string | null;

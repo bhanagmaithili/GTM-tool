@@ -5,11 +5,15 @@
  * OpenAPI spec version: 2
  */
 import type { SearchConsoleOutLastRead } from './searchConsoleOutLastRead';
+import type { SearchConsoleOutLastWeek } from './searchConsoleOutLastWeek';
 import type { SearchConsoleOutProperty } from './searchConsoleOutProperty';
 import type { SearchConsoleOutUnmatchedPages } from './searchConsoleOutUnmatchedPages';
 
 export interface SearchConsoleOut {
+  /** When the CRM last read Search Console (the sync's own time). */
   last_read?: SearchConsoleOutLastRead;
+  /** The date of the latest weekly number stored (e.g. 15 Nov for '12 weeks stored, to 15 Nov'); None when none is stored. */
+  last_week?: SearchConsoleOutLastWeek;
   property?: SearchConsoleOutProperty;
   /** Pages Search Console could not match to the site map; None until a source stores it (the screen hides the line). */
   unmatched_pages?: SearchConsoleOutUnmatchedPages;

@@ -6300,6 +6300,7 @@ export * from './sdrCardBand';
 export * from './sdrCardPeriod';
 export * from './searchConsoleOut';
 export * from './searchConsoleOutLastRead';
+export * from './searchConsoleOutLastWeek';
 export * from './searchConsoleOutProperty';
 export * from './searchConsoleOutUnmatchedPages';
 export * from './searchKnowledgeSourcesParams';

@@ -98709,7 +98709,21 @@
                 "type": "null"
               }
             ],
+            "description": "When the CRM last read Search Console (the sync's own time).",
             "title": "Last Read"
+          },
+          "last_week": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of the latest weekly number stored (e.g. 15 Nov for '12 weeks stored, to 15 Nov'); None when none is stored.",
+            "title": "Last Week"
           },
           "property": {
             "anyOf": [
