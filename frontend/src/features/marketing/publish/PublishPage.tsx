@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { formatDateTime } from "@/shared/lib/format";
+import { whenText } from "./whenText";
 import { EmptyState, ErrorState, Field, Page, PageHeader, Select, Skeleton, Tag } from "@/shared/ui";
 import { PublishDrawer } from "./PublishDrawer";
 import { type Destination, type PublishRow, usePublishRows } from "./publishApi";
@@ -36,7 +36,7 @@ export default function PublishPage() {
                 <span className="font-medium">{row.title}{row.is_test ? <Tag color="gray" className="ml-2">Test</Tag> : null}</span>
                 <span className="flex items-center gap-2 text-sm text-fg-muted">
                   {NAMES[row.destination]}
-                  {row.publish_date ? <span>{formatDateTime(row.publish_date)}</span> : null}
+                  {row.publish_date ? <span>{whenText(row.publish_date)}</span> : null}
                   <Tag color={STATE[row.state][1]}>{STATE[row.state][0]}</Tag>
                 </span>
               </button>

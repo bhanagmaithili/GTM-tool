@@ -232,3 +232,12 @@ def brief_gap(run: Any, name: str, kind: str | None = None, title: str | None = 
         return None
     run.agent_state, run.agent_message = "waiting", contract.pre_send_message(_contract(spec), gone)  # the run waits with the named fields, like agent_gate.pre_send; nothing is sent
     return run.agent_message
+
+
+def keep_test_tag(run: Any, title: str) -> str:
+    """A piece made from a brief whose topic (or the run's theme) is marked TEST keeps its Test tag when the agent's title drops the marker: the tag is the title's own pattern (content.queues.is_test_title), so it is put back as "[TEST] ..."."""
+    from gtm.modules.content import queues  # noqa: PLC0415 - the content package imports content_sequences
+
+    brief = run.brief if isinstance(run.brief, dict) else {}
+    marked = queues.is_test_title(str(brief.get("topic") or "")) or queues.is_test_title(run.theme or "")
+    return f"[TEST] {title}" if marked and not queues.is_test_title(title) else title

@@ -76,10 +76,11 @@ function Body({ piece, attention, flow, isTest }: { piece: ContentPieceDetail; a
   const markPosted = useMarkPosted();
   const [address, setAddress] = useState("");
 
-  const run = async (action: () => Promise<unknown>, done: string, clear = false) => {
+  const currentStep = stepsOf(piece, attention, flow).find((step) => step.state === "current" || step.state === "attention");
+  const run = async (action: () => Promise<unknown>, done: string | ((result: unknown) => string), clear = false) => {
     try {
-      await action();
-      toast.success(done);
+      const result = await action();
+      toast.success(typeof done === "function" ? done(result) : done);
       setBlocked(null);
       if (clear) setNote("");
       for (const key of [getGetContentPieceQueryKey(piece.id), getListContentPiecesQueryKey(), getGetContentPieceCountsQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
@@ -126,7 +127,7 @@ function Body({ piece, attention, flow, isTest }: { piece: ContentPieceDetail; a
           <div className="flex flex-wrap gap-2">
             {piece.can_review ? (
               <>
-                <Button variant="primary" disabled={busy} onClick={() => (failed ? setAsking(true) : void run(() => approve.mutateAsync({ pieceId: piece.id, data: {} }), "Approved"))}>{asAdmin ? "Approving as admin" : "Approve"}</Button>
+                <Button variant="primary" disabled={busy} onClick={() => (failed ? setAsking(true) : void run(() => approve.mutateAsync({ pieceId: piece.id, data: {} }), (result) => ((result as ContentPieceDetail | undefined)?.status === "approved" || !currentStep ? "Approved" : `${currentStep.label} approved. Final approval is still needed.`)))}>{asAdmin ? "Approving as admin" : "Approve"}</Button>
                 <Button disabled={busy || noNote} onClick={() => void run(() => back.mutateAsync({ pieceId: piece.id, data: { body: note.trim() } }), "Sent back to the author", true)}>Send back</Button>
               </>
             ) : null}

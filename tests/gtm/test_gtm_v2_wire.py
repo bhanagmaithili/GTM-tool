@@ -66,3 +66,26 @@ def test_the_drafters_notes_are_never_a_check_so_a_real_draft_can_be_re_checked(
     assert piece.check_verdict == "fail" and recheck.already_checked(piece) and not recheck.stale(piece)
     piece.body += " edited"
     assert not recheck.already_checked(piece) and recheck.stale(piece)
+
+
+def test_the_flagged_check_names_the_failed_checks_the_unsupported_claim_and_the_fix():
+    from gtm.modules.content import check_rows
+
+    env = _env("Checker", {"verdict": "flag", "checks": [{"id": "shape", "result": "warn", "detail": "Leftover marker '[to confirm]' in the body", "fix": "Remove the marker"}, {"id": "c2", "result": "pass", "detail": "ok", "fix": ""}],
+                           "claims": [{"claim": "Beacon cuts setup by 60%", "supported": False, "source": "F3"}, {"claim": "Beacon is an automation platform", "supported": True, "source": "F1"}], "open_questions": []})
+    rows = check_rows.rows(pipeline.answer(env)["check"]["checks"])
+    bad = [r for r in rows if r["result"] in ("warn", "fail")]
+    assert [r["id"] for r in bad] == ["shape", "claims"] and bad[0]["flags"][0]["fix"] == "Remove the marker" and "[to confirm]" in bad[0]["flags"][0]["issue"]
+    flag = bad[1]["flags"][0]
+    assert flag["evidence"] == "Beacon cuts setup by 60%" and "F3" in flag["issue"] and flag["fix"].startswith("Add an approved fact")  # the claim text, its source and what to do; the supported claim has no row
+    assert [r["id"] for r in rows if r["result"] == "pass"] == ["c2"]
+
+
+def test_a_test_piece_keeps_its_tag_when_the_agents_title_drops_it():
+    from types import SimpleNamespace
+
+    from gtm.modules.content_sequences import v2_inputs
+
+    marked = SimpleNamespace(brief={"topic": "TEST: late go-lives"}, theme=None)
+    assert v2_inputs.keep_test_tag(marked, "Why go-lives slip") == "[TEST] Why go-lives slip" and v2_inputs.keep_test_tag(marked, "[TEST] Why go-lives slip") == "[TEST] Why go-lives slip"
+    assert v2_inputs.keep_test_tag(SimpleNamespace(brief={"topic": "Why go-lives slip"}, theme="Encore"), "Why go-lives slip") == "Why go-lives slip" and v2_inputs.keep_test_tag(SimpleNamespace(brief=None, theme="TEST Encore"), "A title") == "[TEST] A title"

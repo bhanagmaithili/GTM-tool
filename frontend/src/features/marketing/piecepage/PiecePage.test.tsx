@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import PiecePage from "./PiecePage";
 import { stepsOf } from "./steps";
 
-const api = vi.hoisted(() => ({ fetch: vi.fn(), piece: vi.fn(), approve: vi.fn(), back: vi.fn(), submit: vi.fn(), change: vi.fn(), comment: vi.fn() }));
+const api = vi.hoisted(() => ({ toast: vi.fn(), fetch: vi.fn(), piece: vi.fn(), approve: vi.fn(), back: vi.fn(), submit: vi.fn(), change: vi.fn(), comment: vi.fn() }));
+vi.mock("@/shared/ui", async (original) => ({ ...(await original<Record<string, unknown>>()), toast: { success: api.toast, error: vi.fn() } }));
 vi.mock("@/shared/api/http", () => ({ apiFetch: api.fetch }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   getGetContentPieceQueryKey: (id: string) => ["piece", id],
@@ -126,6 +127,17 @@ describe("the channel's own steps", () => {
     open(piece({ status: "in_review" }), { open: true, steps: flow } as never);
     expect(await screen.findByText("Waiting on Raghav")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+  });
+  it("the toast says which step an approval was, and 'Approved' only when the piece is fully approved", async () => {
+    open(piece({ status: "in_review" }), { open: true, steps: flow } as never);
+    api.approve.mockResolvedValue({ status: "in_review" });
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(api.toast).toHaveBeenCalledWith(expect.stringMatching(/approved\. Final approval is still needed\.$/)));
+    expect(api.toast).not.toHaveBeenCalledWith("Approved");
+    api.toast.mockClear();
+    api.approve.mockResolvedValue({ status: "approved" });
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(api.toast).toHaveBeenCalledWith("Approved"));
   });
   it("offers Mark as posted with a required address on an approved piece", async () => {
     open(piece({ status: "approved", can_post: true, can_review: false }));
