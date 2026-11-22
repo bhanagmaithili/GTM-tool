@@ -11,6 +11,7 @@ import type { SiteAuditOutNextRun } from './siteAuditOutNextRun';
 import type { RunOut } from './runOut';
 import type { SearchConsoleOut } from './searchConsoleOut';
 import type { StatsOut } from './statsOut';
+import type { SiteAuditOutThreshold } from './siteAuditOutThreshold';
 
 export interface SiteAuditOut {
   banner?: SiteAuditOutBanner;
@@ -21,4 +22,6 @@ export interface SiteAuditOut {
   runs?: RunOut[];
   search_console?: SearchConsoleOut;
   stats?: StatsOut;
+  /** The channel's 'Show findings at least'; it words the '<N> low findings are hidden by ...' line. */
+  threshold?: SiteAuditOutThreshold;
 }

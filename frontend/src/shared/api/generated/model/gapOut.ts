@@ -7,6 +7,7 @@
 import type { GapOutIgnoredBy } from './gapOutIgnoredBy';
 import type { GapOutSlotDate } from './gapOutSlotDate';
 import type { GapOutSlotId } from './gapOutSlotId';
+import type { GapOutSlotUrl } from './gapOutSlotUrl';
 import type { GapOutStatus } from './gapOutStatus';
 
 export interface GapOut {
@@ -20,5 +21,7 @@ export interface GapOut {
   seen_weeks?: number;
   slot_date?: GapOutSlotDate;
   slot_id?: GapOutSlotId;
+  /** Relative path to open the slot in Plan (a real route: /marketing/content/plan?slot=<slot id>); None when there is no slot. */
+  slot_url?: GapOutSlotUrl;
   status: GapOutStatus;
 }

@@ -6,10 +6,12 @@
  */
 import type { SearchConsoleOutLastRead } from './searchConsoleOutLastRead';
 import type { SearchConsoleOutProperty } from './searchConsoleOutProperty';
+import type { SearchConsoleOutUnmatchedPages } from './searchConsoleOutUnmatchedPages';
 
 export interface SearchConsoleOut {
   last_read?: SearchConsoleOutLastRead;
   property?: SearchConsoleOutProperty;
-  unmatched_pages?: number;
+  /** Pages Search Console could not match to the site map; None until a source stores it (the screen hides the line). */
+  unmatched_pages?: SearchConsoleOutUnmatchedPages;
   weeks_stored?: number;
 }

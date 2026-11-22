@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { FindingOutFixedOn } from './findingOutFixedOn';
 import type { FindingOutFlag } from './findingOutFlag';
 import type { FindingOutNote } from './findingOutNote';
 import type { FindingOutPage } from './findingOutPage';
@@ -11,10 +12,13 @@ import type { FindingOutSeverity } from './findingOutSeverity';
 import type { FindingOutStatus } from './findingOutStatus';
 import type { FindingOutTaskDue } from './findingOutTaskDue';
 import type { FindingOutTaskId } from './findingOutTaskId';
+import type { FindingOutTaskUrl } from './findingOutTaskUrl';
 
 export interface FindingOut {
   detail: string;
   first_seen: string;
+  /** The day a later audit stopped showing it (for 'Fixed on 1 Dec: please check'). */
+  fixed_on?: FindingOutFixedOn;
   flag?: FindingOutFlag;
   /** True when the finding is below 'Show findings at least' (kept, no task). */
   hidden_below_threshold?: boolean;
@@ -27,4 +31,6 @@ export interface FindingOut {
   status: FindingOutStatus;
   task_due?: FindingOutTaskDue;
   task_id?: FindingOutTaskId;
+  /** Relative path to open the task (a real route: /marketing/my-day?tab=my_day&task=<task id>); None when there is no task. */
+  task_url?: FindingOutTaskUrl;
 }

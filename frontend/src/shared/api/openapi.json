@@ -44067,6 +44067,19 @@
             "title": "First Seen",
             "type": "string"
           },
+          "fixed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day a later audit stopped showing it (for 'Fixed on 1 Dec: please check').",
+            "title": "Fixed On"
+          },
           "flag": {
             "anyOf": [
               {
@@ -44155,6 +44168,18 @@
               }
             ],
             "title": "Task Id"
+          },
+          "task_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Relative path to open the task (a real route: /marketing/my-day?tab=my_day&task=<task id>); None when there is no task.",
+            "title": "Task Url"
           }
         },
         "required": [
@@ -47082,6 +47107,18 @@
               }
             ],
             "title": "Slot Id"
+          },
+          "slot_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Relative path to open the slot in Plan (a real route: /marketing/content/plan?slot=<slot id>); None when there is no slot.",
+            "title": "Slot Url"
           },
           "status": {
             "enum": [
@@ -98638,9 +98675,16 @@
             "title": "Property"
           },
           "unmatched_pages": {
-            "default": 0,
-            "title": "Unmatched Pages",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pages Search Console could not match to the site map; None until a source stores it (the screen hides the line).",
+            "title": "Unmatched Pages"
           },
           "weeks_stored": {
             "default": 0,
@@ -102637,6 +102681,17 @@
           },
           "stats": {
             "$ref": "#/components/schemas/StatsOut"
+          },
+          "threshold": {
+            "default": "medium",
+            "description": "The channel's 'Show findings at least'; it words the '<N> low findings are hidden by ...' line.",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Threshold",
+            "type": "string"
           }
         },
         "title": "SiteAuditOut",
