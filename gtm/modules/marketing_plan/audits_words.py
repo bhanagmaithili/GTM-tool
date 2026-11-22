@@ -10,6 +10,7 @@ OFF = ("off", "Audit not run: audits are switched off. A marketing admin turns t
 AUDIT_OFF = ("audit_off", "Audit not run: this audit is switched off. A marketing admin turns it on.", "A marketing admin switches this audit on.")  # same words as OFF with "this audit": the mock names only the whole-site switch
 NO_PAGES = ("no_pages", "Audit not run: the site map has no pages. Nothing was sent to Studio and nothing was spent.", "Load the site map (Connections).")
 NO_SEARCH_CONSOLE = ("no_search_console", "Audit ran without Search Console: pages are not ordered by weight. Connect it in Connections.", "Connect it (admin).")  # a warning: the run still goes
+NO_FACTS = ("no_facts", "Approved facts are empty: every number on a page will be reported as an unsourced claim.", "Add approved facts (Client facts).")  # a warning: the run still goes
 NO_ANSWER = ("no_answer", "The audit did not finish: no answer from Studio after 30 minutes. It will try again on the next run.", "Run now, or wait.")
 NO_OWNER = ("no_owner", "No task made: the channel has no fix owner. Set one under Audit in the channel setup.", "Set the fix owner.")
 BUSY = ("running", "This audit is already running.", "Wait for it to finish.")

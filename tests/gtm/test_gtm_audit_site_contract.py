@@ -8,7 +8,7 @@ import uuid
 
 from sqlalchemy import select
 
-from gtm.modules.marketing_plan import audits_in_site, findings, audits_site_query, audits_words
+from gtm.modules.marketing_plan import audits_preflight, audits_in_site, findings, audits_site_query, audits_words
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord, FindingRecord
 from tests.gtm.test_gtm_audit_site_input import SIX, _ready
 from tests.gtm.test_gtm_marketing_audits import BASE, TOKEN, _site_default_meta, studio  # noqa: F401 - the fixture
@@ -47,6 +47,7 @@ async def test_the_request_is_exactly_the_contracts_object_and_the_page_rows_hav
     pages = query["data"]["pages"]
     assert len(pages) == 3 and all(set(p) == PAGE_KEYS and p["url"].startswith("https://beacon.li/") and p["page_type"] in TYPES and p["customer"] is None for p in pages)
     assert {p["page_type"] for p in pages} <= TYPES and query["data"]["known_urls"] == ["/p0", "/p1", "/p2"]  # internal paths
+    assert all(p["known_meta_description"] is None for p in pages)  # unknown stays null, never an empty text
     assert set(query["data"]["naming_rules"]) == {"nameable", "anonymised", "not_used", "pending"} and query["data"]["max_link_checks"] == 50
     assert "callback" not in json.dumps(query) and "mode" not in query and "audit" not in query  # nothing but the contract's keys
 
@@ -159,3 +160,35 @@ def test_normalise_maps_the_native_shape_and_fixes_string_booleans_in_the_crm_sh
     assert audits_site_query.normalise(None) is None
     many = {**native, "findings": [{"finding_key": f"k{i}", "title": f"T{i}", "severity": "low"} for i in range(45)]}
     assert len(audits_site_query.normalise(many)["findings"]) == audits_site_query.MAX_FINDINGS == 30
+
+
+async def test_the_dry_run_says_how_many_calls_and_warns_when_the_approved_facts_are_empty(api, db_session, studio):
+    from gtm.modules.client_facts.models import ClientFactRecord
+    from tests.gtm.factories import make_account
+
+    _, ceo = await _ready(api, db_session, page=False)
+    await _site_default_meta(db_session)
+    await _pages(db_session, 3)
+    one = await audits_preflight.dry_run(db_session, "site")
+    assert one["calls"] == 1 and one["calls_text"] == "1 call of up to 5 pages" and one["would_run"] is True
+    empty = [w for w in one["warnings"] if w["code"] == "no_facts"]
+    assert [w["text"] for w in empty] == ["Approved facts are empty: every number on a page will be reported as an unsourced claim."] and empty[0]["what_to_do"]
+    await _pages(db_session, 12, host="www.beacon.li")
+    many = await audits_preflight.dry_run(db_session, "site")
+    assert many["calls"] == 2 and many["calls_text"] == "2 calls of up to 5 pages"  # 10 pages of a run, 5 a call
+    account = await make_account(db_session, name="Acme", domain="acme.example")
+    db_session.add(ClientFactRecord(account_id=account, named=True, kind="number", claim="Acme cut go-live time by 40%", status="approved"))
+    await db_session.commit()
+    assert "no_facts" not in [w["code"] for w in (await audits_preflight.dry_run(db_session, "site"))["warnings"]]  # with real facts there is nothing to warn about
+    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    stored = await db_session.scalar(select(AuditRunRecord).where(AuditRunRecord.id == uuid.UUID(run["id"])))
+    assert run["status"] == "running" and "no_facts" not in [w["code"] for w in stored.output["warnings"]]
+
+
+async def test_an_empty_facts_warning_is_stored_on_the_run_and_does_not_stop_it(api, db_session, studio):
+    _, ceo = await _ready(api, db_session)
+    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    stored = await db_session.scalar(select(AuditRunRecord).where(AuditRunRecord.id == uuid.UUID(run["id"])))
+    assert run["status"] == "running" and "no_facts" in [w["code"] for w in stored.output["warnings"]] and studio.calls
+    other = await audits_preflight.dry_run(db_session, "links")
+    assert other["calls"] == 0 and other["calls_text"] is None and not any(w["code"] == "no_facts" for w in other["warnings"])  # other audits are untouched

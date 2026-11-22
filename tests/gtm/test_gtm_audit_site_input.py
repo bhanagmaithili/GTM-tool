@@ -137,7 +137,7 @@ async def test_without_search_console_the_run_goes_with_the_warning_and_pages_fo
         db_session.add(AssetRecord(asset_key=f"w{n}", title=f"Page {n}", kind="blog", url=f"https://beacon.li/w{n}", status="posted"))
     await db_session.commit()
     warned = await audits_preflight.dry_run(db_session, "site")
-    assert warned["would_run"] is True and [w["text"] for w in warned["warnings"]] == [audits_words.NO_SEARCH_CONSOLE[1]]
+    assert warned["would_run"] is True and [w["text"] for w in warned["warnings"]] == [audits_words.NO_SEARCH_CONSOLE[1], audits_words.NO_FACTS[1]]
 
     async def weights(session):
         return {"https://beacon.li/w6": 900, "https://beacon.li/w2": 500, "https://beacon.li/w4": 100}
@@ -147,17 +147,17 @@ async def test_without_search_console_the_run_goes_with_the_warning_and_pages_fo
     data, _ = await audits_in_site.inputs(db_session, None, None)
     ordered = data["known_urls"]
     assert ordered[:3] == ["/w6", "/w2", "/w4"]  # heaviest first
-    assert (await audits_preflight.dry_run(db_session, "site"))["warnings"] == []
+    assert [w["code"] for w in (await audits_preflight.dry_run(db_session, "site"))["warnings"]] == ["no_facts"]  # Search Console has weights now; the facts are still empty
     run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
     stored = await db_session.scalar(select(AuditRunRecord).where(AuditRunRecord.id == uuid.UUID(run["id"])))
-    assert stored.output["warnings"] == []
+    assert [w["code"] for w in stored.output["warnings"]] == ["no_facts"]
 
 
 async def test_the_warning_is_stored_on_the_run_when_search_console_is_missing(api, db_session, studio):
     _, ceo = await _ready(api, db_session)
     run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
     stored = await db_session.scalar(select(AuditRunRecord).where(AuditRunRecord.id == uuid.UUID(run["id"])))
-    assert [w["text"] for w in stored.output["warnings"]] == [audits_words.NO_SEARCH_CONSOLE[1]] and stored.status == "running"
+    assert [w["text"] for w in stored.output["warnings"]] == [audits_words.NO_SEARCH_CONSOLE[1], audits_words.NO_FACTS[1]] and stored.status == "running"
 
 
 async def test_no_answer_in_30_minutes_is_the_mocks_line_for_the_site_audit_and_unchanged_for_the_others(api, db_session, studio):
