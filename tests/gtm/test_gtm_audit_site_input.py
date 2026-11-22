@@ -303,3 +303,26 @@ async def test_an_ai_answers_answer_is_normalised_by_hand_bs_reader_before_findi
 
 async def _fake_inputs():
     return {"run_date": "2026-11-23", "items": [{"prompt": "p"}], "beacon_domains": ["beacon.li"]}, None
+
+
+async def test_a_marketing_admin_saves_the_site_default_meta_once_and_a_non_admin_is_refused(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    _, rep = await _person(db_session, "sdr")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    assert (await api.get(f"{BASE}/audits/site-default-meta", headers=ceo)).json() == {"text": ""}
+    assert (await api.put(f"{BASE}/audits/site-default-meta", json={"text": "x"}, headers=rep)).status_code in (401, 403)
+    assert (await api.get(f"{BASE}/audits/site-default-meta", headers=rep)).status_code in (401, 403)
+    saved = await api.put(f"{BASE}/audits/site-default-meta", json={"text": "  Beacon.li:   AI implementation\nautomation.  "}, headers=ceo)
+    assert saved.status_code == 200 and saved.json() == {"text": "Beacon.li: AI implementation automation."}
+    from gtm.modules.sourcing.settings import load
+
+    intent = (await load(db_session)).intent
+    assert intent["site_default_meta"] == "Beacon.li: AI implementation automation."
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await _live_page(db_session)  # saves its own text; clear it, then use the API's
+    await api.put(f"{BASE}/audits/site-default-meta", json={"text": "From the admin route."}, headers=ceo)
+    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    assert run["status"] == "running" and studio.calls[-1]["query"]["site_default_meta"] == "From the admin route."
+    assert (await api.put(f"{BASE}/audits/site-default-meta", json={"text": ""}, headers=ceo)).json() == {"text": ""}
+    assert "site_default_meta" not in (await load(db_session)).intent  # cleared; no other settings key was touched

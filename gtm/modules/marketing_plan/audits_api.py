@@ -5,6 +5,7 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from gtm.modules.marketing_plan import audits_live_check, audits_assurance, audits_run, findings
@@ -85,6 +86,31 @@ async def set_audit_switch(body: AuditSwitch, session: DbSession, actor: Marketi
     await audits_run.set_enabled(session, body.enabled)
     await session.commit()
     return AuditSwitch(enabled=body.enabled)
+
+
+class SiteDefaultMeta(BaseModel):
+    text: str = Field("", max_length=500, description="The meta description the site falls back to when a page has none. Empty clears it.")
+
+
+@router.get("/audits/site-default-meta", response_model=SiteDefaultMeta)
+async def get_site_default_meta(session: DbSession, actor: MarketingAdmin) -> SiteDefaultMeta:
+    """The saved fallback meta description the Site audit is sent as ``site_default_meta`` (empty = none saved: the audit then refuses before any call, Needs input)."""
+    from gtm.modules.marketing_plan import audits_in_site
+
+    return SiteDefaultMeta(text=str(((await audits_run.load_settings(session)).intent or {}).get(audits_in_site.SETTING) or ""))
+
+
+@router.put("/audits/site-default-meta", response_model=SiteDefaultMeta)
+async def set_site_default_meta(body: SiteDefaultMeta, session: DbSession, actor: MarketingAdmin) -> SiteDefaultMeta:
+    """Save (or clear) the site's fallback meta description, once, by a marketing admin. Only this one key of the settings is written."""
+    from gtm.modules.marketing_plan import audits_in_site
+
+    row = await audits_run.load_settings(session)
+    text = " ".join(body.text.split())
+    kept = {k: v for k, v in (row.intent or {}).items() if k != audits_in_site.SETTING}
+    row.intent = {**kept, audits_in_site.SETTING: text} if text else kept
+    await session.commit()
+    return SiteDefaultMeta(text=text)
 
 
 @router.post("/audits/run-all", response_model=RunAllResult)
