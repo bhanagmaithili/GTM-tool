@@ -20,6 +20,7 @@ from gtm.modules.content import bell
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.site_fix_schemas import FindingBlock
+from gtm.platform.errors import Conflict
 from gtm.platform.types import utc_now_naive
 
 KIND = "site_fix"
@@ -59,20 +60,63 @@ async def open_piece(session: AsyncSession, finding_id: uuid.UUID) -> Piece | No
     return await session.scalar(select(Piece).where(Piece.finding_id == finding_id, Piece.kind == KIND, Piece.status != "posted").limit(1))
 
 
+async def any_piece(session: AsyncSession, finding_id: uuid.UUID) -> Piece | None:
+    """The Website fix this finding already has: the open one, else one a PERSON marked as posted (asking again must not make a second). A fix the audit closed ('resolved by audit') is not one: a finding that comes back gets a new piece."""
+    found = await open_piece(session, finding_id)
+    if found is not None:
+        return found
+    posted = await session.scalars(select(Piece).where(Piece.finding_id == finding_id, Piece.kind == KIND, Piece.status == "posted").order_by(Piece.created_at.desc()))
+    for piece in posted:
+        by_audit = await session.scalar(select(Event.id).where(Event.piece_id == piece.id, Event.kind == "resolved_by_audit").limit(1))
+        if by_audit is None:
+            return piece
+    return None
+
+
+def default_body(found: Any) -> str:
+    """A draft that is never empty: what to fix, where, what is wrong, how. Used when the finding carries no detail of its own."""
+    page = _web(found.asset_ref) or (found.asset_ref or "").strip()
+    how = str((found.meta or {}).get("approved_alternative") or "").strip() or "Change the page so the problem above is gone, then send this for review. The next audit run checks the page again."
+    lines = [f"Website fix: {found.title or 'Fix this page'}", f"Page: {page}" if page else "", f"What is wrong: {(found.detail or found.title or '').strip()}", f"How to fix it: {how}"]
+    return "\n\n".join(line for line in lines if line)
+
+
+NO_APPROVER = "Not added: nobody is set to approve Website fixes. Raghav sets the approver in the Technical SEO channel setup."
+
+
+async def _people(session: AsyncSession, found: Any, by_id: uuid.UUID | None) -> tuple[uuid.UUID | None, uuid.UUID | None]:
+    """(approver, author). The approver is the standing one for Website fixes, else the Technical SEO channel's own (channel type audit, NOT the channel the finding names: findings say 'Blog articles'): its template's first approver, else its approver. The author is whoever pressed, else that channel's owner, else the audit's named owner: never the approver."""
+    from gtm.modules.content import posting  # imported here: posting imports service, which imports this module
+    from gtm.modules.marketing_plan import channel_template, channel_types
+    from gtm.modules.marketing_plan.audit_models import AuditRecord
+    from gtm.modules.marketing_plan.models import ChannelRecord
+
+    approver, owner = await posting.standing_approver(session, KIND), None
+    for row in await session.scalars(select(ChannelRecord).order_by(ChannelRecord.sort_order, ChannelRecord.name)):
+        entry = channel_types.entry_of(row.name)
+        if entry is not None and entry.type == "audit":
+            template = channel_template.template_of(row.setup)
+            approver = approver or (template.approver_ids[0] if template is not None and template.approver_ids else None) or row.approver_user_id
+            owner = (template.owner_id if template is not None else None) or row.owner_user_id
+            break
+    named = await session.scalar(select(AuditRecord.owner_user_id).where(AuditRecord.id == found.audit_id))
+    return approver, next((p for p in (by_id, owner, named) if p is not None and p != approver), None)
+
+
 async def create_from_finding(session: AsyncSession, finding_id: uuid.UUID, by_id: uuid.UUID | None = None) -> Piece | None:
     """The draft Website fix for an open finding: the existing one when there is one, None when the finding does not exist (or the audits are not here). Does not commit."""
     found = await finding_row(session, finding_id)
     if found is None:
         return None
-    existing = await open_piece(session, finding_id)
+    existing = await any_piece(session, finding_id)
     if existing is not None or found.status != "open":
         return existing
     now = utc_now_naive()
-    from gtm.modules.content import posting  # imported here: posting imports service, which imports this module
-
-    approver = await posting.standing_approver(session, KIND)
-    piece = Piece(id=uuid.uuid4(), kind=KIND, title=(found.title or "Website fix")[:300], body=found.detail or "", link=_web(found.asset_ref), channel=found.channel, program=None, status="draft",
-                  author_id=by_id, owner_id=by_id, approver_id=approver, finding_id=found.id, created_by_id=by_id, created_at=now, updated_at=now)  # fmt: skip
+    approver, author = await _people(session, found, by_id)
+    if approver is None:
+        raise Conflict(NO_APPROVER)
+    piece = Piece(id=uuid.uuid4(), kind=KIND, title=(found.title or "Website fix")[:300], body=(found.detail or "").strip() or default_body(found), link=_web(found.asset_ref), channel=found.channel, program=None, status="draft",
+                  author_id=author, owner_id=author, approver_id=approver, finding_id=found.id, created_by_id=by_id, created_at=now, updated_at=now)  # fmt: skip
     session.add(piece)
     await session.flush()
     session.add(Event(piece_id=piece.id, kind="created", by_id=by_id, body="Made from an audit finding.", created_at=now))

@@ -20,7 +20,7 @@ async def make_site_fix_from_finding(body: FromFinding, session: DbSession, acto
     found = await site_fix.finding_row(session, body.finding_id)
     if found is None:
         raise NotFound("That finding doesn't exist.")
-    existing = await site_fix.open_piece(session, body.finding_id)
+    existing = await site_fix.any_piece(session, body.finding_id)  # a posted one counts: no second Website fix for the same finding
     if existing is None and found.status != "open":
         raise Conflict("That finding is already closed, so there is nothing to fix.")
     piece = existing or await site_fix.create_from_finding(session, body.finding_id, actor.user_id)

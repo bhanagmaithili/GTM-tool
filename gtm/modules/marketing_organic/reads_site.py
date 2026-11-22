@@ -6,7 +6,7 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content import site_fix
 from gtm.modules.google_sync.models import GoogleSyncSettings
 from gtm.modules.marketing_organic import common, refusals, run_gate
 from gtm.modules.marketing_organic.schemas import BannerOut, FindingOut, SearchConsoleOut, SiteAuditOut, StatsOut
@@ -36,10 +36,9 @@ async def _due(session: AsyncSession, rows: list[FindingRecord]) -> dict:
 
 
 async def _pieces(session: AsyncSession, rows: list[FindingRecord]) -> dict:
-    """The open Website fix piece of each finding (made by Add to Plan): finding id -> piece id."""
-    ids = [f.id for f in rows]
-    found = await session.execute(select(Piece.finding_id, Piece.id).where(Piece.finding_id.in_(ids), Piece.kind == "site_fix", Piece.status != "posted")) if ids else []
-    return {finding: piece for finding, piece in found}
+    """The Website fix each finding already has (the same lookup Add to Plan uses: the open one, or one a person marked posted): finding id -> piece id."""
+    found = {f.id: await site_fix.any_piece(session, f.id) for f in rows}
+    return {finding: piece.id for finding, piece in found.items() if piece is not None}
 
 
 def _row(f: FindingRecord, due: dict, floor: int, pieces: dict | None = None) -> FindingOut:

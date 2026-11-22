@@ -48,7 +48,7 @@ async def add_to_plan(session: AsyncSession, row: FindingRecord, by: uuid.UUID) 
     channel = await common.channel_of(session, common.AUDIT_TYPE)
     if channel is None or not channel.new_flow:
         raise Conflict(refusals.NOT_NEW_FLOW_FINDING)
-    existing = await site_fix.open_piece(session, row.id)
+    existing = await site_fix.any_piece(session, row.id)  # a posted Website fix counts: asking again must not make a second
     if existing is None and row.status != "open":
         raise Conflict("That finding is already closed, so there is nothing to fix.")
     piece = existing or await site_fix.create_from_finding(session, row.id, by)
