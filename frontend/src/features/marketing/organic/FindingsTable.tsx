@@ -10,9 +10,11 @@ import { day } from "./fmt";
 import { fixedOn, hiddenBelow, noFindings } from "./words";
 
 const SEV = { high: ["High", "red"], medium: ["Medium", "amber"], low: ["Low", "gray"] } as const;
-const DONE: Record<string, (out: { piece_id?: string; task_url?: string | null }) => Said> = {
+const WEBSITE_FIX = "Website fix made: it is a draft piece in Pieces. Nothing was published or sent.";
+const ALREADY = "Already made: this finding has a Website fix. Open it from the row.";
+const DONE: Record<string, (out: { piece_id?: string; piece_url?: string; already?: boolean; message?: string; task_url?: string | null }) => Said> = {
   fix: (o) => ({ tone: "ok", text: "Task made for the fix owner.", to: o.task_url ?? "/marketing/my-day", link: "Open task" }),
-  "add-to-plan": (o) => ({ tone: "ok", text: "Added to Plan: a Website fix piece was made.", to: o.piece_id ? `/marketing/pieces/${o.piece_id}` : undefined, link: "Open the piece" }),
+  "add-to-plan": (o) => ({ tone: "ok", text: o.already ? ALREADY : WEBSITE_FIX, to: o.piece_url ?? (o.piece_id ? `/marketing/pieces/${o.piece_id}` : undefined), link: "Open Website fix" }),
   ignore: () => ({ tone: "ok", text: "Ignored. It stays quiet unless the problem changes." }),
   "confirm-fixed": () => ({ tone: "ok", text: "Confirmed fixed. Thank you." }),
   "still-wrong": () => ({ tone: "ok", text: "Marked still wrong. It is open again and its task was reopened." }),
@@ -68,7 +70,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
                   <td className="pr-3">{f.status === "fixed" ? <><Tag color="green">Fixed</Tag>{f.flag === "please_check" ? <span className="mt-1 block text-xs">{f.fixed_on ? fixedOn(day(f.fixed_on)) : "Fixed: please check."}</span> : null}</> : f.status === "dismissed" ? <Tag>Ignored</Tag> : <><Tag color="amber">Open</Tag>{f.task_due ? <span className="mt-1 block text-xs text-fg-muted">task due {day(f.task_due)}</span> : null}</>}</td>
                   <td>
                     <div className="flex flex-wrap gap-2">
-                      {f.status === "open" ? <>{f.task_id ? <Link className="inline-flex h-8 items-center text-brand underline" to={f.task_url ?? "/marketing/my-day"}>Open task</Link> : btn(f, "fix", "Fix it (make a task)")}{btn(f, "add-to-plan", "Add to Plan")}{btn(f, "ignore", "Ignore", true)}</> : null}
+                      {f.status === "open" ? <>{f.task_id ? <Link className="inline-flex h-8 items-center text-brand underline" to={f.task_url ?? "/marketing/my-day"}>Open task</Link> : btn(f, "fix", "Fix it (make a task)")}{f.piece_url ? <Link className="inline-flex h-8 items-center text-brand underline" to={f.piece_url}>Open Website fix</Link> : btn(f, "add-to-plan", "Add to Plan")}{btn(f, "ignore", "Ignore", true)}</> : null}
                       {f.status === "fixed" && f.flag === "please_check" ? <>{btn(f, "confirm-fixed", "Confirm fixed")}{btn(f, "still-wrong", "It is still wrong")}</> : null}
                     </div>
                   </td>

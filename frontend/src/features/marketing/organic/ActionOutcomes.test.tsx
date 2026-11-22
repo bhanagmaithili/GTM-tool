@@ -51,7 +51,7 @@ describe("every button says what happened: success in short words, failure in th
 
   it.each([
     ["Fix it (make a task)", { task_url: "/marketing/my-day?task=t1" }, /^Task made for the fix owner\./, "Open task"],
-    ["Add to Plan", { piece_id: "p9" }, /^Added to Plan: a Website fix piece was made\./, "Open the piece"],
+    ["Add to Plan", { piece_id: "p9", piece_url: "/marketing/pieces/p9", already: false, message: "x" }, /^Website fix made: it is a draft piece in Pieces\. Nothing was published or sent\./, "Open Website fix"],
     ["Ignore", {}, /^Ignored\. It stays quiet unless the problem changes\./, null],
   ])("Finding: %s says what it did", async (button, body, words, link) => {
     stubApi(siteAudit({ findings: [finding()] }), undefined, undefined, undefined, body);
@@ -66,6 +66,18 @@ describe("every button says what happened: success in short words, failure in th
     fireEvent.change(await screen.findByLabelText(/Status/), { target: { value: "check" } });
     fireEvent.click(screen.getByRole("button", { name: button }));
     expect(await screen.findByText(words)).toBeTruthy();
+  });
+  it("Finding: asking again says Already made, and a finding with a Website fix shows Open Website fix instead of Add to Plan", async () => {
+    stubApi(siteAudit({ findings: [finding()] }), undefined, undefined, undefined, { piece_id: "p9", piece_url: "/marketing/pieces/p9", already: true, message: "x" });
+    const { unmount } = show(<SiteAuditPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add to Plan" }));
+    expect(await screen.findByText("Already made: this finding has a Website fix. Open it from the row.")).toBeTruthy();
+    unmount();
+    vi.restoreAllMocks();
+    stubApi(siteAudit({ findings: [finding({ piece_id: "p9", piece_url: "/marketing/pieces/p9" })] }));
+    show(<SiteAuditPage />);
+    expect((await screen.findByRole("link", { name: "Open Website fix" })).getAttribute("href")).toBe("/marketing/pieces/p9");
+    expect(screen.queryByRole("button", { name: "Add to Plan" })).toBeNull();
   });
   it("Finding: a refusal (403) shows the API's exact text", async () => {
     stubApi(siteAudit({ findings: [finding()] }), FORBIDDEN);
