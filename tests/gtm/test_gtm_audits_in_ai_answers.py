@@ -180,7 +180,7 @@ def test_a_gap_is_beacon_not_cited_and_a_competitor_domain_winning(monkeypatch):
     assert ai.derive({"results": [{"question_id": "q7", "engine": "chatgpt", "beacon_cited": True, "vendors_named": ["Rocketlane"]}]}, ai.competitors_of("Rocketlane"))["findings"] == []  # Beacon cited: never a gap
     assert ai.derive({"results": [{"question_id": "q7", "engine": "chatgpt", "beacon_cited": False, "vendors_named": ["Unlisted Co"]}]}, ai.competitors_of("Rocketlane"))["findings"] == []  # not a tracked competitor
     assert ai.fingerprint("q1", "chatgpt") == ai.fingerprint("Q1 ", "ChatGPT") and ai.fingerprint("q1", "chatgpt") != ai.fingerprint("q1", "claude")
-    assert out["complete"] is False and out["checked"] == ["q1|ChatGPT", "q2|Claude", "q3|Google AI Overviews", "q4|Claude"] and "4 question and engine pairs: 2 gaps found" in out["summary"] and "Is Rival Corp a client?" in out["summary"]
+    assert out["complete"] is False and out["checked"] == ["q1|ChatGPT", "q2|Claude", "q3|Google AI Overviews", "q4|Claude"] and "4 question and engine pairs: 2 gaps found" in out["summary"] and out["notes"] == ["Is Rival Corp a client?"] and "Is Rival Corp" not in out["summary"]  # the agent's questions are plain notes, not in the summary
     assert "results" not in out and "engines" not in out and "metrics" not in out  # no per-engine numbers from a bounded set
     assert ai.derive({"status": "ok", "results": []}, vendors)["findings"] == []  # nothing returned is a run that looked at nothing: needs_input refuses it (complete false, nothing checked)
     assert ai.derive({"findings": [1]}, vendors) == {"findings": [1]}  # not a results answer: unchanged
@@ -245,3 +245,15 @@ async def test_a_short_snippet_is_sent_and_an_empty_answer_is_skipped(db_session
     await _channel(db_session)
     built, skip, _ = await ai.plan(db_session, TODAY)
     assert skip is None and [(i["engine"], i["answer_text"]) for i in built.items] == [("chatgpt", "Rival Corp.")]  # 11 characters is sent; empty or blank answers are not
+
+
+async def test_a_pair_naming_a_tracked_competitor_is_chosen_over_a_higher_priority_one_naming_none(db_session, monkeypatch):
+    queries = [{"id": f"q{n}", "query_text": f"Prompt {n}", "priority": n, "active": True} for n in range(1, 11)]
+    answers = [_row(n, "chatgpt", f"Prompt {n}", "Rocketlane is popular." if n in (1, 2) else "Nothing relevant.", False, None, 18) for n in range(1, 11)]
+    _connect(monkeypatch, _client(answers, queries=queries))
+    await _channel(db_session, competitors="Rocketlane, Other Inc (other.io)", engines=("ChatGPT",))
+    built, skip, notes = await ai.plan(db_session, TODAY)
+    assert skip is None and built.named == 2 and built.candidates == 10 and any("2 of 10 not-cited pairs name a tracked competitor" in n for n in notes)
+    assert [i["question_id"] for i in built.items] == ["q2", "q1", "q10", "q9", "q8", "q7"]  # the two that name Rocketlane first (priority 1 and 2), then the rest best priority first, cap 6
+    out = await ai.derive_output(db_session, {"status": "ok", "results": [{"question_id": "q2", "engine": "chatgpt", "beacon_cited": False, "vendors_named": ["Rocketlane"], "winning_sources": []}], "open_questions": ["The snippet looks cut off."]})
+    assert out["summary"].startswith("2 of 10 not-cited pairs name a tracked competitor; checked: Prompt 2. Checked 1 question and engine pairs: 1 gap found.") and out["notes"] == ["The snippet looks cut off."] and "cut off" not in out["summary"]

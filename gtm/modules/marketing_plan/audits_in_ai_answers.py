@@ -165,9 +165,16 @@ def build_items(rows: list[dict[str, Any]], columns: list[str], prompt_rows: lis
     return sorted(chosen.values(), key=lambda i: (i["question"], i["engine"])), []
 
 
-def select_items(items: list[dict[str, Any]], cap: int = ITEMS_PER_RUN) -> list[dict[str, Any]]:
-    """Only the pairs where Beacon was not cited AND whose whole answer fits what the agent accepts (never cut: the agent refuses a truncated answer), best priority first, at most ``cap``."""
-    return sorted((i for i in items if not i["beacon_cited"] and len(i["answer_text"]) <= ANSWER_CHARS), key=lambda i: (-i["priority"], i["question"], i["engine"]))[:cap]
+def names_competitor(item: dict[str, Any], vendors: list[Competitor]) -> bool:
+    """Does the answer text name a tracked competitor (its name, or its domain), in any case?"""
+    text = item["answer_text"].lower()
+    return any(v.name.lower() in text or (v.domain and v.domain in text) for v in vendors)
+
+
+def select_items(items: list[dict[str, Any]], vendors: list[Competitor] | None = None, cap: int = ITEMS_PER_RUN) -> list[dict[str, Any]]:
+    """Only the pairs where Beacon was not cited AND whose whole answer fits what the agent accepts (never cut). First those whose answer names a tracked competitor (only they can be a gap), then the rest; each by tracked priority, at most ``cap``."""
+    fit = (i for i in items if not i["beacon_cited"] and len(i["answer_text"]) <= ANSWER_CHARS)
+    return sorted(fit, key=lambda i: (not names_competitor(i, vendors or []), -i["priority"], i["question"], i["engine"]))[:cap]
 
 
 def sent(item: dict[str, Any]) -> dict[str, Any]:
@@ -184,6 +191,7 @@ class Plan:
     items: list[dict[str, Any]] = field(default_factory=list)
     available: int = 0  # pairs read this week
     candidates: int = 0  # pairs where Beacon was not cited
+    named: int = 0  # of those, the pairs whose answer names a tracked competitor
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -223,7 +231,8 @@ async def plan(session: AsyncSession, today: date | None = None) -> tuple[Plan |
     items, problems = build_items(rows, columns, prompt_rows, prompt_columns, engines)
     if not items:
         return None, EMPTY_LIST, problems or [f"{len(rows)} answers were read for the week of {monday.isoformat()}, none was usable for the ticked engines ({', '.join(engines)})"]
-    picked = select_items(items)
+    picked = select_items(items, vendors)
+    named = sum(1 for i in items if not i["beacon_cited"] and names_competitor(i, vendors))
     long = sum(1 for i in items if not i["beacon_cited"] and len(i["answer_text"]) > ANSWER_CHARS)
     if not picked and long:
         return None, TOO_LONG, [f"week of {monday.isoformat()}", f"{long} answers skipped: longer than {ANSWER_CHARS:,} characters"]
@@ -233,7 +242,7 @@ async def plan(session: AsyncSession, today: date | None = None) -> tuple[Plan |
     if not facts:
         return None, needs_input("approved facts"), ["the CRM has no approved fact to give the agent"]
     base = {"run_date": today.isoformat(), "beacon_domains": list(BEACON_DOMAINS), "approved_facts": facts, "tracked_vendors": [v.name for v in vendors]}
-    built = Plan(base, picked, len(items), sum(1 for i in items if not i["beacon_cited"]), [*problems, f"week of {monday.isoformat()}", f"{len(rows)} answers read", f"{len(picked)} of {len(items)} answers sent in {math.ceil(len(picked) / CHUNK)} calls (those where Beacon was not cited)", *([f"{long} answers skipped: longer than {ANSWER_CHARS:,} characters (never cut)"] if long else [])])
+    built = Plan(base, picked, len(items), sum(1 for i in items if not i["beacon_cited"]), named, [*problems, f"{named} of {sum(1 for i in items if not i['beacon_cited'])} not-cited pairs name a tracked competitor", f"week of {monday.isoformat()}", f"{len(rows)} answers read", f"{len(picked)} of {len(items)} answers sent in {math.ceil(len(picked) / CHUNK)} calls (those where Beacon was not cited)", *([f"{long} answers skipped: longer than {ANSWER_CHARS:,} characters (never cut)"] if long else [])])
     return built, None, built.notes
 
 
@@ -262,7 +271,7 @@ def _domain_hit(source: Any, domains: set[str]) -> str:
     return host if host and any(host == d or host.endswith("." + d) for d in domains) else ""
 
 
-def derive(out: dict[str, Any], vendors: list[Competitor], questions: dict[str, str] | None = None, run_date: str | None = None) -> dict[str, Any]:
+def derive(out: dict[str, Any], vendors: list[Competitor], questions: dict[str, str] | None = None, stats: tuple[int, int] | None = None) -> dict[str, Any]:
     """The agent's answer as the CRM's findings answer (see the module note). ``questions`` maps question_id to the question text (the agent echoes only the id). An answer without ``results`` is returned unchanged."""
     results = out.get("results")
     if not isinstance(results, list):
@@ -283,8 +292,10 @@ def derive(out: dict[str, Any], vendors: list[Competitor], questions: dict[str, 
         text = [f"Engine: {engine}. Cited instead: {', '.join(cited)}."] + ([f"Winning sources: {where}."] if where else []) + ([str(r["opportunity"]).strip()] if str(r.get("opportunity") or "").strip() else [])
         found.append({"title": questions.get(qid) or qid, "detail": "\n".join(text), "channel": CHANNEL, "severity": "high" if r.get("alert") is True else "medium", "fingerprint": fingerprint(qid, engine),
                       "url": next((str(s["url"]) for s in sources if s.get("url")), None), "meta": {"engine": engine, "cited_instead": cited, "question_id": qid}})
-    summary = f"Checked {len(pairs)} question and engine pairs: {len(found)} gap{'s' if len(found) != 1 else ''} found." + (f" The agent asks: {'; '.join(str(q) for q in out['open_questions'])}" if out.get("open_questions") else "")
-    return {**{k: v for k, v in out.items() if k != "results"}, "findings": found, "summary": summary, "complete": False, "checked": pairs}  # never complete: a bounded set closes nothing as fixed
+    asked = [q.strip() for q in (out.get("open_questions") or []) if str(q).strip()] if isinstance(out.get("open_questions"), list) else []
+    shown = list(dict.fromkeys((questions.get(p.split("|")[0]) or p.split("|")[0])[:40] for p in pairs))
+    summary = (f"{stats[0]} of {stats[1]} not-cited pairs name a tracked competitor; checked: {'; '.join(shown)}. " if stats else "") + f"Checked {len(pairs)} question and engine pairs: {len(found)} gap{'s' if len(found) != 1 else ''} found."
+    return {**{k: v for k, v in out.items() if k != "results"}, "findings": found, "summary": summary, "complete": False, "checked": pairs, "notes": [str(q) for q in asked]}  # the agent's own questions (e.g. that a snippet is cut) are plain notes on the run, not warnings; never complete: a bounded set closes nothing as fixed
 
 
 async def derive_output(session: AsyncSession, out: dict[str, Any]) -> dict[str, Any]:
@@ -300,7 +311,8 @@ async def derive_output(session: AsyncSession, out: dict[str, Any]) -> dict[str,
         questions = {str(r[key]): str(r[text]) for r in rows if key and text and r.get(key) is not None and r.get(text)}
     except ToolError:
         pass  # the title falls back to the id
-    return derive(out, vendors, questions)
+    built, _skip, _notes = await plan(session)  # the same gate: how many not-cited pairs name a competitor (None when the plan cannot be rebuilt now)
+    return derive(out, vendors, questions, (built.named, built.candidates) if built else None)
 
 
 def normalise_output(out: dict[str, Any]) -> dict[str, Any]:
