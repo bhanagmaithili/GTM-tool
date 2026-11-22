@@ -34,7 +34,7 @@ async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step
     bound, refusal = await stage_gate.route(session, seq, run, "package")  # a new-flow run never uses the old pipeline slot
     if bound is not None and refusal:
         return refusal
-    if bound is None and run.agent_state != "package_failed":
+    if bound is None and not package_state.not_packaged(run):  # (a failed or refused package may be retried by a person on an old-flow run too; a piece nobody packaged is new-flow only)
         return "Only a new-flow channel's approved piece can be packaged from here."  # never the old pipeline slot for a piece nobody packaged
     if bound is not None and bound.stub:
         await stage_gate.stub_package(session, run, piece, now, {"package_again": True})
