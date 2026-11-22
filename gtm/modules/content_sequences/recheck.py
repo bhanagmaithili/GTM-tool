@@ -43,7 +43,12 @@ def piece_input(piece: Piece) -> dict[str, Any]:
 def stale(piece: Piece) -> bool:
     """Edited since the last check: only when the check was stamped with the text it was about."""
     kept = checker.checked_sha(piece.check_raw)
-    return bool(piece.check_verdict or piece.check_raw) and kept is not None and kept != checker.body_sha(piece.body)
+    return bool(piece.check_verdict) and kept is not None and kept != checker.body_sha(piece.body)  # a stamp with no verdict is "not checked", never "edited since the check"
+
+
+def already_checked(piece: Piece) -> bool:
+    """The Checker answered (a verdict) about exactly this text. A stamp WITHOUT a verdict is not a check: the piece shows "not run yet" and Re-check is allowed."""
+    return bool(piece.check_verdict) and checker.checked_sha(piece.check_raw) == checker.body_sha(piece.body)
 
 
 async def run_of(session: AsyncSession, piece: Piece) -> Run | None:
@@ -88,7 +93,7 @@ async def why_not(session: AsyncSession, piece: Piece, run: Run | None, now: dat
         return EMPTY
     if await running(session, piece, now):
         return RUNNING
-    if checker.checked_sha(piece.check_raw) == checker.body_sha(piece.body):
+    if already_checked(piece):
         return SAME
     return None
 

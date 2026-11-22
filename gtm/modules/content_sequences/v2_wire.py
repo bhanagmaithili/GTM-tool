@@ -25,8 +25,8 @@ def lift(parsed: dict[str, Any], result: dict[str, Any], out: dict[str, Any]) ->
     out = dict(out)
     if "draft" not in result and (draft := v2_results.draft_from(result)) is not None:
         out["draft"] = {"title": _title(draft.title, draft.body), "body": draft.body}
-        if draft.history and "check" not in out:
-            out["check"] = draft.history  # the notes beside the draft: extra variants, hashtags, claims used, open questions, leftover markers
+        if draft.history and "brief" not in out:
+            out["brief"] = draft.history  # the drafter's notes (extra variants, hashtags, claims used, open questions, leftover markers) go to the run's notes text, NEVER stored as a check: a check without a verdict would stamp the piece as already checked
         if draft.truncated:
             out["truncated"] = True
     if "check" not in out and (check := v2_results.check_from(result)) is not None:
