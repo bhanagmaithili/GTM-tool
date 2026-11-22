@@ -13,7 +13,8 @@ LIMIT_OF = {"social-drafter": 60_000, "email-drafter": 60_000, "script-drafter":
             "brevo-packager": 80_000, "checker": 80_000, "checker-short-formats": 80_000, "framer-packager": 80_000}
 MARGIN = 6_000
 BUDGET = 54_000
-BRIEF = ("brief.topic", "brief.reader", "brief.angle", "brief.call_to_action", "brief.proof_points")
+BRIEF = ("brief.topic", "brief.reader", "brief.angle", "brief.proof_points")  # the call to action is optional: it is sent only when there is one
+BRIEF_LONG = (*BRIEF[:3], "brief.call_to_action", BRIEF[3])  # the long-form checker keeps all five (Studio requires them)
 SIGNED = ("approver.id", "approver.name", "approved_at", "utm_rules.motion")
 
 
@@ -24,7 +25,6 @@ class Spec:
     required: tuple[str, ...]
     keys: tuple[str, ...] = ()  # the top-level keys it may carry
     legacy: bool = False
-    cta_link: bool = False  # a packager: call-to-action words with no destination address are refused before the call
     limit: int = DEFAULT_LIMIT  # this workflow's own input limit in characters (the Marketing agent's contract); LIMIT_OF below gives every workflow's
 
 
@@ -36,8 +36,8 @@ SPECS: dict[str, Spec] = {s.name: s for s in (
     Spec("script-drafter", "script", ("format", "channel", "approved_facts", *BRIEF), _DRAFT_KEYS),
     Spec("community-answer", "community", ("format", "channel", "approved_facts", "thread.title", "thread.body"), ("crm_run_id", "channel", "channel_type", "step", "format", "thread", "allow_links", "limits", "approved_facts", "client_permissions")),
     Spec("research", "research", ("format", "channel", "brief.topic", "brief.reader"), ("crm_run_id", "channel", "channel_type", "step", "format", "brief", "source_library", "seed_urls", "limits")),
-    Spec("linkedin-packager", "social", ("format", "channel", "piece.title", "piece.body_md", "profile.id", "profile.name", "profile.type", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "profile", "approver", "approved_at", "cta", "utm_rules", "attachments"), cta_link=True),
-    Spec("brevo-packager", "email", ("format", "channel", "piece.title", "piece.body_md", "email.subject", "email.preheader", "sender.name", "sender.email", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "email", "sender", "list_ids", "approver", "approved_at", "cta", "utm_rules"), cta_link=True),
+    Spec("linkedin-packager", "social", ("format", "channel", "piece.title", "piece.body_md", "profile.id", "profile.name", "profile.type", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "profile", "approver", "approved_at", "cta", "utm_rules", "attachments")),
+    Spec("brevo-packager", "email", ("format", "channel", "piece.title", "piece.body_md", "email.subject", "email.preheader", "sender.name", "sender.email", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "email", "sender", "list_ids", "approver", "approved_at", "cta", "utm_rules")),
 )}
 
 

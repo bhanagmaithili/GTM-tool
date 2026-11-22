@@ -11,7 +11,7 @@ from gtm.modules.content_sequences.v2_specs import BRIEF, SIGNED, Spec
 _DRAFT_KEYS = ("crm_run_id", "channel", "channel_type", "step", "format", "brief", "voice", "limits", "approved_facts", "client_permissions", "voice_style")
 SOCIAL = Spec("social-drafter", "social", ("format", "channel", "approved_facts", *BRIEF), _DRAFT_KEYS)
 CHECKER = Spec("checker-short-formats", None, ("format", "channel", "piece.body_md", "approved_facts", *BRIEF), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "brief", "limits", "approved_facts"))
-CHAT = Spec("internal-chat-packager", "social", ("format", "channel", "piece.title", "piece.body_md", "space.name", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "space", "approver", "approved_at", "cta", "utm_rules"), cta_link=True)
+CHAT = Spec("internal-chat-packager", "social", ("format", "channel", "piece.title", "piece.body_md", "space.name", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "space", "approver", "approved_at", "cta", "utm_rules"))
 
 
 def build_social(src: Source, room: int) -> dict[str, Any]:

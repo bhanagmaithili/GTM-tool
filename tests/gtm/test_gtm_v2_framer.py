@@ -78,7 +78,7 @@ def test_case_study_is_never_sent_as_a_format():
 
 def test_a_missing_field_or_an_empty_list_is_named_before_any_call():
     for override, field in [({"site_map": None}, "site_map"), ({"site_map": "https://beacon.li"}, "site_map"), ({"expected_page_url": None}, "expected_page_url"), ({"motion": None, "utm_rules": {"source_by_channel": {"blog": "blog"}, "medium_by_channel": {"blog": "organic"}, "campaign_pattern": "p"}}, "utm_rules.motion"),
-                            ({"approver": {}}, "approver.id"), ({"approved_at": None}, "approved_at"), ({"cta": {"destination_url": "https://beacon.li/x"}}, "cta.route"), ({"piece": {"title": "T"}}, "piece.body_md"),
+                            ({"approver": {}}, "approver.id"), ({"approved_at": None}, "approved_at"), ({"piece": {"title": "T"}}, "piece.body_md"),
                             ({"utm_rules": {"motion": "A"}}, "utm_rules.source_by_channel")]:
         with pytest.raises(v2_inputs.Refused, match=field):
             v2_framer.build(_src(**override))
@@ -129,3 +129,9 @@ def test_over_long_meta_and_empty_lists_are_noted_not_hidden():
     long = _env({"package": {**PACKAGE, "payload": {**PACKAGE["payload"], "meta_title": "m" * 70, "faq": [], "internal_links": []}, "utm_links": []}})
     got = v2_framer.read(long)
     assert got.status == "packaged" and any("meta_title" in w for w in got.warnings) and any("no faq" in w for w in got.warnings) and any("no internal links" in w for w in got.warnings) and any("no utm_links" in w for w in got.warnings)
+
+
+@pytest.mark.parametrize("cta", [{}, {"route": "book_walkthrough"}, {"destination_url": "https://beacon.li/walkthrough"}])
+def test_the_framer_keeps_requiring_its_call_to_action_and_says_so_in_plain_words(cta):
+    with pytest.raises(v2_framer.Refused, match="this page needs a call to action: where it points .* and its link"):
+        v2_framer.build(_src(cta=cta))

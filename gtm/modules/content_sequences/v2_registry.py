@@ -3,7 +3,7 @@
   * ``build(src, facts_room) -> dict``  the workflow's input from what the CRM knows (``v2_common.Source``): only that workflow's keys; it may raise ``v2_common.Refused`` with a named reason. ``facts_room`` is how many characters of approved facts fit.
   * ``read(parsed, result, out) -> dict``  the answer's ``result`` read into the CRM's own answer shape (``out`` is the answer so far): add ``draft``/``check``/``package``/status keys and return it, or return ``out`` unchanged when the result is not that workflow's.
     Called by agent_contract.normalise (through v2_wire.lift) for every v2 answer, so a reader must only act on its own workflow's result keys.
-  * ``spec``  v2_specs.Spec: format, the dotted paths that must be non-empty before a call, the top-level keys it may carry, ``cta_link`` for a packager.
+  * ``spec``  v2_specs.Spec: format, the dotted paths that must be non-empty before a call, the top-level keys it may carry.
 
 v2_inputs / v2_specs / v2_wire dispatch through this registry. A named agent with no registered workflow keeps refusing Live with the named reason (v2_inputs.apply); longform, checker and framer-packager stay on the existing payload (legacy specs)."""
 from __future__ import annotations

@@ -75,7 +75,7 @@ def test_no_workflow_keeps_the_existing_payload_any_more():
 
     assert not any(spec.legacy for name, spec in ALL.items() if name in {"longform", "checker", "framer-packager", "social-drafter", "email-drafter", "script-drafter", "community-answer", "research", "linkedin-packager", "brevo-packager", "internal-chat-packager", "checker-short-formats"})  # longform, framer and the long checker all have builders now (a test's own stand-in agent may be legacy)
     assert v2_inputs.shape("longform", _src()) is not None
-    with pytest.raises(v2_inputs.Refused, match="missing cta.route"):  # the framer: a package with no CTA route, page address or site map is refused by name
+    with pytest.raises(v2_inputs.Refused, match="needs a call to action"):  # the framer keeps requiring its call to action, in plain words
         v2_inputs.shape("framer-packager", _src(step="package"))
     with pytest.raises(v2_inputs.Refused, match="long-form Checker reads articles"):  # the long checker: not for a social post
         v2_inputs.shape("checker", _src(step="recheck"))
@@ -217,10 +217,17 @@ def test_an_empty_approved_facts_or_empty_proof_points_is_missing_for_the_drafte
             v2_inputs.shape(name, v2_inputs.Source(channel="x", step="recheck", brief={**BRIEF, "proof_points": []}, old=OLD, settings=SETTINGS))
 
 
-def test_a_packager_with_call_to_action_words_but_no_link_is_refused_before_the_call():
-    no_link = {**OLD, "cta": {"text": "Book a demo."}}
-    with pytest.raises(v2_inputs.Refused, match="set the call-to-action link for this channel first"):
-        v2_inputs.shape("internal-chat-packager", v2_inputs.Source(channel="Employee share kit", step="package", brief=BRIEF, old=no_link, settings=SETTINGS))
+def test_the_call_to_action_is_optional_for_the_drafters_and_the_packagers_and_sent_only_when_there_is_one():
+    no_link = {**OLD, "cta": {"text": "Book a demo."}}  # call-to-action words but no link: no refusal any more
+    src = v2_inputs.Source(channel="Employee share kit", step="package", brief=BRIEF, old=no_link, settings=SETTINGS)
+    assert "cta" not in v2_inputs.shape("internal-chat-packager", src) and "cta" not in v2_inputs.shape("linkedin-packager", src)
+    bare = {k: v for k, v in BRIEF.items() if k not in ("cta", "call_to_action")}
+    for name in ("social-drafter", "email-drafter", "script-drafter", "checker-short-formats"):
+        out = v2_inputs.shape(name, v2_inputs.Source(channel="Employee share kit", step="draft", brief=bare, old=OLD, settings=SETTINGS))
+        assert "call_to_action" not in out["brief"] and "None" not in json.dumps(out["brief"])  # the key is absent, never "None" or ""
+    with_link = v2_inputs.shape("social-drafter", v2_inputs.Source(channel="Employee share kit", brief=BRIEF, old=OLD, settings=SETTINGS))
+    assert with_link["brief"]["call_to_action"] == "Book a demo"
+    assert v2_inputs.brief_gap(type("R", (), {"brief": bare, "theme": None, "notes": None, "agent_state": None, "agent_message": None})(), "social-drafter") is None  # the pre-send gate no longer waits for it
     chat = v2_inputs.shape("internal-chat-packager", v2_inputs.Source(channel="Employee share kit", step="package", brief=BRIEF, old={**OLD, "cta": {"text": "Book a demo.", "destination_url": "https://beacon.li/walkthrough"}}, settings=SETTINGS))
     assert chat["cta"] == {"destination_url": "https://beacon.li/walkthrough"}  # the channel's link / the piece's route is sent
     plain = v2_inputs.shape("internal-chat-packager", v2_inputs.Source(channel="Employee share kit", step="package", brief={k: v for k, v in BRIEF.items() if k not in ("cta", "call_to_action")}, old={k: v for k, v in OLD.items() if k != "cta"}, settings=SETTINGS))

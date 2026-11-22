@@ -100,6 +100,8 @@ def build(src: Source) -> dict[str, Any]:
         "expected_page_url": _text(old.get("expected_page_url")), "payload_spec": dict(PAYLOAD_SPEC), "utm_rules": _utm(old.get("utm_rules"), motion), "site_map": _site_map(old.get("site_map")),
     }
     out = {k: v for k, v in out.items() if v or k == "site_map"}
+    if not out.get("cta", {}).get("route") or not out.get("cta", {}).get("destination_url"):
+        raise Refused("Not sent to Studio: this page needs a call to action: where it points (a route name such as demo_request) and its link. Set both on the piece or the channel first. Nothing was spent.")
     gone = _missing(out) + ([] if isinstance(old.get("site_map"), list) else ["site_map (must be a list, an empty one is fine)"])
     if gone:
         raise Refused(f"Not sent to Studio: missing {', '.join(gone)}. Nothing was spent.")

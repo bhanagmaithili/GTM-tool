@@ -11,7 +11,6 @@ from gtm.modules.content_sequences.v2_specs import Spec
 
 LIMITS = {"social": {"max_chars": 1300, "variants": 1}, "email": {"max_words": 400}, "community": {"max_words": 220}, "script": {"max_seconds": 120}, "research": {"max_keywords": 20, "max_sources": 8}}
 KIND_FORMAT = {"post": "social", "share_kit": "social", "founder_post": "social", "newsletter": "email", "video": "script", "message": "community"}
-CTA_LINK_MISSING = "Not sent to Studio: set the call-to-action link for this channel first. Nothing was spent."  # a packager with call-to-action words but no address is blocked by Studio: refused here instead of paying for it
 SPACE_MISSING = "Not sent to Studio: set Internal chat space (name only) on the channel first. Nothing was spent."  # NO default space: a person types it on the channel (template field internal_chat_space)
 COMPANY_PROFILE = {"id": "beacon-company-page", "name": "Beacon", "type": "company"}
 

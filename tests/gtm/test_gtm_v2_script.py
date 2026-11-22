@@ -55,7 +55,7 @@ def test_a_length_outside_20_to_600_is_refused_before_any_call(seconds):
         v2_script.build(_src(settings={"max_seconds": seconds}))
 
 
-@pytest.mark.parametrize("gone", ["topic", "reader", "angle", "cta", "proof_points"])
+@pytest.mark.parametrize("gone", ["topic", "reader", "angle", "proof_points"])
 def test_a_missing_brief_field_is_named(gone):
     brief = {k: v for k, v in BRIEF.items() if k != gone}
     brief["notes"] = ""

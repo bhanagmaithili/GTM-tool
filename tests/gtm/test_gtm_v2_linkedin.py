@@ -60,7 +60,6 @@ def test_the_company_page_posts_as_the_company_and_a_person_as_themselves():
     ({"piece": {"title": "t", "body": "Fix it. TODO"}}, "marker"),
     ({"piece": {"title": "t", "body": "[S: source] claim"}}, "marker"),
     ({"piece": {"title": "t", "body": "w" * 3001}}, r"3,001 characters and LinkedIn allows 3,000"),
-    ({"cta": {"text": "Book a demo"}}, "call-to-action link"),
 ])
 def test_a_packager_that_would_be_blocked_or_cannot_be_built_is_refused_by_name_before_any_call(change, match):
     with pytest.raises(Refused, match=match):

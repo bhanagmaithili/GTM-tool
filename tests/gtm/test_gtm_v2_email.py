@@ -200,9 +200,9 @@ def test_a_person_is_named_for_each_input_the_crm_cannot_fill_and_nothing_is_sen
     assert "list_ids" not in v2_email.build_package(_src(settings=SETTINGS))  # the lists are optional for a draft
 
 
-def test_a_link_less_call_to_action_a_long_subject_and_leftover_markers_are_refused_before_the_call():
-    with pytest.raises(v2_email.Refused, match="call-to-action"):
-        v2_email.build_package(_src(old={k: v for k, v in OLD_EMAIL.items() if k != "cta"}))
+def test_a_newsletter_package_needs_no_call_to_action_and_a_long_subject_and_leftover_markers_are_refused_before_the_call():
+    plain = v2_email.build_package(_src(old={k: v for k, v in OLD_EMAIL.items() if k != "cta"}))
+    assert "cta" not in plain  # optional: no key at all when there is no link
     with pytest.raises(v2_email.Refused, match="subject is 71 characters"):
         v2_email.build_package(_src(brief={**EMAIL_BRIEF, "email": {**EMAIL_BRIEF["email"], "subject": "S" * 71}}))
     with pytest.raises(v2_email.Refused, match="preheader is 111 characters"):

@@ -11,7 +11,7 @@ from typing import Any
 from gtm.modules.content_sequences import agent_contract as contract
 from gtm.modules.content_sequences import v2_registry
 from gtm.modules.content_sequences.v2_common import (  # noqa: F401  (re-exported: the names callers and tests already use)
-    COMPANY_PROFILE, CTA_LINK_MISSING, KIND_FORMAT, LIMITS, PREVIEW, SPACE_MISSING, Refused, Source, _brief, _cta, _facts, _fmt, _head, _piece, _signed, _text, _voice, size_of,
+    COMPANY_PROFILE, KIND_FORMAT, LIMITS, PREVIEW, SPACE_MISSING, Refused, Source, _brief, _cta, _facts, _fmt, _head, _piece, _signed, _text, _voice, size_of,
 )
 from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS, Spec, budget_of  # noqa: F401 - BUDGET is re-exported (v2_script reads v2_inputs.BUDGET)
 
@@ -41,7 +41,7 @@ def shape(name: str | None, src: Source) -> dict[str, Any] | None:
 
 
 def _finish(spec: Spec, src: Source, out: dict[str, Any]) -> dict[str, Any]:
-    """The checks every v2 input goes through: facts trimmed to fit the budget, too large, a packager's call-to-action link, and every required path named when missing."""
+    """The checks every v2 input goes through: facts trimmed to fit the budget, too large, and every required path named when missing."""
     limit = budget_of(spec)
     if size_of(out) > limit and "approved_facts" in out:  # shrink the facts to fit, newest first
         fixed = size_of({**out, "approved_facts": []})
@@ -52,8 +52,6 @@ def _finish(spec: Spec, src: Source, out: dict[str, Any]) -> dict[str, Any]:
     if (n := size_of(out)) > limit:
         biggest = max(out, key=lambda k: len(json.dumps(out[k], default=str)))
         raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, budget {limit:,}): {biggest} is the big one. Nothing was spent.")
-    if spec.cta_link and not (out.get("cta") or {}).get("destination_url") and (_text((src.old.get("cta") or {}).get("text")) or _brief(src).get("call_to_action")):
-        raise Refused(CTA_LINK_MISSING)  # the piece or its brief has call-to-action words, but no destination (the piece's own link, or the channel's Content template call-to-action link)
     if gone := missing(spec, out):
         raise Refused(contract.pre_send_message(_contract(spec), gone))
     return out
