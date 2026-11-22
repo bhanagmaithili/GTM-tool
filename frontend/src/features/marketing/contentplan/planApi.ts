@@ -40,6 +40,10 @@ export interface SlotItem {
   missing: string[];
   research_state: "none" | "suggested" | "approved" | "rejected";
   research_keywords: ResearchKeyword[];
+  research_status?: "none" | "running" | "done" | "failed"; // the Studio Research agent's run for this slot
+  research_themes?: string[]; // up to 5 suggested themes: one click fills the brief topic
+  research_sources?: { title: string; url: string; why?: string | null; in_input?: boolean }[];
+  research_note?: string | null; // why the research did not finish, in plain words
   owner: { id: string; name: string } | null; // the channel's owner (the Owner filter)
 }
 export interface SlotList {
@@ -143,5 +147,27 @@ export function useRunNow() {
   return useMutation({
     mutationFn: (runId: string) => apiFetch<RunNowResult>(`${BASE}/slots/${runId}/run-now`, { method: "POST" }),
     onSettled: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
+  });
+}
+
+/** Run research now: ONE paid Studio run of the Research agent for this slot (the screen asks first). Works whatever "Research runs by itself" says. */
+export function useRunResearch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) => apiFetch<SlotItem>(`${BASE}/slots/${runId}/research/run`, { method: "POST" }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["content-plan"] }),
+  });
+}
+
+export function useResearchAuto() {
+  return useQuery({ queryKey: ["content-plan", "research-auto"], queryFn: () => apiFetch<{ on: boolean }>(`${BASE}/research-auto`), retry: false });
+}
+
+/** The CEO's setting "Research runs by itself on new slots" (ships OFF). */
+export function useSaveResearchAuto() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (on: boolean) => apiFetch<{ on: boolean }>(`${BASE}/research-auto`, { method: "PUT", body: JSON.stringify({ on }) }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["content-plan", "research-auto"] }),
   });
 }

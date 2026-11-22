@@ -8,7 +8,10 @@ export interface ResearchKeyword {
   keyword: string;
   impressions: number;
   clicks: number;
-  source: "search_console" | "hand";
+  source: "search_console" | "hand" | "research";
+  intent?: string | null; // the Research agent's words, only for source research
+  priority?: string | null;
+  why?: string | null;
 }
 export interface ResearchSet {
   id: string;

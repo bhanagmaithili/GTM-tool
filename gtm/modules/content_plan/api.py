@@ -6,8 +6,8 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.content_plan import access, project, research, slot_run_now, slots, step_person, write_myself
-from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, SlotStepDone, ResearchSuggestIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn, SlotRunNowResult
+from gtm.modules.content_plan import access, project, research, research_agent, slot_run_now, slots, step_person, write_myself
+from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchAuto, ResearchItem, ResearchKeywordsIn, ResearchList, SlotStepDone, ResearchSuggestIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn, SlotRunNowResult
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -137,6 +137,32 @@ async def add_slot(body: SlotAddIn, session: DbSession, actor: access.PlanReader
     item = await slots.add_one(session, body.channel, body.publish_on, now.date(), now, body.topic)
     await session.commit()
     return item
+
+
+@router.post("/slots/{run_id}/research/run", response_model=SlotItem)
+async def run_research_now(run_id: uuid.UUID, session: DbSession, actor: access.PlanReader) -> SlotItem:
+    """Run research now: ONE paid Studio run of the Research agent for this slot (the UI asks first). Works whatever 'Research runs by itself' says; every real-call gate still holds (new-flow channel, Live agent mode, the agent switch, a ready slot, the spend cap). Starts no draft."""
+    await step_person.require_plan_run(session, actor, run_id)  # the same gate as every other Plan write: an admin, or the person on the slot's plan step
+    run, _seq = await slots.get(session, run_id)
+    await research_agent.start(session, run, utc_now_naive(), person=True)
+    await session.commit()
+    return await slots.one(session, run_id)
+
+
+@router.get("/research-auto", response_model=ResearchAuto)
+async def research_auto(session: DbSession, _: access.Admin) -> ResearchAuto:
+    return ResearchAuto(on=await research_agent.auto_on(session))
+
+
+@router.put("/research-auto", response_model=ResearchAuto)
+async def save_research_auto(body: ResearchAuto, session: DbSession, actor: CurrentActor) -> ResearchAuto:
+    """The CEO's setting 'Research runs by itself on new slots' (ships OFF): a real, paid run can start without a person pressing anything, so only the CEO turns it on. Turning it off is the CEO's too."""
+    from gtm.modules.marketing_plan.access import require_ceo  # noqa: PLC0415
+
+    require_ceo(actor, "Only the CEO decides whether research runs by itself.")
+    on = await research_agent.set_auto(session, body.on)
+    await session.commit()
+    return ResearchAuto(on=on)
 
 
 @router.post("/slots/{run_id}/write-myself", response_model=SlotItem)

@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content_plan.slot_repair import WAITING_NOTE, attention as _attention, begin_draft as _begin_draft, fill_default_cta, repair_steps, restart_stuck, retime  # noqa: F401 (re-exported: callers use slots.retime etc.)
 from gtm.modules.content_plan.lane import of as lane_of, settle as lane_settle
 from gtm.modules.content_plan import competitor_field
-from gtm.modules.content_plan import addable, channel_flow, flag, output_goal, project, research, schedule
+from gtm.modules.content_plan import addable, channel_flow, flag, output_goal, project, research, research_agent, schedule
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions, SlotOwner
 from gtm.modules.content_sequences import agent, run_steps, run_template
@@ -84,6 +84,7 @@ async def _create_from_channel(session: AsyncSession, channel: str, template: li
             await run_steps.snapshot(session, made_run, template)
             await retime(session, made_run, skip)
             await fill_default_cta(session, made_run, channel)
+            await research_agent.maybe_auto(session, made_run, now)  # only when the CEO's 'Research runs by itself on new slots' is ON (ships OFF)
     return {"channel": channel, "created": made, "note": None if made else "Already up to date."}
 
 
@@ -177,6 +178,7 @@ async def add_one(session: AsyncSession, channel: str, publish_on: date, today: 
     await run_steps.snapshot(session, run, template)
     await retime(session, run, hols)
     await fill_default_cta(session, run, name)
+    await research_agent.maybe_auto(session, run, now)  # only when the CEO's setting is ON (ships OFF)
     brief = brief_of(run)
     item = SlotItem(run_id=run.id, channel=name, sequence_name=name, publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state="to_plan", brief=brief, missing=missing_of(brief, "none"), research_state="none", research_keywords=[])
     return (await _owned(session, [item]))[0]
@@ -237,7 +239,7 @@ def _item(run: Run, seq: Sequence | None, rset: ResearchSet | None, shown: dict[
     state = rset.state if rset is not None else "none"
     lane, note = lane_of(run)
     return SlotItem(project=project.is_project(run), lane=lane, note=note, piece_id=run.piece_id, run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else (shown or {}).get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state=run.slot_state,  # type: ignore[arg-type]
-                    brief=brief, missing=missing_of(brief, state), research_state=state, research_keywords=[ResearchKeyword(**k) for k in (rset.keywords if rset is not None else [])])  # fmt: skip
+                    brief=brief, missing=missing_of(brief, state), research_state=state, research_keywords=[ResearchKeyword(**k) for k in (rset.keywords if rset is not None else [])], **research_agent.slot_view(run))  # fmt: skip
 
 
 async def listing(session: AsyncSession, *, channel: str | None = None) -> SlotList:

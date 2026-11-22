@@ -79,4 +79,5 @@ def load() -> None:
         return
     _loaded = True
     from gtm.modules.content_sequences import v2_esk  # noqa: F401, PLC0415  Employee share kit: social-drafter, checker-short-formats, internal-chat-packager
+    from gtm.modules.content_sequences import v2_research  # noqa: F401, PLC0415  research (Plan keyword set, themes, sources)
     from gtm.modules.content_sequences import v2_hands  # noqa: F401, PLC0415  linkedin-packager, community-answer (+ its checker), script-drafter

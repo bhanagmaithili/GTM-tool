@@ -24,11 +24,11 @@ KEY = "content_agent_defaults"
 ROLES = ("research", "draft", "checker", "package")
 ROLE_LABELS = {"research": "Research or find threads", "draft": "Draft", "checker": "Checker (review step)", "package": "Packager (publish step)"}
 
-_LONG = {"research": None, "draft": "longform", "checker": "checker", "package": "framer-packager"}
+_LONG = {"research": "research", "draft": "longform", "checker": "checker", "package": "framer-packager"}
 _LINKEDIN = {"research": None, "draft": "social-drafter", "checker": "checker-short-formats", "package": "linkedin-packager"}
 _COMMUNITY = {"research": None, "draft": "community-answer", "checker": "checker-short-formats", "package": None}
 _VIDEO = {"research": None, "draft": "script-drafter", "checker": "checker-short-formats", "package": None}
-# Research is None (the test agent) for now: there is no v2 research builder and a real research agent is a paid Exa call outside the plan. The starting data (Reqs' table), keyed by the registry channel name. A saved setting overrides it; it is data, not logic. A channel not listed has no live agents.
+# Research: the long-form channels name the v2 Research agent (v2_research.py, content_plan/research_agent.py); the community channels' Find threads is not that workflow, so it stays the test agent. The starting data (Reqs' table), keyed by the registry channel name. A saved setting overrides it; it is data, not logic. A channel not listed has no live agents.
 SEED: dict[str, dict[str, str | None]] = {
     "Blog articles": _LONG, "Pillar pages": _LONG, "Comparison pages": _LONG, "Case studies": _LONG,
     "LinkedIn company page": _LINKEDIN, "Founder and leader posts": _LINKEDIN,

@@ -6,7 +6,7 @@ from gtm.modules.sourcing.models import StudioJobSlotRecord
 from tests.gtm.test_gtm_marketing_control import _person
 from tests.gtm.test_gtm_marketing_workflows import BASE, _channel, _loaded
 
-LONG = [None, "longform", "checker", "framer-packager"]  # research is the test agent for now (no v2 builder)
+LONG = ["research", "longform", "checker", "framer-packager"]
 
 
 async def _ready_template(api, ceo, owner, channel):
@@ -43,7 +43,7 @@ async def test_live_is_refused_until_every_agent_has_a_ready_slot_and_the_cap_is
     first = await api.put(mode, json={"mode": "live"}, headers=ceo)
     assert first.status_code == 422 and "not set up" in first.text and "longform" in first.text  # no slots
     assert (await api.get(url, headers=ceo)).json()["template"]["agent_mode"] == "test"  # nothing changed
-    await _slots(db_session, LONG[1:3])  # one agent still missing (the Framer packager)
+    await _slots(db_session, LONG[:3])  # one agent still missing (the Framer packager)
     assert "framer-packager" in (await api.put(mode, json={"mode": "live"}, headers=ceo)).text
     await _slots(db_session, LONG[3:])
     capped = await api.put(mode, json={"mode": "live"}, headers=ceo)
@@ -55,12 +55,12 @@ async def test_live_is_refused_until_every_agent_has_a_ready_slot_and_the_cap_is
     live = (await api.put(mode, json={"mode": "live"}, headers=ceo)).json()
     steps = {s["label"]: s for s in live["template"]["steps"]}
     assert live["template"]["agent_mode"] == "live"
-    assert steps["Research"]["studio_agent"] == "stub (test)" and steps["Draft"]["studio_agent"] == "longform"
+    assert steps["Research"]["studio_agent"] == "research" and steps["Draft"]["studio_agent"] == "longform"
     assert steps["Author review"]["studio_agent"] == "checker" and steps["Author review"]["agent_action"] == "checker"
     assert steps["Publish"]["studio_agent"] == "framer-packager" and steps["Publish"]["agent_action"] == "package"
     assert live["approval"]["status"] == "not_approved" and live["approval"]["changed_since"] is True  # a mode change re-opens approval
     rows = lambda v: [(r["stage"], r["agent"], r["kind"]) for r in v["agent_preflight"]]  # noqa: E731 - the read-only preflight, made by the binding's own code
-    want = [("research", "stub (test)", "stub"), ("draft", "longform", "real"), ("recheck", "checker", "real"), ("package", "framer-packager", "real")]
+    want = [("research", "research", "real"), ("draft", "longform", "real"), ("recheck", "checker", "real"), ("package", "framer-packager", "real")]
     assert rows((await api.get(url, headers=ceo)).json()) == want  # Live: what runs now
     assert {o["value"]: o["selectable"] for o in live["options"]["agents"]}["longform"] is True  # offered from the CRM slots, labelled in Title Case
     again = (await api.put(url, json={**live["template"], "agent_mode": "test"}, headers=ceo)).json()
@@ -80,7 +80,7 @@ async def test_the_agents_are_the_crm_slots_and_the_defaults_are_an_admin_settin
     assert (await api.get(base, headers=harika)).status_code == 403
     view = (await api.get(base, headers=ceo)).json()
     rows = {c["channel"]: c for c in view["channels"]}
-    assert rows["Blog articles"]["roles"] == {"research": None, "draft": "longform", "checker": "checker", "package": "framer-packager"} and rows["Blog articles"]["overridden"] is False  # the seed
+    assert rows["Blog articles"]["roles"] == {"research": "research", "draft": "longform", "checker": "checker", "package": "framer-packager"} and rows["Blog articles"]["overridden"] is False  # the seed
     assert rows["Newsletter"]["roles"]["draft"] == "email-drafter" and rows["Employee share kit"]["roles"]["package"] == "internal-chat-packager"
     assert rows["Reddit and communities"]["roles"] == {"research": None, "draft": "community-answer", "checker": "checker-short-formats", "package": None}
     assert "ROI calculator" not in rows and all(c["type_key"] != "project" for c in view["channels"])  # a project has no agents
@@ -126,7 +126,7 @@ async def test_the_real_plan_names_find_their_agents_and_research_stays_the_test
     plans = {name: await ad.plan_for(db_session, name) for name in real}
     assert plans["Comparison pages (5 new)"].draft == "longform" and plans["LinkedIn founder and leader posts"].draft == "social-drafter" and plans["Pillar Pages"].draft == "longform"  # these three found nothing before
     assert plans["Benchmark report"] is None and plans["ROI calculator"] is None  # projects have no live agents
-    assert all(p is not None for n, p in plans.items() if n not in ("Benchmark report", "ROI calculator")) and all(p.research is None for p in plans.values() if p)  # no unplanned research call
+    assert all(p is not None for n, p in plans.items() if n not in ("Benchmark report", "ROI calculator")) and plans['Blog articles'].research == 'research' and plans['Community answers'].research is None  # the long-form channels name the v2 Research agent; Find threads stays the test agent
 
 
 async def test_the_preflight_shows_a_stage_left_to_a_person_by_design_as_by_hand_not_refused(db_session):

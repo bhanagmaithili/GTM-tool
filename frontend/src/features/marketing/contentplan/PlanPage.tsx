@@ -9,6 +9,7 @@ import { Button, Dialog, EmptyState, Field, Input, Page, PageHeader, Select, Spi
 import { type SlotBrief, type SlotItem, useMoveDate, useCreateSlots, useRunNow, useSaveBrief, useWriteMyself, useSlotOptions, useSlots, useStepDone } from "./planApi";
 import { LoadFailed } from "../NoAccess";
 import { AddPieceDialog, SlotActions } from "./PlanParts";
+import { ResearchBlock } from "./ResearchBlock";
 import { CompetitorFields } from "./CompetitorFields";
 import { ProofText } from "./ProofText";
 import { createdLines, matches, ownersOf, weekLabel, weeksOf } from "./planFilters";
@@ -254,9 +255,8 @@ function BriefDrawer({ item, onClose }: { item: SlotItem; onClose: () => void })
             Move date
           </Button>
         </div>
-        <Field label="Topic">
-          <Input value={brief.topic ?? ""} onChange={(e) => set({ topic: e.target.value })} />
-        </Field>
+        <Field label="Topic"><Input value={brief.topic ?? ""} onChange={(e) => set({ topic: e.target.value })} /></Field>
+        <ResearchBlock item={item} onTopic={(topic) => set({ topic })} />
         <Field label="Keyword set" hint={approved ? undefined : "Research has not approved a set for this slot yet."}>
           <Select value={brief.keyword_source ?? ""} onChange={(e) => set({ keyword_source: (e.target.value || null) as SlotBrief["keyword_source"] })}>
             <option value="">Choose…</option>

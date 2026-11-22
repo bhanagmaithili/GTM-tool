@@ -191,7 +191,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     due = run.period_start + timedelta(days=step.offset_days if step else 0)
     words = " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part)
     derived, missing = await brief_inputs.derive(session, seq, piece, words)
-    if request.get("stage") not in ("package", "recheck") and missing:  # the safety net behind start_draft: a run queued before the rule, or a sequence edited since, never reaches Studio blind
+    if request.get("stage") not in ("package", "recheck", "research") and missing:  # the safety net behind start_draft: a run queued before the rule, or a sequence edited since, never reaches Studio blind
         raise StudioError(f"Not sent to Studio: {' '.join(missing)}")
     owner = await session.get(UserRecord, seq.owner_id) if seq.owner_id else None
     asked = {"motion_text": seq.motion, "sales_motion": derived["motion"], "persona": derived["persona"], "tier_given": derived["tier"], "tier_missing": None}
@@ -372,6 +372,10 @@ async def finish(session: AsyncSession, studio: StudioRunRecord, *, status: str,
         return
     if run is None or seq is None:
         return
+    if (studio.request or {}).get("stage") == "research":  # the slot's research: a keyword set, themes and sources for the Plan (never a piece)
+        from gtm.modules.content_plan import research_agent  # lazy: content_plan imports this package
+
+        return await research_agent.finish(session, studio, status=status, output=output, error=error, now=now)
     if (studio.request or {}).get("stage") == "recheck":
         from gtm.modules.content_sequences import recheck  # lazy: recheck imports this module
 

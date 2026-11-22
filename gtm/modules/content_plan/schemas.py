@@ -16,7 +16,21 @@ class ResearchKeyword(BaseModel):
     keyword: str = Field(min_length=1, max_length=200)
     impressions: int = Field(0, ge=0, description="Search Console impressions over the last 12 weeks. There is no search volume, difficulty or intent: no tool for them is licensed.")
     clicks: int = Field(0, ge=0)
-    source: Literal["search_console", "hand"] = "search_console"
+    source: Literal["search_console", "hand", "research"] = "search_console"
+    intent: str | None = Field(None, description="The Research agent's intent word for the keyword (problem, solution, comparison...); only for source research.")
+    priority: str | None = Field(None, description="The Research agent's priority (high, medium, low).")
+    why: str | None = Field(None, description="Why the Research agent picked it, in its own words.")
+
+
+class SlotResearchSource(BaseModel):
+    title: str
+    url: str
+    why: str | None = None
+    in_input: bool = False
+
+
+class ResearchAuto(BaseModel):
+    on: bool = Field(description="True: research runs by itself when a slot is made (the CEO's setting; ships OFF). A person can always press Run research now.")
 
 
 class ResearchSetView(BaseModel):
@@ -127,6 +141,10 @@ class SlotItem(BaseModel):
     missing: list[str] = Field(description="What the brief still needs before the slot can go in the queue, in plain words.")
     research_state: Literal["none", "suggested", "approved", "rejected"] = "none"
     research_keywords: list[ResearchKeyword] = Field(default_factory=list)
+    research_status: Literal["none", "running", "done", "failed"] = Field("none", description="The Studio Research agent's run for this slot.")
+    research_themes: list[str] = Field(default_factory=list, description="Up to 5 suggested themes from the Research agent's questions and gaps: one click fills the brief topic.")
+    research_sources: list[SlotResearchSource] = Field(default_factory=list)
+    research_note: str | None = Field(None, description="Why the research did not finish, in plain words.")
     lane: Literal["to_plan", "in_queue", "running", "drafting", "packaging", "needs_attention", "done"] = Field("to_plan", description="Where the slot is, in words: To plan, In queue, Running (started, the draft is on its way), Needs attention (the reason is in note) or Done (its piece exists).")
     note: str | None = Field(None, description="The reason a started slot waits or needs attention, in plain words.")
     piece_id: uuid.UUID | None = Field(None, description="The piece the draft made, once it exists.")

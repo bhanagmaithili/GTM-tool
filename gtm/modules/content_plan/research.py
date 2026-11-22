@@ -85,7 +85,7 @@ async def edit(session: AsyncSession, run: Run, keywords: list[ResearchKeyword],
         if not text or text.lower() in seen:
             continue
         was = known.get(text.lower())
-        seen[text.lower()] = {"keyword": text, "impressions": int(was["impressions"]) if was else 0, "clicks": int(was["clicks"]) if was else 0, "source": was["source"] if was else "hand"}
+        seen[text.lower()] = {"keyword": text, "impressions": int(was["impressions"]) if was else 0, "clicks": int(was["clicks"]) if was else 0, "source": was["source"] if was else "hand", **({x: was.get(x) for x in ("intent", "priority", "why")} if was else {})}  # the agent's own words stay with a keyword the researcher kept
     if not seen:
         raise Unprocessable("A keyword set needs at least one keyword.")
     if len(seen) > MAX_KEYWORDS:

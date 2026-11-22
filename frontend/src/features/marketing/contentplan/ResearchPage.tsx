@@ -145,8 +145,8 @@ function SetDrawer({ item, onClose }: { item: ResearchItem; onClose: () => void 
           <ul className="flex flex-col gap-1 text-sm">
             {set.keywords.map((k) => (
               <li key={k.keyword} className="flex justify-between gap-3 border-b border-line py-1">
-                <span>{k.keyword}</span>
-                <span className="text-fg-muted tabular-nums">{k.source === "hand" ? "added by hand" : `${k.impressions} impressions · ${k.clicks} clicks`}</span>
+                <span>{k.keyword}{k.why ? <span className="block text-xs text-fg-muted">{k.why}</span> : null}</span>
+                <span className="text-fg-muted tabular-nums">{k.source === "hand" ? "added by hand" : k.source === "research" ? [k.intent, k.priority && `${k.priority} priority`].filter(Boolean).join(" · ") || "Research agent" : `${k.impressions} impressions · ${k.clicks} clicks`}</span>
               </li>
             ))}
           </ul>
