@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from gtm.modules.content_sequences import v2_email, v2_inputs
-from gtm.modules.content_sequences.v2_specs import BUDGET
 from tests.gtm.test_gtm_v2_inputs import BRIEF, OLD, SETTINGS
 
 DRAFT_OK = {
@@ -70,6 +71,10 @@ EMAIL_BRIEF = {
         "cta": {"text": "See how", "url": None},
     },
 }
+LIMIT = {
+    "email-drafter": 60_000,
+    "brevo-packager": 80_000,
+}  # the Marketing agent's own limits (22 Nov answer 1); the CRM's flat 20 000 budget goes away
 LISTS = {**SETTINGS, "brevo_list_ids": [12]}
 
 
@@ -100,8 +105,11 @@ def test_the_drafter_input_is_an_email_input_under_the_budget_with_no_other_work
     )
     assert (
         not {"sender", "list_ids", "email", "piece", "approver", "voice"} & set(out)
-        and v2_inputs.size_of(out) <= BUDGET
+        and v2_inputs.size_of(out) <= LIMIT["email-drafter"]
     )
+    assert "preheader" not in json.dumps(out) and "subject" not in json.dumps(
+        out
+    )  # the drafter writes subject and preheader itself: never sent to it
 
 
 def test_a_draft_that_cannot_be_built_is_refused_before_any_call_with_the_missing_field_named():
@@ -167,7 +175,7 @@ def test_the_packager_input_uses_what_the_drafter_wrote_the_sender_and_the_lists
         and out["piece"]["body_md"]
         and out["utm_rules"]["motion"] == (OLD_EMAIL.get("sales_motion") or OLD_EMAIL["motion"])
         and out["cta"]["destination_url"]
-        and v2_inputs.size_of(out) <= BUDGET
+        and v2_inputs.size_of(out) <= LIMIT["brevo-packager"]
     )
     assert (
         "send" not in out and "mode" not in out
@@ -261,3 +269,17 @@ def test_the_module_adds_nothing_to_the_shared_registry_files():
     import inspect
 
     assert "v2_registry" not in inspect.getsource(v2_email) and len(inspect.getsource(v2_email).splitlines()) < 400
+
+
+@pytest.mark.parametrize(
+    "drop, named",
+    [
+        (("approver",), "approver.id"),
+        (("approved_at",), "approved_at"),
+        (("motion", "sales_motion"), "utm_rules.motion"),
+    ],
+)
+def test_the_packager_requires_approver_approved_at_and_motion_and_names_the_missing_one(drop, named):
+    old = {k: v for k, v in OLD_EMAIL.items() if k not in drop}
+    with pytest.raises(v2_email.Refused, match=named.replace(".", r"\.")):
+        v2_email.build_package(_src(old=old))
