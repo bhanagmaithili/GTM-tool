@@ -1,8 +1,7 @@
 """Where the approved page goes and what its call-to-action points at, for the package call (top level of the call, next to utm_rules and payload_spec).
 
 - cta: the demo_request route and its one destination (the website's request-a-demo page).
-- expected_page_url: the page's address on the website = the Framer publish slot's live_page_base + the piece's own slug (the slug the Framer write would use). Left out when the slot has no base or the
-  piece has no slug yet: nothing is guessed.
+- expected_page_url: the page's address on the website = the channel's current Live address pattern with the piece's slug ({slug}), else the Framer slot's live_page_base + slug, else the piece's Post address. Left out when none is set: nothing is guessed.
 Both only describe; nothing is called, posted or sent. The CRM stores no llms.txt section, so none is sent.
 """
 from __future__ import annotations
@@ -21,12 +20,35 @@ CTA = {"route": "demo_request", "destination_url": DEMO_REQUEST_URL}
 PAGE_KINDS = ("page", "comparison_page", "listing", "article", "case_study")
 
 
+def _slug_of(piece: Piece) -> str:
+    return draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, None, piece.kind).slug.strip("/")
+
+
+def _web(value: object) -> str:
+    text = str(value or "").strip()
+    return text if text.lower().startswith(("http://", "https://")) else ""
+
+
+async def _live_pattern(session: AsyncSession, piece: Piece) -> str:
+    """The channel's CURRENT "Live address pattern" (channel setup, read now: a slot made before it was saved never held it)."""
+    from gtm.modules.content import piece_fields  # lazy: the content package imports content_sequences
+
+    record = piece_fields.record_of(await piece_fields.records(session), piece.channel)
+    section = (((record.setup or {}).get("sections") or {}).get("Destination and publishing") or {}) if record is not None else {}
+    return _web(section.get("live_pattern"))
+
+
 async def expected_page_url(session: AsyncSession, piece: Piece) -> str | None:
+    """Worked out when the package is made: the channel's current Live address pattern ({slug} is the piece's slug), else the Framer slot's live_page_base + slug, else the piece's own Post address."""
+    slug = _slug_of(piece)
+    if (pattern := await _live_pattern(session, piece)) and slug:
+        return pattern.replace("{slug}", slug) if "{slug}" in pattern else f"{pattern.rstrip('/')}/{slug}"
     adapter = for_piece(piece)
     slot = await session.get(Slot, adapter.slot) if adapter else None
     base = str((slot.settings or {}).get("live_page_base") or "").strip().rstrip("/") if slot is not None else ""
-    slug = draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, None, piece.kind).slug.strip("/")
-    return f"{base}/{slug}" if base.lower().startswith(("http://", "https://")) and slug else None
+    if _web(base) and slug:
+        return f"{base}/{slug}"
+    return _web(piece.posted_url) or None
 
 
 async def extras(session: AsyncSession, piece: Piece) -> dict[str, Any]:

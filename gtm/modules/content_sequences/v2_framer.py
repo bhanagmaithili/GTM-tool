@@ -29,7 +29,7 @@ LIMITS = {"slug": 60, "meta_title": 60, "meta_description": 155}
 MAX_SITE_MAP = 40  # the pages Studio may link to; more would only grow the call
 NEEDS_A_PERSON = {
     "site_map": "the website's page list (asset_id, url, title, cluster_id): a list is required but an empty one is accepted by Studio; with no pages the page gets no internal links, a person fills the site-map asset list",
-    "expected_page_url": "the Framer publish slot's live_page_base plus the piece slug: a person sets live_page_base on the Framer slot, and the piece needs its slug",
+    "expected_page_url": "the Framer publish slot's live_page_base plus the piece slug: a person sets the channel's Live address pattern (or the piece's Post address), and the piece needs its slug",
     "author": "no author field on the CRM piece: a person names the byline (Studio sends author null and asks); never invented",
     "payload_spec": "none: fixed here from the contract",
     "utm_rules.motion": "the sequence's sales motion (A..E): a person picks it on the sequence",
@@ -103,6 +103,8 @@ def build(src: Source) -> dict[str, Any]:
     if not out.get("cta", {}).get("route") or not out.get("cta", {}).get("destination_url"):
         raise Refused("Not sent to Studio: this page needs a call to action: where it points (a route name such as demo_request) and its link. Set both on the piece or the channel first. Nothing was spent.")
     gone = _missing(out) + ([] if isinstance(old.get("site_map"), list) else ["site_map (must be a list, an empty one is fine)"])
+    if "expected_page_url" in gone:
+        raise Refused("Not sent to Studio: missing expected_page_url (the page's live address). Set the channel's Live address pattern (channel setup, Destination and publishing, for example https://beacon.li/blog/{slug}) or the piece's Post address, and the piece needs a slug. Nothing was spent.")
     if gone:
         raise Refused(f"Not sent to Studio: missing {', '.join(gone)}. Nothing was spent.")
     if EMAIL.search(out["approver"]["name"]) or any(EMAIL.search(str(v)) for v in (out["channel"], out["piece"].get("title", ""), out["cta"]["destination_url"], out["expected_page_url"])):

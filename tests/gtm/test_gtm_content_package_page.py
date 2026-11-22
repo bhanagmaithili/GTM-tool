@@ -51,3 +51,58 @@ async def test_the_expected_page_url_is_left_out_when_the_base_or_the_slug_is_mi
 async def test_a_kind_that_is_not_a_website_page_gets_neither(api, db_session, monkeypatch):
     sent = await _package_call(api, db_session, monkeypatch, kind="newsletter", title="Issue 4", base="https://www.beacon.li/x", slug="issue-4")
     assert "cta" not in sent and "expected_page_url" not in sent
+
+
+# --- the address is worked out when the package is made, from the channel's CURRENT Live address pattern (real Framer bindings, no monkeypatch) ---
+CASES = [("Blog articles", "article", "marketing.framer_articles"), ("Pillar pages", "page", "marketing.framer_publish"), ("Comparison pages", "comparison_page", "marketing.framer_comparison")]
+
+
+async def _piece(db_session, channel_name, kind, slot_key, *, pattern=None, slot_base=None, posted=None):
+    from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
+
+    motion = MotionRecord(key="be-found", letter="A", name="Be found", sort_order=1)
+    db_session.add(motion)
+    await db_session.flush()
+    sections = {"Destination and publishing": {"destination": "Framer", **({"live_pattern": pattern} if pattern else {})}}
+    channel = ChannelRecord(motion_id=motion.id, name=channel_name, state="on_track", new_flow=True, setup={"sections": sections})
+    db_session.add(channel)
+    now = datetime(2026, 11, 22)
+    piece = Piece(id=uuid.uuid4(), kind=kind, title="Why runs go late", status="approved", channel=channel_name, body="Body.", publish_slug="why-runs-go-late", posted_url=posted, created_at=now, updated_at=now)
+    db_session.add(piece)
+    slot = await db_session.get(PublishSlotRecord, slot_key)  # the slot exists BEFORE the pattern is saved
+    if slot is None:
+        slot = PublishSlotRecord(key=slot_key, enabled=False, settings={})
+        db_session.add(slot)
+    slot.settings = {"live_page_base": slot_base} if slot_base else {}
+    await db_session.commit()
+    return piece, channel
+
+
+@pytest.mark.parametrize(("name", "kind", "slot_key"), CASES)
+async def test_a_pattern_saved_after_the_slot_was_made_is_used_and_a_later_change_is_picked_up(db_session, name, kind, slot_key):
+    piece, channel = await _piece(db_session, name, kind, slot_key, pattern="https://beacon.li/test-{slug}")
+    assert await package_page.expected_page_url(db_session, piece) == "https://beacon.li/test-why-runs-go-late"
+    channel.setup = {"sections": {"Destination and publishing": {"destination": "Framer", "live_pattern": "https://beacon.li/blog/{slug}"}}}
+    await db_session.commit()
+    assert await package_page.expected_page_url(db_session, piece) == "https://beacon.li/blog/why-runs-go-late"
+
+
+@pytest.mark.parametrize(("name", "kind", "slot_key"), CASES)
+async def test_the_pieces_post_address_is_the_fallback_and_a_slot_time_base_is_unchanged(db_session, name, kind, slot_key):
+    piece, _ = await _piece(db_session, name, kind, slot_key, posted="https://beacon.li/blog/already-here")
+    assert await package_page.expected_page_url(db_session, piece) == "https://beacon.li/blog/already-here"
+    slot = await db_session.get(PublishSlotRecord, slot_key)
+    slot.settings = {"live_page_base": "https://www.beacon.li/blog/"}
+    await db_session.commit()
+    assert await package_page.expected_page_url(db_session, piece) == "https://www.beacon.li/blog/why-runs-go-late"
+
+
+@pytest.mark.parametrize(("name", "kind", "slot_key"), CASES)
+async def test_with_no_pattern_no_base_and_no_post_address_the_package_is_refused_naming_the_pattern(db_session, name, kind, slot_key):
+    from gtm.modules.content_sequences import v2_framer, v2_inputs
+    from tests.gtm.test_gtm_v2_framer import OLD
+
+    piece, _ = await _piece(db_session, name, kind, slot_key)
+    assert await package_page.expected_page_url(db_session, piece) is None
+    with pytest.raises(v2_inputs.Refused, match=r"expected_page_url.*Live address pattern"):
+        v2_framer.build(v2_inputs.Source(channel="blog", channel_type="article", step="package", kind="article", old={**OLD, "expected_page_url": None}))
