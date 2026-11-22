@@ -18,7 +18,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.integrations.studio import Studio, StudioError, StudioNotConnected, StudioTimeout, studio_client
+from gtm.integrations.studio import Studio, StudioError, StudioNotConnected, studio_client
 from gtm.modules.dealcycle import intake as deal_cycle_intake, payload as deal_cycle_payload
 from gtm.modules.dealcycle.vocabulary import SLOTS as DEAL_CYCLE_SLOTS
 from gtm.modules.deals import stage_notes
@@ -224,12 +224,12 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
         await _could_not_start(session, run, str(exc), now)
         return
     except StudioError as exc:
-        if not (isinstance(exc, StudioTimeout) and marketing_runs.is_named(run.job_slot)):  # a slow answer from a NAMED agent's webhook means the paid run may be under way: it is never sent twice (the crm_run_id is its one id), it waits for its callback and the sweeper (otherwise it stays queued for the next try; a call that did reach Studio still lands its result on this run, once)
-            if run.start_attempts >= len(START_RETRY_SECONDS):
-                await _could_not_start(session, run, str(exc), now)
-                return
-            run.next_attempt_at, run.start_attempts, run.error = now + timedelta(seconds=START_RETRY_SECONDS[run.start_attempts]), run.start_attempts + 1, str(exc)
+        if run.start_attempts >= len(START_RETRY_SECONDS):
+            await _could_not_start(session, run, str(exc), now)
             return
+        # It stays queued for the next try. If the call did reach Studio after all, the result still lands on this run, once.
+        run.next_attempt_at, run.start_attempts, run.error = now + timedelta(seconds=START_RETRY_SECONDS[run.start_attempts]), run.start_attempts + 1, str(exc)
+        return
     run.status, run.started_at, run.error, run.next_attempt_at = "running", now, None, None
     if "known_domains" in payload:
         run.counts = {**(run.counts or {}), "known_domains_sent": len(payload["known_domains"])}

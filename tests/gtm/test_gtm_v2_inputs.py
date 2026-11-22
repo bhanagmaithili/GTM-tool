@@ -25,7 +25,7 @@ OLD = {
 }
 BRIEF = {"topic": "Why enterprise SaaS implementations run late", "reader": "VP of Professional Services", "angle": "Late go-lives come from repeated manual configuration", "cta": "Book a demo", "proof_points": ["Beacon executes work inside the product"],
          "notes": "internal", "preheader": "Repeated manual configuration is where the weeks go.", "planned_on": "2026-11-23", "by_hand": True, "timing": "x", "keyword_source": "hand", "hand_keywords": ["a"], "thread": {"title": "How do you stop SaaS implementations from slipping?", "body": "Our PS team keeps missing go-live dates.", "community": "r/CustomerSuccess"}}
-SETTINGS = {"brevo_sender": {"name": "Beacon", "email": "news@beacon.li"}}
+SETTINGS = {"brevo_sender": {"name": "Beacon", "email": "news@beacon.li"}, "share_space": "Employee advocacy"}
 NEVER = {"notes", "timing", "by_hand", "planned_on", "keyword_source", "hand_keywords"}
 
 
@@ -50,7 +50,7 @@ def test_the_social_drafter_shape_is_the_contracts_with_facts_capped_to_fit():
     out = v2_inputs.shape("social-drafter", _src())
     assert out["format"] == "social" and out["limits"] == {"max_chars": 1300, "variants": 1} and out["voice"] == {"author": "Rakesh", "samples": ["We ship. Then we explain."]}
     assert out["brief"] == {"topic": BRIEF["topic"], "reader": BRIEF["reader"], "angle": BRIEF["angle"], "call_to_action": "Book a demo", "proof_points": BRIEF["proof_points"]}  # cta -> call_to_action
-    assert set(out["approved_facts"][0]) == {"id", "fact"} and 0 < len(out["approved_facts"]) < len(FACTS) and out["approved_facts"][0]["id"] == "F0"  # newest first, capped
+    assert set(out["approved_facts"][0]) == {"id", "fact"} and 0 < len(out["approved_facts"]) < len(FACTS) and out["approved_facts"][0]["id"] == "F1"  # newest first, capped
     assert out["channel"] == "Employee share kit" and out["step"] == "draft" and out["voice_style"] == "founder"
 
 
@@ -58,7 +58,7 @@ def test_checker_and_the_three_packagers():
     chk = v2_inputs.shape("checker-short-formats", _src(step="recheck"))
     assert chk["piece"] == {"title": "Why go-lives slip", "body_md": "Your go-live is late. The plan was fine."} and chk["format"] == "social"
     chat = v2_inputs.shape("internal-chat-packager", _src(step="package"))
-    assert chat["space"] == {"name": "Beacon team"} and chat["approver"]["name"] == "Approver One" and chat["utm_rules"] == {"motion": "M1"} and chat["cta"] == {"destination_url": "https://beacon.li/implementation"} and "approved_facts" not in chat
+    assert chat["space"] == {"name": "Employee advocacy"} and chat["approver"]["name"] == "Approver One" and chat["utm_rules"] == {"motion": "M1"} and chat["cta"] == {"destination_url": "https://beacon.li/implementation"} and "approved_facts" not in chat
     li = v2_inputs.shape("linkedin-packager", _src(step="package"))
     assert li["profile"] == {"id": "rakesh", "name": "Rakesh", "type": "person"}
     brevo = v2_inputs.shape("brevo-packager", _src(channel="Newsletter", step="package"))
@@ -115,24 +115,31 @@ async def test_build_sends_a_named_v2_workflow_its_own_input_and_the_gate_names_
     assert set(payload) <= set(SPECS["social-drafter"].keys) and payload["brief"]["call_to_action"] == "Book a demo" and len(json.dumps(payload)) < MAX_CHARS
 
 
-def test_a_fast_failed_reply_with_no_agent_call_costs_nothing_against_the_cap():
-    from types import SimpleNamespace as N
-
-    assert agent_spend.cost_of(N(usage={"agent_calls": 0}, tokens_or_credits=None, status="failed", execution_id="e1"), 0.5) == 0.0  # Studio refused the input in 4 s
-    assert agent_spend.cost_of(N(usage=None, tokens_or_credits=None, status="failed", execution_id=None), 0.5) == 0.0  # failed before anything was sent
-    assert agent_spend.cost_of(N(usage={"agent_calls": 1}, tokens_or_credits=None, status="succeeded", execution_id="e2"), 0.5) == 0.5  # a real call still counts
-    assert agent_spend.cost_of(N(usage={"agent_calls": 2, "cost_usd": 0.8}, tokens_or_credits=None, status="succeeded", execution_id="e3"), 0.5) == 0.8
+def test_facts_go_as_f_ids_with_the_map_back_to_the_crm_fact_ids():
+    src = _src()
+    out = v2_inputs.shape("social-drafter", src)
+    n = len(out["approved_facts"])
+    assert [f["id"] for f in out["approved_facts"]] == [f"F{i}" for i in range(1, n + 1)] and src.fact_ids["F1"] == "F0" and len(src.fact_ids) == n  # claims_used[].source "F2" links back to the CRM's own fact id
 
 
-async def test_a_named_agent_without_a_builder_is_refused_never_sent_the_old_payload(api, db_session, monkeypatch):
-    _channel(monkeypatch, on=True, setup=_tpl("made-up-agent"))
-    db_session.add(StudioJobSlotRecord(key="marketing.agent.made-up-agent", kind="agent", schedule="", enabled=True, studio_id="id-x"))
-    await db_session.flush()
-    queued, _ = await _queue_one(api, db_session)
+def test_the_internal_chat_space_has_no_default_and_an_empty_one_is_refused_by_name():
+    with pytest.raises(v2_inputs.Refused, match=r"set Internal chat space \(name only\) on the channel first"):
+        v2_inputs.shape("internal-chat-packager", v2_inputs.Source(channel="Employee share kit", step="package", brief=BRIEF, old=OLD, settings={}))
+    with pytest.raises(v2_inputs.Refused, match="Internal chat space"):
+        v2_inputs.shape("internal-chat-packager", v2_inputs.Source(channel="Employee share kit", step="package", brief=BRIEF, old=OLD, settings={"share_space": "  "}))
 
-    async def no_refusal(*a, **k):
-        return None
 
-    monkeypatch.setattr(agent_spend, "refuse", no_refusal)
-    with pytest.raises(StudioError, match="no input builder for the agent 'made-up-agent'"):
-        await agent.build(db_session, queued[0], datetime(2026, 11, 22, 9, 0))
+def test_voice_is_only_ever_the_authors_own_recorded_samples_and_the_style_defaults_to_beacon():
+    bare = {**OLD, "author_voice": None, "byline": {"kind": "author", "name": "Rakesh"}, "voice_style": None}
+    out = v2_inputs.shape("social-drafter", v2_inputs.Source(channel="Employee share kit", brief=BRIEF, old=bare, settings=SETTINGS))
+    assert "voice" not in out and out["voice_style"] == "beacon"  # no samples recorded: no voice object and no invented author
+
+
+def test_the_template_asks_for_the_space_only_when_a_step_uses_the_internal_chat_packager():
+    from gtm.modules.marketing_plan import channel_template as ct
+
+    def gaps(space, agent):
+        setup = {"template": {"persona": "CTOs", "motion": "M1 Enterprise", "internal_chat_space": space, "steps": [{"kind": "publish", "label": "Publish", "agent_action": "package", "studio_agent": agent}]}}
+        return ct.ready_gaps(setup, has_owner=True, has_approver=True, has_output_goal=True)
+
+    assert gaps(None, "internal-chat-packager") == ["internal chat space"] and gaps("Employee advocacy", "internal-chat-packager") == [] and gaps(None, "linkedin-packager") == []

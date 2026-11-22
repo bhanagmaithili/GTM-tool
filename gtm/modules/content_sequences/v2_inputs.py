@@ -13,7 +13,7 @@ from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS, Spe
 
 LIMITS = {"social": {"max_chars": 1300, "variants": 1}, "email": {"max_words": 400}, "community": {"max_words": 220}, "script": {"max_seconds": 120}, "research": {"max_keywords": 20, "max_sources": 8}}
 KIND_FORMAT = {"post": "social", "share_kit": "social", "founder_post": "social", "newsletter": "email", "video": "script", "message": "community"}
-SPACE = "Beacon team"  # the internal chat space a share kit is posted in, until a channel names its own (setup "share_space")
+SPACE_MISSING = "Not sent to Studio: set Internal chat space (name only) on the channel first. Nothing was spent."  # NO default space: a person types it on the channel (template field internal_chat_space)
 COMPANY_PROFILE = {"id": "beacon-company-page", "name": "Beacon", "type": "company"}
 
 
@@ -28,7 +28,8 @@ class Source:
     notes: str | None = None
     kind: str | None = None  # the piece kind
     old: dict[str, Any] = field(default_factory=dict)  # the existing pipeline payload (approved_facts, client_permissions, source_library, voice_style, author_voice, byline, piece, approver, approved_at, cta, motion ...)
-    settings: dict[str, Any] = field(default_factory=dict)  # the Marketing settings the packagers read (brevo sender, share space)
+    settings: dict[str, Any] = field(default_factory=dict)  # the packagers' own inputs: share_space (the channel template's Internal chat space), brevo sender and lists (Marketing settings)
+    fact_ids: dict[str, str] = field(default_factory=dict)  # filled by the builder: the id Studio sees (F1..Fn) -> the CRM's fact_id, so claims_used[].source can be linked back
 
 
 def _text(value: Any) -> str | None:
@@ -43,23 +44,29 @@ def _brief(src: Source) -> dict[str, Any]:
 
 
 def _facts(src: Source, room: int) -> list[dict[str, str]]:
-    """[{id, fact}] newest first, as many as fit in ``room`` characters."""
-    out, used = [], 2
+    """[{id: F1.., fact}] newest first, as many as fit in ``room`` characters; ``src.fact_ids`` keeps F1.. -> the CRM's fact_id (Studio's claims_used[].source names the F id)."""
+    out, used, ids = [], 2, {}
     for f in src.old.get("approved_facts") or []:
-        item = {"id": str(f.get("fact_id") or f.get("id") or ""), "fact": str(f.get("text") or f.get("fact") or f.get("statement") or "")}
+        real = str(f.get("fact_id") or f.get("id") or "")
+        text = str(f.get("text") or f.get("fact") or f.get("statement") or "")
+        item = {"id": f"F{len(out) + 1}", "fact": text}
         size = len(json.dumps(item, ensure_ascii=False)) + 1
-        if not item["id"] or not item["fact"] or used + size > room:
+        if not real or not text or used + size > room:
             continue
         out.append(item)
+        ids[item["id"]] = real
         used += size
+    src.fact_ids.clear()
+    src.fact_ids.update(ids)
     return out
 
 
 def _voice(src: Source) -> dict[str, Any] | None:
+    """The author's own recorded samples, text only, and their name when the byline is a person; nothing at all when no samples are recorded (no invented author, no placeholder voice)."""
     voice = src.old.get("author_voice") or {}
     samples = [s["text"] if isinstance(s, dict) else str(s) for s in voice.get("samples") or [] if (s.get("text") if isinstance(s, dict) else s)]
     author = _text((src.old.get("byline") or {}).get("name"))
-    return {k: v for k, v in {"author": author, "samples": samples[:3]}.items() if v} or None
+    return {k: v for k, v in {"author": author, "samples": samples[:3]}.items() if v} if samples else None
 
 
 def _signed(src: Source) -> dict[str, Any]:
@@ -93,7 +100,7 @@ def _build(spec: Spec, src: Source, facts_room: int) -> dict[str, Any]:
     if name in ("social-drafter", "email-drafter", "script-drafter"):
         out.update(brief=_brief(src), limits=dict(LIMITS[out["format"]]), approved_facts=_facts(src, facts_room), client_permissions=src.old.get("client_permissions") or [])
         if name == "social-drafter":
-            out["voice_style"] = src.old.get("voice_style")
+            out["voice_style"] = src.old.get("voice_style") or "beacon"
             if voice := _voice(src):
                 out["voice"] = voice
     elif name == "community-answer":
@@ -112,7 +119,7 @@ def _build(spec: Spec, src: Source, facts_room: int) -> dict[str, Any]:
             byline = src.old.get("byline") or {}
             out["profile"] = COMPANY_PROFILE if byline.get("kind") == "company" else ({"id": (_text(byline.get("name")) or "").lower().replace(" ", "-"), "name": _text(byline.get("name")), "type": "person"} if _text(byline.get("name")) else {})
         elif name == "internal-chat-packager":
-            out["space"] = {"name": _text(src.settings.get("share_space")) or SPACE}
+            out["space"] = {"name": _text(src.settings.get("share_space"))} if _text(src.settings.get("share_space")) else {}
         else:
             out.update(email={"subject": _text(src.brief.get("subject")) or _piece(src)["title"], "preheader": _text(src.brief.get("preheader"))}, sender=src.settings.get("brevo_sender") or {})
             if ids := src.settings.get("brevo_list_ids"):
@@ -135,6 +142,8 @@ def shape(name: str | None, src: Source) -> dict[str, Any] | None:
         out["approved_facts"] = _facts(src, max(BUDGET - fixed, 0))
     if (n := size_of(out)) > BUDGET:
         raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, Studio's limit is {MAX_CHARS:,}). Nothing was spent.")
+    if spec.name == "internal-chat-packager" and not (out.get("space") or {}).get("name"):
+        raise Refused(SPACE_MISSING)
     if gone := missing(spec, out):
         raise Refused(contract.pre_send_message(_contract(spec), gone))
     return out
@@ -178,14 +187,21 @@ async def apply(session: Any, studio: Any, run: Any, seq: Any, piece: Any, paylo
         raise StudioError(f"Not sent to Studio: there is no input builder for the agent '{name}' yet, so it cannot run live. Nothing was spent.")
     if spec.legacy:
         return payload
+    from gtm.modules.content_sequences import agent_binding  # noqa: PLC0415
+    from gtm.modules.marketing_plan import channel_template  # noqa: PLC0415
+
     entry = channel_types.entry_of(seq.channel)
     settings = (await load(session)).event_sweeps or {}
+    template = channel_template.template_of(await agent_binding._setup_of(session, seq))  # noqa: SLF001 - the channel's saved template: the internal chat space is typed there
     src = Source(channel=str((payload.get("sequence") or {}).get("channel") or seq.channel), channel_type=entry.type if entry else "", step=str(request.get("stage") or "draft"), brief=run.brief if isinstance(run.brief, dict) else {},
-                 theme=run.theme, notes=run.notes, kind=piece.kind if piece is not None else seq.piece_kind, old=payload, settings={"share_space": settings.get("content_share_space"), "brevo_sender": settings.get("content_brevo_sender"), "brevo_list_ids": settings.get("content_brevo_list_ids")})
+                 theme=run.theme, notes=run.notes, kind=piece.kind if piece is not None else seq.piece_kind, old=payload, settings={"share_space": template.internal_chat_space if template else None, "brevo_sender": settings.get("content_brevo_sender"), "brevo_list_ids": settings.get("content_brevo_list_ids")})
     try:
-        return shape(spec.name, src) or payload
+        built = shape(spec.name, src) or payload
     except Refused as why:
         raise StudioError(str(why)) from why
+    if src.fact_ids:
+        studio.request = {**request, "fact_ids": dict(src.fact_ids)}  # F1..Fn -> the CRM's fact ids, kept on the run
+    return built
 
 
 def is_v2(name: str | None) -> bool:

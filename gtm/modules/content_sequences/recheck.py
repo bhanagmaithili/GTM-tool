@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
@@ -54,7 +54,7 @@ async def run_of(session: AsyncSession, piece: Piece) -> Run | None:
 
 async def _runs(session: AsyncSession, piece: Piece) -> list[StudioRunRecord]:
     """Every re-check asked for this piece, newest first."""
-    found = (await session.scalars(select(StudioRunRecord).where(or_(StudioRunRecord.job_slot == agent.PIPELINE_SLOT, StudioRunRecord.job_slot.like(f"{agent_binding.SLOT_PREFIX}%"))).order_by(StudioRunRecord.queued_at.desc()).limit(200))).all()
+    found = (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.job_slot == agent.PIPELINE_SLOT).order_by(StudioRunRecord.queued_at.desc()).limit(200))).all()
     return [r for r in found if (r.request or {}).get("stage") == STAGE and (r.request or {}).get("piece_id") == str(piece.id)]
 
 

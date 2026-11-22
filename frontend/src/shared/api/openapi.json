@@ -17273,6 +17273,19 @@
             "title": "Approver Ids",
             "type": "array"
           },
+          "internal_chat_space": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Internal chat space (name only): where the internal-chat packager's message is shared. NO default: a person types it. Required only when a step uses the internal-chat packager.",
+            "title": "Internal Chat Space"
+          },
           "interval_days": {
             "anyOf": [
               {

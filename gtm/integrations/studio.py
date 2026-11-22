@@ -25,10 +25,6 @@ class StudioError(Exception):
     """Studio refused a call or couldn't be reached. Never carries a key or a webhook address."""
 
 
-class StudioTimeout(StudioError):
-    """The call was sent but Studio did not answer in time: the run MAY have started, so a paid run must never be sent again for it."""
-
-
 class StudioNotConnected(StudioError):
     """Something it needs hasn't been set in Settings, so nothing was sent, and trying again won't help."""
 
@@ -61,8 +57,6 @@ class StudioClient:
         try:
             async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS, transport=self._transport) as client:
                 response = await client.post(url, json=body, headers=headers)
-        except httpx.TimeoutException as exc:
-            raise StudioTimeout(f"Studio did not answer in time when {doing} ({type(exc).__name__}); the run may have started, so it was not sent again") from None
         except httpx.HTTPError as exc:
             raise StudioError(f"Studio couldn't be reached when {doing} ({type(exc).__name__})") from None
         except (httpx.InvalidURL, ValueError) as exc:

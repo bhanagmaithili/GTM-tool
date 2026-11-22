@@ -6,8 +6,8 @@ import { Button, Field, Input, Select, Skeleton, Textarea, toast } from "@/share
 import { PeopleMultiSelect } from "../detail/PeopleMultiSelect";
 import { problem, useChannelTemplate } from "./useChannelTemplate";
 
-type Draft = Pick<ChannelTemplate, "owner_id" | "approver_ids" | "persona" | "motion" | "piece_kind" | "rhythm" | "interval_days" | "theme_request">;
-const pick = (t: ChannelTemplate): Draft => ({ owner_id: t.owner_id ?? null, approver_ids: t.approver_ids ?? [], persona: t.persona ?? null, motion: t.motion ?? null, piece_kind: t.piece_kind, rhythm: t.rhythm, interval_days: t.interval_days ?? null, theme_request: t.theme_request ?? null });
+type Draft = Pick<ChannelTemplate, "owner_id" | "approver_ids" | "persona" | "motion" | "piece_kind" | "rhythm" | "interval_days" | "theme_request" | "internal_chat_space">;
+const pick = (t: ChannelTemplate): Draft => ({ owner_id: t.owner_id ?? null, approver_ids: t.approver_ids ?? [], persona: t.persona ?? null, motion: t.motion ?? null, piece_kind: t.piece_kind, rhythm: t.rhythm, interval_days: t.interval_days ?? null, theme_request: t.theme_request ?? null, internal_chat_space: t.internal_chat_space ?? null });
 
 // The option a saved motion text belongs to, by its M token ("M3 - SI partner leads" is the M3 option); a text that names no sales motion (for example "Be there") shows as Choose a motion.
 const motionOf = (text: string | null | undefined, options: { value: string }[]): string => {
@@ -59,6 +59,7 @@ export function SectionPeople({ data, readOnly, showAuthor = true, onPatch, rese
         {locked ? <p className="text-sm">{d.approver_ids.map((id) => people.find((p) => p.value === id)?.label).filter(Boolean).join(", ") || "The channel's approver"}</p>
           : <PeopleMultiSelect label="Approvers" people={data.people} value={d.approver_ids} onChange={(ids) => set({ approver_ids: ids.slice(-2) })} />}
       </Field>
+      {view.allow_agent !== false ? <Field label="Internal chat space (name only)" hint="Where an internal-chat message is shared, for a channel that packages for internal chat (Employee share kit). No default: type it. Needed before that channel can be approved."><Input aria-label="Internal chat space (name only)" maxLength={120} value={d.internal_chat_space ?? ""} disabled={locked} onChange={(e) => set({ internal_chat_space: e.target.value || null })} /></Field> : null}
       <Field label="Persona" hint="Who the content is for, in words. Goes to the Brief agent."><Input aria-label="Persona" maxLength={300} value={d.persona ?? ""} disabled={locked} onChange={(e) => set({ persona: e.target.value || null })} /></Field>
       <div className="flex flex-col">
       <Field label="Motion" hint="The sales motion this channel's content is for (M1 to M5). The Brief agent reads it. Separate from Motions it feeds on Identity.">
