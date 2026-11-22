@@ -7,6 +7,7 @@ import { Notice } from "./Notice";
 import { useRunAudit, useSiteAudit } from "./organicApi";
 import { RunsTable } from "./RunsTable";
 import { SearchConsoleCard } from "./SearchConsoleCard";
+import { SiteDefaultMetaCard } from "./SiteDefaultMetaCard";
 import { Stats } from "./Stats";
 import { clock, num, weekdayDay } from "./fmt";
 
@@ -49,6 +50,7 @@ export default function SiteAuditPage() {
             <FindingsTable findings={data.findings} hiddenCount={data.hidden_count} threshold={data.threshold ?? ""} pages={data.stats.pages_checked} lastRunAt={lastDone} />
             <RunsTable title="Runs" runs={data.runs} withWhat />
             <SearchConsoleCard sc={data.search_console} />
+            <SiteDefaultMetaCard />
           </>
         ) : null}
       </div>
