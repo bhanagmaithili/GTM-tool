@@ -54,7 +54,7 @@ def _metric(key, value, unit="count"):
 
 async def test_the_week_comes_from_the_beacontrack_numbers_and_nothing_is_invented(api, db_session):
     _, mine = await _marketer(db_session)
-    ai, *_ = await _world(db_session, setup={"ai_tracking": {"competitors": ["Whatfix"]}})
+    ai, *_ = await _world(db_session, setup={"sections": {"AI-answers tracking": {"competitors": "Whatfix"}}})
     db_session.add_all([_metric("aeo_prompts_tracked", 106), _metric("aeo_chatgpt_citations", 12), _metric("aeo_claude_citations", 21), _metric("aeo_google_ai_overviews_citations", 26), _metric("beacontrack_mention_rate_all", 39.33, "percent")])
     await db_session.flush()
     out = (await api.get(f"{URL}/ai-answers", headers=mine)).json()
@@ -76,10 +76,10 @@ async def test_each_empty_state_says_why_in_the_screen_6_words(api, db_session):
 
 async def test_a_run_whose_input_was_missing_reads_as_needs_input_and_gaps_come_from_the_audits_findings(api, db_session):
     _, mine = await _marketer(db_session)
-    ai, _, audit, *_ = await _world(db_session, setup={"ai_tracking": {"competitors": "Whatfix, Pendo"}})
+    ai, _, audit, *_ = await _world(db_session, setup={"sections": {"AI-answers tracking": {"competitors": "Whatfix\nPendo"}}})
     now = utc_now_naive()
     db_session.add(AuditRunRecord(audit_id=audit.id, status="succeeded", started_at=now - timedelta(days=2), ended_at=now, summary="Missing required AEO Monitor inputs: run_date, items", found=0))
-    old = FindingRecord(audit_id=audit.id, fingerprint="p1", title="How do I speed up enterprise SaaS implementations?", detail="Engine: Google AI Overviews. Cited instead: Whatfix, Pendo", first_seen_at=now - timedelta(days=15), last_seen_at=now)
+    old = FindingRecord(audit_id=audit.id, fingerprint="p1", title="How do I speed up enterprise SaaS implementations?", detail="Engine: Google AI Overviews. Cited instead: Whatfix, Pendo.", first_seen_at=now - timedelta(days=15), last_seen_at=now)
     planned = FindingRecord(audit_id=audit.id, fingerprint="p2", title="Best way to cut implementation time", detail="Engine: Claude. Cited instead: Pendo", meta={"slot_id": str(uuid.uuid4()), "slot_date": "2026-12-12"}, first_seen_at=now, last_seen_at=now)
     db_session.add_all([old, planned])
     await db_session.flush()
@@ -96,7 +96,7 @@ async def test_a_run_whose_input_was_missing_reads_as_needs_input_and_gaps_come_
 async def test_site_audit_lists_findings_of_both_checks_hides_below_the_threshold_and_flags_fixed_ones(api, db_session):
     _, mine = await _marketer(db_session)
     _, seo, _, site, sanity = await _world(db_session)
-    seo.setup = {"audit": {"show_at_least": "medium"}}
+    seo.setup = {"sections": {"Audit": {"min_severity": "medium"}}}
     await _on(db_session)
     now = utc_now_naive()
     db_session.add(AuditRunRecord(audit_id=site.id, status="succeeded", started_at=now, ended_at=now, summary="118 pages checked", found=3))
@@ -123,3 +123,28 @@ async def test_site_audit_says_audits_are_off_and_shows_only_real_search_console
     out = (await api.get(f"{URL}/site-audit", headers=mine)).json()
     assert out["banner"] == {"kind": "bad", "text": refusals.AUDITS_OFF} and out["next_run"] is None
     assert out["search_console"]["weeks_stored"] == 1 and out["search_console"]["last_read"] == "2026-11-15" and out["findings"] == []
+    assert out["search_console"]["unmatched_pages"] is None  # no source: never an invented number
+
+
+async def test_competitors_are_read_from_the_setup_page_keys_commas_or_lines_and_an_empty_one_says_so(api, db_session):
+    _, mine = await _marketer(db_session)
+    ai, *_ = await _world(db_session)
+    for typed, banner in (("Whatfix, Pendo", refusals.NEVER_RAN), ("Whatfix\nPendo\n", refusals.NEVER_RAN), ("  ", refusals.NO_COMPETITORS), (None, refusals.NO_COMPETITORS)):
+        ai.setup = {"sections": {"AI-answers tracking": {"competitors": typed}}} if typed is not None else {}
+        await db_session.flush()
+        assert (await api.get(f"{URL}/ai-answers", headers=mine)).json()["banner"]["text"] == banner, typed
+    ai.setup = {"ai_tracking": {"competitors": "Whatfix"}}  # a key the setup page never writes is not a competitor list
+    await db_session.flush()
+    assert (await api.get(f"{URL}/ai-answers", headers=mine)).json()["banner"]["text"] == refusals.NO_COMPETITORS
+
+
+async def test_the_threshold_follows_min_severity_of_the_audit_section(api, db_session):
+    _, mine = await _marketer(db_session)
+    _, seo, _, site, _ = await _world(db_session)
+    now = utc_now_naive()
+    db_session.add_all([FindingRecord(audit_id=site.id, fingerprint=f"f{n}", title=f"t{n}", detail="d", severity=sev, first_seen_at=now, last_seen_at=now) for n, sev in enumerate(("high", "medium", "low"))])
+    for chosen, hidden in (("low", 0), ("medium", 1), ("high", 2), (None, 1)):
+        seo.setup = {"sections": {"Audit": {"min_severity": chosen}}} if chosen else {}
+        await db_session.flush()
+        out = (await api.get(f"{URL}/site-audit", headers=mine)).json()
+        assert (out["threshold"], out["hidden_count"]) == (chosen or "medium", hidden), chosen

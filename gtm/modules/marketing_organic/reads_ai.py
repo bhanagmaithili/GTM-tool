@@ -50,7 +50,7 @@ def _gap(f: FindingRecord, who: dict) -> GapOut:
     instead = meta.get("cited_instead")
     if not isinstance(instead, list):
         found = INSTEAD_LINE.search(f.detail or "")
-        instead = [x.strip() for x in (found.group(1).split(",") if found else []) if x.strip()]
+        instead = [x.strip() for x in (found.group(1).strip().rstrip(".").split(",") if found else []) if x.strip()]
     slot = common.person_id(meta.get("slot_id"))
     when = date.fromisoformat(meta["slot_date"]) if isinstance(meta.get("slot_date"), str) else None
     status = "ignored" if f.status == "dismissed" else "in_plan" if slot else "open"
@@ -66,9 +66,10 @@ async def _published(session: AsyncSession, channel_name: str | None) -> list[Pu
 
 
 def _competitors(setup: dict) -> list:
-    block = setup.get("ai_tracking") or setup.get("ai_answers_tracking") or {}
+    """The channel's 'Competitors tracked' (setup page, section AI-answers tracking: text, separated by commas or new lines)."""
+    block = (setup.get("sections") or {}).get("AI-answers tracking") or {}
     found = block.get("competitors") if isinstance(block, dict) else None
-    return [c for c in (found if isinstance(found, list) else str(found or "").replace("\n", ",").split(",")) if str(c).strip()]
+    return [c.strip() for c in (found if isinstance(found, list) else str(found or "").replace("\n", ",").split(",")) if str(c).strip()]
 
 
 async def _banner(session: AsyncSession, audit: AuditRecord | None, runs: list, week: date | None, setup: dict) -> BannerOut | None:

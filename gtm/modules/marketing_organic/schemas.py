@@ -104,7 +104,7 @@ class SearchConsoleOut(BaseModel):
     property: str | None = None
     last_read: date | None = None
     weeks_stored: int = 0
-    unmatched_pages: int = 0
+    unmatched_pages: int | None = Field(None, description="Pages Search Console could not match to the site map; None until a source stores it (the screen hides the line).")
 
 
 class SiteAuditOut(BaseModel):

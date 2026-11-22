@@ -19,8 +19,8 @@ RANK = {"low": 0, "medium": 1, "high": 2}
 
 
 def threshold_of(setup: dict) -> str:
-    block = setup.get("audit") if isinstance(setup.get("audit"), dict) else {}
-    value = str(block.get("show_at_least") or block.get("threshold") or "medium").lower()
+    block = (setup.get("sections") or {}).get("Audit") or {}  # the channel setup page: section Audit, field 'Show findings at least' (min_severity: low | medium | high)
+    value = str(block.get("min_severity") or "medium").lower() if isinstance(block, dict) else "medium"
     return value if value in RANK else "medium"
 
 
@@ -45,7 +45,7 @@ async def _search_console(session: AsyncSession) -> SearchConsoleOut:
     settings = await session.get(GoogleSyncSettings, 1)
     weeks = await session.scalar(select(func.count(func.distinct(MetricValueRecord.as_of))).where(MetricValueRecord.metric_key == "search_console_clicks")) or 0
     last = await session.scalar(select(func.max(MetricValueRecord.as_of)).where(MetricValueRecord.metric_key == "search_console_clicks"))
-    return SearchConsoleOut(property=settings.gsc_site if settings and settings.enabled else None, last_read=common.day_of(last), weeks_stored=int(weeks), unmatched_pages=0)
+    return SearchConsoleOut(property=settings.gsc_site if settings and settings.enabled else None, last_read=common.day_of(last), weeks_stored=int(weeks), unmatched_pages=None)  # no source stores it: never a made-up number
 
 
 async def read(session: AsyncSession) -> SiteAuditOut:
