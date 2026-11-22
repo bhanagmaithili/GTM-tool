@@ -251,3 +251,12 @@ def test_the_registry_plugs_a_workflow_in_with_one_register_call_and_the_rest_ke
     assert not v2_inputs.is_v2("test-workflow")
     with pytest.raises(v2_inputs.Refused, match="no input builder for the agent 'research'"):  # a spec with no registered builder refuses Live with the named reason
         v2_inputs.shape("research", v2_inputs.Source(channel="x"))
+
+
+def test_the_channels_maximum_length_is_the_drafters_max_chars_and_the_checkers_limit():
+    def limits(**settings):
+        s = {**SETTINGS, **settings}
+        return (v2_inputs.shape("social-drafter", _src().__class__(channel="Employee share kit", brief=BRIEF, old=OLD, settings=s))["limits"], v2_inputs.shape("checker-short-formats", _src(step="recheck").__class__(channel="Employee share kit", step="recheck", brief=BRIEF, old=OLD, settings=s))["limits"])
+
+    assert limits(max_length=900) == ({"max_chars": 900, "variants": 1}, {"max_chars": 900})  # one source for both
+    assert limits() == ({"max_chars": 1300, "variants": 1}, {"max_chars": 1300}) and limits(max_length=50)[0]["max_chars"] == 1300 and limits(max_length="x")[0]["max_chars"] == 1300  # no number, or out of the contract's 200-3000: the default

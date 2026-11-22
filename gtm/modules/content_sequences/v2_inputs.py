@@ -96,11 +96,14 @@ async def apply(session: Any, studio: Any, run: Any, seq: Any, piece: Any, paylo
     from gtm.modules.content_sequences import agent_binding  # noqa: PLC0415
     from gtm.modules.marketing_plan import channel_template  # noqa: PLC0415
 
+    from gtm.modules.content_sequences import template_inputs  # noqa: PLC0415
+
     entry = channel_types.entry_of(seq.channel)
     settings = (await load(session)).event_sweeps or {}
+    content = await template_inputs.template_of(session, seq.channel) or {}  # the channel's Content template (Maximum length)
     template = channel_template.template_of(await agent_binding._setup_of(session, seq))  # noqa: SLF001 - the channel's saved template: the internal chat space is typed there
     src = Source(channel=str((payload.get("sequence") or {}).get("channel") or seq.channel), channel_type=entry.type if entry else "", step=str(request.get("stage") or "draft"), brief=run.brief if isinstance(run.brief, dict) else {},
-                 theme=run.theme, notes=run.notes, kind=piece.kind if piece is not None else seq.piece_kind, old=payload, settings={"share_space": (PREVIEW.get() or {}).get("space") or (template.internal_chat_space if template else None), "brevo_sender": settings.get("content_brevo_sender"), "brevo_list_ids": settings.get("content_brevo_list_ids")})
+                 theme=run.theme, notes=run.notes, kind=piece.kind if piece is not None else seq.piece_kind, old=payload, settings={"max_length": content.get("max_length"), "share_space": (PREVIEW.get() or {}).get("space") or (template.internal_chat_space if template else None), "brevo_sender": settings.get("content_brevo_sender"), "brevo_list_ids": settings.get("content_brevo_list_ids")})
     try:
         built = shape(spec.name, src) or payload
     except Refused as why:

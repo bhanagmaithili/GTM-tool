@@ -89,6 +89,12 @@ def _fmt(src: Source) -> str:
     return KIND_FORMAT.get(src.kind or "", "social")
 
 
+def _max_chars(src: Source, default: int) -> int:
+    """The channel's Content template "Maximum length (characters)" when it is a number the contract accepts (200 to 3 000), else the default: the drafter's max_chars and the checker's limit come from the same place."""
+    value = src.settings.get("max_length")
+    return value if isinstance(value, int) and not isinstance(value, bool) and 200 <= value <= 3000 else default
+
+
 def _head(spec: Spec, src: Source) -> dict[str, Any]:
     return {"channel": src.channel, "channel_type": src.channel_type, "step": src.step, "format": spec.fmt or _fmt(src)}
 

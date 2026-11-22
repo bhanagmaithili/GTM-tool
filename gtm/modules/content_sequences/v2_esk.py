@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from gtm.modules.content_sequences import v2_registry, v2_results
-from gtm.modules.content_sequences.v2_common import LIMITS, SPACE_MISSING, Refused, Source, _brief, _cta, _facts, _head, _piece, _signed, _text, _voice
+from gtm.modules.content_sequences.v2_common import LIMITS, SPACE_MISSING, Refused, Source, _brief, _max_chars, _cta, _facts, _head, _piece, _signed, _text, _voice
 from gtm.modules.content_sequences.v2_specs import BRIEF, SIGNED, Spec
 
 _DRAFT_KEYS = ("crm_run_id", "channel", "channel_type", "step", "format", "brief", "voice", "limits", "approved_facts", "client_permissions", "voice_style")
@@ -15,7 +15,7 @@ CHAT = Spec("internal-chat-packager", "social", ("format", "channel", "piece.tit
 
 
 def build_social(src: Source, room: int) -> dict[str, Any]:
-    out = {**_head(SOCIAL, src), "brief": _brief(src), "limits": dict(LIMITS["social"]), "approved_facts": _facts(src, room), "client_permissions": src.old.get("client_permissions") or [], "voice_style": src.old.get("voice_style") or "beacon"}
+    out = {**_head(SOCIAL, src), "brief": _brief(src), "limits": {**LIMITS["social"], "max_chars": _max_chars(src, LIMITS["social"]["max_chars"])}, "approved_facts": _facts(src, room), "client_permissions": src.old.get("client_permissions") or [], "voice_style": src.old.get("voice_style") or "beacon"}
     if voice := _voice(src):
         out["voice"] = voice
     return out
@@ -24,7 +24,7 @@ def build_social(src: Source, room: int) -> dict[str, Any]:
 def build_checker(src: Source, room: int) -> dict[str, Any]:
     head = _head(CHECKER, src)
     # the same cap the drafter was held to (social 1300): without it the check defaults to 3000 and an over-long post passes
-    return {**head, "piece": {k: v for k, v in _piece(src).items() if v}, "brief": _brief(src), "approved_facts": _facts(src, room), "limits": {k: v for k, v in LIMITS[head["format"]].items() if k != "variants"}}
+    return {**head, "piece": {k: v for k, v in _piece(src).items() if v}, "brief": _brief(src), "approved_facts": _facts(src, room), "limits": {k: (_max_chars(src, v) if k == "max_chars" else v) for k, v in LIMITS[head["format"]].items() if k != "variants"}}
 
 
 def build_chat(src: Source, room: int) -> dict[str, Any]:
