@@ -37,10 +37,10 @@ async def _ready(session, monkeypatch, said):
     ai_audit.enabled = True
     await session.flush()
 
-    async def prepare(session, today=None):
-        return ({"items": [1]} if said is None else {}), said, []
+    async def plan(session, today=None):  # the monitor's one gate is plan() since hand B's contract rework (prepare() only reads it)
+        return (None if said is not None else monitor.Plan({"run_date": "2026-11-09"}, [{"question_id": "q1", "question": "q", "engine": "ChatGPT", "answer_text": "a", "cited_urls": [], "previous": None}], 1, 1, [])), said, []
 
-    monkeypatch.setattr(monitor, "prepare", prepare)
+    monkeypatch.setattr(monitor, "plan", plan)
     return ceo, ai_audit
 
 
