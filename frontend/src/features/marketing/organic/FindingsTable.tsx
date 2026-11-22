@@ -24,7 +24,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
   const [said, setSaid] = useState<string | null>(null);
   const level = atLeast ?? (threshold || inferred(findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity)));
   const visible = findings.filter((f) => showHidden || !f.hidden_below_threshold);
-  const shown = visible.filter((f) => RANK[f.severity] >= RANK[level] && (status === "" || (status === "check" ? f.status === "fixed" && f.flag === "please_check" : f.status === status)) && f.page.toLowerCase().includes(search.toLowerCase()));
+  const shown = visible.filter((f) => (RANK[f.severity] ?? 3) >= (RANK[level] ?? 0) && (status === "" || (status === "check" ? f.status === "fixed" && f.flag === "please_check" : f.status === status)) && f.page.toLowerCase().includes(search.toLowerCase()));
   const hiddenLow = findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity)[0] ?? "low";
   const press = async (f: Finding, what: string) => {
     setSaid(null);
@@ -54,7 +54,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
             <tbody>
               {shown.map((f) => (
                 <tr key={f.id} className="border-t border-line-subtle align-top">
-                  <td className="py-2 pr-3"><Tag color={SEV[f.severity][1]}>{SEV[f.severity][0]}</Tag></td><td className="break-all pr-3">{f.page}</td>
+                  <td className="py-2 pr-3"><Tag color={(SEV[f.severity] ?? ["", "gray"])[1]}>{(SEV[f.severity] ?? [f.severity, "gray"])[0]}</Tag></td><td className="break-all pr-3">{f.page}</td>
                   <td className="pr-3 break-words">{f.detail}{f.note ? <span className="mt-1 block text-fg-muted">{f.note}</span> : null}</td><td className="whitespace-nowrap pr-3">{day(f.first_seen)}</td>
                   <td className="pr-3">{f.status === "fixed" ? <><Tag color="green">Fixed</Tag>{f.flag === "please_check" ? <span className="mt-1 block text-xs">{f.fixed_on ? fixedOn(day(f.fixed_on)) : "Fixed: please check."}</span> : null}</> : f.status === "dismissed" ? <Tag>Ignored</Tag> : <><Tag color="amber">Open</Tag>{f.task_due ? <span className="mt-1 block text-xs text-fg-muted">task due {day(f.task_due)}</span> : null}</>}</td>
                   <td>

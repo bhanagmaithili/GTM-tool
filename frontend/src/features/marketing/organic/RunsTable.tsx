@@ -2,7 +2,9 @@ import { Card, Tag } from "@/shared/ui";
 import { dayTime } from "./fmt";
 import type { RunRow } from "./organicApi";
 
-const CHIP = { done: ["Done", "green"], needs_input: ["Needs input", "red"], failed: ["Failed", "red"], running: ["Running", "blue"] } as const;
+const CHIP: Record<string, readonly [string, "green" | "amber" | "red" | "blue" | "gray"]> = { done: ["Done", "green"], partial: ["Partial", "amber"], needs_input: ["Needs input", "red"], failed: ["Failed", "red"], running: ["Running", "blue"] };
+/** Never throws on a status this screen does not know: the status as given, in grey. */
+const chip = (status: string) => CHIP[status] ?? ([status || "Unknown", "gray"] as const);
 
 /** Runs: when, the result in the API's own words (a refusal says so, with nothing spent), and what to do. */
 export function RunsTable({ title, runs, withWhat }: { title: string; runs: RunRow[]; withWhat?: boolean }) {
@@ -18,7 +20,7 @@ export function RunsTable({ title, runs, withWhat }: { title: string; runs: RunR
                 <tr key={r.id} className="border-t border-line-subtle align-top">
                   <td className="whitespace-nowrap py-2 pr-3">{dayTime(r.at)}</td>
                   {withWhat ? <td className="pr-3">{r.what}</td> : null}
-                  <td className="pr-3"><Tag color={CHIP[r.status][1]}>{CHIP[r.status][0]}</Tag> <span className="break-words">{r.message}</span></td>
+                  <td className="pr-3"><Tag color={chip(r.status)[1]}>{chip(r.status)[0]}</Tag> <span className="break-words">{r.message}</span>{r.status === "partial" ? <span className="mt-1 block text-fg-muted">Re-run with fewer pages.</span> : null}</td>
                   <td className="break-words">{r.what_to_do}</td>
                 </tr>
               ))}

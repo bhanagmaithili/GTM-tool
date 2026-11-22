@@ -44,7 +44,7 @@ export function GapsTable({ gaps }: { gaps: Gap[] }) {
               {shown.map((g) => (
                 <tr key={g.id} className="border-t border-line-subtle align-top">
                   <td className="py-2 pr-3 break-words">{g.prompt}</td><td className="pr-3">{g.engine}</td><td className="pr-3">{g.cited_instead.join(", ")}</td><td className="whitespace-nowrap pr-3">{g.seen_weeks} week{g.seen_weeks === 1 ? "" : "s"}</td>
-                  <td className="pr-3"><Tag color={g.status === "open" ? "amber" : g.status === "in_plan" ? "green" : "gray"}>{g.status === "in_plan" ? `In Plan: ${day(g.slot_date)}` : g.status === "ignored" ? `Ignored${g.ignored_by ? ` by ${g.ignored_by}` : ""}` : STATUS[g.status]}</Tag></td>
+                  <td className="pr-3"><Tag color={g.status === "open" ? "amber" : g.status === "in_plan" ? "green" : "gray"}>{g.status === "in_plan" ? `In Plan: ${day(g.slot_date)}` : g.status === "ignored" ? `Ignored${g.ignored_by ? ` by ${g.ignored_by}` : ""}` : STATUS[g.status] ?? g.status}</Tag></td>
                   <td>
                     <div className="flex flex-wrap gap-2">
                       {g.status === "open" ? <><Button disabled={act.isPending} onClick={() => void press(g, "add-to-plan")}>Add to Plan</Button><Button variant="ghost" disabled={act.isPending} onClick={() => void press(g, "ignore")}>Ignore</Button></> : null}
