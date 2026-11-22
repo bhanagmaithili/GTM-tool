@@ -71,7 +71,9 @@ def day_bounds(now: datetime) -> tuple[datetime, datetime]:
 
 
 def cost_of(row: StudioRunRecord, estimate: float) -> float:
-    """Studio's own dollar figure for this run when it sent one, else the conservative estimate."""
+    """Studio's own dollar figure for this run when it sent one, else the conservative estimate. A run that made no agent call costs nothing: Studio said agent_calls 0 (a fast refusal of the input), or it failed before anything was sent."""
+    if (isinstance(row.usage, dict) and row.usage.get("agent_calls") == 0) or (row.status == "failed" and not row.execution_id and not row.usage):
+        return 0.0
     for source in (row.usage, row.tokens_or_credits):
         if isinstance(source, dict):
             for name in ("cost_usd", "total_cost_usd"):

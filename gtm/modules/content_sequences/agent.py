@@ -17,7 +17,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent_binding, agent_gate, agent_spend, stage_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs
+from gtm.modules.content_sequences import agent_binding, agent_gate, agent_spend, stage_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs, v2_inputs
 from gtm.modules.content_sequences.agent_parts import MAX_DRAFTS, drafts_in  # noqa: F401 - drafts_in is re-exported (agent.drafts_in)
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -242,6 +242,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         elif (spec := package_spec.payload_spec(piece.kind)) is not None:
             payload["payload_spec"] = spec  # the same for a page, comparison, listing or article: the fields a Framer-ready package carries, with tracked links
         payload["utm_rules"] = package_spec.utm_rules(piece, (piece.approved_at or now).strftime("%Y%m"))  # source and medium from the kind's tracked-link defaults; Studio's Publisher builds the tracked links by them
+    payload = await v2_inputs.apply(session, studio, run, seq, piece, payload)  # a named v2 workflow gets the input its contract lists (not the old 42-key payload); a missing field or too large an input is refused here, before any Studio call
     names = await pipeline.hidden_names(session, piece, " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part))  # an anonymised customer is never named to Studio, in the draft call or the package call
     inner = payload.get("request")
     studio.request = {**(studio.request or {}), "payload_keys": sorted(payload), "request_keys": sorted(inner) if isinstance(inner, dict) else [], "client_labels": sorted(str(c.get("client")) for c in payload.get("client_permissions") or [] if isinstance(c, dict))}  # and which clients the permissions list names (the labels already sent to Studio: a stand-in for an anonymised customer, never its real name), so a refusal about a client can be read from the run  # what was sent, by KEY NAME only (never a value), so a field Studio drops can be seen in the run log
