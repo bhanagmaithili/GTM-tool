@@ -3,6 +3,7 @@ import { formatDay } from "@/shared/lib/format";
 import { Badge, Tag } from "@/shared/ui";
 import { ApproveSetupButton } from "../sections/ApproveSetupButton";
 import { useChannelTemplate } from "../sections/useChannelTemplate";
+import { AgentModeRow } from "./AgentModeRow";
 import { SectionFrame } from "./SectionFrame";
 
 // Which section of the page an item of either list belongs to (the rail's own ids).
@@ -56,6 +57,7 @@ export function SummarySection({ data, onOpen }: { data: WorkflowChannelDetail; 
           <dt className="w-40 shrink-0 text-fg-muted">New flow</dt>
           <dd>{ch.new_flow ? <Tag color="green">On</Tag> : <Tag color="gray">Off</Tag>}</dd>
         </div>
+        <AgentModeRow view={view} />
         {row("Next slot", data.next_slot_on ? formatDay(data.next_slot_on) : undefined, "No open slot")}
         {row("Last problem", data.last_problem ?? undefined, "None")}
         <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
