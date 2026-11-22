@@ -1,0 +1,45 @@
+"""Hand B's readers (v2_results) wired into the CRM's answer shape (v2_wire, via agent_contract.normalise), with the real v2 envelopes of the ESK three from the contract extract (MKT-V2-INPUT-CONTRACT-22NOV.md)."""
+from __future__ import annotations
+
+from gtm.modules.content_sequences import agent_contract, checker, pipeline
+
+
+def _env(name, result, status="succeeded", errors=None, calls=1):
+    return {"workflow": f"Mkt v2 {name}", "crm_run_id": "r1", "status": status, "errors": errors or [], "contract_version": "1.0", "result": result, "usage": {"agent_calls": calls}}
+
+
+SOCIAL = _env("Social Drafter", {"posts": [{"label": "Founder draft: late go-lives come from repeated config work", "text": "Your go-live is late. The plan was fine.\n\nMost enterprise SaaS implementations slip.", "hook": "Your go-live is late. The plan was fine.", "hashtags": ["#Implementation"], "char_count": 875,
+                                             "claims_used": [{"claim": "Beacon executes work inside the client product", "source": "F2"}]}, {"label": "Variant B", "text": "Second variant"}], "open_questions": ["Voice sample was one line only."], "markers_left": ["[to confirm]"], "truncated": False})
+CHECK = _env("Checker", {"verdict": "fail", "checks": [{"id": "shape", "result": "fail", "detail": "Leftover markers remain in the body: '[to confirm]'", "fix": "Remove every bracketed marker"}, {"id": "c2", "result": "pass", "detail": "ok", "fix": ""}],
+                         "claims": [{"claim": "Beacon.li is an implementation automation platform", "supported": True, "source": "F1"}], "open_questions": ["Can the proof point be supported?"]})
+CHAT = _env("Internal Chat Packager", {"package": {"target": "internal-chat", "space": {"name": "Employee advocacy"}, "message_text": "Please share this post this week.", "captions": [{"label": "Caption A", "text": "Your go-live is late."}], "how_to_share": ["Open the link above."], "link": {"url": "https://beacon.li/x"}}, "blocked": False})
+BLOCKED = _env("Internal Chat Packager", {"blocked": True}, status="partial", errors=["package: blocked: the text still has [to confirm]"])
+
+
+def test_the_social_post_becomes_the_draft_and_is_never_refused_for_a_missing_title():
+    found = pipeline.answer(SOCIAL)
+    drafts, _ = pipeline.draft_of(found)
+    assert drafts[0]["body"].startswith("Your go-live is late.") and drafts[0]["title"].startswith("Founder draft")
+    assert "Variant 2" in drafts[0]["check"] and "Open questions" in drafts[0]["check"]  # extra variants and questions beside the draft
+    assert agent_contract.answer_problem(agent_contract.CONTRACTS[("draft", "piece")], found, drafts[0], None) is None
+    bare = pipeline.answer(_env("Social Drafter", {"posts": [{"text": "A short one-line post with no label or hook"}]}))
+    assert pipeline.draft_of(bare)[0][0]["title"].startswith("A short one-line post") and agent_contract.answer_problem(agent_contract.CONTRACTS[("draft", "piece")], bare, pipeline.draft_of(bare)[0][0], None) is None
+
+
+def test_a_cut_off_social_answer_is_not_a_draft():
+    cut = pipeline.answer(_env("Social Drafter", {"posts": [{"text": "half"}], "truncated": True}))
+    assert agent_contract.answer_problem(agent_contract.CONTRACTS[("draft", "piece")], cut, pipeline.draft_of(cut)[0][0], None).startswith("Studio's answer was cut off")
+
+
+def test_the_checkers_verdict_flags_claims_and_questions_reach_the_check_result():
+    checked = checker.parse(pipeline.answer(CHECK))
+    assert checked["verdict"] == "fail" and any("Leftover markers" in i["rule"] for i in checked["issues"]) and "claims" in str(checked["raw"])
+
+
+def test_a_package_is_kept_whole_and_a_blocked_one_is_partial_with_its_reason_never_a_package():
+    found = pipeline.answer(CHAT)
+    assert pipeline.package_of(found)["message_text"].startswith("Please share") and pipeline.failure(found) is None
+    blocked = pipeline.answer(BLOCKED)
+    assert pipeline.package_of(blocked) is None and "package: blocked: the text still has [to confirm]" in pipeline.failure(blocked)
+    silent = pipeline.answer(_env("Internal Chat Packager", {}))  # succeeded with no package: never the raw envelope
+    assert pipeline.package_of(silent) is None

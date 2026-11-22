@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ChannelTemplateAgentMode } from './channelTemplateAgentMode';
+import type { ChannelTemplateInternalChatSpace } from './channelTemplateInternalChatSpace';
 import type { ChannelTemplateIntervalDays } from './channelTemplateIntervalDays';
 import type { ChannelTemplateMotion } from './channelTemplateMotion';
 import type { ChannelTemplateOwnerId } from './channelTemplateOwnerId';
@@ -25,6 +26,8 @@ export interface ChannelTemplate {
    * @maxItems 2
    */
   approver_ids?: string[];
+  /** Internal chat space (name only): where the internal-chat packager's message is shared. NO default: a person types it. Required only when a step uses the internal-chat packager. */
+  internal_chat_space?: ChannelTemplateInternalChatSpace;
   /** Rhythm 'custom' only: days between periods. */
   interval_days?: ChannelTemplateIntervalDays;
   /** The motion letter and audience, for example 'B - SI partner leads'; goes to the Brief agent. */

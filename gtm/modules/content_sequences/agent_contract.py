@@ -90,6 +90,9 @@ def normalise(parsed: dict[str, Any]) -> dict[str, Any]:
     for key in ("check", "package", "brief"):
         if key in result and key not in out:
             out[key] = result[key]
+    from gtm.modules.content_sequences import v2_wire  # noqa: PLC0415 - Hand B's readers for the v2 workflows' own result keys
+
+    out = v2_wire.lift(parsed, result, out)
     if "draft" not in out:
         out["draft"] = result["draft"] if isinstance(result.get("draft"), (dict, str)) else {key: result[key] for key in ("title", "h1", "body", "text", "content") if key in result}
     return out
@@ -97,7 +100,7 @@ def normalise(parsed: dict[str, Any]) -> dict[str, Any]:
 
 def _flag_cut(parsed: dict[str, Any]) -> bool:
     parts = [parsed, *(parsed.get(key) for key in ("brief", "draft", "check", "package", "result"))]
-    if any(isinstance(part, dict) and part.get(TOKEN_ENV) for part in parts):
+    if parsed.get("truncated") is True or any(isinstance(part, dict) and part.get(TOKEN_ENV) for part in parts):
         return True
     return any(isinstance(e, str) and CUT_OFF.search(e) or isinstance(e, dict) and CUT_OFF.search(json.dumps(e, default=str)) for e in parsed.get("errors") or [])
 

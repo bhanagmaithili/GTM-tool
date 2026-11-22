@@ -112,10 +112,12 @@ describe("Channel template sections", () => {
     wrap(<SectionPeople data={data} readOnly={false} />);
     await userEvent.selectOptions(screen.getByLabelText("Author"), "u1");
     await userEvent.type(screen.getByLabelText("Persona"), "CTOs");
+    expect((screen.getByLabelText("Internal chat space (name only)") as HTMLInputElement).value).toBe(""); // no default: a person types it
+    await userEvent.type(screen.getByLabelText("Internal chat space (name only)"), "Employee advocacy");
     await userEvent.selectOptions(screen.getByLabelText("Rhythm"), "custom");
     await userEvent.type(screen.getByLabelText("Days between periods"), "10");
     await userEvent.click(screen.getByRole("button", { name: "Save people" }));
-    expect(h.save.mock.calls[0][0].data).toMatchObject({ owner_id: "u1", persona: "CTOs", rhythm: "custom", interval_days: 10, steps });
+    expect(h.save.mock.calls[0][0].data).toMatchObject({ owner_id: "u1", persona: "CTOs", internal_chat_space: "Employee advocacy", rhythm: "custom", interval_days: 10, steps });
   });
 
   it("approval: Approve setup for a saved setup, who and when once approved, and a prompt when changed since", async () => {

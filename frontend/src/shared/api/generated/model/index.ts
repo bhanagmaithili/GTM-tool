@@ -1082,6 +1082,7 @@ export * from './channelStateReason';
 export * from './channelStateResult';
 export * from './channelTemplate';
 export * from './channelTemplateAgentMode';
+export * from './channelTemplateInternalChatSpace';
 export * from './channelTemplateIntervalDays';
 export * from './channelTemplateMotion';
 export * from './channelTemplateOption';

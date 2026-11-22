@@ -63,6 +63,9 @@ async def test_the_default_is_0_and_a_refused_run_is_never_retried(api, db_sessi
 
 
 async def test_a_cap_above_what_is_counted_lets_the_real_agent_go(api, db_session, monkeypatch):
+    from gtm.modules.content_sequences import v2_specs
+
+    monkeypatch.setitem(v2_specs.SPECS, "real", v2_specs.Spec("real", None, (), legacy=True))  # this test's stand-in agent has a builder entry (an agent with none is refused: see test_gtm_v2_inputs)
     run, studio = await _queued(api, db_session, monkeypatch)
     await _cap(db_session, 5.0)
     payload = await agent.build(db_session, studio, NOW)  # not refused: the payload that would go to Studio

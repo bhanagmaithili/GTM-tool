@@ -121,9 +121,10 @@ class ChannelTemplate(BaseModel):
     interval_days: int | None = Field(None, ge=1, le=366, description="Rhythm 'custom' only: days between periods.")
     theme_request: str | None = Field(None, max_length=2000, description="What the first (theme) task asks the person for; the standard wording when empty.")
     steps: list[TemplateStep] = Field(default_factory=list, max_length=MAX_STEPS)
+    internal_chat_space: str | None = Field(None, max_length=120, description="Internal chat space (name only): where the internal-chat packager's message is shared. NO default: a person types it. Required only when a step uses the internal-chat packager.")
     agent_mode: Literal["test", "live"] = Field("test", description="test: every agent step uses the stub inside the CRM; live: the agents for this kind of channel. Changed only by the admin switch (PUT .../template/agent-mode).")
 
-    @field_validator("persona", "motion", "theme_request")
+    @field_validator("persona", "motion", "theme_request", "internal_chat_space")
     @classmethod
     def _trim(cls, v: str | None) -> str | None:
         return (v or "").strip() or None
@@ -279,6 +280,9 @@ def approval_of(setup: dict[str, Any] | None, people: dict[uuid.UUID, str] | Non
                             approved_at=datetime.fromisoformat(raw["at"]) if raw.get("at") else None, changed_since=bool(raw.get("changed_since")))
 
 
+INTERNAL_CHAT_PACKAGER = "internal-chat-packager"
+
+
 def ready_gaps(setup: dict[str, Any] | None, *, has_owner: bool, has_approver: bool, has_output_goal: bool) -> list[str]:
     """What is still missing for the channel template to count as complete (Phase 1 definition of done): an owner, an approver, a persona, a motion, at least one step in use, and an output goal.
     The channel's own owner and approver count; so do the template's. Empty means "Configured today"."""
@@ -296,4 +300,6 @@ def ready_gaps(setup: dict[str, Any] | None, *, has_owner: bool, has_approver: b
         gaps.append("at least one step")
     if not has_output_goal:
         gaps.append("output goal")
+    if template and not template.internal_chat_space and any(step.enabled and step.studio_agent == INTERNAL_CHAT_PACKAGER for step in template.steps):
+        gaps.append("internal chat space")  # only a channel whose packaging step is the internal-chat packager
     return gaps
