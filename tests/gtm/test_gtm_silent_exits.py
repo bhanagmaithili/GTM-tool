@@ -80,3 +80,20 @@ async def test_a_channel_type_with_no_written_contract_writes_its_failure_on_the
     await agent_silent.fallback(db_session, tpl.seq, run, tpl.steps, "Daily agent spend cap reached ($1,000.00 a day). Nothing was sent to Studio.", NOW)
     await db_session.flush()
     assert run.agent_state == "failed" and any("Not drafted by the agent: Daily agent spend cap reached" in line for line in await _history(db_session, piece.id))  # before: run message and task note only
+
+
+async def test_a_package_refused_before_studio_leaves_the_run_package_failed_with_the_reason_and_the_button(db_session, monkeypatch):
+    run, piece = await _drafted(db_session, monkeypatch)
+    piece.status = "approved"
+    run.agent_state = "drafted"
+    await agent.start_package(db_session, piece, NOW)  # the package run is queued on the package agent's slot
+    studio = await _last(db_session)
+    assert studio.request["stage"] == "package" and run.agent_state == "package_queued"
+    studio.status, studio.error = "failed", "Not sent to Studio: set the call-to-action link for this channel first. Nothing was spent."  # refused at build time (the LinkedIn page case): the reason is only on the Studio row
+    await agent_silent.settle_failed_start(db_session, studio, NOW)
+    await db_session.flush()
+    from gtm.modules.content_sequences import package_state
+
+    assert run.agent_state == "package_failed" and package_state.not_packaged(run)  # before: left 'package_queued' for good
+    assert any("call-to-action link" in line for line in await _history(db_session, piece.id))
+    assert "call-to-action link" in (run.agent_message or "")
