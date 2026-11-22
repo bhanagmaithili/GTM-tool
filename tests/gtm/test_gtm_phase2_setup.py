@@ -133,13 +133,13 @@ async def test_the_ai_answers_rows_follow_hand_bs_dry_run_and_a_failing_hook_nev
     assert {r["state"] for r in (await api.get(url, headers=ceo)).json()["preflight"]} == {"to_build"}  # no module: not built, never ready
     _stand_in(monkeypatch, "audits_in_ai_answers", dry_run=not_connected)
     rows = (await api.get(url, headers=ceo)).json()["preflight"]
-    assert [r["key"] for r in rows] == ["run_date", "items", "beacon_domains", "competitors", "engines"]
+    assert [r["key"] for r in rows] == ["run_date", "items", "beacon_domains", "tracked_vendors"]
     by = {r["key"]: r for r in rows}
     assert by["run_date"]["state"] == by["items"]["state"] == "missing" and "BeaconTrack is not connected" in by["items"]["detail"]  # the refusal names these two
-    assert {by[k]["state"] for k in ("competitors", "engines", "beacon_domains")} == {"to_build"} and by["engines"]["detail"] == "Not checked yet: connect BeaconTrack." 
+    assert {by[k]["state"] for k in ("tracked_vendors", "beacon_domains")} == {"to_build"} and by["beacon_domains"]["detail"] == "Not checked yet: connect BeaconTrack."
 
     async def working(session):
-        return {"audit": "ai_answers", "keys": {"run_date": 12, "items": 5000, "beacon_domains": 40, "competitors": 30, "engines": 40}, "refusal": None, "notes": []}
+        return {"audit": "ai_answers", "keys": {"run_date": 12, "items": 5000, "beacon_domains": 40, "approved_facts": 90, "tracked_vendors": 30}, "refusal": None, "notes": []}
 
     _stand_in(monkeypatch, "audits_in_ai_answers", dry_run=working)
     assert {r["state"] for r in (await api.get(url, headers=ceo)).json()["preflight"]} == {"ready"}
@@ -231,13 +231,13 @@ async def test_a_refusal_is_attributed_only_to_the_rows_it_names_and_the_others_
     _stand_in(monkeypatch, "audits_in_ai_answers", dry_run=stopped)
     said["refusal"] = "Gaps cannot be found: no competitors are set. Add them under AI-answers tracking."
     got = await rows()
-    assert got["competitors"]["state"] == "missing" and got["competitors"]["detail"] == said["refusal"]
-    assert [got[k]["detail"] for k in ("run_date", "items", "beacon_domains", "engines")] == ["Not checked yet: add competitors under AI-answers tracking."] * 4
-    assert {got[k]["state"] for k in ("run_date", "items", "beacon_domains", "engines")} == {"to_build"}  # never the same refusal five times, never red for what was not checked
+    assert got["tracked_vendors"]["state"] == "missing" and got["tracked_vendors"]["detail"] == said["refusal"]
+    assert [got[k]["detail"] for k in ("run_date", "items", "beacon_domains")] == ["Not checked yet: add competitors under AI-answers tracking."] * 3
+    assert {got[k]["state"] for k in ("run_date", "items", "beacon_domains")} == {"to_build"}  # never the same refusal five times, never red for what was not checked
     said["refusal"] = "Needs input: the answer list was empty. The preflight shows what was sent. No paid run was made."
     got = await rows()
-    assert got["items"]["state"] == "missing" and got["items"]["detail"] == said["refusal"] and got["competitors"]["state"] == "ready"
-    assert got["engines"]["state"] == "to_build" and "Not checked yet" in got["engines"]["detail"]
+    assert got["items"]["state"] == "missing" and got["items"]["detail"] == said["refusal"] and got["tracked_vendors"]["state"] == "ready"
+    assert got["beacon_domains"]["state"] == "to_build" and "Not checked yet" in got["beacon_domains"]["detail"]
 
 
 async def test_an_audit_that_stopped_before_building_names_only_the_pages_row_for_no_pages_and_checks_nothing_else(api, db_session, monkeypatch):
@@ -319,3 +319,21 @@ def test_going_live_gives_the_ai_answers_steps_their_agents_and_leaves_the_autom
     assert live["Draft"].studio_agent == "ai-answer" and live["Track results"].studio_agent is None and live["Author review"].studio_agent == "checker-short-formats"
     back = {s.label: s for s in agent_defaults.go_test(list(live.values()))}
     assert back["Draft"].studio_agent == agent_defaults.STUB and back["Track results"].studio_agent is None
+
+
+async def test_a_channel_with_four_competitors_and_three_engines_shows_every_input_ready_and_the_first_call_of_n(api, db_session, monkeypatch):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    channel = await _channel(db_session, "AI answers")
+    url = f"{BASE}/channels/{channel.id}"
+    await api.put(url + "/setup", json={"sections": {"AI-answers tracking": {"competitors": "Acme, Globex, Initech, Umbrella", "engines": ["ChatGPT", "Claude", "Google AI Overviews"]}}}, headers=ceo)
+
+    async def dry_run(session):  # the agent's real keys (hand B's contract): no engines, the competitors travel as tracked_vendors
+        keys = {"crm_run_id": 36, "run_date": 12, "items": 1500, "beacon_domains": 40, "approved_facts": 600, "tracked_vendors": 52}
+        return {"audit": "ai_answers", "keys": keys, "total_chars": 2200, "items": 106, "calls": 53, "refusal": None, "notes": []}
+
+    _stand_in(monkeypatch, "audits_in_ai_answers", dry_run=dry_run)
+    rows = {r["key"]: r for r in (await api.get(url, headers=ceo)).json()["preflight"]}
+    assert list(rows) == ["run_date", "items", "beacon_domains", "tracked_vendors"] and {r["state"] for r in rows.values()} == {"ready"}
+    assert rows["tracked_vendors"]["input"] == "Competitors tracked" and "engines" not in rows
+    assert rows["items"]["detail"].startswith("The first call of 53:") and "106 answers read in all, at most 2 per call" in rows["items"]["detail"]

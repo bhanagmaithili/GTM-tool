@@ -20,7 +20,7 @@ NOT_CONNECTED = "Not connected"
 SECTION = {"ai_answers": "AI-answers tracking", "audit": "Audit"}
 ROWS: dict[str, tuple[tuple[str, str, str], ...]] = {  # type key -> (key, input, source)
     "ai_answers": (("run_date", "Run date", "BeaconTrack weekly read"), ("items", "Answers read (text and cited URLs)", "BeaconTrack"), ("beacon_domains", "Beacon's own domains", "Site map"),
-                   ("competitors", "Competitors tracked", "This channel's setup"), ("engines", "Engines", "This channel's setup")),
+                   ("tracked_vendors", "Competitors tracked", "This channel's setup")),  # the agent's contract has no engines key: the engines ticked only pick which answers are read (not a row)
     "audit": (("pages", "Pages (the list to audit)", "Site map and Search Console pages"), ("naming_rules", "Default meta and naming rules", "House style on the channel"),
               ("known_urls", "Approved facts and known URLs", "Approved facts; site map"), ("max_link_checks", "Maximum links to check", "Fixed at 50 per run")),
 }
@@ -71,9 +71,9 @@ def _stopped(key: str, type_key: str, dry: dict[str, Any]) -> tuple[str, str]:
         if "not connected" in low:
             named, passed, first = {"run_date", "items"}, set(), "connect BeaconTrack"
         elif "no competitors" in low:
-            named, passed, first = {"competitors"}, set(), "add competitors under AI-answers tracking"
+            named, passed, first = {"tracked_vendors"}, set(), "add competitors under AI-answers tracking"
         else:  # connected and competitors set: the answers could not be read or were empty
-            named, passed, first = {"items"}, {"competitors"}, "the answers row says what to fix"
+            named, passed, first = {"items"}, {"tracked_vendors"}, "the answers row says what to fix"
     else:
         named, passed, first = ({"pages"} if code == "no_pages" else set()), set(), todo or text or "the audit's own message"
     if key in named:
@@ -100,7 +100,12 @@ async def preflight_rows(session: AsyncSession, type_key: str | None) -> list[di
     dry = await _dry_run(session, type_key) if base else None
     if dry is None:
         return base
-    return [{**r, **dict(zip(("state", "detail"), _state(r["key"], type_key or "", r["input"], dry), strict=True))} for r in base]
+    rows = [{**r, **dict(zip(("state", "detail"), _state(r["key"], type_key or "", r["input"], dry), strict=True))} for r in base]
+    calls, answers = int(dry.get("calls") or 0), int(dry.get("items") or 0)
+    for r in rows:
+        if type_key == "ai_answers" and r["key"] == "items" and r["state"] == "ready" and calls:  # the dry run sizes the FIRST call; a big week is split into several, sent one after another
+            r["detail"] = f"The first call of {calls}: {r['detail']} ({answers} answers read in all, at most 2 per call)"
+    return rows
 
 
 INPUTS_GAP = "audit inputs (preflight must pass)"
