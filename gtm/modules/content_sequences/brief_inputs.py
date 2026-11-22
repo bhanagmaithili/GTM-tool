@@ -69,7 +69,7 @@ async def derive(session: AsyncSession, seq: Any, piece: Piece | None, words: st
 async def gap_message(session: AsyncSession, seq: Any, piece: Piece | None, words: str = "") -> str | None:
     """Why the agent can't be asked yet, in plain words; None when all three are known."""
     _, missing = await derive(session, seq, piece, words)
-    return f"Not started: the Brief agent needs a motion and a persona, and the CRM never guesses them. {' '.join(missing)} Then press Draft now (or the daily check starts it)." if missing else None
+    return f"Not started: the Brief agent needs a motion and a persona, and the CRM never guesses them. {' '.join(missing)} Save the brief again once they are set (the daily check also starts it)." if missing else None
 
 
 async def approval_gap(session: AsyncSession, seq: Any, said: Any = None) -> str | None:

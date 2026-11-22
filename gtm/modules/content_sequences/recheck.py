@@ -116,8 +116,8 @@ async def before_review(session: AsyncSession, piece: Piece, now: datetime) -> N
             reason = await why_not(session, piece, run, now)
             if reason is None and run is not None:
                 await start(session, piece, run, why="before_review", now=now)
-            elif reason == OFF:
-                session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=OFF, created_at=now))
+            elif reason is not None and reason not in (RUNNING, SAME, EMPTY, NOT_PIPELINE, stage_gate.STUB_NO_STAGE):  # every other refusal is said on the piece (was: only OFF)
+                session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=f"Not re-checked before review: {reason}", created_at=now))
     except Exception:  # noqa: BLE001  (display only: the check never stops a send)
         return
 
@@ -145,7 +145,7 @@ async def finish_recheck(session: AsyncSession, studio: StudioRunRecord, *, stat
     problem = error or (pipeline.failure(parsed) if parsed is not None else None) or ("the Checker only partly finished" if partial else None)
     checked = (checker.parse(parsed) or checker.parse({"check": parsed})) if parsed is not None and problem is None and status == "succeeded" else None  # Studio's answer carries the full Checker object under `check`, and the same verdict and checks at its top level
     if checked is None:
-        said = NOT_READY  # the Studio stage may not be live yet: said in plain words, no failure noise
+        said = f"{label} did not finish: {problem.rstrip('.')}. The earlier check is still shown." if problem else NOT_READY  # the real reason (cap, busy, timeout, partial, error); NOT_READY only when Studio gave none
     else:
         checker.apply(piece, checked, now, sha=request.get("body_sha"))
         said = f"{label}. {checker.short_line(parsed)}".strip()

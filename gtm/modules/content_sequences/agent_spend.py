@@ -155,7 +155,7 @@ async def refuse(session: AsyncSession, studio: StudioRunRecord, run: Run, seq: 
     if spent + estimate > cap:
         why = f"{REFUSED} (${cap:,.2f} a day, ${spent:,.2f} counted today, about ${estimate:,.2f} a run). Nothing was sent to Studio; an admin can raise the cap on Channel types."
     elif (blocker := await _busy(session, studio, (seq.program, seq.channel))) is not None:
-        why = f"{await busy_reason(session, blocker, now)}. Nothing was sent to Studio; try again when it has finished."
+        why = f"{await busy_reason(session, blocker, now)}. Nothing was sent to Studio; once it has finished an admin can press Run now, or save the brief again."
     else:
         return None
     from gtm.modules.content_sequences import agent  # lazy: agent imports this module

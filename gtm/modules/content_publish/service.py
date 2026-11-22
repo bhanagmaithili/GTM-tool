@@ -165,7 +165,7 @@ async def piece_rows(session: DbSession, on: set[str], status: str | None, chann
 
 async def attention_of(session: DbSession, piece_id: uuid.UUID) -> str | None:
     """Studio's reason when the run that made this piece is in the Needs attention state (S0b), without the state's own label; None otherwise."""
-    run = await session.scalar(select(Run).where(Run.piece_id == piece_id, Run.agent_state == agent_gate.STATE).order_by(Run.period_start.desc()).limit(1))
+    run = await session.scalar(select(Run).where(Run.piece_id == piece_id, Run.agent_state.in_((agent_gate.STATE, "failed"))).order_by(Run.period_start.desc()).limit(1))
     if run is None:
         return None
     said = re.sub(r"[;,]?\s*Draft now tries again\.?", "", (run.agent_message or "").removeprefix("Needs attention:")).strip()  # the new flow has no Draft now and nothing retries: only Studio's reason and what was done

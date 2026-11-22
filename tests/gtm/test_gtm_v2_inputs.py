@@ -73,7 +73,7 @@ def test_a_missing_field_is_named_before_any_call_and_too_large_is_refused():
 def test_no_workflow_keeps_the_existing_payload_any_more():
     from gtm.modules.content_sequences.v2_specs import SPECS as ALL
 
-    assert not any(spec.legacy for spec in ALL.values())  # longform, framer and the long checker all have builders now
+    assert not any(spec.legacy for name, spec in ALL.items() if name in {"longform", "checker", "framer-packager", "social-drafter", "email-drafter", "script-drafter", "community-answer", "research", "linkedin-packager", "brevo-packager", "internal-chat-packager", "checker-short-formats"})  # longform, framer and the long checker all have builders now (a test's own stand-in agent may be legacy)
     assert v2_inputs.shape("longform", _src()) is not None
     with pytest.raises(v2_inputs.Refused, match="missing cta.route"):  # the framer: a package with no CTA route, page address or site map is refused by name
         v2_inputs.shape("framer-packager", _src(step="package"))

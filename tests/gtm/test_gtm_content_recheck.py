@@ -86,7 +86,7 @@ async def test_a_failed_recheck_keeps_the_earlier_check_and_says_the_checker_is_
     await results.receive(db_session, body, NOW)
     after = await _detail(api, mine, pid)
     assert after["check_verdict"] == "fail" and after["check_stale"] is True  # the old verdict still shows, flagged as edited since
-    assert any(e["body"] == recheck.NOT_READY for e in after["events"])  # plain words, no failure noise
+    assert any("Studio timed out" in e["body"] and "did not finish" in e["body"] and "earlier check is still shown" in e["body"] for e in after["events"])  # the real reason (was: "not ready")
 
 
 async def test_with_the_studio_slot_off_nothing_is_asked_and_the_panel_says_so(api, db_session):
@@ -124,7 +124,7 @@ async def test_an_unedited_draft_is_not_re_checked_before_review_and_a_switched_
     await recheck.before_review(db_session, row, NOW)
     assert await _rechecks(db_session) == []
     events = (await db_session.scalars(select(ContentPieceEventRecord).where(ContentPieceEventRecord.piece_id == row.id))).all()
-    assert any(e.body == recheck.OFF for e in events)
+    assert any(e.body == f"Not re-checked before review: {recheck.OFF}" for e in events)  # the refusal, said on the piece
 
 
 async def test_an_older_check_without_a_fingerprint_is_never_called_stale():

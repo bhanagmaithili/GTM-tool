@@ -1,0 +1,82 @@
+"""The new flow's silent exits (NEWFLOW-REFUSAL-AUDIT-22NOV, backend items), on a REAL named-agent binding (slots marketing.agent.real / chk / pkg, a fake Studio): a run refused or never started, a failed re-check, a refused re-check before review, an approval with no run to package, and a fallback for a channel type with no written contract each say why on the piece's History."""
+from __future__ import annotations
+
+from datetime import date
+
+from sqlalchemy import select
+
+from gtm.integrations.studio import StudioNotConnected
+from gtm.modules.content.models import ContentPieceEventRecord as Event
+from gtm.modules.content.models import ContentPieceRecord
+from gtm.modules.content_sequences import agent, agent_silent, recheck, run_template
+from gtm.modules.sourcing import runs
+from gtm.modules.sourcing.models import StudioJobSlotRecord
+from tests.gtm import studio_answers as fx
+from tests.gtm.test_gtm_content_named_agent_routing import NOW, FakeStudio, _builders, _last, _ready, _tick  # noqa: F401  (_builders is the autouse fixture)
+
+
+async def _history(session, piece_id) -> list[str]:
+    return [e.body or "" for e in (await session.scalars(select(Event).where(Event.piece_id == piece_id))).all()]
+
+
+async def _drafted(db_session, monkeypatch):
+    run = await _ready(db_session, monkeypatch)
+    assert await agent.start_due(db_session, date(2026, 12, 8), NOW) == 1
+    studio = await _last(db_session)
+    await _tick(db_session, FakeStudio(), studio)
+    await runs.finish(db_session, studio, status="succeeded", output=fx.GOOD_ENVELOPE, error=None, now=NOW)
+    await db_session.flush()
+    await db_session.refresh(run)
+    return run, await db_session.get(ContentPieceRecord, run.piece_id)
+
+
+class NoWebhook(FakeStudio):
+    async def trigger_workflow(self, url, body):
+        raise StudioNotConnected("The marketing.agent.real job has no webhook. An admin can add it in Settings.")
+
+
+async def test_a_real_run_that_never_starts_leaves_the_run_failed_with_the_reason_on_the_piece(db_session, monkeypatch):
+    run = await _ready(db_session, monkeypatch)
+    assert await agent.start_due(db_session, date(2026, 12, 8), NOW) == 1
+    studio = await _last(db_session)
+    await runs._start(db_session, studio, NoWebhook(), NOW)  # the call cannot be made: failed_to_start
+    await db_session.flush()
+    await db_session.refresh(run)
+    assert studio.status == "failed_to_start" and run.agent_state in ("needs_attention", "failed") and "no webhook" in (run.agent_message or "")  # before: the run stayed 'queued' forever, the reason only on studio.error
+    assert any("no webhook" in line for line in await _history(db_session, run.piece_id))
+
+
+async def test_a_failed_recheck_says_the_real_reason_not_that_the_checker_is_not_ready(db_session, monkeypatch):
+    run, piece = await _drafted(db_session, monkeypatch)
+    started = await recheck.start(db_session, piece, run, why="after_edit", now=NOW)
+    await recheck.finish_recheck(db_session, started, status="failed", output=None, error="Daily agent spend cap reached ($1,000.00 a day).", now=NOW)
+    said = await _history(db_session, piece.id)
+    assert any("spend cap reached" in line and "did not finish" in line for line in said) and not any(line == recheck.NOT_READY for line in said)
+
+
+async def test_a_refused_recheck_before_review_is_said_on_the_piece(db_session, monkeypatch):
+    run, piece = await _drafted(db_session, monkeypatch)
+    piece.check_verdict, piece.check_raw = "pass", {"_crm": {"body_sha": "old-text"}}  # checked once, edited since: stale
+    slot = await db_session.get(StudioJobSlotRecord, "marketing.agent.chk")
+    slot.enabled = False  # the checker's slot is switched off: the re-check is refused
+    await db_session.flush()
+    await recheck.before_review(db_session, piece, NOW)
+    await db_session.flush()
+    assert any(line.startswith("Not re-checked before review:") for line in await _history(db_session, piece.id))  # before: nothing was written
+
+
+async def test_approving_a_piece_whose_agent_run_is_in_needs_attention_says_it_was_not_packaged(db_session, monkeypatch):
+    run, piece = await _drafted(db_session, monkeypatch)
+    run.agent_state, run.agent_message = "needs_attention", "Needs attention: the draft had no title."
+    piece.status = "approved"
+    await agent.start_package(db_session, piece, NOW)
+    await db_session.flush()
+    assert any("Approved. Not packaged" in line and "needs_attention" in line for line in await _history(db_session, piece.id))  # before: returned in silence
+
+
+async def test_a_channel_type_with_no_written_contract_writes_its_failure_on_the_piece(db_session, monkeypatch):
+    run, piece = await _drafted(db_session, monkeypatch)
+    tpl = await run_template.of_run(db_session, run)
+    await agent_silent.fallback(db_session, tpl.seq, run, tpl.steps, "Daily agent spend cap reached ($1,000.00 a day). Nothing was sent to Studio.", NOW)
+    await db_session.flush()
+    assert run.agent_state == "failed" and any("Not drafted by the agent: Daily agent spend cap reached" in line for line in await _history(db_session, piece.id))  # before: run message and task note only

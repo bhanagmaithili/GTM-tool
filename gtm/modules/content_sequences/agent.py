@@ -17,7 +17,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent_binding, agent_gate, agent_spend, stage_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs, v2_inputs
+from gtm.modules.content_sequences import agent_binding, agent_gate, agent_silent, agent_spend, stage_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs, v2_inputs
 from gtm.modules.content_sequences.agent_parts import MAX_DRAFTS, drafts_in  # noqa: F401 - drafts_in is re-exported (agent.drafts_in)
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -250,12 +250,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     return anonymise.scrub_deep(payload, names) if names else payload
 
 
-async def _fallback(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step], message: str, now: datetime) -> None:
-    """The agent step is never lost: when the agent can't do it, the step becomes the ordinary Draft task for a person."""
-    step = agent_step(steps)
-    run.agent_state, run.agent_message = "failed", message
-    if step is not None:
-        await service.make_step_task(session, seq, run, step, run.period_start, now, note=message)
+_fallback = agent_silent.fallback  # the audit's silent exit: the reason is also a History line on the piece (agent_silent.py)
 
 
 async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run, seq: Sequence, partial: bool = False) -> None:
@@ -325,7 +320,7 @@ async def start_package(session: AsyncSession, piece: Piece, now: datetime) -> N
     found = (await session.scalars(select(Run).where(Run.piece_id == piece.id, or_(Run.agent_state == "drafted", Run.agent_state.is_(None))))).all()  # drafted by the agent, or written by hand ("Write it myself": no agent state); a package already queued or made is never started twice
     run = next((r for r in found if r.agent_state == "drafted" or not r.package), None)
     if run is None:
-        return
+        return await agent_silent.no_run(session, piece, now)
     by_hand = run.agent_state is None  # a hand-written piece: only a NEW-FLOW run may be packaged, never through the old pipeline branch below (no paid call for an old-flow sequence where a person drafted)
     seq, step = (tpl := await run_template.of_run(session, run)).seq, agent_step(tpl.steps)
     if seq is None or step is None or step.agent != "pipeline":

@@ -46,3 +46,7 @@ async def after_failure(session: AsyncSession, run: StudioRunRecord, now: dateti
         await reference_slot.note_failure(session, run, now)
     elif run.job_slot == review_ask_slot.SLOT:
         await review_ask_slot.note_failure(session, run, now)
+    elif run.job_slot.startswith("marketing.agent.") or run.job_slot in ("marketing.content_pipeline", "marketing.content_sequence_run"):
+        from gtm.modules.content_sequences import agent_silent  # noqa: PLC0415 - content_sequences imports sourcing
+
+        await agent_silent.settle_failed_start(session, run, now)  # a content run refused at build time, never started or stuck queued: the run, the piece and the task say why
