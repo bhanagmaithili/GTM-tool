@@ -7,8 +7,8 @@ import { AgentModeRow } from "./AgentModeRow";
 import { SectionFrame } from "./SectionFrame";
 
 // Which section of the page an item of either list belongs to (the rail's own ids).
-const SECTION_OF_WORD: Record<string, string> = { owner: "People and approval", approver: "People and approval", persona: "People and approval", motion: "People and approval", "at least one step": "Workflow steps", "output goal": "Output goal and schedule", "internal chat space": "Destination and publishing" };
-const sectionOf = (item: string): string => SECTION_OF_WORD[item] ?? (item.split(": ")[0] === "People" ? "People and approval" : item.split(": ")[0]);
+const SECTION_OF_WORD: Record<string, string> = { owner: "People and approval", approver: "People and approval", persona: "People and approval", motion: "People and approval", "at least one step": "Workflow steps", "output goal": "Output goal and schedule", "internal chat space": "Destination and publishing", "audit inputs": "Audit", "fix owner": "Audit", "ai answers monitor": "AI-answers tracking" };
+export const sectionOf = (item: string): string => SECTION_OF_WORD[item] ?? (item.split(": ")[0] === "People" ? "People and approval" : item.split(": ")[0]);
 
 function GapList({ label, items, empty, onOpen }: { label: string; items: string[]; empty: string; onOpen?: (sectionId: string) => void }) {
   return (

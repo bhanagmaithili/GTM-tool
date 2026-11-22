@@ -15,6 +15,7 @@ import { FieldInput, shown, visible, type Values } from "./FieldInput";
 import { agentActions, sectionApplies } from "./visibility";
 import { DerivedChecker } from "./detail/DerivedChecker";
 import { TemplateFields } from "./sections/TemplateFields";
+import { TrackingSection, preflightOf } from "./sections/TrackingSection";
 import { connectionWarnings } from "./detail/connectionWarnings";
 import { DetailShell } from "./detail/DetailShell";
 import { PersonSelect } from "./detail/PersonSelect";
@@ -137,7 +138,7 @@ export function ChannelSetupPage() {
     },
     ...data.sections.filter((s) => !quiet.has(s.name) && sectionApplies(s, actions)).map((s) => ({
       id: s.name, label: s.name,
-      node: <SectionForm section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={onField(s.name)} warnings={connectionWarnings(s.name, merged(s), connections.data?.items)} extra={s.name === "Content template" ? <DerivedChecker steps={patch?.template?.steps ?? template.view?.template?.steps} /> : s.name === "Destination and publishing" && merged(s).destination === "Internal chat space" ? <TemplateFields channelId={ch.id} which={["internal_chat_space"]} readOnly={readOnly || !s.editable} onPatch={onFields("space")} resetKey={resetKey} /> : null} />,
+      node: s.name === "Audit" || s.name === "AI-answers tracking" ? <TrackingSection section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={onField(s.name)} preflight={preflightOf(data, s.name)} /> : <SectionForm section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={onField(s.name)} warnings={connectionWarnings(s.name, merged(s), connections.data?.items)} extra={s.name === "Content template" ? <DerivedChecker steps={patch?.template?.steps ?? template.view?.template?.steps} /> : s.name === "Destination and publishing" && merged(s).destination === "Internal chat space" ? <TemplateFields channelId={ch.id} which={["internal_chat_space"]} readOnly={readOnly || !s.editable} onPatch={onFields("space")} resetKey={resetKey} /> : null} />,
     })),
     ...(data.sections.some((s) => s.name === "Result goals") ? [{ id: "Result goals", label: "Result goals", node: <SectionFrame title="Goals" muted={readOnly}><ChannelGoalsCard channelId={ch.id} people={data.people} /></SectionFrame> }] : []),
     {
