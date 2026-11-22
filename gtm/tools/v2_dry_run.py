@@ -18,7 +18,7 @@ from typing import Any
 from unittest import mock
 
 from gtm.integrations.studio import StudioError
-from gtm.modules.content_sequences import agent, v2_inputs
+from gtm.modules.content_sequences import agent, run_template, v2_inputs
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.v2_specs import MAX_CHARS, SPECS
 from gtm.platform.db import get_engine, get_session_factory
@@ -58,6 +58,11 @@ async def preview(session: Any, run_id: uuid.UUID, name: str, stage: str, *, bri
                 run.brief = {**(run.brief if isinstance(run.brief, dict) else {}), **brief}  # in memory only
             token = v2_inputs.PREVIEW.set({"space": space} if space else None)
             studio = SimpleNamespace(id=uuid.uuid4(), job_slot=f"marketing.agent.{name}", request={"content_run_id": str(run.id), "piece_id": str(run.piece_id) if run.piece_id else None, "stage": stage, "agent": "pipeline", "studio_agent": name, "contract_version": "1.0"})
+            if stage == "draft" and v2_inputs.is_v2(name):  # the same pre-send gate the real start goes through, first: a preview can never pass where the real path stops
+                seq = (await run_template.of_run(session, run)).seq
+                gate = v2_inputs.sketch_gap(run, name, getattr(seq, "piece_kind", None), None, str(getattr(seq, "channel", None) or run.channel_key or ""))
+                if gate:
+                    return {"agent": name, "stage": stage, "overrides": sorted([*(["brief"] if brief else []), *(["space"] if space else [])]), "limit": MAX_CHARS, "refusal": gate, "gate": "pre-send", "keys": {}}
             head = {"agent": name, "stage": stage, "overrides": sorted([*(["brief"] if brief else []), *(["space"] if space else [])]), "limit": MAX_CHARS}
             try:
                 with mock.patch.object(agent.agent_spend, "refuse", _no_refusal):  # the preview never settles or refuses a run

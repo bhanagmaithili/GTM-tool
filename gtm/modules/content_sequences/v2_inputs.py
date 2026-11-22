@@ -5,6 +5,7 @@ Longform, checker and framer-packager are unchanged in the contract: they keep t
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from gtm.modules.content_sequences import agent_contract as contract
@@ -120,20 +121,35 @@ def is_v2(name: str | None) -> bool:
     return spec is not None and not spec.legacy
 
 
-def brief_gap(run: Any, name: str, kind: str | None = None, title: str | None = None) -> str | None:
-    """The pre-send gate for a v2 workflow, before the call is queued: what its contract needs that the slot's brief does not have yet (the facts are checked when the input is built). None when it can go. Nothing is spent."""
-    spec, build = v2_registry.pick(name, Source(channel="", kind=kind)) or (SPECS[name], None)
-    src = Source(channel="", brief=run.brief if isinstance(run.brief, dict) else {}, theme=run.theme or title, notes=run.notes, kind=kind)
+PERSON_PATHS = ("brief.", "thread.")  # the fields a PERSON supplies on the slot (everything else is filled or checked when the input is built)
+_MISSING = re.compile(r"missing (.+?)\. Nothing was spent")
+
+
+def sketch_gap(run: Any, name: str, kind: str | None = None, title: str | None = None, channel: str = "") -> str | None:
+    """What the slot still lacks that a person must give, before the call is queued, read from the same builder the real call uses: a sketch with the run's channel, a placeholder approved fact (the facts are chosen and checked when the input is built) and the slot's brief.
+    Only brief.* / thread.* names are reported; a builder's own plain reason (the thread to paste, no builder registered) is passed on as it is. None when it can go. Read only: nothing is changed."""
+    chosen = v2_registry.pick(name, Source(channel=channel, kind=kind))
+    spec, build = chosen if chosen is not None else (SPECS[name], None)
+    src = Source(channel=channel or "x", brief=run.brief if isinstance(run.brief, dict) else {}, theme=run.theme or title, notes=run.notes, kind=kind,
+                 old={"approved_facts": [{"fact_id": "x", "text": "x"}], "client_permissions": []})
     try:
-        sketch = _build(spec, src, 0, build)
-    except Refused as why:  # no builder registered: the run waits with that reason, nothing is sent
-        run.agent_state, run.agent_message = "waiting", str(why)
-        return run.agent_message
-    gone = [p for p in missing(spec, sketch) if p.startswith(("brief.", "thread."))]
-    if not gone:
-        return None
-    run.agent_state, run.agent_message = "waiting", contract.pre_send_message(_contract(spec), gone)  # the run waits with the named fields, like agent_gate.pre_send; nothing is sent
-    return run.agent_message
+        sketch = _build(spec, src, 100_000, build)
+    except Refused as why:
+        found = _MISSING.search(str(why))
+        if found is None:
+            return str(why)  # a plain reason of the builder's own, or "no input builder yet"
+        kept = [n for n in found.group(1).split("; ") if n.startswith(PERSON_PATHS)]
+        return contract.pre_send_message(_contract(spec), kept) if kept else None  # channel, approved_facts and the like are the builder's to fill and check at send time
+    gone = [p for p in missing(spec, sketch) if p.startswith(PERSON_PATHS)]
+    return contract.pre_send_message(_contract(spec), gone) if gone else None
+
+
+def brief_gap(run: Any, name: str, kind: str | None = None, title: str | None = None, channel: str = "") -> str | None:
+    """The pre-send gate (``sketch_gap``) for the real path: the run waits with the named fields, like agent_gate.pre_send; nothing is sent."""
+    if gap := sketch_gap(run, name, kind, title, channel):
+        run.agent_state, run.agent_message = "waiting", gap
+        return gap
+    return None
 
 
 def keep_test_tag(run: Any, title: str) -> str:

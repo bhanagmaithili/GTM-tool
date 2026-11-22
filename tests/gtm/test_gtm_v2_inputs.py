@@ -264,3 +264,31 @@ def test_the_channels_maximum_length_is_the_drafters_max_chars_and_the_checkers_
 
     assert limits(max_length=900) == ({"max_chars": 900, "variants": 1}, {"max_chars": 900})  # one source for both
     assert limits() == ({"max_chars": 1300, "variants": 1}, {"max_chars": 1300}) and limits(max_length=50)[0]["max_chars"] == 1300 and limits(max_length="x")[0]["max_chars"] == 1300  # no number, or out of the contract's 200-3000: the default
+
+
+def _run(brief=None, theme="Encore", notes=None):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(brief=brief, theme=theme, notes=notes, agent_state=None, agent_message=None)
+
+
+FULL = {"topic": "Why go-lives slip", "reader": "VP of Professional Services", "angle": "Repeated manual configuration", "cta": "Book a demo", "proof_points": ["Beacon executes work inside the product"], "thread": {"title": "How do you stop SaaS implementations from slipping?", "body": "Our PS team keeps missing go-live dates.", "community": "r/CustomerSuccess"}}
+DRAFTERS = (("social-drafter", "post", "LinkedIn company page"), ("email-drafter", "newsletter", "Newsletter"), ("script-drafter", "video", "YouTube"), ("community-answer", "message", "Community answers"), ("longform", "article", "Blog articles"))
+
+
+@pytest.mark.parametrize(("name", "kind", "channel"), DRAFTERS)
+def test_the_pre_send_gate_passes_every_drafter_on_a_full_brief_and_names_what_a_person_must_give(name, kind, channel):
+    assert v2_inputs.sketch_gap(_run(FULL), name, kind, None, channel) is None, name  # the channel and the approved facts are the builder's, checked when the input is built: they never stop the gate
+    if name != "community-answer":
+        gap = v2_inputs.sketch_gap(_run({**FULL, "proof_points": []}), name, kind, None, channel)
+        assert gap and "brief.proof_points" in gap and "approved_facts" not in gap and "channel" not in gap, name  # only what the person supplies
+    else:
+        gap = v2_inputs.sketch_gap(_run({k: v for k, v in FULL.items() if k != "thread"}, theme=None), name, kind, None, channel)
+        assert gap and "thread" in gap.lower(), name  # the thread to paste (title and text)
+
+
+def test_brief_gap_sets_the_run_waiting_and_the_dry_run_goes_through_the_same_gate_first():
+    run = _run({**FULL, "proof_points": []})
+    assert v2_inputs.brief_gap(run, "script-drafter", "video", None, "YouTube") and run.agent_state == "waiting" and "brief.proof_points" in run.agent_message
+    clean = _run(FULL)
+    assert v2_inputs.brief_gap(clean, "script-drafter", "video", None, "YouTube") is None and clean.agent_state is None
