@@ -11,15 +11,19 @@ export interface Step {
 
 /** The vertical stepper's lines: Draft, the channel's approval steps (the piece's own chain, or one Approval), Ready to publish, Posted. Read from the piece; nothing here decides who approves. */
 /** Where the piece is among the run's own steps: the first step that is still to do. A draft or sent-back piece waits at the author's review (else the approval); in review at the approval; approved at the publish step; posted is past them all. */
-function pointerOf(status: string, flow: { kind: string }[]): number {
+function pointerOf(status: string, flow: { kind: string }[], chainAt: number | null = null): number {
   const at = (...kinds: string[]) => flow.findIndex((step) => kinds.includes(step.kind));
-  const found = status === "posted" ? flow.length : status === "approved" ? at("publish") : status === "in_review" ? at("approve") : at("review", "approve", "publish");
+  const chainFlow = flow.map((step, i) => (step.kind === "review" || step.kind === "approve" ? i : -1)).filter((i) => i >= 0); // the steps a chain walks, in order
+  const inChain = status === "in_review" && chainAt !== null && chainFlow.length > 0 ? chainFlow[Math.min(chainAt, chainFlow.length - 1)] : -1; // in review: the piece's own chain step, not the first approve step
+  const found = inChain >= 0 ? inChain : status === "posted" ? flow.length : status === "approved" ? at("publish") : status === "in_review" ? at("approve") : at("review", "approve", "publish");
   return found < 0 ? flow.length : found;
 }
 
 /** The channel's own steps (the run's copy, so they never change after Send for review), each with who does it and where the piece is. */
 function flowSteps(piece: ContentPieceDetail, flow: FlowStep[], attention?: string | null): Step[] {
-  const pointer = pointerOf(piece.status, flow);
+  const named = (piece as { chain_step?: number | null }).chain_step; // the backend's own index when it sends one, else the first chain entry that is not done
+  const chainAt = piece.chain.length === 0 ? null : typeof named === "number" ? named : Math.max(piece.chain.findIndex((entry) => entry.state !== "done"), 0);
+  const pointer = pointerOf(piece.status, flow, chainAt);
   const rounds = piece.events.filter((event) => event.kind === "sent_back").length;
   const steps: Step[] = flow.map((step, i) => ({ label: step.label, who: step.person, state: i < pointer ? "done" : i === pointer ? "current" : "waiting" }));
   const asset = assetStepOf(flow);

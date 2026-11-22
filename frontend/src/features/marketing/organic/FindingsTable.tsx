@@ -35,6 +35,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
   const level = atLeast ?? (threshold || inferred(findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity)));
   const visible = findings.filter((f) => showHidden || !f.hidden_below_threshold);
   const shown = visible.filter((f) => (RANK[f.severity] ?? 3) >= (RANK[level] ?? 0) && (status === "" || (status === "check" ? f.status === "fixed" && f.flag === "please_check" : f.status === status)) && (f.page ?? "").toLowerCase().includes(search.toLowerCase()));
+  const below = visible.filter((f) => (RANK[f.severity] ?? 3) < (RANK[level] ?? 0) && (status === "" || (status === "check" ? f.status === "fixed" && f.flag === "please_check" : f.status === status)) && (f.page ?? "").toLowerCase().includes(search.toLowerCase())).length; // what the severity filter alone is hiding
   const hiddenLow = findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity)[0] ?? "low";
   const press = async (f: Finding, what: string) => {
     setSaid(null);
@@ -58,6 +59,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
       <Outcome said={said} />
       {findings.length === 0 && pages !== null && lastRunAt ? <Notice tone="ok">{noFindings(pages, day(lastRunAt))}</Notice> : null}
       {shown.length === 0 && findings.length > 0 ? <p className="text-sm text-fg-muted">No findings match these filters.</p> : null}
+      {shown.length === 0 && below > 0 ? <Notice tone="info">{below} finding{below === 1 ? " is" : "s are"} below {CAP(level)} and hidden.</Notice> : null}
       {shown.length > 0 ? (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[44rem] text-left text-sm">

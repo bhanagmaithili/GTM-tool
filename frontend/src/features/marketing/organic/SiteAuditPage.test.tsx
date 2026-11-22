@@ -180,3 +180,17 @@ describe("the Status filter says exactly what it names", () => {
     expect(await screen.findByText("12 weeks stored, to 15 Nov")).toBeTruthy();
   });
 });
+
+
+describe("severity filter High with nothing left to show", () => {
+  it("says how many findings are below High and hidden", async () => {
+    stubApi(siteAudit({ threshold: "high", findings: [finding({ id: "m1", severity: "medium", page: "/m1" }), finding({ id: "m2", severity: "medium", page: "/m2" }), finding({ id: "l1", severity: "low", page: "/l1" })] }));
+    show(<SiteAuditPage />);
+    expect(await screen.findByText("3 findings are below High and hidden.")).toBeTruthy();
+  });
+  it("one finding reads in the singular", async () => {
+    stubApi(siteAudit({ threshold: "high", findings: [finding({ id: "m1", severity: "medium" })] }));
+    show(<SiteAuditPage />);
+    expect(await screen.findByText("1 finding is below High and hidden.")).toBeTruthy();
+  });
+});

@@ -292,3 +292,29 @@ describe("PiecePage: the V10 template's Asset (design) step (a review step done 
     expect(assetStepOf(v10.filter((s) => s.label !== "Asset (design)"))).toBeUndefined();
   });
 });
+
+
+describe("an in-review piece follows its own chain, not the first approve step", () => {
+  const flow = [{ label: "Draft", kind: "agent", person: "Owner" }, { label: "Author review", kind: "review", person: "Harika" }, { label: "Approval", kind: "approve", person: "Raghav" }, { label: "Publish", kind: "publish", person: "Owner" }];
+  const chain = (first: string, second: string) => [{ label: "Author review", approver: { id: "h", name: "Harika" }, role: "user", state: first }, { label: "Approval", approver: { id: "r", name: "Raghav" }, role: "user", state: second }];
+  const states = (more: Record<string, unknown>) => stepsOf(piece({ status: "in_review", ...more }) as never, null, flow).map((s) => `${s.label}:${s.state}`);
+
+  it("chain_step 0: Author review is Now and Harika holds the Approve", () => {
+    expect(states({ chain_step: 0, chain: chain("current", "waiting") })).toEqual(["Draft:done", "Author review:current", "Approval:waiting", "Publish:waiting"]);
+  });
+  it("chain_step 1: Author review is Done and Approval is Now", () => {
+    expect(states({ chain_step: 1, chain: chain("done", "current") })).toEqual(["Draft:done", "Author review:done", "Approval:current", "Publish:waiting"]);
+  });
+  it("with no chain_step the first chain entry that is not done is used", () => {
+    expect(states({ chain: chain("current", "waiting") })[1]).toBe("Author review:current");
+    expect(states({ chain: chain("done", "current") })[2]).toBe("Approval:current");
+  });
+  it("a piece with no chain keeps the old rule (first approve step)", () => {
+    expect(states({ chain: [] })).toEqual(["Draft:done", "Author review:done", "Approval:current", "Publish:waiting"]);
+  });
+  it("Waiting on follows it", async () => {
+    open(piece({ status: "in_review", chain_step: 0, chain: chain("current", "waiting") }), { open: true, steps: flow } as never);
+    expect(await screen.findByText("Waiting on Harika")).toBeTruthy();
+    expect(screen.queryByText("Waiting on Raghav")).toBeNull();
+  });
+});
