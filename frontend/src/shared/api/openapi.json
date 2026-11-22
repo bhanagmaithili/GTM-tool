@@ -77327,6 +77327,17 @@
             "title": "Open",
             "type": "boolean"
           },
+          "package": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackageView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the packager made for this piece (its newest run's package), shown on the piece page as on the Publish screen. None while nothing a person can read was packaged. Display only."
+          },
           "steps": {
             "description": "The steps of the run that made this piece (its own copy, taken when the run was made, so it never changes after Send for review). Empty for a piece with no run.",
             "items": {

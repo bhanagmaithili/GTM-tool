@@ -6,6 +6,7 @@
  */
 import type { PieceDoorAgentNote } from './pieceDoorAgentNote';
 import type { PieceDoorNeedsAttention } from './pieceDoorNeedsAttention';
+import type { PieceDoorPackage } from './pieceDoorPackage';
 import type { FlowStep } from './flowStep';
 
 export interface PieceDoor {
@@ -17,6 +18,8 @@ export interface PieceDoor {
   needs_attention?: PieceDoorNeedsAttention;
   /** True when this piece's channel is on the new flow and you may use the piece page. The page opens only then; otherwise the piece stays in Review and send. */
   open: boolean;
+  /** What the packager made for this piece (its newest run's package), shown on the piece page as on the Publish screen. None while nothing a person can read was packaged. Display only. */
+  package?: PieceDoorPackage;
   /** The steps of the run that made this piece (its own copy, taken when the run was made, so it never changes after Send for review). Empty for a piece with no run. */
   steps?: FlowStep[];
 }
