@@ -44,12 +44,13 @@ async def test_a_read_only_field_shows_its_computed_value_and_refuses_a_write(ap
     assert bad.status_code == 422
 
 
-async def test_the_audit_saves_its_fix_owner_as_its_owner_needs_no_output_goal_and_waits_for_preflight(api, db_session):
+async def test_the_audit_saves_its_fix_owner_as_its_owner_needs_no_output_goal_and_waits_for_preflight(api, db_session, monkeypatch):
     await _loaded(db_session)
     _, ceo = await _person(db_session, "ceo")
     anita, _ = await _person(db_session, "marketing", name="Anita")
     channel = await _channel(db_session, "Technical SEO")
     url = f"{BASE}/channels/{channel.id}/setup"
+    _absent(monkeypatch, "audits_preflight")
     done = await api.put(url, json={"sections": {"Audit": {"run": "monthly", "min_severity": "high", "fix_owner": str(anita)}}}, headers=ceo)
     assert done.status_code == 200 and done.json()["channel"]["owner"]["name"] == "Anita"
     assert (await api.put(url, json={"sections": {"Audit": {"run": "daily"}}}, headers=ceo)).status_code == 422
@@ -58,7 +59,7 @@ async def test_the_audit_saves_its_fix_owner_as_its_owner_needs_no_output_goal_a
     gaps = channel_ready.all_gaps(row)
     assert "output goal" not in gaps and "owner" not in gaps
     detail = done.json()
-    assert [r["state"] for r in detail["preflight"]] == ["to_build"] * 4  # no dry-run module in this build: never "ready" on a guess
+    assert [r["state"] for r in detail["preflight"]] == ["to_build"] * 4  # the dry-run module is absent (stubbed so: whatever this build contains): never "ready" on a guess
     assert "audit inputs (preflight must pass)" in detail["channel"]["template_gaps"] and detail["channel"]["template_ready"] is False
 
 
@@ -70,6 +71,13 @@ def test_the_two_templates_have_the_pilot_steps_and_the_automatic_ones_are_not_a
     assert [s.label for s in audit] == ["Run the audit", "Triage findings", "Fix", "Re-check"]
     assert [s.who for s in audit] == ["agent", "person", "person", "agent"]
     assert [o[0] for o in setup_spec.AUDIT[2].options] == ["low", "medium", "high"]
+
+
+def _absent(monkeypatch, name):
+    """The builder's module does not exist, whatever this build contains: importing it raises ImportError."""
+    import sys
+
+    monkeypatch.setitem(sys.modules, workflows_phase2.PREFIX + name, None)
 
 
 def _stand_in(monkeypatch, name, **funcs):
@@ -120,6 +128,8 @@ async def test_the_ai_answers_rows_follow_hand_bs_dry_run_and_a_failing_hook_nev
     async def not_connected(session):
         return {"audit": "ai_answers", "keys": {}, "total_chars": 0, "refusal": "BeaconTrack is not connected.", "notes": []}
 
+    _absent(monkeypatch, "audits_in_ai_answers")
+    assert {r["state"] for r in (await api.get(url, headers=ceo)).json()["preflight"]} == {"to_build"}  # no module: not built, never ready
     _stand_in(monkeypatch, "audits_in_ai_answers", dry_run=not_connected)
     rows = (await api.get(url, headers=ceo)).json()["preflight"]
     assert [r["key"] for r in rows] == ["run_date", "items", "beacon_domains", "competitors", "engines"]
