@@ -54,7 +54,8 @@ class GapOut(BaseModel):
 class PublishedOut(BaseModel):
     piece_id: uuid.UUID
     title: str
-    published_on: date | None = None
+    question: str | None = Field(None, description="The question this page answers: the title of the gap (finding) it was made for; None for a page not made from a gap.")
+    published_on: date | None = Field(None, description="The day it was published, in IST.")
     gap_id: uuid.UUID | None = None
     cited_since: date | None = Field(None, description="First week the page was cited; None = 'Not tracked yet' or 'Not cited yet'.")
     tracked: bool = Field(True, description="False when the live address of the page is missing (so citations cannot be matched).")

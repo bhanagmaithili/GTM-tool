@@ -120,6 +120,11 @@ def next_run(audit: AuditRecord | None, now: datetime | None = None) -> datetime
     return when if when > now else when + timedelta(days=7)
 
 
+def ist_day(value: datetime | None) -> date | None:
+    """The day a stored UTC time falls on in India (21:00 UTC is already the next day there): what the people reading the page call that day."""
+    return None if value is None else (value + timedelta(hours=5, minutes=30)).date()
+
+
 def day_of(value: datetime | date | None) -> date | None:
     return value.date() if isinstance(value, datetime) else value
 

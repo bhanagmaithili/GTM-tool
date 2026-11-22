@@ -35,6 +35,13 @@ def website_fix_already() -> str:
     return "Already made: this finding has a Website fix. Open it from the row."
 
 
+NOT_ADDED_IGNORED = "Not added: this gap is ignored. Reopen it first."  # NEW wording (the screen hides the button; the API says it plainly)
+
+
+def not_ignored_in_plan(slot_date: date) -> str:  # NEW wording
+    return f"Not ignored: this gap is already in Plan (slot {day(slot_date)}). Open the slot instead."
+
+
 def no_answers(week: date) -> str:
     return f"Monitor not run: BeaconTrack returned no answers for the week of {day(week)}. Nothing was spent."
 

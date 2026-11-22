@@ -68,8 +68,9 @@ def _gap(f: FindingRecord, who: dict) -> GapOut:
 async def _published(session: AsyncSession, channel_name: str | None) -> list[PublishedOut]:
     if not channel_name:
         return []
-    rows = await session.scalars(select(Piece).where(Piece.channel == channel_name, Piece.status == "posted").order_by(Piece.posted_at.desc().nullslast()).limit(50))
-    return [PublishedOut(piece_id=p.id, title=p.title, published_on=common.day_of(p.posted_at), gap_id=p.finding_id, tracked=bool(p.posted_url or p.link)) for p in rows]
+    rows = (await session.scalars(select(Piece).where(Piece.channel == channel_name, Piece.status == "posted").order_by(Piece.posted_at.desc().nullslast()).limit(50))).all()
+    gaps = {f.id: f.title for f in await session.scalars(select(FindingRecord).where(FindingRecord.id.in_([p.finding_id for p in rows if p.finding_id])))} if rows else {}  # the question a page answers is its gap's prompt
+    return [PublishedOut(piece_id=p.id, title=p.title, question=gaps.get(p.finding_id), published_on=common.ist_day(p.posted_at), gap_id=p.finding_id, tracked=bool(p.posted_url or p.link)) for p in rows]
 
 
 def _competitors(setup: dict) -> list:

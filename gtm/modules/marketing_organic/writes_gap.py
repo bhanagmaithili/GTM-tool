@@ -44,6 +44,8 @@ async def add_to_plan(session: AsyncSession, row: FindingRecord) -> SlotAdded:
     channel = await common.channel_of(session, common.AI_TYPE)
     if channel is None or not channel.new_flow:
         raise Conflict(refusals.NOT_NEW_FLOW_GAP)
+    if row.status == "dismissed":
+        raise Conflict(refusals.NOT_ADDED_IGNORED)
     held = await _live_slot(session, row)
     if held is not None:
         raise Conflict(refusals.already_in_plan(held[1]))
@@ -60,6 +62,9 @@ async def add_to_plan(session: AsyncSession, row: FindingRecord) -> SlotAdded:
 
 
 async def ignore(session: AsyncSession, row: FindingRecord, by: uuid.UUID) -> GapOut:
+    held = await _live_slot(session, row)
+    if held is not None and row.status != "dismissed":
+        raise Conflict(refusals.not_ignored_in_plan(held[1]))
     await findings.dismiss(session, row, by)
     await session.commit()
     return await gap_out(session, row)

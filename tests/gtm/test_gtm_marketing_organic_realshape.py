@@ -103,9 +103,9 @@ async def test_every_gap_action_does_something_visible_on_a_gap_made_from_hand_b
     assert after["status"] == "in_plan" and after["slot_url"] == f"/marketing/content/plan?slot={slot.json()['slot_id']}"
     again = await api.post(f"{URL}/gaps/{gap.id}/add-to-plan", headers=mine)
     assert again.status_code == 409 and again.json()["detail"].startswith("Already in Plan: slot ")
-    other = (await api.post(f"{URL}/gaps/{gap.id}/ignore", headers=mine)).json()
-    assert other["status"] == "ignored" and other["ignored_by"] == "Vinay"
-    assert (await api.post(f"{URL}/gaps/{gap.id}/reopen", headers=mine)).json()["status"] in ("open", "in_plan")
+    no = await api.post(f"{URL}/gaps/{gap.id}/ignore", headers=mine)  # an in-plan gap is not ignored (it has a slot): said in words
+    assert no.status_code == 409 and no.json()["detail"].startswith("Not ignored: this gap is already in Plan (slot ")
+    assert (await api.post(f"{URL}/gaps/{gap.id}/reopen", headers=mine)).json()["status"] == "in_plan"  # reopen changes nothing for a gap that is not ignored
 
 
 class FakeStudio:
