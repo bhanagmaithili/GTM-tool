@@ -101797,6 +101797,32 @@
             ],
             "title": "Angle"
           },
+          "competitor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Comparison pages only: the rival the page is about. Read by the draft gate and the payload when the piece names none.",
+            "title": "Competitor"
+          },
+          "competitor_notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Comparison pages only: public facts about the rival, one block per source (blank line between). Read as the research about them.",
+            "title": "Competitor Notes"
+          },
           "cta": {
             "anyOf": [
               {
@@ -102078,6 +102104,12 @@
             },
             "title": "Missing",
             "type": "array"
+          },
+          "needs_competitor": {
+            "default": false,
+            "description": "A comparison page slot: its brief asks for the rival and the research about them.",
+            "title": "Needs Competitor",
+            "type": "boolean"
           },
           "note": {
             "anyOf": [

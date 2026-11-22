@@ -28,6 +28,8 @@ export interface SlotItem {
   lane?: SlotItemLane;
   /** What the brief still needs before the slot can go in the queue, in plain words. */
   missing: string[];
+  /** A comparison page slot: its brief asks for the rival and the research about them. */
+  needs_competitor?: boolean;
   /** The reason a started slot waits or needs attention, in plain words. */
   note?: SlotItemNote;
   /** Who runs the slot's channel (the template's owner, else the channel's own owner); null when no person is named. */

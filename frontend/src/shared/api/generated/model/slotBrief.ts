@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { SlotBriefAngle } from './slotBriefAngle';
+import type { SlotBriefCompetitor } from './slotBriefCompetitor';
+import type { SlotBriefCompetitorNotes } from './slotBriefCompetitorNotes';
 import type { SlotBriefCta } from './slotBriefCta';
 import type { SlotBriefKeywordSource } from './slotBriefKeywordSource';
 import type { SlotBriefNotes } from './slotBriefNotes';
@@ -13,6 +15,10 @@ import type { SlotBriefTopic } from './slotBriefTopic';
 
 export interface SlotBrief {
   angle?: SlotBriefAngle;
+  /** Comparison pages only: the rival the page is about. Read by the draft gate and the payload when the piece names none. */
+  competitor?: SlotBriefCompetitor;
+  /** Comparison pages only: public facts about the rival, one block per source (blank line between). Read as the research about them. */
+  competitor_notes?: SlotBriefCompetitorNotes;
   cta?: SlotBriefCta;
   /** @maxItems 20 */
   hand_keywords?: string[];

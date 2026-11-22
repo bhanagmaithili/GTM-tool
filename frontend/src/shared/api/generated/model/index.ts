@@ -6480,6 +6480,8 @@ export * from './slotAddIn';
 export * from './slotAddInTopic';
 export * from './slotBrief';
 export * from './slotBriefAngle';
+export * from './slotBriefCompetitor';
+export * from './slotBriefCompetitorNotes';
 export * from './slotBriefCta';
 export * from './slotBriefKeywordSource';
 export * from './slotBriefNotes';
