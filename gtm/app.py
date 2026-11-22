@@ -122,6 +122,7 @@ from gtm.modules.advocacy.reference_api import router as advocacy_reference_rout
 from gtm.modules.community_cards.api import router as community_cards_router
 from gtm.modules.community_watch.api import router as community_watch_router
 from gtm.modules.directories.api import router as directories_router
+from gtm.modules.marketing_organic.api import router as marketing_organic_router
 from gtm.modules.pe_partners.api import router as pe_partners_router
 from gtm.modules.press_targets.api import router as press_targets_router
 from gtm.modules.press_targets.mentions_api import router as press_mentions_router
@@ -190,6 +191,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     community_watch_router,
     directories_router,
     pe_partners_router,
+    marketing_organic_router,
     press_mentions_router,  # before press_targets_router: /press-targets/mentions must not read as a target id
     press_targets_router,
     share_kit_router,
