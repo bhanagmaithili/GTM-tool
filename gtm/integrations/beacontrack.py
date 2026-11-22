@@ -26,10 +26,10 @@ ENGINE_COLUMNS = ("engine", "model", "provider", "platform")
 MENTION_COLUMNS = ("mentioned", "brand_mentioned", "is_mentioned", "mentions", "beacon_mentioned", "cited", "cited_url")  # a table that only records citations: a citation is the mention
 CITE_COLUMNS = ("cited", "brand_cited", "is_cited", "citations", "beacon_cited", "cited_url")
 PROMPT_COLUMNS = ("prompt_id", "prompt", "question_id", "question", "query")
-# What the AI answers monitor is sent (UNVERIFIED against the real tables until Data's read lands: PHASE2-PILOT-INPUT-SHAPES-22NOV.md). The first column name found wins.
-ANSWER_COLUMNS = ("answer_text", "answer", "response_text", "response", "content", "text")
+# What the AI answers monitor is sent. First real facts (Data, 23 Nov): aeo_mentions has id, site_id, platform (the engine), query (the prompt text), response_snippet (the answer text); aeo_tracked_queries has id, site_id, query_text, category, prompt_type. The cited-addresses column and the date column are still UNVERIFIED. The first column name found wins.
+ANSWER_COLUMNS = ("response_snippet", "answer_text", "answer", "response_text", "response", "content", "text")
 CITED_COLUMNS = ("cited_urls", "citations", "sources", "source_urls", "cited_url", "urls")
-PROMPT_TEXT_COLUMNS = ("prompt_text", "prompt", "question", "query", "text", "name")
+PROMPT_TEXT_COLUMNS = ("query_text", "prompt_text", "prompt", "question", "query", "text", "name")
 PROMPT_KEY_COLUMNS = ("id", "prompt_id", "question_id")
 URL_KEYS = ("url", "link", "uri", "source", "href")
 MAX_URLS = 30

@@ -33,7 +33,7 @@ LIMIT = 60_000  # characters of the whole input; to confirm with the Marketing a
 ANSWER_CHARS = (2000, 1000, 500, 250)  # an answer is cut to the first length that makes the whole input fit
 BEACON_DOMAINS = ["beacon.li"]
 ENGINES = ("ChatGPT", "Claude", "Google AI Overviews")  # ticked when the channel has not picked (Perplexity and Gemini are not read yet)
-DISPLAY = {"chatgpt": "ChatGPT", "claude": "Claude", "google_ai_overviews": "Google AI Overviews", "google_aio": "Google AI Overviews", "google_ai_overview": "Google AI Overviews", "perplexity": "Perplexity", "gemini": "Gemini"}
+DISPLAY = {"chatgpt": "ChatGPT", "openai": "ChatGPT", "claude": "Claude", "google_ai_overviews": "Google AI Overviews", "google_aio": "Google AI Overviews", "google_ai_overview": "Google AI Overviews", "perplexity": "Perplexity", "gemini": "Gemini"}
 CALLBACK = ("Answer with {findings:[{title, detail, prompt, engine, cited_instead:[addresses], severity, fingerprint, url}], summary, complete: true only if you read every item you were sent, checked: [count], "
             "engines:[{engine, prompts_checked, mentioned, cited, checked_on}]}. A gap is a prompt where an answer cites a competitor and not one of beacon_domains. Keep findings short.")
 

@@ -171,3 +171,24 @@ def test_cited_addresses_read_from_a_list_objects_json_or_text():
 @pytest.mark.parametrize("today,monday", [(date(2026, 11, 22), "2026-11-09"), (date(2026, 11, 23), "2026-11-16"), (date(2026, 11, 29), "2026-11-16")])
 def test_the_last_finished_week(today, monday):
     assert ai.last_monday(today).isoformat() == monday
+
+
+async def test_rows_shaped_like_the_real_aeo_mentions_and_tracked_queries_tables_build_items(db_session, monkeypatch):
+    """The first real facts (Data, 23 Nov): aeo_mentions columns id, site_id, platform, query, response_snippet (+ a date column and a cited-addresses column still unseen); aeo_tracked_queries id, site_id, query_text, category, prompt_type."""
+    real_openapi = {"definitions": {"prompts": {"properties": {"id": {}, "site_id": {}, "query_text": {}, "category": {}, "prompt_type": {}}},
+                                    "answers": {"properties": {"id": {}, "site_id": {}, "platform": {}, "query": {}, "response_snippet": {}, "cited_urls": {}, "created_at": {}}}}}
+    queries = [{"id": "q1", "site_id": "beacon-li", "query_text": "How do I speed up SaaS implementations?", "category": "how-to", "prompt_type": "organic"}, {"id": "q2", "site_id": "beacon-li", "query_text": "Best implementation automation tools", "category": "compare", "prompt_type": "organic"}]
+    rows = [{"id": "a1", "site_id": "beacon-li", "platform": "chatgpt", "query": "How do I speed up SaaS implementations?", "response_snippet": "Use templates; see Rival.", "cited_urls": ["https://rival.com/guide"], "created_at": "2026-11-17T08:00:00"},
+            {"id": "a2", "site_id": "beacon-li", "platform": "google_ai_overview", "query": "Best implementation automation tools", "response_snippet": "Rival and Beacon.", "cited_urls": ["https://beacon.li/x"], "created_at": "2026-11-18T08:00:00"},
+            {"id": "a3", "site_id": "beacon-li", "platform": "claude", "query": "Best implementation automation tools", "response_snippet": "Rival is common.", "cited_urls": [], "created_at": "2026-11-18T09:00:00"}]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"/rest/v1/": real_openapi, "/rest/v1/prompts": queries, "/rest/v1/answers": rows}.get(request.url.path, []))
+
+    client = BeaconTrack("https://abcd1234.supabase.co", "sb_publishable_x", "prompts", "answers", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    _connect(monkeypatch, client)
+    await _channel(db_session, {"competitors": "Rival"})
+    data, skip, _ = await ai.prepare(db_session, TODAY)
+    assert skip is None
+    assert {(i["prompt"], i["engine"]) for i in data["items"]} == {("How do I speed up SaaS implementations?", "ChatGPT"), ("Best implementation automation tools", "Google AI Overviews"), ("Best implementation automation tools", "Claude")}
+    assert next(i for i in data["items"] if i["engine"] == "ChatGPT")["answer_text"] == "Use templates; see Rival." and data["prompts"] == [q["query_text"] for q in queries]
