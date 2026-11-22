@@ -50,9 +50,7 @@ def _voice(src: v2_inputs.Source) -> dict[str, Any] | None:
 def build(src: v2_inputs.Source) -> dict[str, Any]:
     """The Script Drafter's input (crm_run_id is added by the sender). Raises ``v2_inputs.Refused`` naming the missing field or the size."""
     seconds = max_seconds_of(src)  # checked first: a bad length is refused whatever else is missing
-    out = v2_inputs.shape(NAME, src)
-    if out is None:  # not reachable while the spec is not legacy; kept so a registry change fails loudly
-        raise v2_inputs.Refused("Not sent to Studio: the script drafter has no input builder. Nothing was spent.")
+    out = v2_inputs.generic_draft(SPEC, src)  # the common drafter input and its gates; the script's own length limit and voice follow
     out["format"], out["limits"] = "script", {"max_seconds": seconds}
     if voice := _voice(src):
         out["voice"] = voice

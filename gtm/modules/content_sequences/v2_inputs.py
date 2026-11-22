@@ -14,22 +14,32 @@ from gtm.modules.content_sequences.v2_common import (  # noqa: F401  (re-exporte
 )
 from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS, Spec
 
-v2_registry.load()  # every registered workflow's Spec is in SPECS from here on
 
-def _build(spec: Spec, src: Source, facts_room: int) -> dict[str, Any]:
+def _build(spec: Spec, src: Source, facts_room: int, build: Any = None) -> dict[str, Any]:
     """The workflow's own builder (registered), reduced to the keys its spec lists."""
-    wf = v2_registry.get(spec.name)
-    if wf is None or wf.build is None:
+    build = build or (wf.build if (wf := v2_registry.get(spec.name)) is not None else None)
+    if build is None:
         raise Refused(f"Not sent to Studio: there is no input builder for the agent '{spec.name}' yet, so it cannot run live. Nothing was spent.")
-    return {k: v for k, v in wf.build(src, facts_room).items() if k in spec.keys}
+    return {k: v for k, v in build(src, facts_room).items() if k in spec.keys}
+
+
+def generic_draft(spec: Spec, src: Source) -> dict[str, Any]:
+    """The common drafter input (brief, the format's limits, approved facts as F1..Fn trimmed to the budget, client permissions), finished by the same checks as every v2 input. For a workflow module (v2_script.py) to start from."""
+    base = {**_head(spec, src), "brief": _brief(src), "limits": dict(LIMITS.get(spec.fmt or "", {})), "approved_facts": _facts(src, BUDGET), "client_permissions": src.old.get("client_permissions") or []}
+    return _finish(spec, src, {k: v for k, v in base.items() if k in spec.keys})
 
 
 def shape(name: str | None, src: Source) -> dict[str, Any] | None:
     """The workflow's input, or None when ``name`` is not a v2 workflow with its own builder (the existing payload then goes as it did). Raises ``Refused`` naming the missing field or the size, before any Studio call."""
-    spec = SPECS.get(name or "")
-    if spec is None or spec.legacy:
+    chosen = v2_registry.pick(name or "", src)
+    if chosen is None or chosen[0].legacy:
         return None
-    out = _build(spec, src, BUDGET)
+    spec, build = chosen
+    return _finish(spec, src, _build(spec, src, BUDGET, build))
+
+
+def _finish(spec: Spec, src: Source, out: dict[str, Any]) -> dict[str, Any]:
+    """The checks every v2 input goes through: facts trimmed to fit the budget, too large, a packager's call-to-action link, and every required path named when missing."""
     if size_of(out) > BUDGET and "approved_facts" in out:  # shrink the facts to fit, newest first
         fixed = size_of({**out, "approved_facts": []})
         out["approved_facts"] = _facts(src, max(BUDGET - fixed, 0))
@@ -105,9 +115,13 @@ def is_v2(name: str | None) -> bool:
 
 def brief_gap(run: Any, name: str, kind: str | None = None, title: str | None = None) -> str | None:
     """The pre-send gate for a v2 workflow, before the call is queued: what its contract needs that the slot's brief does not have yet (the facts are checked when the input is built). None when it can go. Nothing is spent."""
-    spec = SPECS[name]
+    spec, build = v2_registry.pick(name, Source(channel="", kind=kind)) or (SPECS[name], None)
     src = Source(channel="", brief=run.brief if isinstance(run.brief, dict) else {}, theme=run.theme or title, notes=run.notes, kind=kind)
-    sketch = _build(spec, src, 0)
+    try:
+        sketch = _build(spec, src, 0, build)
+    except Refused as why:  # no builder registered: the run waits with that reason, nothing is sent
+        run.agent_state, run.agent_message = "waiting", str(why)
+        return run.agent_message
     gone = [p for p in missing(spec, sketch) if p.startswith(("brief.", "thread."))]
     if not gone:
         return None
@@ -122,3 +136,6 @@ def keep_test_tag(run: Any, title: str) -> str:
     brief = run.brief if isinstance(run.brief, dict) else {}
     marked = queues.is_test_title(str(brief.get("topic") or "")) or queues.is_test_title(run.theme or "")
     return f"[TEST] {title}" if marked and not queues.is_test_title(title) else title
+
+
+v2_registry.load()  # last: every registered workflow module is imported once this module is complete (they import from it)

@@ -26,6 +26,7 @@ class Workflow:
 
 
 WORKFLOWS: dict[str, Workflow] = {}
+VARIANTS: dict[tuple[str, str], tuple[Spec, Build]] = {}  # (agent name, format) -> the spec and builder for that format (e.g. checker-short-formats for a community answer needs fewer brief fields)
 
 
 def register(name: str, build: Build | None, read: Read | None, spec: Spec) -> None:
@@ -34,6 +35,23 @@ def register(name: str, build: Build | None, read: Read | None, spec: Spec) -> N
         raise ValueError(f"the spec is for {spec.name!r}, not {name!r}")
     WORKFLOWS[name] = Workflow(spec, build, read)
     SPECS[name] = spec
+
+
+def register_variant(name: str, fmt: str, build: Build, spec: Spec) -> None:
+    """The same agent with another contract for one format: ``pick`` chooses it when the run's format is ``fmt``."""
+    VARIANTS[(name, fmt)] = (spec, build)
+
+
+def pick(name: str, src: Any) -> tuple[Spec, Build | None] | None:
+    """The spec and builder to use for this agent and this run: the variant for the run's format when one is registered, else the workflow's own. None when the agent has no spec at all."""
+    from gtm.modules.content_sequences.v2_common import _fmt  # noqa: PLC0415
+
+    load()
+    if (variant := VARIANTS.get((name, _fmt(src)))) is not None:
+        return variant
+    wf = WORKFLOWS.get(name)
+    spec = wf.spec if wf is not None else SPECS.get(name)
+    return (spec, wf.build if wf is not None else None) if spec is not None else None
 
 
 def get(name: str | None) -> Workflow | None:
@@ -61,3 +79,4 @@ def load() -> None:
         return
     _loaded = True
     from gtm.modules.content_sequences import v2_esk  # noqa: F401, PLC0415  Employee share kit: social-drafter, checker-short-formats, internal-chat-packager
+    from gtm.modules.content_sequences import v2_hands  # noqa: F401, PLC0415  linkedin-packager, community-answer (+ its checker), script-drafter

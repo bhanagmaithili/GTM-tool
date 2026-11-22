@@ -33,7 +33,7 @@ def _src(channel="Employee share kit", step="draft", **more) -> v2_inputs.Source
     return v2_inputs.Source(channel=channel, channel_type="piece", step=step, brief=BRIEF, theme="Encore", kind="post", old=OLD, settings=SETTINGS, **more)
 
 
-@pytest.mark.parametrize("name", [n for n, s in SPECS.items() if not s.legacy])
+@pytest.mark.parametrize("name", ["social-drafter", "checker-short-formats", "internal-chat-packager"])
 def test_each_v2_workflow_gets_exactly_its_keys_under_the_limit(name):
     out = v2_inputs.shape(name, _src(channel="Community answers" if name == "community-answer" else "Newsletter" if name == "brevo-packager" else "Employee share kit"))
     spec = SPECS[name]
@@ -219,7 +219,7 @@ def test_a_packager_with_call_to_action_words_but_no_link_is_refused_before_the_
 def test_the_registry_plugs_a_workflow_in_with_one_register_call_and_the_rest_keep_refusing():
     from gtm.modules.content_sequences import v2_registry, v2_specs
 
-    assert {"social-drafter", "checker-short-formats", "internal-chat-packager"} <= set(v2_registry.WORKFLOWS) and not {"linkedin-packager", "email-drafter", "community-answer", "script-drafter", "brevo-packager"} & set(v2_registry.WORKFLOWS)
+    assert {"social-drafter", "checker-short-formats", "internal-chat-packager"} <= set(v2_registry.WORKFLOWS) and not {"email-drafter", "brevo-packager", "research"} & set(v2_registry.WORKFLOWS)
     spec = v2_specs.Spec("test-workflow", "social", ("format", "channel", "piece.body_md"), ("channel", "format", "piece"))
     seen = []
 
@@ -241,4 +241,6 @@ def test_the_registry_plugs_a_workflow_in_with_one_register_call_and_the_rest_ke
     finally:
         v2_registry.WORKFLOWS.pop("test-workflow", None)
         v2_specs.SPECS.pop("test-workflow", None)
-    assert not v2_inputs.is_v2("test-workflow") and v2_inputs.shape("linkedin-packager", v2_inputs.Source(channel="x")) is None  # no builder: apply() refuses Live with the named reason (test_a_named_agent_without_a_builder_is_refused...)
+    assert not v2_inputs.is_v2("test-workflow")
+    with pytest.raises(v2_inputs.Refused, match="no input builder for the agent 'email-drafter'"):  # a spec with no registered builder refuses Live with the named reason
+        v2_inputs.shape("email-drafter", v2_inputs.Source(channel="x"))

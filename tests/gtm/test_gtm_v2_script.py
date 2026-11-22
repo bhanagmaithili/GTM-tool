@@ -86,7 +86,7 @@ def test_the_real_answer_becomes_a_draft_laid_out_scene_by_scene():
 
 def test_it_goes_through_the_existing_wire_unchanged():
     out = v2_wire.lift({"status": "succeeded", "errors": []}, REAL["result"], {})
-    assert "draft" not in out  # social lift finds no posts[]: the registry calls v2_script.read for this workflow
+    assert out["draft"]["body"] and out["draft"]["title"]  # the registry calls v2_script.read for this workflow (the social lift finds no posts[])
     assert v2_script.read(REAL["result"]).body
 
 
