@@ -58,8 +58,15 @@ from tests.gtm.test_gtm_marketing_audits import BASE, TOKEN, _plan, studio  # no
 from tests.gtm.test_gtm_marketing_control import _person  # noqa: E402
 
 
-async def test_the_ai_answers_callback_files_findings_and_writes_the_numbers_and_a_bad_block_loses_nothing(api, db_session, studio):  # noqa: F811
+async def test_the_ai_answers_callback_files_findings_and_writes_the_numbers_and_a_bad_block_loses_nothing(api, db_session, studio, monkeypatch):  # noqa: F811
     import json
+
+    from gtm.modules.marketing_plan import audits_in_ai_answers
+
+    async def prepared(session, today=None):  # the monitor now reads BeaconTrack before any run; here it has an answer to send
+        return {"run_date": "2026-11-24", "items": [{"prompt": "p", "engine": "ChatGPT", "answer_text": "a", "cited_urls": []}]}, None, []
+
+    monkeypatch.setattr(audits_in_ai_answers, "prepare", prepared)
 
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)

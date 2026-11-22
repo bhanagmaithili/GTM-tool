@@ -26,6 +26,13 @@ ENGINE_COLUMNS = ("engine", "model", "provider", "platform")
 MENTION_COLUMNS = ("mentioned", "brand_mentioned", "is_mentioned", "mentions", "beacon_mentioned", "cited", "cited_url")  # a table that only records citations: a citation is the mention
 CITE_COLUMNS = ("cited", "brand_cited", "is_cited", "citations", "beacon_cited", "cited_url")
 PROMPT_COLUMNS = ("prompt_id", "prompt", "question_id", "question", "query")
+# What the AI answers monitor is sent (UNVERIFIED against the real tables until Data's read lands: PHASE2-PILOT-INPUT-SHAPES-22NOV.md). The first column name found wins.
+ANSWER_COLUMNS = ("answer_text", "answer", "response_text", "response", "content", "text")
+CITED_COLUMNS = ("cited_urls", "citations", "sources", "source_urls", "cited_url", "urls")
+PROMPT_TEXT_COLUMNS = ("prompt_text", "prompt", "question", "query", "text", "name")
+PROMPT_KEY_COLUMNS = ("id", "prompt_id", "question_id")
+URL_KEYS = ("url", "link", "uri", "source", "href")
+MAX_URLS = 30
 
 
 def check_url(value: str) -> str:
@@ -60,6 +67,30 @@ def check_key(value: str) -> str:
 def pick(columns: list[str], wanted: tuple[str, ...]) -> str | None:
     lowered = {c.lower(): c for c in columns}
     return next((lowered[w] for w in wanted if w in lowered), None)
+
+
+def url_list(value: Any) -> list[str]:
+    """The addresses in a cited-sources cell: a list of strings or of {url|link|uri|source|href} objects, JSON text of either, or text separated by commas, spaces or new lines. Only http(s) addresses, in order, once each, at most MAX_URLS."""
+    if isinstance(value, str):
+        text = value.strip()
+        if text[:1] in ("[", "{"):
+            try:
+                return url_list(json.loads(text))
+            except ValueError:
+                pass
+        found = re.findall(r"https?://[^\s,;\"'<>\]\[)]+", text)
+    elif isinstance(value, dict):
+        found = next((url_list(value[k]) for k in URL_KEYS if k in value and url_list(value[k])), [])
+    elif isinstance(value, (list, tuple)):
+        found = [u for item in value for u in url_list(item)]
+    else:
+        found = []
+    out: list[str] = []
+    for address in found:
+        address = address.rstrip(".")
+        if address not in out and urlparse(address).hostname:
+            out.append(address)
+    return out[:MAX_URLS]
 
 
 class BeaconTrack:
@@ -123,6 +154,12 @@ class BeaconTrack:
         if not self.prompts_table:
             return None
         return len(await self._rows(self.prompts_table, [("select", "*")]))
+
+    async def prompts(self) -> tuple[list[dict[str, Any]], list[str]]:
+        """Every row of the prompts table the admin named, with its columns; none when no table is named."""
+        if not self.prompts_table:
+            return [], []
+        return await self._rows(self.prompts_table, [("select", "*")]), await self.columns(self.prompts_table)
 
     async def week_answers(self, monday: date) -> tuple[list[dict[str, Any]], list[str]]:
         """The answers created from Monday to Sunday (inclusive), with the table's columns."""

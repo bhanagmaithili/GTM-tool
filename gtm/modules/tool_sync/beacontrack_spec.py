@@ -38,6 +38,16 @@ def _check(values: dict[str, str]) -> None:
             raise ToolError("A table name may only have lower-case letters, digits and underscores.")
 
 
+async def client_of(session: AsyncSession) -> BeaconTrack | None:
+    """The connected BeaconTrack client for a run-time read (the AI answers monitor), or None when it is switched off or a field is not saved. Read only; nothing is inserted."""
+    from gtm.modules.tool_sync import service  # noqa: PLC0415 - service imports the registry, which imports this module
+
+    row = await service.peek(session, "beacontrack")
+    if not row.enabled or not service._ready(SPEC, row):  # noqa: SLF001 - the same readiness test the weekly sync uses
+        return None
+    return SPEC.make_client(service._values(SPEC, row))  # noqa: SLF001
+
+
 async def _test(client: BeaconTrack) -> str:
     listed = await client.tables()
     if listed is None:
