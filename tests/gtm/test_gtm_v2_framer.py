@@ -63,8 +63,21 @@ def test_the_format_follows_the_piece_kind(kind, fmt):
     assert v2_framer.build(_src(piece={**OLD["piece"], "kind": kind}))["format"] == fmt
 
 
+def test_an_empty_site_map_is_accepted_but_a_missing_one_is_not():
+    for empty in ([], [{"url": ""}]):
+        assert v2_framer.build(_src(site_map=empty))["site_map"] == []
+    old = {k: v for k, v in OLD.items() if k != "site_map"}
+    with pytest.raises(v2_inputs.Refused, match="site_map"):
+        v2_framer.build(v2_inputs.Source(channel="blog", kind="article", old=old))
+
+
+def test_case_study_is_never_sent_as_a_format():
+    for kind in (*v2_framer.FORMATS, "video", "", "anything", None):
+        assert v2_framer.build(_src(piece={**OLD["piece"], "kind": kind}))["format"] in ("article", "page", "comparison")
+
+
 def test_a_missing_field_or_an_empty_list_is_named_before_any_call():
-    for override, field in [({"site_map": []}, "site_map"), ({"site_map": [{"url": ""}]}, "site_map"), ({"expected_page_url": None}, "expected_page_url"), ({"motion": None, "utm_rules": {"source_by_channel": {"blog": "blog"}, "medium_by_channel": {"blog": "organic"}, "campaign_pattern": "p"}}, "utm_rules.motion"),
+    for override, field in [({"site_map": None}, "site_map"), ({"site_map": "https://beacon.li"}, "site_map"), ({"expected_page_url": None}, "expected_page_url"), ({"motion": None, "utm_rules": {"source_by_channel": {"blog": "blog"}, "medium_by_channel": {"blog": "organic"}, "campaign_pattern": "p"}}, "utm_rules.motion"),
                             ({"approver": {}}, "approver.id"), ({"approved_at": None}, "approved_at"), ({"cta": {"destination_url": "https://beacon.li/x"}}, "cta.route"), ({"piece": {"title": "T"}}, "piece.body_md"),
                             ({"utm_rules": {"motion": "A"}}, "utm_rules.source_by_channel")]:
         with pytest.raises(v2_inputs.Refused, match=field):

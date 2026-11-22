@@ -23,12 +23,12 @@ MAX_CHARS = 80_000  # the Framer Packager's input cap (Marketing agent): refuse 
 FORMATS = {"comparison_page": "comparison", "comparison": "comparison", "page": "page", "listing": "page", "pillar": "page", "article": "article", "case_study": "article"}  # case study goes as article
 KEYS = ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "approver", "approved_at", "cta", "expected_page_url", "payload_spec", "utm_rules", "site_map")
 REQUIRED = ("channel", "piece.title", "piece.body_md", "approver.id", "approver.name", "approved_at", "cta.route", "cta.destination_url", "expected_page_url", "utm_rules.source_by_channel", "utm_rules.medium_by_channel",
-            "utm_rules.campaign_pattern", "utm_rules.motion", "site_map")
+            "utm_rules.campaign_pattern", "utm_rules.motion")  # site_map is also required, but as a LIST: empty is allowed (see build)
 PAYLOAD_SPEC = {"title": "string", "slug": "string (max 60)", "body_html": "string", "meta_title": "string (max 60)", "meta_description": "string (max 155)", "faq": "[{q,a}]", "internal_links": "[{anchor,url}]", "author": "string|null"}
 LIMITS = {"slug": 60, "meta_title": 60, "meta_description": 155}
 MAX_SITE_MAP = 40  # the pages Studio may link to; more would only grow the call
 NEEDS_A_PERSON = {
-    "site_map": "the website's page list (asset_id, url, title, cluster_id): the CRM has it only once the site-map asset list is filled; at least one page with a URL is needed for internal links, a person adds pages",
+    "site_map": "the website's page list (asset_id, url, title, cluster_id): a list is required but an empty one is accepted by Studio; with no pages the page gets no internal links, a person fills the site-map asset list",
     "expected_page_url": "the Framer publish slot's live_page_base plus the piece slug: a person sets live_page_base on the Framer slot, and the piece needs its slug",
     "author": "no author field on the CRM piece: a person names the byline (Studio sends author null and asks); never invented",
     "payload_spec": "none: fixed here from the contract",
@@ -99,9 +99,10 @@ def build(src: Source) -> dict[str, Any]:
         "approved_at": _text(old.get("approved_at")), "cta": {k: v for k, v in {"route": _text(cta.get("route")), "destination_url": _text(cta.get("destination_url"))}.items() if v},
         "expected_page_url": _text(old.get("expected_page_url")), "payload_spec": dict(PAYLOAD_SPEC), "utm_rules": _utm(old.get("utm_rules"), motion), "site_map": _site_map(old.get("site_map")),
     }
-    out = {k: v for k, v in out.items() if v or k in ("site_map",)}
-    if gone := _missing(out):
-        raise Refused(f"Not sent to Studio: missing {', '.join(gone)}" + (" (the site map has no page with a URL)" if "site_map" in gone else "") + ". Nothing was spent.")
+    out = {k: v for k, v in out.items() if v or k == "site_map"}
+    gone = _missing(out) + ([] if isinstance(old.get("site_map"), list) else ["site_map (must be a list, an empty one is fine)"])
+    if gone:
+        raise Refused(f"Not sent to Studio: missing {', '.join(gone)}. Nothing was spent.")
     if EMAIL.search(out["approver"]["name"]) or any(EMAIL.search(str(v)) for v in (out["channel"], out["piece"].get("title", ""), out["cta"]["destination_url"], out["expected_page_url"])):
         raise Refused("Not sent to Studio: an e-mail address is in a field that goes to Studio (approver name, title, channel or a link). Nothing was spent.")
     if hit := MARKERS.search(out["piece"].get("body_md", "") + out["piece"].get("title", "")):
