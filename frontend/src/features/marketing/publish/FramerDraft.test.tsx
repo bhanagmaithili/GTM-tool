@@ -21,7 +21,7 @@ describe("FramerDraft", () => {
     fireEvent.click(screen.getByRole("button", { name: "Put it in Framer as a draft" }));
     expect(screen.getByText(ASK)).toBeTruthy();
     expect(fetched).not.toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole("button", { name: "Put it in Framer as a draft" }).at(-1)!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Put it in Framer as a draft" }).slice(-1)[0]!);
     await waitFor(() => expect(fetched).toHaveBeenCalledTimes(1));
     const [url, init] = fetched.mock.calls[0];
     expect(String(url)).toContain("/api/v2/content-publish/p1/framer-draft");
