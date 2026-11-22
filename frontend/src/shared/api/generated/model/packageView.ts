@@ -7,6 +7,7 @@
 import type { PackageCaption } from './packageCaption';
 import type { PackageViewLink } from './packageViewLink';
 import type { PackageViewMessageText } from './packageViewMessageText';
+import type { PackageRow } from './packageRow';
 
 /**
  * What the packager made for this piece, shown on the Publish step. Display only: nothing here posts or sends.
@@ -19,4 +20,6 @@ export interface PackageView {
   link?: PackageViewLink;
   /** The ready message (internal chat: at most 1,800 characters). */
   message_text?: PackageViewMessageText;
+  /** A Framer package: label and value rows (title, slug, expected address, author, FAQ and link counts). */
+  rows?: PackageRow[];
 }

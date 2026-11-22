@@ -25,6 +25,8 @@ import type {
 
 import type {
   ContentPieceDetail,
+  FramerDraftIn,
+  FramerView,
   HTTPValidationError,
   LinkedinPosted,
   ListPiecesParams,
@@ -429,6 +431,79 @@ export const usePutPublishSettings = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPutPublishSettingsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Framer: write the agent's packaged page as a DRAFT item in the website's Framer CMS (found by the piece's CRM id, so a second press updates the same item). Nothing goes live: the client has no publish call and a person makes it live in Framer; the hourly check marks it posted. Needs the author or an admin, an approved piece with a package, and `confirmed`.
+ * @summary Put In Framer As Draft
+ */
+export const getPutInFramerAsDraftUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-publish/${pieceId}/framer-draft`
+}
+
+export const putInFramerAsDraft = async (pieceId: string,
+    framerDraftIn: FramerDraftIn, options?: RequestInit): Promise<FramerView> => {
+  
+  return apiFetch<FramerView>(getPutInFramerAsDraftUrl(pieceId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      framerDraftIn,)
+  }
+);}
+
+
+
+
+export const getPutInFramerAsDraftMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putInFramerAsDraft>>, TError,{pieceId: string;data: FramerDraftIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putInFramerAsDraft>>, TError,{pieceId: string;data: FramerDraftIn}, TContext> => {
+
+const mutationKey = ['putInFramerAsDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putInFramerAsDraft>>, {pieceId: string;data: FramerDraftIn}> = (props) => {
+          const {pieceId,data} = props ?? {};
+
+          return  putInFramerAsDraft(pieceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutInFramerAsDraftMutationResult = NonNullable<Awaited<ReturnType<typeof putInFramerAsDraft>>>
+    export type PutInFramerAsDraftMutationBody = FramerDraftIn
+    export type PutInFramerAsDraftMutationError = HTTPValidationError
+
+    /**
+ * @summary Put In Framer As Draft
+ */
+export const usePutInFramerAsDraft = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putInFramerAsDraft>>, TError,{pieceId: string;data: FramerDraftIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putInFramerAsDraft>>,
+        TError,
+        {pieceId: string;data: FramerDraftIn},
+        TContext
+      > => {
+
+      const mutationOptions = getPutInFramerAsDraftMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

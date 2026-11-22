@@ -45878,6 +45878,85 @@
         "title": "ForecastRow",
         "type": "object"
       },
+      "FramerDraftIn": {
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "description": "The person said yes to: This writes a DRAFT item in Framer. Nothing goes live.",
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "title": "FramerDraftIn",
+        "type": "object"
+      },
+      "FramerView": {
+        "description": "A Framer piece's state in Framer (new flow). The CRM only ever writes a DRAFT item; a person makes it live in Framer.",
+        "properties": {
+          "again": {
+            "description": "A draft is already there: the button reads Update and writes the same item.",
+            "title": "Again",
+            "type": "boolean"
+          },
+          "ask": {
+            "description": "The words asked before the write.",
+            "title": "Ask",
+            "type": "string"
+          },
+          "can_put": {
+            "description": "This person may press Put it in Framer as a draft now (author or admin, approved, package there).",
+            "title": "Can Put",
+            "type": "boolean"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Framer item's id once the draft is written.",
+            "title": "Item Id"
+          },
+          "ready": {
+            "description": "The agent's package is there to put in Framer.",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "draft",
+              "live"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'Draft in Framer, not live' while it is a draft there.",
+            "title": "Words"
+          }
+        },
+        "required": [
+          "state",
+          "ready",
+          "can_put",
+          "again",
+          "ask"
+        ],
+        "title": "FramerView",
+        "type": "object"
+      },
       "FridaySummary": {
         "properties": {
           "motions": {
@@ -72219,6 +72298,24 @@
         "title": "PackageCaption",
         "type": "object"
       },
+      "PackageRow": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "PackageRow",
+        "type": "object"
+      },
       "PackageView": {
         "description": "What the packager made for this piece, shown on the Publish step. Display only: nothing here posts or sends.",
         "properties": {
@@ -72260,6 +72357,14 @@
             ],
             "description": "The ready message (internal chat: at most 1,800 characters).",
             "title": "Message Text"
+          },
+          "rows": {
+            "description": "A Framer package: label and value rows (title, slug, expected address, author, FAQ and link counts).",
+            "items": {
+              "$ref": "#/components/schemas/PackageRow"
+            },
+            "title": "Rows",
+            "type": "array"
           }
         },
         "title": "PackageView",
@@ -87294,6 +87399,17 @@
             ],
             "title": "Destination",
             "type": "string"
+          },
+          "framer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FramerView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Framer pieces only: the draft in Framer and the Put it in Framer as a draft button."
           },
           "is_test": {
             "default": false,
@@ -133833,6 +133949,60 @@
           }
         },
         "summary": "Put Publish Settings",
+        "tags": [
+          "content-publish"
+        ]
+      }
+    },
+    "/api/v2/content-publish/{piece_id}/framer-draft": {
+      "post": {
+        "description": "Framer: write the agent's packaged page as a DRAFT item in the website's Framer CMS (found by the piece's CRM id, so a second press updates the same item). Nothing goes live: the client has no publish call and a person makes it live in Framer; the hourly check marks it posted. Needs the author or an admin, an approved piece with a package, and `confirmed`.",
+        "operationId": "put_in_framer_as_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FramerDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FramerView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put In Framer As Draft",
         "tags": [
           "content-publish"
         ]

@@ -6,6 +6,7 @@
  */
 import type { PublishRowChannel } from './publishRowChannel';
 import type { PublishRowDestination } from './publishRowDestination';
+import type { PublishRowFramer } from './publishRowFramer';
 import type { PublishRowPackage } from './publishRowPackage';
 import type { PublishRowPostAddress } from './publishRowPostAddress';
 import type { PublishRowPostedAt } from './publishRowPostedAt';
@@ -20,6 +21,8 @@ export interface PublishRow {
   can_mark_posted: boolean;
   channel: PublishRowChannel;
   destination: PublishRowDestination;
+  /** Framer pieces only: the draft in Framer and the Put it in Framer as a draft button. */
+  framer?: PublishRowFramer;
   /** A TEST-titled piece: shown, with a Test tag. */
   is_test?: boolean;
   /** What happens next, in plain words. */
