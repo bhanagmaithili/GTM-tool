@@ -24,7 +24,7 @@ def test_build_carries_the_thread_limits_and_facts_and_nothing_else():
     assert out["format"] == "community" and out["thread"] == THREAD and out["allow_links"] is False and out["limits"] == {"max_words": 220}
     assert [f["id"] for f in out["approved_facts"]] == ["F1", "F2", "F3"]
     assert set(out) <= set(v2_inputs.SPECS["community-answer"].keys) and "brief" not in out
-    assert v2_inputs.size_of(out) < 20_000
+    assert v2_inputs.size_of(out) < vc.LIMIT
 
 
 def test_flat_fields_and_the_old_topic_notes_fallback():
@@ -56,7 +56,7 @@ def test_links_are_off_unless_the_brief_says_true_and_words_stay_in_studios_boun
 
 def test_a_huge_thread_is_cut_and_stays_under_the_budget():
     out = vc.build(src(thread={**THREAD, "body": "word " * 20_000}))
-    assert len(out["thread"]["body"]) == vc.BODY_CAP and v2_inputs.size_of(out) < 20_000
+    assert len(out["thread"]["body"]) == vc.BODY_CAP and v2_inputs.size_of(out) < vc.LIMIT
 
 
 def test_check_input_is_the_answer_in_community_format():
@@ -97,3 +97,10 @@ def test_odd_results_read_as_none_and_never_raise(bad):
 def test_the_checkers_answer_is_read_like_every_short_format():
     got = vc.read_check({"verdict": "warn", "checks": [{"id": "links", "result": "warn", "detail": "one link"}], "claims": [], "open_questions": []})
     assert got and got.verdict == "flag" and vc.read_check({}) is None
+
+
+def test_limits_are_the_workflows_own_and_do_not_use_the_old_flat_budget():
+    assert (vc.LIMIT, vc.CHECK_LIMIT) == (40_000, 80_000)
+    many = [{"fact_id": f"f{n}", "text": "x" * 900} for n in range(60)]  # about 54 000 characters of facts: trimmed to fit, input between the old 20 000 and the new 40 000 is allowed
+    out = vc.build(Source(channel="Community answers", brief={"thread": THREAD}, old={"approved_facts": many}))
+    assert 20_000 < v2_inputs.size_of(out) <= vc.LIMIT

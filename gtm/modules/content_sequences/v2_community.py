@@ -15,7 +15,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from gtm.modules.content_sequences import v2_inputs, v2_results
-from gtm.modules.content_sequences.v2_inputs import BUDGET, Refused, Source
+from gtm.modules.content_sequences.v2_inputs import Refused, Source
 from gtm.modules.content_sequences.v2_specs import SPECS, Spec
 
 NAME = "community-answer"
@@ -23,6 +23,7 @@ CHECKER = "checker-short-formats"
 FORMAT = "community"
 CHANNELS = ("Community answers", "Reddit and communities")
 DEFAULT_WORDS, MIN_WORDS, MAX_WORDS = 220, 40, 500  # Studio's own bounds for limits.max_words
+LIMIT, CHECK_LIMIT = 40_000, 80_000  # Studio's own input limits (Marketing agent, 22 Nov): community-answer 40 000, checker-short-formats 80 000; held here so the registry's per-workflow budget change cannot break this module
 BODY_CAP = 6_000  # a pasted thread longer than this is cut (Studio's input is capped well below; the budget check still applies)
 # the short-format checker needs only the answer, the facts and the thread's topic: a community answer has no reader, angle or call to action (the registry's spec for the checker call must not ask for them)
 CHECK_REQUIRED = ("format", "channel", "piece.body_md", "approved_facts", "brief.topic")
@@ -80,10 +81,10 @@ def _head(src: Source, step: str) -> dict[str, Any]:
     return {"channel": src.channel, "channel_type": src.channel_type, "step": step or src.step, "format": FORMAT}
 
 
-def _refuse_big(out: dict[str, Any]) -> None:
-    if (n := v2_inputs.size_of(out)) > BUDGET:
+def _refuse_big(out: dict[str, Any], limit: int) -> None:
+    if (n := v2_inputs.size_of(out)) > limit:
         biggest = max(out, key=lambda k: len(str(out[k])))
-        raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, budget {BUDGET:,}): {biggest} is the big one. Nothing was spent.")
+        raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, limit {limit:,}): {biggest} is the big one. Nothing was spent.")
 
 
 def build(src: Source) -> dict[str, Any]:
@@ -91,11 +92,11 @@ def build(src: Source) -> dict[str, Any]:
     spec = SPECS[NAME]
     thread = thread_of(src)
     out = {**_head(src, "draft"), "thread": thread, "allow_links": allow_links(src), "limits": {"max_words": max_words(src)}, "client_permissions": src.old.get("client_permissions") or []}
-    out["approved_facts"] = v2_inputs._facts(src, BUDGET // 2)  # noqa: SLF001 - the shared F1..Fn builder; the facts get at most half the budget so a long thread still fits
+    out["approved_facts"] = v2_inputs._facts(src, LIMIT - 8_000)  # noqa: SLF001 - the shared F1..Fn builder; the facts leave 8 000 characters for the thread (cut at 6 000) and the head
     out = {k: v for k, v in out.items() if k in spec.keys}
     if not thread.get("title") or not thread.get("body"):
         raise Refused(THREAD_MISSING)
-    _refuse_big(out)
+    _refuse_big(out, LIMIT)
     if gone := v2_inputs.missing(spec, out):
         raise Refused(v2_inputs.contract.pre_send_message(v2_inputs._contract(spec), gone))  # noqa: SLF001
     return out
@@ -106,9 +107,9 @@ def build_check(src: Source, answer: str) -> dict[str, Any]:
     thread = thread_of(src)
     body = _text(answer)
     out = {**_head(src, "check"), "piece": {"body_md": body} if body else {}, "brief": {"topic": thread["title"]} if thread.get("title") else {}, "limits": {"max_words": max_words(src)},
-           "approved_facts": v2_inputs._facts(src, BUDGET // 2)}  # noqa: SLF001
+           "approved_facts": v2_inputs._facts(src, CHECK_LIMIT - 8_000)}  # noqa: SLF001
     out = {k: v for k, v in out.items() if k in CHECK_KEYS}
-    _refuse_big(out)
+    _refuse_big(out, CHECK_LIMIT)
     if gone := v2_inputs.missing(CHECK_SPEC, out):
         raise Refused(v2_inputs.contract.pre_send_message(v2_inputs._contract(CHECK_SPEC), gone))  # noqa: SLF001
     return out
