@@ -926,7 +926,7 @@ export const useWorkflowSaveTemplate = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * The admin switch: test (the stub inside the CRM) or live (the agents for this kind of channel). Live is refused with the reason unless every agent has a ready Studio slot and the daily spend cap is above 0. Never automatic.
+ * The switch: test (the stub inside the CRM, a marketing admin) or live (the CEO only) (the agents for this kind of channel). Live is refused with the reason unless every agent has a ready Studio slot and the daily spend cap is above 0. Never automatic.
  * @summary Workflow Agent Mode
  */
 export const getWorkflowAgentModeUrl = (channelId: string,) => {
@@ -1489,7 +1489,7 @@ export function useWorkflowSpendCap<TData = Awaited<ReturnType<typeof workflowSp
 
 
 /**
- * Set the daily cap in US dollars: a number from 0 to 10,000, otherwise 422 with the reason. The in-CRM stub agent is never counted or refused.
+ * Set the daily cap in US dollars: a number from 0 to 10,000, otherwise 422 with the reason. A cap above 0 is the CEO's to set (403 for anyone else); 0 and Reset are for any marketing admin. The in-CRM stub agent is never counted or refused.
  * @summary Workflow Save Spend Cap
  */
 export const getWorkflowSaveSpendCapUrl = () => {
