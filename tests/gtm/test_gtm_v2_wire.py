@@ -89,3 +89,11 @@ def test_a_test_piece_keeps_its_tag_when_the_agents_title_drops_it():
     marked = SimpleNamespace(brief={"topic": "TEST: late go-lives"}, theme=None)
     assert v2_inputs.keep_test_tag(marked, "Why go-lives slip") == "[TEST] Why go-lives slip" and v2_inputs.keep_test_tag(marked, "[TEST] Why go-lives slip") == "[TEST] Why go-lives slip"
     assert v2_inputs.keep_test_tag(SimpleNamespace(brief={"topic": "Why go-lives slip"}, theme="Encore"), "Why go-lives slip") == "Why go-lives slip" and v2_inputs.keep_test_tag(SimpleNamespace(brief=None, theme="TEST Encore"), "A title") == "[TEST] A title"
+
+
+def test_the_long_checker_never_reads_clean_when_a_line_is_unsupported():
+    env = _env("Checker", {"verdict": "pass", "checks": [{"id": "c1", "result": "pass", "detail": "ok", "fix": ""}], "claims": [{"claim": "Beacon cuts setup by 60%", "supported": False, "source": "approved_facts[2]"}], "open_questions": []})
+    got = pipeline.answer(env)["check"]
+    assert got["verdict"] == "flag" and got["unsupported_lines"] == ["Beacon cuts setup by 60%"] and "not supported" in got["summary"]  # pass lowered to flag
+    short = pipeline.answer({**env, "workflow": "Mkt v2 Checker Short Formats"})["check"]
+    assert short["verdict"] == "pass"  # the short-format checker is read as before

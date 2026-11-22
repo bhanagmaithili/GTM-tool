@@ -70,11 +70,15 @@ def test_a_missing_field_is_named_before_any_call_and_too_large_is_refused():
         v2_inputs.shape("social-drafter", v2_inputs.Source(channel="x", brief={**BRIEF, "topic": "t" * 70_000}, old=OLD))  # a field that cannot be shrunk
 
 
-def test_only_the_checker_keeps_the_existing_payload_longform_and_framer_have_builders():
-    assert v2_inputs.shape("checker", _src()) is None  # H5c's checker: still the existing payload until its module lands
+def test_no_workflow_keeps_the_existing_payload_any_more():
+    from gtm.modules.content_sequences.v2_specs import SPECS as ALL
+
+    assert not any(spec.legacy for spec in ALL.values())  # longform, framer and the long checker all have builders now
     assert v2_inputs.shape("longform", _src()) is not None
-    with pytest.raises(v2_inputs.Refused, match="missing cta.route"):  # the framer has its own builder now: a package with no CTA route, page address or site map is refused by name
+    with pytest.raises(v2_inputs.Refused, match="missing cta.route"):  # the framer: a package with no CTA route, page address or site map is refused by name
         v2_inputs.shape("framer-packager", _src(step="package"))
+    with pytest.raises(v2_inputs.Refused, match="long-form Checker reads articles"):  # the long checker: not for a social post
+        v2_inputs.shape("checker", _src(step="recheck"))
 
 
 def test_the_dry_run_gives_key_names_and_sizes_never_values():

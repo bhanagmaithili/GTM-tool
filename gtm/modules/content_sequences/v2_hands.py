@@ -7,7 +7,7 @@ from typing import Any
 
 from contextvars import ContextVar
 
-from gtm.modules.content_sequences import v2_community, v2_email, v2_framer, v2_linkedin, v2_longform, v2_registry, v2_script
+from gtm.modules.content_sequences import v2_checker, v2_community, v2_email, v2_framer, v2_linkedin, v2_longform, v2_registry, v2_script
 from gtm.modules.content_sequences.v2_common import LIMITS, Source, _head, _piece, _signed, _cta, _text, _brief, _facts
 from gtm.modules.content_sequences.v2_specs import SPECS, Spec
 
@@ -146,3 +146,19 @@ v2_registry.register("email-drafter", _outer("email-drafter", v2_email.build_dra
 v2_registry.register("brevo-packager", _outer("brevo-packager", v2_email.build_package, _brevo_inner), _brevo_read, SPECS["brevo-packager"])
 v2_registry.register("longform", lambda src, room: v2_longform.build_longform(src), _longform_read, v2_longform.SPEC)
 v2_registry.register("framer-packager", lambda src, room: v2_framer.build(src), _framer_read, Spec(v2_framer.NAME, None, v2_framer.REQUIRED, v2_framer.KEYS))
+
+
+def _checker_read(parsed: dict[str, Any], result: dict[str, Any], out: dict[str, Any]) -> dict[str, Any]:
+    """The long-form Checker (workflow "Mkt v2 Checker", not the short-format one): its verdict, checks and claims are read by the shared check reader; a line no approved fact supports is always flagged, so a pass is lowered to flag (v2_checker's rule). It does not call v2_checker.read (that reads through v2_wire: a loop)."""
+    if _workflow(parsed).strip() != "mkt v2 checker" or not isinstance(out.get("check"), dict):
+        return out
+    check = out["check"]
+    lines = v2_checker.unsupported_lines(check)
+    check = {**check, "unsupported_lines": lines}
+    if lines and check.get("verdict") == "pass":
+        n = len(lines)
+        check["verdict"], check["summary"] = "flag", f"Checker: flag. {n} line{'s' if n != 1 else ''} not supported by an approved fact (the Checker's own verdict was pass)."
+    return {**out, "check": check}
+
+
+v2_registry.register("checker", lambda src, room: v2_checker.build(src), _checker_read, v2_checker.SPEC)

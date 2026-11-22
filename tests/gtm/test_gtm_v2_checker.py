@@ -36,8 +36,7 @@ def _src(kind="article", channel="Blog", brief=BRIEF, **old) -> Source:
 
 
 def test_before_this_hand_the_long_checker_had_no_builder_and_kept_the_old_payload():
-    if SPECS["checker"].legacy:  # until the registry takes this module in, v2_inputs has no builder for it and the 42-key payload goes as it was
-        assert v2_inputs.shape("checker", _src()) is None
+    assert v2_inputs.shape("checker", _src()) is not None and not SPECS["checker"].legacy  # integrated: the registry builds it (before: no builder, the 42-key payload went)
     assert v2_checker.SPEC.name == v2_checker.NAME == "checker" and not v2_checker.SPEC.legacy
 
 
