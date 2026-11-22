@@ -10,7 +10,12 @@ from typing import Any
 from gtm.modules.content_sequences.v2_specs import Spec
 
 LIMITS = {"social": {"max_chars": 1300, "variants": 1}, "email": {"max_words": 400}, "community": {"max_words": 220}, "script": {"max_seconds": 120}, "research": {"max_keywords": 20, "max_sources": 8}}
-KIND_FORMAT = {"post": "social", "share_kit": "social", "founder_post": "social", "newsletter": "email", "video": "script", "message": "community"}
+KIND_FORMAT = {"post": "social", "share_kit": "social", "founder_post": "social", "newsletter": "email", "video": "script", "message": "community"}  # the kinds the short checker knows: ANY other kind has no format (format_of is None, _fmt refuses): never "social" by default
+ANSWER_FORMAT = "community"  # the short checker's format word for an AI answer: ONE constant. The live checker accepts only social, community, email and script and REFUSES "answer" (Marketing agent, 23 Nov): it holds the answer to max_words 600 (up to 720 with its 20% leeway) under community's tone rules, which are untested on an answer (a known risk)
+ANSWER_LIMITS = {"min_words": 150, "max_words": 600}  # an AI answer's length: the drafter gets both (v2_ai_answer); the checker gets only max_words (ANSWER_CHECK_LIMITS): community has no minimum
+ANSWER_CHECK_LIMITS = {"max_words": ANSWER_LIMITS["max_words"]}
+ANSWER_ALLOW_LINKS = True  # the community checker refuses links unless told they are allowed, and an AI answer links to Beacon's own pages
+NO_FORMAT = "No checker format for this kind of piece ({kind}). A person checks it. Nothing was spent."
 SPACE_MISSING = "Not sent to Studio: set Internal chat space (name only) on the channel first. Nothing was spent."  # NO default space: a person types it on the channel (template field internal_chat_space)
 COMPANY_PROFILE = {"id": "beacon-company-page", "name": "Beacon", "type": "company"}
 
@@ -82,10 +87,29 @@ def _cta(src: Source) -> dict[str, Any] | None:
     return {"destination_url": url} if url else None
 
 
-def _fmt(src: Source) -> str:
+def is_answer(src: Source) -> bool:
+    """An AI answers piece: its channel type says so (the run), else its channel's registry type (a read made before the run has a type)."""
+    from gtm.modules.marketing_plan import channel_types  # noqa: PLC0415
+
+    entry = channel_types.entry_of(src.channel)
+    return src.channel_type == "ai_answers" or (not src.channel_type and entry is not None and entry.type == "ai_answers")
+
+
+def format_of(src: Source) -> str | None:
+    """The short formats' word for this piece: an AI answer, a community channel, or a kind in KIND_FORMAT; None for any other kind (never a guess)."""
+    if is_answer(src):
+        return ANSWER_FORMAT
     if "community" in src.channel.lower() or "reddit" in src.channel.lower():
         return "community"
-    return KIND_FORMAT.get(src.kind or "", "social")
+    return KIND_FORMAT.get(src.kind or "")
+
+
+def _fmt(src: Source) -> str:
+    """``format_of``, or a plain refusal BEFORE any call for a kind that has no short-format checker (it was 'social' for every unknown kind: a 2 600 character answer failed as a 1 300 character post)."""
+    word = format_of(src)
+    if word is None:
+        raise Refused(NO_FORMAT.format(kind=src.kind or "no kind"))
+    return word
 
 
 def _max_chars(src: Source, default: int) -> int:

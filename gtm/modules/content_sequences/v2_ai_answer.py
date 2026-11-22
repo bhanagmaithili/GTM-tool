@@ -14,11 +14,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from gtm.modules.content_sequences import v2_inputs, v2_results
+from gtm.modules.content_sequences.v2_common import ANSWER_LIMITS
 from gtm.modules.content_sequences.v2_specs import BRIEF, Spec, budget_of
 
 NAME = "ai-answer"
 FORMAT = "answer"
-MIN_WORDS, MAX_WORDS = 150, 600
+MIN_WORDS, MAX_WORDS = ANSWER_LIMITS["min_words"], ANSWER_LIMITS["max_words"]  # one source: the checker is held to the same numbers (v2_common)
 KEYS = ("crm_run_id", "channel", "channel_type", "step", "format", "brief", "voice", "limits", "approved_facts", "client_permissions", "own_pages")
 SPEC = Spec(NAME, FORMAT, ("format", "channel", "approved_facts", *BRIEF), KEYS, limit=40_000)  # the lowest limit until Studio's own is known
 MAX_OWN_PAGES = 40
@@ -50,11 +51,33 @@ def own_pages(src: v2_inputs.Source) -> list[dict[str, str]]:
     return out[:MAX_OWN_PAGES]
 
 
+def scoped_facts(src: v2_inputs.Source, facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each approved fact WITH what limits its use, from what the CRM holds on it: the customer it is about (null for a Beacon-wide fact), ``one_customer_only`` (a customer's fact is never mixed with another customer's in one answer), the customer's permission
+    flags in force (name_ok, quote_ok, numbers_ok, logo_ok) and its scope notes, and when the fact expires. The customer is the claims audit's display name (an anonymised customer is already its stand-in: a real name never goes)."""
+    audit = src.old.get("claims_audit_inputs") if isinstance(src.old.get("claims_audit_inputs"), dict) else {}
+    held = {str(f.get("fact_id")): f for f in audit.get("facts") or [] if isinstance(f, dict)}
+    perms = {_text(p.get("client")).lower(): p for p in src.old.get("client_permissions") or [] if isinstance(p, dict)}
+    out = []
+    for fact in facts:
+        record = held.get(str(src.fact_ids.get(fact["id"], "")), {})
+        customer = _text(record.get("display_name"))
+        item: dict[str, Any] = {**fact, "customer": customer or None, "one_customer_only": bool(customer)}
+        if customer and (p := perms.get(customer.lower())):
+            item["permissions"] = {k: bool(p.get(k)) for k in ("name_ok", "quote_ok", "numbers_ok", "logo_ok")}
+            if notes := [str(n) for n in p.get("notes") or [] if str(n).strip()]:
+                item["scope"] = "; ".join(notes)
+        if _text(record.get("expires_on")):
+            item["expires_on"] = _text(record.get("expires_on"))
+        out.append(item)
+    return out
+
+
 def build(src: v2_inputs.Source) -> dict[str, Any]:
     """The drafter's input, or ``Refused`` (plain reason, nothing spent) naming the brief field that is missing or the size."""
     out = v2_inputs.generic_draft(SPEC, src)  # brief, approved facts as F1..Fn, client permissions, and every v2 gate: a missing required brief field is named here
     out["format"], out["limits"], out["own_pages"] = FORMAT, {"min_words": MIN_WORDS, "max_words": MAX_WORDS}, own_pages(src)
     out.pop("voice_style", None)
+    out["approved_facts"] = scoped_facts(src, out["approved_facts"])
     if voice := (src.old.get("author_voice") or {}).get("samples"):
         samples = [s["text"] if isinstance(s, dict) else str(s) for s in voice if (s.get("text") if isinstance(s, dict) else s)]
         if samples:

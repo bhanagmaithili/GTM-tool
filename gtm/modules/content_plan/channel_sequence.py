@@ -18,8 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content_plan import flag
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord
-from gtm.modules.marketing_plan import channel_template
+from gtm.modules.marketing_plan import channel_template, channel_types
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
+
+ANSWER_KIND = "article"  # an AI answers piece is an article by kind whatever the saved template says (a template saved before this said "post": a 2 600 character answer then failed as a 1 300 character post, on the Post approval chain): the format, the limits and the chain follow the channel TYPE
+_NONE = type("NoEntry", (), {"type": None})()
 
 
 async def of_run(session: AsyncSession, run: Run) -> ContentSequenceRecord | None:
@@ -34,7 +37,7 @@ async def of_run(session: AsyncSession, run: Run) -> ContentSequenceRecord | Non
     now = datetime.now(UTC).replace(tzinfo=None)
     return ContentSequenceRecord(  # the content record has no workspace column (it is Marketing's by table); the name is not the Sales Sequence the workspace guard watches
         id=row.id, name=row.name, channel=row.name, program=(motion.program_value or motion.key) if motion is not None else None,
-        theme_request=template.theme_request, persona=template.persona, motion=channel_template.effective_motion(template.motion), piece_kind=template.piece_kind, rhythm=template.rhythm, interval_days=template.interval_days,
+        theme_request=template.theme_request, persona=template.persona, motion=channel_template.effective_motion(template.motion), piece_kind=ANSWER_KIND if (channel_types.entry_of(row.name) or _NONE).type == "ai_answers" else template.piece_kind, rhythm=template.rhythm, interval_days=template.interval_days,
         start_date=run.period_start if isinstance(run.period_start, date) else date.today(), status="approved",
         owner_id=template.owner_id or row.owner_user_id, approver_id=approvers[0] if approvers else row.approver_user_id,
         approver_role=None if approvers or row.approver_user_id else row.approver_role, second_approver_id=approvers[1] if len(approvers) > 1 else None, second_approver_role=None,

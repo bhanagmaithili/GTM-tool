@@ -268,7 +268,7 @@ def defaults_for(type_key: str | None) -> ChannelTemplate:
     steps = [TemplateStep(kind=kind_of_step(name), label=name, offset_days=min(n, 365), **({"who": "person"} if people_only else {}), **({"starts": timing[name][0], "due": timing[name][1]} if name in timing else {}),
                           **_acting(type_key, name))
              for n, name in enumerate(ctype.steps if ctype else ())]
-    return ChannelTemplate(steps=steps, rhythm="once" if people_only else "weekly")
+    return ChannelTemplate(steps=steps, rhythm="once" if people_only else "weekly", **({"piece_kind": "article"} if type_key == "ai_answers" else {}))
 
 
 def template_of(setup: dict[str, Any] | None) -> ChannelTemplate | None:

@@ -182,7 +182,7 @@ async def test_the_dry_run_proves_the_pass_line_with_in_memory_overrides_and_wri
 @pytest.mark.parametrize("text", ["Beacon cut setup from 10 to 4 weeks for a mid-size HRTech. " * 4, "Beacon’s “go-live” took 4 weeks — not 10. " * 5])
 def test_too_many_facts_are_trimmed_to_fit_never_refused(text):
     facts = [{"fact_id": f"u-{i}", "text": f"{i}: {text}", "source_id": "s"} for i in range(600)]  # ASCII, and curly quotes (each counts 6 characters on the wire)
-    src = v2_inputs.Source(channel="Employee share kit", brief=BRIEF, old={**OLD, "approved_facts": facts}, settings=SETTINGS)
+    src = v2_inputs.Source(channel="Employee share kit", kind="post", brief=BRIEF, old={**OLD, "approved_facts": facts}, settings=SETTINGS)
     out = v2_inputs.shape("social-drafter", src)
     n = len(out["approved_facts"])
     assert 0 < n < 600 and v2_inputs.size_of(out) <= BUDGET and v2_inputs.size_of({**out, "crm_run_id": "x" * 36}) < MAX_CHARS  # trimmed, newest first, and under the limit as sent
@@ -212,9 +212,9 @@ def test_the_checker_carries_the_drafters_character_limit():
 def test_an_empty_approved_facts_or_empty_proof_points_is_missing_for_the_drafter_and_the_checker():
     for name in ("social-drafter", "checker-short-formats"):
         with pytest.raises(v2_inputs.Refused, match="approved_facts"):
-            v2_inputs.shape(name, v2_inputs.Source(channel="x", step="recheck", brief=BRIEF, old={**OLD, "approved_facts": []}, settings=SETTINGS))
+            v2_inputs.shape(name, v2_inputs.Source(channel="x", kind="post", step="recheck", brief=BRIEF, old={**OLD, "approved_facts": []}, settings=SETTINGS))
         with pytest.raises(v2_inputs.Refused, match="brief.proof_points"):
-            v2_inputs.shape(name, v2_inputs.Source(channel="x", step="recheck", brief={**BRIEF, "proof_points": []}, old=OLD, settings=SETTINGS))
+            v2_inputs.shape(name, v2_inputs.Source(channel="x", kind="post", step="recheck", brief={**BRIEF, "proof_points": []}, old=OLD, settings=SETTINGS))
 
 
 def test_the_call_to_action_is_optional_for_the_drafters_and_the_packagers_and_sent_only_when_there_is_one():
@@ -223,7 +223,7 @@ def test_the_call_to_action_is_optional_for_the_drafters_and_the_packagers_and_s
     assert "cta" not in v2_inputs.shape("internal-chat-packager", src) and "cta" not in v2_inputs.shape("linkedin-packager", src)
     bare = {k: v for k, v in BRIEF.items() if k not in ("cta", "call_to_action")}
     for name in ("social-drafter", "email-drafter", "script-drafter", "checker-short-formats"):
-        out = v2_inputs.shape(name, v2_inputs.Source(channel="Employee share kit", step="draft", brief=bare, old=OLD, settings=SETTINGS))
+        out = v2_inputs.shape(name, v2_inputs.Source(channel="Employee share kit", kind="post", step="draft", brief=bare, old=OLD, settings=SETTINGS))
         assert "call_to_action" not in out["brief"] and "None" not in json.dumps(out["brief"])  # the key is absent, never "None" or ""
     with_link = v2_inputs.shape("social-drafter", v2_inputs.Source(channel="Employee share kit", brief=BRIEF, old=OLD, settings=SETTINGS))
     assert with_link["brief"]["call_to_action"] == "Book a demo"
@@ -271,7 +271,7 @@ def test_the_registry_plugs_a_workflow_in_with_one_register_call_and_the_rest_ke
 def test_the_channels_maximum_length_is_the_drafters_max_chars_and_the_checkers_limit():
     def limits(**settings):
         s = {**SETTINGS, **settings}
-        return (v2_inputs.shape("social-drafter", _src().__class__(channel="Employee share kit", brief=BRIEF, old=OLD, settings=s))["limits"], v2_inputs.shape("checker-short-formats", _src(step="recheck").__class__(channel="Employee share kit", step="recheck", brief=BRIEF, old=OLD, settings=s))["limits"])
+        return (v2_inputs.shape("social-drafter", _src().__class__(channel="Employee share kit", kind="post", brief=BRIEF, old=OLD, settings=s))["limits"], v2_inputs.shape("checker-short-formats", _src(step="recheck").__class__(channel="Employee share kit", kind="post", step="recheck", brief=BRIEF, old=OLD, settings=s))["limits"])
 
     assert limits(max_length=900) == ({"max_chars": 900, "variants": 1}, {"max_chars": 900})  # one source for both
     assert limits() == ({"max_chars": 1300, "variants": 1}, {"max_chars": 1300}) and limits(max_length=50)[0]["max_chars"] == 1300 and limits(max_length="x")[0]["max_chars"] == 1300  # no number, or out of the contract's 200-3000: the default
@@ -308,7 +308,7 @@ def test_brief_gap_sets_the_run_waiting_and_the_dry_run_goes_through_the_same_ga
 def test_every_drafter_and_long_form_builder_passes_with_no_call_to_action_and_the_packagers_refuse_only_a_link_placeholder():
     bare = {k: v for k, v in BRIEF.items() if k not in ("cta", "call_to_action")}
     for name in ("social-drafter", "email-drafter", "script-drafter", "checker-short-formats", "longform"):
-        out = v2_inputs.shape(name, v2_inputs.Source(channel="Employee share kit", step="draft", brief=bare, old=OLD, settings=SETTINGS))
+        out = v2_inputs.shape(name, v2_inputs.Source(channel="Employee share kit", kind="post", step="draft", brief=bare, old=OLD, settings=SETTINGS))
         assert "call_to_action" not in out["brief"] and "None" not in json.dumps(out["brief"])
     holed = {**OLD, "piece": {**OLD["piece"], "body": "Book here: {{LINK}}"}, "cta": {}}
     for name in ("internal-chat-packager", "linkedin-packager", "brevo-packager"):

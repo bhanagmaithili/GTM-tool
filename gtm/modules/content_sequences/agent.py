@@ -17,7 +17,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent_binding, agent_gate, agent_silent, agent_spend, stage_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs, v2_inputs
+from gtm.modules.content_sequences import gap_link, agent_binding, agent_gate, agent_silent, agent_spend, stage_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs, v2_inputs
 from gtm.modules.content_sequences.agent_parts import MAX_DRAFTS, drafts_in  # noqa: F401 - drafts_in is re-exported (agent.drafts_in)
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -83,7 +83,7 @@ async def ensure_piece(session: AsyncSession, seq: Sequence, run: Run, drafter: 
     if piece is not None:
         return piece
     piece = Piece(id=uuid.uuid4(), kind=seq.piece_kind, title=f"{seq.name} ({run.period_start.isoformat()})"[:300], channel=seq.channel, program=seq.program, body="", status="draft", author_id=drafter,
-                  owner_id=drafter, approver_id=seq.approver_id, created_by_id=seq.owner_id, created_at=now, updated_at=now)  # fmt: skip
+                  owner_id=drafter, approver_id=seq.approver_id, created_by_id=seq.owner_id, created_at=now, updated_at=now, finding_id=await gap_link.of_run(session, run))  # fmt: skip  # an AI answers slot made from a gap links its piece to that gap
     session.add(piece)
     await session.flush()
     session.add(PieceEvent(piece_id=piece.id, kind="created", by_id=None, body=f"Started by the sequence {seq.name}", created_at=now))

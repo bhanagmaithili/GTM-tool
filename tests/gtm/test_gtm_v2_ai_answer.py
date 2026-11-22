@@ -41,7 +41,7 @@ def test_the_input_is_exactly_the_contracts_shape():
     assert out["format"] == "answer" and out["limits"] == {"min_words": 150, "max_words": 600} and out["channel"] == "AI answers (AEO)"
     assert set(out["brief"]) == {"topic", "reader", "angle", "proof_points", "call_to_action"} and out["brief"]["call_to_action"] == "See how Beacon works"
     assert out["own_pages"] == [{"url": "https://beacon.li/implementation", "title": "Implementation", "summary": "How it works"}]  # only http(s) pages with a url
-    assert set(out["approved_facts"][0]) == {"id", "fact"} and "voice_style" not in out and out["client_permissions"] == []
+    assert set(out["approved_facts"][0]) == {"id", "fact", "customer", "one_customer_only"} and "voice_style" not in out and out["client_permissions"] == []  # the scope travels with each fact
     assert v2_inputs.size_of(out) < 40_000
 
 
@@ -66,3 +66,21 @@ def test_the_answer_reads_as_a_draft_and_the_reasons_it_must_not_go_on_are_named
     assert v2_ai_answer.read({"title": "x"}, src) is None and v2_ai_answer.read(None, src) is None
     bad = v2_ai_answer.read({"answer_md": "Go to https://other.example/page now.", "truncated": True, "markers_left": ["[to confirm]"]}, src)
     assert bad is not None and len(bad.problems) == 3 and "cut off" in bad.problems[0] and "other.example" in bad.problems[2]
+
+
+def test_each_approved_fact_goes_with_its_customer_and_its_limits_and_a_beacon_wide_fact_says_so():
+    old = {**OLD, "approved_facts": [{"fact_id": "u1", "text": "Acme cut onboarding to 6 weeks", "source_id": "s1"}, {"fact_id": "u2", "text": "Beacon is an AI implementation platform", "source_id": "s2"}],
+           "claims_audit_inputs": {"facts": [{"fact_id": "u1", "expires_on": "2027-01-31", "approved_wording": "x", "display_name": "Acme"}], "permissions": []},
+           "client_permissions": [{"client": "Acme", "name_ok": True, "quote_ok": False, "numbers_ok": True, "logo_ok": False, "notes": ["Case study only", "No logo"]}]}
+    out = v2_ai_answer.build(_src(old=old))
+    acme, wide = out["approved_facts"]
+    assert acme["id"] == "F1" and acme["customer"] == "Acme" and acme["one_customer_only"] is True and acme["scope"] == "Case study only; No logo" and acme["expires_on"] == "2027-01-31"
+    assert acme["permissions"] == {"name_ok": True, "quote_ok": False, "numbers_ok": True, "logo_ok": False}
+    assert wide["customer"] is None and wide["one_customer_only"] is False and "scope" not in wide and "permissions" not in wide
+    assert "u1" not in json.dumps(out)  # the CRM's own ids stay home: Studio sees F1, F2
+
+
+def test_the_beacon_pages_the_answer_may_link_to_go_with_it_up_to_forty():
+    pages = [{"url": f"https://beacon.li/p{i}", "title": f"Page {i}", "summary": ""} for i in range(60)]
+    out = v2_ai_answer.build(_src(old={**OLD, "own_pages": pages}))
+    assert len(out["own_pages"]) == 40 and set(out["own_pages"][0]) == {"url", "title", "summary"}

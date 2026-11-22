@@ -103,6 +103,11 @@ async def apply(session: Any, studio: Any, run: Any, seq: Any, piece: Any, paylo
 
     from gtm.modules.content_sequences import template_inputs  # noqa: PLC0415
 
+    if name == "ai-answer":  # the Beacon pages the answer may link to (up to 40, title and address; the customers the piece must not name stay out), as the drafter contract wants them
+        from gtm.modules.content_sequences import internal_links, pipeline  # noqa: PLC0415
+
+        pages = await internal_links.for_brief(session, channel=seq.channel, program=seq.program, hidden=await pipeline.anonymous_names(session, piece), cap=40)
+        payload = {**payload, "own_pages": [{"url": p["url"], "title": p["title"], "summary": ""} for p in pages]}
     entry = channel_types.entry_of(seq.channel)
     settings = (await load(session)).event_sweeps or {}
     content = await template_inputs.template_of(session, seq.channel) or {}  # the channel's Content template (Maximum length)

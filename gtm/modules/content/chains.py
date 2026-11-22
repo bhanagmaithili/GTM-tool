@@ -123,6 +123,11 @@ async def save(session: AsyncSession, current: dict, change: dict[str, list[Chai
 
 async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
     """On Send for review: copy this kind's chain onto the piece, each step resolved to a person, and point it at step one. No chain set: nothing changes."""
+    from gtm.modules.content import new_flow_chain  # noqa: PLC0415
+
+    if (own := await new_flow_chain.chain_for(session, piece)) is not None:  # an AI answers slot piece: the channel's own steps (Author review, then Approval), never the Post chain
+        piece.chain, piece.chain_step, piece.approver_id = own, 0, uuid.UUID(own[0]["approver_id"])
+        return
     every = (await stored(session)).get(piece.kind) or []
     steps = [s for s in every if int(s.get("stage") or 1) == piece.stage]  # a video in its second stage goes through the steps marked 2
     if not steps:

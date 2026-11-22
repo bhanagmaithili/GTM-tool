@@ -120,10 +120,19 @@ async def decorate(session: AsyncSession, pieces: list[Piece], items: list[Conte
         if record is not None:  # an old channel reads exactly as before: no call to action or editor choice of its own
             item.cta_text, item.cta_route, item.editor = piece.cta_text, piece.cta_route, piece.editor
         item.new_flow = record is not None
-        item.checker_label = checkers.label_of(_template(record).get("checker")) if record else None  # which checker the channel names; none for None, unset or a checker that does not exist
+        item.checker_label = checker_label(record) if record else None  # the checker that really runs (the check step's agent); else the channel's Checker choice; none for None, unset or one that does not exist
         item.rich_editor = rich_editor(piece, record)
         item.cover_file_id, item.attachment_count = (piece.cover_file_id, n_files.get(piece.id, 0)) if record else (None, 0)
         item.required_missing = [MissingField(field=f, reason=r) for f, r in missing(piece, record, n_files.get(piece.id, 0))] if record else []
+
+
+def checker_label(record: ChannelRecord) -> str | None:
+    """Which checker the piece page says checked it: the agent the channel template's check step names (the short-format checker on a short channel), else the Content template's Checker choice (a channel with no named agent)."""
+    from gtm.modules.marketing_plan import channel_template  # noqa: PLC0415
+
+    template = channel_template.template_of(record.setup)
+    step = next((s for s in template.steps if s.enabled and s.agent_action == "checker" and s.studio_agent), None) if template else None
+    return (checkers.label_of_agent(step.studio_agent) if step else None) or checkers.label_of(_template(record).get("checker"))
 
 
 def max_length(record: ChannelRecord) -> int:

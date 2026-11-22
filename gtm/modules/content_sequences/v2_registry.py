@@ -44,10 +44,11 @@ def register_variant(name: str, fmt: str, build: Build, spec: Spec) -> None:
 
 def pick(name: str, src: Any) -> tuple[Spec, Build | None] | None:
     """The spec and builder to use for this agent and this run: the variant for the run's format when one is registered, else the workflow's own. None when the agent has no spec at all."""
-    from gtm.modules.content_sequences.v2_common import _fmt  # noqa: PLC0415
+    from gtm.modules.content_sequences.v2_common import format_of, is_answer  # noqa: PLC0415
 
     load()
-    if (variant := VARIANTS.get((name, _fmt(src)))) is not None:
+    key = "answer" if is_answer(src) else format_of(src) or ""  # an AI answer is checked as a community format but never by the community variant (its limits and brief are a thread's)
+    if (variant := VARIANTS.get((name, key))) is not None:
         return variant
     wf = WORKFLOWS.get(name)
     spec = wf.spec if wf is not None else SPECS.get(name)

@@ -5,12 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 from gtm.modules.content_sequences import v2_registry, v2_results
-from gtm.modules.content_sequences.v2_common import LIMITS, SPACE_MISSING, Refused, Source, _brief, _max_chars, _cta, _facts, _head, _piece, _signed, _text, _voice
+from gtm.modules.content_sequences.v2_common import ANSWER_ALLOW_LINKS, ANSWER_CHECK_LIMITS, LIMITS, is_answer, SPACE_MISSING, Refused, Source, _brief, _max_chars, _cta, _facts, _head, _piece, _signed, _text, _voice
 from gtm.modules.content_sequences.v2_specs import BRIEF, SIGNED, Spec
 
 _DRAFT_KEYS = ("crm_run_id", "channel", "channel_type", "step", "format", "brief", "voice", "limits", "approved_facts", "client_permissions", "voice_style")
 SOCIAL = Spec("social-drafter", "social", ("format", "channel", "approved_facts", *BRIEF), _DRAFT_KEYS)
-CHECKER = Spec("checker-short-formats", None, ("format", "channel", "piece.body_md", "approved_facts", *BRIEF), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "brief", "limits", "approved_facts"))
+CHECKER = Spec("checker-short-formats", None, ("format", "channel", "piece.body_md", "approved_facts", *BRIEF), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "brief", "limits", "approved_facts", "allow_links"))
 CHAT = Spec("internal-chat-packager", "social", ("format", "channel", "piece.title", "piece.body_md", "space.name", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "space", "approver", "approved_at", "cta", "utm_rules"))
 
 
@@ -24,7 +24,8 @@ def build_social(src: Source, room: int) -> dict[str, Any]:
 def build_checker(src: Source, room: int) -> dict[str, Any]:
     head = _head(CHECKER, src)
     # the same cap the drafter was held to (social 1300): without it the check defaults to 3000 and an over-long post passes
-    return {**head, "piece": {k: v for k, v in _piece(src).items() if v}, "brief": _brief(src), "approved_facts": _facts(src, room), "limits": {k: (_max_chars(src, v) if k == "max_chars" else v) for k, v in LIMITS[head["format"]].items() if k != "variants"}}
+    out = {**head, "piece": {k: v for k, v in _piece(src).items() if v}, "brief": _brief(src), "approved_facts": _facts(src, room), "limits": {k: (_max_chars(src, v) if k == "max_chars" else v) for k, v in (ANSWER_CHECK_LIMITS if is_answer(src) else LIMITS[head["format"]]).items() if k != "variants"}}
+    return {**out, "allow_links": ANSWER_ALLOW_LINKS} if is_answer(src) else out  # an AI answer links to Beacon's own pages: the community check refuses links unless told they are allowed
 
 
 def build_chat(src: Source, room: int) -> dict[str, Any]:
