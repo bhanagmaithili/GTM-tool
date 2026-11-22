@@ -233,6 +233,15 @@ describe("Agent mode switch", () => {
     wrap(<SectionSteps data={data} readOnly={false} />);
     expect(screen.queryByRole("radio", { name: "Live agents" })).toBeNull(); // a project has no agents and no switch
   });
+  it("shows the read-only preflight: per stage the agent and Real / Stub / None, before Live is pressed", () => {
+    h.view = view({ agent_preflight: [{ stage: "research", label: "Research", agent: "stub (test)", kind: "stub" }, { stage: "draft", label: "Draft", agent: "social-drafter", kind: "real" }, { stage: "package", label: "Package", agent: null, kind: "none" }], template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], agent_mode: "test", steps } });
+    wrap(<SectionSteps data={data} readOnly={false} />);
+    const list = screen.getByTestId("agent-preflight");
+    expect(list.textContent).toContain("What Live would run");
+    expect(list.textContent).toContain("Researchstub (test)Stub");
+    expect(list.textContent).toContain("Draftsocial-drafterReal");
+    expect(list.textContent).toContain("PackageNo agent named: refusedNone");
+  });
   it("a marketing admin who is not the CEO sees the control disabled with the reason on test, and can still put a live channel back on test", async () => {
     h.role = "marketing_head";
     h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], agent_mode: "test", steps } });

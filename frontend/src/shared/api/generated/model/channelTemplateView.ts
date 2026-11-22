@@ -4,11 +4,14 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AgentPreflightRow } from './agentPreflightRow';
 import type { TemplateApproval } from './templateApproval';
 import type { ChannelTemplate } from './channelTemplate';
 import type { ChannelTemplateOptions } from './channelTemplateOptions';
 
 export interface ChannelTemplateView {
+  /** Read only: per stage, the agent that will run it. In Test, what Live would run; in Live, what runs now. Made by the same code as the binding. Calls nothing. */
+  agent_preflight?: AgentPreflightRow[];
   /** False for a type whose steps are done by people only (a project): the page hides agent steps, the Studio agent and the agent action. */
   allow_agent?: boolean;
   /** Whether Raghav or the CEO has approved this channel setup. */

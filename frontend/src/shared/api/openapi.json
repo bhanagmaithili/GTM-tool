@@ -5411,6 +5411,47 @@
         "title": "AgentOption",
         "type": "object"
       },
+      "AgentPreflightRow": {
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent that will run this stage; null when none is named (the run would be refused).",
+            "title": "Agent"
+          },
+          "kind": {
+            "enum": [
+              "real",
+              "stub",
+              "none"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "description": "Research, Draft, Check or Package.",
+            "title": "Label",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "label",
+          "kind"
+        ],
+        "title": "AgentPreflightRow",
+        "type": "object"
+      },
       "AgentProgress-Input": {
         "properties": {
           "branch": {
@@ -17475,6 +17516,14 @@
       },
       "ChannelTemplateView": {
         "properties": {
+          "agent_preflight": {
+            "description": "Read only: per stage, the agent that will run it. In Test, what Live would run; in Live, what runs now. Made by the same code as the binding. Calls nothing.",
+            "items": {
+              "$ref": "#/components/schemas/AgentPreflightRow"
+            },
+            "title": "Agent Preflight",
+            "type": "array"
+          },
           "allow_agent": {
             "default": true,
             "description": "False for a type whose steps are done by people only (a project): the page hides agent steps, the Studio agent and the agent action.",

@@ -301,6 +301,9 @@ async def template_detail(session: AsyncSession, channel_id: uuid.UUID) -> chann
         raise NotFound("That channel isn't in the plan.")
     view = _template_view(channel, await _approver_names(session, channel), await setup_defaults.default_approver(session))
     view.options.agents = [channel_template.AgentOption(**o) for o in await agent_defaults.options(session)]
+    from gtm.modules.marketing_plan import agent_preflight  # noqa: PLC0415 - one-way: that module reads this one's types only
+
+    view.agent_preflight = await agent_preflight.rows(session, channel.name, view.template)
     return view
 
 

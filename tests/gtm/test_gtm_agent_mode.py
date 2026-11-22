@@ -59,6 +59,9 @@ async def test_live_is_refused_until_every_agent_has_a_ready_slot_and_the_cap_is
     assert steps["Author review"]["studio_agent"] == "checker" and steps["Author review"]["agent_action"] == "checker"
     assert steps["Publish"]["studio_agent"] == "framer-packager" and steps["Publish"]["agent_action"] == "package"
     assert live["approval"]["status"] == "not_approved" and live["approval"]["changed_since"] is True  # a mode change re-opens approval
+    rows = lambda v: [(r["stage"], r["agent"], r["kind"]) for r in v["agent_preflight"]]  # noqa: E731 - the read-only preflight, made by the binding's own code
+    want = [("research", "research", "real"), ("draft", "longform", "real"), ("recheck", "checker", "real"), ("package", "framer-packager", "real")]
+    assert rows((await api.get(url, headers=ceo)).json()) == want  # Live: what runs now
     assert {o["value"]: o["selectable"] for o in live["options"]["agents"]}["longform"] is True  # offered from the CRM slots, labelled in Title Case
     again = (await api.put(url, json={**live["template"], "agent_mode": "test"}, headers=ceo)).json()
     assert again["template"]["agent_mode"] == "live"  # a plain save never changes the mode
@@ -66,6 +69,7 @@ async def test_live_is_refused_until_every_agent_has_a_ready_slot_and_the_cap_is
     steps = {s["label"]: s for s in test["template"]["steps"]}
     assert test["template"]["agent_mode"] == "test" and steps["Research"]["studio_agent"] == "stub (test)" and steps["Draft"]["studio_agent"] == "stub (test)"
     assert steps["Author review"]["studio_agent"] is None and steps["Publish"]["studio_agent"] is None and steps["Publish"]["agent_action"] is None
+    assert rows(test) == want  # Test: what Live WOULD run, shown before pressing Live
 
 
 async def test_the_agents_are_the_crm_slots_and_the_defaults_are_an_admin_setting_that_live_reads(api, db_session):

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { WorkflowChannelDetail } from "@/shared/api/generated/model";
 import { meCan } from "@/shared/session/can";
 import { useMe } from "@/shared/session/me";
-import { Segmented, toast } from "@/shared/ui";
+import { Segmented, Tag, toast } from "@/shared/ui";
 import { useChannelTemplate } from "./useChannelTemplate";
 
 /** The admin's ONE switch per channel: Test (every agent step uses the stub inside the CRM) or Live agents (the agents for this kind of channel). Live is refused with its plain reason, and nothing changes, unless every
@@ -28,6 +28,14 @@ export function AgentModeSwitch({ data }: { data: WorkflowChannelDetail }) {
         {switching ? <span className="text-xs text-fg-muted">Switching…</span> : null}
       </div>
       <p className="text-xs text-fg-muted">{mode === "live" ? "Live: the agent steps use the agents for this kind of channel. Real agents can run and cost money, within the daily spend cap." : "Test: every agent step uses the stub inside the CRM. Nothing real runs and nothing costs money."} {!view.saved ? "Save the steps first: the mode applies to the saved steps." : ""}</p>
+      {(view.agent_preflight ?? []).length ? (
+        <ul className="flex flex-col gap-0.5 text-xs" aria-label={mode === "live" ? "Agents running each stage" : "Agents Live would run"} data-testid="agent-preflight">
+          <li className="text-fg-muted">{mode === "live" ? "Running now, stage by stage:" : "What Live would run, stage by stage (nothing runs until you press Live):"}</li>
+          {(view.agent_preflight ?? []).map((r) => (
+            <li key={r.stage} className="flex items-center gap-2"><span className="w-16 text-fg-muted">{r.label}</span><span className="font-medium">{r.agent ?? "No agent named: refused"}</span><Tag color={r.kind === "real" ? "green" : r.kind === "stub" ? "gray" : "amber"}>{r.kind === "real" ? "Real" : r.kind === "stub" ? "Stub" : "None"}</Tag></li>
+          ))}
+        </ul>
+      ) : null}
       {!ceo ? <p className="text-xs text-fg-muted" data-testid="agent-mode-ceo">Only the CEO plugs in live agents.</p> : null}
       {refused ? <p role="alert" className="text-xs text-danger" data-testid="agent-mode-refused">{refused}</p> : null}
     </section>

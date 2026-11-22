@@ -190,6 +190,13 @@ class TemplateApprovalBody(BaseModel):
     approved: bool
 
 
+class AgentPreflightRow(BaseModel):
+    stage: str
+    label: str = Field(description="Research, Draft, Check or Package.")
+    agent: str | None = Field(None, description="The agent that will run this stage; null when none is named (the run would be refused).")
+    kind: Literal["real", "stub", "none"]
+
+
 class ChannelTemplateView(BaseModel):
     channel_id: uuid.UUID
     channel_name: str
@@ -202,6 +209,7 @@ class ChannelTemplateView(BaseModel):
     options: ChannelTemplateOptions
     allow_agent: bool = Field(True, description="False for a type whose steps are done by people only (a project): the page hides agent steps, the Studio agent and the agent action.")
     approval: TemplateApproval = Field(default_factory=TemplateApproval, description="Whether Raghav or the CEO has approved this channel setup.")
+    agent_preflight: list[AgentPreflightRow] = Field(default_factory=list, description="Read only: per stage, the agent that will run it. In Test, what Live would run; in Live, what runs now. Made by the same code as the binding. Calls nothing.")
 
 
 def _opts(pairs: tuple[tuple[str, str], ...]) -> list[ChannelTemplateOption]:

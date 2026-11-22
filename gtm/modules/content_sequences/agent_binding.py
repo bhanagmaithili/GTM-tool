@@ -51,13 +51,40 @@ def action_of(step) -> str | None:  # noqa: ANN001
     return None if step.kind != "agent" else ("research" if (step.label or "").strip().lower().startswith("research") else "draft")
 
 
-def _template_agent(setup: dict | None, label: str | None = None, action: str = "draft") -> str:
-    """The Studio agent the channel template names for one stage role ('' when none). CP1's shape: the draft agent and the research agent are the studio_agent of an AGENT step (agent_action draft, or research); the checker is the studio_agent of
-    the review step whose agent_action is "checker" and the packager of the publish step whose agent_action is "package" (any step kind). A step switched off is skipped; with several, the one with the run's step label, else the first named."""
-    template = channel_template.template_of(setup)
+def _agent_in(template, label: str | None, action: str) -> str:  # noqa: ANN001
     named = [s for s in (template.steps if template else []) if getattr(s, "enabled", True) and action_of(s) == action and (action in ("checker", "package") or s.kind == "agent") and (s.studio_agent or "").strip().lower() not in ("", "none")]
     pick = next((s for s in named if label and s.label == label), named[0] if named else None)
     return (pick.studio_agent or "").strip() if pick else ""
+
+
+def _template_agent(setup: dict | None, label: str | None = None, action: str = "draft") -> str:
+    """The Studio agent the channel template names for one stage role ('' when none). CP1's shape: the draft agent and the research agent are the studio_agent of an AGENT step (agent_action draft, or research); the checker is the studio_agent of
+    the review step whose agent_action is "checker" and the packager of the publish step whose agent_action is "package" (any step kind). A step switched off is skipped; with several, the one with the run's step label, else the first named."""
+    return _agent_in(channel_template.template_of(setup), label, action)
+
+
+def stage_name(template, stage: str, label: str | None = None) -> str:  # noqa: ANN001
+    """THE ONE RULE for which agent runs a stage ('' = refusal): the name on the stage's own step; else the stub for a stage whose step names none while the DRAFT agent is the stub (the all-stub channel runs locally at no cost);
+    a real draft agent is never reused for another stage. resolve and for_stage use it, and so does the read-only preflight (preflight below): one code path, no second implementation."""
+    name = _agent_in(template, label, ACTION_OF[stage])
+    return name or (STUB if stage != "draft" and _agent_in(template, None, "draft") == STUB else "")
+
+
+STAGES = ("research", "draft", "recheck", "package")
+STAGE_LABEL = {"research": "Research", "draft": "Draft", "recheck": "Check", "package": "Package"}
+
+
+def preflight(template) -> list[dict[str, str | None]]:  # noqa: ANN001
+    """What each stage the template has would run, read only: {stage, label, agent, kind} with kind real | stub | none (none = the run would be refused). Calls nothing and writes nothing."""
+    def has(stage: str) -> bool:
+        return any(getattr(s, "enabled", True) and (action_of(s) == ACTION_OF[stage] or (stage == "recheck" and s.kind == "review") or (stage == "package" and s.kind == "publish")) for s in (template.steps if template else []))
+
+    rows = []
+    for stage in STAGES:
+        if has(stage):
+            name = stage_name(template, stage)
+            rows.append({"stage": stage, "label": STAGE_LABEL[stage], "agent": name or None, "kind": "none" if not name else "stub" if name == STUB else "real"})
+    return rows
 
 
 async def _setup_of(session: AsyncSession, seq: Sequence) -> dict | None:
@@ -76,7 +103,7 @@ async def resolve(session: AsyncSession, seq: Sequence, run: Run) -> Binding | N
     if step is None:
         return refuse
     setup = await _setup_of(session, seq)
-    name = _template_agent(setup, step.label)
+    name = stage_name(channel_template.template_of(setup), "draft", step.label)
     if not name:
         return refuse
     return Binding(name=name, slot_key=None if name == STUB else f"{SLOT_PREFIX}{name}", setup=setup or {}, extra={"studio_agent": name, "contract_version": CONTRACT_VERSION})
@@ -88,9 +115,7 @@ async def for_stage(session: AsyncSession, seq: Sequence, run: Run, stage: str) 
     if not await run_steps.new_flow_on(session, seq):
         return None
     setup = await _setup_of(session, seq)
-    name = _template_agent(setup, None, ACTION_OF[stage])
-    if not name and _template_agent(setup, None, "draft") == STUB:
-        name = STUB  # (a) no agent on this stage's own step and the DRAFT agent is the stub: the stub answers this stage locally (no Studio, no cost). (b) a real draft agent is never reused for another stage; (c) a name on the stage's own step wins.
+    name = stage_name(channel_template.template_of(setup), stage)  # a name on the stage's own step wins; the stub only where the draft agent is the stub; never a real draft agent reused
     if not name:
         return Binding(name="", slot_key=None, refusal=PICK)
     return Binding(name=name, slot_key=None if name == STUB else f"{SLOT_PREFIX}{name}", setup=setup or {}, extra={"studio_agent": name, "contract_version": CONTRACT_VERSION})
