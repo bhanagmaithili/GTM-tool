@@ -32,6 +32,14 @@ describe("PublishPage", () => {
     expect(link.getAttribute("href")).toBe("/marketing/review-send");
   });
 
+  it("shows the agent's package (message, link, how to share) in the drawer", async () => {
+    show([row({ package: { message_text: "Share this in chat.", captions: [], link: "https://beacon.li/x", how_to_share: ["Paste it in the channel"] } })]);
+    fireEvent.click(await screen.findByText("Encore launch post"));
+    expect(await screen.findByRole("region", { name: "Package" })).toBeTruthy();
+    expect(screen.getByText("Share this in chat.")).toBeTruthy();
+    expect(screen.getByText("Paste it in the channel")).toBeTruthy();
+  });
+
   it("says plainly when nothing is open or ready", async () => {
     show([]);
     expect(await screen.findByText("Nothing to publish")).toBeTruthy();

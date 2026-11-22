@@ -12,11 +12,11 @@ from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_plan import flag
 from gtm.modules.content_publish import access, test_title
-from gtm.modules.content_sequences import agent_gate
+from gtm.modules.content_sequences import agent_gate, package_view
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.modules.marketing_plan import channel_types
-from gtm.modules.content_publish.schemas import Destination, FlowStep, PieceListRow, ProfileChoice, PublishRow
+from gtm.modules.content_publish.schemas import Destination, FlowStep, PackageView, PieceListRow, ProfileChoice, PublishRow
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -82,6 +82,18 @@ async def _chosen(session: DbSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, s
     return {pid: (body or "")[len(PROFILE_TAG):] for pid, body in rows}  # the last choice wins
 
 
+async def packages(session: DbSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, PackageView]:
+    """The packager's package per piece (the newest run's), for the pieces whose run holds one a person can read."""
+    found: dict[uuid.UUID, PackageView] = {}
+    for piece_id, package in (await session.execute(select(Run.piece_id, Run.package).where(Run.piece_id.in_(ids), Run.package.is_not(None)).order_by(Run.period_start, Run.created_at))).all():
+        shown = package_view.view(package)
+        if shown is not None:
+            found[piece_id] = PackageView(**shown)
+        else:
+            found.pop(piece_id, None)  # a later run's package that shows nothing replaces an earlier one
+    return found
+
+
 async def rows(session: DbSession, on: set[str], destination: Destination | None) -> list[PublishRow]:
     wanted = (await session.scalars(select(Piece).where(Piece.status.in_(("approved", "posted"))).order_by(Piece.updated_at.desc(), Piece.id).limit(500))).all()
     keys, chosen_dest = await flow_channels(session)
@@ -95,6 +107,7 @@ async def rows(session: DbSession, on: set[str], destination: Destination | None
                 pieces.append((p, d))
     choices = await profile_choices(session)
     chosen = await _chosen(session, [p.id for p, _ in pieces])
+    made = await packages(session, [p.id for p, _ in pieces])
     marked = {pid: by for pid, by in (await session.execute(select(Event.piece_id, Event.by_id).where(Event.piece_id.in_([p.id for p, _ in pieces if p.status == "posted"]), Event.kind == "posted").order_by(Event.created_at, Event.id))).all()}
     names = {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(set(marked.values()) - {None})))).all()} if marked else {}
     out = []
@@ -102,7 +115,7 @@ async def rows(session: DbSession, on: set[str], destination: Destination | None
         state = "posted" if p.status == "posted" else ("staged" if d != "linkedin" and p.publish_state in ("staged", "edited") else "ready")
         hand = p.status == "approved" and (d == "youtube" or not await tool_publish_flow.by_tool_only(session, p))  # a YouTube video is by hand even while its old tool is on
         out.append(PublishRow(piece_id=p.id, title=p.title, channel=p.channel, destination=d, state=state, publish_date=p.approved_at, text=p.body, profile=chosen.get(p.id), profiles=choices if d == "linkedin" else [],
-                              post_address=p.posted_url, posted_at=p.posted_at, posted_by=names.get(marked.get(p.id)), can_mark_posted=hand, is_test=test_title.looks_like_test(p.title), note=NOTES[d]))
+                              post_address=p.posted_url, posted_at=p.posted_at, posted_by=names.get(marked.get(p.id)), can_mark_posted=hand, is_test=test_title.looks_like_test(p.title), note=NOTES[d], package=made.get(p.id)))
     return out
 
 

@@ -11,6 +11,13 @@ export interface ProfileChoice {
   url: string | null;
 }
 
+export interface PackageView {
+  message_text: string | null;
+  captions: { label: string; text: string }[];
+  link: string | null;
+  how_to_share: string[];
+}
+
 export interface PublishRow {
   piece_id: string;
   title: string;
@@ -27,6 +34,7 @@ export interface PublishRow {
   can_mark_posted: boolean;
   is_test?: boolean;
   note: string;
+  package?: PackageView | null;
 }
 
 const KEY = ["/api/v2/content-publish"];

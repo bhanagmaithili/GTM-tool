@@ -201,6 +201,14 @@ def package_of(found: dict[str, Any] | None) -> dict[str, Any] | None:
     return part if isinstance(part, dict) and part else {"text": part} if isinstance(part, str) and part.strip() else None
 
 
+ENVELOPE_KEYS = ("workflow", "crm_run_id", "contract_version", "result", "errors", "usage", "status")
+
+
+def is_envelope(output: Any) -> bool:
+    """A Studio answer as it arrived (the contract's outer wrapper), not a package: it is never stored as one."""
+    return isinstance(output, dict) and any(key in output for key in ENVELOPE_KEYS)
+
+
 def package_reasons(found: dict[str, Any] | None) -> str:
     """The Publisher's own words inside a package that did not succeed: a string package (such as "blocked: <reason>"), or the package's reason, status and open_questions. Empty when there are none."""
     part = (found or {}).get("package")

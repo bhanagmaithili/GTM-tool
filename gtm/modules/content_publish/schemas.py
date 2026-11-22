@@ -15,6 +15,20 @@ class ProfileChoice(BaseModel):
     url: str | None = Field(description="The LinkedIn address it opens, when one is saved.")
 
 
+class PackageCaption(BaseModel):
+    label: str
+    text: str
+
+
+class PackageView(BaseModel):
+    """What the packager made for this piece, shown on the Publish step. Display only: nothing here posts or sends."""
+
+    message_text: str | None = Field(None, description="The ready message (internal chat: at most 1,800 characters).")
+    captions: list[PackageCaption] = Field(default_factory=list)
+    link: str | None = Field(None, description="The tracked link in the message.")
+    how_to_share: list[str] = Field(default_factory=list, description="Steps for the person who shares it, in order.")
+
+
 class PublishRow(BaseModel):
     piece_id: uuid.UUID
     title: str
@@ -31,6 +45,7 @@ class PublishRow(BaseModel):
     posted_by: str | None = None
     can_mark_posted: bool = Field(description="A person may mark it posted now (LinkedIn by hand only).")
     note: str = Field(description="What happens next, in plain words.")
+    package: PackageView | None = Field(None, description="The packager's package for this piece (message text, captions, link, how to share) when the run that made it holds one; empty otherwise, and for a stub's note or a raw Studio answer.")
 
 
 class PublishList(BaseModel):
