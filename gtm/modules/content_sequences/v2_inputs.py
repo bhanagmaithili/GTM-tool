@@ -14,6 +14,7 @@ from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS, Spe
 
 LIMITS = {"social": {"max_chars": 1300, "variants": 1}, "email": {"max_words": 400}, "community": {"max_words": 220}, "script": {"max_seconds": 120}, "research": {"max_keywords": 20, "max_sources": 8}}
 KIND_FORMAT = {"post": "social", "share_kit": "social", "founder_post": "social", "newsletter": "email", "video": "script", "message": "community"}
+CTA_LINK_MISSING = "Not sent to Studio: set the call-to-action link for this channel first. Nothing was spent."  # a packager with call-to-action words but no address is blocked by Studio: refused here instead of paying for it
 SPACE_MISSING = "Not sent to Studio: set Internal chat space (name only) on the channel first. Nothing was spent."  # NO default space: a person types it on the channel (template field internal_chat_space)
 COMPANY_PROFILE = {"id": "beacon-company-page", "name": "Beacon", "type": "company"}
 
@@ -51,7 +52,7 @@ def _facts(src: Source, room: int) -> list[dict[str, str]]:
         real = str(f.get("fact_id") or f.get("id") or "")
         text = str(f.get("text") or f.get("fact") or f.get("statement") or "")
         item = {"id": f"F{len(out) + 1}", "fact": text}
-        size = len(json.dumps(item, ensure_ascii=False)) + 1
+        size = len(json.dumps(item, default=str)) + 2  # the sender's own serialisation (non-ASCII counts as \\uXXXX) plus the ", " between items
         if not real or not text or used + size > room:
             continue
         out.append(item)
@@ -111,7 +112,7 @@ def _build(spec: Spec, src: Source, facts_room: int) -> dict[str, Any]:
         lib = [{"title": s.get("title"), "url": s.get("url"), "summary": s.get("summary")} for s in src.old.get("source_library") or [] if s.get("url")]
         out.update(brief={k: v for k, v in _brief(src).items() if k in ("topic", "reader")}, source_library=lib[:20], seed_urls=[s["url"] for s in lib[:3]], limits=dict(LIMITS["research"]))
     elif name == "checker-short-formats":
-        out.update(piece={k: v for k, v in _piece(src).items() if v}, brief=_brief(src), approved_facts=_facts(src, facts_room))
+        out.update(piece={k: v for k, v in _piece(src).items() if v}, brief=_brief(src), approved_facts=_facts(src, facts_room), limits={k: v for k, v in LIMITS[out["format"]].items() if k != "variants"})  # the same cap the drafter was held to (social 1300): without it the check defaults to 3000 and an over-long post passes
     else:  # the three packagers
         out.update(piece=_piece(src), **_signed(src))
         if cta := _cta(src):
@@ -145,10 +146,16 @@ def shape(name: str | None, src: Source) -> dict[str, Any] | None:
     if size_of(out) > BUDGET and "approved_facts" in out:  # shrink the facts to fit, newest first
         fixed = size_of({**out, "approved_facts": []})
         out["approved_facts"] = _facts(src, max(BUDGET - fixed, 0))
+        while out["approved_facts"] and size_of(out) > BUDGET:  # belt and braces: whatever the estimate missed, drop the oldest until it fits
+            out["approved_facts"].pop()
+            src.fact_ids.pop(f"F{len(out['approved_facts']) + 1}", None)
     if (n := size_of(out)) > BUDGET:
-        raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, Studio's limit is {MAX_CHARS:,}). Nothing was spent.")
+        biggest = max(out, key=lambda k: len(json.dumps(out[k], default=str)))
+        raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, budget {BUDGET:,}): {biggest} is the big one. Nothing was spent.")
     if spec.name == "internal-chat-packager" and not (out.get("space") or {}).get("name"):
         raise Refused(SPACE_MISSING)
+    if spec.name.endswith("-packager") and not spec.legacy and not (out.get("cta") or {}).get("destination_url") and (_text((src.old.get("cta") or {}).get("text")) or _brief(src).get("call_to_action")):
+        raise Refused(CTA_LINK_MISSING)  # the piece or its brief has call-to-action words, but no destination (the piece's own link, or the channel's Content template call-to-action link)
     if gone := missing(spec, out):
         raise Refused(contract.pre_send_message(_contract(spec), gone))
     return out
@@ -225,3 +232,12 @@ def brief_gap(run: Any, name: str, kind: str | None = None, title: str | None = 
         return None
     run.agent_state, run.agent_message = "waiting", contract.pre_send_message(_contract(spec), gone)  # the run waits with the named fields, like agent_gate.pre_send; nothing is sent
     return run.agent_message
+
+
+def keep_test_tag(run: Any, title: str) -> str:
+    """A piece made from a brief whose topic (or the run's theme) is marked TEST keeps its Test tag when the agent's title drops the marker: the tag is the title's own pattern (content.queues.is_test_title), so it is put back as "[TEST] ..."."""
+    from gtm.modules.content import queues  # noqa: PLC0415 - the content package imports content_sequences
+
+    brief = run.brief if isinstance(run.brief, dict) else {}
+    marked = queues.is_test_title(str(brief.get("topic") or "")) or queues.is_test_title(run.theme or "")
+    return f"[TEST] {title}" if marked and not queues.is_test_title(title) else title

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { formatDateTime } from "@/shared/lib/format";
+import { whenText } from "./whenText";
 import { Button, Field, Input, Select, Tag, toast } from "@/shared/ui";
 import { copyText, plainText } from "../toolpublish/copyText";
 import { PackageBlock } from "./PackageBlock";
@@ -46,11 +46,11 @@ export function PublishDrawer({ row, onClose }: { row: PublishRow; onClose: () =
         <dt className="text-fg-muted">Destination</dt>
         <dd>{DESTINATION[row.destination]}</dd>
         <dt className="text-fg-muted">Publish date</dt>
-        <dd>{row.publish_date ? formatDateTime(row.publish_date) : "Not set"}</dd>
+        <dd>{row.publish_date ? whenText(row.publish_date) : "Not set"}</dd>
         {row.state === "posted" ? (
           <>
             <dt className="text-fg-muted">Posted</dt>
-            <dd>{[row.posted_at ? formatDateTime(row.posted_at) : null, row.posted_by ? `by ${row.posted_by}` : null].filter(Boolean).join(" ") || "Yes"}</dd>
+            <dd>{[row.posted_at ? whenText(row.posted_at) : null, row.posted_by ? `by ${row.posted_by}` : null].filter(Boolean).join(" ") || "Yes"}</dd>
             <dt className="text-fg-muted">Post address</dt>
             <dd className="break-all">{row.post_address ? <a className="text-brand underline" href={row.post_address} target="_blank" rel="noreferrer">{row.post_address}</a> : "No address"}</dd>
           </>

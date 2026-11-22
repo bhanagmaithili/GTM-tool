@@ -299,7 +299,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
     who, where = stage_gate.drafted_by(studio, LABEL)  # the stub says so: no Studio call
     for number, (piece, draft) in enumerate(zip(pieces, found, strict=False), start=1):
         suffix = f" (draft {number})" if len(found) > 1 else ""
-        piece.title = (draft["title"] or f"{seq.name} ({run.period_start.isoformat()}){suffix}")[:300]
+        piece.title = v2_inputs.keep_test_tag(run, draft["title"] or f"{seq.name} ({run.period_start.isoformat()}){suffix}")[:300]
         piece.body, piece.updated_at = draft["body"], now
         piece.status, piece.owner_id = "draft", drafter  # author first, for every kind: nothing goes to an approver until the author sends it for review
         said = f"{author_first.DRAFT_COMMENT}{who} {where}. " + (f"{checker.short_line({'check': draft['check']})} See the Checker panel. " if draft["check"] and checker.short_line({"check": draft["check"]}) else "") + (f"Warning: {draft['warning']}. " if draft.get("warning") else "") + author_first.READ_FIRST

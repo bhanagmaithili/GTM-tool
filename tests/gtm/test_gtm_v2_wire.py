@@ -18,9 +18,9 @@ BLOCKED = _env("Internal Chat Packager", {"blocked": True}, status="partial", er
 
 def test_the_social_post_becomes_the_draft_and_is_never_refused_for_a_missing_title():
     found = pipeline.answer(SOCIAL)
-    drafts, _ = pipeline.draft_of(found)
+    drafts, notes = pipeline.draft_of(found)
     assert drafts[0]["body"].startswith("Your go-live is late.") and drafts[0]["title"].startswith("Founder draft")
-    assert "Variant 2" in drafts[0]["check"] and "Open questions" in drafts[0]["check"]  # extra variants and questions beside the draft
+    assert "Variant 2" in notes and "Open questions" in notes  # extra variants and questions go to the run's notes, not to a check
     assert agent_contract.answer_problem(agent_contract.CONTRACTS[("draft", "piece")], found, drafts[0], None) is None
     bare = pipeline.answer(_env("Social Drafter", {"posts": [{"text": "A short one-line post with no label or hook"}]}))
     assert pipeline.draft_of(bare)[0][0]["title"].startswith("A short one-line post") and agent_contract.answer_problem(agent_contract.CONTRACTS[("draft", "piece")], bare, pipeline.draft_of(bare)[0][0], None) is None
@@ -43,3 +43,49 @@ def test_a_package_is_kept_whole_and_a_blocked_one_is_partial_with_its_reason_ne
     assert pipeline.package_of(blocked) is None and "package: blocked: the text still has [to confirm]" in pipeline.failure(blocked)
     silent = pipeline.answer(_env("Internal Chat Packager", {}))  # succeeded with no package: never the raw envelope
     assert pipeline.package_of(silent) is None
+
+
+def test_the_drafters_notes_are_never_a_check_so_a_real_draft_can_be_re_checked():
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from gtm.modules.content_sequences import recheck
+
+    found = pipeline.answer(SOCIAL)
+    drafts, notes = pipeline.draft_of(found)
+    assert drafts[0]["check"] == "" and checker.parse(found) is None  # hashtags, open questions, markers: not a check
+    assert "Variant 2" in notes and "Open questions" in notes  # they go to the run's notes text instead
+    piece = SimpleNamespace(body=drafts[0]["body"], check_verdict=None, check_issues=[], check_raw=None, check_at=None)
+    checker.apply(piece, checker.parse(found), datetime(2026, 11, 22, 9, 0))
+    assert piece.check_raw is None and not recheck.already_checked(piece) and not recheck.stale(piece)  # "not run yet", and Re-check is allowed
+    # an older stamp without a verdict (the bug as it was stored) also counts as not checked
+    stamped = SimpleNamespace(body="x", check_verdict=None, check_raw={"text": "notes", "_crm": {"body_sha": checker.body_sha("x")}})
+    assert not recheck.already_checked(stamped) and not recheck.stale(SimpleNamespace(body="changed", check_verdict=None, check_raw=stamped.check_raw))
+    # a real checker answer sets the verdict: the same text is then SAME, an edit is stale
+    checker.apply(piece, checker.parse(pipeline.answer(CHECK)), datetime(2026, 11, 22, 9, 5))
+    assert piece.check_verdict == "fail" and recheck.already_checked(piece) and not recheck.stale(piece)
+    piece.body += " edited"
+    assert not recheck.already_checked(piece) and recheck.stale(piece)
+
+
+def test_the_flagged_check_names_the_failed_checks_the_unsupported_claim_and_the_fix():
+    from gtm.modules.content import check_rows
+
+    env = _env("Checker", {"verdict": "flag", "checks": [{"id": "shape", "result": "warn", "detail": "Leftover marker '[to confirm]' in the body", "fix": "Remove the marker"}, {"id": "c2", "result": "pass", "detail": "ok", "fix": ""}],
+                           "claims": [{"claim": "Beacon cuts setup by 60%", "supported": False, "source": "F3"}, {"claim": "Beacon is an automation platform", "supported": True, "source": "F1"}], "open_questions": []})
+    rows = check_rows.rows(pipeline.answer(env)["check"]["checks"])
+    bad = [r for r in rows if r["result"] in ("warn", "fail")]
+    assert [r["id"] for r in bad] == ["shape", "claims"] and bad[0]["flags"][0]["fix"] == "Remove the marker" and "[to confirm]" in bad[0]["flags"][0]["issue"]
+    flag = bad[1]["flags"][0]
+    assert flag["evidence"] == "Beacon cuts setup by 60%" and "F3" in flag["issue"] and flag["fix"].startswith("Add an approved fact")  # the claim text, its source and what to do; the supported claim has no row
+    assert [r["id"] for r in rows if r["result"] == "pass"] == ["c2"]
+
+
+def test_a_test_piece_keeps_its_tag_when_the_agents_title_drops_it():
+    from types import SimpleNamespace
+
+    from gtm.modules.content_sequences import v2_inputs
+
+    marked = SimpleNamespace(brief={"topic": "TEST: late go-lives"}, theme=None)
+    assert v2_inputs.keep_test_tag(marked, "Why go-lives slip") == "[TEST] Why go-lives slip" and v2_inputs.keep_test_tag(marked, "[TEST] Why go-lives slip") == "[TEST] Why go-lives slip"
+    assert v2_inputs.keep_test_tag(SimpleNamespace(brief={"topic": "Why go-lives slip"}, theme="Encore"), "Why go-lives slip") == "Why go-lives slip" and v2_inputs.keep_test_tag(SimpleNamespace(brief=None, theme="TEST Encore"), "A title") == "[TEST] A title"

@@ -20,17 +20,25 @@ def _flagged(check: Any) -> Any:
     return {**check, "flags": [{"issue": detail.strip(), "fix": str(check.get("fix") or "").strip()}]}
 
 
+def _claim_row(claims: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """One check row for the claims the approved facts do not support, so the panel names each claim's text, where it came from and what to do about it (a claim that IS supported needs no row)."""
+    flags = [{"issue": "Not supported by an approved fact" + (f" (source: {c['source']})" if c.get("source") else ""), "evidence": str(c.get("claim") or "").strip(), "location": "", "fix": "Add an approved fact that supports it, or remove the claim from the text."}
+             for c in claims if isinstance(c, dict) and c.get("supported") is False and str(c.get("claim") or "").strip()]
+    return {"id": "claims", "name": "Claims", "result": "warn", "flags": flags} if flags else None
+
+
 def lift(parsed: dict[str, Any], result: dict[str, Any], out: dict[str, Any]) -> dict[str, Any]:
     """``out`` (the answer with its result unwrapped) plus what the v2 readers find in ``result``. A key the answer already has is left alone."""
     out = dict(out)
     if "draft" not in result and (draft := v2_results.draft_from(result)) is not None:
         out["draft"] = {"title": _title(draft.title, draft.body), "body": draft.body}
-        if draft.history and "check" not in out:
-            out["check"] = draft.history  # the notes beside the draft: extra variants, hashtags, claims used, open questions, leftover markers
+        if draft.history and "brief" not in out:
+            out["brief"] = draft.history  # the drafter's notes (extra variants, hashtags, claims used, open questions, leftover markers) go to the run's notes text, NEVER stored as a check: a check without a verdict would stamp the piece as already checked
         if draft.truncated:
             out["truncated"] = True
     if "check" not in out and (check := v2_results.check_from(result)) is not None:
-        out["check"] = {"verdict": check.verdict, "checks": [_flagged(c) for c in check.checks], "claims": check.claims, "open_questions": check.open_questions, "summary": check.summary}
+        rows = [_flagged(c) for c in check.checks] + ([row] if (row := _claim_row(check.claims)) else [])
+        out["check"] = {"verdict": check.verdict, "checks": rows, "claims": check.claims, "open_questions": check.open_questions, "summary": check.summary}
     errors = [str(e) for e in parsed.get("errors") or []]
     if "package" in result or result.get("blocked") or any("package:" in e for e in errors):  # a packager's answer (a draft's partial status is not one)
         packed = v2_results.package_from(result, parsed.get("status"), errors)
