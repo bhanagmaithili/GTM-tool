@@ -38,6 +38,22 @@ export function useSectionSpy(ids: string[], initial?: string) {
     return () => observer.disconnect();
   }, [joined, pick]);
 
+  // The observer only fires when a section crosses a threshold: in a small viewport a tall section keeps a constant ratio while it passes the top line, so the highlight would go stale. A passive, frame-throttled scroll listener (capturing, so a nested scroll container counts too) and a resize listener read the same positions.
+  useEffect(() => {
+    let frame = 0;
+    const onMove = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => { frame = 0; pick(); });
+    };
+    document.addEventListener("scroll", onMove, { capture: true, passive: true });
+    window.addEventListener("resize", onMove, { passive: true });
+    return () => {
+      document.removeEventListener("scroll", onMove, { capture: true });
+      window.removeEventListener("resize", onMove);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [pick]);
+
   const jump = useCallback((id: string) => {
     const el = document.getElementById(domIdOf(id));
     if (!el) return;

@@ -59,7 +59,7 @@ describe("section rail", () => {
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState(null, "", "/");
   });
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
   const mk = (...labels: string[]) => labels.map((l) => ({ id: l, label: l, node: <p>{l} body</p> }));
   it("orders Summary first, the spec's core next, the type's own after, Notifications, New flow and Advanced last", () => {
     const out = inRailOrder(mk("Notifications", "Content template", "Workflow steps", "Identity", "Summary", "Destination and publishing", "People and approval", "Output goal and schedule", "Result goals", "Advanced", "New flow")).map((s) => s.label);
@@ -111,5 +111,21 @@ describe("section rail", () => {
     rect("section-identity", 40);
     act(() => spy.cb?.([]));
     expect(rail.getByRole("button", { name: "Summary" })).toHaveAttribute("aria-current", "true"); // the click's scroll is still running
+  });
+  it("a tall section with no intersection event: scrolling alone still updates the highlight (the observer only fires on threshold crossings)", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("requestAnimationFrame", (cb: () => void) => window.setTimeout(cb, 16));
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => window.clearTimeout(id));
+    render(<MemoryRouter><DetailShell header={<h1>x</h1>} sections={mk("Summary", "Output goal and schedule", "Workflow steps")} /></MemoryRouter>);
+    const rail = within(screen.getByRole("navigation", { name: "Sections" }));
+    expect(rail.getByRole("button", { name: "Summary" })).toHaveAttribute("aria-current", "true");
+    const rect = (id: string, top: number, bottom = top + 3000) => vi.spyOn(document.getElementById(id)!, "getBoundingClientRect").mockReturnValue({ top, bottom } as DOMRect);
+    rect("section-summary", -3200, -200); rect("section-output-goal-and-schedule", -150); rect("section-workflow-steps", 3000, 6000); // a very tall section is passing the top line
+    act(() => { document.dispatchEvent(new Event("scroll")); document.dispatchEvent(new Event("scroll")); vi.advanceTimersByTime(20); }); // no IntersectionObserver callback at all; two events in one frame cost one read
+    expect(rail.getByRole("button", { name: "Output goal and schedule" })).toHaveAttribute("aria-current", "true");
+    expect((screen.getByLabelText("Section") as HTMLSelectElement).value).toBe("Output goal and schedule"); // the compact dropdown follows too
+    rect("section-output-goal-and-schedule", -3300, -300); rect("section-workflow-steps", 20, 3020);
+    act(() => { window.dispatchEvent(new Event("resize")); vi.advanceTimersByTime(20); });
+    expect(rail.getByRole("button", { name: "Workflow steps" })).toHaveAttribute("aria-current", "true");
   });
 });
