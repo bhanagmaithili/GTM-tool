@@ -143,3 +143,37 @@ def test_the_template_asks_for_the_space_only_when_a_step_uses_the_internal_chat
         return ct.ready_gaps(setup, has_owner=True, has_approver=True, has_output_goal=True)
 
     assert gaps(None, "internal-chat-packager") == ["internal chat space"] and gaps("Employee advocacy", "internal-chat-packager") == [] and gaps(None, "linkedin-packager") == []
+
+
+async def test_the_dry_run_proves_the_pass_line_with_in_memory_overrides_and_writes_nothing(api, db_session, monkeypatch):
+    from gtm.modules.content_sequences import pipeline
+    from gtm.tools import v2_dry_run
+
+    _channel(monkeypatch, on=True, setup=_tpl("social-drafter"))
+    db_session.add(StudioJobSlotRecord(key="marketing.agent.social-drafter", kind="agent", schedule="", enabled=True, studio_id="id-sd"))
+    await db_session.flush()
+    _, run = await _queue_one(api, db_session)
+    record = await db_session.get(ContentRunRecord, uuid.UUID(run["id"]))
+    record.brief = {k: v for k, v in BRIEF.items() if k != "proof_points"}
+    await db_session.commit()  # a real run is committed; the preview rolls back and empties its session
+    real = pipeline.payload
+
+    async def with_facts(*a, **k):
+        return {**await real(*a, **k), "approved_facts": [{"fact_id": "u-1", "text": "Beacon executes implementation work inside the client product", "source_id": "s1"}], "sales_motion": "M1"}
+
+    monkeypatch.setattr(pipeline, "payload", with_facts)
+    before = (record.agent_state, record.agent_message, dict(record.brief))
+    refused = await v2_dry_run.preview(db_session, record.id, "social-drafter", "draft")
+    assert refused["refusal"] and "brief.proof_points" in refused["refusal"] and refused["keys"] == {}  # as Data saw
+    passed = await v2_dry_run.preview(db_session, record.id, "social-drafter", "draft", brief={"proof_points": ["TEST proof point: nothing here is a real claim"]})
+    assert passed["refusal"] is None and passed["overrides"] == ["brief"] and passed["total_chars"] < MAX_CHARS
+    keys = passed["keys"]
+    assert set(keys["brief"]["keys"]) == {"topic", "reader", "angle", "call_to_action", "proof_points"} and keys["approved_facts"]["item_keys"] == ["fact", "id"] and "crm_run_id" in keys and keys["limits"]["keys"].keys() == {"max_chars", "variants"}
+    assert "TEST proof point" not in json.dumps(passed) and "Beacon executes" not in json.dumps(passed)  # key names and sizes only, never values
+    record = await db_session.get(ContentRunRecord, record.id)
+    assert (record.agent_state, record.agent_message, dict(record.brief)) == before and "proof_points" not in record.brief and not db_session.dirty  # the override and the run's message were never kept
+    chat = await v2_dry_run.preview(db_session, record.id, "internal-chat-packager", "package")
+    assert chat["refusal"] and "Internal chat space (name only)" in chat["refusal"]
+    with_space = await v2_dry_run.preview(db_session, record.id, "internal-chat-packager", "package", space="Employee advocacy")
+    assert "Internal chat space" not in (with_space["refusal"] or "") and with_space["overrides"] == ["space"]  # the in-memory space gets past that line (anything else it still lacks is named)
+    assert v2_inputs.PREVIEW.get() is None  # the override does not outlive the preview

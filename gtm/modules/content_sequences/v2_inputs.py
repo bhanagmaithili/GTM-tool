@@ -5,6 +5,7 @@ Longform, checker and framer-packager are unchanged in the contract: they keep t
 from __future__ import annotations
 
 import json
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -127,8 +128,12 @@ def _build(spec: Spec, src: Source, facts_room: int) -> dict[str, Any]:
     return {k: v for k, v in out.items() if k in spec.keys}
 
 
+PREVIEW: ContextVar[dict[str, Any] | None] = ContextVar("v2_preview", default=None)  # set only by the read-only dry run (gtm.tools.v2_dry_run): in-memory overrides, e.g. {"space": "Employee advocacy"}; never stored
+
+
 def size_of(payload: dict[str, Any]) -> int:
-    return len(json.dumps(payload, ensure_ascii=False))
+    """Characters as the sender counts them: json.dumps(flattened payload, default=str), the text Studio's input check measures."""
+    return len(json.dumps(payload, default=str))
 
 
 def shape(name: str | None, src: Source) -> dict[str, Any] | None:
@@ -194,7 +199,7 @@ async def apply(session: Any, studio: Any, run: Any, seq: Any, piece: Any, paylo
     settings = (await load(session)).event_sweeps or {}
     template = channel_template.template_of(await agent_binding._setup_of(session, seq))  # noqa: SLF001 - the channel's saved template: the internal chat space is typed there
     src = Source(channel=str((payload.get("sequence") or {}).get("channel") or seq.channel), channel_type=entry.type if entry else "", step=str(request.get("stage") or "draft"), brief=run.brief if isinstance(run.brief, dict) else {},
-                 theme=run.theme, notes=run.notes, kind=piece.kind if piece is not None else seq.piece_kind, old=payload, settings={"share_space": template.internal_chat_space if template else None, "brevo_sender": settings.get("content_brevo_sender"), "brevo_list_ids": settings.get("content_brevo_list_ids")})
+                 theme=run.theme, notes=run.notes, kind=piece.kind if piece is not None else seq.piece_kind, old=payload, settings={"share_space": (PREVIEW.get() or {}).get("space") or (template.internal_chat_space if template else None), "brevo_sender": settings.get("content_brevo_sender"), "brevo_list_ids": settings.get("content_brevo_list_ids")})
     try:
         built = shape(spec.name, src) or payload
     except Refused as why:
