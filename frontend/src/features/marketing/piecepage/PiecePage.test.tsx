@@ -20,6 +20,7 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   useChangeContentPiece: () => ({ mutateAsync: api.change, isPending: false }),
   useCommentOnContentPiece: () => ({ mutateAsync: api.comment, isPending: false }),
 }));
+vi.mock("@/shared/api/generated/client-facts/client-facts", () => ({ useListFactCustomers: () => ({ data: [{ id: "ac1", name: "Encore Health" }, { id: "ac2", name: "Zenith Corp" }] }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Rakesh Founder" }, { id: "u2", name: "Co Founder" }] }) }));
 vi.mock("../review/CheckerPanel", () => ({ CheckerPanel: () => null }));
 vi.mock("../review/PieceHistory", () => ({ PieceHistory: () => null }));
@@ -148,11 +149,9 @@ describe("the Test tag", () => {
 });
 
 describe("the customer account picker (a case study goes to the account owner)", () => {
-  const accounts = [{ id: "ac1", name: "Encore Health", owner: "Olive Owner" }, { id: "ac2", name: "Zenith Corp", owner: "Olive Owner" }];
   const owner = { kind: "case_study", status: "draft", can_edit: true, can_review: false, can_submit: true, account: null };
   const show = (data: Record<string, unknown>) => {
     open(piece(data));
-    api.fetch.mockImplementation(async (url: string) => (url.includes("/content-publish/accounts") ? accounts : { open: true }));
   };
 
   it("shows for a case study, says why, and blocks Send for review until an account is picked", async () => {

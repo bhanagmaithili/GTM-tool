@@ -15,20 +15,3 @@ export const usePieceDoor = (pieceId: string) =>
     queryFn: () => apiFetch<{ open: boolean; needs_attention?: string | null; steps?: FlowStep[]; is_test?: boolean }>(`/api/v2/content-publish/${pieceId}/page`),
     retry: false,
   });
-
-export interface AccountWithOwner {
-  id: string;
-  name: string;
-  owner: string | null;
-}
-
-/** The customer accounts that have an owner, by name (for a piece whose approval goes to the account owner). Read only. */
-export const useAccountsWithOwner = (q: string) =>
-  useQuery({
-    queryKey: ["/api/v2/content-publish", "accounts", q],
-    queryFn: async () => {
-      const found = await apiFetch<AccountWithOwner[]>(`/api/v2/content-publish/accounts${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`);
-      return Array.isArray(found) ? found : [];
-    },
-    retry: false,
-  });

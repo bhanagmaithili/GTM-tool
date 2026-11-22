@@ -4,22 +4,17 @@ from __future__ import annotations
 
 import uuid
 
-from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter
 
-from gtm.modules.client_facts import service as client_facts
 from gtm.modules.content import posting, queues, service as content
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.schemas import ContentPieceDetail, MarkPosted, Status
 from gtm.modules.content_publish import access, service, test_title
-from gtm.modules.content_publish.schemas import Destination, AccountRef, LinkedinPosted, MarkPostedIn, NewFlowSettings, PieceDoor, PieceList, PublishProfileIn, PublishList
-from sqlalchemy import select
+from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, MarkPostedIn, NewFlowSettings, PieceDoor, PieceList, PublishProfileIn, PublishList
 
-from gtm.modules.marketing.tables import companies
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
-from gtm.platform.identity import UserRecord
 from gtm.platform.errors import NotFound, Unprocessable
 
 router = APIRouter(prefix="/content-publish", tags=["content-publish"])
@@ -30,18 +25,6 @@ async def list_publish_rows(session: DbSession, actor: CurrentActor, destination
     """Approved and posted pieces of the channels on the new flow, by destination. Anyone who sees the Marketing menu may open it (read only); every write on a row keeps its own gate."""
     on = await access.need_read_access(session, actor)
     return PublishList(rows=await service.rows(session, on, destination))
-
-
-@router.get("/accounts", response_model=list[AccountRef])
-async def accounts_with_an_owner(session: DbSession, actor: CurrentActor, q: Annotated[str, Query(max_length=100)] = "") -> list[AccountRef]:
-    """For a piece whose approval goes to the account owner (a case study): the customer accounts (Closed Won) that HAVE an owner, by name. The picker saves the choice through the existing piece change, so this only lists; nothing is sent to the account."""
-    content.require_marketing(actor)
-    query = select(companies.c.id, companies.c.name, UserRecord.name.label("owner")).join(UserRecord, UserRecord.id == companies.c.assigned_to_id).where(companies.c.deleted_at.is_(None), UserRecord.is_active.is_(True)).order_by(companies.c.name).limit(300)
-    if q.strip():
-        query = query.where(companies.c.name.ilike(f"%{q.strip()}%"))
-    found = (await session.execute(query)).all()
-    customers = await client_facts.customer_ids(session, {r.id for r in found})  # a piece can only be linked to a customer (an account with a Closed Won deal): the same check the save makes
-    return [AccountRef(id=r.id, name=r.name, owner=r.owner) for r in found if r.id in customers][:50]
 
 
 @router.get("/pieces", response_model=PieceList)
