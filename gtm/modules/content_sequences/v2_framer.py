@@ -94,7 +94,7 @@ def build(src: Source) -> dict[str, Any]:
     motion = _text(old.get("sales_motion")) or _text(old.get("motion")) or _text((old.get("utm_rules") or {}).get("motion"))
     out: dict[str, Any] = {
         "channel": src.channel, "channel_type": src.channel_type, "step": STEP, "format": FORMATS.get(_text(piece.get("kind") or src.kind), "article"),
-        "piece": {k: v for k, v in {"title": _text(piece.get("title")), "body_md": _text(piece.get("body") or piece.get("body_md")), "kind": _text(piece.get("kind") or src.kind), "channel": _text(piece.get("channel")) or src.channel}.items() if v},
+        "piece": {k: v for k, v in {"title": _text(piece.get("title")), "body_md": _text(piece.get("body") or piece.get("body_md")), "kind": _text(piece.get("kind") or src.kind), "slug": _text(piece.get("slug")), "channel": _text(piece.get("channel")) or src.channel}.items() if v},
         "approver": {k: v for k, v in {"id": _handle(approver.get("id")), "name": _text(approver.get("name"))}.items() if v},
         "approved_at": _text(old.get("approved_at")), "cta": {k: v for k, v in {"route": _text(cta.get("route")), "destination_url": _text(cta.get("destination_url"))}.items() if v},
         "expected_page_url": _text(old.get("expected_page_url")), "payload_spec": dict(PAYLOAD_SPEC), "utm_rules": _utm(old.get("utm_rules"), motion), "site_map": _site_map(old.get("site_map")),
@@ -104,7 +104,7 @@ def build(src: Source) -> dict[str, Any]:
         raise Refused("Not sent to Studio: this page needs a call to action: where it points (a route name such as demo_request) and its link. Set both on the piece or the channel first. Nothing was spent.")
     gone = _missing(out) + ([] if isinstance(old.get("site_map"), list) else ["site_map (must be a list, an empty one is fine)"])
     if "expected_page_url" in gone:
-        raise Refused("Not sent to Studio: missing expected_page_url (the page's live address). Set the channel's Live address pattern (channel setup, Destination and publishing, for example https://beacon.li/blog/{slug}) or the piece's Post address, and the piece needs a slug. Nothing was spent.")
+        raise Refused("Not sent to Studio: missing expected_page_url (the page's live address). Set the channel's Live address pattern (channel setup, Destination and publishing, for example https://beacon.li/blog/{slug}) or the piece's Post address, and the piece needs a title or a slug (the address is made from it). Nothing was spent.")
     if gone:
         raise Refused(f"Not sent to Studio: missing {', '.join(gone)}. Nothing was spent.")
     if EMAIL.search(out["approver"]["name"]) or any(EMAIL.search(str(v)) for v in (out["channel"], out["piece"].get("title", ""), out["cta"]["destination_url"], out["expected_page_url"])):

@@ -234,8 +234,12 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         payload.update(await package_page.extras(session, piece))  # cta (the demo_request destination) and, when the Framer base and slug are known, expected_page_url
         await template_inputs.add_to_package(session, payload, piece)  # a new-flow channel's byline and call-to-action link (the piece's own win)
     if request.get("stage") == "package" and piece is not None:
+        from gtm.modules.content_sequences import package_page  # lazy, as above
+
         who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
         payload["piece"] = {"title": plain_names.plain(piece.title), "body": piece.body, "kind": piece.kind, "channel": plain_names.plain(piece.channel)}
+        if piece.kind in package_page.PAGE_KINDS and (page_slug := await package_page.page_slug(session, piece)):
+            payload["piece"]["slug"] = page_slug  # the slug expected_page_url was made with: Studio's payload.slug and the tracked links' {slug} follow it
         payload["approver"] = {"id": str(piece.approved_by_id) if piece.approved_by_id else None, "name": who.name if who else None}
         payload["approved_at"] = piece.approved_at.isoformat() if piece.approved_at else None
         if piece.kind == "video":

@@ -135,3 +135,9 @@ def test_over_long_meta_and_empty_lists_are_noted_not_hidden():
 def test_the_framer_keeps_requiring_its_call_to_action_and_says_so_in_plain_words(cta):
     with pytest.raises(v2_framer.Refused, match="this page needs a call to action: where it points .* and its link"):
         v2_framer.build(_src(cta=cta))
+
+
+def test_the_piece_slug_the_crm_made_is_passed_on_and_left_out_when_there_is_none():
+    out = v2_framer.build(_src(piece={**OLD["piece"], "slug": "why-runs-late"}))
+    assert out["piece"]["slug"] == "why-runs-late" and out["expected_page_url"].endswith("run-late")
+    assert "slug" not in v2_framer.build(_src())["piece"]

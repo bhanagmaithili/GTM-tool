@@ -106,3 +106,55 @@ async def test_with_no_pattern_no_base_and_no_post_address_the_package_is_refuse
     assert await package_page.expected_page_url(db_session, piece) is None
     with pytest.raises(v2_inputs.Refused, match=r"expected_page_url.*Live address pattern"):
         v2_framer.build(v2_inputs.Source(channel="blog", channel_type="article", step="package", kind="article", old={**OLD, "expected_page_url": None}))
+
+
+# --- a piece with no slug gets one from its title (Sanity 22 Nov: a Pillar piece with a pattern and no slug was refused) ---
+@pytest.mark.parametrize(("title", "pattern", "want"), [
+    ("Why runs go late", "", "why-runs-go-late"),
+    ("[TEST] Share kit: Dec 2!", "https://beacon.li/blog/{slug}", "test-share-kit-dec-2"),
+    ("[test]   Share kit", "https://beacon.li/test-{slug}", "share-kit"),  # the pattern already holds 'test-'
+    ("Café résumé: naïve über", "", "cafe-resume-naive-uber"),
+    ("  --Loans & Leases --  ", "", "loans-leases"),
+    ("A" * 59 + " bcd", "", "a" * 59),  # cut at 60, the trailing hyphen trimmed
+    ("Z" * 80, "", "z" * 60),
+    ("[TEST]", "", ""), ("", "", ""), ("日本語", "", ""),
+])
+def test_the_slug_made_from_a_title(title, pattern, want):
+    assert package_page.slug_from_title(title, pattern) == want
+    assert len(package_page.slug_from_title(title, pattern)) <= 60
+
+
+@pytest.mark.parametrize(("name", "kind", "slot_key"), CASES)
+async def test_a_piece_with_a_title_and_no_slug_gets_the_address_and_the_same_slug_in_the_package_call(db_session, name, kind, slot_key):
+    piece, _ = await _piece(db_session, name, kind, slot_key, pattern="https://beacon.li/blog/{slug}")
+    piece.publish_slug, piece.title = None, "[TEST] Share kit: Dec 2!"
+    await db_session.commit()
+    assert await package_page.expected_page_url(db_session, piece) == "https://beacon.li/blog/test-share-kit-dec-2"
+    assert await package_page.page_slug(db_session, piece) == "test-share-kit-dec-2"
+    assert (await package_page.extras(db_session, piece))["expected_page_url"] == "https://beacon.li/blog/test-share-kit-dec-2"
+
+
+async def test_an_existing_slug_wins_and_the_teams_test_item_is_never_used(db_session):
+    piece, _ = await _piece(db_session, "Pillar pages", "page", "marketing.framer_publish", pattern="https://beacon.li/p/{slug}")
+    piece.title = "Something else entirely"
+    assert await package_page.expected_page_url(db_session, piece) == "https://beacon.li/p/why-runs-go-late"
+    piece.publish_slug, piece.title = None, "Test do not publish"
+    await db_session.commit()
+    assert await package_page.expected_page_url(db_session, piece) is None
+
+
+async def test_no_title_and_no_slug_is_refused_in_plain_words(db_session):
+    from gtm.modules.content_sequences import v2_framer, v2_inputs
+    from tests.gtm.test_gtm_v2_framer import OLD
+
+    piece, _ = await _piece(db_session, "Pillar pages", "page", "marketing.framer_publish", pattern="https://beacon.li/p/{slug}")
+    piece.publish_slug, piece.title = None, ""
+    await db_session.commit()
+    assert await package_page.expected_page_url(db_session, piece) is None
+    with pytest.raises(v2_inputs.Refused, match=r"needs a title or a slug"):
+        v2_framer.build(v2_inputs.Source(channel="blog", channel_type="article", step="package", kind="article", old={**OLD, "expected_page_url": None}))
+
+
+async def test_the_piece_sent_to_studio_carries_the_slug(api, db_session, monkeypatch):
+    sent = await _package_call(api, db_session, monkeypatch, kind="page", title="Loan origination: a guide", base="https://www.beacon.li/pillar/", slug=None)
+    assert sent["expected_page_url"] == "https://www.beacon.li/pillar/loan-origination-a-guide" and sent["piece"]["slug"] == "loan-origination-a-guide"
