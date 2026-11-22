@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent, agent_binding, stage_gate
+from gtm.modules.content_sequences import package_state, agent, agent_binding, stage_gate
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -27,7 +27,7 @@ async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step
         return "The pipeline is packaging this piece right now. Wait for it to land."
     piece = await session.get(Piece, run.piece_id) if run.piece_id else None
     unpackaged = run.agent_state in ("drafted", None) and not run.package and piece is not None and piece.status == "approved"  # approved but never packaged: this makes the package (new-flow channels only, below)
-    if run.agent_state != "package_failed" and not unpackaged:
+    if not package_state.not_packaged(run) and not unpackaged:  # a failed package, a stage refused before it started, or an approved piece nobody packaged
         return "Only a run whose packaging failed can be packaged again."
     if piece is None or piece.status != "approved":
         return "Only an approved piece is packaged. This piece is not approved."

@@ -11,6 +11,7 @@ from gtm.modules.content import linkedin_profiles, publish, tool_publish_flow
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_plan import flag
+from gtm.modules.content_plan.lane import of as lane_of
 from gtm.modules.content_publish import access, test_title
 from gtm.modules.content_sequences import agent_gate, package_view
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
@@ -161,6 +162,17 @@ async def piece_rows(session: DbSession, on: set[str], status: str | None, chann
     names = {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
     rows = [PieceListRow(piece_id=p.id, title=p.title, kind=p.kind, channel=p.channel, status=p.status, waiting_on=names.get(p.owner_id), waiting_on_id=p.owner_id, author=names.get(p.author_id), updated_at=p.updated_at, is_test=test_title.looks_like_test(p.title)) for p in pieces]
     return rows, channels
+
+
+async def agent_note_of(session: DbSession, piece_id: uuid.UUID) -> str | None:
+    """What the run that made this piece says about itself in plain words, when it matters to the person looking at the piece: waiting (with the agent's reason), drafting or packaging now, a failed draft, or an approved piece that was not packaged. Needs attention has its own line (attention_of); None otherwise."""
+    run = await session.scalar(select(Run).where(Run.piece_id == piece_id).order_by(Run.period_start.desc()).limit(1))
+    if run is None or run.agent_state == agent_gate.STATE:
+        return None
+    if run.agent_state == "waiting":
+        return run.agent_message or None
+    lane, note = lane_of(run)
+    return note if lane in ("needs_attention", "drafting", "packaging") else None
 
 
 async def attention_of(session: DbSession, piece_id: uuid.UUID) -> str | None:

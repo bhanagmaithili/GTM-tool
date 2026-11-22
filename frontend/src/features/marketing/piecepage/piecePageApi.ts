@@ -12,6 +12,6 @@ export interface FlowStep {
 export const usePieceDoor = (pieceId: string) =>
   useQuery({
     queryKey: ["/api/v2/content-publish", pieceId, "page"],
-    queryFn: () => apiFetch<{ open: boolean; needs_attention?: string | null; steps?: FlowStep[]; is_test?: boolean }>(`/api/v2/content-publish/${pieceId}/page`),
+    queryFn: () => apiFetch<{ open: boolean; needs_attention?: string | null; agent_note?: string | null; steps?: FlowStep[]; is_test?: boolean }>(`/api/v2/content-publish/${pieceId}/page`),
     retry: false,
   });

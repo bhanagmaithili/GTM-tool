@@ -124,7 +124,7 @@ class SlotItem(BaseModel):
     missing: list[str] = Field(description="What the brief still needs before the slot can go in the queue, in plain words.")
     research_state: Literal["none", "suggested", "approved", "rejected"] = "none"
     research_keywords: list[ResearchKeyword] = Field(default_factory=list)
-    lane: Literal["to_plan", "in_queue", "running", "needs_attention", "done"] = Field("to_plan", description="Where the slot is, in words: To plan, In queue, Running (started, the draft is on its way), Needs attention (the reason is in note) or Done (its piece exists).")
+    lane: Literal["to_plan", "in_queue", "running", "drafting", "packaging", "needs_attention", "done"] = Field("to_plan", description="Where the slot is, in words: To plan, In queue, Running (started, the draft is on its way), Needs attention (the reason is in note) or Done (its piece exists).")
     note: str | None = Field(None, description="The reason a started slot waits or needs attention, in plain words.")
     piece_id: uuid.UUID | None = Field(None, description="The piece the draft made, once it exists.")
     project: bool = Field(False, description="A project slot: people steps only, no draft and no piece.")

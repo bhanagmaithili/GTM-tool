@@ -141,7 +141,7 @@ export function PlanPage() {
   );
 }
 
-const LANE: Record<string, { label: string; color: "blue" | "amber" | "green" | "gray" }> = { running: { label: "Running", color: "blue" }, needs_attention: { label: "Needs attention", color: "amber" }, done: { label: "Done", color: "green" } };
+const LANE: Record<string, { label: string; color: "blue" | "amber" | "green" | "gray" }> = { running: { label: "Running", color: "blue" }, drafting: { label: "Drafting", color: "blue" }, packaging: { label: "Packaging", color: "blue" }, needs_attention: { label: "Needs attention", color: "amber" }, done: { label: "Done", color: "green" } };
 
 /** A PROJECT slot (people steps, no draft): the button for its CURRENT step, shown to the person it is on or a marketing admin: Mark done, Approve (Approval step) or Launch with a date (Launch step). */
 function ProjectStepButton({ item }: { item: SlotItem }) {

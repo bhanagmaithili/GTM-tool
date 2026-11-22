@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_plan.slot_repair import WAITING_NOTE, attention as _attention, begin_draft as _begin_draft, fill_default_cta, repair_steps, restart_stuck, retime  # noqa: F401 (re-exported: callers use slots.retime etc.)
+from gtm.modules.content_plan.lane import of as lane_of
 from gtm.modules.content_plan import addable, channel_flow, flag, output_goal, project, research, schedule
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions, SlotOwner
@@ -228,25 +229,10 @@ async def get(session: AsyncSession, run_id: uuid.UUID) -> tuple[Run, Sequence |
     return run, seq
 
 
-def _lane(run: Run) -> tuple[str, str | None]:
-    """The named state of a slot: To plan, In queue, then once started Running, Needs attention (with the reason) or Done."""
-    if run.slot_state != "triggered":
-        return (run.slot_state or "to_plan"), None
-    if project.is_project(run):
-        return ("done" if (run.brief or {}).get("launch_on") else "running"), None
-    if run.agent_state in ("needs_attention", "failed"):
-        return "needs_attention", run.agent_message
-    if run.agent_state == "waiting" and run.agent_message and run.agent_message != WAITING_NOTE:
-        return "needs_attention", run.agent_message  # a start the agent refused (its input gap, a switch, a slot): shown in words, exactly as the agent said it
-    if run.agent_state in ("drafted", "packaged") or run.piece_id is not None:
-        return "done", None
-    return "running", run.agent_message
-
-
 def _item(run: Run, seq: Sequence | None, rset: ResearchSet | None, shown: dict[str, str] | None = None) -> SlotItem:
     brief = brief_of(run)
     state = rset.state if rset is not None else "none"
-    lane, note = _lane(run)
+    lane, note = lane_of(run)
     return SlotItem(project=project.is_project(run), lane=lane, note=note, piece_id=run.piece_id, run_id=run.id, channel=(flag.display(run_template.channel_name(run, seq)) if seq is not None else (shown or {}).get(run.channel_key or "", run.channel_key)) or "", sequence_name=run_template.sequence_name(run, seq), publish_on=run.publish_on, planned_on=_planned(run), starts_on=run.period_start, slot_state=run.slot_state,  # type: ignore[arg-type]
                     brief=brief, missing=missing_of(brief, state), research_state=state, research_keywords=[ResearchKeyword(**k) for k in (rset.keywords if rset is not None else [])])  # fmt: skip
 

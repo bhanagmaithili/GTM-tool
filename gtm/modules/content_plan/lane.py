@@ -1,0 +1,31 @@
+"""The named state of a started slot, read from its run (moved out of slots.py). A slot with a real agent is Drafting while the draft is queued, Packaging while the package is, and Needs attention with the run's own words when the draft failed or the approved piece was not packaged: the piece exists before the run is queued, so having a piece is NOT the same as being Done."""
+from __future__ import annotations
+
+from gtm.modules.content_plan import project
+from gtm.modules.content_plan.slot_repair import WAITING_NOTE
+from gtm.modules.content_sequences import package_state
+from gtm.modules.content_sequences.models import ContentRunRecord as Run
+
+DRAFTING = "Drafting: the agent is writing the draft in Studio. Nothing is posted or sent."
+PACKAGING = "Packaging: the agent is packaging the approved piece. Nothing is posted or sent."
+
+
+def of(run: Run) -> tuple[str, str | None]:
+    """(lane, note): To plan, In queue, then once started Drafting, Packaging, Running, Needs attention (with the reason) or Done."""
+    if run.slot_state != "triggered":
+        return (run.slot_state or "to_plan"), None
+    if project.is_project(run):
+        return ("done" if (run.brief or {}).get("launch_on") else "running"), None
+    if run.agent_state in ("needs_attention", "failed"):
+        return "needs_attention", run.agent_message
+    if run.agent_state == "waiting" and run.agent_message and run.agent_message != WAITING_NOTE:
+        return "needs_attention", run.agent_message  # a start the agent refused (its input gap, a switch, a slot): shown in words, exactly as the agent said it
+    if run.agent_state == "queued":
+        return "drafting", DRAFTING
+    if run.agent_state == "package_queued":
+        return "packaging", PACKAGING
+    if package_state.not_packaged(run):
+        return "needs_attention", package_state.reason(run)
+    if run.agent_state in ("drafted", "packaged") or run.piece_id is not None:
+        return "done", None
+    return "running", run.agent_message

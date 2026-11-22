@@ -217,4 +217,16 @@ describe("PlanPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save brief" }));
     expect(api.save.mock.calls[0][0].body.proof_text).toEqual(["Cut go-live to six weeks", "Used by 12 customers"]);
   });
+
+  it("a started slot reads Drafting, Packaging or Not packaged with the reason, never Done, while its piece exists but the agent is still working or packaging failed", async () => {
+    api.list.mockReturnValue({ to_plan: [], in_queue: [], channels: ["Blog articles"], notes: [], started: [
+      slot({ run_id: "d1", slot_state: "triggered", lane: "drafting", note: "Drafting: the agent is writing the draft in Studio.", piece_id: "p1", piece_title: "Encore", missing: [] }),
+      slot({ run_id: "k1", publish_on: "2026-12-03", slot_state: "triggered", lane: "packaging", note: "Packaging: the agent is packaging the approved piece.", piece_id: "p2", piece_title: "Kit", missing: [] }),
+      slot({ run_id: "n1", publish_on: "2026-12-04", slot_state: "triggered", lane: "needs_attention", note: "Not packaged: Pick the agent for this step first.", piece_id: "p3", piece_title: "Note", missing: [] })] });
+    show();
+    expect(await screen.findByText("Drafting")).toBeTruthy();
+    expect(screen.getByText("Packaging")).toBeTruthy();
+    expect(screen.getByText(/Not packaged: Pick the agent for this step first\./)).toBeTruthy();
+    expect(screen.queryByText("Done")).toBeNull();
+  });
 });
