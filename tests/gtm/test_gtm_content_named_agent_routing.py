@@ -21,6 +21,15 @@ from tests.gtm.test_gtm_content_sequence_agent import _slots
 
 NOW = datetime(2026, 12, 8, 9)
 AGENTS = (("real", "draft"), ("chk", "checker"), ("pkg", "package"))
+
+@pytest.fixture(autouse=True)
+def _builders(monkeypatch):
+    from gtm.modules.content_sequences import v2_specs
+
+    for name in ("real", "chk", "pkg"):  # the tests' stand-in agents have a builder entry (an agent with none is refused: test_gtm_v2_inputs)
+        monkeypatch.setitem(v2_specs.SPECS, name, v2_specs.Spec(name, None, (), legacy=True))
+
+
 STEPS = [{"kind": "theme_request"}, {"kind": "agent", "studio_agent": "real", "agent_action": "draft"}, {"kind": "agent", "studio_agent": "chk", "agent_action": "checker"}, {"kind": "agent", "studio_agent": "pkg", "agent_action": "package"}, {"kind": "review"}]
 
 

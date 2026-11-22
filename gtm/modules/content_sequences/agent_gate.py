@@ -58,12 +58,12 @@ async def post_check(session: AsyncSession, seq: Sequence, parsed: dict[str, Any
     return found, notes, checked, error
 
 
-async def needs_attention(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step], why: str, now: datetime) -> bool:
+async def needs_attention(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step], why: str, now: datetime, *, spent: bool = False) -> bool:
     """A new-flow run whose draft did not come: the run, the piece and the person's Draft task all say "Needs attention: <reason>". True when this handled it; False leaves today's message to the caller."""
     step = next((st for st in steps if st.kind == "agent" and st.agent == "pipeline"), None)
     if step is None or await _contract_for(session, seq) is None:
         return False
-    said = f"{contract.NEEDS_ATTENTION}: {why.rstrip('.')}. Nothing was retried or spent. A Draft task was made for a person; Draft now tries again."
+    said = f"{contract.NEEDS_ATTENTION}: {why.rstrip('.')}. Nothing was retried{'' if spent else ' or spent'}. A Draft task was made for a person."  # nothing retries by itself; a person may press Draft now to start a new call
     run.agent_state, run.agent_message = STATE, said
     await service.make_step_task(session, seq, run, step, run.period_start, now, note=said)
     if run.piece_id is not None:

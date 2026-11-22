@@ -186,3 +186,21 @@ async def apply(session: Any, studio: Any, run: Any, seq: Any, piece: Any, paylo
         return shape(spec.name, src) or payload
     except Refused as why:
         raise StudioError(str(why)) from why
+
+
+def is_v2(name: str | None) -> bool:
+    """A named workflow whose input is built from its own contract here (not the old pipeline checklist)."""
+    spec = SPECS.get(name or "")
+    return spec is not None and not spec.legacy
+
+
+def brief_gap(run: Any, name: str, kind: str | None = None, title: str | None = None) -> str | None:
+    """The pre-send gate for a v2 workflow, before the call is queued: what its contract needs that the slot's brief does not have yet (the facts are checked when the input is built). None when it can go. Nothing is spent."""
+    spec = SPECS[name]
+    src = Source(channel="", brief=run.brief if isinstance(run.brief, dict) else {}, theme=run.theme or title, notes=run.notes, kind=kind)
+    sketch = _build(spec, src, 0)
+    gone = [p for p in missing(spec, sketch) if p.startswith(("brief.", "thread."))]
+    if not gone:
+        return None
+    run.agent_state, run.agent_message = "waiting", contract.pre_send_message(_contract(spec), gone)  # the run waits with the named fields, like agent_gate.pre_send; nothing is sent
+    return run.agent_message

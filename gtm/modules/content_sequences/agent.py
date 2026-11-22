@@ -17,7 +17,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent_binding, agent_gate, agent_spend, stage_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs, v2_inputs
+from gtm.modules.content_sequences import agent_binding, agent_gate, agent_spend, stage_gate, author_first, brief_inputs, checker, internal_links, next_action, package_spec, pipeline, plain_names, refresh_inputs, research_inputs, run_steps, run_template, service, template_inputs, v2_inputs, v2_results
 from gtm.modules.content_sequences.agent_parts import MAX_DRAFTS, drafts_in  # noqa: F401 - drafts_in is re-exported (agent.drafts_in)
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -121,7 +121,7 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
         return run.agent_message
     await session.execute(update(tasks).where(tasks.c.system_key.in_([service.task_key(run.id, st.id) for st in steps if st.kind == "theme_request"]), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))  # the theme is in: its task is done (it was left open beside a theme the run already had)
     held = await session.get(Piece, run.piece_id) if run.piece_id else None
-    stub = bound is not None and bound.stub  # the in-CRM stub needs no motion, persona, tier or research: it never calls Studio and spends nothing
+    stub = bound is not None and (bound.stub or v2_inputs.is_v2(bound.name))  # the in-CRM stub needs no motion, persona, tier or research (it never calls Studio); a v2 workflow is gated by its OWN contract below, not the old pipeline checklist
     gap = None if stub else await brief_inputs.gap_message(session, seq, held, " ".join(part for part in (run.theme, run.notes, held.title if held is not None else None) if part))
     if gap:  # the Brief agent rejects a missing motion or persona: the run waits with the reason shown, no Studio call is made, and the daily check starts it once they are set
         run.agent_state, run.agent_message = "waiting", gap
@@ -129,7 +129,8 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
     if not stub and (step.agent or "pipeline") == "pipeline" and (gap := await research_inputs.gap_message(session, run, held, seq.piece_kind)):  # Studio's article and comparison drafters refuse without research: the run waits and says "add research notes", no Studio call is made
         run.agent_state, run.agent_message = "waiting", gap
         return gap
-    if gap := await agent_gate.pre_send(session, seq, run, step):  # Slice 0: a new-flow channel's written contract names a missing input; the run waits, nothing is sent
+    v2 = bound is not None and v2_inputs.is_v2(bound.name)  # a v2 workflow's gate is its own contract's required brief fields (named), not the old channel contract
+    if gap := (v2_inputs.brief_gap(run, bound.name, seq.piece_kind, held.title if held is not None else None) if v2 else await agent_gate.pre_send(session, seq, run, step)):  # Slice 0: a new-flow channel's written contract names a missing input; the run waits, nothing is sent
         return gap
     slot = await agent_binding.slot_of(session, bound, SLOTS[step.agent or "pipeline"])
     if slot is None:  # a named agent with no slot row: a plain refusal (before any piece is made), never an exception
@@ -282,7 +283,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         return
     if status != "succeeded" or not found:
         why = error or "The agent returned no text."
-        if await agent_gate.needs_attention(session, seq, run, steps, why, now):  # Slice 0: new-flow channels show one state, "Needs attention", with Studio's reason
+        if await agent_gate.needs_attention(session, seq, run, steps, why, now, spent=((studio.usage or {}).get("agent_calls") or 0) > 0):  # Slice 0: new-flow channels show one state, "Needs attention", with Studio's reason
             return
         await _fallback(session, seq, run, steps, f"The agent couldn't draft this period ({why.rstrip('.')}). A Draft task was made for a person instead.", now)
         return
@@ -348,7 +349,7 @@ async def finish_package(session: AsyncSession, studio: StudioRunRecord, *, stat
     packaged = pipeline.package_of(parsed) if parsed is not None and ("package" in parsed or "status" in parsed) else (output if isinstance(output, dict) and output else None)
     if status == "succeeded" and packaged:
         run.package, run.agent_state = packaged, "packaged"
-        run.agent_message = "Packaged by the content pipeline after approval. The package is kept here; nothing is posted or sent."
+        run.agent_message = f"Packaged by the content pipeline after approval ({v2_results.package_line(packaged)}). The package is kept here; nothing is posted or sent."
         said = "The content pipeline packaged this piece after approval. Nothing was posted or sent."
     else:
         run.agent_state = "package_failed"
@@ -363,8 +364,9 @@ async def finish_package(session: AsyncSession, studio: StudioRunRecord, *, stat
 
 async def finish(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, partial: bool = False) -> None:
     """Take in what Studio answered, once (the run is stamped), into pieces in Review and send; a failure is shown in words and leaves a task for a person."""
+    late = studio.ingested_at is not None and studio.status == "no_result" and status == "succeeded" and not partial  # the 30-minute sweeper gave up, then the paid answer arrived
     studio.status, studio.ended_at, studio.error = status, now, error
-    if studio.ingested_at is not None:
+    if studio.ingested_at is not None and not (late and (run_id := _run_of(studio)) is not None and getattr(await session.get(Run, run_id), "agent_run_id", None) == studio.id):  # a late answer is taken while this is still the run's current call; otherwise it is shown as already settled
         return
     studio.ingested_at = now
     run = await session.get(Run, _run_of(studio)) if _run_of(studio) else None

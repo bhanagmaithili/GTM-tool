@@ -84,12 +84,19 @@ async def receive(session: AsyncSession, body: dict[str, Any], now: datetime) ->
     return {"ok": True}
 
 
+def _errors_of(output: Any) -> str:
+    """Studio's own reasons in the envelope's errors[] (e.g. "input: too large (92093 characters, max 60000)"), for a run it marked failed without a top-level error. Empty when there are none."""
+    found = output.get("errors") if isinstance(output, dict) else None
+    lines = [str(e.get("message") or e.get("error") or e) if isinstance(e, dict) else str(e) for e in found or [] if e]
+    return "; ".join(lines)[:400]
+
+
 async def _take_in(session: AsyncSession, run: StudioRunRecord, incoming: Incoming, output: dict[str, Any] | None, body: dict[str, Any], digest: str, now: datetime) -> None:
     run.output, run.output_hash = body, digest
     run.usage = (output or {}).get("usage") if isinstance((output or {}).get("usage"), dict) else incoming.usage
     run.next_attempt_at = None
     if incoming.status == "failed":
-        await runs.finish(session, run, status="failed", output=output, error=incoming.error or "Studio marked the run failed.", now=now, partial=True)
+        await runs.finish(session, run, status="failed", output=output, error=incoming.error or _errors_of(output) or "Studio marked the run failed.", now=now, partial=True)
     elif output is None:
         await runs.finish(session, run, status="failed", output=None, error="Studio finished, but its output couldn't be read.", now=now)
     else:

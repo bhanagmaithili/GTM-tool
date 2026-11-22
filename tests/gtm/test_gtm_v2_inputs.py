@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 
@@ -11,6 +11,8 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.content_sequences import agent, agent_spend, v2_inputs
 from gtm.modules.content_sequences.models import ContentRunRecord
 from gtm.modules.content_sequences.v2_specs import MAX_CHARS, SPECS
+from sqlalchemy import select
+
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from tests.gtm.test_gtm_content_agent_binding import _channel, _queue_one, _tpl
 
@@ -86,30 +88,31 @@ def test_the_dry_run_gives_key_names_and_sizes_never_values():
     assert v2_inputs.dry_run("social-drafter", v2_inputs.Source(channel="x", brief={}, old={}))["missing"]  # what a piece lacks, by name
 
 
-async def test_build_sends_a_named_v2_workflow_its_own_input_and_refuses_a_missing_brief_before_any_call(api, db_session, monkeypatch):
+async def test_build_sends_a_named_v2_workflow_its_own_input_and_the_gate_names_a_missing_brief_before_any_call(api, db_session, monkeypatch):
     _channel(monkeypatch, on=True, setup=_tpl("social-drafter"))
     db_session.add(StudioJobSlotRecord(key="marketing.agent.social-drafter", kind="agent", schedule="", enabled=True, studio_id="id-sd"))
     await db_session.flush()
     queued, run = await _queue_one(api, db_session)
-    assert len(queued) == 1 and queued[0].request["studio_agent"] == "social-drafter"
+    record = await db_session.get(ContentRunRecord, uuid.UUID(run["id"]))
+    await agent.start_due(db_session, date(2026, 11, 18), datetime(2026, 11, 18, 9, 0))
+    await db_session.refresh(record)
+    assert queued == [] and record.agent_state == "waiting" and "Not sent to Studio: missing brief.reader" in record.agent_message  # the pre-send gate reads the v2 contract's brief fields, not the old research/motion checklist
 
     async def no_refusal(*a, **k):
         return None
 
     monkeypatch.setattr(agent_spend, "refuse", no_refusal)
-    now = datetime(2026, 11, 22, 9, 0)
-    with pytest.raises(StudioError, match="Not sent to Studio: missing .*brief"):  # the run has only a theme: no reader, angle, cta or proof points
-        await agent.build(db_session, queued[0], now)
-    record = await db_session.get(ContentRunRecord, uuid.UUID(run["id"]))
     record.brief = BRIEF
     await db_session.flush()
+    assert await agent.start_due(db_session, date(2026, 11, 18), datetime(2026, 11, 18, 9, 0)) == 1
+    queued = (await db_session.scalars(select(StudioRunRecord))).all()
+    assert len(queued) == 1 and queued[0].request["studio_agent"] == "social-drafter"
     try:
-        payload = await agent.build(db_session, queued[0], now)
-    except StudioError as why:  # the only other thing a real run can lack in this fixture is approved facts: named, not sent
+        payload = await agent.build(db_session, queued[0], datetime(2026, 11, 22, 9, 0))
+    except StudioError as why:  # this fixture has no approved facts: named, before any call
         assert "approved_facts" in str(why)
         return
     assert set(payload) <= set(SPECS["social-drafter"].keys) and payload["brief"]["call_to_action"] == "Book a demo" and len(json.dumps(payload)) < MAX_CHARS
-    assert StudioRunRecord  # (imported for the typing of queued rows)
 
 
 def test_a_fast_failed_reply_with_no_agent_call_costs_nothing_against_the_cap():

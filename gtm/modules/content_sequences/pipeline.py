@@ -212,5 +212,6 @@ def package_reasons(found: dict[str, Any] | None) -> str:
         if str(part.get("status") or "").lower() in ("blocked", "error", "failed"):
             said.append(f"package {str(part['status']).lower()}")
         said += [_words(q if isinstance(q, str) else q.get("question") or q.get("text") or q) for q in part.get("open_questions") or [] if q][:5]
+    said += reasons(found)  # and the envelope's own errors[] ("package: blocked: <reason>")
     line = "; ".join(dict.fromkeys(w.strip() for w in said if w and w.strip()))
     return line[:400]
