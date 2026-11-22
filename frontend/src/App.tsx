@@ -92,6 +92,8 @@ const ExpansionPage = lazy(() => import("@/features/marketing/expansion/Expansio
 const CampaignsPage = lazy(() => import("@/features/marketing/campaigns/CampaignsPage"));
 const PublishPage = lazy(() => import("@/features/marketing/publish/PublishPage"));
 const PiecesPage = lazy(() => import("@/features/marketing/pieces/PiecesPage"));
+const AiAnswersPage = lazy(() => import("@/features/marketing/organic/AiAnswersPage"));
+const SiteAuditPage = lazy(() => import("@/features/marketing/organic/SiteAuditPage"));
 const PiecePage = lazy(() => import("@/features/marketing/piecepage/PiecePage"));
 const PublishSlotsPage = lazy(() => import("@/features/marketing/toolpublish/PublishSlotsPage"));
 const MarketingCalendarPage = lazy(() => import("@/features/marketing/calendar/CalendarPage"));
@@ -240,6 +242,8 @@ export default function App() {
                     <Route path="marketing/campaigns" element={<WorkspacePage workspace="marketing"><CampaignsPage /></WorkspacePage>} />
                     <Route path="marketing/publish" element={<WorkspacePage workspace="marketing"><PublishPage /></WorkspacePage>} />
                     <Route path="marketing/content/pieces" element={<WorkspacePage workspace="marketing"><PiecesPage /></WorkspacePage>} />
+                    <Route path="marketing/organic/ai-answers" element={<WorkspacePage workspace="marketing"><AiAnswersPage /></WorkspacePage>} />
+                    <Route path="marketing/organic/site-audit" element={<WorkspacePage workspace="marketing"><SiteAuditPage /></WorkspacePage>} />
                     <Route path="marketing/pieces" element={<Navigate to="/marketing/content/pieces" replace />} />
                     <Route path="marketing/pieces/:id" element={<WorkspacePage workspace="marketing"><PiecePage /></WorkspacePage>} />
                     <Route path="marketing/publish-slots" element={<WorkspacePage workspace="marketing"><PublishSlotsPage /></WorkspacePage>} />

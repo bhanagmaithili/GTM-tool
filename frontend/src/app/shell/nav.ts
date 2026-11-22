@@ -200,6 +200,7 @@ export const newMarketingNav = (menu: ContentPlanMenu): NavGroup[] => {
     { items: hubItems(hub("my-day")) },
     ...hub("content").map(headerGroup).filter((g): g is NavGroup => g !== null),
     ...hub("workflows").map(headerGroup).filter((g): g is NavGroup => g !== null),
+    ...hub("organic").map(headerGroup).filter((g): g is NavGroup => g !== null),
     { items: hubItems([...hub("events"), ...hub("leads")]) },
     { label: "Previous menu", items: hubItems(hubs.filter((h) => !NEW_LAYOUT_TOP.includes(h.key))) },
     FINANCE_GROUP,

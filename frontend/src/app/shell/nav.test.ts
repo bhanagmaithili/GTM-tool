@@ -230,14 +230,16 @@ describe("the new Marketing menu (spec section 1), for everyone on the Marketing
 
   it("lists My day, then CONTENT and WORKFLOWS as headers with their pages under them, then Events and Leads, then the Previous menu", () => {
     const g = groups(full, "marketing_head");
-    expect(g.map((x) => x.label ?? x.items.map((i) => i.label).join("+"))).toEqual(["My day", "Content", "Workflows", "Events+Leads", "Previous menu", "Finance"]);
+    expect(g.map((x) => x.label ?? x.items.map((i) => i.label).join("+"))).toEqual(["My day", "Content", "Workflows", "Organic and AEO", "Events+Leads", "Previous menu", "Finance"]);
     expect(g[1].header).toBe(true);
     expect(g[1].items.map((i) => i.label)).toEqual(["Plan", "Research", "Pieces", "Publish"]);
     expect(g[1].items.every((i) => i.plain)).toBe(true);
     expect(g[1].items[0].to).toBe("/marketing/content/plan");
     expect(g[2].items.map((i) => i.label)).toEqual(["Channels", "Goals", "Connections"]);
-    expect(g[4].items.map((i) => i.label)).toEqual(expect.arrayContaining(["Plan (previous)", "Sequences", "Review & send", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]));
-    expect(g[4].items.map((i) => i.label)).not.toContain("Plan");
+    expect(g[3].header).toBe(true);
+    expect(g[3].items.map((i) => [i.label, i.to])).toEqual([["AI answers", "/marketing/organic/ai-answers"], ["Site audit", "/marketing/organic/site-audit"]]); // for everyone with the Marketing menu
+    expect(g[5].items.map((i) => i.label)).toEqual(expect.arrayContaining(["Plan (previous)", "Sequences", "Review & send", "ABM", "Customers & advocacy", "Control panel", "Funnel & pipeline"]));
+    expect(g[5].items.map((i) => i.label)).not.toContain("Plan");
   });
 
   it("shows each person only the pages they may open: Harika Plan, Pieces, Publish; Vinay Research, Pieces; neither sees Workflows", () => {
@@ -251,8 +253,8 @@ describe("the new Marketing menu (spec section 1), for everyone on the Marketing
 
   it("leaves a group out when someone may open none of its pages, and keeps the rest", () => {
     const g = groups({ new_menu: true, content: [], workflows: false });
-    expect(g.map((x) => x.label ?? "items")).toEqual(["items", "items", "Previous menu", "Finance"]);
-    expect(g[1].items.map((i) => i.label)).toEqual(["Events", "Leads"]);
+    expect(g.map((x) => x.label ?? "items")).toEqual(["items", "Organic and AEO", "items", "Previous menu", "Finance"]);  // Organic and AEO is for everyone with the Marketing menu
+    expect(g[2].items.map((i) => i.label)).toEqual(["Events", "Leads"]);
   });
 
   it("lights the one page whose address matches best (Goals alone, not Channels too; a channel's setup lights Channels)", () => {

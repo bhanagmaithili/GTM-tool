@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarRange, Coins, FileText, Gauge, HeartHandshake, Megaphone, Repeat, ClipboardCheck, SlidersHorizontal, Sun, Workflow, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
+import { CalendarDays, CalendarRange, Coins, FileText, Gauge, HeartHandshake, Megaphone, Repeat, ClipboardCheck, SearchCheck, SlidersHorizontal, Sun, Workflow, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
 
 import type { ContentPlanMenu } from "@/shared/api/generated/model";
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
@@ -128,10 +128,12 @@ export function newMarketingHubs(menu: ContentPlanMenu): Hub[] {
     { key: "publish", tab: { label: "Publish", to: "/marketing/publish", page: "publish/PublishPage" } },
   ].filter((entry) => menu.content.includes(entry.key) || (entry.key === "pieces" && menu.content.some((key) => key === "plan" || key === "research"))).map((entry) => entry.tab);
   const workflows = old("workflows");
+  const organic = { key: "organic", label: "Organic and AEO", icon: SearchCheck, tabs: [{ label: "AI answers", to: "/marketing/organic/ai-answers", page: "organic/AiAnswersPage" }, { label: "Site audit", to: "/marketing/organic/site-audit", page: "organic/SiteAuditPage" }] };  // everyone with the Marketing menu; the buttons follow the API's 409/403
   return [
     old("my-day"),
     ...(content.length ? [{ key: "content", label: "Content", icon: FileText, tabs: content }] : []),
     ...(menu.workflows ? [{ ...workflows, capability: undefined }] : []),
+    organic,
     old("events"),
     old("leads"),
     // Everything else stays below under "Previous menu", untouched (same keys and gates), until the cutover drops it. The old Plan hub is renamed so two items are not both called Plan.
@@ -140,8 +142,8 @@ export function newMarketingHubs(menu: ContentPlanMenu): Hub[] {
 }
 
 /** The hubs the new layout shows on top. Content and Workflows are expandable parents in the side menu (their pages are menu items, not tabs inside the pages); the rest of the list is the previous menu. */
-export const NEW_LAYOUT_TOP: string[] = ["my-day", "content", "workflows", "events", "leads"];
-export const NEW_LAYOUT_PARENTS: string[] = ["content", "workflows"];
+export const NEW_LAYOUT_TOP: string[] = ["my-day", "content", "workflows", "organic", "events", "leads"];
+export const NEW_LAYOUT_PARENTS: string[] = ["content", "workflows", "organic"];
 
 /** The Finance group: Finance and admins (the Finance role's own menu is FINANCE_NAV and is untouched). */
 export const FINANCE_HUB: Hub = {
