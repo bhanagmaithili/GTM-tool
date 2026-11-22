@@ -47,6 +47,7 @@ import type { ContentPieceDetailRecheckNote } from './contentPieceDetailRecheckN
 import type { MissingField } from './missingField';
 import type { ContentPieceDetailResearchNotes } from './contentPieceDetailResearchNotes';
 import type { ContentPieceDetailRunActions } from './contentPieceDetailRunActions';
+import type { PieceCostLine } from './pieceCostLine';
 import type { ContentPieceDetailStagingLink } from './contentPieceDetailStagingLink';
 import type { ContentPieceDetailStatus } from './contentPieceDetailStatus';
 import type { ContentPieceDetailThemeTaskId } from './contentPieceDetailThemeTaskId';
@@ -155,6 +156,8 @@ export interface ContentPieceDetail {
   rich_editor?: boolean;
   /** Draft it now / Package again for the run that made this piece, only for someone who may press them; empty otherwise. */
   run_actions?: ContentPieceDetailRunActions;
+  /** The real Studio calls made for this piece with their model calls and dollars as Studio reported them; empty for a piece no real agent worked on. Display only. */
+  run_cost?: PieceCostLine[];
   /** Which approval stage it is in. Only a video has a second one: the script first, then the final file. */
   stage?: number;
   /** A page's staging preview address (http or https), when the website step wrote one; empty for every other piece. */

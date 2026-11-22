@@ -24245,6 +24245,14 @@
             ],
             "description": "Draft it now / Package again for the run that made this piece, only for someone who may press them; empty otherwise."
           },
+          "run_cost": {
+            "description": "The real Studio calls made for this piece with their model calls and dollars as Studio reported them; empty for a piece no real agent worked on. Display only.",
+            "items": {
+              "$ref": "#/components/schemas/PieceCostLine"
+            },
+            "title": "Run Cost",
+            "type": "array"
+          },
           "stage": {
             "default": 1,
             "description": "Which approval stage it is in. Only a video has a second one: the script first, then the final file.",
@@ -76934,6 +76942,55 @@
         "title": "PickupCounts",
         "type": "object"
       },
+      "PieceCostLine": {
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Model calls Studio says it made (usage.agent_calls); empty when it did not say.",
+            "title": "Calls"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Studio's own dollar figure for the call; empty when it sent none (never an estimate).",
+            "title": "Cost Usd"
+          },
+          "stage": {
+            "description": "Draft, Research, Check or Package.",
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "agent",
+          "at"
+        ],
+        "title": "PieceCostLine",
+        "type": "object"
+      },
       "PieceDoor": {
         "properties": {
           "is_test": {
@@ -101737,6 +101794,15 @@
             "title": "Proof Points",
             "type": "array"
           },
+          "proof_text": {
+            "description": "Proof points as claim text, in the person's own words (one claim per line, 300 characters each): what a v2 drafter reads as brief.proof_points. The labels above stay for the older drafter.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Proof Text",
+            "type": "array"
+          },
           "reader": {
             "anyOf": [
               {
@@ -116286,6 +116352,28 @@
             "title": "Options",
             "type": "array"
           },
+          "options_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The options a person may pick depend on this other field of the section: options_map lists the allowed option values per value of it (a greyed option always stays, with its reason).",
+            "title": "Options By"
+          },
+          "options_map": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Options Map",
+            "type": "object"
+          },
           "required": {
             "default": false,
             "title": "Required",
@@ -116545,6 +116633,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "needs_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The section applies only while the channel has a step with this agent action (for example research); the page leaves it out otherwise. What is saved stays.",
+            "title": "Needs Step"
           },
           "note": {
             "anyOf": [
@@ -133405,6 +133505,50 @@
           }
         },
         "summary": "Post Project Step Done",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/slots/{run_id}/write-myself": {
+      "post": {
+        "description": "Write it myself: start this slot with an empty draft piece for the person, and no agent (nothing is queued, drafted or paid for).",
+        "operationId": "write_it_myself",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write It Myself",
         "tags": [
           "content-plan"
         ]

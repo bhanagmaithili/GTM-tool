@@ -1458,4 +1458,75 @@ export const usePostProjectStepDone = <TError = HTTPValidationError,
 
       return useMutation(mutationOptions, queryClient);
     }
+    /**
+ * Write it myself: start this slot with an empty draft piece for the person, and no agent (nothing is queued, drafted or paid for).
+ * @summary Write It Myself
+ */
+export const getWriteItMyselfUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-plan/slots/${runId}/write-myself`
+}
+
+export const writeItMyself = async (runId: string, options?: RequestInit): Promise<SlotItem> => {
+  
+  return apiFetch<SlotItem>(getWriteItMyselfUrl(runId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getWriteItMyselfMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeItMyself>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof writeItMyself>>, TError,{runId: string}, TContext> => {
+
+const mutationKey = ['writeItMyself'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof writeItMyself>>, {runId: string}> = (props) => {
+          const {runId} = props ?? {};
+
+          return  writeItMyself(runId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WriteItMyselfMutationResult = NonNullable<Awaited<ReturnType<typeof writeItMyself>>>
+    
+    export type WriteItMyselfMutationError = HTTPValidationError
+
+    /**
+ * @summary Write It Myself
+ */
+export const useWriteItMyself = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeItMyself>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof writeItMyself>>,
+        TError,
+        {runId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getWriteItMyselfMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
     

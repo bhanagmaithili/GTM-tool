@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { WorkflowField } from './workflowField';
+import type { WorkflowSectionNeedsStep } from './workflowSectionNeedsStep';
 import type { WorkflowSectionNote } from './workflowSectionNote';
 import type { WorkflowSectionValues } from './workflowSectionValues';
 
@@ -13,6 +14,8 @@ export interface WorkflowSection {
   editable: boolean;
   fields?: WorkflowField[];
   name: string;
+  /** The section applies only while the channel has a step with this agent action (for example research); the page leaves it out otherwise. What is saved stays. */
+  needs_step?: WorkflowSectionNeedsStep;
   note?: WorkflowSectionNote;
   /** What is saved now (a person is an id, tick boxes a list). */
   values?: WorkflowSectionValues;

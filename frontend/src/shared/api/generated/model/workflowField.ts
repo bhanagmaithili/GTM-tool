@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { WorkflowOption } from './workflowOption';
+import type { WorkflowFieldOptionsBy } from './workflowFieldOptionsBy';
+import type { WorkflowFieldOptionsMap } from './workflowFieldOptionsMap';
 import type { WorkflowFieldWhen } from './workflowFieldWhen';
 
 export interface WorkflowField {
@@ -17,6 +19,9 @@ export interface WorkflowField {
   label: string;
   note?: string;
   options?: WorkflowOption[];
+  /** The options a person may pick depend on this other field of the section: options_map lists the allowed option values per value of it (a greyed option always stays, with its reason). */
+  options_by?: WorkflowFieldOptionsBy;
+  options_map?: WorkflowFieldOptionsMap;
   required?: boolean;
   /** Shown only when this other field of the section has one of when_in. */
   when?: WorkflowFieldWhen;

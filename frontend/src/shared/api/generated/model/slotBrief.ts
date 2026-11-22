@@ -20,6 +20,11 @@ export interface SlotBrief {
   keyword_source?: SlotBriefKeywordSource;
   notes?: SlotBriefNotes;
   proof_points?: string[];
+  /**
+   * Proof points as claim text, in the person's own words (one claim per line, 300 characters each): what a v2 drafter reads as brief.proof_points. The labels above stay for the older drafter.
+   * @maxItems 10
+   */
+  proof_text?: string[];
   reader?: SlotBriefReader;
   topic?: SlotBriefTopic;
 }
