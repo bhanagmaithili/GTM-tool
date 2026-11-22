@@ -36,7 +36,6 @@ async def test_a_read_only_field_shows_its_computed_value_and_refuses_a_write(ap
     url = f"{BASE}/channels/{channel.id}/setup"
     refused = await api.put(url, json={"sections": {"AI-answers tracking": {"prompts_watched": "9"}}}, headers=ceo)
     assert refused.status_code == 422 and "is read from BeaconTrack" in refused.text
-    assert workflows_phase2.preflight("nothing") == []
     values = next(s for s in (await api.get(f"{BASE}/channels/{channel.id}", headers=ceo)).json()["sections"] if s["name"] == "AI-answers tracking")["values"]
     assert values["prompts_watched"] == ""  # not connected: blank, never invented
     ok = await api.put(url, json={"sections": {"AI-answers tracking": {"competitors": "Acme, Globex", "engines": ["ChatGPT", "Claude"]}}}, headers=ceo)
@@ -58,9 +57,9 @@ async def test_the_audit_saves_its_fix_owner_as_its_owner_needs_no_output_goal_a
     await db_session.refresh(row)
     gaps = channel_ready.all_gaps(row)
     assert "output goal" not in gaps and "owner" not in gaps
-    assert "audit inputs (preflight must pass)" in gaps  # B and C have not shipped their dry runs: every row says to_build
     detail = done.json()
-    assert [r["state"] for r in detail["preflight"]] == ["to_build"] * 4
+    assert [r["state"] for r in detail["preflight"]] == ["to_build"] * 4  # no dry-run module in this build: never "ready" on a guess
+    assert "audit inputs (preflight must pass)" in detail["channel"]["template_gaps"] and detail["channel"]["template_ready"] is False
 
 
 def test_the_two_templates_have_the_pilot_steps_and_the_automatic_ones_are_not_a_persons():
@@ -71,3 +70,70 @@ def test_the_two_templates_have_the_pilot_steps_and_the_automatic_ones_are_not_a
     assert [s.label for s in audit] == ["Run the audit", "Triage findings", "Fix", "Re-check"]
     assert [s.who for s in audit] == ["agent", "person", "person", "agent"]
     assert [o[0] for o in setup_spec.AUDIT[2].options] == ["low", "medium", "high"]
+
+
+def _stand_in(monkeypatch, name, **funcs):
+    import sys
+    import types
+
+    module = types.ModuleType(name)
+    for k, v in funcs.items():
+        setattr(module, k, v)
+    monkeypatch.setitem(sys.modules, workflows_phase2.PREFIX + name, module)
+
+
+async def test_the_audit_rows_follow_hand_cs_dry_run_and_the_approval_waits_for_them(api, db_session, monkeypatch):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    anita, _ = await _person(db_session, "marketing", name="Anita")
+    channel = await _channel(db_session, "Technical SEO")
+    url = f"{BASE}/channels/{channel.id}"
+    await api.put(url + "/setup", json={"sections": {"Audit": {"fix_owner": str(anita)}}}, headers=ceo)
+    answer = {"would_run": False, "refusal": {"code": "needs_input", "text": "Needs input: naming rules were not provided.", "what_to_do": ""}, "warnings": [], "total_chars": 900, "missing": ["naming_rules"],
+              "keys": {"pages": 400, "site_default_meta": 120, "approved_facts": 2, "known_urls": 300, "max_link_checks": 2}}
+
+    async def dry_run(session, kind):
+        assert kind == "site"
+        return answer
+
+    _stand_in(monkeypatch, "audits_preflight", dry_run=dry_run)
+    rows = {r["key"]: r for r in (await api.get(url, headers=ceo)).json()["preflight"]}
+    assert rows["pages"]["state"] == "ready" and rows["max_link_checks"]["state"] == "ready"
+    assert rows["naming_rules"]["state"] == "missing" and "naming rules were not provided" in rows["naming_rules"]["detail"]  # the refusal names it
+    assert rows["known_urls"]["state"] == "missing"  # approved_facts was sent as [] (size 2): nothing to send
+    template = (await api.get(url + "/template", headers=ceo)).json()["template"]
+    template.update(persona="Head of SEO", motion="M1 Enterprise", owner_id=str(anita), approver_ids=[str(anita)], new_flow=True)
+    assert (await api.put(url + "/template", json=template, headers=ceo)).status_code == 200
+    refused = await api.put(url + "/template/approval", json={"approved": True}, headers=ceo)
+    assert refused.status_code == 422 and "audit inputs (preflight must pass)" in refused.text  # never approved while a row is not ready
+    answer.update(missing=[], refusal=None, keys={"pages": 400, "site_default_meta": 120, "naming_rules": 80, "approved_facts": 90, "known_urls": 300, "max_link_checks": 2})
+    again = (await api.get(url, headers=ceo)).json()
+    assert {r["state"] for r in again["preflight"]} == {"ready"} and "audit inputs (preflight must pass)" not in again["channel"]["template_gaps"]
+    assert (await api.put(url + "/template/approval", json={"approved": True}, headers=ceo)).status_code == 200
+
+
+async def test_the_ai_answers_rows_follow_hand_bs_dry_run_and_a_failing_hook_never_breaks_the_page(api, db_session, monkeypatch):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    url = f"{BASE}/channels/{(await _channel(db_session, 'AI answers')).id}"
+
+    async def not_connected(session):
+        return {"audit": "ai_answers", "keys": {}, "total_chars": 0, "refusal": "BeaconTrack is not connected.", "notes": []}
+
+    _stand_in(monkeypatch, "audits_in_ai_answers", dry_run=not_connected)
+    rows = (await api.get(url, headers=ceo)).json()["preflight"]
+    assert [r["key"] for r in rows] == ["run_date", "items", "beacon_domains", "competitors", "engines"]
+    assert {r["state"] for r in rows} == {"missing"} and rows[0]["detail"] == "BeaconTrack is not connected."
+
+    async def working(session):
+        return {"audit": "ai_answers", "keys": {"run_date": 12, "items": 5000, "beacon_domains": 40, "competitors": 30, "engines": 40}, "refusal": None, "notes": []}
+
+    _stand_in(monkeypatch, "audits_in_ai_answers", dry_run=working)
+    assert {r["state"] for r in (await api.get(url, headers=ceo)).json()["preflight"]} == {"ready"}
+
+    async def broken(session):
+        raise RuntimeError("boom")
+
+    _stand_in(monkeypatch, "audits_in_ai_answers", dry_run=broken)
+    page = await api.get(url, headers=ceo)
+    assert page.status_code == 200 and {r["state"] for r in page.json()["preflight"]} == {"to_build"}

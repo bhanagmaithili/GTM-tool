@@ -154,6 +154,8 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     motion = await session.get(MotionRecord, channel.motion_id)
     users = await _users(session, [channel])
     row = _row(channel, motion, users)
+    if extra := await workflows_phase2.input_gaps(session, channel):
+        row.template_gaps, row.template_ready = [*row.template_gaps, *extra], False
     _, ctype = _type_of(channel)
     sections = [WorkflowSection(name=n, fields=[_field(f, n, setup_defaults.for_section(channel.name, n)) for f in setup_spec.fields_for(n, ctype.key if ctype else None) if setup_spec.shown(n, f)], needs_step=setup_spec.SECTION_NEEDS_STEP.get(n), values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
                 for n in (ctype.sections if ctype else ()) if not _all_hidden(n, ctype.key if ctype else None)]
@@ -168,7 +170,7 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     default = [{"name": s, "on": True} for s in (ctype.steps if ctype else ())]
     people = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
     return WorkflowChannelDetail(channel=row, type=WorkflowTypeInfo(**types_by_key()[ctype.key].model_dump()) if ctype else None, sections=sections, steps=[WorkflowStep(**s) for s in (own if own is not None else default)],
-                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS, identity=identity_of(channel, motion), **await workflows_facts.last_changed(session, channel), **await workflows_facts.slot_facts(session, channel), recommended_gaps=recommended_of(channel), preflight=workflows_phase2.preflight(ctype.key if ctype else None))
+                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS, identity=identity_of(channel, motion), **await workflows_facts.last_changed(session, channel), **await workflows_facts.slot_facts(session, channel), recommended_gaps=recommended_of(channel), preflight=await workflows_phase2.preflight_rows(session, ctype.key if ctype else None))
 
 
 def types_by_key() -> dict[str, WorkflowTypeInfo]:
@@ -381,7 +383,7 @@ async def approve_template(session: AsyncSession, actor_id: uuid.UUID, channel_i
         raise NotFound("That channel isn't in the plan.")
     if channel_template.template_of(channel.setup) is None:
         raise Unprocessable("Save the template first: only a saved setup can be approved.")
-    if approved and (still := channel_ready.all_gaps(channel)):  # the same list the button and the slot gate read: no direct call can approve an incomplete template
+    if approved and (still := channel_ready.all_gaps(channel, await workflows_phase2.input_gaps(session, channel))):  # the same list the button and the slot gate read: no direct call can approve an incomplete template
         raise Unprocessable("This setup cannot be approved yet. Still to fill in: " + "; ".join(still) + ".")
     from gtm.platform.types import utc_now_naive
 

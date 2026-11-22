@@ -12,7 +12,7 @@ from gtm.modules.marketing_plan import channel_template
 from gtm.modules.marketing_plan.models import ChannelRecord
 
 
-def all_gaps(channel: ChannelRecord) -> list[str]:
+def all_gaps(channel: ChannelRecord, more: list[str] | None = None) -> list[str]:
     """Everything still missing before a new-flow channel's setup can be approved or make slots, in plain words: CP1's template rule (owner, approver, persona, motion, a step in use, an output goal) AND the
     setup page's own "Starts on" for a one-off (once / project) output goal. One list, so the Approve setup button, the pill and this gate can never disagree."""
     from gtm.modules.marketing_plan import setup_spec, workflows  # noqa: PLC0415 - workflows imports this module
@@ -22,21 +22,18 @@ def all_gaps(channel: ChannelRecord) -> list[str]:
     goal = is_audit or bool(channel.target_count and channel.target_per) or channel.target_per == "once" or (ctype is not None and ctype.key == setup_spec.PROJECT_TYPE)
     base = channel_template.ready_gaps(channel.setup, has_owner=bool(channel.owner_user_id or channel.owner_role), has_approver=workflows._has_approver(channel), has_output_goal=goal)  # noqa: SLF001
     one_off = channel.target_per == "once" or (ctype is not None and ctype.key == setup_spec.PROJECT_TYPE)  # a one-off goal is ONE slot on its start date: without the date no slot can be made
-    extra = [m for m in workflows.missing_of(channel) if one_off and m == "Output goal and schedule: Starts on"]
-    from gtm.modules.marketing_plan import workflows_phase2  # noqa: PLC0415
-
-    if is_audit and any(r["state"] != "ready" for r in workflows_phase2.preflight("audit")):
-        base = [*base, "audit inputs (preflight must pass)"]
-    return base + [m for m in extra if m not in base]
+    starts = [m for m in workflows.missing_of(channel) if one_off and m == "Output goal and schedule: Starts on"]
+    base = [*base, *(g for g in more or [] if g not in base)]  # gaps only an async read can know (the audit's inputs): the callers that can read them pass them in
+    return base + [m for m in starts if m not in base]
 
 
-def check(channel: ChannelRecord) -> tuple[bool, str]:
+def check(channel: ChannelRecord, more: list[str] | None = None) -> tuple[bool, str]:
     """(ready, reason): the reason says in plain words what is missing; empty when ready."""
     if not channel.new_flow:
         return True, ""  # an old channel keeps the old flow and the old sequence approval
     if channel_template.template_of(channel.setup) is None:
         return False, "The setup is not complete: the channel template has not been saved."
-    missing = all_gaps(channel)
+    missing = all_gaps(channel, more)
     if missing:
         return False, "The setup is not complete: " + ", ".join(missing) + "."
     approval = channel_template.approval_of(channel.setup)
@@ -47,4 +44,6 @@ def check(channel: ChannelRecord) -> tuple[bool, str]:
 
 async def channel_ready(session: AsyncSession, channel: ChannelRecord) -> tuple[bool, str]:
     """Slot creation calls this: (True, "") to go ahead, (False, reason) to make no slots for this channel."""
-    return check(channel)
+    from gtm.modules.marketing_plan import workflows_phase2  # noqa: PLC0415
+
+    return check(channel, await workflows_phase2.input_gaps(session, channel))

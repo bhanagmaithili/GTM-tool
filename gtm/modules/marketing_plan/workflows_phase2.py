@@ -1,8 +1,9 @@
 """Phase 2 pilot (AI answers, Technical SEO audit): the values the setup page SHOWS but never saves (read-only fields) and the preflight table. Reads only; nothing here writes, sends, posts or spends.
 
 ``readonly_values(session, section)``  computed text for a read-only field: BeaconTrack prompts watched, the Search Console property. Blank when unknown (the page says "not connected").
-``preflight(type_key)``                 [{key, input, source, state, detail}]: what the monitor / audit needs. Rows ask hand B's ``audits_in_ai_answers.preflight`` and hand C's ``audits_in_site.preflight`` when those modules exist;
-                                        until then every row is 'to_build' (never 'ready' on a guess).
+``preflight_rows(session, type_key)``  [{section, key, input, source, state, detail}]: what the monitor / audit needs, from the dry runs the two builders made: hand B's ``audits_in_ai_answers.dry_run(session)`` and hand C's
+                                        ``audits_preflight.dry_run(session, "site")`` (imported lazily). A row is ready when its key was sent with a value, missing when it is absent, empty or named by the refusal, to_build only when the module does not exist
+                                        (or its dry run failed: never 'ready' on a guess, never breaks the page). Both dry runs are the same gate the real run uses.
 """
 from __future__ import annotations
 
@@ -23,7 +24,11 @@ ROWS: dict[str, tuple[tuple[str, str, str], ...]] = {  # type key -> (key, input
     "audit": (("pages", "Pages (the list to audit)", "Site map and Search Console pages"), ("naming_rules", "Default meta and naming rules", "House style on the channel"),
               ("known_urls", "Approved facts and known URLs", "Approved facts; site map"), ("max_link_checks", "Maximum links to check", "Fixed at 50 per run")),
 }
-HOOKS = {"ai_answers": "gtm.modules.marketing_plan.audits_in_ai_answers", "audit": "gtm.modules.marketing_plan.audits_in_site"}
+PREFIX = "gtm.modules.marketing_plan."
+KEYS = {  # a row -> the keys of the agent's input it stands for (the audit's four rows: pages, naming rules + default meta, approved facts + known urls, the link-check limit)
+    "pages": ("pages",), "naming_rules": ("site_default_meta", "naming_rules"), "known_urls": ("approved_facts", "known_urls"), "max_link_checks": ("max_link_checks",),
+}
+EMPTY = 2  # json size of [] {} "" : a key sent with nothing in it is not input
 
 
 async def readonly_values(session: AsyncSession, section: str) -> dict[str, str]:
@@ -38,14 +43,49 @@ async def readonly_values(session: AsyncSession, section: str) -> dict[str, str]
     return {}
 
 
-def preflight(type_key: str | None) -> list[dict[str, Any]]:
-    rows = [{"section": SECTION.get(type_key or "", ""), "key": k, "input": i, "source": s, "state": "to_build", "detail": "Not built yet."} for k, i, s in ROWS.get(type_key or "", ())]
+async def _dry_run(session: AsyncSession, type_key: str) -> dict[str, Any] | None:
+    """The builder's dry run, or None when its module does not exist or fails (the rows then say to_build)."""
     try:
-        hook = importlib.import_module(HOOKS[type_key or ""]).preflight
-    except (KeyError, ImportError, AttributeError):
-        return rows
-    try:
-        answers = {a["key"]: a for a in hook() if isinstance(a, dict) and "key" in a}
+        if type_key == "ai_answers":
+            return await importlib.import_module(PREFIX + "audits_in_ai_answers").dry_run(session)
+        return await importlib.import_module(PREFIX + "audits_preflight").dry_run(session, "site")
+    except (ImportError, AttributeError):
+        return None
     except Exception:  # noqa: BLE001 - a failing dry run shows as not built, never breaks the page
-        return rows
-    return [{**r, **{k: answers[r["key"]][k] for k in ("state", "detail") if k in answers.get(r["key"], {})}} for r in rows]
+        return None
+
+
+def _refusal_text(dry: dict[str, Any]) -> str:
+    said = dry.get("refusal")
+    return (said.get("text") if isinstance(said, dict) else said) or ""
+
+
+def _state(key: str, dry: dict[str, Any]) -> tuple[str, str]:
+    keys, missing, said = dry.get("keys") or {}, set(dry.get("missing") or ()), _refusal_text(dry)
+    wanted = KEYS.get(key, (key,))
+    if gone := [k for k in wanted if k in missing or k not in keys]:
+        return "missing", said or f"Not sent: {', '.join(gone)}."
+    if key != "max_link_checks" and (empty := [k for k in wanted if keys[k] <= EMPTY]):
+        return "missing", said or f"Nothing to send for {', '.join(empty)}."
+    return "ready", f"{sum(keys[k] for k in wanted):,} characters sent" if key != "max_link_checks" else "Fixed at 50 per run."
+
+
+async def preflight_rows(session: AsyncSession, type_key: str | None) -> list[dict[str, Any]]:
+    base = [{"section": SECTION.get(type_key or "", ""), "key": k, "input": i, "source": s, "state": "to_build", "detail": "Not built yet."} for k, i, s in ROWS.get(type_key or "", ())]
+    dry = await _dry_run(session, type_key) if base else None
+    if dry is None:
+        return base
+    return [{**r, **dict(zip(("state", "detail"), _state(r["key"], dry), strict=True))} for r in base]
+
+
+INPUTS_GAP = "audit inputs (preflight must pass)"
+
+
+async def input_gaps(session: AsyncSession, channel: Any) -> list[str]:
+    """What only a read can say is missing for approval: an audit whose inputs do not all pass its dry run (the same gate the run uses)."""
+    from gtm.modules.marketing_plan import workflows  # noqa: PLC0415 - workflows imports this module
+
+    ctype = workflows._type_of(channel)[1]  # noqa: SLF001
+    if ctype is None or ctype.key != "audit":
+        return []
+    return [] if all(r["state"] == "ready" for r in await preflight_rows(session, "audit")) else [INPUTS_GAP]
