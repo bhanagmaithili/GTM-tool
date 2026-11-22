@@ -130,7 +130,7 @@ async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: lis
         run.agent_state, run.agent_message = "waiting", gap
         return gap
     v2 = bound is not None and v2_inputs.is_v2(bound.name)  # a v2 workflow's gate is its own contract's required brief fields (named), not the old channel contract
-    if gap := (v2_inputs.brief_gap(run, bound.name, seq.piece_kind, held.title if held is not None else None, seq.channel) if v2 else await agent_gate.pre_send(session, seq, run, step)):  # Slice 0: a new-flow channel's written contract names a missing input; the run waits, nothing is sent
+    if gap := (v2_inputs.brief_gap(run, bound.name, seq.piece_kind, held.title if held is not None else None, seq.channel) if v2 else await agent_gate.pre_send(session, seq, run, step)) or (await v2_inputs.check_gap(session, seq, run, held) if v2 else None):  # the draft is never paid for when its check could not run; Slice 0: a new-flow channel's written contract names a missing input; the run waits, nothing is sent
         return gap
     slot = await agent_binding.slot_of(session, bound, SLOTS[step.agent or "pipeline"])
     if slot is None:  # a named agent with no slot row: a plain refusal (before any piece is made), never an exception

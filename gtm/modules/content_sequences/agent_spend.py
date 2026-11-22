@@ -13,6 +13,7 @@ Old runs (channel flow OFF) are untouched.
 from __future__ import annotations
 
 import math
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -146,6 +147,21 @@ async def busy_reason(session: AsyncSession, blocker: StudioRunRecord, now: date
     return f"{BUSY} (run {str(blocker.id)[:8]} on {blocker.job_slot.removeprefix(agent_binding.SLOT_PREFIX)}, started {age} min ago). Its result has not arrived; if it never does, the CRM stops waiting at {frees} IST ({minutes} min after it started) and this channel is free again"
 
 
+WAITS = "Packaging waits for the check to finish."
+
+
+async def _wait_for_check(session: AsyncSession, studio: StudioRunRecord, run: Run, now: datetime) -> str:
+    """Said once on the run and in the piece's History; nothing is failed, spent or sent. Returns the text (a non-empty answer makes the tick leave the run queued)."""
+    from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent  # noqa: PLC0415 - the content package imports content_sequences
+
+    if run.agent_message != WAITS:
+        run.agent_message = WAITS
+        piece_id = (studio.request or {}).get("piece_id")
+        if piece_id:
+            session.add(PieceEvent(piece_id=uuid.UUID(str(piece_id)), kind="comment", by_id=None, body=f"Approved. {WAITS} It starts by itself as soon as the check is done (same gates and cap).", created_at=now))
+    return WAITS
+
+
 async def refuse(session: AsyncSession, studio: StudioRunRecord, run: Run, seq: Any, now: datetime) -> str | None:
     """Called by agent.build before a Studio call: the plain reason when this run must not start (it is then settled as failed, shown as Needs attention, and never retried), else None."""
     if studio.job_slot == STUB_SLOT or not await run_steps.new_flow_on(session, seq):
@@ -155,6 +171,8 @@ async def refuse(session: AsyncSession, studio: StudioRunRecord, run: Run, seq: 
     if spent + estimate > cap:
         why = f"{REFUSED} (${cap:,.2f} a day, ${spent:,.2f} counted today, about ${estimate:,.2f} a run). Nothing was sent to Studio; an admin can raise the cap on Channel types."
     elif (blocker := await _busy(session, studio, (seq.program, seq.channel))) is not None:
+        if (studio.request or {}).get("stage") == "package" and (blocker.request or {}).get("stage") == "recheck":
+            return await _wait_for_check(session, studio, run, now)  # the approved piece's package waits for the check run that is still in flight (the run stays queued; the next tick tries again, behind the same gates and cap)
         why = f"{await busy_reason(session, blocker, now)}. Nothing was sent to Studio; once it has finished an admin can press Run now, or save the brief again."
     else:
         return None

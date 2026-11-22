@@ -8,7 +8,7 @@ from sqlalchemy import select
 from gtm.integrations.studio import StudioNotConnected
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord
-from gtm.modules.content_sequences import agent, agent_silent, recheck, run_template
+from gtm.modules.content_sequences import agent, agent_silent, agent_spend, recheck, run_template
 from gtm.modules.sourcing import runs
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from tests.gtm import studio_answers as fx
@@ -106,3 +106,36 @@ async def test_a_real_v2_draft_starts_the_template_check_by_itself_once(db_sessi
     checks = [r for r in (await db_session.scalars(select(StudioRunRecord))).all() if (r.request or {}).get("stage") == "recheck"]
     assert len(checks) == 1 and checks[0].job_slot == "marketing.agent.chk" and checks[0].request["why"] == "after_draft" and checks[0].request["piece_id"] == str(piece.id)  # before: nothing started, 'Checker: not run yet' until a person pressed Re-check
     assert rc.WHY["after_draft"] == "Checked after the draft"
+
+
+async def test_the_package_of_an_approved_piece_waits_for_a_running_check_and_starts_when_it_is_done(db_session, monkeypatch):
+    run, piece = await _drafted(db_session, monkeypatch)
+    check = [r for r in (await db_session.scalars(select(StudioRunRecord))).all() if (r.request or {}).get("stage") == "recheck"][0]
+    check.status, check.started_at = "running", NOW  # 'Re-checked before review' is still in flight when the approval lands
+    piece.status = "approved"
+    await agent.start_package(db_session, piece, NOW)
+    await db_session.flush()
+    package = await _last(db_session)
+    assert package.request["stage"] == "package" and run.agent_state == "package_queued"
+    assert await agent_spend.refuse_named(db_session, package, NOW) is True  # not sent, not failed
+    await agent_spend.refuse_named(db_session, package, NOW)  # the next tick: still waiting, still one line
+    await db_session.flush()
+    assert package.status == "queued" and run.agent_state == "package_queued" and run.agent_message == "Packaging waits for the check to finish."  # before: failed with 'Another agent run is already in progress'
+    assert len([line for line in await _history(db_session, piece.id) if "Packaging waits for the check to finish" in line]) == 1
+    check.status = "succeeded"  # the check lands
+    await db_session.flush()
+    assert await agent_spend.refuse_named(db_session, package, NOW) is False  # the package may start now (same gates and cap)
+
+
+async def test_a_draft_that_could_never_be_checked_is_not_started_the_check_needs_proof_points(db_session, monkeypatch):
+    from gtm.modules.content_sequences import run_template, v2_inputs
+    from tests.gtm.test_gtm_content_named_agent_routing import STEPS
+
+    steps = [{**s, "studio_agent": "checker-short-formats"} if s.get("agent_action") == "checker" else s for s in STEPS]
+    run = await _ready(db_session, monkeypatch, steps=steps)
+    run.brief = {"topic": "t", "reader": "VP", "angle": "How-to"}  # no proof point: the draft would run and the check would refuse
+    seq = (await run_template.of_run(db_session, run)).seq
+    gap = await v2_inputs.check_gap(db_session, seq, run)
+    assert gap and "brief.proof_points" in gap and run.agent_state == "waiting" and "Nothing was spent" in run.agent_message
+    run.brief, run.agent_state = {**run.brief, "proof_points": ["Case study"]}, None
+    assert await v2_inputs.check_gap(db_session, seq, run) is None  # with one, the draft may start

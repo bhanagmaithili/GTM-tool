@@ -185,3 +185,24 @@ def land(run: Any, studio: Any, piece: Any, title: str) -> str:
     if used:
         piece.fact_ids = list(dict.fromkeys([*(piece.fact_ids or []), *used]))
     return keep_test_tag(run, title)
+
+
+async def check_gap(session: Any, seq: Any, run: Any, held: Any = None) -> str | None:
+    """Before a paid draft: what the channel's CHECK step will need from the slot brief that is not there yet (its reader, angle and proof points), so nobody pays for a draft that can never be checked. Only when the template's Check step is bound to a real checker
+    (not the test agent). The run waits with the named fields, like the draft's own gate. None when the check can run, or the channel has no real check."""
+    from gtm.modules.content_sequences import agent_binding  # noqa: PLC0415
+
+    bound = await agent_binding.for_stage(session, seq, run, "recheck")
+    if bound is None or bound.refusal or bound.stub:
+        return None
+    src = Source(channel=seq.channel, kind=seq.piece_kind, brief=run.brief if isinstance(run.brief, dict) else {}, theme=run.theme or (held.title if held is not None else None), notes=run.notes)
+    chosen = v2_registry.pick(bound.name, src)
+    if chosen is None:
+        return None
+    spec, _build = chosen
+    gone = [p for p in contract.missing_input(_contract(spec), {"brief": _brief(src), "thread": {"title": "x", "body": "x"}}) if p.startswith("brief.")]
+    if not gone:
+        return None
+    run.agent_state = "waiting"
+    run.agent_message = f"Not started: the check after the draft needs {', '.join(gone)} on the slot brief, and a draft that could never be checked is not paid for. Add it and save the brief again. Nothing was spent."
+    return run.agent_message
