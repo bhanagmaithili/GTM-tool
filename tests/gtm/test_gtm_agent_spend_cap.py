@@ -171,3 +171,19 @@ def test_the_cap_check_is_one_function_for_the_route_and_the_reader():
     assert agent_spend.parse({"daily_usd": 3, "estimate_usd": 0.25}) == (3.0, 0.25, True)
     start, end = agent_spend.day_bounds(datetime(2026, 12, 7, 20, 0))  # 01:30 IST on the 8th
     assert (start, end) == (datetime(2026, 12, 7, 18, 30), datetime(2026, 12, 8, 18, 30))
+
+
+async def test_only_the_ceo_can_raise_the_cap_above_0_a_named_admin_can_still_read_set_0_and_reset(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    _, raghav = await _person(db_session, "marketing_head", grant=True)  # a named marketing admin
+    assert (await api.get(BASE, headers=raghav)).status_code == 200  # may read it
+    refused = await api.put(BASE, json={"cap_usd": 5}, headers=raghav)
+    assert refused.status_code == 403 and "Only the CEO can allow real agent spend." in refused.text
+    assert agent_spend.KEY not in ((await load_settings(db_session)).event_sweeps or {})  # a refused call stored nothing
+    assert (await api.put(BASE, json={"cap_usd": 0}, headers=raghav)).status_code == 200  # setting it to 0 is fine
+    assert (await api.put(BASE, json={"cap_usd": 5}, headers=ceo)).status_code == 200  # the CEO may raise it
+    assert (await agent_spend.read(db_session))[0] == 5.0
+    assert (await api.put(BASE, json={"cap_usd": 7}, headers=raghav)).status_code == 403  # not even a smaller raise: above 0 is the CEO's
+    assert (await agent_spend.read(db_session))[0] == 5.0
+    assert (await api.delete(BASE, headers=raghav)).status_code == 200  # Reset is allowed
+    assert (await agent_spend.read(db_session))[0] == 0.0
