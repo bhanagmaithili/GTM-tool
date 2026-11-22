@@ -86,12 +86,19 @@ async def test_the_channel_owner_acts_as_author_and_the_approval_step_person_app
     assert (await api.patch(url, headers=harika[1], json={"body": "A first draft."})).status_code == 200  # the channel owner, not the author
     assert (await api.post(f"{url}/submit", headers=other[1])).status_code == 403
     piece.status, piece.owner_id, piece.approver_id = "in_review", approver[0], None  # waiting on the approval step, whoever the column holds
+    piece.chain, piece.chain_step = [{"label": "Writer check", "approver_id": str(approver[0])}, {"label": "Head approval", "approver_id": str(raghav[0])}], 0
     await db_session.commit()
     assert (await api.post(f"{url}/approve", headers=other[1])).status_code == 403
     assert (await api.post(f"{url}/send-back", headers=other[1], json={"body": "no"})).status_code == 403
     got = await myday.lines(db_session, approver[0], date(2026, 12, 7), {})
     assert str(piece.id) in [ln.target_id for ln in got.lines]
     assert (await api.post(f"{url}/send-back", headers=approver[1], json={"body": "Shorten it."})).status_code == 200
+    from gtm.modules.content_plan import step_person  # noqa: PLC0415
+
+    piece.status, piece.chain_step = "in_review", 1  # step 1 (Raghav) is current: the step-0 person is no longer a reviewer, Raghav is
+    assert (await step_person.piece_people(db_session, piece))[1] == frozenset({raghav[0]})
+    piece.chain_step = 0
+    assert (await step_person.piece_people(db_session, piece))[1] == frozenset({approver[0]})
 
 
 async def test_write_it_myself_by_an_admin_makes_the_channel_owner_the_author_and_never_the_presser(api, db_session):
@@ -99,3 +106,22 @@ async def test_write_it_myself_by_an_admin_makes_the_channel_owner_the_author_an
     approver = await _person(db_session, "marketing")
     piece, _run = await _piece(api, db_session, raghav, harika, approver, other)
     assert piece.author_id == harika[0] and piece.owner_id == harika[0] and piece.author_id != raghav[0]
+
+
+async def test_the_to_approve_count_and_the_my_day_line_follow_the_approval_step_person_and_the_slot_line_names_channel_and_date(api, db_session):
+    from gtm.modules.content import queues
+
+    raghav, _ceo, vinay, harika, other = await _team(db_session)
+    approver = await _person(db_session, "marketing")
+    piece, run = await _piece(api, db_session, raghav, harika, approver, other)
+    piece.status, piece.owner_id, piece.approver_id = "in_review", approver[0], None
+    piece.chain, piece.chain_step = [{"label": "Writer check", "approver_id": str(approver[0])}, {"label": "Head approval", "approver_id": str(other[0])}], 0
+    await db_session.commit()
+    assert await queues.to_approve_count(db_session, approver[0]) == 1 and await queues.to_approve_count(db_session, other[0]) == 0
+    assert [p.id for p in await queues.to_approve(db_session, approver[0])] == [piece.id]
+
+
+async def test_the_slot_line_reads_plan_the_theme_with_channel_and_date_and_opens_plan(db_session):
+    _raghav, _vinay, harika, _other, run = await _setup(db_session)
+    got = [ln for ln in (await myday.lines(db_session, harika[0], date(2026, 12, 7), {})).lines if ln.kind == "slot"]
+    assert [(ln.title.startswith("Plan the theme: "), ", " in ln.title, ln.screen, ln.target_id) for ln in got] == [(True, True, "plan", str(run.id))]

@@ -84,7 +84,12 @@ async def piece_people(session: AsyncSession, piece) -> tuple[frozenset[uuid.UUI
     if run is None or run.sequence_id is not None or not run.channel_key:
         return frozenset(), frozenset()
     channel = await flag.channel_of(session, run.channel_key)
-    template = channel_template.template_of(channel.setup) if channel is not None else None
     owner = planner_of(channel)
-    approvers = {a for a in (template.approver_ids if template is not None else []) if a}
+    approvers: set[uuid.UUID] = set()  # ONLY the person named on the piece's CURRENT chain step (an earlier or later step's person is refused)
+    chain = piece.chain or []
+    if piece.status == "in_review" and 0 <= (piece.chain_step or 0) < len(chain) and chain[piece.chain_step or 0].get("approver_id"):
+        try:
+            approvers.add(uuid.UUID(str(chain[piece.chain_step or 0]["approver_id"])))
+        except ValueError:
+            pass
     return frozenset({owner} if owner else ()), frozenset(approvers)

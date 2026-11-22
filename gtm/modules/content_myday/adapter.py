@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content import piece_extras, queues
 from gtm.modules.content_plan import access as content_plan_access
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_plan import research, slots, step_person
+from gtm.modules.content_plan import flag, research, slots, step_person
 from gtm.modules.content_sequences import piece_next, run_template
 from gtm.modules.content_sequences.agent_gate import STATE as NEEDS_ATTENTION
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
@@ -87,10 +87,7 @@ async def pieces_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[
     mine = or_(writing, (Piece.approver_id == viewer_id) & (Piece.status == "in_review"), (queues.publisher_expr() == viewer_id) & (Piece.status == "approved"))  # the Review & send queues' own rules, test titles kept: a TEST piece is shown only for a new-flow channel (below)
     out: list[StepOn] = []
     found = list((await session.scalars(select(Piece).where(mine).order_by(Piece.updated_at.desc(), Piece.id))).all())
-    seen = {p.id for p in found}
-    for piece in (await session.scalars(select(Piece).where(Piece.status == "in_review", queues.not_test()).order_by(Piece.updated_at.desc(), Piece.id))).all():  # the person named on the channel's approval step, whoever the approver column holds
-        if piece.id not in seen and viewer_id in (await step_person.piece_people(session, piece))[1]:
-            found.append(piece)
+    found += await queues.step_approver_extra(session, viewer_id, {p.id for p in found})  # the person named on the channel's approval step, whoever the approver column holds (the To approve count's rule)
     for piece in found:
         run = await piece_extras.run_of(session, piece.id)
         new_flow = run is not None and run.sequence_id is None  # a slot's piece: no sequence anywhere
@@ -130,12 +127,13 @@ async def slots_on(session: AsyncSession, viewer_id: uuid.UUID, channels: dict[s
         late = "late" if due < today else "due_soon" if due - today <= timedelta(days=3) else "on_track"
         title = f"{(brief.topic or '').strip() or 'New slot'}" + (f" ({run.publish_on.strftime('%-d %b')})" if run.publish_on else "")
         owner = step_person.planner_of(channel, seq)
+        where = f"{flag.display(channel.name) or channel.name}, {run.publish_on.strftime('%-d %b') if run.publish_on else 'no date'}"
         if viewer_id == owner and [m for m in missing if not m.startswith("An approved keyword set")]:
-            out.append(StepOn("slot", run.id, title, channel.id, name_of("plan_slot", steps_of.get(channel.id, []), "Topic and brief"), due, late, "To fill in: " + "; ".join(m for m in missing if not m.startswith("An approved keyword set")) + ".", "plan", str(run.id), ":plan"))
+            out.append(StepOn("slot", run.id, f"Plan the theme: {where}", channel.id, name_of("plan_slot", steps_of.get(channel.id, []), "Topic and brief"), due, late, "To fill in: " + "; ".join(m for m in missing if not m.startswith("An approved keyword set")) + ".", "plan", str(run.id), ":plan"))
         researcher = ((channel.setup or {}).get("sections") or {}).get("People", {}).get("researcher")
         researchers = {uuid.UUID(researcher)} if researcher else set(named)
         if waits_research and viewer_id in researchers:
-            out.append(StepOn("slot", run.id, title, channel.id, name_of("research", steps_of.get(channel.id, []), "Research"), due, late, "The keyword set is " + ("waiting for review." if state == "suggested" else "to be made."), "research", str(run.id), ":research"))
+            out.append(StepOn("slot", run.id, f"Research the keywords: {where}", channel.id, name_of("research", steps_of.get(channel.id, []), "Research"), due, late, "The keyword set is " + ("waiting for review." if state == "suggested" else "to be made."), "research", str(run.id), ":research"))
     return out
 
 

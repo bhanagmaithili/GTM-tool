@@ -87,8 +87,19 @@ def query(tab: Tab, user_id: uuid.UUID) -> Select[tuple[Piece]]:
     return select(Piece).where(where_for(tab, user_id)).order_by(Piece.updated_at.desc(), Piece.id)
 
 
+async def step_approver_extra(session: AsyncSession, user_id: uuid.UUID, have: set[uuid.UUID]) -> list[Piece]:
+    """In-review NEW-FLOW pieces whose current approval step is on this person by the channel's template (step_person.piece_people), whoever the approver column holds. The one rule behind the To approve tab, its count and My day."""
+    from gtm.modules.content_plan import step_person  # noqa: PLC0415 - lazy: Plan imports this package
+
+    found = (await session.scalars(select(Piece).where(Piece.status == "in_review", not_test()).order_by(Piece.updated_at.desc(), Piece.id))).all()
+    return [p for p in found if p.id not in have and user_id in (await step_person.piece_people(session, p))[1]]
+
+
 async def rows(session: AsyncSession, user_id: uuid.UUID, tab: Tab) -> list[Piece]:
-    return list((await session.scalars(query(tab, user_id))).all())
+    found = list((await session.scalars(query(tab, user_id))).all())
+    if tab == "to_approve":
+        found += await step_approver_extra(session, user_id, {p.id for p in found})
+    return found
 
 
 async def waiting_on_me(session: AsyncSession, user_id: uuid.UUID) -> list[Piece]:
@@ -112,6 +123,8 @@ async def all_pieces(session: AsyncSession, user_id: uuid.UUID) -> list[Piece]:
 
 
 async def count(session: AsyncSession, user_id: uuid.UUID, tab: Tab) -> int:
+    if tab == "to_approve":
+        return len(await rows(session, user_id, tab))
     return await session.scalar(select(func.count()).select_from(Piece).where(where_for(tab, user_id))) or 0
 
 
