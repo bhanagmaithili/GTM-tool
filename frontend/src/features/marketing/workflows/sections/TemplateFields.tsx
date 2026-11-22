@@ -32,7 +32,7 @@ export function TemplateFields({ channelId, which, readOnly, onPatch, resetKey }
         <div className="flex flex-col">
           <Field label="Motion" hint="The sales motion this channel's content is for (M1 to M5). The Brief agent reads it. It is the only place the sales motion is set.">
             <Select aria-label="Motion" value={motionOf(now.motion, view.options?.motions ?? [])} disabled={locked} onChange={(e) => set({ motion: e.target.value || null })}>
-              <option value="">Choose a motion</option>{(view.options?.motions ?? []).map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              <option value="">{now.motion && !motionOf(now.motion, view.options?.motions ?? []) ? `Needs M1 to M5 (saved: ${now.motion})` : "Choose a motion"}</option>{(view.options?.motions ?? []).map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
             </Select>
           </Field>
           {view.motion_defaulted && draft === null ? <p className="mt-1 text-xs text-fg-muted" data-testid="motion-default-note">Default, saved on the next Save.</p> : null}

@@ -140,6 +140,7 @@ IDENTITY = (Field("what_for", "What it is for", "text", (), None, False, "Up to 
 HIDDEN: frozenset[tuple[str, str]] = frozenset({
     ("People", "backup"), ("People", "escalate_after"), ("People", "escalate_to"),  # until escalation exists (the overdue ladder is the only one)
     *(("Notifications", k) for k in ("send_by", "digest", "chat_space")),  # notifications are in-app only today; the one chat space name lives under Destination
+    ("Content template", "checker"),  # not a setting: the page shows the agent of the channel's Review step (agent action checker), read only
     *(("AI-answers tracking", k) for k in ("prompts", "engines", "check", "competitors", "gap_is")),  # no Phase 1 channel tracks AI answers
 })
 

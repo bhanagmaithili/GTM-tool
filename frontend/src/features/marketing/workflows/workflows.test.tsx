@@ -235,7 +235,7 @@ describe("Workflows: Identity, People and the footer", () => {
     expect(screen.queryByLabelText("Researcher")).toBeNull(); // CP1's section carries researcher and approvers
     expect(document.querySelector('input[type="checkbox"]')).toBeNull();
   });
-  it("enables Category and Motions, sends them as an identity override (default = empty), and says who last changed the setup", async () => {
+  it("enables Category, sends it as an identity override, shows ONE motion field (no second Motions it feeds), and says who last changed the setup", async () => {
     h.detail = detail();
     h.save.mockClear();
     wrap(<ChannelSetupPage />, "/marketing/workflows/channels/id1");
@@ -244,10 +244,9 @@ describe("Workflows: Identity, People and the footer", () => {
     const category = screen.getByLabelText("Category") as HTMLSelectElement;
     expect(category.disabled).toBe(false);
     await userEvent.selectOptions(category, "Events");
-    await userEvent.click(screen.getByRole("button", { name: /Motions it feeds: add or remove people/ }));
-    await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Be there" }));
+    expect(screen.queryByRole("button", { name: /Motions it feeds/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Save setup" }));
-    expect(h.save.mock.calls[0][0].data.identity).toEqual({ category: "Events", motions: ["Be found", "Be there"] });
+    expect(h.save.mock.calls[0][0].data.identity).toEqual({ category: "Events" });
   });
   it("has a sticky footer with Save and Cancel; Cancel puts back what was changed", async () => {
     h.detail = detail();

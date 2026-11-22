@@ -8,12 +8,12 @@ import type { WorkflowChannelDetail, WorkflowSection, WorkflowStep } from "@/sha
 import { isApiError } from "@/shared/api/http";
 import { useMe } from "@/shared/session/me";
 import { Button, Field, Page, Select, Skeleton, Switch, Tag, toast } from "@/shared/ui";
-import { PeopleMultiSelect } from "./detail/PeopleMultiSelect";
 import { When } from "./detail/When";
 import { ChannelGoalsCard } from "../goals/ChannelGoalsCard";
 import { NotActiveTag } from "./NotActiveTag";
 import { FieldInput, shown, visible, type Values } from "./FieldInput";
 import { agentActions, sectionApplies } from "./visibility";
+import { DerivedChecker } from "./detail/DerivedChecker";
 import { TemplateFields } from "./sections/TemplateFields";
 import { connectionWarnings } from "./detail/connectionWarnings";
 import { DetailShell } from "./detail/DetailShell";
@@ -127,9 +127,6 @@ export function ChannelSetupPage() {
             </Select>
           </Field>
           <Field label="Channel type" hint="Decides the unit of work and which sections this page shows."><span className="text-sm">{ch.type_label ?? "—"}</span></Field>
-          <Field label="Motions it feeds" hint={data.identity.motions_default.length ? `Default for this channel: ${data.identity.motions_default.join(", ")}.` : undefined}>
-            <PeopleMultiSelect label="Motions it feeds" placeholder="Choose motions" people={data.identity.motion_options.map((m) => ({ id: m, name: m }))} value={motions ?? data.identity.motions} onChange={setMotions} readOnly={readOnly} />
-          </Field>
           <TemplateFields channelId={ch.id} which={["motion"]} readOnly={readOnly} onPatch={onFields("motion")} resetKey={resetKey} />
           {(identity?.fields ?? []).filter((f) => visible(f, merged(identity!))).map((f) => (
             <Field key={f.key} label={f.label} hint={f.note || undefined}><FieldInput field={f} value={shown(f, merged(identity!))} onChange={(v) => onField("Identity")(f.key, v)} people={data.people} readOnly={readOnly || !identity!.editable} /></Field>
@@ -139,7 +136,7 @@ export function ChannelSetupPage() {
     },
     ...data.sections.filter((s) => !quiet.has(s.name) && sectionApplies(s, actions)).map((s) => ({
       id: s.name, label: s.name,
-      node: <SectionForm section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={onField(s.name)} warnings={connectionWarnings(s.name, merged(s), connections.data?.items)} extra={s.name === "Destination and publishing" && merged(s).destination === "Internal chat space" ? <TemplateFields channelId={ch.id} which={["internal_chat_space"]} readOnly={readOnly || !s.editable} onPatch={onFields("space")} resetKey={resetKey} /> : null} />,
+      node: <SectionForm section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={onField(s.name)} warnings={connectionWarnings(s.name, merged(s), connections.data?.items)} extra={s.name === "Content template" ? <DerivedChecker steps={patch?.template?.steps ?? template.view?.template?.steps} /> : s.name === "Destination and publishing" && merged(s).destination === "Internal chat space" ? <TemplateFields channelId={ch.id} which={["internal_chat_space"]} readOnly={readOnly || !s.editable} onPatch={onFields("space")} resetKey={resetKey} /> : null} />,
     })),
     ...(data.sections.some((s) => s.name === "Result goals") ? [{ id: "Result goals", label: "Result goals", node: <SectionFrame title="Goals" muted={readOnly}><ChannelGoalsCard channelId={ch.id} people={data.people} /></SectionFrame> }] : []),
     {

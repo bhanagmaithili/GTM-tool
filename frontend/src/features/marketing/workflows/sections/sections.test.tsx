@@ -105,6 +105,16 @@ describe("Channel template sections", () => {
     expect(screen.queryByTestId("motion-default-note")).toBeNull();
   });
 
+  it("a saved motion in the old words (Be there) shows as needing M1 to M5 and is not rewritten", () => {
+    h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], motion: "Be there", steps } });
+    const patch = vi.fn();
+    wrap(<TemplateFields channelId="c1" which={["motion"]} readOnly={false} onPatch={patch} />);
+    const select = screen.getByLabelText("Motion") as HTMLSelectElement;
+    expect(select.value).toBe("");
+    expect(select.options[0].textContent).toBe("Needs M1 to M5 (saved: Be there)");
+    expect(last(patch)).toBeNull(); // nothing is rewritten until a person picks
+  });
+
   it("the Internal chat space name is one field, typed under Destination and publishing, with no default; People no longer has Motion or a chat space", async () => {
     h.view = view();
     const patch = vi.fn();

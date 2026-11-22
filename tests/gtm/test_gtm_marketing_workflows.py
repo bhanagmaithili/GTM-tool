@@ -317,8 +317,9 @@ async def test_fields_nothing_reads_yet_are_flagged_inactive_and_the_working_one
     for key in (("Content template", "default_cta"), ("Destination and publishing", "publish_mode"), ("Identity", "what_for")):
         assert flags[key] is True, key
     assert ("People", "backup") not in flags and ("People", "escalate_to") not in flags and ("Notifications", "digest") not in flags  # fields nothing reads are hidden, not tagged (22 Nov audit)
-    for key in (("Content template", "voice"), ("Content template", "checker"), ("Content template", "piece_type"), ("Content template", "byline"), ("Content template", "cta_link"), ("Content template", "max_length"), ("Content template", "editor"), ("Content template", "required_fields"), ("Content template", "internal_links"), ("Content template", "sources_required"), ("Content template", "framer_collection"), ("People", "approvers"), ("Output goal and schedule", "units")):
+    for key in (("Content template", "voice"), ("Content template", "piece_type"), ("Content template", "byline"), ("Content template", "cta_link"), ("Content template", "max_length"), ("Content template", "editor"), ("Content template", "required_fields"), ("Content template", "internal_links"), ("Content template", "sources_required"), ("Content template", "framer_collection"), ("People", "approvers"), ("Output goal and schedule", "units")):
         assert flags[key] is False, key
+    assert ("Content template", "checker") not in flags  # derived from the Review step now, not a setting
     assert all(isinstance(v, bool) for v in flags.values())
 
 

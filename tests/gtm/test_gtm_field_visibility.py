@@ -56,3 +56,11 @@ async def test_fields_not_built_yet_are_not_on_the_page_and_a_section_left_empty
     saved = await api.put(f"{BASE}/channels/{channel.id}/setup", json={"sections": {"People": {"backup": None}}}, headers=raghav)
     assert saved.status_code == 200, saved.text  # a hidden field an older page still sends is accepted, not refused
     assert setup_spec.shown("Notifications", setup_spec.NOTIFICATIONS[0]) is False and setup_spec.shown("Content template", setup_spec.CONTENT[0]) is True
+
+
+async def test_the_checker_is_not_a_content_template_setting_and_a_stored_value_stays(api, db_session):
+    _, fields, raghav, channel = await _detail(api, db_session)
+    assert "checker" not in fields["Content template"]  # the page derives it from the Review step's agent
+    saved = await api.put(f"{BASE}/channels/{channel.id}/setup", json={"sections": {"Content template": {"checker": "long"}}}, headers=raghav)
+    assert saved.status_code == 200, saved.text  # an older page that still sends it is accepted and the value is kept
+    assert next(s for s in saved.json()["sections"] if s["name"] == "Content template")["values"]["checker"] == "long"
