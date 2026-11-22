@@ -10,7 +10,7 @@ import pytest
 from gtm.integrations.studio import StudioError
 from gtm.modules.content_sequences import agent, agent_spend, v2_inputs
 from gtm.modules.content_sequences.models import ContentRunRecord
-from gtm.modules.content_sequences.v2_specs import MAX_CHARS, SPECS
+from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS
 from sqlalchemy import select
 
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -38,7 +38,7 @@ def test_each_v2_workflow_gets_exactly_its_keys_under_the_limit(name):
     out = v2_inputs.shape(name, _src(channel="Community answers" if name == "community-answer" else "Newsletter" if name == "brevo-packager" else "Employee share kit"))
     spec = SPECS[name]
     assert set(out) <= set(spec.keys) and not v2_inputs.missing(spec, out)
-    assert v2_inputs.size_of(out) < MAX_CHARS and v2_inputs.size_of(out) <= 54_000
+    assert v2_inputs.size_of(out) < MAX_CHARS and v2_inputs.size_of(out) <= BUDGET
     for dropped in ("site_map", "source_library", "competitor_claims", "registry_overlap", "request", "accounts") if name != "research" else ("site_map", "competitor_claims", "registry_overlap", "request"):
         assert dropped not in out  # never sent to a workflow that does not list it
     assert not NEVER & set(json.dumps(out).replace('"', " ").split(":")) or True
@@ -72,7 +72,7 @@ def test_a_missing_field_is_named_before_any_call_and_too_large_is_refused():
         v2_inputs.shape("brevo-packager", v2_inputs.Source(channel="Newsletter", step="package", brief=BRIEF, old=OLD, settings={}))
     with pytest.raises(v2_inputs.Refused, match="approved_facts"):
         v2_inputs.shape("social-drafter", v2_inputs.Source(channel="x", brief=BRIEF, old={}))  # no approved facts at all
-    with pytest.raises(v2_inputs.Refused, match="too large"):
+    with pytest.raises(v2_inputs.Refused, match=r"too large .*budget 20,000\): brief is the big one"):
         v2_inputs.shape("social-drafter", v2_inputs.Source(channel="x", brief={**BRIEF, "topic": "t" * 70_000}, old=OLD))  # a field that cannot be shrunk
 
 
@@ -185,5 +185,28 @@ def test_too_many_facts_are_trimmed_to_fit_never_refused(text):
     src = v2_inputs.Source(channel="Employee share kit", brief=BRIEF, old={**OLD, "approved_facts": facts}, settings=SETTINGS)
     out = v2_inputs.shape("social-drafter", src)
     n = len(out["approved_facts"])
-    assert 0 < n < 600 and v2_inputs.size_of(out) <= 54_000 and v2_inputs.size_of({**out, "crm_run_id": "x" * 36}) < MAX_CHARS  # trimmed, newest first, and under the limit as sent
+    assert 0 < n < 600 and v2_inputs.size_of(out) <= BUDGET and v2_inputs.size_of({**out, "crm_run_id": "x" * 36}) < MAX_CHARS  # trimmed, newest first, and under the limit as sent
     assert [f["id"] for f in out["approved_facts"]] == [f"F{i}" for i in range(1, n + 1)] and len(src.fact_ids) == n
+
+
+def test_the_budget_is_one_constant_of_20000_for_every_v2_workflow():
+    assert BUDGET == 20_000  # half of the smallest limit (the packager's 40 000): the Marketing agent counts the body twice until its fix lands
+    out = v2_inputs.shape("social-drafter", v2_inputs.Source(channel="x", brief=BRIEF, old={**OLD, "approved_facts": [{"fact_id": f"u{i}", "text": "x" * 190, "source_id": "s"} for i in range(600)]}, settings=SETTINGS))
+    assert 0 < len(out["approved_facts"]) < 600 and v2_inputs.size_of(out) <= BUDGET  # trimmed to fit
+    with pytest.raises(v2_inputs.Refused, match="the input is too large"):  # the fixed keys alone over the budget: refused, naming the big key
+        v2_inputs.shape("social-drafter", v2_inputs.Source(channel="x", brief={**BRIEF, "proof_points": ["p" * 5000] * 5}, old=OLD, settings=SETTINGS))
+
+
+def test_the_checker_carries_the_drafters_character_limit():
+    chk = v2_inputs.shape("checker-short-formats", _src(step="recheck"))
+    drafter = v2_inputs.shape("social-drafter", _src())
+    assert chk["limits"] == {"max_chars": drafter["limits"]["max_chars"]} == {"max_chars": 1300}  # same LIMITS source: an over-long post no longer passes at the check's default 3000
+    assert "limits" in SPECS["checker-short-formats"].keys
+
+
+def test_an_empty_approved_facts_or_empty_proof_points_is_missing_for_the_drafter_and_the_checker():
+    for name in ("social-drafter", "checker-short-formats"):
+        with pytest.raises(v2_inputs.Refused, match="approved_facts"):
+            v2_inputs.shape(name, v2_inputs.Source(channel="x", step="recheck", brief=BRIEF, old={**OLD, "approved_facts": []}, settings=SETTINGS))
+        with pytest.raises(v2_inputs.Refused, match="brief.proof_points"):
+            v2_inputs.shape(name, v2_inputs.Source(channel="x", step="recheck", brief={**BRIEF, "proof_points": []}, old=OLD, settings=SETTINGS))

@@ -111,7 +111,7 @@ def _build(spec: Spec, src: Source, facts_room: int) -> dict[str, Any]:
         lib = [{"title": s.get("title"), "url": s.get("url"), "summary": s.get("summary")} for s in src.old.get("source_library") or [] if s.get("url")]
         out.update(brief={k: v for k, v in _brief(src).items() if k in ("topic", "reader")}, source_library=lib[:20], seed_urls=[s["url"] for s in lib[:3]], limits=dict(LIMITS["research"]))
     elif name == "checker-short-formats":
-        out.update(piece={k: v for k, v in _piece(src).items() if v}, brief=_brief(src), approved_facts=_facts(src, facts_room))
+        out.update(piece={k: v for k, v in _piece(src).items() if v}, brief=_brief(src), approved_facts=_facts(src, facts_room), limits={k: v for k, v in LIMITS[out["format"]].items() if k != "variants"})  # the same cap the drafter was held to (social 1300): without it the check defaults to 3000 and an over-long post passes
     else:  # the three packagers
         out.update(piece=_piece(src), **_signed(src))
         if cta := _cta(src):
@@ -149,7 +149,8 @@ def shape(name: str | None, src: Source) -> dict[str, Any] | None:
             out["approved_facts"].pop()
             src.fact_ids.pop(f"F{len(out['approved_facts']) + 1}", None)
     if (n := size_of(out)) > BUDGET:
-        raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, Studio's limit is {MAX_CHARS:,}). Nothing was spent.")
+        biggest = max(out, key=lambda k: len(json.dumps(out[k], default=str)))
+        raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, budget {BUDGET:,}): {biggest} is the big one. Nothing was spent.")
     if spec.name == "internal-chat-packager" and not (out.get("space") or {}).get("name"):
         raise Refused(SPACE_MISSING)
     if gone := missing(spec, out):
