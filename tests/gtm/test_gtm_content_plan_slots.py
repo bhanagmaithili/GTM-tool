@@ -359,7 +359,7 @@ async def test_who_may_open_plan_and_who_may_set_the_goal(api, db_session):
     ae, sdr = await _person(db_session, "ae"), await _person(db_session, "sdr")
     partner_ae = await _person(db_session, "ae", header={workspace.HEADER: "partner"})
     finance, agency = await _person(db_session, "finance"), await _person(db_session, "agency")
-    plan_routes = [("get", f"{BASE}/slots", None), ("get", f"{BASE}/slots/options", None), ("put", f"{BASE}/slots/{run.id}/brief", FULL), ("put", f"{BASE}/slots/{run.id}/publish-on", {"publish_on": "2026-12-09"})]
+    plan_routes = [("get", f"{BASE}/slots", None), ("get", f"{BASE}/slots/options", None), ("put", f"{BASE}/slots/{run.id}/brief", FULL), ("put", f"{BASE}/slots/{run.id}/publish-on", {"publish_on": "2026-12-09"}), ("post", f"{BASE}/slots/{run.id}/write-myself", None)]
     admin_routes = [("post", f"{BASE}/slots/create-ahead", None)]
 
     async def call(who, method, url, body):

@@ -92,3 +92,27 @@ async def test_the_piece_shows_each_real_call_with_its_calls_and_dollars_and_nev
     await db_session.flush()
     got = await piece_cost.lines(db_session, run.piece_id)
     assert [(g["stage"], g["calls"], g["cost_usd"]) for g in got] == [("Draft", 3, 0.1234), ("Check", 1, None)]  # a call with no dollar figure shows none; the stub and another piece's call are not listed
+
+
+async def test_write_it_myself_over_the_api_only_a_planner_may_makes_a_piece_with_no_agent_and_a_started_slot_refuses(api, db_session):
+    from tests.gtm.test_gtm_content_run_now import _slot as new_flow_slot
+
+    raghav, _ceo, vinay, harika, other = await _team(db_session)
+    run = await new_flow_slot(db_session)  # a new-flow slot still To plan, its step naming the stub (a real agent would be a Studio row)
+    rid, url = run.id, f"{BASE}/slots/{run.id}/write-myself"
+    for who in (vinay, harika, other):  # the researcher, a person not yet named planner and a bystander
+        assert (await api.post(url, headers=who[1])).status_code == 403
+    await _name(api, raghav, vinay, harika)
+    assert (await api.post(url, headers=vinay[1])).status_code == 403  # the researcher is not the planner
+    assert (await db_session.scalars(select(StudioRunRecord))).all() == []
+    made = await api.post(url, headers=harika[1])
+    assert made.status_code == 200, made.text
+    assert made.json()["piece_id"] and made.json()["slot_state"] == "triggered"
+    db_session.expire_all()
+    fresh = await db_session.get(Run, rid)
+    piece = await db_session.get(ContentPieceRecord, fresh.piece_id)
+    assert (piece.status, piece.body, piece.author_id, piece.owner_id) == ("draft", "", harika[0], harika[0])
+    assert fresh.agent_state is None and fresh.agent_run_id is None
+    assert (await db_session.scalars(select(StudioRunRecord))).all() == []  # no agent run, no Studio row queued
+    assert (await api.post(url, headers=harika[1])).status_code == 409  # already started
+    assert (await api.post(url, headers=raghav[1])).status_code == 409  # an admin is refused the same way
