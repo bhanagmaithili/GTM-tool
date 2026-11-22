@@ -7,6 +7,7 @@
 import type { WorkflowOption } from './workflowOption';
 import type { WorkflowFieldOptionsBy } from './workflowFieldOptionsBy';
 import type { WorkflowFieldOptionsMap } from './workflowFieldOptionsMap';
+import type { WorkflowFieldSource } from './workflowFieldSource';
 import type { WorkflowFieldWhen } from './workflowFieldWhen';
 
 export interface WorkflowField {
@@ -22,7 +23,11 @@ export interface WorkflowField {
   /** The options a person may pick depend on this other field of the section: options_map lists the allowed option values per value of it (a greyed option always stays, with its reason). */
   options_by?: WorkflowFieldOptionsBy;
   options_map?: WorkflowFieldOptionsMap;
+  /** Shown, never saved: its value is read from `source` (BeaconTrack or Connections) and is in the section's values; a write is refused with 422. */
+  read_only?: boolean;
   required?: boolean;
+  /** Where a read-only field's value comes from. */
+  source?: WorkflowFieldSource;
   /** Shown only when this other field of the section has one of when_in. */
   when?: WorkflowFieldWhen;
   when_in?: string[];

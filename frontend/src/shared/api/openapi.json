@@ -102697,6 +102697,19 @@
         "title": "SiteAuditOut",
         "type": "object"
       },
+      "SiteDefaultMeta": {
+        "properties": {
+          "text": {
+            "default": "",
+            "description": "The meta description the site falls back to when a page has none. Empty clears it.",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "SiteDefaultMeta",
+        "type": "object"
+      },
       "SkipBody": {
         "properties": {
           "reason": {
@@ -117326,6 +117339,15 @@
             "title": "People",
             "type": "array"
           },
+          "preflight": {
+            "description": "AI answers and Audit only: what the monitor or audit needs, [{section, key, input, source, state: ready|missing|to_build, detail}].",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Preflight",
+            "type": "array"
+          },
           "recommended_gaps": {
             "description": "Required setup fields still empty that the Approve setup button and the slot gate do not ask for ('Section: Field'): recommended before the first piece publishes, never blocking Approve.",
             "items": {
@@ -117666,10 +117688,28 @@
             "title": "Options Map",
             "type": "object"
           },
+          "read_only": {
+            "default": false,
+            "description": "Shown, never saved: its value is read from `source` (BeaconTrack or Connections) and is in the section's values; a write is refused with 422.",
+            "title": "Read Only",
+            "type": "boolean"
+          },
           "required": {
             "default": false,
             "title": "Required",
             "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a read-only field's value comes from.",
+            "title": "Source"
           },
           "when": {
             "anyOf": [
@@ -117895,6 +117935,18 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a greyed option is greyed (shown next to it); None when it is not greyed or has no field-specific reason.",
+            "title": "Reason"
           },
           "value": {
             "title": "Value",
@@ -158405,6 +158457,68 @@
           }
         },
         "summary": "Run All Audits",
+        "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/audits/site-default-meta": {
+      "get": {
+        "description": "The saved fallback meta description the Site audit is sent as ``site_default_meta`` (empty = none saved: the audit then refuses before any call, Needs input).",
+        "operationId": "get_site_default_meta",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDefaultMeta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Site Default Meta",
+        "tags": [
+          "marketing control panel"
+        ]
+      },
+      "put": {
+        "description": "Save (or clear) the site's fallback meta description, once, by a marketing admin. Only this one key of the settings is written.",
+        "operationId": "set_site_default_meta",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteDefaultMeta"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDefaultMeta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Site Default Meta",
         "tags": [
           "marketing control panel"
         ]

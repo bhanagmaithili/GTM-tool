@@ -11,6 +11,7 @@ import type { WorkflowChannelDetailLastChangedBy } from './workflowChannelDetail
 import type { WorkflowChannelDetailLastProblem } from './workflowChannelDetailLastProblem';
 import type { WorkflowChannelDetailNextSlotOn } from './workflowChannelDetailNextSlotOn';
 import type { PersonRef } from './personRef';
+import type { WorkflowChannelDetailPreflightItem } from './workflowChannelDetailPreflightItem';
 import type { WorkflowSection } from './workflowSection';
 import type { WorkflowOption } from './workflowOption';
 import type { WorkflowStep } from './workflowStep';
@@ -28,6 +29,8 @@ export interface WorkflowChannelDetail {
   /** The publish date of the earliest slot of this channel that is not published yet (today or later); None when there is none. */
   next_slot_on?: WorkflowChannelDetailNextSlotOn;
   people: PersonRef[];
+  /** AI answers and Audit only: what the monitor or audit needs, [{section, key, input, source, state: ready|missing|to_build, detail}]. */
+  preflight?: WorkflowChannelDetailPreflightItem[];
   /** Required setup fields still empty that the Approve setup button and the slot gate do not ask for ('Section: Field'): recommended before the first piece publishes, never blocking Approve. */
   recommended_gaps?: string[];
   sections: WorkflowSection[];

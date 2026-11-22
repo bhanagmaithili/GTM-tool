@@ -4,10 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { WorkflowOptionReason } from './workflowOptionReason';
 
 export interface WorkflowOption {
   /** Shown greyed and refused: it needs something that is not built yet. */
   disabled?: boolean;
   label: string;
+  /** Why a greyed option is greyed (shown next to it); None when it is not greyed or has no field-specific reason. */
+  reason?: WorkflowOptionReason;
   value: string;
 }

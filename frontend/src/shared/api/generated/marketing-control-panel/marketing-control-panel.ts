@@ -96,6 +96,7 @@ import type {
   ReviewNumbersParams,
   ReviewSaveResult,
   RunAllResult,
+  SiteDefaultMeta,
   SourceBody,
   SourceChange,
   TargetBody,
@@ -558,6 +559,179 @@ export const useRunAllAudits = <TError = unknown,
       > => {
 
       const mutationOptions = getRunAllAuditsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The saved fallback meta description the Site audit is sent as ``site_default_meta`` (empty = none saved: the audit then refuses before any call, Needs input).
+ * @summary Get Site Default Meta
+ */
+export const getGetSiteDefaultMetaUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/control/audits/site-default-meta`
+}
+
+export const getSiteDefaultMeta = async ( options?: RequestInit): Promise<SiteDefaultMeta> => {
+  
+  return apiFetch<SiteDefaultMeta>(getGetSiteDefaultMetaUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetSiteDefaultMetaQueryKey = () => {
+    return [
+    `/api/v2/marketing/control/audits/site-default-meta`
+    ] as const;
+    }
+
+    
+export const getGetSiteDefaultMetaQueryOptions = <TData = Awaited<ReturnType<typeof getSiteDefaultMeta>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSiteDefaultMeta>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSiteDefaultMetaQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSiteDefaultMeta>>> = ({ signal }) => getSiteDefaultMeta({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSiteDefaultMeta>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSiteDefaultMetaQueryResult = NonNullable<Awaited<ReturnType<typeof getSiteDefaultMeta>>>
+export type GetSiteDefaultMetaQueryError = unknown
+
+
+export function useGetSiteDefaultMeta<TData = Awaited<ReturnType<typeof getSiteDefaultMeta>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSiteDefaultMeta>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSiteDefaultMeta>>,
+          TError,
+          Awaited<ReturnType<typeof getSiteDefaultMeta>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSiteDefaultMeta<TData = Awaited<ReturnType<typeof getSiteDefaultMeta>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSiteDefaultMeta>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSiteDefaultMeta>>,
+          TError,
+          Awaited<ReturnType<typeof getSiteDefaultMeta>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSiteDefaultMeta<TData = Awaited<ReturnType<typeof getSiteDefaultMeta>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSiteDefaultMeta>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Site Default Meta
+ */
+
+export function useGetSiteDefaultMeta<TData = Awaited<ReturnType<typeof getSiteDefaultMeta>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSiteDefaultMeta>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSiteDefaultMetaQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Save (or clear) the site's fallback meta description, once, by a marketing admin. Only this one key of the settings is written.
+ * @summary Set Site Default Meta
+ */
+export const getSetSiteDefaultMetaUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/control/audits/site-default-meta`
+}
+
+export const setSiteDefaultMeta = async (siteDefaultMeta: SiteDefaultMeta, options?: RequestInit): Promise<SiteDefaultMeta> => {
+  
+  return apiFetch<SiteDefaultMeta>(getSetSiteDefaultMetaUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      siteDefaultMeta,)
+  }
+);}
+
+
+
+
+export const getSetSiteDefaultMetaMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSiteDefaultMeta>>, TError,{data: SiteDefaultMeta}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setSiteDefaultMeta>>, TError,{data: SiteDefaultMeta}, TContext> => {
+
+const mutationKey = ['setSiteDefaultMeta'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setSiteDefaultMeta>>, {data: SiteDefaultMeta}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setSiteDefaultMeta(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetSiteDefaultMetaMutationResult = NonNullable<Awaited<ReturnType<typeof setSiteDefaultMeta>>>
+    export type SetSiteDefaultMetaMutationBody = SiteDefaultMeta
+    export type SetSiteDefaultMetaMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Site Default Meta
+ */
+export const useSetSiteDefaultMeta = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSiteDefaultMeta>>, TError,{data: SiteDefaultMeta}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setSiteDefaultMeta>>,
+        TError,
+        {data: SiteDefaultMeta},
+        TContext
+      > => {
+
+      const mutationOptions = getSetSiteDefaultMetaMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
