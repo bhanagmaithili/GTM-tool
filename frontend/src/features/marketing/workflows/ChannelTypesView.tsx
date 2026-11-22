@@ -7,6 +7,7 @@ import { Tag } from "@/shared/ui";
 import { CategoryTabs } from "./CategoryTabs";
 import { DefaultAgentsBlock } from "./DefaultAgentsBlock";
 import { LimitsBlock } from "./LimitsBlock";
+import { BrevoSenderRow } from "./BrevoSenderRow";
 import { SpendCapRow } from "./SpendCapRow";
 import { LIMIT_TYPES } from "./limitsCheck";
 import { orderCategories } from "./categories";
@@ -55,6 +56,7 @@ function Detail({ type, rows, categories, category, total }: { type: WorkflowTyp
       </div>
       {type.editable && LIMIT_TYPES.includes(type.key) ? <LimitsBlock typeKey={type.key} /> : null}
       {type.editable && LIMIT_TYPES.includes(type.key) ? <SpendCapRow /> : null}
+      {type.editable && type.key === "piece" ? <BrevoSenderRow /> : null}
       {type.editable && type.key !== "project" ? <DefaultAgentsBlock typeKey={type.key} /> : null}
       <p className="border-t border-line-subtle pt-2 text-xs text-fg-muted">{type.editable ? "This type's setup can be edited now." : "The setup of this type opens in a later phase. It is shown read-only until then."}</p>
     </section>

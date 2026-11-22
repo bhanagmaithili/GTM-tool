@@ -51,6 +51,7 @@ from gtm.modules.marketing_plan.api import router as marketing_plan_router
 from gtm.modules.marketing_plan.workflows_api import router as marketing_workflows_router
 from gtm.modules.marketing_plan.workflows_limits_api import router as marketing_workflow_limits_router
 from gtm.modules.marketing_plan.agent_defaults_api import router as marketing_agent_defaults_router
+from gtm.modules.marketing_plan.workflows_brevo_api import router as marketing_workflow_brevo_router
 from gtm.modules.marketing_plan.workflows_spend_cap_api import router as marketing_workflow_spend_cap_router
 from gtm.modules.marketing_plan.attention import router as marketing_attention_router
 from gtm.modules.marketing_review.api import router as marketing_review_router
@@ -213,6 +214,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     marketing_workflows_router,
     marketing_workflow_limits_router,
     marketing_workflow_spend_cap_router,
+    marketing_workflow_brevo_router,
     marketing_agent_defaults_router,
     content_myday_router,
     marketing_review_router,

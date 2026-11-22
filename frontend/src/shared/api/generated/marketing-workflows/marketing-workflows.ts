@@ -28,6 +28,8 @@ import type {
   AgentDefaultsView,
   AgentModeBody,
   AgentRoles,
+  BrevoSender,
+  BrevoSenderBody,
   ChannelTemplate,
   ChannelTemplateView,
   HTTPValidationError,
@@ -299,6 +301,179 @@ export const useAgentDefaultsSave = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getAgentDefaultsSaveMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The sender name and email the Brevo packager uses for the Newsletter draft (empty until an admin types them).
+ * @summary Workflow Brevo Sender
+ */
+export const getWorkflowBrevoSenderUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/brevo-sender`
+}
+
+export const workflowBrevoSender = async ( options?: RequestInit): Promise<BrevoSender> => {
+  
+  return apiFetch<BrevoSender>(getWorkflowBrevoSenderUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getWorkflowBrevoSenderQueryKey = () => {
+    return [
+    `/api/v2/marketing/workflows/brevo-sender`
+    ] as const;
+    }
+
+    
+export const getWorkflowBrevoSenderQueryOptions = <TData = Awaited<ReturnType<typeof workflowBrevoSender>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowBrevoSender>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getWorkflowBrevoSenderQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof workflowBrevoSender>>> = ({ signal }) => workflowBrevoSender({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof workflowBrevoSender>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type WorkflowBrevoSenderQueryResult = NonNullable<Awaited<ReturnType<typeof workflowBrevoSender>>>
+export type WorkflowBrevoSenderQueryError = unknown
+
+
+export function useWorkflowBrevoSender<TData = Awaited<ReturnType<typeof workflowBrevoSender>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowBrevoSender>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof workflowBrevoSender>>,
+          TError,
+          Awaited<ReturnType<typeof workflowBrevoSender>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWorkflowBrevoSender<TData = Awaited<ReturnType<typeof workflowBrevoSender>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowBrevoSender>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof workflowBrevoSender>>,
+          TError,
+          Awaited<ReturnType<typeof workflowBrevoSender>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useWorkflowBrevoSender<TData = Awaited<ReturnType<typeof workflowBrevoSender>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowBrevoSender>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Workflow Brevo Sender
+ */
+
+export function useWorkflowBrevoSender<TData = Awaited<ReturnType<typeof workflowBrevoSender>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof workflowBrevoSender>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getWorkflowBrevoSenderQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Set the sender: a name and an email address, otherwise 422 with the reason. Nothing is sent.
+ * @summary Workflow Save Brevo Sender
+ */
+export const getWorkflowSaveBrevoSenderUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/workflows/brevo-sender`
+}
+
+export const workflowSaveBrevoSender = async (brevoSenderBody: BrevoSenderBody, options?: RequestInit): Promise<BrevoSender> => {
+  
+  return apiFetch<BrevoSender>(getWorkflowSaveBrevoSenderUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      brevoSenderBody,)
+  }
+);}
+
+
+
+
+export const getWorkflowSaveBrevoSenderMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowSaveBrevoSender>>, TError,{data: BrevoSenderBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof workflowSaveBrevoSender>>, TError,{data: BrevoSenderBody}, TContext> => {
+
+const mutationKey = ['workflowSaveBrevoSender'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof workflowSaveBrevoSender>>, {data: BrevoSenderBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  workflowSaveBrevoSender(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WorkflowSaveBrevoSenderMutationResult = NonNullable<Awaited<ReturnType<typeof workflowSaveBrevoSender>>>
+    export type WorkflowSaveBrevoSenderMutationBody = BrevoSenderBody
+    export type WorkflowSaveBrevoSenderMutationError = HTTPValidationError
+
+    /**
+ * @summary Workflow Save Brevo Sender
+ */
+export const useWorkflowSaveBrevoSender = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof workflowSaveBrevoSender>>, TError,{data: BrevoSenderBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof workflowSaveBrevoSender>>,
+        TError,
+        {data: BrevoSenderBody},
+        TContext
+      > => {
+
+      const mutationOptions = getWorkflowSaveBrevoSenderMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

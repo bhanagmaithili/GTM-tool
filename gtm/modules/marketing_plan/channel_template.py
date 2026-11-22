@@ -195,7 +195,7 @@ class AgentPreflightRow(BaseModel):
     stage: str
     label: str = Field(description="Research, Draft, Check or Package.")
     agent: str | None = Field(None, description="The agent that will run this stage; null when none is named (the run would be refused).")
-    kind: Literal["real", "stub", "none"]
+    kind: Literal["real", "stub", "none", "by_hand"] = Field(description="real or stub: an agent will run it; none: a step names no agent that can run (the run would be refused); by_hand: the plan names no agent for this stage on purpose (done by a person).")
 
 
 class ChannelTemplateView(BaseModel):

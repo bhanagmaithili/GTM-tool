@@ -127,3 +127,36 @@ async def test_the_real_plan_names_find_their_agents_and_research_stays_the_test
     assert plans["Comparison pages (5 new)"].draft == "longform" and plans["LinkedIn founder and leader posts"].draft == "social-drafter" and plans["Pillar Pages"].draft == "longform"  # these three found nothing before
     assert plans["Benchmark report"] is None and plans["ROI calculator"] is None  # projects have no live agents
     assert all(p is not None for n, p in plans.items() if n not in ("Benchmark report", "ROI calculator")) and all(p.research is None for p in plans.values() if p)  # no unplanned research call
+
+
+async def test_the_preflight_shows_a_stage_left_to_a_person_by_design_as_by_hand_not_refused(db_session):
+    from gtm.modules.marketing_plan import agent_preflight
+    from gtm.modules.marketing_plan.channel_template import ChannelTemplate, TemplateStep
+
+    await _loaded(db_session)
+    steps = [TemplateStep(kind="agent", label="Draft", agent_action="draft"), TemplateStep(kind="review", label="Review"), TemplateStep(kind="publish", label="Publish")]
+    for name in ("Community answers", "Reddit and communities", "YouTube", "Prebuilt demo videos"):
+        rows = {r.stage: r for r in await agent_preflight.rows(db_session, name, ChannelTemplate(steps=steps))}
+        assert rows["package"].kind == "by_hand" and rows["package"].agent is None, name  # plan package None: posted by hand
+        assert rows["draft"].kind == "real", name
+    refused = {r.stage: r.kind for r in await agent_preflight.rows(db_session, "Blog articles", ChannelTemplate(steps=[TemplateStep(kind="agent", label="Draft", agent_action="draft", studio_agent="longform"), TemplateStep(kind="publish", label="Publish")], agent_mode="live"))}
+    assert refused["package"] == "none"  # a real channel whose step names no agent stays 'refused'
+
+
+async def test_the_brevo_sender_is_saved_and_read_back_by_admins_only_and_the_packager_reads_it(api, db_session):
+    from gtm.modules.marketing_plan import brevo_sender
+
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    _, harika = await _person(db_session, "marketing")
+    url = f"{BASE}/brevo-sender"
+    assert (await api.get(url, headers=harika)).status_code == 403 and (await api.put(url, headers=harika, json={"name": "Beacon", "email": "news@beacon.li"})).status_code == 403  # not a non-admin's
+    assert (await api.get(url, headers=ceo)).json() == {"name": "", "email": "", "set": False}  # nothing set yet
+    assert (await api.put(url, headers=ceo, json={"name": "  ", "email": "news@beacon.li"})).status_code == 422
+    assert (await api.put(url, headers=ceo, json={"name": "Beacon", "email": "not-an-email"})).status_code == 422
+    saved = await api.put(url, headers=ceo, json={"name": "  Beacon   News ", "email": " news@beacon.li "})
+    assert saved.status_code == 200 and saved.json() == {"name": "Beacon News", "email": "news@beacon.li", "set": True}
+    assert (await api.get(url, headers=ceo)).json()["email"] == "news@beacon.li"
+    from gtm.modules.sourcing.settings import load
+
+    assert ((await load(db_session)).event_sweeps or {})[brevo_sender.KEY] == {"name": "Beacon News", "email": "news@beacon.li"}  # the key the Brevo packager's input reads (content_brevo_sender)

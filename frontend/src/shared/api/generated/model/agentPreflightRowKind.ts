@@ -5,6 +5,9 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * real or stub: an agent will run it; none: a step names no agent that can run (the run would be refused); by_hand: the plan names no agent for this stage on purpose (done by a person).
+ */
 export type AgentPreflightRowKind = typeof AgentPreflightRowKind[keyof typeof AgentPreflightRowKind];
 
 
@@ -13,4 +16,5 @@ export const AgentPreflightRowKind = {
   real: 'real',
   stub: 'stub',
   none: 'none',
+  by_hand: 'by_hand',
 } as const;

@@ -7,10 +7,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.marketing_plan import agent_defaults, channel_template
 
 
+ROLE_OF = {"research": "research", "draft": "draft", "recheck": "checker", "package": "package"}
+
+
 async def rows(session: AsyncSession, channel_name: str, template: channel_template.ChannelTemplate) -> list[channel_template.AgentPreflightRow]:
     from gtm.modules.content_sequences import agent_binding  # noqa: PLC0415 - content_sequences imports this package
 
+    plan = await agent_defaults.plan_for(session, channel_name)
     if template.agent_mode != "live":
-        plan = await agent_defaults.plan_for(session, channel_name)
         template = template.model_copy(update={"steps": agent_defaults.go_live(list(template.steps), plan) if plan else agent_defaults.go_test(list(template.steps))})
-    return [channel_template.AgentPreflightRow(**r) for r in agent_binding.preflight(template)]
+    out = []
+    for r in agent_binding.preflight(template):
+        if r["kind"] == "none" and plan is not None and getattr(plan, ROLE_OF[r["stage"]], "x") is None:
+            r = {**r, "kind": "by_hand"}  # the plan names no agent for this stage on purpose (a community answer, a video: posted by hand): neutral, not "refused"
+        out.append(channel_template.AgentPreflightRow(**r))
+    return out

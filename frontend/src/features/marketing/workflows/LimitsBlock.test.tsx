@@ -18,7 +18,7 @@ vi.mock("@/shared/api/generated/marketing-workflows/marketing-workflows", () => 
   useWorkflowSaveLimit: () => ({ mutate: h.save, isPending: false }),
   useWorkflowResetLimit: () => ({ mutate: h.reset, isPending: false }),
   getWorkflowLimitsQueryKey: () => ["limits"],
-  useWorkflowSpendCap: () => ({ isPending: false, isError: true, data: undefined }), useWorkflowSaveSpendCap: () => ({ mutate: vi.fn(), isPending: false }), useWorkflowResetSpendCap: () => ({ mutate: vi.fn(), isPending: false }), getWorkflowSpendCapQueryKey: () => ["spend-cap"],
+  useWorkflowSpendCap: () => ({ isPending: false, isError: true, data: undefined }), useWorkflowSaveSpendCap: () => ({ mutate: vi.fn(), isPending: false }), useWorkflowResetSpendCap: () => ({ mutate: vi.fn(), isPending: false }), getWorkflowSpendCapQueryKey: () => ["spend-cap"], useWorkflowBrevoSender: () => ({ isPending: false, isError: true, data: undefined }), useWorkflowSaveBrevoSender: () => ({ mutate: vi.fn(), isPending: false }), getWorkflowBrevoSenderQueryKey: () => ["brevo"],
   useAgentDefaultsRead: () => ({ isPending: false, isError: true, data: undefined }), useAgentDefaultsSave: () => ({ mutate: vi.fn(), isPending: false }), useAgentDefaultsReset: () => ({ mutate: vi.fn(), isPending: false }), getAgentDefaultsReadQueryKey: () => ["ad"],
 }));
 

@@ -829,6 +829,8 @@ export * from './breakup';
 export * from './brevoListRow';
 export * from './brevoListsView';
 export * from './brevoListsViewMessage';
+export * from './brevoSender';
+export * from './brevoSenderBody';
 export * from './brevoSenderRow';
 export * from './brevoSenderRowId';
 export * from './briefCampaign';

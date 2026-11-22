@@ -32,7 +32,7 @@ export function AgentModeSwitch({ data }: { data: WorkflowChannelDetail }) {
         <ul className="flex flex-col gap-0.5 text-xs" aria-label={mode === "live" ? "Agents running each stage" : "Agents Live would run"} data-testid="agent-preflight">
           <li className="text-fg-muted">{mode === "live" ? "Running now, stage by stage:" : "What Live would run, stage by stage (nothing runs until you press Live):"}</li>
           {(view.agent_preflight ?? []).map((r) => (
-            <li key={r.stage} className="flex items-center gap-2"><span className="w-16 text-fg-muted">{r.label}</span><span className="font-medium">{r.agent ?? "No agent named: refused"}</span><Tag color={r.kind === "real" ? "green" : r.kind === "stub" ? "gray" : "amber"}>{r.kind === "real" ? "Real" : r.kind === "stub" ? "Stub" : "None"}</Tag></li>
+            <li key={r.stage} className="flex items-center gap-2"><span className="w-16 text-fg-muted">{r.label}</span><span className="font-medium">{r.agent ?? (r.kind === "by_hand" ? "Done by hand" : "No agent named: refused")}</span><Tag color={r.kind === "real" ? "green" : r.kind === "none" ? "amber" : "gray"}>{r.kind === "real" ? "Real" : r.kind === "stub" ? "Stub" : r.kind === "by_hand" ? "By hand" : "None"}</Tag></li>
           ))}
         </ul>
       ) : null}
