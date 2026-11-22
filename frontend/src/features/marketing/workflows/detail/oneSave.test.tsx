@@ -32,7 +32,7 @@ const show = () => render(<QueryClientProvider client={new QueryClient()}><Memor
 describe("One Save for the page and the template sections", () => {
   it("shows Approve setup in the header", () => {
     show();
-    expect(screen.getByRole("button", { name: "Approve setup" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Approve setup" }).length).toBeGreaterThan(0); // the header, and the Summary row now that every section is on the page
   });
   it("saves the researcher with the page and the template fields in the same click, then clears", async () => {
     show();

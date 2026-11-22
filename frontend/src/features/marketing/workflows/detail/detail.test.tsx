@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, useState } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DetailShell } from "./DetailShell";
 import { PeopleMultiSelect } from "./PeopleMultiSelect";
@@ -50,24 +50,66 @@ describe("PersonSelect", () => {
   });
 });
 
+const spy = vi.hoisted(() => ({ cb: null as ((e: unknown[]) => void) | null }));
+
 describe("section rail", () => {
+  beforeEach(() => {
+    spy.cb = null;
+    vi.stubGlobal("IntersectionObserver", class { constructor(cb: (e: unknown[]) => void) { spy.cb = cb; } observe() { /* nothing */ } disconnect() { /* nothing */ } unobserve() { /* nothing */ } });
+    Element.prototype.scrollIntoView = vi.fn();
+    window.history.replaceState(null, "", "/");
+  });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
   const mk = (...labels: string[]) => labels.map((l) => ({ id: l, label: l, node: <p>{l} body</p> }));
   it("orders Summary first, the spec's core next, the type's own after, Notifications, New flow and Advanced last", () => {
     const out = inRailOrder(mk("Notifications", "Content template", "Workflow steps", "Identity", "Summary", "Destination and publishing", "People and approval", "Output goal and schedule", "Result goals", "Advanced", "New flow")).map((s) => s.label);
     expect(out).toEqual(["Summary", "Identity", "Output goal and schedule", "Result goals", "People and approval", "Workflow steps", "Content template", "Destination and publishing", "Notifications", "New flow", "Advanced"]);
   });
-  it("shows one section at a time, switches from the rail, and offers Back", () => {
-    render(<MemoryRouter><DetailShell header={<h1>Blog articles</h1>} sections={mk("Summary", "Workflow steps")} /></MemoryRouter>);
+  it("shows every section at once in rail order, each in its own element, and offers Back", () => {
+    render(<MemoryRouter><DetailShell header={<h1>Blog articles</h1>} sections={mk("Workflow steps", "Summary")} /></MemoryRouter>);
     expect(screen.getByText("Summary body")).toBeInTheDocument();
-    expect(screen.queryByText("Workflow steps body")).toBeNull();
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name: "Workflow steps" }));
     expect(screen.getByText("Workflow steps body")).toBeInTheDocument();
-    expect(screen.queryByText("Summary body")).toBeNull();
+    expect([...document.querySelectorAll("section[data-section]")].map((e) => e.getAttribute("data-section"))).toEqual(["Summary", "Workflow steps"]);
     expect(screen.getByRole("link", { name: /Back to Channels/ })).toHaveAttribute("href", "/marketing/workflows");
   });
-  it("the narrow-screen dropdown also switches the section", () => {
+  it("a rail click smooth-scrolls to that section, highlights it at once and sets the hash without a history entry", () => {
+    const before = window.history.length;
+    render(<MemoryRouter><DetailShell header={<h1>x</h1>} sections={mk("Summary", "Workflow steps")} /></MemoryRouter>);
+    const rail = within(screen.getByRole("navigation", { name: "Sections" }));
+    expect(rail.getByRole("button", { name: "Summary" })).toHaveAttribute("aria-current", "true");
+    fireEvent.click(rail.getByRole("button", { name: "Workflow steps" }));
+    const scroll = Element.prototype.scrollIntoView as unknown as ReturnType<typeof vi.fn>;
+    expect(scroll.mock.contexts[scroll.mock.contexts.length - 1]).toBe(document.getElementById("section-workflow-steps"));
+    expect(scroll.mock.calls[scroll.mock.calls.length - 1][0]).toMatchObject({ behavior: "smooth", block: "start" });
+    expect(rail.getByRole("button", { name: "Workflow steps" })).toHaveAttribute("aria-current", "true");
+    expect(window.location.hash).toBe("#section-workflow-steps");
+    expect(window.history.length).toBe(before);
+  });
+  it("the narrow-screen dropdown jumps too and follows the scroll", () => {
     render(<MemoryRouter><DetailShell header={<h1>x</h1>} sections={mk("Summary", "Workflow steps")} /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText("Section"), { target: { value: "Workflow steps" } });
-    expect(screen.getByText("Workflow steps body")).toBeInTheDocument();
+    expect((screen.getByLabelText("Section") as HTMLSelectElement).value).toBe("Workflow steps");
+    expect((Element.prototype.scrollIntoView as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(0);
+  });
+  it("opens at the section named by the open parameter (and at a #hash)", () => {
+    render(<MemoryRouter><DetailShell header={<h1>x</h1>} sections={mk("Summary", "Workflow steps")} initial="Workflow steps" /></MemoryRouter>);
+    const scroll = Element.prototype.scrollIntoView as unknown as ReturnType<typeof vi.fn>;
+    expect(scroll.mock.contexts[scroll.mock.contexts.length - 1]).toBe(document.getElementById("section-workflow-steps"));
+    expect(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name: "Workflow steps" })).toHaveAttribute("aria-current", "true");
+  });
+  it("the highlighted rail item follows the scroll, not while a click-scroll runs, and the last section wins at the bottom of the page", () => {
+    render(<MemoryRouter><DetailShell header={<h1>x</h1>} sections={mk("Summary", "Identity", "Workflow steps")} /></MemoryRouter>);
+    const rect = (id: string, top: number, bottom = top + 300) => vi.spyOn(document.getElementById(id)!, "getBoundingClientRect").mockReturnValue({ top, bottom } as DOMRect);
+    rect("section-summary", -400); rect("section-identity", 40); rect("section-workflow-steps", 900, 1200);
+    act(() => spy.cb?.([]));
+    const rail = within(screen.getByRole("navigation", { name: "Sections" }));
+    expect(rail.getByRole("button", { name: "Identity" })).toHaveAttribute("aria-current", "true");
+    rect("section-workflow-steps", 400, window.innerHeight - 10); // the page ends here: the last section is the one in view
+    act(() => spy.cb?.([]));
+    expect(rail.getByRole("button", { name: "Workflow steps" })).toHaveAttribute("aria-current", "true");
+    fireEvent.click(rail.getByRole("button", { name: "Summary" }));
+    rect("section-identity", 40);
+    act(() => spy.cb?.([]));
+    expect(rail.getByRole("button", { name: "Summary" })).toHaveAttribute("aria-current", "true"); // the click's scroll is still running
   });
 });

@@ -223,7 +223,7 @@ describe("Workflows: Identity, People and the footer", () => {
     await openSection("Identity");
     expect((screen.getByLabelText("What it is for") as HTMLInputElement).value).toBe("Answers buyers' questions");
     expect(screen.getByLabelText("Category").tagName).toBe("SELECT");
-    expect(screen.queryByLabelText("Owner or author")).toBeNull();
+    expect(within(document.getElementById("section-identity")!).queryByLabelText("Owner or author")).toBeNull(); // the owner lives in People, not Identity
   });
   it("People shows CP1's author/approvers once, plus backup and escalation from the type, with no checkbox list", async () => {
     h.detail = withFields();
