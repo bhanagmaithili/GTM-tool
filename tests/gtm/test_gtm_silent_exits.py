@@ -10,7 +10,7 @@ from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.content_sequences import agent, agent_silent, recheck, run_template
 from gtm.modules.sourcing import runs
-from gtm.modules.sourcing.models import StudioJobSlotRecord
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from tests.gtm import studio_answers as fx
 from tests.gtm.test_gtm_content_named_agent_routing import NOW, FakeStudio, _builders, _last, _ready, _tick  # noqa: F401  (_builders is the autouse fixture)
 
@@ -87,7 +87,7 @@ async def test_a_package_refused_before_studio_leaves_the_run_package_failed_wit
     piece.status = "approved"
     run.agent_state = "drafted"
     await agent.start_package(db_session, piece, NOW)  # the package run is queued on the package agent's slot
-    studio = await _last(db_session)
+    studio = next(r for r in (await db_session.scalars(select(StudioRunRecord).order_by(StudioRunRecord.queued_at.desc(), StudioRunRecord.id.desc()))).all() if (r.request or {}).get("stage") == "package")  # by stage: the draft and package rows share the fixed time NOW, so "newest" was arbitrary (xdist flake)
     assert studio.request["stage"] == "package" and run.agent_state == "package_queued"
     studio.status, studio.error = "failed", "Not sent to Studio: set the call-to-action link for this channel first. Nothing was spent."  # refused at build time (the LinkedIn page case): the reason is only on the Studio row
     await agent_silent.settle_failed_start(db_session, studio, NOW)
