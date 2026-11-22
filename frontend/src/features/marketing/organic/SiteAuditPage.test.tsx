@@ -49,7 +49,7 @@ describe("Site audit page: every state of screen 6 on this screen, in the exact 
     expect(await screen.findByText(/2 low findings are hidden by "Show findings at least: Medium"\./)).toBeTruthy();
     expect(screen.queryByText("/hidden-one")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show them" }));
-    expect(screen.getByText("/hidden-one")).toBeTruthy();
+    expect(screen.getByText("/hidden-one")).toBeTruthy(); // Show them also lowers the severity filter, or the filter would hide them again
   });
 
   it("with no threshold from the API, hidden Medium findings are worded as High; Fixed with no date still says please check", async () => {
@@ -133,5 +133,21 @@ describe("unmatched pages", () => {
     show(<SiteAuditPage />);
     await screen.findByText("12 weeks stored");
     expect(screen.queryByText(/unmatched pages/)).toBeNull();
+  });
+});
+
+
+describe("the severity filter follows the channel's threshold", () => {
+  it("starts at Medium and above when the threshold is Medium, at High when it is High, and a person can change it", async () => {
+    stubApi(siteAudit({ threshold: "medium", findings: [finding({ id: "h", severity: "high", page: "/h" }), finding({ id: "m", severity: "medium", page: "/m" }), finding({ id: "l", severity: "low", page: "/l" })] }));
+    show(<SiteAuditPage />);
+    const select = (await screen.findByLabelText(/Severity/)) as HTMLSelectElement;
+    expect(select.selectedOptions[0].textContent).toBe("Medium and above");
+    expect(screen.getByText("/m")).toBeTruthy();
+    expect(screen.queryByText("/l")).toBeNull();
+    fireEvent.change(select, { target: { value: "high" } });
+    expect(screen.queryByText("/m")).toBeNull();
+    fireEvent.change(select, { target: { value: "low" } });
+    expect(screen.getByText("/l")).toBeTruthy();
   });
 });

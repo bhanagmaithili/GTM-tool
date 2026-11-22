@@ -8,6 +8,7 @@ import { day } from "./fmt";
 import { fixedOn, hiddenBelow, noFindings } from "./words";
 
 const SEV = { high: ["High", "red"], medium: ["Medium", "amber"], low: ["Low", "gray"] } as const;
+const RANK: Record<string, number> = { low: 0, medium: 1, high: 2 };
 const CAP = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The severity setting the hidden findings sit below, when the API does not say: hidden Medium ones mean High, else the default Medium. */
 const inferred = (hidden: string[]) => (hidden.includes("medium") ? "high" : "medium");
@@ -16,13 +17,14 @@ const say = (error: unknown) => (error instanceof Error ? error.message : "That 
 /** Findings: what is wrong, on which page, in order of weight. Fix it, Add to Plan, Ignore, Confirm fixed and It is still wrong are buttons a person presses; a refusal is shown right here in the API's words. */
 export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRunAt }: { findings: Finding[]; hiddenCount: number; threshold: string; pages: number | null; lastRunAt: string | null }) {
   const act = useFindingAction();
-  const [severity, setSeverity] = useState("");
+  const [atLeast, setAtLeast] = useState<string | null>(null); // null = follow the channel's threshold ("Medium and above" by default, as in the mock)
   const [status, setStatus] = useState("open");
   const [search, setSearch] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  const level = atLeast ?? (threshold || inferred(findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity)));
   const visible = findings.filter((f) => showHidden || !f.hidden_below_threshold);
-  const shown = visible.filter((f) => (!severity || f.severity === severity) && (!status || f.status === status || (status === "open" && f.flag === "please_check")) && f.page.toLowerCase().includes(search.toLowerCase()));
+  const shown = visible.filter((f) => RANK[f.severity] >= RANK[level] && (!status || f.status === status || (status === "open" && f.flag === "please_check")) && f.page.toLowerCase().includes(search.toLowerCase()));
   const hiddenLow = findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity)[0] ?? "low";
   const press = async (f: Finding, what: string) => {
     setSaid(null);
@@ -37,11 +39,11 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
     <Card aria-label="Findings" className="flex flex-col gap-3 p-4">
       <h2 className="text-base font-semibold">Findings</h2>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1 text-sm">Severity <Select value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">All shown</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></Select></label>
+        <label className="flex items-center gap-1 text-sm">Severity <Select value={level} onChange={(e) => setAtLeast(e.target.value)}><option value="high">High</option><option value="medium">Medium and above</option><option value="low">Low and above</option></Select></label>
         <label className="flex items-center gap-1 text-sm">Status <Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="open">Open</option><option value="fixed">Fixed</option><option value="dismissed">Ignored</option></Select></label>
         <SearchInput aria-label="Search pages" placeholder="Search pages" value={search} onChange={setSearch} />
       </div>
-      {hiddenCount > 0 && !showHidden ? <Notice tone="info">{hiddenBelow(hiddenCount, hiddenLow, CAP(threshold || inferred(findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity))))} <button type="button" className="underline" onClick={() => setShowHidden(true)}>Show them</button></Notice> : null}
+      {hiddenCount > 0 && !showHidden ? <Notice tone="info">{hiddenBelow(hiddenCount, hiddenLow, CAP(threshold || inferred(findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity))))} <button type="button" className="underline" onClick={() => { setShowHidden(true); setAtLeast("low"); }}>Show them</button></Notice> : null}
       {said ? <Notice tone="warn">{said}</Notice> : null}
       {findings.length === 0 && pages !== null && lastRunAt ? <Notice tone="ok">{noFindings(pages, day(lastRunAt))}</Notice> : null}
       {shown.length === 0 && findings.length > 0 ? <p className="text-sm text-fg-muted">No findings match these filters.</p> : null}
