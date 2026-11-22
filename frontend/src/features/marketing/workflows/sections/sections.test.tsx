@@ -139,7 +139,12 @@ describe("Channel template sections", () => {
     h.view = view({ approval: { status: "approved", approved_by: { id: "u2", name: "Raghav" }, approved_at: "2026-11-21T20:00:00" } });
     const second = wrap(<SectionApproval data={data} readOnly={false} />);
     expect(document.body.textContent).toContain("Approved by Raghav");
-    expect(screen.getByRole("button", { name: "Withdraw approval" })).toBeTruthy();
+    h.approve.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Withdraw approval" }));
+    expect(h.approve).not.toHaveBeenCalled(); // the click alone only asks
+    expect(screen.getByText("Nothing is started.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Withdraw" }));
+    expect(h.approve.mock.calls[0][0]).toEqual({ channelId: "c1", data: { approved: false } });
     second.unmount();
     h.view = view({ saved: true, approval: { status: "not_approved", changed_since: true } });
     wrap(<SectionApproval data={data} readOnly={false} />);
