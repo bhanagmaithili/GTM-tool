@@ -10,7 +10,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
@@ -322,7 +322,8 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
 
 async def start_package(session: AsyncSession, piece: Piece, now: datetime) -> None:
     """When a piece the pipeline drafted is approved, make the second call (package) with the approver set. A failure to queue never blocks the approval."""
-    run = await session.scalar(select(Run).where(Run.piece_id == piece.id, Run.agent_state == "drafted"))
+    found = (await session.scalars(select(Run).where(Run.piece_id == piece.id, or_(Run.agent_state == "drafted", Run.agent_state.is_(None))))).all()  # drafted by the agent, or written by hand ("Write it myself": no agent state); a package already queued or made is never started twice
+    run = next((r for r in found if r.agent_state == "drafted" or not r.package), None)
     if run is None:
         return
     tpl = await run_template.of_run(session, run)

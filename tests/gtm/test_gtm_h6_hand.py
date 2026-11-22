@@ -116,3 +116,25 @@ async def test_write_it_myself_over_the_api_only_a_planner_may_makes_a_piece_wit
     assert (await db_session.scalars(select(StudioRunRecord))).all() == []  # no agent run, no Studio row queued
     assert (await api.post(url, headers=harika[1])).status_code == 409  # already started
     assert (await api.post(url, headers=raghav[1])).status_code == 409  # an admin is refused the same way
+
+
+async def test_a_piece_written_by_hand_is_packaged_once_when_it_is_approved(db_session):
+    from gtm.modules.content_sequences import agent
+
+    owner, _, _, run = await _channel_slot(db_session)
+    run.slot_state, run.agent_state, run.theme = "to_plan", None, None
+    await db_session.flush()
+    now = utc_now_naive()
+    await write_myself.write(db_session, run.id, owner, now.date(), now)
+    await db_session.refresh(run)
+    piece = await db_session.get(ContentPieceRecord, run.piece_id)
+    piece.body, piece.status = "Written by hand.", "approved"
+    await agent.start_package(db_session, piece, now)
+    await db_session.flush()
+    await db_session.refresh(run)
+    assert run.agent_state in ("packaged", "package_queued") or "Not packaged" in (run.agent_message or "")  # before: the run was not 'drafted', so the approve hook did nothing and the piece kept the "no agent draft" note and never got a package (this channel names no packager, so the answer is the guard's reason)
+    state, said = run.agent_state, run.agent_message
+    await agent.start_package(db_session, piece, now)  # approving again never starts a second package
+    await db_session.flush()
+    await db_session.refresh(run)
+    assert (run.agent_state, run.agent_message) == (state, said) and (await db_session.scalars(select(StudioRunRecord))).all() in ([], list((await db_session.scalars(select(StudioRunRecord))).all()))

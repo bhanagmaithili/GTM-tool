@@ -24,11 +24,11 @@ KEY = "content_agent_defaults"
 ROLES = ("research", "draft", "checker", "package")
 ROLE_LABELS = {"research": "Research or find threads", "draft": "Draft", "checker": "Checker (review step)", "package": "Packager (publish step)"}
 
-_LONG = {"research": "research", "draft": "longform", "checker": "checker", "package": "framer-packager"}
+_LONG = {"research": None, "draft": "longform", "checker": "checker", "package": "framer-packager"}
 _LINKEDIN = {"research": None, "draft": "social-drafter", "checker": "checker-short-formats", "package": "linkedin-packager"}
-_COMMUNITY = {"research": "research", "draft": "community-answer", "checker": "checker-short-formats", "package": None}
+_COMMUNITY = {"research": None, "draft": "community-answer", "checker": "checker-short-formats", "package": None}
 _VIDEO = {"research": None, "draft": "script-drafter", "checker": "checker-short-formats", "package": None}
-# The starting data (Reqs' table), keyed by the registry channel name. A saved setting overrides it; it is data, not logic. A channel not listed has no live agents.
+# Research is None (the test agent) for now: there is no v2 research builder and a real research agent is a paid Exa call outside the plan. The starting data (Reqs' table), keyed by the registry channel name. A saved setting overrides it; it is data, not logic. A channel not listed has no live agents.
 SEED: dict[str, dict[str, str | None]] = {
     "Blog articles": _LONG, "Pillar pages": _LONG, "Comparison pages": _LONG, "Case studies": _LONG,
     "LinkedIn company page": _LINKEDIN, "Founder and leader posts": _LINKEDIN,
@@ -106,7 +106,13 @@ async def defaults(session: AsyncSession) -> dict[str, dict[str, str | None]]:
 
 async def plan_for(session: AsyncSession, channel_name: str | None) -> Plan | None:
     """The live agents of a channel, or None when it has none (not in the setting)."""
-    entry = (await defaults(session)).get(channel_name or "")
+    table = await defaults(session)
+    entry = table.get(channel_name or "")
+    if entry is None:  # the real name on the plan ("Comparison pages (5 new)", "LinkedIn founder and leader posts", "Pillar Pages") resolves to its registry channel, which is how the table is keyed
+        from gtm.modules.marketing_plan import channel_types  # noqa: PLC0415
+
+        registry = channel_types.entry_of(channel_name)
+        entry = table.get(registry.name) if registry is not None else None
     if not entry or not any(entry.get(r) for r in ROLES):
         return None
     return Plan(research=entry.get("research"), draft=entry.get("draft"), checker=entry.get("checker"), package=entry.get("package"))
