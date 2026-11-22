@@ -15,7 +15,7 @@ from gtm.modules.content_sequences.v2_specs import MAX_CHARS, Spec
 FACTS_AS_OBJECTS = False  # one-line switch: True sends [{id: F1.., fact}] and fact_ids maps F1.. -> fact_id
 BUDGET = 54_000  # longform: Studio refuses over 60 000 characters
 DEFAULT_VOICE = {"tone": "plain, direct, no hype", "person": "we"}  # the Marketing agent's own tested sample voice; used only when no author samples are recorded
-MIN_WORDS, DEFAULT_WORDS, MAX_WORDS = 2000, 3000, 6000
+MIN_WORDS, DEFAULT_WORDS, MAX_WORDS = 2000, 2000, 6000
 LONG_FORMAT = {"article": "article", "page": "page", "pillar": "page", "listing": "page", "comparison_page": "comparison", "comparison": "comparison", "case_study": "article"}
 COMPARISON_RULE = ("Comparison rule: write only rival facts that are in approved_facts. Any other thing about the competitor is written as 'not stated publicly'. Never guess, estimate or infer a competitor's feature, price or number.")
 PILLAR_NOTE = "Long-form pillar-style article. Go deep and be complete; keep to the approved facts."

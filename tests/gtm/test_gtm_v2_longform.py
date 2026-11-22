@@ -38,7 +38,7 @@ def test_after_longform_gets_exactly_its_keys_under_the_budget():
     for dropped in ("site_map", "source_library", "competitor_claims", "registry_overlap", "request", "accounts", "house_style", "client_permissions", "piece"):
         assert dropped not in out
     assert out["format"] == "article" and out["step"] == "draft" and out["channel"] == "Blog articles" and out["voice_style"] == "founder"
-    assert out["limits"] == {"max_words": 3000}
+    assert out["limits"] == {"max_words": 2000}
     assert out["brief"] == {"topic": BRIEF["topic"], "reader": BRIEF["reader"], "angle": BRIEF["angle"], "call_to_action": "Book a 30-minute walkthrough", "proof_points": BRIEF["proof_points"]}
     assert "internal note" not in json.dumps(out) and '"timing"' not in json.dumps(out)
 
@@ -68,7 +68,7 @@ def test_format_follows_the_piece_kind(kind, fmt):
     assert v2_longform.build_longform(_src(kind=kind, old=old))["format"] == fmt
 
 
-@pytest.mark.parametrize(("asked", "sent"), [(500, 2000), (3500, 3500), (9000, 6000), ("junk", 3000), (None, 3000)])
+@pytest.mark.parametrize(("asked", "sent"), [(500, 2000), (3500, 3500), (4000, 4000), (1500, 2000), (9000, 6000), ("junk", 2000), (None, 2000)])
 def test_max_words_is_clamped(asked, sent):
     assert v2_longform.build_longform(_src(brief={**BRIEF, "max_words": asked}))["limits"] == {"max_words": sent}
 
