@@ -21,6 +21,12 @@ async def test_the_audit_section_shows_only_working_fields_and_the_tracking_sect
     assert list(_fields(tracking, "AI-answers tracking")) == ["prompts_watched", "read_every", "engines", "competitors", "gap_is"]
     engines = {o["value"]: o["disabled"] for o in _fields(tracking, "AI-answers tracking")["engines"]["options"]}
     assert engines["Perplexity"] and engines["Gemini"] and not engines["ChatGPT"]
+    track = _fields(tracking, "AI-answers tracking")
+    assert [o["reason"] for o in track["engines"]["options"] if o["value"] == "Gemini"] == ["Perplexity and Gemini are not in BeaconTrack today."]
+    assert track["prompts_watched"]["read_only"] and track["prompts_watched"]["source"] == "BeaconTrack" and not track["competitors"]["read_only"]
+    assert _fields(audit, "Audit")["property"]["source"] == "Connections"
+    assert "Notifications" not in [s["name"] for s in audit["sections"]]  # nothing in it works for an audit: not shown
+    assert {r["section"] for r in tracking["preflight"]} == {"AI-answers tracking"} and {r["section"] for r in audit["preflight"]} == {"Audit"}
 
 
 async def test_a_read_only_field_shows_its_computed_value_and_refuses_a_write(api, db_session):

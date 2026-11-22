@@ -125,8 +125,8 @@ def types() -> list[WorkflowTypeInfo]:
 
 
 def _field(f: setup_spec.Field, section: str = "", defaults: dict[str, Any] | None = None) -> WorkflowField:
-    return WorkflowField(key=f.key, label=f.label, kind=f.kind, options=[WorkflowOption(value=v, label=label, disabled=v in f.disabled) for v, label in f.options], default=(defaults or {}).get(f.key, f.default if f.implied else None), required=f.required, note=f.note,
-                         when=f.when, when_in=list(f.when_in), inactive=(section, f.key) in setup_spec.INACTIVE, options_by=f.options_by, options_map={k: list(v) for k, v in f.options_map})
+    return WorkflowField(key=f.key, label=f.label, kind=f.kind, options=[WorkflowOption(value=v, label=label, disabled=v in f.disabled, reason=(f.disabled_note or None) if v in f.disabled else None) for v, label in f.options], default=(defaults or {}).get(f.key, f.default if f.implied else None), required=f.required, note=f.note,
+                         read_only=f.readonly, source=f.source or None, when=f.when, when_in=list(f.when_in), inactive=(section, f.key) in setup_spec.INACTIVE, options_by=f.options_by, options_map={k: list(v) for k, v in f.options_map})
 
 
 def _all_hidden(section: str, type_key: str | None) -> bool:

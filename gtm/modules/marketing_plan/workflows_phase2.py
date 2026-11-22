@@ -16,6 +16,7 @@ from gtm.modules.google_sync.models import GoogleSyncSettings
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 
 NOT_CONNECTED = "Not connected"
+SECTION = {"ai_answers": "AI-answers tracking", "audit": "Audit"}
 ROWS: dict[str, tuple[tuple[str, str, str], ...]] = {  # type key -> (key, input, source)
     "ai_answers": (("run_date", "Run date", "BeaconTrack weekly read"), ("items", "Answers read (text and cited URLs)", "BeaconTrack"), ("beacon_domains", "Beacon's own domains", "Site map"),
                    ("competitors", "Competitors tracked", "This channel's setup"), ("engines", "Engines", "This channel's setup")),
@@ -38,7 +39,7 @@ async def readonly_values(session: AsyncSession, section: str) -> dict[str, str]
 
 
 def preflight(type_key: str | None) -> list[dict[str, Any]]:
-    rows = [{"key": k, "input": i, "source": s, "state": "to_build", "detail": "Not built yet."} for k, i, s in ROWS.get(type_key or "", ())]
+    rows = [{"section": SECTION.get(type_key or "", ""), "key": k, "input": i, "source": s, "state": "to_build", "detail": "Not built yet."} for k, i, s in ROWS.get(type_key or "", ())]
     try:
         hook = importlib.import_module(HOOKS[type_key or ""]).preflight
     except (KeyError, ImportError, AttributeError):

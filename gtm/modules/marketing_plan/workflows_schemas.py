@@ -14,6 +14,7 @@ class WorkflowOption(BaseModel):
     value: str
     label: str
     disabled: bool = Field(False, description="Shown greyed and refused: it needs something that is not built yet.")
+    reason: str | None = Field(None, description="Why a greyed option is greyed (shown next to it); None when it is not greyed or has no field-specific reason.")
 
 
 class WorkflowField(BaseModel):
@@ -24,6 +25,8 @@ class WorkflowField(BaseModel):
     default: Any = None
     required: bool = False
     note: str = ""
+    read_only: bool = Field(False, description="Shown, never saved: its value is read from `source` (BeaconTrack or Connections) and is in the section's values; a write is refused with 422.")
+    source: str | None = Field(None, description="Where a read-only field's value comes from.")
     inactive: bool = Field(False, description="Saved, but nothing reads it yet: the page shows a muted 'Saved, not active yet' tag.")
     when: str | None = Field(None, description="Shown only when this other field of the section has one of when_in.")
     when_in: list[str] = Field(default_factory=list)
@@ -129,7 +132,7 @@ class WorkflowChannelDetail(BaseModel):
     last_changed_at: datetime | None = None
     recommended_gaps: list[str] = Field(default_factory=list, description="Required setup fields still empty that the Approve setup button and the slot gate do not ask for ('Section: Field'): recommended before the first piece publishes, never blocking Approve.")
     next_slot_on: date | None = Field(None, description="The publish date of the earliest slot of this channel that is not published yet (today or later); None when there is none.")
-    preflight: list[dict[str, Any]] = Field(default_factory=list, description="AI answers and Audit only: what the monitor or audit needs, [{key, input, source, state: ready|missing|to_build, detail}].")
+    preflight: list[dict[str, Any]] = Field(default_factory=list, description="AI answers and Audit only: what the monitor or audit needs, [{section, key, input, source, state: ready|missing|to_build, detail}].")
     last_problem: str | None = Field(None, description="Why the newest run of this channel that needs attention needs it; None when none does.")
 
 
