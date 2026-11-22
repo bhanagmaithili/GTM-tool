@@ -32,7 +32,7 @@ BLOCKED = {"workflow": "Mkt v2 LinkedIn Packager", "crm_run_id": "real-li-bad-1"
 def test_the_founder_post_input_is_exactly_the_contracts_and_small():
     out = v2_linkedin.build(_src())
     spec = SPECS["linkedin-packager"]
-    assert set(out) <= set(spec.keys) and not v2_inputs.missing(spec, out) and v2_inputs.size_of(out) < 20_000
+    assert set(out) <= set(spec.keys) and not v2_inputs.missing(spec, out) and v2_inputs.size_of(out) < v2_linkedin.LIMIT == 40_000
     assert out["format"] == "social" and out["profile"] == {"id": "rakesh-kumar", "name": "Rakesh Kumar", "type": "person"} and out["utm_rules"] == {"motion": "B"}
     assert out["piece"] == {"title": "Why go-lives slip", "body_md": BODY} and out["approver"] == {"id": "a1", "name": "Approver One"} and out["approved_at"] == "2026-11-22T00:00:00Z"
     assert out["cta"] == {"destination_url": "https://beacon.li/implementation"} and out["attachments"] == [] and out["channel"] == "Founder and leader posts"
@@ -124,3 +124,9 @@ def test_a_failed_answer_and_odd_input_never_raise_and_nothing_is_mutated():
     for odd in (None, [], "x", 3, {"result": 5}, {"result": {"package": []}}):
         assert v2_linkedin.read(odd).package is None  # type: ignore[arg-type]
     assert v2_linkedin.problems({"target": "linkedin", "copy_text": "ok", "link": "no"}, None) == []
+
+
+def test_the_limit_is_the_workflows_own_40000_and_a_field_over_it_is_refused_by_size():
+    assert v2_linkedin.LIMIT == 40_000
+    with pytest.raises(Refused, match=r"too large .*limit 40,000"):
+        v2_linkedin.build(_src(approver={"id": "a1", "name": "n" * 41_000}))

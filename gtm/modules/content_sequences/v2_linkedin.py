@@ -12,6 +12,7 @@ from gtm.modules.content_sequences import v2_inputs, v2_results
 from gtm.modules.content_sequences.v2_inputs import Refused, Source
 
 NAME = "linkedin-packager"
+LIMIT = 40_000  # Studio's input limit for this workflow (Marketing agent, 22 Nov, after the double-count fix); the CRM's flat budget no longer applies
 MAX_CHARS = 3000  # LinkedIn's post limit, and the contract's
 COMPANY_WORDS = ("company page",)  # a channel named "LinkedIn company page"
 MARKERS = re.compile(r"\[\s*(to confirm|number to confirm|s\s*:[^\]]*)\s*\]|\bTODO\b", re.I)  # the contract's blocking markers: [to confirm], [number to confirm], [S:...], TODO
@@ -77,8 +78,8 @@ def build(src: Source) -> dict[str, Any]:
     if url:
         out["cta"] = {"destination_url": url}
     out = {k: v for k, v in out.items() if k in spec.keys}
-    if (n := v2_inputs.size_of(out)) > v2_inputs.BUDGET:
-        raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, budget {v2_inputs.BUDGET:,}). Nothing was spent.")
+    if (n := v2_inputs.size_of(out)) > LIMIT:
+        raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, limit {LIMIT:,}). Nothing was spent.")
     if gone := v2_inputs.missing(spec, out):
         raise Refused("Not sent to Studio: missing " + "; ".join(gone) + ". Nothing was spent; it is sent once this is set.")
     return out
