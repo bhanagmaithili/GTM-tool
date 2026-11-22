@@ -10,7 +10,7 @@ export function PreflightTable({ title, rows, footnote }: { title: string; rows:
     <div className="flex min-w-0 flex-col gap-1.5" data-testid="preflight">
       <h3 className="text-sm font-semibold text-fg">{title}</h3>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[28rem] border-collapse text-xs">
+        <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="text-left text-fg-muted"><th className="border-b border-line-subtle py-1.5 pr-3 font-semibold">Input the agent needs</th><th className="border-b border-line-subtle py-1.5 pr-3 font-semibold">Where the CRM gets it</th><th className="border-b border-line-subtle py-1.5 font-semibold">Ready</th></tr>
           </thead>
