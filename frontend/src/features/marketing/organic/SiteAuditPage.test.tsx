@@ -52,6 +52,14 @@ describe("Site audit page: every state of screen 6 on this screen, in the exact 
     expect(screen.getByText("/hidden-one")).toBeTruthy();
   });
 
+  it("with no threshold from the API, hidden Medium findings are worded as High; Fixed with no date still says please check", async () => {
+    stubApi(siteAudit({ hidden_count: 1, findings: [finding({ id: "m", severity: "medium", hidden_below_threshold: true }), finding({ id: "x", status: "fixed", flag: "please_check" })] }));
+    show(<SiteAuditPage />);
+    expect(await screen.findByText(/1 medium finding is hidden by "Show findings at least: High"\./)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Status/), { target: { value: "fixed" } });
+    expect(await screen.findByText("Fixed: please check.")).toBeTruthy();
+  });
+
   it("Add to Plan while the channel is not on the new flow: the exact words (use Fix it meanwhile)", async () => {
     stubApi(siteAudit({ findings: [finding()] }), NOT_ON_NEW_FLOW_FINDING);
     show(<SiteAuditPage />);

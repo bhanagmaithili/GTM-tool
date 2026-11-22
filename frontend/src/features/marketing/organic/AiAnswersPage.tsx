@@ -9,7 +9,7 @@ import { PublishedTable } from "./PublishedTable";
 import { RunsTable } from "./RunsTable";
 import { Stats } from "./Stats";
 import { TrendChart } from "./TrendChart";
-import { day, num } from "./fmt";
+import { day, num, weekday } from "./fmt";
 import { NEVER_RAN } from "./words";
 
 const TONE = { info: "info", warn: "warn", bad: "bad" } as const;
@@ -33,7 +33,7 @@ export default function AiAnswersPage() {
     <Page>
       <PageHeader
         title="AI answers"
-        description={data ? `Are AI engines citing Beacon, and for which questions are they not? ${data.week_of ? `Week of ${day(data.week_of)} · ` : ""}${data.last_read_at ? `read from BeaconTrack on ${day(data.last_read_at)}` : "not read yet"}${data.next_read ? ` · next read ${data.next_read}` : ""}.` : "Are AI engines citing Beacon, and for which questions are they not?"}
+        description={data ? `Are AI engines citing Beacon, and for which questions are they not? ${data.week_of ? `Week of ${day(data.week_of)} · ` : ""}${data.last_read_at ? `read from BeaconTrack on ${day(data.last_read_at)}` : "not read yet"}${data.next_read ? ` · next read ${weekday(data.next_read)}` : ""}.` : "Are AI engines citing Beacon, and for which questions are they not?"}
         actions={<div className="flex flex-wrap gap-2"><Link to="/marketing/workflows" className="inline-flex h-8 items-center rounded-md border border-line px-3 text-sm">Open channel setup</Link><Button variant="primary" disabled={run.isPending} onClick={() => void press()}>Run the monitor now</Button></div>}
       />
       <div className="flex flex-col gap-4 p-4 md:px-6">

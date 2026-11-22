@@ -46,7 +46,7 @@ export default function SiteAuditPage() {
               { value: data.next_run ? weekdayDay(data.next_run) : "Not scheduled", label: data.next_run ? `Next run, ${clock(data.next_run)}` : "Next run" },
               { value: num(data.stats.open), label: "Open findings" }, { value: `${data.stats.high} / ${data.stats.medium} / ${data.stats.low}`, label: "High / Medium / Low" },
               { value: num(data.stats.pages_checked), label: "Pages checked last run" }, { value: String(data.stats.fixed_since), label: "Fixed since last run" }]} />
-            <FindingsTable findings={data.findings} hiddenCount={data.hidden_count} threshold={data.threshold ?? "medium"} pages={data.stats.pages_checked} lastRunAt={lastDone} />
+            <FindingsTable findings={data.findings} hiddenCount={data.hidden_count} threshold={data.threshold ?? ""} pages={data.stats.pages_checked} lastRunAt={lastDone} />
             <RunsTable title="Runs" runs={data.runs} withWhat />
             <SearchConsoleCard sc={data.search_console} />
           </>

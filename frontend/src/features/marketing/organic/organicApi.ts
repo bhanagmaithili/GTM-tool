@@ -8,7 +8,7 @@ const BASE = "/api/v2/marketing/organic";
 export type Banner = { kind: "info" | "warn" | "bad"; text: string } | null;
 export interface RunRow { id: string; at: string; status: "done" | "needs_input" | "failed" | "running"; message: string; what_to_do: string; what?: string }
 export interface Gap { id: string; prompt: string; engine: string; cited_instead: string[]; seen_weeks: number; status: "open" | "in_plan" | "ignored"; slot_id?: string | null; slot_date?: string | null; ignored_by?: string | null }
-export interface Published { piece_id: string; title: string; published_on: string | null; gap_id?: string | null; cited_since?: string | null; question?: string | null; note?: string | null }
+export interface Published { piece_id: string; title: string; published_on: string | null; gap_id?: string | null; cited_since?: string | null; tracked?: boolean; question?: string | null; note?: string | null }
 export interface TrendPoint { week: string; chatgpt: number | null; claude: number | null; google_aio: number | null }
 export interface AiAnswers {
   week_of: string | null; last_read_at: string | null; next_read: string | null; prompts_tracked: number | null; citations: { chatgpt: number | null; claude: number | null; google_aio: number | null }; mention_rate: number | null;

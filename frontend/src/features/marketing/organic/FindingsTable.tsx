@@ -9,6 +9,8 @@ import { fixedOn, hiddenBelow, noFindings } from "./words";
 
 const SEV = { high: ["High", "red"], medium: ["Medium", "amber"], low: ["Low", "gray"] } as const;
 const CAP = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** The severity setting the hidden findings sit below, when the API does not say: hidden Medium ones mean High, else the default Medium. */
+const inferred = (hidden: string[]) => (hidden.includes("medium") ? "high" : "medium");
 const say = (error: unknown) => (error instanceof Error ? error.message : "That didn't go through. Nothing was changed.");
 
 /** Findings: what is wrong, on which page, in order of weight. Fix it, Add to Plan, Ignore, Confirm fixed and It is still wrong are buttons a person presses; a refusal is shown right here in the API's words. */
@@ -39,7 +41,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
         <label className="flex items-center gap-1 text-sm">Status <Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="open">Open</option><option value="fixed">Fixed</option><option value="dismissed">Ignored</option></Select></label>
         <SearchInput aria-label="Search pages" placeholder="Search pages" value={search} onChange={setSearch} />
       </div>
-      {hiddenCount > 0 && !showHidden ? <Notice tone="info">{hiddenBelow(hiddenCount, hiddenLow, CAP(threshold))} <button type="button" className="underline" onClick={() => setShowHidden(true)}>Show them</button></Notice> : null}
+      {hiddenCount > 0 && !showHidden ? <Notice tone="info">{hiddenBelow(hiddenCount, hiddenLow, CAP(threshold || inferred(findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity))))} <button type="button" className="underline" onClick={() => setShowHidden(true)}>Show them</button></Notice> : null}
       {said ? <Notice tone="warn">{said}</Notice> : null}
       {findings.length === 0 && pages !== null && lastRunAt ? <Notice tone="ok">{noFindings(pages, day(lastRunAt))}</Notice> : null}
       {shown.length === 0 && findings.length > 0 ? <p className="text-sm text-fg-muted">No findings match these filters.</p> : null}
@@ -52,7 +54,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
                 <tr key={f.id} className="border-t border-line-subtle align-top">
                   <td className="py-2 pr-3"><Tag color={SEV[f.severity][1]}>{SEV[f.severity][0]}</Tag></td><td className="break-all pr-3">{f.page}</td>
                   <td className="pr-3 break-words">{f.detail}{f.note ? <span className="mt-1 block text-fg-muted">{f.note}</span> : null}</td><td className="whitespace-nowrap pr-3">{day(f.first_seen)}</td>
-                  <td className="pr-3">{f.status === "fixed" ? <><Tag color="green">Fixed</Tag>{f.flag === "please_check" ? <span className="mt-1 block text-xs">{fixedOn(day(f.fixed_on))}</span> : null}</> : f.status === "dismissed" ? <Tag>Ignored</Tag> : <><Tag color="amber">Open</Tag>{f.task_due ? <span className="mt-1 block text-xs text-fg-muted">task due {day(f.task_due)}</span> : null}</>}</td>
+                  <td className="pr-3">{f.status === "fixed" ? <><Tag color="green">Fixed</Tag>{f.flag === "please_check" ? <span className="mt-1 block text-xs">{f.fixed_on ? fixedOn(day(f.fixed_on)) : "Fixed: please check."}</span> : null}</> : f.status === "dismissed" ? <Tag>Ignored</Tag> : <><Tag color="amber">Open</Tag>{f.task_due ? <span className="mt-1 block text-xs text-fg-muted">task due {day(f.task_due)}</span> : null}</>}</td>
                   <td>
                     <div className="flex flex-wrap gap-2">
                       {f.status === "open" ? <>{f.task_id ? <Link className="inline-flex h-8 items-center text-brand underline" to={`/marketing/my-day`}>Open task</Link> : btn(f, "fix", "Fix it (make a task)")}{btn(f, "add-to-plan", "Add to Plan")}{btn(f, "ignore", "Ignore", true)}</> : null}

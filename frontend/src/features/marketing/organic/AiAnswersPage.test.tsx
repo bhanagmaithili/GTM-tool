@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AiAnswersPage from "./AiAnswersPage";
 import { aiAnswers, show, stubApi } from "./testKit";
-import { NEVER_RAN, NOT_CITED_4_WEEKS, NOT_ON_NEW_FLOW, NO_COMPETITORS } from "./words";
+import { NEVER_RAN, NOT_CITED_4_WEEKS, NOT_ON_NEW_FLOW, NOT_TRACKED_YET, NO_COMPETITORS } from "./words";
 
 afterEach(() => vi.restoreAllMocks());
 const gap = { id: "g1", prompt: "How do I speed up enterprise SaaS implementations?", engine: "Google AI Overviews", cited_instead: ["Competitor A", "Competitor B"], seen_weeks: 3, status: "open" as const };
@@ -79,6 +79,19 @@ describe("AI answers page: every state of screen 6 on this screen, in the exact 
     expect(await screen.findByText(NOT_CITED_4_WEEKS)).toBeTruthy();
     expect(screen.getByText("Not tracked yet")).toBeTruthy();
     expect(screen.getByText("Not linked to a gap")).toBeTruthy();
+  });
+
+  it("tracked=false on a page linked to a gap says the live address is missing, in the exact words", async () => {
+    stubApi(aiAnswers({ published: [{ piece_id: "p1", title: "Linked, no address", published_on: new Date().toISOString(), gap_id: "g1", tracked: false }] }));
+    show(<AiAnswersPage />);
+    expect(await screen.findByText(NOT_TRACKED_YET)).toBeTruthy();
+    expect(NOT_TRACKED_YET).toBe("Not tracked yet: the live address of this page is missing, so citations cannot be matched. Enter it in Publish.");
+  });
+
+  it("next read is a date from the API and is shown as its weekday", async () => {
+    stubApi(aiAnswers({ next_read: "2026-11-23" }));
+    show(<AiAnswersPage />);
+    expect(await screen.findByText(/next read Monday/)).toBeTruthy();
   });
 
   it("the header and numbers come from the API; nothing is hard-coded", async () => {

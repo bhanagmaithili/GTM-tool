@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Card } from "@/shared/ui";
 import { day } from "./fmt";
 import type { Published } from "./organicApi";
-import { NOT_CITED_4_WEEKS } from "./words";
+import { NOT_CITED_4_WEEKS, NOT_TRACKED_YET } from "./words";
 
 const WEEKS_4 = 28 * 24 * 3600 * 1000;
 
@@ -12,6 +12,7 @@ export function PublishedTable({ rows }: { rows: Published[] }) {
   const cited = (p: Published) => {
     if (p.cited_since) return day(p.cited_since);
     if (p.note) return p.note;
+    if (p.tracked === false && p.gap_id) return NOT_TRACKED_YET; // the live address is missing: the API says so (tracked=false)
     return p.gap_id && p.published_on && Date.now() - new Date(p.published_on).getTime() >= WEEKS_4 ? NOT_CITED_4_WEEKS : "Not tracked yet";
   };
   return (
