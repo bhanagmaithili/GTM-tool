@@ -44,14 +44,18 @@ class Binding:
 ACTION_OF = {"draft": "draft", "redraft": "draft", "research": "research", "recheck": "checker", "package": "package"}  # the stage a run is in -> the template step's agent action that names its agent
 
 
+def action_of(step) -> str | None:  # noqa: ANN001
+    """What a step's agent does: its own agent_action; an agent step with none is the research step when its label says Research, else the draft step. Never 'the first agent step'."""
+    if getattr(step, "agent_action", None):
+        return step.agent_action
+    return None if step.kind != "agent" else ("research" if (step.label or "").strip().lower().startswith("research") else "draft")
+
+
 def _template_agent(setup: dict | None, label: str | None = None, action: str = "draft") -> str:
     """The Studio agent the channel template names for one stage role ('' when none). CP1's shape: the draft agent and the research agent are the studio_agent of an AGENT step (agent_action draft, or research); the checker is the studio_agent of
     the review step whose agent_action is "checker" and the packager of the publish step whose agent_action is "package" (any step kind). A step switched off is skipped; with several, the one with the run's step label, else the first named."""
     template = channel_template.template_of(setup)
-    def acts_as(step) -> str | None:
-        return getattr(step, "agent_action", None) or ("draft" if step.kind == "agent" else None)
-
-    named = [s for s in (template.steps if template else []) if getattr(s, "enabled", True) and acts_as(s) == action and (action in ("checker", "package") or s.kind == "agent") and (s.studio_agent or "").strip().lower() not in ("", "none")]
+    named = [s for s in (template.steps if template else []) if getattr(s, "enabled", True) and action_of(s) == action and (action in ("checker", "package") or s.kind == "agent") and (s.studio_agent or "").strip().lower() not in ("", "none")]
     pick = next((s for s in named if label and s.label == label), named[0] if named else None)
     return (pick.studio_agent or "").strip() if pick else ""
 
@@ -68,7 +72,7 @@ async def resolve(session: AsyncSession, seq: Sequence, run: Run) -> Binding | N
     if not await run_steps.new_flow_on(session, seq):
         return None
     refuse = Binding(name="", slot_key=None, refusal=PICK)
-    step = next((s for s in (await run_template.of_run(session, run)).steps if s.kind == "agent"), None)
+    step = next((s for s in (await run_template.of_run(session, run)).steps if s.kind == "agent" and action_of(s) == "draft"), None)  # the DRAFT step, never the first agent step (a Research step set to stub must not decide the draft)
     if step is None:
         return refuse
     setup = await _setup_of(session, seq)
