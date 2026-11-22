@@ -51,7 +51,7 @@ def _facts(src: Source, room: int) -> list[dict[str, str]]:
         real = str(f.get("fact_id") or f.get("id") or "")
         text = str(f.get("text") or f.get("fact") or f.get("statement") or "")
         item = {"id": f"F{len(out) + 1}", "fact": text}
-        size = len(json.dumps(item, ensure_ascii=False)) + 1
+        size = len(json.dumps(item, default=str)) + 2  # the sender's own serialisation (non-ASCII counts as \\uXXXX) plus the ", " between items
         if not real or not text or used + size > room:
             continue
         out.append(item)
@@ -145,6 +145,9 @@ def shape(name: str | None, src: Source) -> dict[str, Any] | None:
     if size_of(out) > BUDGET and "approved_facts" in out:  # shrink the facts to fit, newest first
         fixed = size_of({**out, "approved_facts": []})
         out["approved_facts"] = _facts(src, max(BUDGET - fixed, 0))
+        while out["approved_facts"] and size_of(out) > BUDGET:  # belt and braces: whatever the estimate missed, drop the oldest until it fits
+            out["approved_facts"].pop()
+            src.fact_ids.pop(f"F{len(out['approved_facts']) + 1}", None)
     if (n := size_of(out)) > BUDGET:
         raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, Studio's limit is {MAX_CHARS:,}). Nothing was spent.")
     if spec.name == "internal-chat-packager" and not (out.get("space") or {}).get("name"):

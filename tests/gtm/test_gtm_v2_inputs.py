@@ -177,3 +177,13 @@ async def test_the_dry_run_proves_the_pass_line_with_in_memory_overrides_and_wri
     with_space = await v2_dry_run.preview(db_session, record.id, "internal-chat-packager", "package", space="Employee advocacy")
     assert "Internal chat space" not in (with_space["refusal"] or "") and with_space["overrides"] == ["space"]  # the in-memory space gets past that line (anything else it still lacks is named)
     assert v2_inputs.PREVIEW.get() is None  # the override does not outlive the preview
+
+
+@pytest.mark.parametrize("text", ["Beacon cut setup from 10 to 4 weeks for a mid-size HRTech. " * 4, "Beacon’s “go-live” took 4 weeks — not 10. " * 5])
+def test_too_many_facts_are_trimmed_to_fit_never_refused(text):
+    facts = [{"fact_id": f"u-{i}", "text": f"{i}: {text}", "source_id": "s"} for i in range(600)]  # ASCII, and curly quotes (each counts 6 characters on the wire)
+    src = v2_inputs.Source(channel="Employee share kit", brief=BRIEF, old={**OLD, "approved_facts": facts}, settings=SETTINGS)
+    out = v2_inputs.shape("social-drafter", src)
+    n = len(out["approved_facts"])
+    assert 0 < n < 600 and v2_inputs.size_of(out) <= 54_000 and v2_inputs.size_of({**out, "crm_run_id": "x" * 36}) < MAX_CHARS  # trimmed, newest first, and under the limit as sent
+    assert [f["id"] for f in out["approved_facts"]] == [f"F{i}" for i in range(1, n + 1)] and len(src.fact_ids) == n
