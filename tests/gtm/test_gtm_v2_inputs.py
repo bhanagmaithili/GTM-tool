@@ -54,22 +54,16 @@ def test_the_social_drafter_shape_is_the_contracts_with_facts_capped_to_fit():
     assert out["channel"] == "Employee share kit" and out["step"] == "draft" and out["voice_style"] == "founder"
 
 
-def test_checker_and_the_three_packagers():
+def test_checker_and_the_internal_chat_packager():
     chk = v2_inputs.shape("checker-short-formats", _src(step="recheck"))
     assert chk["piece"] == {"title": "Why go-lives slip", "body_md": "Your go-live is late. The plan was fine."} and chk["format"] == "social"
     chat = v2_inputs.shape("internal-chat-packager", _src(step="package"))
     assert chat["space"] == {"name": "Employee advocacy"} and chat["approver"]["name"] == "Approver One" and chat["utm_rules"] == {"motion": "M1"} and chat["cta"] == {"destination_url": "https://beacon.li/implementation"} and "approved_facts" not in chat
-    li = v2_inputs.shape("linkedin-packager", _src(step="package"))
-    assert li["profile"] == {"id": "rakesh", "name": "Rakesh", "type": "person"}
-    brevo = v2_inputs.shape("brevo-packager", _src(channel="Newsletter", step="package"))
-    assert brevo["email"]["subject"] == "Why go-lives slip" and brevo["sender"]["email"] == "news@beacon.li"
 
 
 def test_a_missing_field_is_named_before_any_call_and_too_large_is_refused():
     with pytest.raises(v2_inputs.Refused, match="brief.angle"):
         v2_inputs.shape("social-drafter", _src().__class__(channel="x", brief={**BRIEF, "angle": None}, old=OLD))
-    with pytest.raises(v2_inputs.Refused, match="sender.email"):
-        v2_inputs.shape("brevo-packager", v2_inputs.Source(channel="Newsletter", step="package", brief=BRIEF, old=OLD, settings={}))
     with pytest.raises(v2_inputs.Refused, match="approved_facts"):
         v2_inputs.shape("social-drafter", v2_inputs.Source(channel="x", brief=BRIEF, old={}))  # no approved facts at all
     with pytest.raises(v2_inputs.Refused, match=r"too large .*budget 20,000\): brief is the big one"):
@@ -214,10 +208,37 @@ def test_an_empty_approved_facts_or_empty_proof_points_is_missing_for_the_drafte
 
 def test_a_packager_with_call_to_action_words_but_no_link_is_refused_before_the_call():
     no_link = {**OLD, "cta": {"text": "Book a demo."}}
-    for name in ("internal-chat-packager", "linkedin-packager", "brevo-packager"):
-        with pytest.raises(v2_inputs.Refused, match="set the call-to-action link for this channel first"):
-            v2_inputs.shape(name, v2_inputs.Source(channel="Newsletter", step="package", brief=BRIEF, old=no_link, settings=SETTINGS))
+    with pytest.raises(v2_inputs.Refused, match="set the call-to-action link for this channel first"):
+        v2_inputs.shape("internal-chat-packager", v2_inputs.Source(channel="Employee share kit", step="package", brief=BRIEF, old=no_link, settings=SETTINGS))
     chat = v2_inputs.shape("internal-chat-packager", v2_inputs.Source(channel="Employee share kit", step="package", brief=BRIEF, old={**OLD, "cta": {"text": "Book a demo.", "destination_url": "https://beacon.li/walkthrough"}}, settings=SETTINGS))
     assert chat["cta"] == {"destination_url": "https://beacon.li/walkthrough"}  # the channel's link / the piece's route is sent
     plain = v2_inputs.shape("internal-chat-packager", v2_inputs.Source(channel="Employee share kit", step="package", brief={k: v for k, v in BRIEF.items() if k not in ("cta", "call_to_action")}, old={k: v for k, v in OLD.items() if k != "cta"}, settings=SETTINGS))
     assert "cta" not in plain  # no call-to-action words at all: nothing to refuse
+
+
+def test_the_registry_plugs_a_workflow_in_with_one_register_call_and_the_rest_keep_refusing():
+    from gtm.modules.content_sequences import v2_registry, v2_specs
+
+    assert {"social-drafter", "checker-short-formats", "internal-chat-packager"} <= set(v2_registry.WORKFLOWS) and not {"linkedin-packager", "email-drafter", "community-answer", "script-drafter", "brevo-packager"} & set(v2_registry.WORKFLOWS)
+    spec = v2_specs.Spec("test-workflow", "social", ("format", "channel", "piece.body_md"), ("channel", "format", "piece"))
+    seen = []
+
+    def build(src, room):
+        return {"channel": src.channel, "format": "social", "piece": {"body_md": "hello"}, "never_sent": 1}
+
+    def read(parsed, result, out):
+        seen.append(result)
+        return {**out, "package": {"target": "test"}} if "test_key" in result else out
+
+    try:
+        v2_registry.register("test-workflow", build, read, spec)
+        assert v2_inputs.is_v2("test-workflow") and v2_inputs.shape("test-workflow", v2_inputs.Source(channel="x")) == {"channel": "x", "format": "social", "piece": {"body_md": "hello"}}  # only the keys its spec lists
+        from gtm.modules.content_sequences import v2_wire
+
+        assert v2_wire.lift({}, {"test_key": 1}, {})["package"] == {"target": "test"} and seen and v2_wire.lift({}, {"other": 1}, {"x": 1}) == {"x": 1}
+        with pytest.raises(ValueError):
+            v2_registry.register("another-name", build, read, spec)
+    finally:
+        v2_registry.WORKFLOWS.pop("test-workflow", None)
+        v2_specs.SPECS.pop("test-workflow", None)
+    assert not v2_inputs.is_v2("test-workflow") and v2_inputs.shape("linkedin-packager", v2_inputs.Source(channel="x")) is None  # no builder: apply() refuses Live with the named reason (test_a_named_agent_without_a_builder_is_refused...)

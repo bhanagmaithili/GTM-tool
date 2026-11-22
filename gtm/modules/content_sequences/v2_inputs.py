@@ -1,140 +1,27 @@
-"""Build each Studio v2 workflow's input from the CRM's own data, instead of the old pipeline Start-step payload (42 keys, 92 000 characters, no ``brief``, refused by Studio as too large). One builder per workflow (v2_specs.SPECS); each takes
+"""Build each Studio v2 workflow's input from the CRM's own data, instead of the old pipeline Start-step payload (42 keys, 92 000 characters, no ``brief``, refused by Studio as too large). One builder per workflow, each registered by its own module with v2_registry (v2_esk.py, v2_<name>.py); each takes
 what the CRM already knows about the run (``Source``) and returns ONLY the keys that workflow lists, measured to stay under Studio's 60 000-character limit. ``approved_facts`` is capped to what fits; site_map, source_library, competitor_*,
 registry_overlap and the rest of the old payload go only to a workflow that lists them. A missing required field is named BEFORE any Studio call (the pre-send message), and a payload that is still too large is refused the same way.
 Longform, checker and framer-packager are unchanged in the contract: they keep the existing payload. Nothing here sends, writes or spends; ``dry_run`` returns key names and character counts only, never values."""
 from __future__ import annotations
 
 import json
-from contextvars import ContextVar
-from dataclasses import dataclass, field
 from typing import Any
 
 from gtm.modules.content_sequences import agent_contract as contract
+from gtm.modules.content_sequences import v2_registry
+from gtm.modules.content_sequences.v2_common import (  # noqa: F401  (re-exported: the names callers and tests already use)
+    COMPANY_PROFILE, CTA_LINK_MISSING, KIND_FORMAT, LIMITS, PREVIEW, SPACE_MISSING, Refused, Source, _brief, _cta, _facts, _fmt, _head, _piece, _signed, _text, _voice, size_of,
+)
 from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS, Spec
 
-LIMITS = {"social": {"max_chars": 1300, "variants": 1}, "email": {"max_words": 400}, "community": {"max_words": 220}, "script": {"max_seconds": 120}, "research": {"max_keywords": 20, "max_sources": 8}}
-KIND_FORMAT = {"post": "social", "share_kit": "social", "founder_post": "social", "newsletter": "email", "video": "script", "message": "community"}
-CTA_LINK_MISSING = "Not sent to Studio: set the call-to-action link for this channel first. Nothing was spent."  # a packager with call-to-action words but no address is blocked by Studio: refused here instead of paying for it
-SPACE_MISSING = "Not sent to Studio: set Internal chat space (name only) on the channel first. Nothing was spent."  # NO default space: a person types it on the channel (template field internal_chat_space)
-COMPANY_PROFILE = {"id": "beacon-company-page", "name": "Beacon", "type": "company"}
-
-
-@dataclass
-class Source:
-    """What the CRM knows about one run, read once by agent.build (or a fixture in a test)."""
-    channel: str
-    channel_type: str = ""
-    step: str = "draft"
-    brief: dict[str, Any] = field(default_factory=dict)  # the slot's brief as stored: topic, reader, angle, cta, proof_points (plus keys that are never sent)
-    theme: str | None = None
-    notes: str | None = None
-    kind: str | None = None  # the piece kind
-    old: dict[str, Any] = field(default_factory=dict)  # the existing pipeline payload (approved_facts, client_permissions, source_library, voice_style, author_voice, byline, piece, approver, approved_at, cta, motion ...)
-    settings: dict[str, Any] = field(default_factory=dict)  # the packagers' own inputs: share_space (the channel template's Internal chat space), brevo sender and lists (Marketing settings)
-    fact_ids: dict[str, str] = field(default_factory=dict)  # filled by the builder: the id Studio sees (F1..Fn) -> the CRM's fact_id, so claims_used[].source can be linked back
-
-
-def _text(value: Any) -> str | None:
-    return value.strip() if isinstance(value, str) and value.strip() else None
-
-
-def _brief(src: Source) -> dict[str, Any]:
-    raw = src.brief
-    cta = raw.get("call_to_action") or raw.get("cta")
-    out = {"topic": _text(raw.get("topic")) or _text(src.theme), "reader": _text(raw.get("reader")), "angle": _text(raw.get("angle")), "call_to_action": _text(cta), "proof_points": [p for p in raw.get("proof_points") or [] if _text(p)]}
-    return {k: v for k, v in out.items() if v}  # notes, timing, by_hand, planned_on, keyword_source and hand_keywords are the CRM's own and never go
-
-
-def _facts(src: Source, room: int) -> list[dict[str, str]]:
-    """[{id: F1.., fact}] newest first, as many as fit in ``room`` characters; ``src.fact_ids`` keeps F1.. -> the CRM's fact_id (Studio's claims_used[].source names the F id)."""
-    out, used, ids = [], 2, {}
-    for f in src.old.get("approved_facts") or []:
-        real = str(f.get("fact_id") or f.get("id") or "")
-        text = str(f.get("text") or f.get("fact") or f.get("statement") or "")
-        item = {"id": f"F{len(out) + 1}", "fact": text}
-        size = len(json.dumps(item, default=str)) + 2  # the sender's own serialisation (non-ASCII counts as \\uXXXX) plus the ", " between items
-        if not real or not text or used + size > room:
-            continue
-        out.append(item)
-        ids[item["id"]] = real
-        used += size
-    src.fact_ids.clear()
-    src.fact_ids.update(ids)
-    return out
-
-
-def _voice(src: Source) -> dict[str, Any] | None:
-    """The author's own recorded samples, text only, and their name when the byline is a person; nothing at all when no samples are recorded (no invented author, no placeholder voice)."""
-    voice = src.old.get("author_voice") or {}
-    samples = [s["text"] if isinstance(s, dict) else str(s) for s in voice.get("samples") or [] if (s.get("text") if isinstance(s, dict) else s)]
-    author = _text((src.old.get("byline") or {}).get("name"))
-    return {k: v for k, v in {"author": author, "samples": samples[:3]}.items() if v} if samples else None
-
-
-def _signed(src: Source) -> dict[str, Any]:
-    old = src.old
-    return {"approver": old.get("approver") or {}, "approved_at": old.get("approved_at"), "utm_rules": {"motion": _text(old.get("sales_motion")) or _text(old.get("motion"))}}
-
-
-def _piece(src: Source) -> dict[str, Any]:
-    p = src.old.get("piece") or {}
-    return {"title": _text(p.get("title")), "body_md": _text(p.get("body") or p.get("body_md"))}
-
-
-def _cta(src: Source) -> dict[str, Any] | None:
-    url = _text((src.old.get("cta") or {}).get("destination_url"))
-    return {"destination_url": url} if url else None
-
-
-def _fmt(src: Source) -> str:
-    if "community" in src.channel.lower() or "reddit" in src.channel.lower():
-        return "community"
-    return KIND_FORMAT.get(src.kind or "", "social")
-
-
-def _head(spec: Spec, src: Source) -> dict[str, Any]:
-    return {"channel": src.channel, "channel_type": src.channel_type, "step": src.step, "format": spec.fmt or _fmt(src)}
-
+v2_registry.load()  # every registered workflow's Spec is in SPECS from here on
 
 def _build(spec: Spec, src: Source, facts_room: int) -> dict[str, Any]:
-    out = _head(spec, src)
-    name = spec.name
-    if name in ("social-drafter", "email-drafter", "script-drafter"):
-        out.update(brief=_brief(src), limits=dict(LIMITS[out["format"]]), approved_facts=_facts(src, facts_room), client_permissions=src.old.get("client_permissions") or [])
-        if name == "social-drafter":
-            out["voice_style"] = src.old.get("voice_style") or "beacon"
-            if voice := _voice(src):
-                out["voice"] = voice
-    elif name == "community-answer":
-        thread = src.brief.get("thread") if isinstance(src.brief.get("thread"), dict) else {"title": _text(src.brief.get("topic")) or _text(src.theme), "body": _text(src.notes)}
-        out.update(thread={k: v for k, v in thread.items() if v}, allow_links=False, limits=dict(LIMITS["community"]), approved_facts=_facts(src, facts_room), client_permissions=src.old.get("client_permissions") or [])
-    elif name == "research":
-        lib = [{"title": s.get("title"), "url": s.get("url"), "summary": s.get("summary")} for s in src.old.get("source_library") or [] if s.get("url")]
-        out.update(brief={k: v for k, v in _brief(src).items() if k in ("topic", "reader")}, source_library=lib[:20], seed_urls=[s["url"] for s in lib[:3]], limits=dict(LIMITS["research"]))
-    elif name == "checker-short-formats":
-        out.update(piece={k: v for k, v in _piece(src).items() if v}, brief=_brief(src), approved_facts=_facts(src, facts_room), limits={k: v for k, v in LIMITS[out["format"]].items() if k != "variants"})  # the same cap the drafter was held to (social 1300): without it the check defaults to 3000 and an over-long post passes
-    else:  # the three packagers
-        out.update(piece=_piece(src), **_signed(src))
-        if cta := _cta(src):
-            out["cta"] = cta
-        if name == "linkedin-packager":
-            byline = src.old.get("byline") or {}
-            out["profile"] = COMPANY_PROFILE if byline.get("kind") == "company" else ({"id": (_text(byline.get("name")) or "").lower().replace(" ", "-"), "name": _text(byline.get("name")), "type": "person"} if _text(byline.get("name")) else {})
-        elif name == "internal-chat-packager":
-            out["space"] = {"name": _text(src.settings.get("share_space"))} if _text(src.settings.get("share_space")) else {}
-        else:
-            out.update(email={"subject": _text(src.brief.get("subject")) or _piece(src)["title"], "preheader": _text(src.brief.get("preheader"))}, sender=src.settings.get("brevo_sender") or {})
-            if ids := src.settings.get("brevo_list_ids"):
-                out["list_ids"] = ids
-    return {k: v for k, v in out.items() if k in spec.keys}
-
-
-PREVIEW: ContextVar[dict[str, Any] | None] = ContextVar("v2_preview", default=None)  # set only by the read-only dry run (gtm.tools.v2_dry_run): in-memory overrides, e.g. {"space": "Employee advocacy"}; never stored
-
-
-def size_of(payload: dict[str, Any]) -> int:
-    """Characters as the sender counts them: json.dumps(flattened payload, default=str), the text Studio's input check measures."""
-    return len(json.dumps(payload, default=str))
+    """The workflow's own builder (registered), reduced to the keys its spec lists."""
+    wf = v2_registry.get(spec.name)
+    if wf is None or wf.build is None:
+        raise Refused(f"Not sent to Studio: there is no input builder for the agent '{spec.name}' yet, so it cannot run live. Nothing was spent.")
+    return {k: v for k, v in wf.build(src, facts_room).items() if k in spec.keys}
 
 
 def shape(name: str | None, src: Source) -> dict[str, Any] | None:
@@ -152,17 +39,11 @@ def shape(name: str | None, src: Source) -> dict[str, Any] | None:
     if (n := size_of(out)) > BUDGET:
         biggest = max(out, key=lambda k: len(json.dumps(out[k], default=str)))
         raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, budget {BUDGET:,}): {biggest} is the big one. Nothing was spent.")
-    if spec.name == "internal-chat-packager" and not (out.get("space") or {}).get("name"):
-        raise Refused(SPACE_MISSING)
-    if spec.name.endswith("-packager") and not spec.legacy and not (out.get("cta") or {}).get("destination_url") and (_text((src.old.get("cta") or {}).get("text")) or _brief(src).get("call_to_action")):
+    if spec.cta_link and not (out.get("cta") or {}).get("destination_url") and (_text((src.old.get("cta") or {}).get("text")) or _brief(src).get("call_to_action")):
         raise Refused(CTA_LINK_MISSING)  # the piece or its brief has call-to-action words, but no destination (the piece's own link, or the channel's Content template call-to-action link)
     if gone := missing(spec, out):
         raise Refused(contract.pre_send_message(_contract(spec), gone))
     return out
-
-
-class Refused(Exception):
-    """A v2 call that must not be sent; the message is the plain pre-send reason."""
 
 
 def _contract(spec: Spec) -> contract.Contract:

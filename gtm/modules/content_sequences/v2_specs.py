@@ -20,22 +20,13 @@ class Spec:
     required: tuple[str, ...]
     keys: tuple[str, ...] = ()  # the top-level keys it may carry
     legacy: bool = False
+    cta_link: bool = False  # a packager: call-to-action words with no destination address are refused before the call
 
 
 
-_DRAFT_KEYS = ("crm_run_id", "channel", "channel_type", "step", "format", "brief", "voice", "limits", "approved_facts", "client_permissions", "voice_style")
+# Every workflow with its own builder registers its Spec from its own module (v2_registry.register): v2_esk.py for the Employee share kit's three, v2_<name>.py for the others. The three below keep the CRM's existing payload.
 SPECS: dict[str, Spec] = {s.name: s for s in (
-    Spec("social-drafter", "social", ("format", "channel", "approved_facts", *BRIEF), _DRAFT_KEYS),
-    Spec("email-drafter", "email", ("format", "channel", "approved_facts", *BRIEF), _DRAFT_KEYS),
-    Spec("script-drafter", "script", ("format", "channel", "approved_facts", *BRIEF), _DRAFT_KEYS),
-    Spec("community-answer", "community", ("format", "channel", "approved_facts", "thread.title", "thread.body"), ("crm_run_id", "channel", "channel_type", "step", "format", "thread", "allow_links", "limits", "approved_facts", "client_permissions")),
-    Spec("research", "research", ("format", "channel", "brief.topic", "brief.reader"), ("crm_run_id", "channel", "channel_type", "step", "format", "brief", "source_library", "seed_urls", "limits")),
-    Spec("checker-short-formats", None, ("format", "channel", "piece.body_md", "approved_facts", *BRIEF), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "brief", "limits", "approved_facts")),
-    Spec("linkedin-packager", "social", ("format", "channel", "piece.title", "piece.body_md", "profile.id", "profile.name", "profile.type", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "profile", "approver", "approved_at", "cta", "utm_rules", "attachments")),
-    Spec("internal-chat-packager", "social", ("format", "channel", "piece.title", "piece.body_md", "space.name", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "space", "approver", "approved_at", "cta", "utm_rules")),
-    Spec("brevo-packager", "email", ("format", "channel", "piece.title", "piece.body_md", "email.subject", "email.preheader", "sender.name", "sender.email", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "email", "sender", "list_ids", "approver", "approved_at", "cta", "utm_rules")),
     Spec("longform", None, ("format", "channel", "approved_facts"), legacy=True),
     Spec("checker", None, ("channel",), legacy=True),
     Spec("framer-packager", None, ("channel",), legacy=True),
 )}
-
