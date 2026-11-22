@@ -17,12 +17,17 @@ from gtm.platform.config import get_settings
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 TIMEOUT_SECONDS = 30.0
+MAYBE_SENT_STATUSES = (408, 504)  # a gateway gave up waiting: Studio may be running the job
 # Studio's IDs are Mongo ObjectIds: 24 hexadecimal characters.
 _ID = re.compile(r"[0-9a-fA-F]{24}")
 
 
 class StudioError(Exception):
     """Studio refused a call or couldn't be reached. Never carries a key or a webhook address."""
+
+
+class StudioMaybeSent(StudioError):
+    """The request left the CRM but Studio's answer never came back (a timeout, a dropped connection, a 408 or 504). Studio may have STARTED the run, so the same call must never be sent again: the result is awaited on its callback."""
 
 
 class StudioNotConnected(StudioError):
@@ -57,12 +62,16 @@ class StudioClient:
         try:
             async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS, transport=self._transport) as client:
                 response = await client.post(url, json=body, headers=headers)
-        except httpx.HTTPError as exc:
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as exc:  # nothing was accepted: sending again is safe
             raise StudioError(f"Studio couldn't be reached when {doing} ({type(exc).__name__})") from None
+        except httpx.HTTPError as exc:  # the request may have been accepted: never send it twice (one in-flight call per run)
+            raise StudioMaybeSent(f"Studio couldn't be reached when {doing} ({type(exc).__name__})") from None
         except (httpx.InvalidURL, ValueError) as exc:
             # What's saved can't go in a request at all, as with text pasted by mistake. Trying again won't help, and the message never holds the value.
             raise StudioNotConnected(f"A saved key or address can't be used when {doing} ({type(exc).__name__}). Paste it again in Settings.") from None
         # A webhook answers 200, and runAgent 202: it's accepted the job, and the answer comes back on its own.
+        if response.status_code in MAYBE_SENT_STATUSES:
+            raise StudioMaybeSent(f"Studio answered {response.status_code} when {doing}")
         if not response.is_success:
             raise StudioError(f"Studio answered {response.status_code} when {doing}")
 

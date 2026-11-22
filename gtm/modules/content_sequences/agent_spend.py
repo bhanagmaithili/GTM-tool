@@ -22,7 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_sequences import agent_binding, run_steps, run_template
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
-from gtm.modules.sourcing.models import StudioRunRecord
+from gtm.modules.sourcing import ingest
+from gtm.modules.sourcing.answers import answer_in
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.settings import load as load_settings
 
 KEY = "content_agent_spend_cap"
@@ -70,13 +72,28 @@ def day_bounds(now: datetime) -> tuple[datetime, datetime]:
     return start.astimezone(timezone.utc).replace(tzinfo=None), (start + timedelta(days=1)).astimezone(timezone.utc).replace(tzinfo=None)
 
 
+def _usages(row: StudioRunRecord) -> list[dict[str, Any]]:
+    """Every place Studio's usage can be: what the callback stored, and the envelope itself (top level, or inside a double-encoded output) kept whole on the run."""
+    found = [row.usage, row.tokens_or_credits]
+    body = row.output if isinstance(row.output, dict) else {}
+    found.append(body.get("usage"))
+    try:
+        envelope = ingest.parse_output(answer_in(body)) if body else None
+    except Exception:  # noqa: BLE001 - a odd answer is never a reason to refuse or crash the cap
+        envelope = None
+    found.append((envelope or {}).get("usage"))
+    return [one for one in found if isinstance(one, dict)]
+
+
 def cost_of(row: StudioRunRecord, estimate: float) -> float:
-    """Studio's own dollar figure for this run when it sent one, else the conservative estimate."""
-    for source in (row.usage, row.tokens_or_credits):
-        if isinstance(source, dict):
-            for name in ("cost_usd", "total_cost_usd"):
-                if _number(source.get(name)) and source[name] >= 0:
-                    return float(source[name])
+    """What a run counts at. Studio's own dollar figure when it sent one; else 0 when its usage says no agent ran (``agent_calls`` 0: a fail-fast reply spent nothing); else the conservative estimate."""
+    usages = _usages(row)
+    for source in usages:
+        for name in ("cost_usd", "total_cost_usd"):
+            if _number(source.get(name)) and source[name] >= 0:
+                return float(source[name])
+    if any(_number(source.get("agent_calls")) and source["agent_calls"] == 0 for source in usages):
+        return 0.0
     return estimate
 
 
@@ -109,11 +126,24 @@ async def spent_today(session: AsyncSession, now: datetime, estimate: float | No
     return round(total, 2)
 
 
-async def _busy(session: AsyncSession, studio: StudioRunRecord, here: tuple[str, str]) -> bool:
+async def _busy(session: AsyncSession, studio: StudioRunRecord, here: tuple[str, str]) -> StudioRunRecord | None:
+    """The real run still in flight on this channel, if any."""
     for row in await _real_rows(session, exclude=studio.id, status="running"):
         if await _channel_of(session, row) == here:
-            return True
-    return False
+            return row
+    return None
+
+
+async def busy_reason(session: AsyncSession, blocker: StudioRunRecord, now: datetime) -> str:
+    """Why this channel is held and when it frees, in words: the blocking run, its age, and the time (IST) the CRM stops waiting for its result if that never comes."""
+    from gtm.modules.sourcing import runs  # lazy: runs imports content_sequences through runs_marketing
+
+    slot = await session.get(StudioJobSlotRecord, blocker.job_slot)
+    minutes = runs.max_minutes(slot, blocker) if slot is not None else 30
+    began = blocker.started_at or blocker.queued_at or now
+    age = max(0, int((now - began).total_seconds() // 60))
+    frees = (began + timedelta(minutes=minutes)).replace(tzinfo=timezone.utc).astimezone(IST).strftime("%H:%M")
+    return f"{BUSY} (run {str(blocker.id)[:8]} on {blocker.job_slot.removeprefix(agent_binding.SLOT_PREFIX)}, started {age} min ago). Its result has not arrived; if it never does, the CRM stops waiting at {frees} IST ({minutes} min after it started) and this channel is free again"
 
 
 async def refuse(session: AsyncSession, studio: StudioRunRecord, run: Run, seq: Any, now: datetime) -> str | None:
@@ -124,8 +154,8 @@ async def refuse(session: AsyncSession, studio: StudioRunRecord, run: Run, seq: 
     spent = await spent_today(session, now, estimate, exclude=studio.id)
     if spent + estimate > cap:
         why = f"{REFUSED} (${cap:,.2f} a day, ${spent:,.2f} counted today, about ${estimate:,.2f} a run). Nothing was sent to Studio; an admin can raise the cap on Channel types."
-    elif await _busy(session, studio, (seq.program, seq.channel)):
-        why = f"{BUSY}. Nothing was sent to Studio; try again when it has finished."
+    elif (blocker := await _busy(session, studio, (seq.program, seq.channel))) is not None:
+        why = f"{await busy_reason(session, blocker, now)}. Nothing was sent to Studio; try again when it has finished."
     else:
         return None
     from gtm.modules.content_sequences import agent  # lazy: agent imports this module
