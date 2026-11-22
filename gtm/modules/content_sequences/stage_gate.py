@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import agent_binding
+from gtm.modules.content_sequences import agent_binding, package_state
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 
@@ -53,6 +53,8 @@ async def package_new_flow(session: AsyncSession, seq: Sequence | None, run: Run
     bound, refusal = await route(session, seq, run, "package")
     if bound is None:
         return False
+    if refusal and await package_state.posted_by_hand(session, piece.channel):
+        return True  # a posted-by-hand channel (no packager in its plan) has no package stage: nothing is said, on the run or in History
     if refusal:
         run.agent_message = f"Approved. Not packaged: {refusal}"
         session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=run.agent_message, created_at=now))  # said in the piece's History too, never only on the run

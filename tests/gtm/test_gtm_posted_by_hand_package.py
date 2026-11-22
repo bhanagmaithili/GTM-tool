@@ -61,3 +61,22 @@ async def test_a_channel_whose_plan_has_a_packager_still_says_not_packaged_and_o
     assert item.lane == "needs_attention" and item.note == "Not packaged: Pick the agent for this step first."
     assert await publish.agent_note_of(db_session, piece.id) == "Not packaged: Pick the agent for this step first."
     assert await package_state.posted_by_hand(db_session, None) is False  # no channel, no plan: still a gap worth saying
+
+
+@pytest.mark.parametrize(("channel", "says"), [("Prebuilt demo videos", False), ("Blog articles", True)])
+async def test_approving_on_a_posted_by_hand_channel_writes_no_not_packaged_history_but_a_channel_with_a_packager_still_does(db_session, channel, says):
+    from sqlalchemy import select
+
+    from gtm.modules.content.models import ContentPieceEventRecord
+    from gtm.modules.content_sequences import stage_gate
+    from gtm.modules.content_sequences.run_seq import seq_of
+
+    run, piece = await _approved(db_session, channel)
+    run.agent_message = "Drafted."  # before the approve hook runs
+    before = len((await db_session.scalars(select(ContentPieceEventRecord).where(ContentPieceEventRecord.piece_id == piece.id))).all())
+    handled = await stage_gate.package_new_flow(db_session, await seq_of(db_session, run), run, piece, utc_now_naive(), "marketing.content.pipeline")
+    assert handled is True
+    events = (await db_session.scalars(select(ContentPieceEventRecord).where(ContentPieceEventRecord.piece_id == piece.id))).all()
+    said = [e.body for e in events if (e.body or "").startswith("Approved. Not packaged")]
+    assert bool(said) is says and (run.agent_message.startswith("Approved. Not packaged") is says)
+    assert len(events) == before + (1 if says else 0)  # a posted-by-hand channel: no run message and no History line at all
