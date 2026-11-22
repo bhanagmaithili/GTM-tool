@@ -166,11 +166,23 @@ async def dry_run(session: AsyncSession, today: date | None = None) -> dict[str,
     return {"audit": "ai_answers", "keys": {k: len(json.dumps(v, default=str)) for k, v in data.items()}, "total_chars": _size(data), "limit": LIMIT, "items": len(data.get("items") or []), "refusal": skip, "notes": notes}
 
 
+def _cited_instead(item: dict[str, Any]) -> list[str]:
+    raw = item.get("cited_instead")
+    return [str(c).strip() for c in (raw if isinstance(raw, list) else bt.url_list(raw) if raw else []) if str(c).strip()]
+
+
+def gap_finding(item: dict[str, Any]) -> dict[str, Any]:
+    """One gap as the CRM files it (hand D reads these words): title = the prompt text; the FIRST line of the detail is exactly ``Engine: <engine>. Cited instead: <A>, <B>.`` (``none`` when nothing is named), the agent's own text follows;
+    fingerprint = prompt + engine; meta.engine and meta.cited_instead where findings.apply keeps them. Run twice it gives the same finding."""
+    prompt, engine = str(item["prompt"]).strip(), str(item["engine"]).strip()
+    first = f"Engine: {engine}. Cited instead: {', '.join(_cited_instead(item)) or 'none'}."
+    rest = str(item.get("detail") or "").strip()
+    rest = rest if not rest.startswith(first) else rest[len(first):].strip()
+    meta = {**(item.get("meta") if isinstance(item.get("meta"), dict) else {}), "engine": engine, "cited_instead": _cited_instead(item)}
+    return {**item, "title": prompt, "detail": f"{first}\n{rest}" if rest else first, "fingerprint": fingerprint(prompt, engine), "meta": meta}
+
+
 def normalise_output(out: dict[str, Any]) -> dict[str, Any]:
-    """The agent's answer with every gap finding carrying the fingerprint of its prompt and engine (one finding per gap; a repeat run updates it, never doubles it). A finding with no prompt or engine keeps what it has."""
-    found = []
-    for item in out.get("findings") or []:
-        if isinstance(item, dict) and str(item.get("prompt") or "").strip() and str(item.get("engine") or "").strip():
-            item = {**item, "fingerprint": fingerprint(str(item["prompt"]), str(item["engine"]))}
-        found.append(item)
+    """The agent's answer with every gap finding (one that names a prompt and an engine) in the CRM's gap shape (see ``gap_finding``): one finding per gap, a repeat run updates it, never doubles it. Other findings keep what they have."""
+    found = [gap_finding(i) if isinstance(i, dict) and str(i.get("prompt") or "").strip() and str(i.get("engine") or "").strip() else i for i in out.get("findings") or []]
     return {**out, "findings": found}

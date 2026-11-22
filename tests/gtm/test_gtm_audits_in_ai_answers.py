@@ -147,7 +147,18 @@ def test_a_gap_is_one_finding_per_prompt_and_engine():
     a = ai.fingerprint("How do I speed up SaaS implementations?", "ChatGPT")
     assert a == ai.fingerprint("  how do i speed up  saas implementations?", "chatgpt") and a != ai.fingerprint("How do I speed up SaaS implementations?", "Claude")
     out = ai.normalise_output({"summary": "s", "findings": [{"title": "Gap", "prompt": "P", "engine": "Claude"}, {"title": "Other", "fingerprint": "keep-me"}, "odd"]})
-    assert out["findings"][0]["fingerprint"] == ai.fingerprint("P", "Claude") and out["findings"][1]["fingerprint"] == "keep-me" and out["findings"][2] == "odd" and out["summary"] == "s"
+    assert out["findings"][0]["fingerprint"] == ai.fingerprint("P", "Claude") and out["findings"][1] == {"title": "Other", "fingerprint": "keep-me"} and out["findings"][2] == "odd" and out["summary"] == "s"
+
+
+def test_a_gap_finding_built_from_a_sample_answer_has_the_title_and_first_detail_line_hand_d_reads():
+    agent = {"title": "Not cited for speed", "detail": "The answer names Rival and Other.", "prompt": "How do I speed up SaaS implementations?", "engine": "ChatGPT", "cited_instead": ["https://rival.com/guide", "https://other.io/x"], "severity": "medium"}
+    gap = ai.normalise_output({"findings": [agent]})["findings"][0]
+    assert gap["title"] == "How do I speed up SaaS implementations?"
+    assert gap["detail"].splitlines()[0] == "Engine: ChatGPT. Cited instead: https://rival.com/guide, https://other.io/x." and gap["detail"].splitlines()[1] == "The answer names Rival and Other."
+    assert gap["meta"] == {"engine": "ChatGPT", "cited_instead": ["https://rival.com/guide", "https://other.io/x"]} and gap["severity"] == "medium" and gap["fingerprint"] == ai.fingerprint(gap["title"], "ChatGPT")
+    assert ai.normalise_output({"findings": [gap]})["findings"][0] == gap  # a second pass changes nothing
+    bare = ai.normalise_output({"findings": [{"prompt": "P", "engine": "Claude"}]})["findings"][0]
+    assert bare["detail"] == "Engine: Claude. Cited instead: none."
 
 
 def test_cited_addresses_read_from_a_list_objects_json_or_text():
