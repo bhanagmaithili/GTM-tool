@@ -224,3 +224,30 @@ async def test_a_pipeline_run_sends_the_flattened_input_with_only_approved_facts
     await agent.finish(db_session, studio, status="succeeded", output=json.dumps({"status": "partial", "draft": {"body": "half"}, "errors": ["check agent timed out"]}), error=None, now=datetime(2026, 11, 18, 9))
     after = await _the_run(api, mine, sid)
     assert after["agent_state"] == "failed" and "only partly finished" in after["agent_message"] and "check agent timed out" in after["agent_message"]
+
+
+async def test_an_old_flow_piece_a_person_drafted_is_never_packaged_by_a_paid_call_on_approval(api, db_session):
+    from datetime import datetime
+
+    from sqlalchemy import select
+
+    from gtm.modules.content.models import ContentPieceRecord
+    from gtm.modules.content_sequences.models import ContentRunRecord
+    from gtm.modules.sourcing.models import StudioRunRecord
+
+    sid, _, mine, _, admin = await _setup(api, db_session)
+    await _slots(db_session)  # the old pipeline slot is on
+    await _on(api, admin)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    run = await _the_run(api, mine, sid)
+    await api.patch(f"{BASE}/runs/{run['id']}", headers=mine, json={"theme": "Encore recap", "references": "https://example.com/x"})
+    await runner.sweep(db_session, date(2026, 11, 18))
+    record = await db_session.get(ContentRunRecord, uuid.UUID(run["id"]))
+    piece = await db_session.get(ContentPieceRecord, record.piece_id)
+    before = len((await db_session.scalars(select(StudioRunRecord))).all())
+    record.agent_state, record.package = None, None  # the agent never ran: a person drafted the piece
+    piece.body, piece.status = "Written by hand.", "approved"
+    await db_session.flush()
+    await agent.start_package(db_session, piece, datetime(2026, 11, 18, 12, 0))
+    await db_session.flush()
+    assert len((await db_session.scalars(select(StudioRunRecord))).all()) == before and record.agent_state is None  # before: a paid package call was queued
