@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import uuid
 
-from gtm.modules.content import service
+from gtm.modules.content import queues, service
 from gtm.modules.sourcing.settings import load as load_settings
 from sqlalchemy import select
 
@@ -70,3 +70,13 @@ def channel_on(on: set[str], channel: str | None) -> bool:
 
 def parse_people(ids: list[uuid.UUID]) -> list[str]:
     return sorted({str(i) for i in ids})
+
+
+MARK_REFUSAL = "Only its author, the channel's owner, the person on its Publish step, or an admin can mark it as posted."
+
+
+async def need_mark_posted(session: DbSession, actor: Actor, piece) -> None:  # noqa: ANN001
+    """Mark as posted, per piece: an admin, its author, the channel's owner (new flow), or the person on THIS piece's Publish step (queues.publisher_of). A person on another channel is refused."""
+    owners, _ = await service.step_people(session, piece)
+    if not (service.may_edit(actor, piece, owners) or (actor.user_id is not None and actor.user_id == await queues.publisher_of(session, piece))):
+        raise Forbidden(MARK_REFUSAL)

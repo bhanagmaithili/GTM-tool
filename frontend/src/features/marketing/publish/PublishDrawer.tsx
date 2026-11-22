@@ -17,6 +17,7 @@ export function PublishDrawer({ row, onClose }: { row: PublishRow; onClose: () =
   const choose = useChooseProfile();
   const mark = useMarkPosted();
   const [address, setAddress] = useState("");
+  const [refusal, setRefusal] = useState<string | null>(null); // the server's own words stay on the drawer (a toast alone is easy to miss)
   const linkedin = row.destination === "linkedin";
   const chosen = row.profiles.find((p) => p.key === row.profile) ?? null;
   const opens = chosen?.url ?? row.profiles.find((p) => p.key === "company")?.url ?? LINKEDIN;
@@ -30,11 +31,13 @@ export function PublishDrawer({ row, onClose }: { row: PublishRow; onClose: () =
     }
   };
   const posted = async () => {
+    setRefusal(null);
     try {
       await mark.mutateAsync({ pieceId: row.piece_id, url: address.trim() });
       toast.success("Marked as posted");
       onClose();
     } catch (error) {
+      setRefusal(error instanceof Error ? error.message : "That didn't go through. Nothing was posted.");
       say(error);
     }
   };
@@ -82,6 +85,7 @@ export function PublishDrawer({ row, onClose }: { row: PublishRow; onClose: () =
           <Field label="Post address" hint={linkedin ? "Required. The address of the post on LinkedIn." : "Required. Where you posted it. A test address is fine."}>
             <Input value={address} onChange={(event) => setAddress(event.target.value)} placeholder={linkedin ? "https://www.linkedin.com/posts/..." : "https://… (a test address is fine)"} />
           </Field>
+          {refusal ? <p role="alert" className="text-sm text-danger">{refusal}</p> : null}
           <div>
             <Button variant="primary" disabled={!address.trim() || mark.isPending} onClick={() => void posted()}>Mark as posted</Button>
           </div>

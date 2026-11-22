@@ -7,7 +7,7 @@ import uuid
 
 from fastapi import APIRouter
 
-from gtm.modules.content import posting, queues, service as content
+from gtm.modules.content import posting, service as content
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.schemas import ContentPieceDetail, MarkPosted, Status
 from gtm.modules.content import tool_publish as tool_rules
@@ -113,17 +113,18 @@ async def put_in_framer_as_draft(piece_id: uuid.UUID, body: FramerDraftIn, sessi
 
 @router.post("/{piece_id}/mark-posted", response_model=ContentPieceDetail)
 async def mark_posted_by_hand(piece_id: uuid.UUID, body: MarkPostedIn, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
-    """Hand-posting, any destination: after posting it where it goes, say where. The address is required (a test address is allowed); a LinkedIn piece needs a LinkedIn address. Nothing is posted or sent from here; it delegates to Mark as posted."""
-    on = await access.need_access(session, actor)
+    """Hand-posting, any destination: after posting it where it goes, say where. The address is required (a test address is allowed); a LinkedIn piece needs a LinkedIn address. Nothing is posted or sent from here; it delegates to Mark as posted.
+    Who may: decided PER PIECE (an admin, its author, the channel's owner, the person on its Publish step), not by the Publish page's named-people list: a person on another channel is refused with words."""
+    on = await access.need_read_access(session, actor)
     piece = await content.get(session, piece_id)
     keys, _ = await service.flow_channels(session)
     if not (access.channel_on(on, piece.channel) or piece.id in await service.run_pieces(session, keys)):
         raise NotFound("That piece is not on the new flow.")
+    await access.need_mark_posted(session, actor, piece)
     content.need_status(piece, "approved")
     where = service.destination_of(piece)
     address = service.linkedin_address(body.url) if where == "linkedin" else service.any_address(body.url)
     if where == "youtube":  # by hand: the old YouTube tool's "no hand posting" rule does not apply to a new-flow video; same who-may and approved-only rules, same posting
-        content.need(content.may_edit(actor, piece) or actor.user_id == await queues.publisher_of(session, piece), "Only its author, whoever makes it live, or an admin can mark it as posted.")
         await posting.apply_posted(session, actor.user_id, piece, address, None)
         await session.commit()
         return await content.detail(session, actor, piece)

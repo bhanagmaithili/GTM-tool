@@ -143,7 +143,7 @@ async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, sessi
     """After you posted an approved piece by hand: say where. A public address (written to the piece's marketing asset, starts the measure), or for a newsletter Sent from Brevo with its send date, or an explicit No link (no measure starts)."""
     service.require_marketing(actor)
     piece = await service.get(session, piece_id)
-    service.need(service.may_edit(actor, piece) or actor.user_id == await queues.publisher_of(session, piece), "Only its author, whoever makes it live, or an admin can mark it as posted.")
+    service.need(service.may_edit(actor, piece, (await service.step_people(session, piece))[0]) or actor.user_id == await queues.publisher_of(session, piece), "Only its author, whoever makes it live, or an admin can mark it as posted.")
     service.need_status(piece, "approved")
     if piece.kind == "page":  # a Pillar page is never posted by hand, whatever its website section or the publish route (kind rule, not a switch)
         raise Conflict("A page is marked as posted by the website check when it sees it live: there is no Mark as posted by hand for a page. Send it to the website staging area and a team member takes it live.")

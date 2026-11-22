@@ -97,4 +97,17 @@ describe("PublishPage", () => {
     expect(await screen.findByText("TEST share kit Dec 2")).toBeTruthy();
     expect(screen.getByText("Test")).toBeTruthy();
   });
+
+  it("shows the server's refusal on the drawer when Mark as posted is refused, and does not close", async () => {
+    show([row({ destination: "youtube", profiles: [], profile: null, note: "By hand" })]);
+    api.fetch.mockImplementation(async (url: string) => {
+      if (url.endsWith("/mark-posted")) throw new Error("Only its author, the channel's owner, the person on its Publish step, or an admin can mark it as posted.");
+      return url.startsWith("/api/v2/content-publish") && !url.includes("/p1/") ? { rows: [row({ destination: "youtube", profiles: [], profile: null })] } : {};
+    });
+    fireEvent.click(await screen.findByText("Encore launch post"));
+    fireEvent.change(await screen.findByLabelText(/Post address/), { target: { value: "https://youtu.be/test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mark as posted" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("person on its Publish step");
+    expect(toast.error).toHaveBeenCalled();
+  });
 });
