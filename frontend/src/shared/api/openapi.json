@@ -77039,6 +77039,18 @@
       },
       "PieceDoor": {
         "properties": {
+          "agent_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the run that made this piece says in plain words when it matters: waiting (with the reason), Drafting or Packaging now, a failed draft, or an approved piece that was not packaged. Needs attention has its own field above.",
+            "title": "Agent Note"
+          },
           "is_test": {
             "default": false,
             "description": "The title contains the word TEST: the piece page shows a Test tag.",
@@ -102051,6 +102063,8 @@
               "to_plan",
               "in_queue",
               "running",
+              "drafting",
+              "packaging",
               "needs_attention",
               "done"
             ],

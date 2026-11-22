@@ -4,10 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { PieceDoorAgentNote } from './pieceDoorAgentNote';
 import type { PieceDoorNeedsAttention } from './pieceDoorNeedsAttention';
 import type { FlowStep } from './flowStep';
 
 export interface PieceDoor {
+  /** What the run that made this piece says in plain words when it matters: waiting (with the reason), Drafting or Packaging now, a failed draft, or an approved piece that was not packaged. Needs attention has its own field above. */
+  agent_note?: PieceDoorAgentNote;
   /** The title contains the word TEST: the piece page shows a Test tag. */
   is_test?: boolean;
   /** When the agent's answer for this piece failed its contract (the run's state is Needs attention): Studio's reason in plain words. Nothing was retried or spent; a person writes the draft or presses Draft now. */

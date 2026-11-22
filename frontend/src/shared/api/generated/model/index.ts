@@ -5026,6 +5026,7 @@ export * from './pieceCostLine';
 export * from './pieceCostLineCalls';
 export * from './pieceCostLineCostUsd';
 export * from './pieceDoor';
+export * from './pieceDoorAgentNote';
 export * from './pieceDoorNeedsAttention';
 export * from './pieceFaqItem';
 export * from './pieceFile';

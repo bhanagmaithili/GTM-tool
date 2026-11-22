@@ -16,6 +16,8 @@ export const SlotItemLane = {
   to_plan: 'to_plan',
   in_queue: 'in_queue',
   running: 'running',
+  drafting: 'drafting',
+  packaging: 'packaging',
   needs_attention: 'needs_attention',
   done: 'done',
 } as const;
