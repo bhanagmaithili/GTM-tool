@@ -203,7 +203,7 @@ async def test_the_17_nov_runs_whose_agent_said_inputs_were_missing_read_as_need
         AuditRunRecord(audit_id=site.id, status="succeeded", started_at=when - timedelta(days=1), ended_at=when, summary="118 pages checked, nothing wrong", found=0),
     ])
     await db_session.flush()
-    said = "Needs input: the agent said required inputs were missing: run_date, items, beacon_domains"
+    said = "Needs input: the agent said required inputs were missing: run_date, items (answer_text, cited_urls), beacon_domains"
     ai_out = (await api.get(f"{URL}/ai-answers", headers=mine)).json()
     assert [(r["status"], r["message"]) for r in ai_out["runs"]] == [("needs_input", said), ("needs_input", said)]
     assert ai_out["banner"] == {"kind": "bad", "text": said}
@@ -236,3 +236,28 @@ async def test_next_read_is_the_next_monday_after_the_last_read_never_empty_once
         out = (await api.get(f"{URL}/ai-answers", headers=mine)).json()
         assert out["next_read"] == due and out["last_read_at"].startswith(read.date().isoformat()), read
     assert (common.next_monday(date(2026, 11, 16)), common.next_monday(date(2026, 11, 18))) == (date(2026, 11, 23), date(2026, 11, 23))
+
+
+REAL_1 = "Required input data is missing: items with answer_text and cited_urls, beacon_domains, approved_facts, and tracked_vendors."
+REAL_2 = "Missing required AEO Monitor inputs: run_date, items (including answer_text and cited_urls), beacon_domains, approved_facts, and tracked_vendors."
+
+
+async def test_the_two_real_17_nov_runs_whose_text_sits_only_in_output_reason_read_as_needs_input_with_the_names_the_agent_wrote(api, db_session):
+    """Rows as Data read them (PHASE2-AI-RUN-ROWS-23NOV): status succeeded, found 0/0/0, summary NULL, error NULL, output = {reason, status 'error'} and nothing else."""
+    _, mine = await _marketer(db_session)
+    _, _, audit, site, _ = await _world(db_session, setup={"sections": {"AI-answers tracking": {"competitors": "Whatfix"}}})
+    first, second = datetime(2026, 11, 17, 10, 43, 35), datetime(2026, 11, 17, 10, 44, 21)
+    db_session.add_all([
+        AuditRunRecord(audit_id=audit.id, status="succeeded", started_at=first, ended_at=first, summary=None, error=None, found=0, new_found=0, fixed=0, output={"reason": REAL_1, "status": "error"}),
+        AuditRunRecord(audit_id=audit.id, status="succeeded", started_at=second, ended_at=second, summary=None, error=None, found=0, new_found=0, fixed=0, output={"reason": REAL_2, "status": "error"}),
+        AuditRunRecord(audit_id=site.id, status="succeeded", started_at=first, ended_at=first, found=0, output={"slot": "marketing.audit.site", "pages": [], "reason": "Required audit data is missing. Please send the pages and naming rules."}),  # the site audit's 17 Nov shape (reason again; the text after the first words is a stand-in: Data's note cuts it)
+        AuditRunRecord(audit_id=site.id, status="succeeded", started_at=second, ended_at=second, found=0, output={"status": "error"}),
+    ])
+    await db_session.flush()
+    out = (await api.get(f"{URL}/ai-answers", headers=mine)).json()
+    want = [("needs_input", "Needs input: the agent said required inputs were missing: run_date, items (including answer_text and cited_urls), beacon_domains, approved_facts, and tracked_vendors"),
+            ("needs_input", "Needs input: the agent said required inputs were missing: items with answer_text and cited_urls, beacon_domains, approved_facts, and tracked_vendors")]
+    assert [(r["status"], r["message"]) for r in out["runs"]] == want and out["banner"] == {"kind": "bad", "text": want[0][1]}
+    site_runs = (await api.get(f"{URL}/site-audit", headers=mine)).json()["runs"]
+    assert (site_runs[0]["status"], site_runs[0]["message"]) == ("failed", "Studio marked the run failed.")  # error status, no reason: plainly failed
+    assert (site_runs[1]["status"], site_runs[1]["message"]) == ("needs_input", "Needs input: the agent said: Required audit data is missing. Please send the pages and naming rules.")

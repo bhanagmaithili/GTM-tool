@@ -34,28 +34,36 @@ async def audit_of(session: AsyncSession, key: str) -> AuditRecord | None:
 MISSING = re.compile(r"missing required|not provided|unable to audit", re.I)
 
 
+def _out(run: AuditRunRecord) -> dict:
+    return run.output if isinstance(run.output, dict) else {}
+
+
 def _said(run: AuditRunRecord) -> str:
-    """What the run says about itself: its summary, else its error, else the agent's own summary kept in the output."""
-    out = run.output if isinstance(run.output, dict) else {}
-    return next((str(t).strip() for t in (run.summary, run.error, out.get("summary")) if t and str(t).strip()), "")
+    """What the run says about itself, in the order it is kept: the summary column, the error column, output.summary, output.reason (where a skipped or refused answer is stored)."""
+    out = _out(run)
+    return next((str(t).strip() for t in (run.summary, run.error, out.get("summary"), out.get("reason")) if isinstance(t, str) and t.strip()), "")
+
+
+def _listed(text: str) -> str:
+    """The missing inputs as the agent wrote them: 'the required site-audit input (a, b, c) was not provided' -> 'a, b, c'; 'Missing required inputs: a, b, and c.' -> 'a, b, and c'."""
+    in_brackets = re.search(r"\binputs?\s*\(([^)]*)\)", text)
+    after_colon = re.search(r":\s*(.+)$", text, re.S)
+    return (in_brackets.group(1) if in_brackets else after_colon.group(1) if after_colon else "").strip(" .")
 
 
 def missing_words(run: AuditRunRecord) -> str | None:
-    """The one place both run lists say 'an input was missing', in plain words. A refusal the CRM itself saved ('refusal' on the run: no Studio call was made) is shown as saved; when the AGENT answered that inputs were missing, it says so and names them."""
-    out = run.output if isinstance(run.output, dict) else {}
-    text = _said(run)
+    """The one place both run lists say 'an input was missing', in plain words. A refusal the CRM itself saved ('refusal' on the run: no Studio call was made) is shown as saved. When the AGENT answered (output.status 'error' with a reason, or a summary that says an input was missing) it says so and names them as it wrote them."""
+    out = _out(run)
     saved = out.get("refusal")
     if isinstance(saved, dict) and str(saved.get("text") or "").startswith("Needs input:"):
         return str(saved["text"])
-    if run.found or not MISSING.search(text):
+    text = _said(run)
+    if run.found or not text or not (MISSING.search(text) or out.get("status") == "error" or str(out.get("reason") or "").strip()):  # a reason kept on a run that found nothing is a refused or skipped answer
         return None
     if text.startswith("Needs input:"):
         return text
-    listed = re.search(r"(?:inputs?|input)\s*(?:\(([^)]*)\)|:\s*(.+))", text, re.I)
-    raw = (listed.group(1) or listed.group(2) or "") if listed else ""
-    names = [n.strip(" .") for n in re.sub(r"\([^)]*\)", "", raw).split(",") if n.strip(" .")]
-    names = [n for n in names if not n.startswith(("...", "\u2026"))]
-    return "Needs input: the agent said required inputs were missing: " + ", ".join(names) if names else "Needs input: the agent said required inputs were missing."
+    names = _listed(text)
+    return f"Needs input: the agent said required inputs were missing: {names}" if names else f"Needs input: the agent said: {text}"
 
 
 def run_status(run: AuditRunRecord) -> str:
@@ -63,6 +71,8 @@ def run_status(run: AuditRunRecord) -> str:
         return "running"
     if run.status == "failed":
         return "failed"
+    if _out(run).get("status") == "error" and not _said(run):
+        return "failed"  # an error answer with no reason: plainly failed
     said = (run.summary or "").strip()
     if run.found == 0 and said.startswith(("Monitor not run:", "Gaps cannot be found:")):
         return "failed"  # the monitor refused before any paid call: said in its own words
@@ -75,7 +85,7 @@ def run_row(run: AuditRunRecord, what: str | None = None) -> RunOut:
     if status == "running":
         message, todo = "Running now.", "Wait."
     elif status == "failed":
-        message, todo = run.error or (run.summary or "").strip() or refusals.no_answer_in_time(), "Run now, or wait for the next run."
+        message, todo = run.error or (run.summary or "").strip() or ("Studio marked the run failed." if _out(run).get("status") == "error" else refusals.no_answer_in_time()), "Run now, or wait for the next run."
     elif status == "needs_input":
         message, todo = missing_words(run) or (run.summary or "").strip(), "The builder looks at the preflight; you do nothing."
     else:
