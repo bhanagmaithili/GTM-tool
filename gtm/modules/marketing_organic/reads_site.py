@@ -36,7 +36,7 @@ async def _due(session: AsyncSession, rows: list[FindingRecord]) -> dict:
 
 def _row(f: FindingRecord, due: dict, floor: int) -> FindingOut:
     when = due.get(f.task_id)
-    note = refusals.fixed_check(common.day_of(f.closed_at) or date.today()) if f.status == "fixed" and f.flagged else None
+    note = refusals.fixed_check(common.day_of(f.closed_at) or date.today()) if f.status == "fixed" and f.flagged else ((f.meta or {}).get("note") if f.status == "open" else None)
     return FindingOut(id=f.id, severity=f.severity if f.severity in RANK else "medium", page=page_of(f.asset_ref), detail=f.detail or f.title, first_seen=f.first_seen_at.date(), status=f.status, flag="please_check" if f.status == "fixed" and f.flagged else None,  # type: ignore[arg-type]
                       task_id=f.task_id, task_url=f"/marketing/my-day?tab=my_day&task={f.task_id}" if f.task_id else None, fixed_on=common.day_of(f.closed_at) if f.status == "fixed" else None, task_due=common.day_of(when), hidden_below_threshold=RANK.get(f.severity, 1) < floor and f.status == "open", note=note)
 
