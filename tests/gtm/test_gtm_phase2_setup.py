@@ -206,9 +206,9 @@ async def test_the_audit_needs_exactly_its_inputs_a_step_a_fix_owner_and_an_appr
     vinay, _ = await _person(db_session, "marketing", name="Vinay")
     audit = f"{BASE}/channels/{(await _channel(db_session, 'Technical SEO')).id}"
     gaps = lambda: api.get(audit, headers=ceo)  # noqa: E731
-    assert (await gaps()).json()["channel"]["template_gaps"] == ["fix owner", "approver", "at least one step", "audit inputs (preflight must pass)"]  # no persona, no motion, no output goal
+    assert (await gaps()).json()["channel"]["template_gaps"] == ["fix owner", "approver", "audit inputs (preflight must pass)"]  # no persona, no motion, no output goal; the default steps count without a save
     await api.put(audit + "/setup", json={"owner_user_id": str(vinay), "sections": {"People": {"approvers": [str(vinay)]}}}, headers=ceo)
-    assert (await gaps()).json()["channel"]["template_gaps"] == ["at least one step", "audit inputs (preflight must pass)"]  # a step is "in use" once the template is saved
+    assert (await gaps()).json()["channel"]["template_gaps"] == ["audit inputs (preflight must pass)"]
     template = (await api.get(audit + "/template", headers=ceo)).json()["template"]
     assert (await api.put(audit + "/template", json=template, headers=ceo)).status_code == 200
     assert (await gaps()).json()["channel"]["template_gaps"] == ["audit inputs (preflight must pass)"]
@@ -259,3 +259,30 @@ async def test_an_audit_that_stopped_before_building_names_only_the_pages_row_fo
     _stand_in(monkeypatch, "audits_preflight", dry_run=off)
     got = (await api.get(url, headers=ceo)).json()["preflight"]
     assert {r["state"] for r in got} == {"to_build"} and {r["detail"] for r in got} == {"Not checked yet: A marketing admin switches audits on."}
+
+
+async def test_a_fresh_audit_counts_its_default_steps_and_approving_saves_them_without_inventing_a_change(api, db_session, monkeypatch):
+    await _loaded(db_session)
+    _stand_in_ready_audit(monkeypatch)
+    _, ceo = await _person(db_session, "ceo")
+    vinay, _ = await _person(db_session, "marketing", name="Vinay")
+    channel = await _channel(db_session, "Technical SEO")
+    url = f"{BASE}/channels/{channel.id}"
+    await api.put(url + "/setup", json={"owner_user_id": str(vinay), "sections": {"People": {"approvers": [str(vinay)]}}}, headers=ceo)
+    detail = (await api.get(url, headers=ceo)).json()
+    assert detail["channel"]["template_gaps"] == [] and detail["channel"]["template_ready"] is True  # no template was ever saved: the default steps count
+    assert (await api.get(url + "/template", headers=ceo)).json()["saved"] is False
+    assert (await api.put(url + "/template/approval", json={"approved": True}, headers=ceo)).status_code == 200  # one click
+    view = (await api.get(url + "/template", headers=ceo)).json()
+    assert view["saved"] is True and [s["label"] for s in view["template"]["steps"]] == ["Run the audit", "Triage findings", "Fix", "Re-check"] and view["approval"]["status"] == "approved"
+    other = f"{BASE}/channels/{(await _channel(db_session, 'AI answers')).id}"
+    assert "at least one step" in (await api.get(other, headers=ceo)).json()["channel"]["template_gaps"]  # AI answers is unchanged: its steps still need a save
+    assert (await api.put(other + "/template/approval", json={"approved": True}, headers=ceo)).status_code == 422
+
+
+def _stand_in_ready_audit(monkeypatch):
+    async def ready(session, kind):
+        keys = {"pages": 400, "site_default_meta": 120, "naming_rules": 80, "approved_facts": 90, "known_urls": 300, "max_link_checks": 2}
+        return {"would_run": True, "refusal": None, "warnings": [], "keys": keys, "total_chars": 990, "missing": []}
+
+    _stand_in(monkeypatch, "audits_preflight", dry_run=ready)

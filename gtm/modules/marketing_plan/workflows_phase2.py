@@ -122,3 +122,21 @@ def with_fix_owner(channel: Any, type_key: str | None, sections: dict[str, Any])
     if type_key == "audit" and channel.owner_user_id and not audit.get("fix_owner"):
         return {**sections, "Audit": {**audit, "fix_owner": str(channel.owner_user_id)}}
     return sections
+
+
+def setup_with_default_steps(setup: dict[str, Any] | None, is_audit: bool) -> dict[str, Any] | None:
+    """An audit whose template was never saved counts its default steps as in use: they ARE its only steps, and an approver who only wants to approve is not made to invent a change. Other types: the setup as it is."""
+    from gtm.modules.marketing_plan import channel_template  # noqa: PLC0415
+
+    if not is_audit or channel_template.template_of(setup) is not None:
+        return setup
+    return {**(setup or {}), channel_template.KEY: channel_template.stored(channel_template.defaults_for("audit"))}
+
+
+async def use_default_steps(session: AsyncSession, actor_id: Any, channel: Any) -> None:
+    """Approving an audit that has no saved template saves its default template first (the same effect as the first Save of it, no other field), so the approval has a template to stand on."""
+    from gtm.modules.marketing_plan import channel_template, workflows  # noqa: PLC0415
+
+    ctype = workflows._type_of(channel)[1]  # noqa: SLF001
+    if ctype is not None and ctype.key == "audit" and channel_template.template_of(channel.setup) is None:
+        await workflows._store_template(session, actor_id, channel, channel_template.defaults_for("audit"))  # noqa: SLF001
