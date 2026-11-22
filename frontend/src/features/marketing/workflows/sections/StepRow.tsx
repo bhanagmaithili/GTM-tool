@@ -37,8 +37,8 @@ export function StepRow({ step, index, count, steps, people, options, locked, al
         )}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 pl-7 text-xs text-fg-muted">
-        {isAutomatic(step) ? <AutomaticStep step={step} n={n} options={options} schedule={schedule} /> : <Select aria-label={`Step ${n} person`} className="w-52" value={step.person_id ?? ""} disabled={locked} onChange={(e) => onChange({ person_id: e.target.value || null })}>{choices(names, ownerName ? `Person: ${ownerName}` : "Person: owner")}</Select>}
-        {allowAgent && step.kind === "agent" && !isAutomatic(step) ? (
+        {isAutomatic(step) ? <AutomaticStep step={step} n={n} options={options} schedule={schedule} afterAudit={steps.slice(0, index).some((s) => isAutomatic(s) && s.agent_action === "audit" && s.enabled !== false)} /> : <Select aria-label={`Step ${n} person`} className="w-52" value={step.person_id ?? ""} disabled={locked} onChange={(e) => onChange({ person_id: e.target.value || null })}>{choices(names, ownerName ? `Person: ${ownerName}` : "Person: owner")}</Select>}
+        {allowAgent && step.kind === "agent" && step.who !== "person" && !isAutomatic(step) ? ( // only an agent that drafts needs a chooser: a step a person does has none
           <span className="flex flex-col gap-0.5">
             <Select aria-label={`Step ${n} Studio agent`} className="w-52" value={step.studio_agent ?? ""} disabled={locked} onChange={(e) => onChange({ studio_agent: e.target.value || null })}><option value="">Choose an agent</option>
               {(options.agents?.length ? options.agents : options.studio_agents.map((a) => ({ ...a, selectable: true, reason: null }))).map((a) => <option key={a.value} value={a.value} disabled={!a.selectable}>{a.label}{a.selectable ? "" : ` (${a.reason ?? "not ready"})`}</option>)}

@@ -9,19 +9,19 @@ const NEXT = { weekly: "Next weekly run", monthly: "Next monthly run" } as const
 const label = (options: { value: string; label: string }[] | undefined, value: string | null | undefined) => options?.find((o) => o.value === value)?.label;
 
 /** The timing line of an automatic step: the audit runs on the Audit section's Run value; a re-check (or any automatic step after it) is the next run of that schedule; without a schedule, the step's own Starts and Due, else that it runs by itself. */
-export function automaticLine(step: Pick<TemplateStep, "agent_action" | "starts" | "due">, options: Pick<ChannelTemplateOptions, "starts" | "dues">, schedule?: string | null): string {
+export function automaticLine(step: Pick<TemplateStep, "agent_action" | "starts" | "due">, options: Pick<ChannelTemplateOptions, "starts" | "dues">, schedule?: string | null, afterAudit = false): string {
   const run = schedule === "weekly" || schedule === "monthly" ? schedule : null;
-  if (run && step.agent_action === "audit") return SCHEDULE[run];
+  if (run && step.agent_action === "audit" && !afterAudit) return SCHEDULE[run]; // the audit itself runs on the schedule; an automatic step that FOLLOWS it (the Re-check) is the next run of it
   if (run) return NEXT[run];
   const own = [label(options.starts, step.starts), label(options.dues, step.due)].filter(Boolean).join(" · ");
   return own || "Runs by itself";
 }
 
-export function AutomaticStep({ step, n, options, schedule }: { step: TemplateStep; n: number; options: ChannelTemplateOptions; schedule?: string | null }) {
+export function AutomaticStep({ step, n, options, schedule, afterAudit = false }: { step: TemplateStep; n: number; options: ChannelTemplateOptions; schedule?: string | null; afterAudit?: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-2" data-testid={`step-${n}-automatic`}>
       <Tag color="gray">Automatic</Tag>
-      <span className="text-xs text-fg-muted">{automaticLine(step, options, schedule)}</span>
+      <span className="text-xs text-fg-muted">{automaticLine(step, options, schedule, afterAudit)}</span>
     </span>
   );
 }

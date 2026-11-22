@@ -59,4 +59,23 @@ describe("automatic steps in the Workflow steps editor", () => {
     render(<AutomaticStep step={step({ agent_action: "gap" })} n={1} options={options} />);
     expect(screen.getByTestId("step-1-automatic")).toHaveTextContent("AutomaticRuns by itself");
   });
+
+  it("the real Technical SEO template: Triage findings and Fix (a person does them) show NO agent chooser and no 'Required before drafting'; Re-check (also an audit action) reads Next weekly run, not the schedule again", () => {
+    const real = [step({ label: "Run the audit", agent_action: "audit" }), step({ label: "Triage findings", who: "person", agent_action: "none", person_id: null }), step({ label: "Fix", who: "person", agent_action: "none", person_id: null }), step({ label: "Re-check", agent_action: "audit" })];
+    show(real, data([{ name: "Audit", fields: [], values: { run: "weekly" }, editable: true }]));
+    expect(screen.getByTestId("step-1-automatic")).toHaveTextContent("Weekly on Monday");
+    expect(screen.getByTestId("step-4-automatic")).toHaveTextContent("Next weekly run");
+    for (const n of [2, 3]) {
+      expect(screen.queryByLabelText(`Step ${n} Studio agent`)).toBeNull();
+      expect(within(screen.getByLabelText(`Step ${n} person`)).getByText("Person: Vinay Appalla")).toBeTruthy();
+    }
+    expect(screen.queryByText("Required before drafting")).toBeNull();
+  });
+
+  it("a switched-off audit step does not make the next automatic step a 'next run'; only a draft step keeps the chooser among agent steps", () => {
+    expect(automaticLine({ agent_action: "audit" }, options, "monthly", true)).toBe("Next monthly run");
+    show([step({ label: "Run the audit", agent_action: "audit", enabled: false }), step({ label: "Re-check", agent_action: "audit" }), step({ label: "Draft", agent_action: "draft" })], data([{ name: "Audit", fields: [], values: { run: "weekly" }, editable: true }]));
+    expect(screen.getByTestId("step-2-automatic")).toHaveTextContent("Weekly on Monday");
+    expect(screen.getByLabelText("Step 3 Studio agent")).toBeTruthy();
+  });
 });
