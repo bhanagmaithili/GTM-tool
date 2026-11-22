@@ -13,7 +13,7 @@ from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_plan import flag
 from gtm.modules.content_plan.lane import of as lane_of
 from gtm.modules.content_publish import access, test_title
-from gtm.modules.content_sequences import agent_gate, package_view
+from gtm.modules.content_sequences import agent_gate, package_state, package_view
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.modules.marketing_plan import channel_types
@@ -172,6 +172,8 @@ async def agent_note_of(session: DbSession, piece_id: uuid.UUID) -> str | None:
     if run.agent_state == "waiting":
         return run.agent_message or None
     lane, note = lane_of(run)
+    if (note or "").startswith("Not packaged") and await package_state.posted_by_hand(session, (await session.get(Piece, piece_id)).channel):
+        return None  # a posted-by-hand channel has no package stage: nothing to say
     return note if lane in ("needs_attention", "drafting", "packaging") else None
 
 

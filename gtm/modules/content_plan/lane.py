@@ -1,6 +1,10 @@
 """The named state of a started slot, read from its run (moved out of slots.py). A slot with a real agent is Drafting while the draft is queued, Packaging while the package is, and Needs attention with the run's own words when the draft failed or the approved piece was not packaged: the piece exists before the run is queued, so having a piece is NOT the same as being Done."""
 from __future__ import annotations
 
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from gtm.modules.content_plan import project
 from gtm.modules.content_plan.slot_repair import WAITING_NOTE
 from gtm.modules.content_sequences import package_state
@@ -29,3 +33,19 @@ def of(run: Run) -> tuple[str, str | None]:
     if run.agent_state in ("drafted", "packaged") or run.piece_id is not None:
         return "done", None
     return "running", run.agent_message
+
+
+BY_HAND = "Posted by hand: this channel has no packaging step, so the approved piece is posted by a person."
+
+
+async def settle(session: AsyncSession, items: list[Any]) -> None:
+    """A slot of a posted-by-hand channel (no packager in its plan) is never 'Not packaged': once its piece is approved it is Done, with the note that a person posts it. Reads the channel's plan, so it runs where the listing is built."""
+    cache: dict[str, bool] = {}
+    for item in items:
+        if item.lane != "needs_attention" or not (item.note or "").startswith("Not packaged"):
+            continue
+        key = item.channel or ""
+        if key not in cache:
+            cache[key] = await package_state.posted_by_hand(session, key)
+        if cache[key]:
+            item.lane, item.note = "done", BY_HAND

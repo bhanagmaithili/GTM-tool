@@ -20,6 +20,8 @@ from gtm.modules.sourcing.models import StudioJobSlotRecord
 
 async def start(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step], now: datetime) -> str | None:
     """Queue the package call again. Returns why it couldn't, in plain words (nothing is changed then), or None once queued."""
+    if await package_state.posted_by_hand(session, seq.channel):
+        return "This channel is posted by hand: it has no packaging step, so there is nothing to package."
     step = agent.agent_step(steps)
     if step is None or step.agent != "pipeline":
         return "Package again is for pages the content pipeline drafted; this sequence has no pipeline Draft step."

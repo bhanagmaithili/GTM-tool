@@ -28,7 +28,7 @@ async def block(session: AsyncSession, actor: Actor, piece: Piece, run) -> Piece
     empty = not (piece.body or "").strip()
     draft_now = empty and piece.status in ("draft", "sent_back") and (not run.agent_state or run.agent_state in ("waiting", "failed", "needs_attention"))
     unpackaged = run.agent_state in ("drafted", None) and not run.package  # approved, and the approve hook never made a package (a refusal, or a hand-written piece): the same button makes it, once
-    package_again = step.agent == "pipeline" and (package_state.not_packaged(run) or unpackaged) and run.piece_id == piece.id and piece.status == "approved"
+    package_again = step.agent == "pipeline" and (package_state.not_packaged(run) or unpackaged) and run.piece_id == piece.id and piece.status == "approved" and not await package_state.posted_by_hand(session, piece.channel)  # a posted-by-hand channel (no packager in its plan) has nothing to package
     if not (draft_now or package_again):
         return None
     return PieceRunActions(run_id=run.id, can_draft_now=draft_now, can_package_again=package_again)

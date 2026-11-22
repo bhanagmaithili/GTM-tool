@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_plan.slot_repair import WAITING_NOTE, attention as _attention, begin_draft as _begin_draft, fill_default_cta, repair_steps, restart_stuck, retime  # noqa: F401 (re-exported: callers use slots.retime etc.)
-from gtm.modules.content_plan.lane import of as lane_of
+from gtm.modules.content_plan.lane import of as lane_of, settle as lane_settle
 from gtm.modules.content_plan import addable, channel_flow, flag, output_goal, project, research, schedule
 from gtm.modules.content_plan.models import ContentResearchSetRecord as ResearchSet
 from gtm.modules.content_plan.schemas import ANGLES, CTAS, MAX_MOVE_DAYS, PROOF_POINTS, READERS, ResearchKeyword, SlotBrief, SlotItem, SlotList, SlotOptions, SlotOwner
@@ -131,6 +131,7 @@ async def _with_pieces(session: AsyncSession, items: list[SlotItem]) -> None:
 
 async def _owned(session: AsyncSession, items: list[SlotItem]) -> list[SlotItem]:
     await _with_pieces(session, items)
+    await lane_settle(session, items)
     cache: dict[str, SlotOwner | None] = {}
     for item in items:
         key = flag.norm(item.channel)
