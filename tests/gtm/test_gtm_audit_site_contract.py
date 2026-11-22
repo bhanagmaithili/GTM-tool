@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from gtm.modules.marketing_plan import audits_preflight, audits_in_site, findings, audits_site_query, audits_words
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord, FindingRecord
@@ -256,3 +256,23 @@ async def test_pages_with_an_open_finding_are_sent_first_then_the_weekly_rotatio
     urls = [p["url"] for p in data["pages"]]
     assert len(urls) == audits_in_site.RUN_PAGES and set(flagged) <= set(urls) and set(urls[:2]) == set(flagged)  # open findings first
     assert "https://beacon.li/p9" not in urls[:2] and len(set(urls)) == len(urls)  # a fixed one gets no priority; no page twice
+
+
+async def test_a_second_run_keeps_what_was_added_to_a_finding_such_as_its_plan_slot(api, db_session, studio):
+    _, ceo = await _ready(api, db_session)
+    audit = await db_session.scalar(select(AuditRecord).where(AuditRecord.key == "site"))
+    page = "https://beacon.li/live-1"
+    row = {"title": "No meta description", "detail": "x", "channel": "Technical SEO", "severity": "medium", "fingerprint": "meta:1", "asset_ref": page, "excerpt": "old words"}
+    for n in range(2):
+        run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+        await api.post(f"{BASE}/audits/callback", json=_crm_reply(run["id"], [row]), headers=TOKEN)
+        found = await db_session.scalar(select(FindingRecord).where(FindingRecord.audit_id == audit.id))
+        if n == 0:
+            found.meta = {**(found.meta or {}), "slot_id": "slot-1", "slot_date": "2026-12-12", "status": "in_plan"}  # Add to Plan wrote its link here
+            await db_session.commit()
+            await db_session.execute(text("UPDATE mp_audit_run SET status = 'succeeded'"))
+            await db_session.commit()
+    await db_session.refresh(found)
+    assert found.meta["slot_id"] == "slot-1" and found.meta["slot_date"] == "2026-12-12" and found.meta["status"] == "in_plan"  # the second run did not drop them
+    assert found.meta.get("excerpt") == "old words"  # what the run did send is still there
+    assert findings.merged(None, None) is None and findings.merged({"a": 1}, None) == {"a": 1} and findings.merged({"a": 1}, {"a": 2, "b": 3}) == {"a": 2, "b": 3}

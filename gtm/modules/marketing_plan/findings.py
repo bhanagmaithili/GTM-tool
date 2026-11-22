@@ -85,6 +85,12 @@ def page_hint(row: dict[str, Any]) -> str | None:
 META_KEYS = ("issue", "excerpt", "customer", "approved_alternative")  # the claims audit's own words about a finding, kept as sent (text, each cut to 1000)
 
 
+def merged(old: dict | None, new: dict | None) -> dict | None:
+    """What a run says about a finding laid over what the finding already carries (a gap's slot_id / slot_date / status set by Add to Plan, the hidden flag): a new run never drops a key it did not send."""
+    both = {**(old or {}), **(new or {})}
+    return both or None
+
+
 def _meta(row: dict[str, Any]) -> dict[str, str] | None:
     kept = {k: str(row[k]).strip()[:1000] for k in META_KEYS if row.get(k) not in (None, "") and str(row[k]).strip()}
     return kept or None
@@ -247,11 +253,11 @@ async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, 
         elif reopen:
             found.status, found.closed_at, found.closed_by_id, found.flagged = "open", None, None, False
             found.title, found.detail, found.channel, found.severity = row["title"], row["detail"], row["channel"], row["severity"]
-            found.asset_ref, found.screenshot_url, found.meta = row["asset_ref"], row["screenshot_url"], row["meta"]
+            found.asset_ref, found.screenshot_url, found.meta = row["asset_ref"], row["screenshot_url"], merged(found.meta, row["meta"])
             new += 1
         elif found.status == "open":
             found.detail, found.severity = row["detail"] or found.detail, row["severity"]
-            found.asset_ref, found.screenshot_url, found.meta = row["asset_ref"] or found.asset_ref, row["screenshot_url"] or found.screenshot_url, row["meta"] or found.meta
+            found.asset_ref, found.screenshot_url, found.meta = row["asset_ref"] or found.asset_ref, row["screenshot_url"] or found.screenshot_url, merged(found.meta, row["meta"])
         found.last_run_id, found.last_seen_at = run.id, now
         below = audits_setting.rank(found.severity) < audits_setting.rank(setting.min_severity)
         if below != bool((found.meta or {}).get(HIDDEN)):  # reassigned, never mutated in place, so the change is saved
