@@ -29,6 +29,8 @@ export interface ChannelTemplateView {
   options: ChannelTemplateOptions;
   /** False until someone saves a template: the shown template is then the defaults. */
   saved: boolean;
+  /** Read only: per stage the SAVED steps have, the agent each would bind to (the template exactly as stored, never the Live plan): the line shown under Workflow steps after a save. */
+  step_preflight?: AgentPreflightRow[];
   /** What is saved, or the defaults while nothing is saved. */
   template: ChannelTemplate;
 }

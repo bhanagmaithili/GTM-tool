@@ -17630,6 +17630,14 @@
             "title": "Saved",
             "type": "boolean"
           },
+          "step_preflight": {
+            "description": "Read only: per stage the SAVED steps have, the agent each would bind to (the template exactly as stored, never the Live plan): the line shown under Workflow steps after a save.",
+            "items": {
+              "$ref": "#/components/schemas/AgentPreflightRow"
+            },
+            "title": "Step Preflight",
+            "type": "array"
+          },
           "template": {
             "$ref": "#/components/schemas/ChannelTemplate",
             "description": "What is saved, or the defaults while nothing is saved."
