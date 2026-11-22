@@ -27,7 +27,8 @@ def _src(kind="article", channel="Blog articles", old=None, brief=None, **more) 
 def test_before_the_old_payload_goes_unchanged_and_is_over_the_limit():
     old_shape = {**OLD, "request": {"agent": "pipeline"}}
     assert len(json.dumps(old_shape, default=str)) >= 60_000  # the failing-before: what Studio refused as too large
-    assert v2_inputs.shape("longform", _src()) is None  # origin/main: no builder, the old payload goes
+    got = v2_inputs.shape("longform", _src())  # integrated: the registry builds it (no more old payload)
+    assert got is not None and len(json.dumps(got, default=str)) < 60_000
 
 
 def test_after_longform_gets_exactly_its_keys_under_the_budget():

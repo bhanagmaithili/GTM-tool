@@ -6,9 +6,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 MAX_CHARS = 60_000  # Studio's input check refuses more ("input: too large (n characters, max 60000)")
-# The CRM's pre-send budget for EVERY v2 workflow, in characters. The Marketing agent's input check counts the body TWICE (its defect, all 12 workflows; the fix waits for Rakesh's word), so an input over HALF a workflow's limit fails fast:
-# the smallest limit is the packager's 40 000, so half is 20 000. When that fix lands, raise this back toward the real limits (social-drafter 60 000, internal-chat-packager 40 000, checker 80 000, each less a margin for crm_run_id).
-BUDGET = 20_000
+# Each workflow's own input limit (Marketing agent's answers, 22 Nov: the double count of the body is fixed): 60 000 for the drafters, research and longform, 40 000 for the community answer and the LinkedIn / internal-chat packagers, 80 000 for the checkers, Brevo and Framer.
+# A payload may measure its workflow's limit less MARGIN (room for crm_run_id and drift): ``budget_of``. ``BUDGET`` stays importable as the default for the 60 000 workflows.
+DEFAULT_LIMIT = 40_000  # a workflow not listed is held to the lowest limit
+LIMIT_OF = {"social-drafter": 60_000, "email-drafter": 60_000, "script-drafter": 60_000, "research": 60_000, "longform": 60_000, "community-answer": 40_000, "linkedin-packager": 40_000, "internal-chat-packager": 40_000,
+            "brevo-packager": 80_000, "checker": 80_000, "checker-short-formats": 80_000, "framer-packager": 80_000}
+MARGIN = 6_000
+BUDGET = 54_000
 BRIEF = ("brief.topic", "brief.reader", "brief.angle", "brief.call_to_action", "brief.proof_points")
 SIGNED = ("approver.id", "approver.name", "approved_at", "utm_rules.motion")
 
@@ -21,6 +25,7 @@ class Spec:
     keys: tuple[str, ...] = ()  # the top-level keys it may carry
     legacy: bool = False
     cta_link: bool = False  # a packager: call-to-action words with no destination address are refused before the call
+    limit: int = DEFAULT_LIMIT  # this workflow's own input limit in characters (the Marketing agent's contract); LIMIT_OF below gives every workflow's
 
 
 
@@ -33,7 +38,10 @@ SPECS: dict[str, Spec] = {s.name: s for s in (
     Spec("research", "research", ("format", "channel", "brief.topic", "brief.reader"), ("crm_run_id", "channel", "channel_type", "step", "format", "brief", "source_library", "seed_urls", "limits")),
     Spec("linkedin-packager", "social", ("format", "channel", "piece.title", "piece.body_md", "profile.id", "profile.name", "profile.type", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "profile", "approver", "approved_at", "cta", "utm_rules", "attachments"), cta_link=True),
     Spec("brevo-packager", "email", ("format", "channel", "piece.title", "piece.body_md", "email.subject", "email.preheader", "sender.name", "sender.email", *SIGNED), ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "email", "sender", "list_ids", "approver", "approved_at", "cta", "utm_rules"), cta_link=True),
-    Spec("longform", None, ("format", "channel", "approved_facts"), legacy=True),
     Spec("checker", None, ("channel",), legacy=True),
-    Spec("framer-packager", None, ("channel",), legacy=True),
 )}
+
+
+def budget_of(spec: Spec) -> int:
+    """What an input for this workflow may measure: its own limit (``LIMIT_OF``, else the spec's) less MARGIN."""
+    return LIMIT_OF.get(spec.name, spec.limit) - MARGIN

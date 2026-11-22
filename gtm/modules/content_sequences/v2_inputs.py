@@ -12,7 +12,7 @@ from gtm.modules.content_sequences import v2_registry
 from gtm.modules.content_sequences.v2_common import (  # noqa: F401  (re-exported: the names callers and tests already use)
     COMPANY_PROFILE, CTA_LINK_MISSING, KIND_FORMAT, LIMITS, PREVIEW, SPACE_MISSING, Refused, Source, _brief, _cta, _facts, _fmt, _head, _piece, _signed, _text, _voice, size_of,
 )
-from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS, Spec
+from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS, Spec, budget_of
 
 
 def _build(spec: Spec, src: Source, facts_room: int, build: Any = None) -> dict[str, Any]:
@@ -24,9 +24,10 @@ def _build(spec: Spec, src: Source, facts_room: int, build: Any = None) -> dict[
 
 
 def generic_draft(spec: Spec, src: Source) -> dict[str, Any]:
-    """The common drafter input (brief, the format's limits, approved facts as F1..Fn trimmed to the budget, client permissions), finished by the same checks as every v2 input. For a workflow module (v2_script.py) to start from."""
-    base = {**_head(spec, src), "brief": _brief(src), "limits": dict(LIMITS.get(spec.fmt or "", {})), "approved_facts": _facts(src, BUDGET), "client_permissions": src.old.get("client_permissions") or []}
-    return _finish(spec, src, {k: v for k, v in base.items() if k in spec.keys})
+    """The common drafter input (brief, the format's limits, approved facts as F1..Fn, client permissions), finished by the same checks as every v2 input. For a workflow module (v2_script.py) to start from: its facts are trimmed 2 000 characters under the budget so what the module adds (voice, its own limits) still fits."""
+    base = {k: v for k, v in {**_head(spec, src), "brief": _brief(src), "limits": dict(LIMITS.get(spec.fmt or "", {})), "approved_facts": [], "client_permissions": src.old.get("client_permissions") or []}.items() if k in spec.keys}
+    room = max(budget_of(spec) - 2_000 - size_of(base), 0)
+    return _finish(spec, src, {**base, "approved_facts": _facts(src, room)} if "approved_facts" in spec.keys else base)
 
 
 def shape(name: str | None, src: Source) -> dict[str, Any] | None:
@@ -35,20 +36,21 @@ def shape(name: str | None, src: Source) -> dict[str, Any] | None:
     if chosen is None or chosen[0].legacy:
         return None
     spec, build = chosen
-    return _finish(spec, src, _build(spec, src, BUDGET, build))
+    return _finish(spec, src, _build(spec, src, budget_of(spec), build))
 
 
 def _finish(spec: Spec, src: Source, out: dict[str, Any]) -> dict[str, Any]:
     """The checks every v2 input goes through: facts trimmed to fit the budget, too large, a packager's call-to-action link, and every required path named when missing."""
-    if size_of(out) > BUDGET and "approved_facts" in out:  # shrink the facts to fit, newest first
+    limit = budget_of(spec)
+    if size_of(out) > limit and "approved_facts" in out:  # shrink the facts to fit, newest first
         fixed = size_of({**out, "approved_facts": []})
-        out["approved_facts"] = _facts(src, max(BUDGET - fixed, 0))
-        while out["approved_facts"] and size_of(out) > BUDGET:  # belt and braces: whatever the estimate missed, drop the oldest until it fits
+        out["approved_facts"] = _facts(src, max(limit - fixed, 0))
+        while out["approved_facts"] and size_of(out) > limit:  # belt and braces: whatever the estimate missed, drop the oldest until it fits
             out["approved_facts"].pop()
             src.fact_ids.pop(f"F{len(out['approved_facts']) + 1}", None)
-    if (n := size_of(out)) > BUDGET:
+    if (n := size_of(out)) > limit:
         biggest = max(out, key=lambda k: len(json.dumps(out[k], default=str)))
-        raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, budget {BUDGET:,}): {biggest} is the big one. Nothing was spent.")
+        raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, budget {limit:,}): {biggest} is the big one. Nothing was spent.")
     if spec.cta_link and not (out.get("cta") or {}).get("destination_url") and (_text((src.old.get("cta") or {}).get("text")) or _brief(src).get("call_to_action")):
         raise Refused(CTA_LINK_MISSING)  # the piece or its brief has call-to-action words, but no destination (the piece's own link, or the channel's Content template call-to-action link)
     if gone := missing(spec, out):
@@ -71,7 +73,7 @@ def dry_run(name: str, src: Source) -> dict[str, Any]:
         out = shape(name, src) or {}
         problem = None
     except Refused as why:
-        out, problem = _build(spec, src, BUDGET), str(why)
+        out, problem = _build(spec, src, budget_of(spec)), str(why)
     return {"agent": name, "keys": {k: len(json.dumps(v, ensure_ascii=False)) for k, v in out.items()}, "total_chars": size_of(out), "limit": MAX_CHARS, "missing": missing(spec, out), "refusal": problem, "legacy": spec.legacy}
 
 
@@ -139,3 +141,9 @@ def keep_test_tag(run: Any, title: str) -> str:
     marked = queues.is_test_title(str(brief.get("topic") or "")) or queues.is_test_title(run.theme or "")
     return f"[TEST] {title}" if marked and not queues.is_test_title(title) else title
 
+
+
+def keep_email(run: Any, parsed: Any) -> None:
+    """The Email Drafter's subject, preheader and call to action (read from its answer) are kept on the run's brief["email"], where the Brevo packager's input reads them later. Only the words; nothing else changes."""
+    if isinstance(parsed, dict) and isinstance(parsed.get("email_parts"), dict):
+        run.brief = {**(run.brief if isinstance(run.brief, dict) else {}), "email": parsed["email_parts"]}

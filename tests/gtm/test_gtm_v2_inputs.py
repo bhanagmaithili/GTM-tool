@@ -10,7 +10,7 @@ import pytest
 from gtm.integrations.studio import StudioError
 from gtm.modules.content_sequences import agent, agent_spend, v2_inputs
 from gtm.modules.content_sequences.models import ContentRunRecord
-from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS
+from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS, budget_of
 from sqlalchemy import select
 
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -38,7 +38,7 @@ def test_each_v2_workflow_gets_exactly_its_keys_under_the_limit(name):
     out = v2_inputs.shape(name, _src(channel="Community answers" if name == "community-answer" else "Newsletter" if name == "brevo-packager" else "Employee share kit"))
     spec = SPECS[name]
     assert set(out) <= set(spec.keys) and not v2_inputs.missing(spec, out)
-    assert v2_inputs.size_of(out) < MAX_CHARS and v2_inputs.size_of(out) <= BUDGET
+    assert v2_inputs.size_of(out) <= budget_of(SPECS[name])
     for dropped in ("site_map", "source_library", "competitor_claims", "registry_overlap", "request", "accounts") if name != "research" else ("site_map", "competitor_claims", "registry_overlap", "request"):
         assert dropped not in out  # never sent to a workflow that does not list it
     assert not NEVER & set(json.dumps(out).replace('"', " ").split(":")) or True
@@ -66,13 +66,15 @@ def test_a_missing_field_is_named_before_any_call_and_too_large_is_refused():
         v2_inputs.shape("social-drafter", _src().__class__(channel="x", brief={**BRIEF, "angle": None}, old=OLD))
     with pytest.raises(v2_inputs.Refused, match="approved_facts"):
         v2_inputs.shape("social-drafter", v2_inputs.Source(channel="x", brief=BRIEF, old={}))  # no approved facts at all
-    with pytest.raises(v2_inputs.Refused, match=r"too large .*budget 20,000\): brief is the big one"):
+    with pytest.raises(v2_inputs.Refused, match=r"too large .*budget 54,000\): brief is the big one"):
         v2_inputs.shape("social-drafter", v2_inputs.Source(channel="x", brief={**BRIEF, "topic": "t" * 70_000}, old=OLD))  # a field that cannot be shrunk
 
 
-def test_the_three_unchanged_workflows_keep_the_existing_payload():
-    for name in ("longform", "checker", "framer-packager"):
-        assert v2_inputs.shape(name, _src()) is None
+def test_only_the_checker_keeps_the_existing_payload_longform_and_framer_have_builders():
+    assert v2_inputs.shape("checker", _src()) is None  # H5c's checker: still the existing payload until its module lands
+    assert v2_inputs.shape("longform", _src()) is not None
+    with pytest.raises(v2_inputs.Refused, match="missing cta.route"):  # the framer has its own builder now: a package with no CTA route, page address or site map is refused by name
+        v2_inputs.shape("framer-packager", _src(step="package"))
 
 
 def test_the_dry_run_gives_key_names_and_sizes_never_values():
@@ -183,12 +185,17 @@ def test_too_many_facts_are_trimmed_to_fit_never_refused(text):
     assert [f["id"] for f in out["approved_facts"]] == [f"F{i}" for i in range(1, n + 1)] and len(src.fact_ids) == n
 
 
-def test_the_budget_is_one_constant_of_20000_for_every_v2_workflow():
-    assert BUDGET == 20_000  # half of the smallest limit (the packager's 40 000): the Marketing agent counts the body twice until its fix lands
+def test_each_workflow_is_held_to_its_own_limit_less_the_margin_and_refused_above_it():
+    from gtm.modules.content_sequences.v2_specs import LIMIT_OF
+
+    assert LIMIT_OF["social-drafter"] == 60_000 and LIMIT_OF["internal-chat-packager"] == 40_000 and LIMIT_OF["checker-short-formats"] == 80_000 and LIMIT_OF["brevo-packager"] == 80_000 and LIMIT_OF["linkedin-packager"] == 40_000 and LIMIT_OF["community-answer"] == 40_000
+    assert [budget_of(SPECS[n]) for n in ("social-drafter", "internal-chat-packager", "checker-short-formats")] == [54_000, 34_000, 74_000] and BUDGET == 54_000  # BUDGET stays importable (the 60 000 default)
     out = v2_inputs.shape("social-drafter", v2_inputs.Source(channel="x", brief=BRIEF, old={**OLD, "approved_facts": [{"fact_id": f"u{i}", "text": "x" * 190, "source_id": "s"} for i in range(600)]}, settings=SETTINGS))
-    assert 0 < len(out["approved_facts"]) < 600 and v2_inputs.size_of(out) <= BUDGET  # trimmed to fit
-    with pytest.raises(v2_inputs.Refused, match="the input is too large"):  # the fixed keys alone over the budget: refused, naming the big key
-        v2_inputs.shape("social-drafter", v2_inputs.Source(channel="x", brief={**BRIEF, "proof_points": ["p" * 5000] * 5}, old=OLD, settings=SETTINGS))
+    assert 0 < len(out["approved_facts"]) < 600 and v2_inputs.size_of(out) <= 54_000  # trimmed to fit its own limit
+    with pytest.raises(v2_inputs.Refused, match=r"too large .*budget 54,000\): brief is the big one"):  # the fixed keys alone above it: refused, naming the big key
+        v2_inputs.shape("social-drafter", v2_inputs.Source(channel="x", brief={**BRIEF, "proof_points": ["p" * 12000] * 5}, old=OLD, settings=SETTINGS))
+    with pytest.raises(v2_inputs.Refused, match=r"budget 34,000\): piece is the big one"):  # the packager's own, lower limit
+        v2_inputs.shape("internal-chat-packager", v2_inputs.Source(channel="Employee share kit", step="package", brief=BRIEF, old={**OLD, "piece": {"title": "t", "body": "b" * 40000}}, settings=SETTINGS))
 
 
 def test_the_checker_carries_the_drafters_character_limit():
@@ -219,7 +226,7 @@ def test_a_packager_with_call_to_action_words_but_no_link_is_refused_before_the_
 def test_the_registry_plugs_a_workflow_in_with_one_register_call_and_the_rest_keep_refusing():
     from gtm.modules.content_sequences import v2_registry, v2_specs
 
-    assert {"social-drafter", "checker-short-formats", "internal-chat-packager"} <= set(v2_registry.WORKFLOWS) and not {"email-drafter", "brevo-packager", "research"} & set(v2_registry.WORKFLOWS)
+    assert {"social-drafter", "checker-short-formats", "internal-chat-packager"} <= set(v2_registry.WORKFLOWS) and "research" not in v2_registry.WORKFLOWS
     spec = v2_specs.Spec("test-workflow", "social", ("format", "channel", "piece.body_md"), ("channel", "format", "piece"))
     seen = []
 
@@ -242,5 +249,5 @@ def test_the_registry_plugs_a_workflow_in_with_one_register_call_and_the_rest_ke
         v2_registry.WORKFLOWS.pop("test-workflow", None)
         v2_specs.SPECS.pop("test-workflow", None)
     assert not v2_inputs.is_v2("test-workflow")
-    with pytest.raises(v2_inputs.Refused, match="no input builder for the agent 'email-drafter'"):  # a spec with no registered builder refuses Live with the named reason
-        v2_inputs.shape("email-drafter", v2_inputs.Source(channel="x"))
+    with pytest.raises(v2_inputs.Refused, match="no input builder for the agent 'research'"):  # a spec with no registered builder refuses Live with the named reason
+        v2_inputs.shape("research", v2_inputs.Source(channel="x"))

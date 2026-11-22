@@ -266,6 +266,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         found, notes = (pipeline.draft_of(parsed) if parsed is not None and pipeline.failure(parsed) is None else ([], None))
         error = error or pipeline.failure(parsed) or (pipeline.partly(parsed) if partial else None)
         checked = checker.parse(parsed) if found else None
+        v2_inputs.keep_email(run, parsed)  # the email drafter's subject/preheader/cta, for the Brevo packager
         if checked is not None and parsed is not None and parsed.get("brief"):
             checked["brief"] = parsed["brief"]  # kept with the check so a later re-check can send the brief
         if partial:

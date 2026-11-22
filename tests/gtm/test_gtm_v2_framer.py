@@ -39,7 +39,7 @@ BLOCKED = _env({"blocked": True}, status="partial", errors=["package: blocked: t
 
 
 def test_before_the_framer_had_no_builder_of_its_own_and_now_gets_exactly_the_contract_keys():
-    assert v2_inputs.shape("framer-packager", _src()) is None  # before: legacy, the 42-key pipeline payload went as it was
+    assert set(v2_inputs.shape("framer-packager", _src())) <= set(v2_framer.KEYS)  # integrated: the registry builds exactly the contract keys (before: legacy, the 42-key payload)
     out = v2_framer.build(_src())
     assert set(out) <= set(v2_framer.KEYS) and not {"approved_facts", "source_library", "request", "competitor_claims"} & set(out)
     assert out["step"] == "package" and out["format"] == "article" and out["piece"] == {"title": OLD["piece"]["title"], "body_md": BODY, "kind": "article", "channel": "blog"}
