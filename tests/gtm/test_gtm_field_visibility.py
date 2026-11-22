@@ -45,3 +45,14 @@ async def test_every_spec_condition_points_at_a_field_of_its_own_section_and_hid
     assert saved.status_code == 200, saved.text  # a hidden field can still be sent by an older page and is kept, not refused
     values = next(s for s in saved.json()["sections"] if s["name"] == DEST)["values"]
     assert values["destination"] == "Framer" and values["time_zone"] == "America/New_York"
+
+
+async def test_fields_not_built_yet_are_not_on_the_page_and_a_section_left_empty_is_not_listed(api, db_session):
+    body, fields, raghav, channel = await _detail(api, db_session)
+    assert not {"backup", "escalate_after", "escalate_to"} & set(fields["People"])  # no escalation yet: the overdue ladder is the only one
+    assert "Notifications" not in fields and "AI-answers tracking" not in fields  # every field hidden: the section is not listed
+    assert all(n not in {s["name"] for s in body["sections"]} for n in ("Notifications", "AI-answers tracking"))
+    assert "researcher" in fields["People"] and "approvers" in fields["People"]
+    saved = await api.put(f"{BASE}/channels/{channel.id}/setup", json={"sections": {"People": {"backup": None}}}, headers=raghav)
+    assert saved.status_code == 200, saved.text  # a hidden field an older page still sends is accepted, not refused
+    assert setup_spec.shown("Notifications", setup_spec.NOTIFICATIONS[0]) is False and setup_spec.shown("Content template", setup_spec.CONTENT[0]) is True

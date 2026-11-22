@@ -6,16 +6,10 @@ import { Button, Field, Input, Select, Skeleton, Textarea, toast } from "@/share
 import { PeopleMultiSelect } from "../detail/PeopleMultiSelect";
 import { problem, useChannelTemplate } from "./useChannelTemplate";
 
-type Draft = Pick<ChannelTemplate, "owner_id" | "approver_ids" | "persona" | "motion" | "piece_kind" | "rhythm" | "interval_days" | "theme_request" | "internal_chat_space">;
-const pick = (t: ChannelTemplate): Draft => ({ owner_id: t.owner_id ?? null, approver_ids: t.approver_ids ?? [], persona: t.persona ?? null, motion: t.motion ?? null, piece_kind: t.piece_kind, rhythm: t.rhythm, interval_days: t.interval_days ?? null, theme_request: t.theme_request ?? null, internal_chat_space: t.internal_chat_space ?? null });
+type Draft = Pick<ChannelTemplate, "owner_id" | "approver_ids" | "persona" | "piece_kind" | "rhythm" | "interval_days" | "theme_request">;
+const pick = (t: ChannelTemplate): Draft => ({ owner_id: t.owner_id ?? null, approver_ids: t.approver_ids ?? [], persona: t.persona ?? null, piece_kind: t.piece_kind, rhythm: t.rhythm, interval_days: t.interval_days ?? null, theme_request: t.theme_request ?? null });
 
-// The option a saved motion text belongs to, by its M token ("M3 - SI partner leads" is the M3 option); a text that names no sales motion (for example "Be there") shows as Choose a motion.
-const motionOf = (text: string | null | undefined, options: { value: string }[]): string => {
-  const token = /(?<![A-Za-z0-9])M([1-5])(?![A-Za-z0-9])/i.exec(text ?? "")?.[1];
-  return token ? (options.find((o) => o.value.toUpperCase().startsWith(`M${token}`))?.value ?? "") : "";
-};
-
-/** People and what each new piece of the channel starts with: author (owner), researcher, up to two approvers, persona, motion text, piece kind, rhythm and the theme request wording. Saves with the rest of the template. Starts nothing. */
+/** People and what each new piece of the channel starts with: author (owner), researcher, up to two approvers, reader, piece kind, rhythm and the theme request wording. Saves with the rest of the template. Starts nothing. */
 export type PeoplePatch = { template?: Partial<ChannelTemplate>; researcher?: string | null };
 
 export function SectionPeople({ data, readOnly, showAuthor = true, onPatch, resetKey }: { data: WorkflowChannelDetail; readOnly: boolean; showAuthor?: boolean; onPatch?: (patch: PeoplePatch | null) => void; resetKey?: number }) {
@@ -59,16 +53,7 @@ export function SectionPeople({ data, readOnly, showAuthor = true, onPatch, rese
         {locked ? <p className="text-sm">{d.approver_ids.map((id) => people.find((p) => p.value === id)?.label).filter(Boolean).join(", ") || "The channel's approver"}</p>
           : <PeopleMultiSelect label="Approvers" people={data.people} value={d.approver_ids} onChange={(ids) => set({ approver_ids: ids.slice(-2) })} />}
       </Field>
-      {view.allow_agent !== false ? <Field label="Internal chat space (name only)" hint="Where an internal-chat message is shared, for a channel that packages for internal chat (Employee share kit). No default: type it. Needed before that channel can be approved."><Input aria-label="Internal chat space (name only)" maxLength={120} value={d.internal_chat_space ?? ""} disabled={locked} onChange={(e) => set({ internal_chat_space: e.target.value || null })} /></Field> : null}
-      <Field label="Persona" hint="Who the content is for, in words. Goes to the Brief agent."><Input aria-label="Persona" maxLength={300} value={d.persona ?? ""} disabled={locked} onChange={(e) => set({ persona: e.target.value || null })} /></Field>
-      <div className="flex flex-col">
-      <Field label="Motion" hint="The sales motion this channel's content is for (M1 to M5). The Brief agent reads it. Separate from Motions it feeds on Identity.">
-        <Select aria-label="Motion" value={motionOf(d.motion, view.options.motions ?? [])} disabled={locked} onChange={(e) => set({ motion: e.target.value || null })}>
-          <option value="">Choose a motion</option>{(view.options.motions ?? []).map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-        </Select>
-      </Field>
-      {view.motion_defaulted && draft === null ? <p className="mt-1 text-xs text-fg-muted" data-testid="motion-default-note">Default, saved on the next Save.</p> : null}
-      </div>
+      <Field label="Reader (default)" hint="Who the content is for, in words: the default reader of every slot. Goes to the Brief agent."><Input aria-label="Reader (default)" maxLength={300} value={d.persona ?? ""} disabled={locked} onChange={(e) => set({ persona: e.target.value || null })} /></Field>
       <div className="flex flex-wrap gap-3">
         <Field label="Piece kind"><Select aria-label="Piece kind" value={d.piece_kind} disabled={locked} onChange={(e) => set({ piece_kind: e.target.value as Draft["piece_kind"] })}>{view.options.piece_kinds.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
         <Field label="Rhythm"><Select aria-label="Rhythm" value={d.rhythm} disabled={locked} onChange={(e) => set({ rhythm: e.target.value as Draft["rhythm"] })}>{view.options.rhythms.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
@@ -76,7 +61,7 @@ export function SectionPeople({ data, readOnly, showAuthor = true, onPatch, rese
       </div>
       <Field label="What the theme request asks for" hint="The first task's wording. Empty uses the standard wording."><Textarea aria-label="Theme request" rows={3} maxLength={2000} value={d.theme_request ?? ""} disabled={locked} onChange={(e) => set({ theme_request: e.target.value || null })} /></Field>
       {locked ? <p className="text-xs text-fg-muted">{view.editable ? "Only marketing admins change this." : "Phase 2/3: shown read-only."}</p> : onPatch ? null : (
-        <div className="flex flex-col gap-1"><p className="text-xs text-fg-muted">Save people saves this section only: the people, persona, motion, piece kind, rhythm and theme wording.</p><Button variant="primary" size="sm" className="self-start" disabled={draft === null && researcher === null} loading={saving || saveSetup.isPending} onClick={onSave}>Save people</Button></div>
+        <div className="flex flex-col gap-1"><p className="text-xs text-fg-muted">Save people saves this section only: the people, reader, piece kind, rhythm and theme wording.</p><Button variant="primary" size="sm" className="self-start" disabled={draft === null && researcher === null} loading={saving || saveSetup.isPending} onClick={onSave}>Save people</Button></div>
       )}
     </section>
   );

@@ -35,8 +35,8 @@ describe("GoalsPage", () => {
     expect(within(motion).getByText(/Be found:/)).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Category goals" })).getByText(/Qualified leads from the channel/)).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Channel goals" })).getByText(/Blog articles:/)).toBeInTheDocument();
-    expect(screen.getAllByText(/Red below 50%, orange below 75%, green from there\./)).toHaveLength(3);
-    expect(screen.getByText(/A colour shows once the period's result is read in Analytics, which is not built yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/Red below/)).toBeNull(); // colours on goal progress are hidden until Analytics reads results
+    expect(screen.queryByText(/Progress colours/)).toBeNull();
     expect(screen.getByLabelText("Target history of Organic sessions")).toBeInTheDocument();
   });
 

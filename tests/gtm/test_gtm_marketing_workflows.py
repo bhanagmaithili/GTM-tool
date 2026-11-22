@@ -314,8 +314,9 @@ async def test_fields_nothing_reads_yet_are_flagged_inactive_and_the_working_one
     channel = await _channel(db_session, "Blog articles")
     detail = (await api.get(f"{BASE}/channels/{channel.id}", headers=ceo)).json()
     flags = {(s["name"], f["key"]): f["inactive"] for s in detail["sections"] for f in s["fields"]}
-    for key in (("People", "backup"), ("People", "escalate_to"), ("Content template", "default_cta"), ("Destination and publishing", "publish_mode"), ("Notifications", "digest"), ("Identity", "what_for")):
+    for key in (("Content template", "default_cta"), ("Destination and publishing", "publish_mode"), ("Identity", "what_for")):
         assert flags[key] is True, key
+    assert ("People", "backup") not in flags and ("People", "escalate_to") not in flags and ("Notifications", "digest") not in flags  # fields nothing reads are hidden, not tagged (22 Nov audit)
     for key in (("Content template", "voice"), ("Content template", "checker"), ("Content template", "piece_type"), ("Content template", "byline"), ("Content template", "cta_link"), ("Content template", "max_length"), ("Content template", "editor"), ("Content template", "required_fields"), ("Content template", "internal_links"), ("Content template", "sources_required"), ("Content template", "framer_collection"), ("People", "approvers"), ("Output goal and schedule", "units")):
         assert flags[key] is False, key
     assert all(isinstance(v, bool) for v in flags.values())

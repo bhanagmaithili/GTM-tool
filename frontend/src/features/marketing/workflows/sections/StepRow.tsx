@@ -62,8 +62,6 @@ export function StepRow({ step, index, count, steps, people, options, locked, al
               <NotActive><Select aria-label={`Step ${n} send back to`} className="w-56" value={step.send_back_to ? String(step.send_back_to) : ""} disabled={locked || index === 0} onChange={(e) => onChange({ send_back_to: e.target.value ? Number(e.target.value) : null })}>
                 <option value="">If sent back: not set</option>{steps.slice(0, index).map((x, i) => <option key={i} value={i + 1}>Back to {i + 1}. {x.label || x.kind}</option>)}
               </Select></NotActive>
-              <NotActive><Select aria-label={`Step ${n} rounds allowed`} className="w-44" value={step.rounds ?? ""} disabled={locked} onChange={(e) => onChange({ rounds: e.target.value || null })}>{choices(options.rounds, "Rounds: not set")}</Select></NotActive>
-              <NotActive><Select aria-label={`Step ${n} when resubmitted`} className="w-72" value={step.resubmitted ?? ""} disabled={locked} onChange={(e) => onChange({ resubmitted: e.target.value || null })}>{choices(options.resubmits, "When resubmitted: not set")}</Select></NotActive>
               <NotActive><label className="flex items-center gap-1.5"><input type="checkbox" disabled={locked} checked={step.comment_required === true} onChange={(e) => onChange({ comment_required: e.target.checked })} /> Comment required when sent back</label></NotActive>
             </>
           ) : null}

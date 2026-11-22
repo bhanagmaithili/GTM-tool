@@ -136,6 +136,18 @@ PROJECT = (
 )
 IDENTITY = (Field("what_for", "What it is for", "text", (), None, False, "Up to 200 characters."),)
 
+# Fields the page does not show until what they feed is built (Rakesh's channel-settings audit, 22 Nov): stored values stay and nothing is validated. A section left with no field at all is not listed.
+HIDDEN: frozenset[tuple[str, str]] = frozenset({
+    ("People", "backup"), ("People", "escalate_after"), ("People", "escalate_to"),  # until escalation exists (the overdue ladder is the only one)
+    *(("Notifications", k) for k in ("send_by", "digest", "chat_space")),  # notifications are in-app only today; the one chat space name lives under Destination
+    *(("AI-answers tracking", k) for k in ("prompts", "engines", "check", "competitors", "gap_is")),  # no Phase 1 channel tracks AI answers
+})
+
+
+def shown(section: str, f: Field) -> bool:
+    return not f.hidden and (section, f.key) not in HIDDEN
+
+
 # A whole section that applies only while the channel has a step of this agent action (Research inputs only when Research is a step): the page leaves it out of the rail otherwise; what is saved stays.
 SECTION_NEEDS_STEP: dict[str, str] = {"Research inputs": "research"}
 

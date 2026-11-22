@@ -64,9 +64,6 @@ export function GoalsPage() {
       </Toolbar>
       <div className="flex flex-col gap-6 px-4 py-5 md:px-6">
         {adding ? <AddGoalForm onDone={() => setAdding(false)} /> : null}
-        <p className="text-xs text-fg-muted">
-          Progress colours: red below the goal's first threshold, orange below its second, green from there (50 and 75 unless changed). A colour shows once the period's result is read in Analytics, which is not built yet; until then each goal shows its target and the targets it has had.
-        </p>
         {goals.isPending ? (
           <Skeleton className="h-48" />
         ) : goals.isError ? (

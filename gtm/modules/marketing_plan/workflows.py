@@ -129,6 +129,12 @@ def _field(f: setup_spec.Field, section: str = "", defaults: dict[str, Any] | No
                          when=f.when, when_in=list(f.when_in), inactive=(section, f.key) in setup_spec.INACTIVE, options_by=f.options_by, options_map={k: list(v) for k, v in f.options_map})
 
 
+def _all_hidden(section: str, type_key: str | None) -> bool:
+    """A section whose every field is hidden until built (Notifications, AI-answers tracking) is not listed at all."""
+    fields = setup_spec.fields_for(section, type_key)
+    return bool(fields) and not any(setup_spec.shown(section, f) for f in fields)
+
+
 def _values(channel: ChannelRecord, name: str) -> dict[str, Any]:
     saved = dict(_sections(channel.setup or {}).get(name) or {})
     if name == "Output goal and schedule":  # the output goal is the channel's Target output
@@ -149,8 +155,8 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     users = await _users(session, [channel])
     row = _row(channel, motion, users)
     _, ctype = _type_of(channel)
-    sections = [WorkflowSection(name=n, fields=[_field(f, n, setup_defaults.for_section(channel.name, n)) for f in setup_spec.fields_for(n, ctype.key if ctype else None) if not f.hidden], needs_step=setup_spec.SECTION_NEEDS_STEP.get(n), values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
-                for n in (ctype.sections if ctype else ())]
+    sections = [WorkflowSection(name=n, fields=[_field(f, n, setup_defaults.for_section(channel.name, n)) for f in setup_spec.fields_for(n, ctype.key if ctype else None) if setup_spec.shown(n, f)], needs_step=setup_spec.SECTION_NEEDS_STEP.get(n), values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
+                for n in (ctype.sections if ctype else ()) if not _all_hidden(n, ctype.key if ctype else None)]
     raghav = await setup_defaults.default_approver(session)
     for section in sections:
         if section.name == "Destination and publishing" and raghav is not None and "tell_posted" not in section.values and section.editable:

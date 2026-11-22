@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
 import { getWorkflowChannelQueryKey, getWorkflowChannelsQueryKey, useWorkflowChannel, useWorkflowNewFlow, useWorkflowSaveSetup } from "@/shared/api/generated/marketing-workflows/marketing-workflows";
@@ -14,6 +14,7 @@ import { ChannelGoalsCard } from "../goals/ChannelGoalsCard";
 import { NotActiveTag } from "./NotActiveTag";
 import { FieldInput, shown, visible, type Values } from "./FieldInput";
 import { agentActions, sectionApplies } from "./visibility";
+import { TemplateFields } from "./sections/TemplateFields";
 import { connectionWarnings } from "./detail/connectionWarnings";
 import { DetailShell } from "./detail/DetailShell";
 import { PersonSelect } from "./detail/PersonSelect";
@@ -30,7 +31,7 @@ import { LoadFailed } from "../NoAccess";
 
 const problem = (e: unknown) => (isApiError(e) ? e.message : "It didn't save. Try again.");
 
-function SectionForm({ section, values, onChange, people, readOnly, warnings = [] }: { section: WorkflowSection; values: Values; onChange: (key: string, v: unknown) => void; people: WorkflowChannelDetail["people"]; readOnly: boolean; warnings?: string[] }) {
+function SectionForm({ section, values, onChange, people, readOnly, warnings = [], extra }: { section: WorkflowSection; values: Values; onChange: (key: string, v: unknown) => void; people: WorkflowChannelDetail["people"]; readOnly: boolean; warnings?: string[]; extra?: ReactNode }) {
   return (
     <SectionFrame title={section.name} note={section.note && readOnly ? section.note : undefined} muted={readOnly}>
       {(section.fields ?? []).filter((f) => visible(f, values)).map((f) => (
@@ -41,6 +42,7 @@ function SectionForm({ section, values, onChange, people, readOnly, warnings = [
           {f.inactive ? <NotActiveTag /> : null}
         </div>
       ))}
+      {extra}
       {warnings.map((w) => <p key={w} role="status" className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-fg">{w}</p>)}
     </SectionFrame>
   );
@@ -65,14 +67,16 @@ export function ChannelSetupPage() {
   const [resetKey, setResetKey] = useState(0);
   const template = useChannelTemplate(channelId ?? "");
   const connections = useListMarketingConnections({ query: { retry: false } }); // for the "not connected yet" warnings; an error just hides them
-  const patch = mergePatch(peoplePatch, stepsPatch);
+  const [fieldPatches, setFieldPatches] = useState<Record<string, TemplatePatch | null>>({});
+  const onFields = (key: string) => (p: TemplatePatch | null) => setFieldPatches((all) => ({ ...all, [key]: p }));
+  const patch = [peoplePatch, stepsPatch, ...Object.values(fieldPatches)].reduce(mergePatch, null);
   const [category, setCategory] = useState<string | null>(null);
   const [motions, setMotions] = useState<string[] | null>(null);
   const [steps, setSteps] = useState<WorkflowStep[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const data = query.data;
   useEffect(() => {
-    if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); setCategory(null); setMotions(null); setPeoplePatch(null); setStepsPatch(null); setResetKey((k) => k + 1); }
+    if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); setCategory(null); setMotions(null); setPeoplePatch(null); setStepsPatch(null); setFieldPatches({}); setResetKey((k) => k + 1); }
   }, [data]);
   const cancel = () => { if (data) { setOwner(data.channel.owner?.id ?? ""); setStatus(data.channel.status); setReason(data.channel.status_reason ?? ""); setEdited({}); setSteps(null); setCategory(null); setMotions(null); setPeoplePatch(null); setStepsPatch(null); setResetKey((k) => k + 1); setError(null); } };
   const merged = (s: WorkflowSection): Values => ({ ...(s.values as Values), ...(edited[s.name] ?? {}) });
@@ -126,6 +130,7 @@ export function ChannelSetupPage() {
           <Field label="Motions it feeds" hint={data.identity.motions_default.length ? `Default for this channel: ${data.identity.motions_default.join(", ")}.` : undefined}>
             <PeopleMultiSelect label="Motions it feeds" placeholder="Choose motions" people={data.identity.motion_options.map((m) => ({ id: m, name: m }))} value={motions ?? data.identity.motions} onChange={setMotions} readOnly={readOnly} />
           </Field>
+          <TemplateFields channelId={ch.id} which={["motion"]} readOnly={readOnly} onPatch={onFields("motion")} resetKey={resetKey} />
           {(identity?.fields ?? []).filter((f) => visible(f, merged(identity!))).map((f) => (
             <Field key={f.key} label={f.label} hint={f.note || undefined}><FieldInput field={f} value={shown(f, merged(identity!))} onChange={(v) => onField("Identity")(f.key, v)} people={data.people} readOnly={readOnly || !identity!.editable} /></Field>
           ))}
@@ -134,7 +139,7 @@ export function ChannelSetupPage() {
     },
     ...data.sections.filter((s) => !quiet.has(s.name) && sectionApplies(s, actions)).map((s) => ({
       id: s.name, label: s.name,
-      node: <SectionForm section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={onField(s.name)} warnings={connectionWarnings(s.name, merged(s), connections.data?.items)} />,
+      node: <SectionForm section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={onField(s.name)} warnings={connectionWarnings(s.name, merged(s), connections.data?.items)} extra={s.name === "Destination and publishing" && merged(s).destination === "Internal chat space" ? <TemplateFields channelId={ch.id} which={["internal_chat_space"]} readOnly={readOnly || !s.editable} onPatch={onFields("space")} resetKey={resetKey} /> : null} />,
     })),
     ...(data.sections.some((s) => s.name === "Result goals") ? [{ id: "Result goals", label: "Result goals", node: <SectionFrame title="Goals" muted={readOnly}><ChannelGoalsCard channelId={ch.id} people={data.people} /></SectionFrame> }] : []),
     {

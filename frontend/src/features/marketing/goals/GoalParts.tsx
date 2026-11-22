@@ -73,7 +73,6 @@ export function GoalRow({ goal, canEdit, showApplies = false }: { goal: Goal; ca
           </span>
         ) : null}
       </div>
-      <p className="text-xs text-fg-muted">Red below {goal.red_below}%, orange below {goal.orange_below}%, green from there.</p>
       <History goal={goal} />
       {open ? <ChangeTarget goal={goal} onDone={() => setOpen(false)} /> : null}
     </li>

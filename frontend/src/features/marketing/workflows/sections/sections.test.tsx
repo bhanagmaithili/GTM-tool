@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { WorkflowChannelDetail } from "@/shared/api/generated/model";
 import { ApproveSetupButton } from "./ApproveSetupButton";
 import { SectionApproval } from "./SectionApproval";
+import { TemplateFields } from "./TemplateFields";
 import { SectionPeople } from "./SectionPeople";
 import { SectionSteps } from "./SectionSteps";
 
@@ -55,16 +56,16 @@ describe("Channel template sections", () => {
     for (const field of ["who does it", "what the agent does", "starts", "due"]) expect(screen.getByLabelText(`Step 3 ${field}`)).toBeTruthy();
     expect(screen.getByLabelText("Add to step 3 tell when done")).toBeTruthy();
     expect(screen.getByLabelText("Step 3 send back to")).toBeTruthy();
-    expect(screen.getByLabelText("Step 3 rounds allowed")).toBeTruthy();
-    expect(screen.getByLabelText("Step 3 when resubmitted")).toBeTruthy();
+    expect(screen.getByText(/Comment required when sent back/)).toBeTruthy(); // kept with If sent back
+    expect(screen.queryByLabelText("Step 3 rounds allowed")).toBeNull(); // Rounds and When resubmitted are hidden until built
+    expect(screen.queryByLabelText("Step 3 when resubmitted")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Step 1 more" }));
     await userEvent.selectOptions(screen.getByLabelText("Step 1 who does it"), "agent");
-    await userEvent.selectOptions(screen.getByLabelText("Step 3 rounds allowed"), "3");
     await userEvent.click(screen.getByRole("button", { name: "Remove step 1" })); // the send-back to step 2 now points at step 1
     await userEvent.click(screen.getByRole("button", { name: "Save steps" }));
     const sent = h.save.mock.calls[0][0].data.steps;
     expect(sent).toHaveLength(2);
-    expect(sent[1]).toMatchObject({ kind: "approve", send_back_to: 1, rounds: "3" });
+    expect(sent[1]).toMatchObject({ kind: "approve", send_back_to: 1 });
   });
 
   it("steps: an agent step with no agent chosen says Choose an agent and Required before drafting, never the existing agent", () => {
@@ -83,27 +84,40 @@ describe("Channel template sections", () => {
     expect((screen.getByLabelText("Step 1 kind") as HTMLSelectElement).disabled).toBe(true);
   });
 
-  it("people: Motion is a dropdown of the sales motions; an M token in an old text selects its option and a marketing motion shows Choose a motion", async () => {
+  it("Motion (set once, under Identity) is a dropdown of the sales motions; an M token in an old text selects its option and a marketing motion shows Choose a motion", async () => {
     h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], motion: "M3 - SI partner leads", steps } });
-    h.save.mockClear();
-    const a = wrap(<SectionPeople data={data} readOnly={false} />);
+    const patch = vi.fn();
+    const a = wrap(<TemplateFields channelId="c1" which={["motion"]} readOnly={false} onPatch={patch} />);
     const select = screen.getByLabelText("Motion") as HTMLSelectElement;
     expect(select.tagName).toBe("SELECT");
     expect(select.value).toBe("M3 SI Partner Suite");
     await userEvent.selectOptions(select, "M1 Enterprise");
-    await userEvent.click(screen.getByRole("button", { name: "Save people" }));
-    expect(h.save.mock.calls[0][0].data).toMatchObject({ motion: "M1 Enterprise" }); // stored as the token with its label
+    expect(last(patch)).toEqual({ template: { motion: "M1 Enterprise" } }); // reported to the page's one Save, stored as the token with its label
     a.unmount();
     h.view = view({ motion_defaulted: true, template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], motion: "M1 Enterprise", steps } }); // the server shows the default M1 for an older text such as "Be there"
-    const b = wrap(<SectionPeople data={data} readOnly={false} />);
+    const b = wrap(<TemplateFields channelId="c1" which={["motion"]} readOnly={false} onPatch={vi.fn()} />);
     expect((screen.getByLabelText("Motion") as HTMLSelectElement).value).toBe("M1 Enterprise");
     expect(screen.getByTestId("motion-default-note").textContent).toBe("Default, saved on the next Save.");
     b.unmount();
     h.view = view({ template: { piece_kind: "post", rhythm: "weekly", approver_ids: [], steps } }); // an empty motion has no default: a person chooses
-    wrap(<SectionPeople data={data} readOnly={false} />);
-    expect((screen.getByLabelText("Motion") as HTMLSelectElement).value).toBe("");
+    wrap(<TemplateFields channelId="c1" which={["motion"]} readOnly={false} onPatch={vi.fn()} />);
     expect((screen.getByLabelText("Motion") as HTMLSelectElement).options[0].textContent).toBe("Choose a motion");
     expect(screen.queryByTestId("motion-default-note")).toBeNull();
+  });
+
+  it("the Internal chat space name is one field, typed under Destination and publishing, with no default; People no longer has Motion or a chat space", async () => {
+    h.view = view();
+    const patch = vi.fn();
+    const a = wrap(<TemplateFields channelId="c1" which={["internal_chat_space"]} readOnly={false} onPatch={patch} />);
+    expect((screen.getByLabelText("Internal chat space (name only)") as HTMLInputElement).value).toBe("");
+    await userEvent.type(screen.getByLabelText("Internal chat space (name only)"), "Employee advocacy");
+    expect(last(patch)).toEqual({ template: { internal_chat_space: "Employee advocacy" } });
+    a.unmount();
+    wrap(<SectionPeople data={data} readOnly={false} />);
+    expect(screen.queryByLabelText("Motion")).toBeNull();
+    expect(screen.queryByLabelText("Internal chat space (name only)")).toBeNull();
+    expect(screen.getByLabelText("Reader (default)")).toBeTruthy(); // persona and reader are one field
+    expect(screen.queryByLabelText("Persona")).toBeNull();
   });
 
   it("people: saves author, persona and rhythm with the template's steps", async () => {
@@ -111,13 +125,11 @@ describe("Channel template sections", () => {
     h.save.mockClear();
     wrap(<SectionPeople data={data} readOnly={false} />);
     await userEvent.selectOptions(screen.getByLabelText("Author"), "u1");
-    await userEvent.type(screen.getByLabelText("Persona"), "CTOs");
-    expect((screen.getByLabelText("Internal chat space (name only)") as HTMLInputElement).value).toBe(""); // no default: a person types it
-    await userEvent.type(screen.getByLabelText("Internal chat space (name only)"), "Employee advocacy");
+    await userEvent.type(screen.getByLabelText("Reader (default)"), "CTOs");
     await userEvent.selectOptions(screen.getByLabelText("Rhythm"), "custom");
     await userEvent.type(screen.getByLabelText("Days between periods"), "10");
     await userEvent.click(screen.getByRole("button", { name: "Save people" }));
-    expect(h.save.mock.calls[0][0].data).toMatchObject({ owner_id: "u1", persona: "CTOs", internal_chat_space: "Employee advocacy", rhythm: "custom", interval_days: 10, steps });
+    expect(h.save.mock.calls[0][0].data).toMatchObject({ owner_id: "u1", persona: "CTOs", rhythm: "custom", interval_days: 10, steps });
   });
 
   it("approval: Approve setup for a saved setup, who and when once approved, and a prompt when changed since", async () => {
@@ -180,11 +192,11 @@ describe("One save: sections report their pending change instead of saving", () 
     const steps = vi.fn();
     const a = wrap(<SectionPeople data={data} readOnly={false} onPatch={people} resetKey={0} />);
     expect(screen.queryByRole("button", { name: "Save people" })).toBeNull();
-    await userEvent.type(screen.getByLabelText("Persona"), "CTOs");
+    await userEvent.type(screen.getByLabelText("Reader (default)"), "CTOs");
     expect(last(people)).toMatchObject({ template: { persona: "CTOs", rhythm: "weekly" } });
     a.rerender(<QueryClientProvider client={new QueryClient()}><SectionPeople data={data} readOnly={false} onPatch={people} resetKey={1} /></QueryClientProvider>);
     expect(last(people)).toBeNull(); // Cancel: nothing pending
-    expect((screen.getByLabelText("Persona") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Reader (default)") as HTMLInputElement).value).toBe("");
     a.unmount();
     wrap(<SectionSteps data={data} readOnly={false} onPatch={steps} />);
     expect(screen.queryByRole("button", { name: "Save steps" })).toBeNull();
