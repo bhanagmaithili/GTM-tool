@@ -46,7 +46,7 @@ describe("BrevoDraftBlock", () => {
   it("once made it shows the campaign id and 'Draft in Brevo, not sent', and the button updates the same draft", async () => {
     show(brevo({ campaign_id: 501, campaign_url: "https://app.brevo.com/marketing-campaign/edit/501", made_at: "2026-11-22T10:00:00", updated_at: "2026-11-22T10:00:00", status_text: "Draft in Brevo, not sent" }));
     expect(screen.getByText("Draft in Brevo, not sent")).toBeTruthy();
-    expect(screen.getByText("#501")).toBeTruthy();
+    expect(screen.getByText(["#", 501].join(""))).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open it in Brevo" }).getAttribute("href")).toContain("/501");
     expect(screen.queryByRole("button", { name: "Create the Brevo draft" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Update the Brevo draft" }));
