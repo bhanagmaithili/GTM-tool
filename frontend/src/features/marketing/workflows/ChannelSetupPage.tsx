@@ -27,6 +27,7 @@ import { SectionApproval } from "./sections/SectionApproval";
 import { SectionPeople } from "./sections/SectionPeople";
 import { useChannelTemplate } from "./sections/useChannelTemplate";
 import { StepsBlock } from "./detail/StepsBlock";
+import { StepsPreflight } from "./detail/StepsPreflight";
 import { LoadFailed } from "../NoAccess";
 
 const problem = (e: unknown) => (isApiError(e) ? e.message : "It didn't save. Try again.");
@@ -152,7 +153,7 @@ export function ChannelSetupPage() {
         </div>
       ),
     },
-    ...(data.sections.some((s) => s.name === "Workflow steps") ? [{ id: "Workflow steps", label: "Workflow steps", node: <SectionFrame title="Workflow steps" note={data.steps_note} muted={readOnly}><StepsBlock data={data} readOnly={readOnly} steps={steps} onSteps={setSteps} people={data.people} onPatch={setStepsPatch} resetKey={resetKey} /></SectionFrame> }] : []),
+    ...(data.sections.some((s) => s.name === "Workflow steps") ? [{ id: "Workflow steps", label: "Workflow steps", node: <SectionFrame title="Workflow steps" note={data.steps_note} muted={readOnly}><StepsBlock data={data} readOnly={readOnly} steps={steps} onSteps={setSteps} people={data.people} onPatch={setStepsPatch} resetKey={resetKey} /><StepsPreflight channelId={ch.id} /></SectionFrame> }] : []),
     {
       id: "New flow", label: "New flow",
       node: (

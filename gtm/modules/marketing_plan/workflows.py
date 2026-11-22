@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import agent_defaults, channel_ready, channel_template, channel_types, edit, setup_defaults, setup_spec, target, trail, workflows_facts
+from gtm.modules.marketing_plan import agent_defaults, channel_ready, channel_template, channel_types, edit, setup_defaults, setup_spec, step_binding, target, trail, workflows_facts
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.marketing_plan.vocabulary import group_of
 from gtm.modules.marketing_plan.workflows_schemas import (
@@ -313,6 +313,9 @@ async def template_detail(session: AsyncSession, channel_id: uuid.UUID) -> chann
     from gtm.modules.marketing_plan import agent_preflight  # noqa: PLC0415 - one-way: that module reads this one's types only
 
     view.agent_preflight = await agent_preflight.rows(session, channel.name, view.template)
+    from gtm.modules.content_sequences import agent_binding  # noqa: PLC0415 - lazy: that package imports this one
+
+    view.step_preflight = [channel_template.AgentPreflightRow(**r) for r in agent_binding.preflight(view.template)]
     return view
 
 
@@ -357,6 +360,8 @@ async def save_template(session: AsyncSession, actor_id: uuid.UUID, channel_id: 
         raise Unprocessable("Motion: choose one of the sales motions M1 to M5.")
     if ctype.key in channel_template.NO_AGENT_TYPES and any(step.kind == "agent" or step.studio_agent or step.agent_action not in (None, "none") for step in template.steps):
         raise Unprocessable("A project has steps done by people only: no agent step, Studio agent or agent action.")
+    if wrong := step_binding.wrong_kind(list(template.steps)):
+        raise Unprocessable(" ".join(wrong))  # a stage bound to the wrong kind of agent: refused before anything is stored
     saved = channel_template.template_of(channel.setup)
     await agent_defaults.check_template(session, template, saved)  # an agent must be the stub or an existing marketing.agent.* slot
     template = template.model_copy(update={"agent_mode": saved.agent_mode if saved else "test"})  # the mode changes only through the admin switch, never through a plain save
