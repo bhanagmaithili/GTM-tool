@@ -44,10 +44,10 @@ def test_the_checker_gets_exactly_its_keys_and_nothing_of_the_old_payload():
     src = _src()
     out = v2_checker.build(src)
     assert set(out) == {"channel", "channel_type", "step", "format", "piece", "brief", "approved_facts", "client_permissions", "limits"} and set(out) <= set(v2_checker.SPEC.keys)
-    assert out["piece"] == {"title": "Why go-lives slip", "body_md": BODY, "kind": "article"} and (out["format"], out["step"], out["channel"]) == ("article", "recheck", "Blog")
+    assert out["piece"] == {"title": "Why go-lives slip", "body_md": BODY} and (out["format"], out["step"], out["channel"]) == ("article", "check", "Blog")  # the contract's step word, not the CRM's stage name
     assert out["brief"] == {"topic": BRIEF["topic"], "reader": BRIEF["reader"], "angle": BRIEF["angle"], "call_to_action": "Book a walkthrough", "proof_points": BRIEF["proof_points"]}  # cta -> call_to_action; the CRM's own keys never go
-    assert out["approved_facts"][0] == {"id": "F1", "fact": "Beacon fact number 1."} and len(out["approved_facts"]) == 6 and src.fact_ids["F1"] == "id-1"
-    assert out["client_permissions"] == PERMISSIONS and out["limits"] == {"max_words": 6000}
+    assert out["approved_facts"][0] == "Beacon fact number 1." and len(out["approved_facts"]) == 6 and src.fact_ids["approved_facts[0]"] == "id-1"  # plain strings, as the real sample; a claim's source "approved_facts[0]" links back
+    assert out["client_permissions"] == PERMISSIONS and out["limits"] == {"max_words": 3000}
     text = json.dumps(out)
     assert not any(f'"{gone}"' in text for gone in ("site_map", "source_library", "competitor_claims", "registry_overlap", "request", "accounts", "claims_audit_inputs", "notes\": \"internal", "planned_on", "hand_keywords"))
     assert v2_inputs.size_of(out) < BUDGET == 20_000 and not v2_checker.missing(out)
@@ -56,7 +56,24 @@ def test_the_checker_gets_exactly_its_keys_and_nothing_of_the_old_payload():
 @pytest.mark.parametrize("kind,fmt", [("article", "article"), ("page", "page"), ("listing", "page"), ("comparison_page", "comparison")])
 def test_each_long_form_kind_goes_under_studios_own_format_word(kind, fmt):
     out = v2_checker.build(_src(kind))
-    assert (out["format"], out["piece"]["kind"]) == (fmt, kind) and v2_checker.handles(kind)
+    assert out["format"] == fmt and set(out["piece"]) == {"title", "body_md"} and v2_checker.handles(kind)
+
+
+def test_the_one_switch_sends_the_facts_as_id_and_fact_objects_instead(monkeypatch):
+    monkeypatch.setattr(v2_checker, "FACTS_AS", "objects")
+    src = _src()
+    out = v2_checker.build(src)
+    assert out["approved_facts"][0] == {"id": "F1", "fact": "Beacon fact number 1."} and src.fact_ids == {f"F{i}": f"id-{i}" for i in range(1, 7)}
+
+
+def test_the_voice_and_the_checkers_own_brief_note_go_only_when_the_crm_has_them():
+    assert "voice" not in v2_checker.build(_src()) and "notes" not in v2_checker.build(_src())["brief"]  # nothing invented; the slot's own notes ("internal only") never go
+    src = _src("comparison_page", voice_style="founder", voice_style_label="Founder voice")
+    src.settings["brief_notes"] = "A rival's fact that is not in approved_facts must read 'Not stated publicly'."
+    out = v2_checker.build(src)
+    assert out["voice"] == {"tone": "Founder voice"} and out["brief"]["notes"] == src.settings["brief_notes"] and "internal only" not in json.dumps(out)
+    src.settings["voice"] = {"tone": "plain, direct, no hype", "person": "we", "other": "x"}
+    assert v2_checker.build(src)["voice"] == {"tone": "plain, direct, no hype", "person": "we"}
 
 
 def test_a_short_format_piece_is_not_this_checkers():
@@ -105,9 +122,9 @@ def _case(accounts=({"id": "acc-1", "name": "Acme Corp"},), **old) -> Source:
 def test_a_case_study_carries_its_customer_their_own_facts_first_and_what_they_allowed():
     src = _case()
     out = v2_checker.build(src)
-    assert out["format"] == "article" and out["piece"]["kind"] == "case_study"
-    assert out["customer"] == {"name": "Acme Corp", "named": True, "permissions": {"name_ok": True, "quote_ok": True, "numbers_ok": True, "logo_ok": False}, "notes": "Logo not agreed", "fact_ids": ["F1", "F2"]}
-    assert [src.fact_ids[f] for f in ("F1", "F2")] == ["id-2", "id-5"] and len(out["approved_facts"]) == 6  # Acme's two facts first, then the rest in the CRM's order
+    assert out["format"] == "case_study"
+    assert out["customer"] == {"name": "Acme Corp", "named": True, "permissions": {"name_ok": True, "quote_ok": True, "numbers_ok": True, "logo_ok": False}, "notes": "Logo not agreed", "fact_ids": ["approved_facts[0]", "approved_facts[1]"]}
+    assert [src.fact_ids[f] for f in out["customer"]["fact_ids"]] == ["id-2", "id-5"] and out["approved_facts"][:2] == ["Beacon fact number 2.", "Beacon fact number 5."] and len(out["approved_facts"]) == 6  # Acme's two facts first, then the rest in the CRM's order
     assert out["client_permissions"] == [{"client": "Acme Corp", "name_ok": True, "quote_ok": True, "numbers_ok": True, "logo_ok": False, "notes": "Logo not agreed"}]  # only this customer's
 
 
@@ -121,7 +138,7 @@ def test_a_customer_who_may_not_be_named_is_never_named():
     hidden = _case(accounts=({"id": "acc-1", "name": "a customer"},), client_permissions=[{"client": "a customer", "name_ok": True, "quote_ok": True, "numbers_ok": True, "logo_ok": False, "notes": ""}],
                    claims_audit_inputs={"facts": [{"fact_id": "id-2", "display_name": "a customer"}]})  # fmt: skip
     out = v2_checker.build(hidden)
-    assert (out["customer"]["name"], out["customer"]["named"], out["client_permissions"][0]["name_ok"]) == ("a customer", False, False) and out["customer"]["fact_ids"] == ["F1"]
+    assert (out["customer"]["name"], out["customer"]["named"], out["client_permissions"][0]["name_ok"]) == ("a customer", False, False) and out["customer"]["fact_ids"] == ["approved_facts[0]"]
 
 
 @pytest.mark.parametrize("change,says", [

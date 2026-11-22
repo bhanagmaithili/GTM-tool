@@ -6,8 +6,9 @@ customer's own facts first, and what the customer allowed (v2_casestudy); a cust
 ``read`` takes the Checker's answer ({verdict, checks[6], claims[], open_questions[]}) into the CRM's own check shape with the same reader the short checker uses, so the panel, the stamp and Re-check behave the same.
 A missing input is refused by name before any call; so is a text too long to check in one call. Nothing here sends, writes or spends.
 
-What the Marketing agent's contract says of this workflow is one line ("unchanged from my DONE entry"; that entry is not in the extract the CRM has), so the input below follows what IS written for every v2 workflow (crm_run_id,
-format, channel, approved_facts), the short checker's own fields, and Studio's size check. If its entry names a field differently, it is one key here."""
+The contract is the Marketing agent's DONE entry (21 Nov) and its real sample fx-chk-real-1: required crm_run_id (the sender adds it), format (article, page, comparison, case_study), channel, piece{title, body_md}, the brief
+fields and approved_facts; the sample also carries step "check", brief.notes, voice{tone, person}, limits{max_words} and client_permissions; input max 80,000 characters. Studio copies any other key through to the model, so nothing
+else is sent except, for a case study, ``customer``. In the sample approved_facts are PLAIN STRINGS and a claim's source reads "approved_facts[0]"; whether {id, fact} is also accepted is not confirmed, so ``FACTS_AS`` is the one switch."""
 from __future__ import annotations
 
 import json
@@ -21,15 +22,17 @@ from gtm.modules.content_sequences.v2_specs import BRIEF, Spec
 
 NAME = "checker"
 WORKFLOW = "Mkt v2 Checker"
-# Studio's long-form branches read exactly article, page or comparison (pipeline.STUDIO_FORMAT); a case study is checked as an article, and says what it is in piece.kind.
-FORMATS = {"article": "article", "page": "page", "listing": "page", "comparison_page": "comparison", "case_study": "article"}
+# The Checker's own format words (its DONE entry: the drafter's article, page, comparison "plus case_study").
+FORMATS = {"article": "article", "page": "page", "listing": "page", "comparison_page": "comparison", "case_study": "case_study"}
 KINDS = tuple(FORMATS)
-KEYS = ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "brief", "approved_facts", "client_permissions", "limits", "customer")
+STEP = "check"  # the contract's word for this step; the CRM's own stage name (recheck) never goes
+FACTS_AS = "strings"  # "strings": approved_facts is a list of plain strings, as in the real sample; "objects": [{id: F1.., fact}] like the short-format workflows. One switch, until the Marketing agent confirms.
+KEYS = ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "brief", "voice", "approved_facts", "client_permissions", "limits", "customer")
 SPEC = Spec(NAME, None, ("format", "channel", "piece.title", "piece.body_md", "approved_facts", *BRIEF), KEYS)
-MAX_WORDS = 6000  # the top of the Longform drafter's range (2000 to 6000): the check is never stricter than the longest text the drafter may be asked for. A channel's own limit (settings["max_words"]) wins.
-# Studio's input check for the Checker refuses more than 80,000 characters, and the Marketing agent counts the text twice (CP1, 22 Nov): what is measured here is the payload plus the text once more, kept under 74,000.
+MAX_WORDS = 3000  # the Longform drafter's own default (max 6000), and what the real sample sent. The limit the drafter was actually given (settings["max_words"]) wins, so the check holds the text to the same number.
+# Studio's input check for the Checker refuses more than 80,000 characters, and the Marketing agent counts the text twice (CP1, 22 Nov): what is measured here is the payload plus the text once more, kept under 72,000.
 STUDIO_MAX = 80_000
-BUDGET = 74_000
+BUDGET = 72_000
 TOO_LONG = "Not sent to Studio: the text is too long to check in one call ({n:,} characters as Studio counts them, limit {limit:,}). Shorten it or split the page. Nothing was spent."
 
 
@@ -41,32 +44,48 @@ def _brief(src: Source) -> dict[str, Any]:
     raw = src.brief
     out = {"topic": _text(raw.get("topic")) or _text(src.theme), "reader": _text(raw.get("reader")), "angle": _text(raw.get("angle")), "call_to_action": _text(raw.get("call_to_action") or raw.get("cta")),
            "proof_points": [p for p in raw.get("proof_points") or [] if _text(p)]}  # fmt: skip
-    return {k: v for k, v in out.items() if v}  # the CRM's own brief keys (notes, timing, planned_on, keywords) never go
+    out["notes"] = _text(src.settings.get("brief_notes"))  # ONLY what the wiring hands in for the Checker (a comparison page's "Not stated publicly" rule); the slot's own notes, timing, planned_on and keywords are the CRM's and never go
+    return {k: v for k, v in out.items() if v}
 
 
 def _piece(src: Source) -> dict[str, Any]:
     p = src.old.get("piece") or {}
-    out = {"title": _text(p.get("title")), "body_md": _text(p.get("body_md") or p.get("body")), "kind": _text(p.get("kind")) or _text(src.kind)}
+    out = {"title": _text(p.get("title")), "body_md": _text(p.get("body_md") or p.get("body"))}
     return {k: v for k, v in out.items() if v}
 
 
-def _facts(src: Source, room: int, first: tuple[str, ...] = ()) -> list[dict[str, str]]:
-    """[{id: F1.., fact}] as many as fit in ``room`` characters, the ``first`` fact ids (a case study's own customer's) before the rest; ``src.fact_ids`` keeps F1.. -> the CRM's fact id, so a claim's source can be linked back."""
+def _voice(src: Source) -> dict[str, str] | None:
+    """{tone, person} as the Checker's voice check reads it: what the wiring hands in (the same voice the drafter was given), else the channel's voice by its readable name as the tone. Nothing is invented: no voice on record, no key."""
+    given = src.settings.get("voice")
+    if isinstance(given, dict):
+        return {k: v for k in ("tone", "person") if (v := _text(given.get(k)))} or None
+    tone = _text(src.old.get("voice_style_label")) or _text(src.old.get("voice_style"))
+    return {"tone": tone} if tone else None
+
+
+def _facts(src: Source, room: int, first: tuple[str, ...] = ()) -> list[Any]:
+    """The approved facts, as many as fit in ``room`` characters, the ``first`` fact ids (a case study's own customer's) before the rest: plain strings, or [{id: F1.., fact}] (``FACTS_AS``). ``src.fact_ids`` keeps what Studio will
+    call each one ("approved_facts[0]".., or F1..) -> the CRM's fact id, so a claim's source can be linked back."""
     rows = [f for f in src.old.get("approved_facts") or [] if isinstance(f, dict)]
     rows.sort(key=lambda f: str(f.get("fact_id") or f.get("id") or "") not in first)  # stable: the customer's own first, each group in the order the CRM chose them (newest first)
     out, used, ids = [], 2, {}
     for f in rows:
         real, text = str(f.get("fact_id") or f.get("id") or ""), str(f.get("text") or f.get("fact") or f.get("statement") or "")
-        item = {"id": f"F{len(out) + 1}", "fact": text}
+        item: Any = text if FACTS_AS == "strings" else {"id": f"F{len(out) + 1}", "fact": text}
         size = len(json.dumps(item, default=str)) + 2
         if not real or not text or used + size > room:
             continue
+        ids[_ref(len(out))] = real
         out.append(item)
-        ids[item["id"]] = real
         used += size
     src.fact_ids.clear()
     src.fact_ids.update(ids)
     return out
+
+
+def _ref(index: int) -> str:
+    """What Studio calls the fact at this place in the list, in a claim's ``source``."""
+    return f"approved_facts[{index}]" if FACTS_AS == "strings" else f"F{index + 1}"
 
 
 def _fmt(src: Source) -> str | None:
@@ -90,9 +109,11 @@ def build(src: Source) -> dict[str, Any]:
         raise Refused(f"Not sent to Studio: the long-form Checker reads articles, pages, comparison pages and case studies, not a '{src.kind or 'piece'}'. Nothing was spent.")
     case = v2_casestudy.inputs(src) if v2_casestudy.is_case_study(src) else None  # refuses by name when the customer, their facts or their permission are missing
     limit = src.settings.get("max_words")
-    out: dict[str, Any] = {"channel": src.channel, "channel_type": src.channel_type, "step": src.step or "recheck", "format": fmt, "piece": _piece(src), "brief": _brief(src),
+    out: dict[str, Any] = {"channel": src.channel, "channel_type": src.channel_type, "step": STEP, "format": fmt, "piece": _piece(src), "brief": _brief(src),
                            "client_permissions": case["client_permissions"] if case else [dict(p) for p in src.old.get("client_permissions") or [] if isinstance(p, dict)],
                            "limits": {"max_words": int(limit) if isinstance(limit, int) and limit > 0 else MAX_WORDS}}  # fmt: skip
+    if voice := _voice(src):
+        out["voice"] = voice
     first = tuple(case["fact_ids"]) if case else ()
     if case:
         out["customer"] = case["customer"]
@@ -103,7 +124,7 @@ def build(src: Source) -> dict[str, Any]:
     out["approved_facts"] = _facts(src, BUDGET - fixed, first)
     while out["approved_facts"] and _weight(out) > BUDGET:  # whatever the estimate missed: drop the last until it fits
         out["approved_facts"].pop()
-        src.fact_ids.pop(f"F{len(out['approved_facts']) + 1}", None)
+        src.fact_ids.pop(_ref(len(out["approved_facts"])), None)
     if case:  # the customer's own facts by the id Studio sees; a case study with none of them left in the input is not checkable
         out["customer"] = {**out["customer"], "fact_ids": [seen for seen, real in src.fact_ids.items() if real in first]}
         if not out["customer"]["fact_ids"]:
