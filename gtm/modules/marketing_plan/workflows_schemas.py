@@ -129,6 +129,7 @@ class WorkflowChannelDetail(BaseModel):
     last_changed_at: datetime | None = None
     recommended_gaps: list[str] = Field(default_factory=list, description="Required setup fields still empty that the Approve setup button and the slot gate do not ask for ('Section: Field'): recommended before the first piece publishes, never blocking Approve.")
     next_slot_on: date | None = Field(None, description="The publish date of the earliest slot of this channel that is not published yet (today or later); None when there is none.")
+    preflight: list[dict[str, Any]] = Field(default_factory=list, description="AI answers and Audit only: what the monitor or audit needs, [{key, input, source, state: ready|missing|to_build, detail}].")
     last_problem: str | None = Field(None, description="Why the newest run of this channel that needs attention needs it; None when none does.")
 
 

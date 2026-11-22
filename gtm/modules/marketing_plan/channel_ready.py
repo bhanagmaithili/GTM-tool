@@ -18,10 +18,15 @@ def all_gaps(channel: ChannelRecord) -> list[str]:
     from gtm.modules.marketing_plan import setup_spec, workflows  # noqa: PLC0415 - workflows imports this module
 
     ctype = workflows._type_of(channel)[1]  # noqa: SLF001
-    goal = bool(channel.target_count and channel.target_per) or channel.target_per == "once" or (ctype is not None and ctype.key == setup_spec.PROJECT_TYPE)
+    is_audit = ctype is not None and ctype.key == "audit"  # an audit has no output goal;  its Fix owner is saved as its owner (workflows.save_setup); its inputs must pass preflight
+    goal = is_audit or bool(channel.target_count and channel.target_per) or channel.target_per == "once" or (ctype is not None and ctype.key == setup_spec.PROJECT_TYPE)
     base = channel_template.ready_gaps(channel.setup, has_owner=bool(channel.owner_user_id or channel.owner_role), has_approver=workflows._has_approver(channel), has_output_goal=goal)  # noqa: SLF001
     one_off = channel.target_per == "once" or (ctype is not None and ctype.key == setup_spec.PROJECT_TYPE)  # a one-off goal is ONE slot on its start date: without the date no slot can be made
     extra = [m for m in workflows.missing_of(channel) if one_off and m == "Output goal and schedule: Starts on"]
+    from gtm.modules.marketing_plan import workflows_phase2  # noqa: PLC0415
+
+    if is_audit and any(r["state"] != "ready" for r in workflows_phase2.preflight("audit")):
+        base = [*base, "audit inputs (preflight must pass)"]
     return base + [m for m in extra if m not in base]
 
 

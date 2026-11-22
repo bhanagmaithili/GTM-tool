@@ -208,6 +208,8 @@ def _check_one(f: Field, value: Any) -> Any:
     if f.kind == "multi":
         if not isinstance(value, list) or any(str(v) not in _values(f.options) for v in value):
             raise Unprocessable(where + "tick only choices from the list.")
+        if off := [str(v) for v in value if str(v) in f.disabled]:
+            raise Unprocessable(where + (f.disabled_note or f"{', '.join(off)} cannot be chosen yet."))
         return [str(v) for v in dict.fromkeys(value)]
     if f.kind == "onoff":
         if not isinstance(value, bool):

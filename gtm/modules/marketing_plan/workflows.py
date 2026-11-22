@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import agent_defaults, channel_ready, channel_template, channel_types, edit, setup_defaults, setup_spec, step_binding, target, trail, workflows_facts
+from gtm.modules.marketing_plan import agent_defaults, channel_ready, channel_template, channel_types, edit, setup_defaults, setup_spec, step_binding, target, trail, workflows_facts, workflows_phase2
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.marketing_plan.vocabulary import group_of
 from gtm.modules.marketing_plan.workflows_schemas import (
@@ -157,6 +157,9 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     _, ctype = _type_of(channel)
     sections = [WorkflowSection(name=n, fields=[_field(f, n, setup_defaults.for_section(channel.name, n)) for f in setup_spec.fields_for(n, ctype.key if ctype else None) if setup_spec.shown(n, f)], needs_step=setup_spec.SECTION_NEEDS_STEP.get(n), values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
                 for n in (ctype.sections if ctype else ()) if not _all_hidden(n, ctype.key if ctype else None)]
+    for section in sections:
+        if ro := {k: v for k, v in (await workflows_phase2.readonly_values(session, section.name)).items()}:
+            section.values = {**section.values, **ro}
     raghav = await setup_defaults.default_approver(session)
     for section in sections:
         if section.name == "Destination and publishing" and raghav is not None and "tell_posted" not in section.values and section.editable:
@@ -165,7 +168,7 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     default = [{"name": s, "on": True} for s in (ctype.steps if ctype else ())]
     people = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
     return WorkflowChannelDetail(channel=row, type=WorkflowTypeInfo(**types_by_key()[ctype.key].model_dump()) if ctype else None, sections=sections, steps=[WorkflowStep(**s) for s in (own if own is not None else default)],
-                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS, identity=identity_of(channel, motion), **await workflows_facts.last_changed(session, channel), **await workflows_facts.slot_facts(session, channel), recommended_gaps=recommended_of(channel))
+                                 steps_are_default=own is None, steps_note=STEPS_NOTE, missing_required=missing_of(channel), people=[PersonRef(id=p.id, name=p.name) for p in people], statuses=STATUS_OPTIONS, identity=identity_of(channel, motion), **await workflows_facts.last_changed(session, channel), **await workflows_facts.slot_facts(session, channel), recommended_gaps=recommended_of(channel), preflight=workflows_phase2.preflight(ctype.key if ctype else None))
 
 
 def types_by_key() -> dict[str, WorkflowTypeInfo]:
@@ -201,6 +204,8 @@ async def save_setup(session: AsyncSession, actor_id: uuid.UUID, channel_id: uui
             await target.set_target(session, motion, channel, actor_id, int(units), period)
             diffs["output goal"] = (target.label(*before), target.label(channel.target_count, channel.target_per))
     people = sections.get("People") or {}
+    if ctype.key == "audit" and (fix := (sections.get("Audit") or {}).get("fix_owner")) and body.owner_user_id is None:
+        body.owner_user_id = uuid.UUID(str(fix))  # the audit's Fix owner IS its owner: a fix task is made for them
     if body.owner_user_id is not None:
         await edit.require_users(session, body.owner_user_id)
         diffs["owner"] = (channel.owner_user_id, body.owner_user_id)

@@ -35,6 +35,7 @@ SEED: dict[str, dict[str, str | None]] = {
     "Employee share kit": {"research": None, "draft": "social-drafter", "checker": "checker-short-formats", "package": "internal-chat-packager"},
     "Newsletter": {"research": None, "draft": "email-drafter", "checker": "checker-short-formats", "package": "brevo-packager"},
     "YouTube": _VIDEO, "Prebuilt demo videos": _VIDEO,
+    "AI answers (AEO)": {"research": None, "draft": "longform", "checker": None, "package": None},  # the existing long-form draft path with the ai_answers contract; Gap analysis and Track results are automatic
     "Community answers": _COMMUNITY, "Reddit and communities": _COMMUNITY,
 }
 _MOTION = re.compile(r"(?<![A-Za-z0-9])M[1-5](?![A-Za-z0-9])", re.IGNORECASE)
