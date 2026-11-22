@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content_plan import flag, slots
 from gtm.modules.content_plan.schemas import SlotItem
-from gtm.modules.content_sequences import agent
+from gtm.modules.content_sequences import agent, run_template
 from gtm.modules.content_sequences.run_seq import seq_of
 from gtm.platform.errors import Conflict, Unprocessable
 
@@ -29,7 +29,9 @@ async def write(session: AsyncSession, run_id: uuid.UUID, user_id: uuid.UUID, to
     run.slot_state, run.theme, run.notes, run.period_start = "triggered", (brief.topic or "").strip(), slots._notes(brief), today
     await slots.repair_steps(session, run)
     await slots.retime(session, run, await slots.holidays(session))
-    piece = await agent.ensure_piece(session, pseudo, run, user_id, now)  # the person is its author and owner
+    steps = (await run_template.of_run(session, run)).steps
+    drafter = next((st.user_id for st in steps if st.kind in ("agent", "draft") and st.user_id), None) or pseudo.owner_id or user_id  # the person on the draft step, else the channel's owner: never the one who pressed (an admin, or View as)
+    piece = await agent.ensure_piece(session, pseudo, run, drafter, now)  # that person is its author and owner
     run.agent_state, run.agent_message = None, NOTE
     session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=user_id, body=NOTE, created_at=now))
     await session.flush()

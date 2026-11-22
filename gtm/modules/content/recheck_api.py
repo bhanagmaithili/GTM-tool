@@ -21,7 +21,7 @@ async def recheck_content_piece(piece_id: uuid.UUID, session: DbSession, actor: 
     """Queue ONE Checker run on the text as it is now (a paid Studio run: the button asks first). Its verdict shows in the Checker panel when it lands."""
     service.require_marketing(actor)
     piece = await service.get(session, piece_id)
-    service.need(service.may_recheck(actor, piece), "Only its author, its owner or an admin can ask for a re-check.")
+    service.need(service.may_recheck(actor, piece, (await service.step_people(session, piece))[0]), "Only its author, its owner or an admin can ask for a re-check.")
     run = await recheck.run_of(session, piece)
     now = utc_now_naive()
     await recheck.expire(session, piece, now)

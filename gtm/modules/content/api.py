@@ -72,7 +72,7 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
     """Edit the draft: its author or an admin, while it is a draft or sent back (send it back first to change what is in review)."""
     service.require_marketing(actor)
     piece = await service.get(session, piece_id)
-    service.need(service.may_edit(actor, piece), "Only its author or an admin can change it.")
+    service.need(service.may_edit(actor, piece, (await service.step_people(session, piece))[0]), "Only its author or an admin can change it.")
     service.need_status(piece, *service.EDITABLE)
     sent = body.model_dump(exclude_unset=True)
     await piece_fields.need_new_flow_for(session, service.tidy(sent["channel"]) if "channel" in sent else piece.channel, sent)  # call to action / editor only on a new-flow channel
@@ -124,7 +124,7 @@ async def submit_content_piece(piece_id: uuid.UUID, session: DbSession, actor: C
     """Send it for review: it now waits on its approver."""
     service.require_marketing(actor)
     piece = await service.get(session, piece_id)
-    service.need(service.may_edit(actor, piece), "Only its author or an admin can send it for review.")
+    service.need(service.may_edit(actor, piece, (await service.step_people(session, piece))[0]), "Only its author or an admin can send it for review.")
     service.need_status(piece, *service.EDITABLE)
     if not (piece.body or "").strip():
         raise Unprocessable("No draft yet. Write or wait for the draft before sending it for review.")
@@ -147,7 +147,7 @@ async def send_back_content_piece(piece_id: uuid.UUID, body: Say, session: DbSes
     """The approver sends it back to its author, with what to change."""
     service.require_marketing(actor)
     piece = await service.get(session, piece_id)
-    service.need(service.may_review(actor, piece), "Only its approver or an admin can send it back.")
+    service.need(service.may_review(actor, piece, (await service.step_people(session, piece))[1]), "Only its approver or an admin can send it back.")
     service.need_status(piece, "in_review")
     service.need_someone_else(actor, piece)
     piece.status, piece.owner_id = "sent_back", piece.author_id
@@ -162,7 +162,7 @@ async def approve_content_piece(piece_id: uuid.UUID, session: DbSession, actor: 
     """The approver approves it; it goes back to its author, who posts it by hand. Nothing is posted from here. A draft whose Checker failed needs a reason (body.reason): it is kept with the approval."""
     service.require_marketing(actor)
     piece = await service.get(session, piece_id)
-    service.need(service.may_review(actor, piece), "Only its approver or an admin can approve it.")
+    service.need(service.may_review(actor, piece, (await service.step_people(session, piece))[1]), "Only its approver or an admin can approve it.")
     service.need_status(piece, "in_review")
     service.need_someone_else(actor, piece)
     accepted = piece_extras.accepted_text(piece, body.reason if body else None)  # None unless the Checker failed; then the reason is required

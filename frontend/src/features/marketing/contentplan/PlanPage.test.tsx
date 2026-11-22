@@ -167,7 +167,7 @@ describe("PlanPage", () => {
     cleanup();
     api.admin = false;
     show();
-    expect(screen.queryByRole("button", { name: /^Run now:/ })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Run now:/ }).length).toBeGreaterThan(0); // the server decides: the step's person may, anyone else is refused in words
   });
 
   it("Run now is also on a started slot with no piece (Running, Needs attention) and never on one that is Done or has its piece", async () => {
@@ -202,11 +202,19 @@ describe("PlanPage", () => {
   it("Write it myself starts a slot by hand for a planner who is not an admin, asks no agent, and says where the draft is", async () => {
     api.admin = false;
     show();
-    expect(screen.queryByRole("button", { name: /^Run now:/ })).toBeNull();
     await userEvent.click(screen.getAllByRole("button", { name: /^Write it myself:/ })[0]);
     expect(api.write).toHaveBeenCalledWith("r1");
     expect(api.run).not.toHaveBeenCalled();
     expect(await screen.findByText(/empty draft is in Review and send/)).toBeTruthy();
+  });
+
+  it("Write it myself never fails silently: a refusal shows its words as an alert-style status", async () => {
+    api.admin = false;
+    api.write.mockRejectedValueOnce(new Error("Plan is for the marketing admin and the person whose step it is on this channel."));
+    show();
+    await userEvent.click(screen.getAllByRole("button", { name: /^Write it myself:/ })[0]);
+    expect(await screen.findByText(/Plan is for the marketing admin and the person whose step/)).toBeTruthy();
+    api.admin = true;
   });
 
   it("the brief takes proof points as claim text, one per line, and saves them with the brief", async () => {

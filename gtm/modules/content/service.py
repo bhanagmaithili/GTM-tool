@@ -35,14 +35,20 @@ async def _people(session: AsyncSession, *ids: uuid.UUID | None) -> dict[uuid.UU
     return {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(wanted)))).all()} if wanted else {}
 
 
-def may_edit(actor: Actor, piece: Piece) -> bool:
-    """The author or an admin: the draft's own people."""
-    return actor.is_admin or actor.user_id == piece.author_id
+def may_edit(actor: Actor, piece: Piece, step: frozenset[uuid.UUID] = frozenset()) -> bool:
+    """The author or an admin: the draft's own people; ``step`` adds the new-flow channel's owner (step_person.piece_people)."""
+    return actor.is_admin or actor.user_id == piece.author_id or actor.user_id in step
 
 
-def may_review(actor: Actor, piece: Piece) -> bool:
-    """The approver or an admin."""
-    return actor.is_admin or actor.user_id == piece.approver_id
+def may_review(actor: Actor, piece: Piece, step: frozenset[uuid.UUID] = frozenset()) -> bool:
+    """The approver or an admin; ``step`` adds the persons named on the new-flow channel's approval steps."""
+    return actor.is_admin or actor.user_id == piece.approver_id or actor.user_id in step
+
+
+async def step_people(session: AsyncSession, piece: Piece) -> tuple[frozenset[uuid.UUID], frozenset[uuid.UUID]]:
+    from gtm.modules.content_plan import step_person  # noqa: PLC0415 - lazy: Plan imports this package
+
+    return await step_person.piece_people(session, piece)
 
 
 def reviews_own(actor: Actor, piece: Piece) -> bool:
@@ -55,10 +61,10 @@ def may_post(actor: Actor, piece: Piece, publisher_id: uuid.UUID | None = None) 
     return (may_edit(actor, piece) or (publisher_id is not None and actor.user_id == publisher_id)) and piece.status == "approved"
 
 
-def _may(actor: Actor, piece: Piece) -> tuple[bool, bool, bool]:
+def _may(actor: Actor, piece: Piece, editors: frozenset[uuid.UUID] = frozenset(), reviewers: frozenset[uuid.UUID] = frozenset()) -> tuple[bool, bool, bool]:
     """(can_edit, can_submit, can_review) for this person on this piece, as the buttons need it."""
-    editable = may_edit(actor, piece) and piece.status in EDITABLE
-    return editable, editable and piece.approver_id is not None, may_review(actor, piece) and not reviews_own(actor, piece) and piece.status == "in_review"
+    editable = may_edit(actor, piece, editors) and piece.status in EDITABLE
+    return editable, editable and piece.approver_id is not None, may_review(actor, piece, reviewers) and not reviews_own(actor, piece) and piece.status == "in_review"
 
 
 async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> list[ContentPiece]:
@@ -76,7 +82,7 @@ async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> lis
     runs = {p.id: await piece_next.resolved(session, p, viewer_id=actor.user_id) for p in pieces if not (p.body or "").strip() and p.status in ("draft", "sent_back")}  # the Sequences page's own next step, for an empty draft
     out = []
     for p in pieces:
-        edit, submit, review = _may(actor, p)
+        edit, submit, review = _may(actor, p, *await step_people(session, p))
         out.append(ContentPiece(
             id=p.id, kind=p.kind, title=p.title, channel=p.channel, program=p.program, body=p.body, link=p.link, status=p.status, author=_ref(people.get(p.author_id)),
             owner=_ref(people.get(p.owner_id)), approver=_ref(people.get(p.approver_id)), approved_at=p.approved_at, posted_url=p.posted_url, posted_at=p.posted_at, asset_id=p.asset_id,
@@ -100,7 +106,8 @@ async def detail(session: AsyncSession, actor: Actor, piece: Piece) -> ContentPi
     events = [ContentPieceEvent(id=e.id, kind=e.kind, by=_ref(people.get(e.by_id)), by_label=people[e.by_id].name if e.by_id in people else system or "The CRM", body=e.body, created_at=e.created_at) for e in rows]
     posted_how = make_live.how_posted(piece, next((e.body for e in reversed(rows) if e.kind == "posted"), None))
     running, why_not, stale, timed_out = await recheck_state(session, actor, piece)
-    again = {"check_stale": stale, "can_recheck": may_recheck(actor, piece) and why_not is None, "rechecking": running, "recheck_note": (why_not or timed_out) if may_recheck(actor, piece) else None}  # the piece's own re-check state (the list leaves these at their defaults)
+    ed = (await step_people(session, piece))[0]
+    again = {"check_stale": stale, "can_recheck": may_recheck(actor, piece, ed) and why_not is None, "rechecking": running, "recheck_note": (why_not or timed_out) if may_recheck(actor, piece, ed) else None}  # the piece's own re-check state (the list leaves these at their defaults)
     applies = await piece_extras.checker_applies(session, piece)
     if not applies:
         again["recheck_note"] = None  # no checker step on this channel: no 'Pick the agent' line and no Re-check
@@ -108,9 +115,9 @@ async def detail(session: AsyncSession, actor: Actor, piece: Piece) -> ContentPi
                               faq_items=[PieceFaqItem(**i) for i in faq.split(piece.body)] if piece.kind == "article" else [])  # fmt: skip
 
 
-def may_recheck(actor: Actor, piece: Piece) -> bool:
+def may_recheck(actor: Actor, piece: Piece, step: frozenset[uuid.UUID] = frozenset()) -> bool:
     """Asking the Checker to read a draft again is a paid run: its author, its current owner or an admin."""
-    return actor.is_admin or actor.user_id in (piece.author_id, piece.owner_id)
+    return actor.is_admin or actor.user_id in (piece.author_id, piece.owner_id) or actor.user_id in step
 
 
 async def recheck_state(session: AsyncSession, actor: Actor, piece: Piece) -> tuple[bool, str | None, bool, str | None]:

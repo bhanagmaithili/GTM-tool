@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.content_plan import access, project, research, slot_run_now, slots, write_myself
+from gtm.modules.content_plan import access, project, research, slot_run_now, slots, step_person, write_myself
 from gtm.modules.content_plan.schemas import ContentPlanAccess, ContentPlanMenu, ContentPlanPeople, ContentPlanPeopleIn, CreateAheadResult, ResearchItem, ResearchKeywordsIn, ResearchList, SlotStepDone, ResearchSuggestIn, SlotAddIn, SlotBrief, SlotItem, SlotList, SlotOptions, SlotPublishIn, SlotRunNowResult
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -61,8 +61,9 @@ async def list_research(session: DbSession, _: access.ResearchReader, channel: s
 
 
 @router.post("/research/{run_id}/suggest", response_model=ResearchItem)
-async def suggest_research(run_id: uuid.UUID, body: ResearchSuggestIn, session: DbSession, actor: access.Researcher) -> ResearchItem:
+async def suggest_research(run_id: uuid.UUID, body: ResearchSuggestIn, session: DbSession, actor: access.PlanReader) -> ResearchItem:
     """Suggest a keyword set from the stored Search Console queries (impressions and clicks only). Reads rows already synced; no tool is called."""
+    await step_person.require_research_run(session, actor, run_id)
     run, _ = await research.slot(session, run_id)
     await research.suggest(session, run, actor.user_id, utc_now_naive(), min_impressions=body.min_impressions, count=body.suggestions, topic=body.topic)
     await session.commit()
@@ -70,7 +71,8 @@ async def suggest_research(run_id: uuid.UUID, body: ResearchSuggestIn, session: 
 
 
 @router.put("/research/{run_id}/keywords", response_model=ResearchItem)
-async def edit_research(run_id: uuid.UUID, body: ResearchKeywordsIn, session: DbSession, _: access.Researcher) -> ResearchItem:
+async def edit_research(run_id: uuid.UUID, body: ResearchKeywordsIn, session: DbSession, actor: access.PlanReader) -> ResearchItem:
+    await step_person.require_research_run(session, actor, run_id)
     run, _seq = await research.slot(session, run_id)
     await research.edit(session, run, body.keywords, utc_now_naive())
     await session.commit()
@@ -78,7 +80,8 @@ async def edit_research(run_id: uuid.UUID, body: ResearchKeywordsIn, session: Db
 
 
 @router.post("/research/{run_id}/approve", response_model=ResearchItem)
-async def approve_research(run_id: uuid.UUID, session: DbSession, actor: access.Researcher) -> ResearchItem:
+async def approve_research(run_id: uuid.UUID, session: DbSession, actor: access.PlanReader) -> ResearchItem:
+    await step_person.require_research_run(session, actor, run_id)
     run, _seq = await research.slot(session, run_id)
     await research.decide(session, run, actor.user_id, utc_now_naive(), approve=True)
     await slots.after_research(session, run_id)  # a slot whose brief was otherwise complete starts now
@@ -87,7 +90,8 @@ async def approve_research(run_id: uuid.UUID, session: DbSession, actor: access.
 
 
 @router.post("/research/{run_id}/reject", response_model=ResearchItem)
-async def reject_research(run_id: uuid.UUID, session: DbSession, actor: access.Researcher) -> ResearchItem:
+async def reject_research(run_id: uuid.UUID, session: DbSession, actor: access.PlanReader) -> ResearchItem:
+    await step_person.require_research_run(session, actor, run_id)
     run, _seq = await research.slot(session, run_id)
     await research.decide(session, run, actor.user_id, utc_now_naive(), approve=False)
     await session.commit()
@@ -107,8 +111,9 @@ async def create_slots_ahead(session: DbSession, _: access.Admin) -> CreateAhead
 
 
 @router.post("/slots/{run_id}/run-now", response_model=SlotRunNowResult)
-async def run_slot_now(run_id: uuid.UUID, session: DbSession, _: access.Admin) -> SlotRunNowResult:
+async def run_slot_now(run_id: uuid.UUID, session: DbSession, actor: access.PlanReader) -> SlotRunNowResult:
     """Admin only (a test): trigger one new-flow slot at once, whatever its dates, and start its draft the way saving a complete brief does. Every guard stays (agent named, the agent switch and the pay gate for a real agent)."""
+    await step_person.require_plan_run(session, actor, run_id)
     slot, message = await slot_run_now.run_now(session, run_id, utc_now_naive().date())
     await session.commit()
     return SlotRunNowResult(slot=slot, message=message)
@@ -125,8 +130,9 @@ async def list_slots(session: DbSession, _: access.PlanReader, channel: str | No
 
 
 @router.post("/slots", response_model=SlotItem)
-async def add_slot(body: SlotAddIn, session: DbSession, _: access.Planner) -> SlotItem:
+async def add_slot(body: SlotAddIn, session: DbSession, actor: access.PlanReader) -> SlotItem:
     """Add an unplanned piece: ONE slot by hand for a new-flow channel that is set up and approved, on a working day the person picks. Makes the run row and its step copies only; starts nothing."""
+    await step_person.require_plan_channel(session, actor, body.channel)
     now = utc_now_naive()
     item = await slots.add_one(session, body.channel, body.publish_on, now.date(), now, body.topic)
     await session.commit()
@@ -134,8 +140,9 @@ async def add_slot(body: SlotAddIn, session: DbSession, _: access.Planner) -> Sl
 
 
 @router.post("/slots/{run_id}/write-myself", response_model=SlotItem)
-async def write_it_myself(run_id: uuid.UUID, session: DbSession, actor: access.Planner) -> SlotItem:
+async def write_it_myself(run_id: uuid.UUID, session: DbSession, actor: access.PlanReader) -> SlotItem:
     """Write it myself: start this slot with an empty draft piece for the person, and no agent (nothing is queued, drafted or paid for)."""
+    await step_person.require_plan_run(session, actor, run_id)
     now = utc_now_naive()
     item = await write_myself.write(session, run_id, actor.user_id, now.date(), now)
     await session.commit()
@@ -143,15 +150,17 @@ async def write_it_myself(run_id: uuid.UUID, session: DbSession, actor: access.P
 
 
 @router.put("/slots/{run_id}/brief", response_model=SlotItem)
-async def put_slot_brief(run_id: uuid.UUID, body: SlotBrief, session: DbSession, _: access.Planner) -> SlotItem:
+async def put_slot_brief(run_id: uuid.UUID, body: SlotBrief, session: DbSession, actor: access.PlanReader) -> SlotItem:
     """Save the brief. A complete one (with its keyword set approved) puts the slot In queue and starts it at once: it opens today with its steps due from the publish date; the paid draft still waits for the runner's switch, the agent switch and the pay gate. An incomplete one leaves it in To plan."""
+    await step_person.require_plan_run(session, actor, run_id)
     item = await slots.save_brief(session, run_id, body)
     await session.commit()
     return item
 
 
 @router.put("/slots/{run_id}/publish-on", response_model=SlotItem)
-async def put_slot_publish_on(run_id: uuid.UUID, body: SlotPublishIn, session: DbSession, _: access.Planner) -> SlotItem:
+async def put_slot_publish_on(run_id: uuid.UUID, body: SlotPublishIn, session: DbSession, actor: access.PlanReader) -> SlotItem:
+    await step_person.require_plan_run(session, actor, run_id)
     item = await slots.move_date(session, run_id, body.publish_on)
     await session.commit()
     return item

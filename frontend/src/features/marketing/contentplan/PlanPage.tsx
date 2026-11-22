@@ -33,7 +33,9 @@ export function PlanPage() {
     try {
       setMade([await start(id)]);
     } catch (error) {
-      setMade([error instanceof Error ? error.message : "That didn't work"]);
+      const said = error instanceof Error && error.message ? error.message : "That didn't work";
+      setMade([said]);
+      toast.error(said); // never silent: the refusal words show where the person is looking, not only at the top of the page
     } finally {
       setRunning(null);
     }
@@ -119,7 +121,7 @@ export function PlanPage() {
             {made.length ? (
               <div className="flex flex-col gap-1">
                 {made.map((n) => (
-                  <p key={n} role="status" className="text-sm">
+                  <p key={n} role="status" aria-live="polite" className="text-sm font-medium">
                     {n}
                   </p>
                 ))}
@@ -130,9 +132,9 @@ export function PlanPage() {
                 {n}
               </p>
             ))}
-            <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={shown(list.data?.to_plan ?? [])} onOpen={setOpenId} showMissing onRun={admin ? run : undefined} onWrite={writeIt} running={running} />
-            <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={shown(list.data?.in_queue ?? [])} onOpen={setOpenId} onRun={admin ? run : undefined} onWrite={writeIt} running={running} />
-            <SlotTable title="Started" empty="Nothing has started yet. A slot starts the moment its brief is complete and its keyword set is approved." items={shown(list.data?.started ?? [])} onOpen={setOpenId} showState onRun={admin ? run : undefined} onWrite={writeIt} running={running} />
+            <SlotTable title="To plan" empty="Nothing to plan. Slots appear here once a channel is on the new flow and has an output goal." items={shown(list.data?.to_plan ?? [])} onOpen={setOpenId} showMissing onRun={run} onWrite={writeIt} running={running} />
+            <SlotTable title="In queue" empty="Nothing in the queue yet. A slot goes in the queue when its brief is complete." items={shown(list.data?.in_queue ?? [])} onOpen={setOpenId} onRun={run} onWrite={writeIt} running={running} />
+            <SlotTable title="Started" empty="Nothing has started yet. A slot starts the moment its brief is complete and its keyword set is approved." items={shown(list.data?.started ?? [])} onOpen={setOpenId} showState onRun={run} onWrite={writeIt} running={running} />
           </>
         )}
       </div>

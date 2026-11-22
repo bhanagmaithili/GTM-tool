@@ -62,7 +62,7 @@ async def test_a_channel_researcher_in_the_people_setup_replaces_the_named_resea
     channel.setup = {"sections": {"People": {"researcher": str(w["other"][0])}}}
     await db_session.commit()
     assert await _lines(api, w["vinay"]) == {}
-    assert list(await _lines(api, w["other"])) == []  # may not open Research (not a named researcher): no line
+    assert len([k for k in await _lines(api, w["other"]) if k.endswith(":research")]) == 1  # the channel names them: the research step is theirs, no named list needed
 
 
 async def test_in_queue_and_triggered_slots_and_off_channels_give_no_line(api, db_session):
@@ -85,7 +85,9 @@ async def test_an_owner_who_may_not_open_plan_sees_no_line_and_the_read_changes_
     seq.owner_id = w["other"][0]  # not a named planner: Plan would answer 403
     await db_session.commit()
     before = {t: (await db_session.execute(text(f"SELECT count(*) FROM {t}"))).scalar() for t in ("tasks", "notifications", "content_pieces", "content_sequence_runs", "content_research_sets")}
-    assert await _lines(api, w["other"]) == {}
+    seq.owner_id = w["other"][0]  # the step's person sees the slot with no named list at all: the workflow decides
+    await db_session.commit()
+    assert len(await _lines(api, w["other"])) == 1
     seq.owner_id = w["harika"][0]
     await db_session.commit()
     assert len(await _lines(api, w["harika"])) == 1

@@ -1,0 +1,101 @@
+"""Plan writes and Research approval follow the workflow: the person on the slot's CURRENT step acts, per slot (no named-people list needed); the named lists stay as an extra allow; My day shows that person the slot."""
+from __future__ import annotations
+
+from datetime import date
+
+from gtm.modules.content_myday import service as myday
+from gtm.modules.content_plan import flag
+from tests.gtm.test_gtm_content_plan_research import BASE, CHANNEL, _name, _person, _team
+from tests.gtm.test_gtm_content_run_now import _slot as new_flow_slot
+
+BRIEF = {"topic": "PSA billing", "keyword_source": "hand", "hand_keywords": ["psa billing"], "reader": "CFO", "angle": "How-to", "cta": "Book a demo", "proof_points": ["Case study"], "notes": "Keep it short."}
+
+
+async def _setup(db_session):
+    raghav, ceo, vinay, harika, other = await _team(db_session)
+    run = await new_flow_slot(db_session)
+    row = await flag.channel_of(db_session, CHANNEL)
+    row.setup = {**row.setup, "template": {**row.setup["template"], "owner_id": str(harika[0])}, "sections": {"People": {"researcher": str(vinay[0])}}}
+    await db_session.commit()
+    return raghav, vinay, harika, other, run
+
+
+async def test_the_person_on_the_plan_step_may_plan_her_own_channels_slot_and_nobody_else(api, db_session):
+    raghav, vinay, harika, other, run = await _setup(db_session)
+    brief, date_url = f"{BASE}/slots/{run.id}/brief", f"{BASE}/slots/{run.id}/publish-on"
+    for who in (vinay, other):  # not on the plan step, no named list
+        assert (await api.put(brief, headers=who[1], json=BRIEF)).status_code == 403
+        assert (await api.post(f"{BASE}/slots/{run.id}/write-myself", headers=who[1])).status_code == 403
+        assert (await api.post(f"{BASE}/slots/{run.id}/run-now", headers=who[1])).status_code == 403
+    assert (await api.post(f"{BASE}/slots/{run.id}/write-myself", headers=harika[1])).status_code == 200  # her own slot: allowed
+    assert (await api.put(brief, headers=harika[1], json=BRIEF)).status_code in (200, 409)
+    assert (await api.put(date_url, headers=harika[1], json={"publish_on": "2026-12-22"})).status_code in (200, 409)
+    assert (await api.put(brief, headers=raghav[1], json=BRIEF)).status_code in (200, 409)  # the admin is unchanged
+
+
+async def test_a_person_on_a_different_channel_is_refused(api, db_session):
+    raghav, vinay, harika, other, run = await _setup(db_session)
+    row = await flag.channel_of(db_session, CHANNEL)
+    row.setup = {**row.setup, "template": {**row.setup["template"], "owner_id": str(other[0])}}
+    await db_session.commit()
+    assert (await api.put(f"{BASE}/slots/{run.id}/brief", headers=harika[1], json=BRIEF)).status_code == 403
+    assert (await api.post(f"{BASE}/slots/{run.id}/write-myself", headers=harika[1])).status_code == 403
+    assert (await api.post(f"{BASE}/slots", headers=harika[1], json={"channel": CHANNEL, "publish_on": "2026-12-23"})).status_code == 403
+
+
+async def test_the_person_on_the_research_step_approves_keywords_and_the_named_lists_still_allow(api, db_session):
+    raghav, vinay, harika, other, run = await _setup(db_session)
+    url = f"{BASE}/research/{run.id}/approve"
+    assert (await api.post(url, headers=other[1])).status_code == 403
+    assert (await api.post(url, headers=harika[1])).status_code == 403  # the planner is not the researcher
+    assert (await api.post(url, headers=vinay[1])).status_code != 403
+    await _name(api, raghav, other, other)  # the named list is an extra allow
+    assert (await api.post(url, headers=other[1])).status_code != 403
+    assert (await api.put(f"{BASE}/slots/{run.id}/brief", headers=other[1], json=BRIEF)).status_code in (200, 409)
+
+
+async def test_my_day_gives_the_step_person_a_line_with_no_named_list(db_session):
+    _raghav, vinay, harika, other, run = await _setup(db_session)
+    got = {who: [ln.target_id for ln in (await myday.lines(db_session, user[0], date(2026, 12, 7), {})).lines] for who, user in (("harika", harika), ("vinay", vinay), ("other", other))}
+    assert str(run.id) in got["harika"] and str(run.id) not in got["other"]
+
+
+async def _piece(api, db_session, raghav, harika, approver, outsider):
+    from gtm.modules.content.models import ContentPieceRecord as Piece
+
+    raghav_, vinay, harika_, other, run = await _setup(db_session)
+    row = await flag.channel_of(db_session, CHANNEL)
+    row.setup = {**row.setup, "template": {**row.setup["template"], "owner_id": str(harika[0]), "approver_ids": [str(approver[0])]}}
+    from sqlalchemy import update  # noqa: PLC0415
+
+    from gtm.modules.content_sequences.models import ContentRunStepRecord as Step  # noqa: PLC0415
+
+    await db_session.execute(update(Step).where(Step.run_id == run.id).values(user_id=harika[0]))  # the run's step copies name the channel owner, as the real data does
+    await db_session.commit()
+    made = await api.post(f"{BASE}/slots/{run.id}/write-myself", headers=raghav[1])  # an admin made it, so the author is not the channel owner
+    assert made.status_code == 200, made.text
+    return await db_session.get(Piece, made.json()["piece_id"]), run
+
+
+async def test_the_channel_owner_acts_as_author_and_the_approval_step_person_approves_with_a_my_day_line(api, db_session):
+    raghav, _ceo, vinay, harika, other = await _team(db_session)
+    approver = await _person(db_session, "marketing")
+    piece, run = await _piece(api, db_session, raghav, harika, approver, other)
+    url = f"{'/api/v2/content-pieces'}/{piece.id}"
+    assert (await api.patch(url, headers=other[1], json={"body": "x"})).status_code == 403  # not named on any step
+    assert (await api.patch(url, headers=harika[1], json={"body": "A first draft."})).status_code == 200  # the channel owner, not the author
+    assert (await api.post(f"{url}/submit", headers=other[1])).status_code == 403
+    piece.status, piece.owner_id, piece.approver_id = "in_review", approver[0], None  # waiting on the approval step, whoever the column holds
+    await db_session.commit()
+    assert (await api.post(f"{url}/approve", headers=other[1])).status_code == 403
+    assert (await api.post(f"{url}/send-back", headers=other[1], json={"body": "no"})).status_code == 403
+    got = await myday.lines(db_session, approver[0], date(2026, 12, 7), {})
+    assert str(piece.id) in [ln.target_id for ln in got.lines]
+    assert (await api.post(f"{url}/send-back", headers=approver[1], json={"body": "Shorten it."})).status_code == 200
+
+
+async def test_write_it_myself_by_an_admin_makes_the_channel_owner_the_author_and_never_the_presser(api, db_session):
+    raghav, _ceo, vinay, harika, other = await _team(db_session)
+    approver = await _person(db_session, "marketing")
+    piece, _run = await _piece(api, db_session, raghav, harika, approver, other)
+    assert piece.author_id == harika[0] and piece.owner_id == harika[0] and piece.author_id != raghav[0]

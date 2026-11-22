@@ -48,7 +48,7 @@ async def _world(db_session):
 
 
 async def _show(api, who):
-    return [(l["step"], l["screen"], l["sentence"]) for l in (await api.get(URL, headers=who[1])).json()["lines"]]
+    return [(l["step"], l["screen"], l["sentence"]) for l in (await api.get(URL, headers=who[1])).json()["lines"] if l["kind"] != "slot"]
 
 
 async def _bell(db_session, who):
@@ -102,7 +102,7 @@ async def test_a_piece_whose_text_names_its_channel_differently_still_shows_thro
 
 
 async def _tests_shown(api, who):
-    return [(l["step"], l["is_test"]) for l in (await api.get(URL, headers=who[1])).json()["lines"]]
+    return [(l["step"], l["is_test"]) for l in (await api.get(URL, headers=who[1])).json()["lines"] if l["kind"] != "slot"]
 
 
 async def test_a_test_titled_new_flow_piece_shows_with_the_test_tag_for_author_approver_and_publisher_but_an_old_flow_one_stays_hidden(api, db_session):
