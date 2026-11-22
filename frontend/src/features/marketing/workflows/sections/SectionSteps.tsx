@@ -7,6 +7,8 @@ import { AgentModeSwitch } from "./AgentModeSwitch";
 import { StepRow } from "./StepRow";
 import { problem, useChannelTemplate } from "./useChannelTemplate";
 
+const scheduleOf = (data: WorkflowChannelDetail): string | null => { const audit = data.sections.find((s) => s.name === "Audit"); const run = (audit?.values as Record<string, unknown> | undefined)?.run ?? audit?.fields?.find((f) => f.key === "run")?.default; return typeof run === "string" ? run : null; }; // the Audit section's Run value (or its default): what an automatic audit step runs on
+
 // Removing a step re-points a send-back: one that pointed at the removed step is cleared, one that pointed past it moves up by one.
 const removeAt = (list: TemplateStep[], at: number): TemplateStep[] => list.filter((_, n) => n !== at).map((s) => (s.send_back_to ? { ...s, send_back_to: s.send_back_to === at + 1 ? null : s.send_back_to > at + 1 ? s.send_back_to - 1 : s.send_back_to } : s));
 
@@ -35,7 +37,7 @@ export function SectionSteps({ data, readOnly, onPatch, resetKey }: { data: Work
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <ol className="flex flex-col gap-2" aria-label="Template steps">
         {list.map((s, i) => (
-          <StepRow key={i} step={s} index={i} count={list.length} steps={list} people={people} options={view.options} locked={locked} allowAgent={view.allow_agent !== false} onChange={(patch) => set(i, patch)} onMove={(by) => move(i, by)} onRemove={() => setSteps(removeAt(list, i))} />
+          <StepRow key={i} step={s} index={i} count={list.length} steps={list} people={people} options={view.options} locked={locked} allowAgent={view.allow_agent !== false} ownerName={data.channel.owner?.name} schedule={scheduleOf(data)} onChange={(patch) => set(i, patch)} onMove={(by) => move(i, by)} onRemove={() => setSteps(removeAt(list, i))} />
         ))}
       </ol>
       {locked ? <p className="text-xs text-fg-muted">{view.editable ? "Only marketing admins change the steps." : "Phase 2/3: this type's steps are shown read-only."}</p> : (

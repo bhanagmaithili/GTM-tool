@@ -4,14 +4,15 @@ import { useState } from "react";
 import type { ChannelTemplateOptions, PersonRef, TemplateStep } from "@/shared/api/generated/model";
 import { Button, Input, Select, Switch } from "@/shared/ui";
 import { NotActive } from "../NotActiveTag";
+import { AutomaticStep, isAutomatic } from "./AutomaticStep";
 import { PeopleChips } from "./PeopleChips";
 
 type Opt = { value: string; label: string };
 const choices = (opts: Opt[], blank: string) => <><option value="">{blank}</option>{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</>;
 
 /** One step of the channel's template with every field of the spec: use, kind, who, person, agent action and Studio agent, starts, due, send-back, rounds, resubmit, comment and who is told. Starts nothing. */
-export function StepRow({ step, index, count, steps, people, options, locked, allowAgent = true, onChange, onMove, onRemove }: {
-  allowAgent?: boolean; step: TemplateStep; index: number; count: number; steps: TemplateStep[]; people: PersonRef[]; options: ChannelTemplateOptions; locked: boolean;
+export function StepRow({ step, index, count, steps, people, options, locked, allowAgent = true, ownerName, schedule, onChange, onMove, onRemove }: {
+  ownerName?: string; schedule?: string | null; allowAgent?: boolean; step: TemplateStep; index: number; count: number; steps: TemplateStep[]; people: PersonRef[]; options: ChannelTemplateOptions; locked: boolean;
   onChange: (patch: Partial<TemplateStep>) => void; onMove: (by: number) => void; onRemove: () => void;
 }) {
   const [more, setMore] = useState(false);
@@ -36,8 +37,8 @@ export function StepRow({ step, index, count, steps, people, options, locked, al
         )}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 pl-7 text-xs text-fg-muted">
-        <Select aria-label={`Step ${n} person`} className="w-44" value={step.person_id ?? ""} disabled={locked} onChange={(e) => onChange({ person_id: e.target.value || null })}>{choices(names, "Person: owner")}</Select>
-        {allowAgent && step.kind === "agent" ? (
+        {isAutomatic(step) ? <AutomaticStep step={step} n={n} options={options} schedule={schedule} /> : <Select aria-label={`Step ${n} person`} className="w-52" value={step.person_id ?? ""} disabled={locked} onChange={(e) => onChange({ person_id: e.target.value || null })}>{choices(names, ownerName ? `Person: ${ownerName}` : "Person: owner")}</Select>}
+        {allowAgent && step.kind === "agent" && !isAutomatic(step) ? (
           <span className="flex flex-col gap-0.5">
             <Select aria-label={`Step ${n} Studio agent`} className="w-52" value={step.studio_agent ?? ""} disabled={locked} onChange={(e) => onChange({ studio_agent: e.target.value || null })}><option value="">Choose an agent</option>
               {(options.agents?.length ? options.agents : options.studio_agents.map((a) => ({ ...a, selectable: true, reason: null }))).map((a) => <option key={a.value} value={a.value} disabled={!a.selectable}>{a.label}{a.selectable ? "" : ` (${a.reason ?? "not ready"})`}</option>)}
