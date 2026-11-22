@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import bell
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.site_fix_schemas import FindingBlock
@@ -79,6 +80,7 @@ async def close_for_finding(session: AsyncSession, finding_id: uuid.UUID, why: s
     now = utc_now_naive()
     for piece in rows:
         piece.status, piece.posted_at, piece.owner_id, piece.updated_at = "posted", now, None, now
+        await bell.clear_make_live(session, piece)
         session.add(Event(piece_id=piece.id, kind="resolved_by_audit", by_id=None, body=WHY.get(why, WHY["fixed"]), created_at=now))
     return len(rows)
 

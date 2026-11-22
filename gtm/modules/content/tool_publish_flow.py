@@ -114,6 +114,9 @@ async def _mark_posted(session: AsyncSession, piece: Piece, row: Row, by_id: uui
             logger.warning("Piece %s went live but its address was not kept on an asset: %s", piece.id, error)
     if piece.status == "approved":
         piece.status, piece.posted_at, piece.owner_id = "posted", row.live_at or now, None
+        from gtm.modules.content import bell
+
+        await bell.clear_make_live(session, piece)
         session.add(Event(piece_id=piece.id, kind="posted", by_id=by_id, body=row.note or ADAPTERS[row.slot].words.get("live", "Sent"), created_at=now))
 
 

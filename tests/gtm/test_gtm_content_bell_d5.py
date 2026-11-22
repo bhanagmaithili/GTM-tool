@@ -49,3 +49,17 @@ async def test_marking_a_piece_posted_closes_the_make_live_alert_at_once_without
     assert done.status_code == 200, done.text
     assert (await db_session.execute(text("SELECT status FROM content_pieces WHERE id=:i"), {"i": pid})).scalar() == "posted"
     assert await _bells(db_session, author) == []  # no bell.sweep call here: the mark-posted hook closed it
+
+
+async def test_no_link_mark_posted_closes_the_alert_at_once_and_a_repeat_changes_nothing(api, db_session):
+    author, mine, approver, theirs, pid = await _world(api, db_session, flow=True)
+    await api.post(f"/api/v2/content-pieces/{pid}/submit", headers=mine)
+    await api.post(f"/api/v2/content-pieces/{pid}/approve", headers=theirs)
+    assert [r.type for r in await _bells(db_session, author)] == ["piece_approved_make_live"] and await _bells(db_session, approver) == []
+    done = await api.post(f"/api/v2/content-pieces/{pid}/mark-posted", headers=mine, json={"how": "no_link"})
+    assert done.status_code == 200, done.text
+    assert await _bells(db_session, author) == [] and await _bells(db_session, approver) == []  # closed with no producer call; nobody else is touched
+    assert len(await _bells(db_session, author, open_only=False)) == 1  # the row is closed, not duplicated
+    again = await api.post(f"/api/v2/content-pieces/{pid}/mark-posted", headers=mine, json={"how": "no_link"})
+    assert again.status_code >= 400  # already posted: refused, nothing reopens
+    assert await _bells(db_session, author) == [] and len(await _bells(db_session, author, open_only=False)) == 1

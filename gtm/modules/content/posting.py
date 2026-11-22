@@ -155,6 +155,7 @@ async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, sessi
         await apply_posted(session, actor.user_id, piece, body.url or "", body.asset_id)  # a real address: starts the 14-day measure
     else:
         make_live.apply_without_link(session, actor, piece, body)
+        await bell.clear_make_live(session, piece)  # Brevo / No link: the publisher's alert closes now too
     await session.commit()
     return await service.detail(session, actor, piece)
 

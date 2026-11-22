@@ -37,5 +37,8 @@ async def with_address(session: AsyncSession, piece: Piece, address: str, by_id:
     asset.status, asset.posted_at = "posted", asset.posted_at or now
     await session.flush()
     piece.status, piece.posted_url, piece.posted_at, piece.asset_id, piece.owner_id = "posted", url, now, asset.id, None
+    from gtm.modules.content import bell
+
+    await bell.clear_make_live(session, piece)  # the publisher's 'make it live' alert closes now
     session.add(Event(piece_id=piece.id, kind="posted", by_id=by_id, body=url, created_at=now))
     piece.updated_at = now
