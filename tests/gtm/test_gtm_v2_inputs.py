@@ -210,3 +210,14 @@ def test_an_empty_approved_facts_or_empty_proof_points_is_missing_for_the_drafte
             v2_inputs.shape(name, v2_inputs.Source(channel="x", step="recheck", brief=BRIEF, old={**OLD, "approved_facts": []}, settings=SETTINGS))
         with pytest.raises(v2_inputs.Refused, match="brief.proof_points"):
             v2_inputs.shape(name, v2_inputs.Source(channel="x", step="recheck", brief={**BRIEF, "proof_points": []}, old=OLD, settings=SETTINGS))
+
+
+def test_a_packager_with_call_to_action_words_but_no_link_is_refused_before_the_call():
+    no_link = {**OLD, "cta": {"text": "Book a demo."}}
+    for name in ("internal-chat-packager", "linkedin-packager", "brevo-packager"):
+        with pytest.raises(v2_inputs.Refused, match="set the call-to-action link for this channel first"):
+            v2_inputs.shape(name, v2_inputs.Source(channel="Newsletter", step="package", brief=BRIEF, old=no_link, settings=SETTINGS))
+    chat = v2_inputs.shape("internal-chat-packager", v2_inputs.Source(channel="Employee share kit", step="package", brief=BRIEF, old={**OLD, "cta": {"text": "Book a demo.", "destination_url": "https://beacon.li/walkthrough"}}, settings=SETTINGS))
+    assert chat["cta"] == {"destination_url": "https://beacon.li/walkthrough"}  # the channel's link / the piece's route is sent
+    plain = v2_inputs.shape("internal-chat-packager", v2_inputs.Source(channel="Employee share kit", step="package", brief={k: v for k, v in BRIEF.items() if k not in ("cta", "call_to_action")}, old={k: v for k, v in OLD.items() if k != "cta"}, settings=SETTINGS))
+    assert "cta" not in plain  # no call-to-action words at all: nothing to refuse
