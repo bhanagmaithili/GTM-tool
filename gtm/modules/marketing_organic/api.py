@@ -6,8 +6,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from gtm.modules.marketing_organic import refusals
-from gtm.modules.marketing_organic.schemas import AiAnswersOut, BannerOut, FindingOut, GapOut, PieceMade, RunAccepted, SiteAuditOut, SlotAdded
+from gtm.modules.marketing_organic import reads_ai, reads_site
+from gtm.modules.marketing_organic.schemas import AiAnswersOut, FindingOut, GapOut, PieceMade, RunAccepted, SiteAuditOut, SlotAdded
 from gtm.modules.marketing_plan.access import MarketingAdmin
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -33,7 +33,7 @@ Person = Annotated[Actor, Depends(marketing_person)]
 
 @router.get("/ai-answers", response_model=AiAnswersOut)
 async def ai_answers(session: DbSession, actor: Person) -> AiAnswersOut:
-    return AiAnswersOut(banner=BannerOut(kind="info", text=refusals.NEVER_RAN))
+    return await reads_ai.read(session)
 
 
 @router.post("/ai-answers/run", response_model=RunAccepted, status_code=202)
@@ -58,7 +58,7 @@ async def gap_reopen(gap_id: uuid.UUID, session: DbSession, actor: Person) -> Ga
 
 @router.get("/site-audit", response_model=SiteAuditOut)
 async def site_audit(session: DbSession, actor: Person) -> SiteAuditOut:
-    return SiteAuditOut()
+    return await reads_site.read(session)
 
 
 @router.post("/site-audit/run", response_model=RunAccepted, status_code=202)

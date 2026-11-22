@@ -48,6 +48,7 @@ class GapOut(BaseModel):
     slot_id: uuid.UUID | None = None
     slot_date: date | None = None
     ignored_by: str | None = Field(None, description="Who ignored it (the mock shows 'Ignored by Vinay').")
+    slot_url: str | None = Field(None, description="Relative path to open the slot in Plan (a real route: /marketing/content/plan?slot=<slot id>); None when there is no slot.")
 
 
 class PublishedOut(BaseModel):
@@ -94,6 +95,8 @@ class FindingOut(BaseModel):
     task_id: uuid.UUID | None = None
     task_due: date | None = None
     hidden_below_threshold: bool = Field(False, description="True when the finding is below 'Show findings at least' (kept, no task).")
+    fixed_on: date | None = Field(None, description="The day a later audit stopped showing it (for 'Fixed on 1 Dec: please check').")
+    task_url: str | None = Field(None, description="Relative path to open the task (a real route: /marketing/my-day?tab=my_day&task=<task id>); None when there is no task.")
     note: str | None = Field(None, description="A plain line the person reads on this row, e.g. 'Still there on 1 Dec, although the task was closed on 28 Nov. The task was reopened for Vinay.'")
 
 
@@ -107,6 +110,7 @@ class SearchConsoleOut(BaseModel):
 class SiteAuditOut(BaseModel):
     channel_id: uuid.UUID | None = None
     next_run: datetime | None = None
+    threshold: Literal["low", "medium", "high"] = Field("medium", description="The channel's 'Show findings at least'; it words the '<N> low findings are hidden by ...' line.")
     stats: StatsOut = Field(default_factory=StatsOut)
     findings: list[FindingOut] = Field(default_factory=list)
     hidden_count: int = 0
