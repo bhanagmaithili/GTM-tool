@@ -11,12 +11,13 @@ from gtm.modules.content import posting, queues, service as content
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.schemas import ContentPieceDetail, MarkPosted, Status
 from gtm.modules.content import tool_publish as tool_rules
-from gtm.modules.content_publish import access, framer_draft, service, test_title
-from gtm.modules.content_publish.schemas import Destination, FramerDraftIn, FramerView, LinkedinPosted, MarkPostedIn, NewFlowSettings, PieceDoor, PieceList, PublishProfileIn, PublishList
+from gtm.modules.content_publish import access, brevo_draft, framer_draft, service, test_title
+from gtm.modules.content_publish.schemas import BrevoDraft, Destination, FramerDraftIn, FramerView, LinkedinPosted, MarkPostedIn, NewFlowSettings, PieceDoor, PieceList, PublishProfileIn, PublishList
 
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound, Unprocessable
+from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/content-publish", tags=["content-publish"])
 
@@ -127,3 +128,17 @@ async def mark_posted_by_hand(piece_id: uuid.UUID, body: MarkPostedIn, session: 
         await session.commit()
         return await content.detail(session, actor, piece)
     return await posting.mark_content_piece_posted(piece.id, MarkPosted(url=address, how="link"), session, actor)
+
+
+@router.post("/{piece_id}/brevo-draft", response_model=BrevoDraft)
+async def make_brevo_draft(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BrevoDraft:
+    """Newsletter: make the Brevo draft from the agent's package, or update the draft already made. DRAFT ONLY: nothing is sent, scheduled or changed in status; a second press updates the same draft. Same who-may as the other Publish writes."""
+    on = await access.need_access(session, actor)
+    piece = await content.get(session, piece_id)
+    keys, _ = await service.flow_channels(session)
+    if not (access.channel_on(on, piece.channel) or piece.id in await service.run_pieces(session, keys)) or service.destination_of(piece) != "brevo":
+        raise NotFound("That is not a newsletter on the new Publish flow.")
+    content.need(content.may_edit(actor, piece) or actor.can("marketing_admin"), "Only its author, whoever makes it live, or an admin can do this.")
+    shown = await brevo_draft.make(session, piece, actor.user_id, utc_now_naive())
+    await session.commit()
+    return shown

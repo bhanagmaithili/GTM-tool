@@ -48,7 +48,7 @@ class BrevoCampaigns:
         return ToolSaysNo(f"Brevo couldn't {doing} ({status})" + (f": {words[:200]}" if words.strip() else "."))
 
     async def create_draft(self, *, name: str, subject: str, html: str, sender_name: str, sender_email: str, list_id: int, reply_to: str | None = None, tag: str | None = None,
-                           template_id: int | None = None, params: dict[str, str] | None = None) -> int:  # fmt: skip
+                           template_id: int | None = None, params: dict[str, str] | None = None, preview_text: str | None = None) -> int:  # fmt: skip
         """A new campaign for one list, left as a draft (no schedule is given, so Brevo sends nothing). Returns Brevo's id for it.
 
         With a template_id the campaign is made from that Brevo template and `params` fill its {{ params.X }} places; htmlContent is then left out (Brevo uses the template when there is none)."""
@@ -59,6 +59,8 @@ class BrevoCampaigns:
             payload["htmlContent"] = html
         if reply_to:
             payload["replyTo"] = reply_to
+        if preview_text:
+            payload["previewText"] = preview_text
         if tag:
             payload["tag"] = tag
         response = await self._call("POST", "/emailCampaigns", "make the draft", json=payload)
@@ -72,7 +74,7 @@ class BrevoCampaigns:
         except (ValueError, KeyError, TypeError):
             raise ToolSaysNo("Brevo made no draft: its answer had no campaign id.") from None
 
-    async def update_draft(self, campaign_id: int, *, subject: str | None = None, html: str | None = None, params: dict[str, str] | None = None) -> None:
+    async def update_draft(self, campaign_id: int, *, subject: str | None = None, html: str | None = None, params: dict[str, str] | None = None, preview_text: str | None = None) -> None:
         """Change a campaign that is still a draft: its subject and either its HTML or its template params. It only ever sends the fields given; there is no schedule, no send and no status change here."""
         payload: dict[str, Any] = {}
         if subject is not None:
@@ -81,6 +83,8 @@ class BrevoCampaigns:
             payload["htmlContent"] = html
         if params is not None:
             payload["params"] = dict(params)
+        if preview_text is not None:
+            payload["previewText"] = preview_text
         response = await self._call("PUT", f"/emailCampaigns/{int(campaign_id)}", "update the draft", json=payload)
         if response.status_code >= 400:
             raise self._refusal(response, "update the draft")

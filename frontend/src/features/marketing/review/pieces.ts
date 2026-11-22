@@ -59,6 +59,7 @@ export const EVENT_TEXT: Record<string, string> = {
   link_made: "made an approval link",
   posted: "marked it as posted",
   publish_details: "changed the website details",
+  brevo_draft: "made or updated the Brevo draft (not sent)",
   publish_sent: "sent it to the website staging area",
   resolved_by_audit: "closed it: the audit no longer finds the problem",
 };

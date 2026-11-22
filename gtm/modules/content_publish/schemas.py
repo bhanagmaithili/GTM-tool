@@ -51,6 +51,23 @@ class PackageView(BaseModel):
     rows: list[PackageRow] = Field(default_factory=list, description="A Framer package: label and value rows (title, slug, expected address, author, FAQ and link counts).")
 
 
+class BrevoDraft(BaseModel):
+    """Newsletter pieces: the agent's Brevo package as it would become a draft campaign, and the draft if one was made. The CRM never sends, schedules or changes the status of a campaign."""
+
+    subject: str | None = None
+    preheader: str | None = None
+    sender: str | None = Field(None, description="Name and address, as in the package.")
+    list_ids: list[int] = Field(default_factory=list)
+    link: str | None = Field(None, description="The tracked link in the package.")
+    can_create: bool = Field(description="A Brevo package is ready and the piece is approved: the button shows.")
+    reason: str | None = Field(None, description="When it cannot be made yet: what is missing, in plain words.")
+    campaign_id: int | None = Field(None, description="Brevo's id for the draft the CRM made.")
+    campaign_url: str | None = None
+    made_at: datetime | None = None
+    updated_at: datetime | None = None
+    status_text: str | None = Field(None, description="'Draft in Brevo, not sent' once a draft exists.")
+
+
 class PublishRow(BaseModel):
     piece_id: uuid.UUID
     title: str
@@ -68,6 +85,7 @@ class PublishRow(BaseModel):
     can_mark_posted: bool = Field(description="A person may mark it posted now (LinkedIn by hand only).")
     note: str = Field(description="What happens next, in plain words.")
     framer: FramerView | None = Field(None, description="Framer pieces only: the draft in Framer and the Put it in Framer as a draft button.")
+    brevo: BrevoDraft | None = Field(None, description="Newsletter (Brevo) pieces only: the package as a draft campaign and the draft's id, once made.")
     package: PackageView | None = Field(None, description="The packager's package for this piece (message text, captions, link, how to share) when the run that made it holds one; empty otherwise, and for a stub's note or a raw Studio answer.")
 
 

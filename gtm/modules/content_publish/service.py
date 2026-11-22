@@ -13,7 +13,7 @@ from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_plan import flag
 from gtm.modules.content_plan.lane import of_piece as lane_of_piece
-from gtm.modules.content_publish import access, test_title
+from gtm.modules.content_publish import access, brevo_draft, test_title
 from gtm.modules.content_sequences import agent_gate, package_state, package_view
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.marketing_plan.models import ChannelRecord
@@ -114,6 +114,7 @@ async def rows(session: DbSession, on: set[str], destination: Destination | None
     choices = await profile_choices(session)
     chosen = await _chosen(session, [p.id for p, _ in pieces])
     made = await packages(session, [p.id for p, _ in pieces])
+    drafts = await brevo_draft.drafts_of(session, [p.id for p, d in pieces if d == "brevo"])
     marked = {pid: by for pid, by in (await session.execute(select(Event.piece_id, Event.by_id).where(Event.piece_id.in_([p.id for p, _ in pieces if p.status == "posted"]), Event.kind == "posted").order_by(Event.created_at, Event.id))).all()}
     names = {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(set(marked.values()) - {None})))).all()} if marked else {}
     tool_rows = {r.piece_id: r for r in (await session.scalars(select(ToolRow).where(ToolRow.piece_id.in_([p.id for p, d in pieces if d == "framer"])))).all()} if any(d == "framer" for _, d in pieces) else {}
@@ -123,7 +124,7 @@ async def rows(session: DbSession, on: set[str], destination: Destination | None
         hand = p.status == "approved" and (d == "youtube" or not await tool_publish_flow.by_tool_only(session, p))  # a YouTube video is by hand even while its old tool is on
         out.append(PublishRow(piece_id=p.id, title=p.title, channel=p.channel, destination=d, state=state, publish_date=p.approved_at, text=p.body, profile=chosen.get(p.id), profiles=choices if d == "linkedin" else [],
                               post_address=p.posted_url, posted_at=p.posted_at, posted_by=names.get(marked.get(p.id)), can_mark_posted=hand, is_test=test_title.looks_like_test(p.title), note=NOTES[d], package=made.get(p.id),
-                              framer=FramerView(**framer_draft.view_of(tool_rows.get(p.id), await framer_draft.package_of(session, p.id), p, bool(actor and (actor.is_admin or actor.user_id == p.author_id)))) if d == "framer" else None))
+                              framer=FramerView(**framer_draft.view_of(tool_rows.get(p.id), await framer_draft.package_of(session, p.id), p, bool(actor and (actor.is_admin or actor.user_id == p.author_id)))) if d == "framer" else None, brevo=brevo_draft.view_of(p, await brevo_draft.package_of(session, p.id), drafts.get(p.id)) if d == "brevo" else None))
     return out
 
 

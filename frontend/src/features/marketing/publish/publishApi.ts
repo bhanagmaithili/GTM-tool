@@ -29,6 +29,22 @@ export interface FramerView {
   ask: string;
 }
 
+/** Newsletter pieces: the agent's Brevo package as a draft campaign, and the draft once made. Draft only: the CRM never sends, schedules or changes a campaign's status. */
+export interface BrevoDraft {
+  subject: string | null;
+  preheader: string | null;
+  sender: string | null;
+  list_ids: number[];
+  link: string | null;
+  can_create: boolean;
+  reason: string | null;
+  campaign_id: number | null;
+  campaign_url: string | null;
+  made_at: string | null;
+  updated_at: string | null;
+  status_text: string | null;
+}
+
 export interface PublishRow {
   piece_id: string;
   title: string;
@@ -47,6 +63,7 @@ export interface PublishRow {
   note: string;
   package?: PackageView | null;
   framer?: FramerView | null;
+  brevo?: BrevoDraft | null;
 }
 
 const KEY = ["/api/v2/content-publish"];
@@ -88,6 +105,15 @@ export const usePutInFramer = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (pieceId: string) => apiFetch<FramerView>(`/api/v2/content-publish/${pieceId}/framer-draft`, { method: "POST", body: JSON.stringify({ confirmed: true }) }),
+    onSuccess: () => client.invalidateQueries(),
+  });
+};
+
+/** Newsletter: make the Brevo draft from the package, or update the one already made. Draft only. */
+export const useMakeBrevoDraft = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ pieceId }: { pieceId: string }) => apiFetch<BrevoDraft>(`/api/v2/content-publish/${pieceId}/brevo-draft`, { method: "POST" }),
     onSuccess: () => client.invalidateQueries(),
   });
 };

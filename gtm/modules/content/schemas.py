@@ -97,7 +97,7 @@ class Say(BaseModel):
 
 class ContentPieceEvent(BaseModel):
     id: uuid.UUID
-    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved", "publish_details", "publish_sent", "stage_approved", "tracked_link", "asset_matched", "resolved_by_audit"]
+    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved", "publish_details", "brevo_draft", "publish_sent", "stage_approved", "tracked_link", "asset_matched", "resolved_by_audit"]
     by: PersonRef | None
     by_label: str = Field("", description="Who to show for this line: the person's name, or for a system entry the sequence's name ('The Newsletter sequence').")
     body: str | None

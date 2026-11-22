@@ -21,6 +21,7 @@ export const ContentPieceEventKind = {
   link_made: 'link_made',
   step_approved: 'step_approved',
   publish_details: 'publish_details',
+  brevo_draft: 'brevo_draft',
   publish_sent: 'publish_sent',
   stage_approved: 'stage_approved',
   tracked_link: 'tracked_link',
