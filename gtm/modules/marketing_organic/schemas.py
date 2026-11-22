@@ -1,0 +1,128 @@
+"""Organic and AEO API shapes (Phase 2 pilot, contract section 5). One Pydantic model per payload; the pages (hand E) are typed against these. Nothing here stores anything: gaps are findings of the AI answers audit, site findings are findings of the site audit."""
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+BannerKind = Literal["info", "warn", "bad"]
+RunStatus = Literal["done", "needs_input", "failed", "running"]
+
+
+class BannerOut(BaseModel):
+    kind: BannerKind
+    text: str = Field(description="The exact words of the refusal / empty state (mock screen 6). Shown as is.")
+
+
+class RunOut(BaseModel):
+    id: uuid.UUID
+    at: datetime
+    what: str | None = Field(None, description="What was checked (the audit's name); the site audit's Runs table shows it.")
+    status: RunStatus
+    message: str = Field(description="The result in plain words.")
+    what_to_do: str = Field(description="What the person does next; 'Nothing.' when nothing.")
+
+
+class Citations(BaseModel):
+    chatgpt: int | None = None
+    claude: int | None = None
+    google_aio: int | None = None
+
+
+class TrendPoint(BaseModel):
+    week: date
+    chatgpt: int | None = None
+    claude: int | None = None
+    google_aio: int | None = None
+
+
+class GapOut(BaseModel):
+    id: uuid.UUID = Field(description="The finding id (a gap is a finding of the AI answers audit; fingerprint = prompt + engine).")
+    prompt: str
+    engine: str
+    cited_instead: list[str] = Field(default_factory=list)
+    seen_weeks: int = 1
+    status: Literal["open", "in_plan", "ignored"]
+    slot_id: uuid.UUID | None = None
+    slot_date: date | None = None
+    ignored_by: str | None = Field(None, description="Who ignored it (the mock shows 'Ignored by Vinay').")
+
+
+class PublishedOut(BaseModel):
+    piece_id: uuid.UUID
+    title: str
+    published_on: date | None = None
+    gap_id: uuid.UUID | None = None
+    cited_since: date | None = Field(None, description="First week the page was cited; None = 'Not tracked yet' or 'Not cited yet'.")
+    tracked: bool = Field(True, description="False when the live address of the page is missing (so citations cannot be matched).")
+
+
+class AiAnswersOut(BaseModel):
+    channel_id: uuid.UUID | None = None
+    week_of: date | None = None
+    last_read_at: datetime | None = None
+    next_read: date | None = Field(None, description="The next Monday read; None when the monitor is off.")
+    prompts_tracked: int | None = None
+    citations: Citations = Field(default_factory=Citations)
+    mention_rate: float | None = Field(None, description="Percent, all engines (39.3 means 39.3%).")
+    trend: list[TrendPoint] = Field(default_factory=list)
+    gaps: list[GapOut] = Field(default_factory=list)
+    published: list[PublishedOut] = Field(default_factory=list)
+    runs: list[RunOut] = Field(default_factory=list)
+    banner: BannerOut | None = None
+
+
+class StatsOut(BaseModel):
+    open: int = 0
+    high: int = 0
+    medium: int = 0
+    low: int = 0
+    pages_checked: int | None = None
+    fixed_since: int = 0
+
+
+class FindingOut(BaseModel):
+    id: uuid.UUID
+    severity: Literal["high", "medium", "low"]
+    page: str | None = Field(None, description="The page address (path) the finding is about.")
+    detail: str
+    first_seen: date
+    status: Literal["open", "fixed", "dismissed"]
+    flag: Literal["please_check"] | None = None
+    task_id: uuid.UUID | None = None
+    task_due: date | None = None
+    hidden_below_threshold: bool = Field(False, description="True when the finding is below 'Show findings at least' (kept, no task).")
+    note: str | None = Field(None, description="A plain line the person reads on this row, e.g. 'Still there on 1 Dec, although the task was closed on 28 Nov. The task was reopened for Vinay.'")
+
+
+class SearchConsoleOut(BaseModel):
+    property: str | None = None
+    last_read: date | None = None
+    weeks_stored: int = 0
+    unmatched_pages: int = 0
+
+
+class SiteAuditOut(BaseModel):
+    channel_id: uuid.UUID | None = None
+    next_run: datetime | None = None
+    stats: StatsOut = Field(default_factory=StatsOut)
+    findings: list[FindingOut] = Field(default_factory=list)
+    hidden_count: int = 0
+    runs: list[RunOut] = Field(default_factory=list)
+    search_console: SearchConsoleOut = Field(default_factory=SearchConsoleOut)
+    banner: BannerOut | None = None
+
+
+class RunAccepted(BaseModel):
+    run_id: uuid.UUID
+
+
+class SlotAdded(BaseModel):
+    slot_id: uuid.UUID
+    slot_date: date
+
+
+class PieceMade(BaseModel):
+    piece_id: uuid.UUID = Field(description="The Website fix piece made from the finding (asking twice returns the same piece).")
