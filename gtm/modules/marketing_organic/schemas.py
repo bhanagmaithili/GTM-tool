@@ -102,7 +102,8 @@ class FindingOut(BaseModel):
 
 class SearchConsoleOut(BaseModel):
     property: str | None = None
-    last_read: date | None = None
+    last_read: date | None = Field(None, description="When the CRM last read Search Console (the sync's own time).")
+    last_week: date | None = Field(None, description="The date of the latest weekly number stored (e.g. 15 Nov for '12 weeks stored, to 15 Nov'); None when none is stored.")
     weeks_stored: int = 0
     unmatched_pages: int | None = Field(None, description="Pages Search Console could not match to the site map; None until a source stores it (the screen hides the line).")
 

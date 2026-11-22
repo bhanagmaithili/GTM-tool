@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.google_sync.models import GoogleSyncSettings
-from gtm.modules.marketing_organic import common, refusals
+from gtm.modules.marketing_organic import common, refusals, run_gate
 from gtm.modules.marketing_organic.schemas import BannerOut, FindingOut, SearchConsoleOut, SiteAuditOut, StatsOut
 from gtm.modules.marketing_plan import audits_run, findings as findings_mod
 from gtm.modules.marketing_plan.audit_models import AuditRecord, FindingRecord
@@ -45,7 +45,7 @@ async def _search_console(session: AsyncSession) -> SearchConsoleOut:
     settings = await session.get(GoogleSyncSettings, 1)
     weeks = await session.scalar(select(func.count(func.distinct(MetricValueRecord.as_of))).where(MetricValueRecord.metric_key == "search_console_clicks")) or 0
     last = await session.scalar(select(func.max(MetricValueRecord.as_of)).where(MetricValueRecord.metric_key == "search_console_clicks"))
-    return SearchConsoleOut(property=settings.gsc_site if settings and settings.enabled else None, last_read=common.day_of(last), weeks_stored=int(weeks), unmatched_pages=None)  # no source stores it: never a made-up number
+    return SearchConsoleOut(property=settings.gsc_site if settings and settings.enabled else None, last_read=common.day_of(settings.last_synced_at) if settings and settings.last_synced_at else None, last_week=common.day_of(last), weeks_stored=int(weeks), unmatched_pages=None)  # no source stores it: never a made-up number
 
 
 async def read(session: AsyncSession) -> SiteAuditOut:
@@ -62,8 +62,9 @@ async def read(session: AsyncSession) -> SiteAuditOut:
     stats = StatsOut(open=len(opened), high=sum(i.severity == "high" for i in opened), medium=sum(i.severity == "medium" for i in opened), low=sum(i.severity == "low" for i in opened), fixed_since=sum(i.status == "fixed" and i.flag == "please_check" for i in items))
     hidden = sum(i.hidden_below_threshold for i in items)
     banner = None
-    if not await audits_run.enabled(session):
-        banner = BannerOut(kind="bad", text=refusals.AUDITS_OFF)
+    off = await run_gate.switch_refusal(session, "site")  # the whole-site switch, then the audit's own: the words the run is refused with
+    if off:
+        banner = BannerOut(kind="bad", text=off)
     elif runs and runs[0].status == "needs_input":
         banner = BannerOut(kind="bad", text=refusals.needs_input(runs[0].message.split(":", 1)[-1].strip(" .") or "an input was missing"))
     return SiteAuditOut(channel_id=channel.id if channel else None, threshold=threshold_of(channel.setup if channel else {}), next_run=common.next_run(site) if await audits_run.enabled(session) else None, stats=stats, findings=items, hidden_count=hidden, runs=runs, search_console=await _search_console(session), banner=banner)

@@ -6,25 +6,34 @@ from typing import Literal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.marketing_organic import common, refusals
-from gtm.modules.marketing_plan import audits_in_ai_answers, audits_preflight, audits_run, audits_words
+from gtm.modules.marketing_plan import audits_in_ai_answers, audits_preflight, audits_run
 from gtm.modules.marketing_plan.audit_models import AuditRecord
 
 Kind = Literal["ai", "site"]
 KEYS = {"ai": "ai_answers", "site": "site"}
 
 
-async def refusal(session: AsyncSession, kind: Kind) -> str | None:
-    """Why this audit cannot run now, in the words a person reads; None when it can. The site audit's answer is hand C's own preflight (the gate the real run uses); the AI answers monitor's is hand B's own dry run (a plain refusal string), after the two switches."""
-    if kind == "site":
-        said = (await audits_preflight.dry_run(session, "site"))["refusal"]
-        return said["text"] if said else None
+async def switch_refusal(session: AsyncSession, kind: Kind) -> str | None:
+    """The two switches in front of an audit, in screen 6's words: the whole-site switch, then this audit's own. The ONE place both the run gate and the screens' banners read them; None when both are on (or the audit is not set up: that is the run gate's own line)."""
     if not await audits_run.enabled(session):
         return refusals.AUDITS_OFF
     audit = await common.audit_of(session, KEYS[kind])
+    if audit is not None and not audit.enabled:
+        return refusals.OWN_OFF_MONITOR if kind == "ai" else refusals.OWN_OFF_SITE
+    return None
+
+
+async def refusal(session: AsyncSession, kind: Kind) -> str | None:
+    """Why this audit cannot run now, in the words a person reads; None when it can. The site audit's answer is hand C's own preflight (the gate the real run uses); the AI answers monitor's is hand B's own dry run (a plain refusal string), after the two switches."""
+    off = await switch_refusal(session, kind)
+    if off:
+        return off
+    if kind == "site":
+        said = (await audits_preflight.dry_run(session, "site"))["refusal"]
+        return said["text"] if said else None
+    audit = await common.audit_of(session, KEYS[kind])
     if audit is None:
         return "This audit is not set up yet."
-    if not audit.enabled:
-        return audits_words.AUDIT_OFF[1]  # hand C's words (the mock names only the whole-site switch)
     why = audits_run.blocked(audit, True)
     if why:
         return why

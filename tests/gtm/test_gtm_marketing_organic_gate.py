@@ -94,3 +94,12 @@ async def test_no_answers_for_the_week_shows_when_beacontrack_is_on_but_no_week_
     await db_session.flush()
     out = (await api.get(f"{URL}/ai-answers", headers=mine)).json()
     assert out["week_of"] is None and out["banner"] == {"kind": "warn", "text": WORDS["no_answers"]}
+
+
+async def test_run_now_with_the_audits_own_switch_off_is_refused_with_the_same_words_as_the_banner(api, db_session, monkeypatch):
+    ceo, ai_audit = await _ready(db_session, monkeypatch, None)
+    ai_audit.enabled = False
+    await db_session.flush()
+    refused = await api.post(f"{URL}/ai-answers/run", headers=ceo)
+    assert refused.status_code == 409 and refused.json()["detail"] == refusals.OWN_OFF_MONITOR
+    assert (await api.get(f"{URL}/ai-answers", headers=ceo)).json()["banner"]["text"] == refused.json()["detail"]

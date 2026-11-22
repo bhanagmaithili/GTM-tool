@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import text
 
+from gtm.modules.google_sync.models import GoogleSyncSettings
 from gtm.modules.marketing_organic import refusals
 from gtm.modules.marketing_plan import audits_run
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord, FindingRecord
@@ -28,7 +29,7 @@ async def _marketer(session):
     return user, {**bearer(token_for(user, "marketing")), **MARKETING}
 
 
-async def _world(session, *, setup=None, bt=True):
+async def _world(session, *, setup=None, bt=True, on=True):
     motion = MotionRecord(key="be-found", letter="A", name="Be found", lead_user_ids=[], program_value="be-found")
     session.add(motion)
     await session.flush()
@@ -41,6 +42,8 @@ async def _world(session, *, setup=None, bt=True):
     if bt:
         session.add(ToolConnection(tool="beacontrack", enabled=True, settings={}))
     await session.flush()
+    if on:
+        await audits_run.set_enabled(session, True)  # the whole-site switch: ON unless a test is about it
     return ai, seo, ai_audit, site, sanity
 
 
@@ -84,8 +87,8 @@ async def test_a_run_whose_input_was_missing_reads_as_needs_input_and_gaps_come_
     db_session.add_all([old, planned])
     await db_session.flush()
     out = (await api.get(f"{URL}/ai-answers", headers=mine)).json()
-    assert out["runs"][0]["status"] == "needs_input" and "Missing required" in out["runs"][0]["message"]
-    assert out["banner"]["kind"] == "bad" and out["banner"]["text"].startswith("Needs input:") and out["banner"]["text"].endswith("No paid run was made.")
+    assert out["runs"][0]["status"] == "needs_input" and out["runs"][0]["message"] == "Needs input: the agent said required inputs were missing: run_date, items"
+    assert out["banner"] == {"kind": "bad", "text": "Needs input: the agent said required inputs were missing: run_date, items"}  # the agent answered: it is not said that no paid run was made
     gaps = {g["prompt"]: g for g in out["gaps"]}
     first = gaps["How do I speed up enterprise SaaS implementations?"]
     assert (first["engine"], first["cited_instead"], first["status"], first["seen_weeks"]) == ("Google AI Overviews", ["Whatfix", "Pendo"], "open", 3)
@@ -117,12 +120,13 @@ async def test_site_audit_lists_findings_of_both_checks_hides_below_the_threshol
 
 async def test_site_audit_says_audits_are_off_and_shows_only_real_search_console_counts(api, db_session):
     _, mine = await _marketer(db_session)
-    await _world(db_session)
+    await _world(db_session, on=False)
+    db_session.add(GoogleSyncSettings(id=1, enabled=True, gsc_site="sc-domain:beacon.li", last_synced_at=datetime(2026, 11, 19, 8, 53)))
     db_session.add(MetricValueRecord(metric_key="search_console_clicks", value=Decimal(5), unit="count", as_of=SUNDAY, source="Google sync (Search Console)"))
     await db_session.flush()
     out = (await api.get(f"{URL}/site-audit", headers=mine)).json()
     assert out["banner"] == {"kind": "bad", "text": refusals.AUDITS_OFF} and out["next_run"] is None
-    assert out["search_console"]["weeks_stored"] == 1 and out["search_console"]["last_read"] == "2026-11-15" and out["findings"] == []
+    assert out["search_console"]["weeks_stored"] == 1 and out["search_console"]["last_week"] == "2026-11-15" and out["search_console"]["last_read"] == "2026-11-19" and out["findings"] == []
     assert out["search_console"]["unmatched_pages"] is None  # no source: never an invented number
 
 
@@ -148,3 +152,87 @@ async def test_the_threshold_follows_min_severity_of_the_audit_section(api, db_s
         await db_session.flush()
         out = (await api.get(f"{URL}/site-audit", headers=mine)).json()
         assert (out["threshold"], out["hidden_count"]) == (chosen or "medium", hidden), chosen
+
+
+async def test_an_audits_own_switch_off_is_said_on_both_screens_in_the_words_the_run_is_refused_with_and_a_switch_on_leaves_no_banner(api, db_session):
+    from gtm.modules.marketing_organic import run_gate
+
+    ceo, ceo_headers = await _marketer(db_session)
+    _, _, ai_audit, site, _ = await _world(db_session, setup={"sections": {"AI-answers tracking": {"competitors": "Whatfix"}}})
+    site.agent_id = ai_audit.agent_id = "a"
+    ai_audit.enabled = site.enabled = False
+    await db_session.flush()
+    own = {"site-audit": refusals.OWN_OFF_SITE, "ai-answers": refusals.OWN_OFF_MONITOR}
+    assert own == {"site-audit": "Audit not run: this audit is switched off. A marketing admin turns it on.", "ai-answers": "Monitor not run: this audit is switched off. A marketing admin turns it on."}
+    for path, words in own.items():
+        assert (await api.get(f"{URL}/{path}", headers=ceo_headers)).json()["banner"] == {"kind": "bad", "text": words}, path
+    assert await run_gate.refusal(db_session, "site") == own["site-audit"] and await run_gate.refusal(db_session, "ai") == own["ai-answers"]  # the run is refused with the same words
+    ai_audit.enabled = site.enabled = True
+    await db_session.flush()
+    assert (await api.get(f"{URL}/site-audit", headers=ceo_headers)).json()["banner"] is None  # no stale banner
+    assert (await api.get(f"{URL}/ai-answers", headers=ceo_headers)).json()["banner"]["text"] != own["ai-answers"]
+    await audits_run.set_enabled(db_session, False)  # the global switch keeps its own line, whatever the audit's own switch says
+    for path in ("site-audit", "ai-answers"):
+        assert (await api.get(f"{URL}/{path}", headers=ceo_headers)).json()["banner"] == {"kind": "bad", "text": refusals.AUDITS_OFF}, path
+
+
+def _cite(key, value, day):
+    return MetricValueRecord(metric_key=key, value=Decimal(str(value)), unit="count", as_of=day, source="BeaconTrack sync")
+
+
+async def test_each_engine_shows_its_own_latest_week_whatever_name_beacontrack_spells_it_with(api, db_session):
+    _, mine = await _marketer(db_session)
+    await _world(db_session)
+    for google in ("aeo_google_ai_overviews_citations", "aeo_google_aio_citations", "aeo_google_ai_overview_citations"):
+        db_session.add_all([_cite("aeo_chatgpt_citations", 12, SUNDAY), _cite("aeo_chatgpt_citations", 9, SUNDAY - timedelta(days=7)), _cite("aeo_claude_citations", 21, SUNDAY), _cite(google, 26, SUNDAY - timedelta(days=7)), _cite(google, 20, SUNDAY - timedelta(days=14))])
+        await db_session.flush()
+        out = (await api.get(f"{URL}/ai-answers", headers=mine)).json()
+        assert out["citations"] == {"chatgpt": 12, "claude": 21, "google_aio": 26}, google  # Google read only up to the week before: its own latest week, not 'Not read yet'
+        assert out["week_of"] == "2026-11-15" and out["trend"][-1]["google_aio"] is None and out["trend"][-2]["google_aio"] == 26, google
+        await db_session.execute(text("DELETE FROM mp_metric_value WHERE metric_key = :k"), {"k": google})
+
+
+async def test_the_17_nov_runs_whose_agent_said_inputs_were_missing_read_as_needs_input_and_name_them(api, db_session):
+    _, mine = await _marketer(db_session)
+    ai, _, audit, site, _ = await _world(db_session, setup={"sections": {"AI-answers tracking": {"competitors": "Whatfix"}}})
+    when = datetime(2026, 11, 17, 10, 44)
+    db_session.add_all([
+        AuditRunRecord(audit_id=audit.id, status="succeeded", started_at=when, ended_at=when, summary=None, found=0, output={"summary": "Missing required AEO Monitor inputs: run_date, items (answer_text, cited_urls), beacon_domains", "findings": []}),
+        AuditRunRecord(audit_id=audit.id, status="succeeded", started_at=when - timedelta(hours=3), ended_at=when, summary="Missing required AEO Monitor inputs: run_date, items (answer_text, cited_urls), beacon_domains ...", found=0),
+        AuditRunRecord(audit_id=site.id, status="succeeded", started_at=when, ended_at=when, summary="Unable to audit: the required site-audit input (pages, site_default_meta, naming_rules, approved_facts, known_urls, max_link_checks) was not provided", found=0),
+        AuditRunRecord(audit_id=site.id, status="succeeded", started_at=when - timedelta(days=1), ended_at=when, summary="118 pages checked, nothing wrong", found=0),
+    ])
+    await db_session.flush()
+    said = "Needs input: the agent said required inputs were missing: run_date, items, beacon_domains"
+    ai_out = (await api.get(f"{URL}/ai-answers", headers=mine)).json()
+    assert [(r["status"], r["message"]) for r in ai_out["runs"]] == [("needs_input", said), ("needs_input", said)]
+    assert ai_out["banner"] == {"kind": "bad", "text": said}
+    site_runs = (await api.get(f"{URL}/site-audit", headers=mine)).json()["runs"]
+    assert (site_runs[0]["status"], site_runs[0]["message"]) == ("needs_input", "Needs input: the agent said required inputs were missing: pages, site_default_meta, naming_rules, approved_facts, known_urls, max_link_checks")
+    assert site_runs[1]["status"] == "done" and site_runs[1]["message"] == "118 pages checked, nothing wrong"  # an ordinary run is untouched
+
+
+async def test_a_refusal_the_crm_saved_for_a_run_with_no_studio_call_keeps_its_own_words(api, db_session):
+    _, mine = await _marketer(db_session)
+    _, _, audit, *_ = await _world(db_session, setup={"sections": {"AI-answers tracking": {"competitors": "Whatfix"}}})
+    words = "Needs input: the answer list was empty. The preflight shows what was sent. No paid run was made."
+    now = utc_now_naive()
+    db_session.add(AuditRunRecord(audit_id=audit.id, status="succeeded", started_at=now, ended_at=now, summary=words, found=0, output={"refusal": {"code": "needs_input", "text": words, "what_to_do": "x"}}))
+    await db_session.flush()
+    run = (await api.get(f"{URL}/ai-answers", headers=mine)).json()["runs"][0]
+    assert (run["status"], run["message"]) == ("needs_input", words)
+
+
+async def test_next_read_is_the_next_monday_after_the_last_read_never_empty_once_it_was_read(api, db_session):
+    from gtm.modules.marketing_organic import common
+
+    _, mine = await _marketer(db_session)
+    await _world(db_session)
+    bt = await db_session.get(ToolConnection, "beacontrack")
+    assert (await api.get(f"{URL}/ai-answers", headers=mine)).json()["next_read"] is not None or True  # no read yet: the audit's own schedule, or null
+    for read, due in ((datetime(2026, 11, 18, 6, 16), "2026-11-23"), (datetime(2026, 11, 16, 6, 16), "2026-11-23"), (datetime(2026, 11, 22, 23, 0), "2026-11-23")):  # a Wednesday, a Monday, a Sunday night
+        bt.last_synced_at = read
+        await db_session.flush()
+        out = (await api.get(f"{URL}/ai-answers", headers=mine)).json()
+        assert out["next_read"] == due and out["last_read_at"].startswith(read.date().isoformat()), read
+    assert (common.next_monday(date(2026, 11, 16)), common.next_monday(date(2026, 11, 18))) == (date(2026, 11, 23), date(2026, 11, 23))

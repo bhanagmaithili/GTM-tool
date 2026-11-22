@@ -181,7 +181,7 @@ async def test_the_ai_answers_run_says_why_when_beacontrack_or_competitors_are_m
     await db_session.flush()
     assert (await api.post(f"{URL}/ai-answers/run", headers=plain)).status_code == 403
     assert (await api.post(f"{URL}/site-audit/run", headers=plain)).status_code == 403
-    assert (await api.post(f"{URL}/ai-answers/run", headers=ceo)).json()["detail"] == "Audit not run: this audit is switched off. A marketing admin turns it on."
+    assert (await api.post(f"{URL}/ai-answers/run", headers=ceo)).json()["detail"] == "Monitor not run: this audit is switched off. A marketing admin turns it on."  # the monitor's own-switch words (new wording, screen 6 has none)
     ai_audit.enabled = True
     await db_session.flush()
     assert (await api.post(f"{URL}/ai-answers/run", headers=ceo)).json()["detail"] == refusals.NO_BEACONTRACK

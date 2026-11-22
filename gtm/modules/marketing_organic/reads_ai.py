@@ -4,11 +4,11 @@ from __future__ import annotations
 import re
 from datetime import date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.marketing_organic import common, refusals
+from gtm.modules.marketing_organic import common, refusals, run_gate
 from gtm.modules.marketing_organic.schemas import AiAnswersOut, BannerOut, Citations, GapOut, PublishedOut, TrendPoint
 from gtm.modules.marketing_plan import audits_run
 from gtm.modules.marketing_plan.audit_models import AuditRecord, FindingRecord
@@ -17,27 +17,34 @@ from gtm.modules.tool_sync.models import ToolConnection
 from gtm.platform.identity import UserRecord
 
 KEY = "ai_answers"
-ENGINES = (("chatgpt", "aeo_chatgpt_citations"), ("claude", "aeo_claude_citations"), ("google_aio", "aeo_google_ai_overviews_citations"))
 ENGINE_NAMES = {"chatgpt": "ChatGPT", "claude": "Claude", "google_ai_overviews": "Google AI Overviews"}
 ENGINE_LINE = re.compile(r"engine:\s*([^.\n]+)", re.I)
 INSTEAD_LINE = re.compile(r"cited instead:\s*([^\n]+)", re.I)
 
 
+def _engine_of(key: str) -> str | None:
+    """The engine group of a stored key 'aeo_<engine>_citations' (the engine name as BeaconTrack spells it: google_ai_overviews, google_aio, google_ai_overview ...)."""
+    slug = key.removeprefix("aeo_").removesuffix("_citations")
+    return "chatgpt" if slug.startswith(("chatgpt", "openai")) else "claude" if slug.startswith("claude") else "google_aio" if slug.startswith("google") else None
+
+
 async def _numbers(session: AsyncSession) -> tuple[date | None, datetime | None, Citations, list[TrendPoint], float | None, int | None]:
-    keys = [k for _, k in ENGINES] + ["aeo_prompts_tracked", "beacontrack_mention_rate_all"]
-    rows = (await session.scalars(select(MetricValueRecord).where(MetricValueRecord.metric_key.in_(keys)).order_by(MetricValueRecord.as_of.desc(), MetricValueRecord.created_at.desc()))).all()
-    by_week: dict[date, dict[str, float]] = {}
+    """Each engine's citations come from ITS OWN latest week (an engine read for fewer weeks is not 'not read yet'); week_of is the newest week of any engine."""
+    rows = (await session.scalars(select(MetricValueRecord).where(or_(MetricValueRecord.metric_key.like("aeo\\_%\\_citations", escape="\\"), MetricValueRecord.metric_key.in_(("aeo_prompts_tracked", "beacontrack_mention_rate_all")))).order_by(MetricValueRecord.as_of.desc(), MetricValueRecord.created_at.desc()))).all()
+    by_engine: dict[str, dict[date, float]] = {}
     latest: dict[str, float] = {}
     read_at: datetime | None = None
     for r in rows:
-        by_week.setdefault(r.as_of.date(), {}).setdefault(r.metric_key, float(r.value))
-        latest.setdefault(r.metric_key, float(r.value))
         read_at = max(read_at, r.created_at) if read_at else r.created_at
-    weeks = sorted(w for w, v in by_week.items() if any(k in v for _, k in ENGINES))
+        engine = _engine_of(r.metric_key)
+        if engine:
+            by_engine.setdefault(engine, {}).setdefault(r.as_of.date(), float(r.value))
+        else:
+            latest.setdefault(r.metric_key, float(r.value))
+    weeks = sorted({w for v in by_engine.values() for w in v})
     week = weeks[-1] if weeks else None
-    cur = by_week.get(week, {}) if week else {}
-    cites = Citations(**{name: int(cur[k]) for name, k in ENGINES if k in cur})
-    trend = [TrendPoint(week=w, **{name: int(by_week[w][k]) for name, k in ENGINES if k in by_week[w]}) for w in weeks[-8:]]
+    cites = Citations(**{e: int(v[max(v)]) for e, v in by_engine.items()})
+    trend = [TrendPoint(week=w, **{e: int(v[w]) for e, v in by_engine.items() if w in v}) for w in weeks[-8:]]
     rate = round(latest["beacontrack_mention_rate_all"], 1) if "beacontrack_mention_rate_all" in latest else None
     prompts = int(latest["aeo_prompts_tracked"]) if "aeo_prompts_tracked" in latest else None
     return week, read_at, cites, trend, rate, prompts
@@ -73,6 +80,9 @@ def _competitors(setup: dict) -> list:
 
 
 async def _banner(session: AsyncSession, audit: AuditRecord | None, runs: list, week: date | None, setup: dict) -> BannerOut | None:
+    off = await run_gate.switch_refusal(session, "ai")  # a switch that is off is said first, in the words the run would be refused with
+    if off:
+        return BannerOut(kind="bad", text=off)
     bt = await session.get(ToolConnection, "beacontrack")
     if bt is None or not bt.enabled:
         return BannerOut(kind="bad", text=refusals.NO_BEACONTRACK)
@@ -95,9 +105,12 @@ async def read(session: AsyncSession) -> AiAnswersOut:
     audit = await common.audit_of(session, KEY)
     await audits_run.expire(session)
     week, read_at, cites, trend, rate, prompts = await _numbers(session)
+    bt = await session.get(ToolConnection, "beacontrack")
+    if bt is not None and bt.last_synced_at is not None:
+        read_at = bt.last_synced_at.replace(tzinfo=None)  # when the CRM last read BeaconTrack (the sync's own time)
     runs = await common.runs_of(session, [audit] if audit else [])
     findings = (await session.scalars(select(FindingRecord).where(FindingRecord.audit_id == audit.id, FindingRecord.status.in_(("open", "dismissed"))).order_by(FindingRecord.first_seen_at.desc()))).all() if audit else []
     who = {u.id: u.name for u in await session.scalars(select(UserRecord).where(UserRecord.id.in_({f.closed_by_id for f in findings if f.closed_by_id})))} if findings else {}
     on = bool(audit and audit.enabled and await audits_run.enabled(session))
-    return AiAnswersOut(channel_id=channel.id if channel else None, week_of=week, last_read_at=read_at, next_read=common.day_of(common.next_run(audit)) if on else None, prompts_tracked=prompts, citations=cites, mention_rate=rate, trend=trend,
+    return AiAnswersOut(channel_id=channel.id if channel else None, week_of=week, last_read_at=read_at, next_read=common.next_monday(read_at.date()) if read_at else (common.day_of(common.next_run(audit)) if on else None), prompts_tracked=prompts, citations=cites, mention_rate=rate, trend=trend,
                         gaps=[_gap(f, who) for f in findings], published=await _published(session, channel.name if channel else None), runs=runs, banner=await _banner(session, audit, runs, week, channel.setup if channel else {}))

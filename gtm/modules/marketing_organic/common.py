@@ -16,7 +16,6 @@ from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.platform.types import utc_now_naive
 
 AI_TYPE, AUDIT_TYPE = "ai_answers", "audit"
-NEEDS_INPUT = re.compile(r"missing required|not provided|unable to audit|input", re.I)  # the agent said an input was missing (the run 'succeeded' with 0 findings)
 
 
 async def channel_of(session: AsyncSession, kind: str) -> ChannelRecord | None:
@@ -32,6 +31,33 @@ async def audit_of(session: AsyncSession, key: str) -> AuditRecord | None:
     return await session.scalar(select(AuditRecord).where(AuditRecord.key == key))
 
 
+MISSING = re.compile(r"missing required|not provided|unable to audit", re.I)
+
+
+def _said(run: AuditRunRecord) -> str:
+    """What the run says about itself: its summary, else its error, else the agent's own summary kept in the output."""
+    out = run.output if isinstance(run.output, dict) else {}
+    return next((str(t).strip() for t in (run.summary, run.error, out.get("summary")) if t and str(t).strip()), "")
+
+
+def missing_words(run: AuditRunRecord) -> str | None:
+    """The one place both run lists say 'an input was missing', in plain words. A refusal the CRM itself saved ('refusal' on the run: no Studio call was made) is shown as saved; when the AGENT answered that inputs were missing, it says so and names them."""
+    out = run.output if isinstance(run.output, dict) else {}
+    text = _said(run)
+    saved = out.get("refusal")
+    if isinstance(saved, dict) and str(saved.get("text") or "").startswith("Needs input:"):
+        return str(saved["text"])
+    if run.found or not MISSING.search(text):
+        return None
+    if text.startswith("Needs input:"):
+        return text
+    listed = re.search(r"(?:inputs?|input)\s*(?:\(([^)]*)\)|:\s*(.+))", text, re.I)
+    raw = (listed.group(1) or listed.group(2) or "") if listed else ""
+    names = [n.strip(" .") for n in re.sub(r"\([^)]*\)", "", raw).split(",") if n.strip(" .")]
+    names = [n for n in names if not n.startswith(("...", "\u2026"))]
+    return "Needs input: the agent said required inputs were missing: " + ", ".join(names) if names else "Needs input: the agent said required inputs were missing."
+
+
 def run_status(run: AuditRunRecord) -> str:
     if run.status == "running":
         return "running"
@@ -40,7 +66,7 @@ def run_status(run: AuditRunRecord) -> str:
     said = (run.summary or "").strip()
     if run.found == 0 and said.startswith(("Monitor not run:", "Gaps cannot be found:")):
         return "failed"  # the monitor refused before any paid call: said in its own words
-    return "needs_input" if run.found == 0 and NEEDS_INPUT.search(said) else "done"
+    return "needs_input" if missing_words(run) else "done"
 
 
 def run_row(run: AuditRunRecord, what: str | None = None) -> RunOut:
@@ -51,7 +77,7 @@ def run_row(run: AuditRunRecord, what: str | None = None) -> RunOut:
     elif status == "failed":
         message, todo = run.error or (run.summary or "").strip() or refusals.no_answer_in_time(), "Run now, or wait for the next run."
     elif status == "needs_input":
-        message, todo = (run.summary or "").strip(), "The builder looks at the preflight; you do nothing."
+        message, todo = missing_words(run) or (run.summary or "").strip(), "The builder looks at the preflight; you do nothing."
     else:
         message, todo = (run.summary or f"{run.found} findings, {run.new_found} new, {run.fixed} fixed.").strip(), "Shown above." if run.found else "Nothing."
     return RunOut(id=run.id, at=run.started_at, what=what, status=status, message=message, what_to_do=todo)  # type: ignore[arg-type]
@@ -63,6 +89,11 @@ async def runs_of(session: AsyncSession, audits: list[AuditRecord], limit: int =
     names = {a.id: a.name for a in audits}
     rows = await session.scalars(select(AuditRunRecord).where(AuditRunRecord.audit_id.in_(list(names))).order_by(AuditRunRecord.started_at.desc()).limit(limit))
     return [run_row(r, names[r.audit_id]) for r in rows]
+
+
+def next_monday(after: date) -> date:
+    """The first Monday strictly after this day (the weekly BeaconTrack read): from a Wednesday the coming Monday, from a Monday the Monday after."""
+    return after + timedelta(days=7 - after.weekday())
 
 
 def next_run(audit: AuditRecord | None, now: datetime | None = None) -> datetime | None:

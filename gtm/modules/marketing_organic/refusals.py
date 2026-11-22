@@ -19,6 +19,8 @@ NOT_CITED_YET = 'Not cited yet after 4 weeks. The page stays in "Answer pages we
 
 # Technical SEO
 AUDITS_OFF = "Audit not run: audits are switched off. A marketing admin turns them on."
+OWN_OFF_SITE = "Audit not run: this audit is switched off. A marketing admin turns it on."  # hand C's words (audits_words.AUDIT_OFF)
+OWN_OFF_MONITOR = "Monitor not run: this audit is switched off. A marketing admin turns it on."  # NEW wording (screen 6 has no own-switch line for the monitor): to add to the mock
 NO_PAGES = "Audit not run: the site map has no pages. Nothing was sent to Studio and nothing was spent."
 NO_SEARCH_CONSOLE = "Audit ran without Search Console: pages are not ordered by weight. Connect it in Connections."
 NOT_NEW_FLOW_FINDING = 'Not added: this channel is not on the new flow yet. Use "Fix it (make a task)" meanwhile.'
