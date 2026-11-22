@@ -107,7 +107,8 @@ async def test_the_audit_rows_follow_hand_cs_dry_run_and_the_approval_waits_for_
     _stand_in(monkeypatch, "audits_preflight", dry_run=dry_run)
     rows = {r["key"]: r for r in (await api.get(url, headers=ceo)).json()["preflight"]}
     assert rows["pages"]["state"] == "ready" and rows["max_link_checks"]["state"] == "ready"
-    assert rows["naming_rules"]["state"] == "missing" and "naming rules were not provided" in rows["naming_rules"]["detail"]  # the refusal names it
+    assert rows["naming_rules"]["state"] == "missing" and "was not provided" in rows["naming_rules"]["detail"] and "naming rules" in rows["naming_rules"]["detail"].lower()  # only the row the missing list names says so; the others say nothing about it
+    assert rows["pages"]["detail"] != rows["naming_rules"]["detail"] and "not provided" not in rows["pages"]["detail"]
     assert rows["known_urls"]["state"] == "missing"  # approved_facts was sent as [] (size 2): nothing to send
     template = (await api.get(url + "/template", headers=ceo)).json()["template"]
     template.update(persona="Head of SEO", motion="M1 Enterprise", owner_id=str(anita), approver_ids=[str(anita)], new_flow=True)
@@ -126,14 +127,16 @@ async def test_the_ai_answers_rows_follow_hand_bs_dry_run_and_a_failing_hook_nev
     url = f"{BASE}/channels/{(await _channel(db_session, 'AI answers')).id}"
 
     async def not_connected(session):
-        return {"audit": "ai_answers", "keys": {}, "total_chars": 0, "refusal": "BeaconTrack is not connected.", "notes": []}
+        return {"audit": "ai_answers", "keys": {}, "total_chars": 0, "refusal": "Monitor not run: BeaconTrack is not connected. Nothing was sent and nothing was spent.", "notes": []}
 
     _absent(monkeypatch, "audits_in_ai_answers")
     assert {r["state"] for r in (await api.get(url, headers=ceo)).json()["preflight"]} == {"to_build"}  # no module: not built, never ready
     _stand_in(monkeypatch, "audits_in_ai_answers", dry_run=not_connected)
     rows = (await api.get(url, headers=ceo)).json()["preflight"]
     assert [r["key"] for r in rows] == ["run_date", "items", "beacon_domains", "competitors", "engines"]
-    assert {r["state"] for r in rows} == {"missing"} and rows[0]["detail"] == "BeaconTrack is not connected."
+    by = {r["key"]: r for r in rows}
+    assert by["run_date"]["state"] == by["items"]["state"] == "missing" and "BeaconTrack is not connected" in by["items"]["detail"]  # the refusal names these two
+    assert {by[k]["state"] for k in ("competitors", "engines", "beacon_domains")} == {"to_build"} and by["engines"]["detail"] == "Not checked yet: connect BeaconTrack." 
 
     async def working(session):
         return {"audit": "ai_answers", "keys": {"run_date": 12, "items": 5000, "beacon_domains": 40, "competitors": 30, "engines": 40}, "refusal": None, "notes": []}
@@ -211,3 +214,48 @@ async def test_the_audit_needs_exactly_its_inputs_a_step_a_fix_owner_and_an_appr
     assert (await gaps()).json()["channel"]["template_gaps"] == ["audit inputs (preflight must pass)"]
     answers = (await api.get(f"{BASE}/channels/{(await _channel(db_session, 'AI answers')).id}", headers=ceo)).json()["channel"]["template_gaps"]
     assert "persona" in answers and "motion" in answers
+
+
+async def test_a_refusal_is_attributed_only_to_the_rows_it_names_and_the_others_say_what_to_fix_first(api, db_session, monkeypatch):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    url = f"{BASE}/channels/{(await _channel(db_session, 'AI answers')).id}"
+    said = {"refusal": ""}
+
+    async def stopped(session):
+        return {"audit": "ai_answers", "keys": {}, "total_chars": 0, "refusal": said["refusal"], "notes": []}
+
+    async def rows():
+        return {r["key"]: r for r in (await api.get(url, headers=ceo)).json()["preflight"]}
+
+    _stand_in(monkeypatch, "audits_in_ai_answers", dry_run=stopped)
+    said["refusal"] = "Gaps cannot be found: no competitors are set. Add them under AI-answers tracking."
+    got = await rows()
+    assert got["competitors"]["state"] == "missing" and got["competitors"]["detail"] == said["refusal"]
+    assert [got[k]["detail"] for k in ("run_date", "items", "beacon_domains", "engines")] == ["Not checked yet: add competitors under AI-answers tracking."] * 4
+    assert {got[k]["state"] for k in ("run_date", "items", "beacon_domains", "engines")} == {"to_build"}  # never the same refusal five times, never red for what was not checked
+    said["refusal"] = "Needs input: the answer list was empty. The preflight shows what was sent. No paid run was made."
+    got = await rows()
+    assert got["items"]["state"] == "missing" and got["items"]["detail"] == said["refusal"] and got["competitors"]["state"] == "ready"
+    assert got["engines"]["state"] == "to_build" and "Not checked yet" in got["engines"]["detail"]
+
+
+async def test_an_audit_that_stopped_before_building_names_only_the_pages_row_for_no_pages_and_checks_nothing_else(api, db_session, monkeypatch):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    url = f"{BASE}/channels/{(await _channel(db_session, 'Technical SEO')).id}"
+
+    async def no_pages(session, kind):
+        return {"would_run": False, "refusal": {"code": "no_pages", "text": "Audit not run: the site map has no pages. Nothing was sent to Studio and nothing was spent.", "what_to_do": "Load the site map (Connections)."}, "warnings": [], "keys": {}, "total_chars": 0, "missing": []}
+
+    _stand_in(monkeypatch, "audits_preflight", dry_run=no_pages)
+    got = {r["key"]: r for r in (await api.get(url, headers=ceo)).json()["preflight"]}
+    assert got["pages"]["state"] == "missing" and "site map has no pages" in got["pages"]["detail"]
+    assert {got[k]["state"] for k in ("naming_rules", "known_urls", "max_link_checks")} == {"to_build"} and got["known_urls"]["detail"] == "Not checked yet: Load the site map (Connections)."
+
+    async def off(session, kind):
+        return {"would_run": False, "refusal": {"code": "off", "text": "Audit not run: audits are switched off.", "what_to_do": "A marketing admin switches audits on."}, "warnings": [], "keys": {}, "total_chars": 0, "missing": []}
+
+    _stand_in(monkeypatch, "audits_preflight", dry_run=off)
+    got = (await api.get(url, headers=ceo)).json()["preflight"]
+    assert {r["state"] for r in got} == {"to_build"} and {r["detail"] for r in got} == {"Not checked yet: A marketing admin switches audits on."}

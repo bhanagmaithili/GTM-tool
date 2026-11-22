@@ -55,18 +55,43 @@ async def _dry_run(session: AsyncSession, type_key: str) -> dict[str, Any] | Non
         return None
 
 
-def _refusal_text(dry: dict[str, Any]) -> str:
+def _refusal(dry: dict[str, Any]) -> tuple[str, str, str]:
+    """(code, text, what_to_do) of the dry run's refusal; B's is a plain string, C's a {code, text, what_to_do}."""
     said = dry.get("refusal")
-    return (said.get("text") if isinstance(said, dict) else said) or ""
+    if isinstance(said, dict):
+        return str(said.get("code") or ""), str(said.get("text") or ""), str(said.get("what_to_do") or "")
+    return "", str(said or ""), ""
 
 
-def _state(key: str, dry: dict[str, Any]) -> tuple[str, str]:
-    keys, missing, said = dry.get("keys") or {}, set(dry.get("missing") or ()), _refusal_text(dry)
+def _stopped(key: str, type_key: str, dry: dict[str, Any]) -> tuple[str, str]:
+    """The dry run refused BEFORE it built any key, so only the row(s) the refusal names are missing (with its words); the others are not checked yet and say what to fix first, never the same sentence on every row."""
+    code, text, todo = _refusal(dry)
+    low = text.lower()
+    if type_key == "ai_answers":
+        if "not connected" in low:
+            named, passed, first = {"run_date", "items"}, set(), "connect BeaconTrack"
+        elif "no competitors" in low:
+            named, passed, first = {"competitors"}, set(), "add competitors under AI-answers tracking"
+        else:  # connected and competitors set: the answers could not be read or were empty
+            named, passed, first = {"items"}, {"competitors"}, "the answers row says what to fix"
+    else:
+        named, passed, first = ({"pages"} if code == "no_pages" else set()), set(), todo or text or "the audit's own message"
+    if key in named:
+        return "missing", text
+    if key in passed:
+        return "ready", "Set."
+    return "to_build", f"Not checked yet: {first.rstrip('.')}."
+
+
+def _state(key: str, type_key: str, input_name: str, dry: dict[str, Any]) -> tuple[str, str]:
+    keys, missing = dry.get("keys") or {}, set(dry.get("missing") or ())
+    if not keys and (dry.get("refusal") or type_key == "audit"):
+        return _stopped(key, type_key, dry)
     wanted = KEYS.get(key, (key,))
     if gone := [k for k in wanted if k in missing or k not in keys]:
-        return "missing", said or f"Not sent: {', '.join(gone)}."
+        return "missing", f"Needs input: {input_name.lower()} was not provided."
     if key != "max_link_checks" and (empty := [k for k in wanted if keys[k] <= EMPTY]):
-        return "missing", said or f"Nothing to send for {', '.join(empty)}."
+        return "missing", f"Nothing to send for {', '.join(empty)}."
     return "ready", f"{sum(keys[k] for k in wanted):,} characters sent" if key != "max_link_checks" else "Fixed at 50 per run."
 
 
@@ -75,7 +100,7 @@ async def preflight_rows(session: AsyncSession, type_key: str | None) -> list[di
     dry = await _dry_run(session, type_key) if base else None
     if dry is None:
         return base
-    return [{**r, **dict(zip(("state", "detail"), _state(r["key"], dry), strict=True))} for r in base]
+    return [{**r, **dict(zip(("state", "detail"), _state(r["key"], type_key or "", r["input"], dry), strict=True))} for r in base]
 
 
 INPUTS_GAP = "audit inputs (preflight must pass)"
