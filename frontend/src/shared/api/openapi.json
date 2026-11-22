@@ -6058,6 +6058,125 @@
         "title": "AiAcceptedDomain",
         "type": "object"
       },
+      "AiAnswersOut": {
+        "properties": {
+          "banner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BannerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
+          "citations": {
+            "$ref": "#/components/schemas/Citations"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/GapOut"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "last_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Read At"
+          },
+          "mention_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Percent, all engines (39.3 means 39.3%).",
+            "title": "Mention Rate"
+          },
+          "next_read": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The next Monday read; None when the monitor is off.",
+            "title": "Next Read"
+          },
+          "prompts_tracked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompts Tracked"
+          },
+          "published": {
+            "items": {
+              "$ref": "#/components/schemas/PublishedOut"
+            },
+            "title": "Published",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            },
+            "title": "Trend",
+            "type": "array"
+          },
+          "week_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week Of"
+          }
+        },
+        "title": "AiAnswersOut",
+        "type": "object"
+      },
       "AiSettingsRead": {
         "properties": {
           "company_context": {
@@ -11758,6 +11877,30 @@
           }
         },
         "title": "BacklogUnderway",
+        "type": "object"
+      },
+      "BannerOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "info",
+              "warn",
+              "bad"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "description": "The exact words of the refusal / empty state (mock screen 6). Shown as is.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "BannerOut",
         "type": "object"
       },
       "BatchView": {
@@ -18434,6 +18577,45 @@
           "pool_id"
         ],
         "title": "ChooseBody",
+        "type": "object"
+      },
+      "Citations": {
+        "properties": {
+          "chatgpt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chatgpt"
+          },
+          "claude": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claude"
+          },
+          "google_aio": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Aio"
+          }
+        },
+        "title": "Citations",
         "type": "object"
       },
       "CitedApproach": {
@@ -43874,6 +44056,117 @@
         "title": "FindingLine",
         "type": "object"
       },
+      "FindingOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "first_seen": {
+            "format": "date",
+            "title": "First Seen",
+            "type": "string"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "const": "please_check",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flag"
+          },
+          "hidden_below_threshold": {
+            "default": false,
+            "description": "True when the finding is below 'Show findings at least' (kept, no task).",
+            "title": "Hidden Below Threshold",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A plain line the person reads on this row, e.g. 'Still there on 1 Dec, although the task was closed on 28 Nov. The task was reopened for Vinay.'",
+            "title": "Note"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page address (path) the finding is about.",
+            "title": "Page"
+          },
+          "severity": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "fixed",
+              "dismissed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Due"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "id",
+          "severity",
+          "detail",
+          "first_seen",
+          "status"
+        ],
+        "title": "FindingOut",
+        "type": "object"
+      },
       "FindingRow": {
         "properties": {
           "approved_alternative": {
@@ -46724,6 +47017,89 @@
           "INR"
         ],
         "title": "FxRates",
+        "type": "object"
+      },
+      "GapOut": {
+        "properties": {
+          "cited_instead": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cited Instead",
+            "type": "array"
+          },
+          "engine": {
+            "title": "Engine",
+            "type": "string"
+          },
+          "id": {
+            "description": "The finding id (a gap is a finding of the AI answers audit; fingerprint = prompt + engine).",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ignored_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who ignored it (the mock shows 'Ignored by Vinay').",
+            "title": "Ignored By"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "seen_weeks": {
+            "default": 1,
+            "title": "Seen Weeks",
+            "type": "integer"
+          },
+          "slot_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Date"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Id"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_plan",
+              "ignored"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "prompt",
+          "engine",
+          "status"
+        ],
+        "title": "GapOut",
         "type": "object"
       },
       "GateDelivery": {
@@ -77592,6 +77968,21 @@
         "title": "PieceListRow",
         "type": "object"
       },
+      "PieceMade": {
+        "properties": {
+          "piece_id": {
+            "description": "The Website fix piece made from the finding (asking twice returns the same piece).",
+            "format": "uuid",
+            "title": "Piece Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "piece_id"
+        ],
+        "title": "PieceMade",
+        "type": "object"
+      },
       "PieceRunActions": {
         "description": "The paid-run buttons the drawer shows for the sequence run that made this piece. Each calls the run's own endpoint, asks first, and only runs on the click.",
         "properties": {
@@ -87875,6 +88266,68 @@
         "title": "PublishTargetsChange",
         "type": "object"
       },
+      "PublishedOut": {
+        "properties": {
+          "cited_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First week the page was cited; None = 'Not tracked yet' or 'Not cited yet'.",
+            "title": "Cited Since"
+          },
+          "gap_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap Id"
+          },
+          "piece_id": {
+            "format": "uuid",
+            "title": "Piece Id",
+            "type": "string"
+          },
+          "published_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published On"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tracked": {
+            "default": true,
+            "description": "False when the live address of the page is missing (so citations cannot be matched).",
+            "title": "Tracked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "piece_id",
+          "title"
+        ],
+        "title": "PublishedOut",
+        "type": "object"
+      },
       "QualificationIn": {
         "properties": {
           "checks": {
@@ -96535,6 +96988,20 @@
         "title": "RuleView",
         "type": "object"
       },
+      "RunAccepted": {
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "RunAccepted",
+        "type": "object"
+      },
       "RunAllItem": {
         "properties": {
           "key": {
@@ -96627,6 +97094,61 @@
           "body"
         ],
         "title": "RunEdit",
+        "type": "object"
+      },
+      "RunOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "description": "The result in plain words.",
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "needs_input",
+              "failed",
+              "running"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "what": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was checked (the audit's name); the site audit's Runs table shows it.",
+            "title": "What"
+          },
+          "what_to_do": {
+            "description": "What the person does next; 'Nothing.' when nothing.",
+            "title": "What To Do",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "status",
+          "message",
+          "what_to_do"
+        ],
+        "title": "RunOut",
         "type": "object"
       },
       "RunPage": {
@@ -98088,6 +98610,45 @@
           "meetings"
         ],
         "title": "SdrCard",
+        "type": "object"
+      },
+      "SearchConsoleOut": {
+        "properties": {
+          "last_read": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Read"
+          },
+          "property": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Property"
+          },
+          "unmatched_pages": {
+            "default": 0,
+            "title": "Unmatched Pages",
+            "type": "integer"
+          },
+          "weeks_stored": {
+            "default": 0,
+            "title": "Weeks Stored",
+            "type": "integer"
+          }
+        },
+        "title": "SearchConsoleOut",
         "type": "object"
       },
       "SectionOverview": {
@@ -102016,6 +102577,71 @@
         "title": "SimulationStatus",
         "type": "object"
       },
+      "SiteAuditOut": {
+        "properties": {
+          "banner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BannerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/FindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "hidden_count": {
+            "default": 0,
+            "title": "Hidden Count",
+            "type": "integer"
+          },
+          "next_run": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "search_console": {
+            "$ref": "#/components/schemas/SearchConsoleOut"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/StatsOut"
+          }
+        },
+        "title": "SiteAuditOut",
+        "type": "object"
+      },
       "SkipBody": {
         "properties": {
           "reason": {
@@ -102119,6 +102745,26 @@
           "publish_on"
         ],
         "title": "SlotAddIn",
+        "type": "object"
+      },
+      "SlotAdded": {
+        "properties": {
+          "slot_date": {
+            "format": "date",
+            "title": "Slot Date",
+            "type": "string"
+          },
+          "slot_id": {
+            "format": "uuid",
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_id",
+          "slot_date"
+        ],
+        "title": "SlotAdded",
         "type": "object"
       },
       "SlotBrief": {
@@ -106921,6 +107567,48 @@
           "note"
         ],
         "title": "StartsLater",
+        "type": "object"
+      },
+      "StatsOut": {
+        "properties": {
+          "fixed_since": {
+            "default": 0,
+            "title": "Fixed Since",
+            "type": "integer"
+          },
+          "high": {
+            "default": 0,
+            "title": "High",
+            "type": "integer"
+          },
+          "low": {
+            "default": 0,
+            "title": "Low",
+            "type": "integer"
+          },
+          "medium": {
+            "default": 0,
+            "title": "Medium",
+            "type": "integer"
+          },
+          "open": {
+            "default": 0,
+            "title": "Open",
+            "type": "integer"
+          },
+          "pages_checked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Checked"
+          }
+        },
+        "title": "StatsOut",
         "type": "object"
       },
       "StatusChange": {
@@ -113554,6 +114242,53 @@
           "user_id"
         ],
         "title": "TravellerCreate",
+        "type": "object"
+      },
+      "TrendPoint": {
+        "properties": {
+          "chatgpt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chatgpt"
+          },
+          "claude": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claude"
+          },
+          "google_aio": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Aio"
+          },
+          "week": {
+            "format": "date",
+            "title": "Week",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week"
+        ],
+        "title": "TrendPoint",
         "type": "object"
       },
       "TriagePage": {
@@ -161390,6 +162125,434 @@
         "summary": "Get Details",
         "tags": [
           "marketing my day"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/ai-answers": {
+      "get": {
+        "operationId": "ai_answers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAnswersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ai Answers",
+        "tags": [
+          "marketing-organic"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/ai-answers/run": {
+      "post": {
+        "operationId": "run_ai_answers",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Run Ai Answers",
+        "tags": [
+          "marketing-organic"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/findings/{finding_id}/add-to-plan": {
+      "post": {
+        "operationId": "finding_add_to_plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finding Add To Plan",
+        "tags": [
+          "marketing-organic"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/findings/{finding_id}/confirm-fixed": {
+      "post": {
+        "operationId": "finding_confirm_fixed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finding Confirm Fixed",
+        "tags": [
+          "marketing-organic"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/findings/{finding_id}/fix": {
+      "post": {
+        "operationId": "finding_fix",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finding Fix",
+        "tags": [
+          "marketing-organic"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/findings/{finding_id}/ignore": {
+      "post": {
+        "operationId": "finding_ignore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finding Ignore",
+        "tags": [
+          "marketing-organic"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/findings/{finding_id}/still-wrong": {
+      "post": {
+        "operationId": "finding_still_wrong",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finding Still Wrong",
+        "tags": [
+          "marketing-organic"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/gaps/{gap_id}/add-to-plan": {
+      "post": {
+        "operationId": "gap_add_to_plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gap_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Gap Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotAdded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gap Add To Plan",
+        "tags": [
+          "marketing-organic"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/gaps/{gap_id}/ignore": {
+      "post": {
+        "operationId": "gap_ignore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gap_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Gap Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gap Ignore",
+        "tags": [
+          "marketing-organic"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/gaps/{gap_id}/reopen": {
+      "post": {
+        "operationId": "gap_reopen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gap_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Gap Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gap Reopen",
+        "tags": [
+          "marketing-organic"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/site-audit": {
+      "get": {
+        "operationId": "site_audit",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteAuditOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Site Audit",
+        "tags": [
+          "marketing-organic"
+        ]
+      }
+    },
+    "/api/v2/marketing/organic/site-audit/run": {
+      "post": {
+        "operationId": "run_site_audit",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Run Site Audit",
+        "tags": [
+          "marketing-organic"
         ]
       }
     },
