@@ -13,6 +13,7 @@ import { When } from "./detail/When";
 import { ChannelGoalsCard } from "../goals/ChannelGoalsCard";
 import { NotActiveTag } from "./NotActiveTag";
 import { FieldInput, shown, visible, type Values } from "./FieldInput";
+import { agentActions, sectionApplies } from "./visibility";
 import { connectionWarnings } from "./detail/connectionWarnings";
 import { DetailShell } from "./detail/DetailShell";
 import { PersonSelect } from "./detail/PersonSelect";
@@ -35,7 +36,7 @@ function SectionForm({ section, values, onChange, people, readOnly, warnings = [
       {(section.fields ?? []).filter((f) => visible(f, values)).map((f) => (
         <div key={f.key} className="flex flex-col items-start gap-1">
           <Field label={f.label} hint={f.note || undefined} className="w-full">
-            <FieldInput field={f} value={shown(f, values)} onChange={(v) => onChange(f.key, v)} people={people} readOnly={readOnly} />
+            <FieldInput field={f} value={shown(f, values)} onChange={(v) => onChange(f.key, v)} people={people} readOnly={readOnly} siblings={values} />
           </Field>
           {f.inactive ? <NotActiveTag /> : null}
         </div>
@@ -101,6 +102,7 @@ export function ChannelSetupPage() {
     else saveTemplate();
   };
   const toggleFlow = (on: boolean) => flow.mutate({ channelId: ch.id, data: { on } }, { onSuccess: () => { toast.success(on ? "New flow switched on for this channel" : "New flow switched off"); refresh(); }, onError: (e) => toast.error(problem(e)) });
+  const actions = agentActions(patch?.template?.steps ?? template.view?.template?.steps);
   const quiet = new Set(["Identity", "Result goals", "Workflow steps", "People"]);
   const onField = (name: string) => (k: string, v: unknown) => setEdited((e) => ({ ...e, [name]: { ...(e[name] ?? {}), [k]: v } }));
   const identity = data.sections.find((s) => s.name === "Identity");
@@ -130,7 +132,7 @@ export function ChannelSetupPage() {
         </SectionFrame>
       ),
     },
-    ...data.sections.filter((s) => !quiet.has(s.name)).map((s) => ({
+    ...data.sections.filter((s) => !quiet.has(s.name) && sectionApplies(s, actions)).map((s) => ({
       id: s.name, label: s.name,
       node: <SectionForm section={s} values={merged(s)} readOnly={readOnly || !s.editable} people={data.people} onChange={onField(s.name)} warnings={connectionWarnings(s.name, merged(s), connections.data?.items)} />,
     })),

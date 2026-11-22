@@ -126,7 +126,7 @@ def types() -> list[WorkflowTypeInfo]:
 
 def _field(f: setup_spec.Field, section: str = "", defaults: dict[str, Any] | None = None) -> WorkflowField:
     return WorkflowField(key=f.key, label=f.label, kind=f.kind, options=[WorkflowOption(value=v, label=label, disabled=v in f.disabled) for v, label in f.options], default=(defaults or {}).get(f.key, f.default if f.implied else None), required=f.required, note=f.note,
-                         when=f.when, when_in=list(f.when_in), inactive=(section, f.key) in setup_spec.INACTIVE)
+                         when=f.when, when_in=list(f.when_in), inactive=(section, f.key) in setup_spec.INACTIVE, options_by=f.options_by, options_map={k: list(v) for k, v in f.options_map})
 
 
 def _values(channel: ChannelRecord, name: str) -> dict[str, Any]:
@@ -149,7 +149,7 @@ async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChanne
     users = await _users(session, [channel])
     row = _row(channel, motion, users)
     _, ctype = _type_of(channel)
-    sections = [WorkflowSection(name=n, fields=[_field(f, n, setup_defaults.for_section(channel.name, n)) for f in setup_spec.fields_for(n, ctype.key if ctype else None)], values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
+    sections = [WorkflowSection(name=n, fields=[_field(f, n, setup_defaults.for_section(channel.name, n)) for f in setup_spec.fields_for(n, ctype.key if ctype else None) if not f.hidden], needs_step=setup_spec.SECTION_NEEDS_STEP.get(n), values=_values(channel, n) if n in setup_spec.SECTIONS else {}, editable=bool(ctype and ctype.editable), note=None if ctype and ctype.editable else PHASE_NOTE)
                 for n in (ctype.sections if ctype else ())]
     raghav = await setup_defaults.default_approver(session)
     for section in sections:

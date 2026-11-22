@@ -31,6 +31,9 @@ class Field:
     when: str | None = None  # shown only when this other field of the section has a value in `when_in`
     when_in: tuple[str, ...] = ()
     disabled_note: str = ""  # why the greyed choices are refused, in words (default: they need the publishing API)
+    hidden: bool = False  # never shown on the page (stored values stay, nothing is validated): a field nothing reads yet and that has no reason to be on the page (Rakesh 22 Nov)
+    options_by: str | None = None  # the options a person may pick depend on this other field of the section: options_map says which per value of it (greyed `disabled` options always stay, with their reason)
+    options_map: tuple[tuple[str, tuple[str, ...]], ...] = ()
     implied: bool = True  # a default the page shows as picked counts as filled and is stored on the first save; False = the person must choose (the output goal: it starts real slots)
 
 
@@ -83,19 +86,22 @@ CONTENT = (
     Field("default_cta", "Default call to action", "dropdown", _ov(("demo", "Book a demo"), ("guide", "Read the guide"), ("subscribe", "Subscribe"), ("none", "None"))),
     Field("internal_links", "Internal links at least", "dropdown", _o("0", "1", "2", "3", "5"), "2"),
     Field("framer_collection", "Framer collection", "text", (), None, False, "Framer pieces only. Maps the piece to its collection in Framer."),
-    Field("byline", "Byline", "dropdown", _ov(("author", "The author"), ("founder", "A founder"), ("company", "The company")), "author"),
+    Field("byline", "Byline", "dropdown", _ov(("author", "The author"), ("founder", "A founder"), ("company", "The company")), "author", when="piece_type", when_in=("social_post",)),  # a byline is for a social (LinkedIn author) post only
     Field("cta_link", "Call-to-action link", "text", (), None, False, "Where the call to action points.", 500),
     Field("sources_required", "Sources required", "onoff", (), True, False, "Every factual claim needs a source before approval."),
 )
+LINKEDIN = ("LinkedIn profile", "LinkedIn company page")
+POSTED_BY_HAND = ("Framer", *LINKEDIN, "YouTube", "Reddit", "Internal chat space", "Other (manual)")  # Brevo only stages a draft: nobody marks a post
+MODES = (("Framer", ("draft",)), ("Brevo", ("draft",)), *((d, ("hand_off",)) for d in (*LINKEDIN, "YouTube", "Reddit", "Internal chat space", "Other (manual)")))  # the publish modes each destination supports today (the two automatic modes stay greyed for all)
 DESTINATION = (
     Field("destination", "Destination", "dropdown", _o("Framer", "Brevo", "LinkedIn profile", "LinkedIn company page", "YouTube", "Reddit", "Internal chat space", "Other (manual)"), None, True),
-    Field("profiles", "Allowed profiles", "multi", _o("Rakesh's profile", "Co-founder's profile", "Company page"), None, False, "LinkedIn only. The author chooses one per post."),
+    Field("profiles", "Allowed profiles", "multi", _o("Rakesh's profile", "Co-founder's profile", "Company page"), None, False, "LinkedIn only. The author chooses one per post.", when="destination", when_in=LINKEDIN),
     Field("publish_mode", "Publish mode", "dropdown", _ov(("draft", "Stage as a draft; a person publishes"), ("hand_off", "Hand-off: copy the text and open the site"), ("schedule", "Schedule and post automatically (needs the publishing API)"),
-                                                          ("auto", "Post automatically when approved (needs the publishing API)")), None, True, "The last two stay greyed out until the publishing API is approved.", disabled=("schedule", "auto")),
-    Field("preferred_time", "Preferred time", "dropdown", _ov(("morning", "Morning (9 to 11)"), ("midday", "Midday (12 to 2)"), ("afternoon", "Afternoon (3 to 5)"), ("none", "No preference")), "morning"),
-    Field("time_zone", "Time zone", "dropdown", _o("Asia/Kolkata", "America/Los_Angeles", "America/New_York"), "Asia/Kolkata"),
-    Field("marked_posted", "Marked as posted", "dropdown", _ov(("detected", "Detected automatically (live-page check)"), ("person", "A person marks it posted")), "person", False, "Framer can be detected: the CRM checks hourly whether the page answers."),
-    Field("live_pattern", "Live address pattern", "text", (), None, False, "Framer only. Used by the live-page check.", 500),
+                                                          ("auto", "Post automatically when approved (needs the publishing API)")), None, True, "The last two stay greyed out until the publishing API is approved.", disabled=("schedule", "auto"), options_by="destination", options_map=MODES),
+    Field("preferred_time", "Preferred time", "dropdown", _ov(("morning", "Morning (9 to 11)"), ("midday", "Midday (12 to 2)"), ("afternoon", "Afternoon (3 to 5)"), ("none", "No preference")), "morning", hidden=True),  # hidden until scheduling exists (M-2.16): stored, read by nothing
+    Field("time_zone", "Time zone", "dropdown", _o("Asia/Kolkata", "America/Los_Angeles", "America/New_York"), "Asia/Kolkata", hidden=True),
+    Field("marked_posted", "Marked as posted", "dropdown", _ov(("detected", "Detected automatically (live-page check)"), ("person", "A person marks it posted")), "person", False, "Framer can be detected: the CRM checks hourly whether the page answers.", when="destination", when_in=POSTED_BY_HAND),
+    Field("live_pattern", "Live address pattern", "text", (), None, False, "Framer only. Used by the live-page check.", 500, when="destination", when_in=("Framer",)),
     Field("tell_posted", "Tell when posted", "people"),
 )
 RESEARCH = (
@@ -129,6 +135,9 @@ PROJECT = (
     Field("work_link", "Link to the work", "text", (), None, False, "Where the work is tracked or drafted.", 500),
 )
 IDENTITY = (Field("what_for", "What it is for", "text", (), None, False, "Up to 200 characters."),)
+
+# A whole section that applies only while the channel has a step of this agent action (Research inputs only when Research is a step): the page leaves it out of the rail otherwise; what is saved stays.
+SECTION_NEEDS_STEP: dict[str, str] = {"Research inputs": "research"}
 
 # Fields that are saved but that nothing reads yet (checked against the code that consumes the setup): the page shows them with a muted "Saved, not active yet" tag so nobody assumes they work.
 INACTIVE: frozenset[tuple[str, str]] = frozenset({
@@ -296,7 +305,7 @@ def apply_defaults(section_names: tuple[str, ...], sections: dict[str, dict[str,
             if f.when:
                 controlling = values.get(f.when)
                 held = [str(x).lower() for x in controlling] if isinstance(controlling, list) else [str(controlling).lower()]
-                if not any(x in f.when_in for x in held):
+                if not any(x in [w.lower() for w in f.when_in] for x in held):
                     continue
             values[f.key] = f.default if not isinstance(f.default, list) else list(f.default)
         if not values:

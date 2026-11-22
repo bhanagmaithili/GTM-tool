@@ -27,6 +27,8 @@ class WorkflowField(BaseModel):
     inactive: bool = Field(False, description="Saved, but nothing reads it yet: the page shows a muted 'Saved, not active yet' tag.")
     when: str | None = Field(None, description="Shown only when this other field of the section has one of when_in.")
     when_in: list[str] = Field(default_factory=list)
+    options_by: str | None = Field(None, description="The options a person may pick depend on this other field of the section: options_map lists the allowed option values per value of it (a greyed option always stays, with its reason).")
+    options_map: dict[str, list[str]] = Field(default_factory=dict)
 
 
 class WorkflowSection(BaseModel):
@@ -34,6 +36,7 @@ class WorkflowSection(BaseModel):
     fields: list[WorkflowField] = Field(default_factory=list)
     values: dict[str, Any] = Field(default_factory=dict, description="What is saved now (a person is an id, tick boxes a list).")
     editable: bool = Field(description="False for a type whose module is not built: the section is shown read-only.")
+    needs_step: str | None = Field(None, description="The section applies only while the channel has a step with this agent action (for example research); the page leaves it out otherwise. What is saved stays.")
     note: str | None = None
 
 

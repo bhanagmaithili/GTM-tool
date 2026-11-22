@@ -1,6 +1,7 @@
 import type { PersonRef, WorkflowField } from "@/shared/api/generated/model";
 import { Input, Select, Switch } from "@/shared/ui";
 import { PeopleMultiSelect } from "./detail/PeopleMultiSelect";
+import { allowedOptions } from "./visibility";
 
 export type Values = Record<string, unknown>;
 
@@ -16,14 +17,14 @@ export function visible(field: WorkflowField, values: Values): boolean {
 export const shown = (field: WorkflowField, values: Values): unknown => (field.key in values ? values[field.key] : field.default ?? (field.kind === "multi" || field.kind === "people" ? [] : ""));
 
 /** One field of a setup section, by its kind. A greyed option cannot be picked; a person list is the CRM's users, never pre-filled. */
-export function FieldInput({ field, value, onChange, people, readOnly }: { field: WorkflowField; value: unknown; onChange: (v: unknown) => void; people: PersonRef[]; readOnly?: boolean }) {
+export function FieldInput({ field, value, onChange, people, readOnly, siblings = {} }: { field: WorkflowField; value: unknown; onChange: (v: unknown) => void; people: PersonRef[]; readOnly?: boolean; siblings?: Values }) {
   const label = field.label;
   if (field.kind === "dropdown") {
     return (
       <Select aria-label={label} value={String(value ?? "")} disabled={readOnly} onChange={(e) => onChange(e.target.value)}>
         {field.required ? null : <option value="">Not set</option>}
         {field.required && !value ? <option value="">Choose…</option> : null}
-        {(field.options ?? []).map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}{o.disabled && !o.label.endsWith(")") ? " (not available yet)" : ""}</option>)}
+        {allowedOptions(field, siblings).map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}{o.disabled && !o.label.endsWith(")") ? " (not available yet)" : ""}</option>)}
       </Select>
     );
   }
