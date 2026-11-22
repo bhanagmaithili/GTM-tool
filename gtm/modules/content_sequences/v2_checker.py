@@ -44,7 +44,7 @@ def _text(value: Any) -> str | None:
 def _brief(src: Source) -> dict[str, Any]:
     raw = src.brief
     out = {"topic": _text(raw.get("topic")) or _text(src.theme), "reader": _text(raw.get("reader")), "angle": _text(raw.get("angle")), "call_to_action": _text(raw.get("call_to_action") or raw.get("cta")),
-           "proof_points": [p for p in raw.get("proof_points") or [] if _text(p)]}  # fmt: skip
+           "proof_points": [p.strip() for p in raw.get("proof_text") or raw.get("proof_points") or [] if _text(p)]}  # fmt: skip  # the claim text the owner typed wins over the ticked labels (H6)
     out["notes"] = _text(src.settings.get("brief_notes"))  # ONLY what the wiring hands in for the Checker (a comparison page's "Not stated publicly" rule); the slot's own notes, timing, planned_on and keywords are the CRM's and never go
     return {k: v for k, v in out.items() if v}
 

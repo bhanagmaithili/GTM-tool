@@ -139,3 +139,54 @@ def test_the_reader_flags_a_cut_off_draft_and_a_partial_and_returns_none_without
     assert "may be cut off" in v2_longform.read_longform(cut).history
     assert "Studio said: output: meta_description over 155 characters" in v2_longform.read_longform(cut, "partial", ["output: meta_description over 155 characters"]).history
     assert v2_longform.read_longform({"title": "t"}) is None and v2_longform.read_longform(None) is None and v2_longform.read_longform({"body_md": "  "}) is None
+
+
+CLAIMS = ["Implementation work is repeatable across customers", "Automation removes manual configuration steps"]
+
+
+def _only_text(**more) -> dict:
+    return {**{k: v for k, v in BRIEF.items() if k != "proof_points"}, "proof_text": CLAIMS, **more}
+
+
+def test_proof_text_alone_builds_the_proof_points_and_passes_the_gate():
+    out = v2_longform.build_longform(_src(brief=_only_text()))  # before: Refused 'missing brief.proof_points' (the ticked labels were the only source read)
+    assert out["brief"]["proof_points"] == CLAIMS
+    run = type("Run", (), {"brief": _only_text(), "theme": None, "notes": None, "agent_state": None, "agent_message": None})()
+    assert v2_inputs.sketch_gap(run, "longform", "article", "T", "Blog articles") is None  # the real binding's pre-send gate
+
+
+def test_proof_text_wins_over_labels_and_labels_alone_still_work_and_neither_is_refused_by_name():
+    assert v2_longform.build_longform(_src(brief=_only_text(proof_points=["Approved customer numbers"])))["brief"]["proof_points"] == CLAIMS
+    assert v2_longform.build_longform(_src(brief={**BRIEF, "proof_text": []}))["brief"]["proof_points"] == BRIEF["proof_points"]
+    with pytest.raises(Refused, match=r"missing brief\.proof_points"):
+        v2_longform.build_longform(_src(brief=_only_text(proof_text=[" "], proof_points=[])))
+    run = type("Run", (), {"brief": {**BRIEF, "proof_points": [], "proof_text": []}, "theme": None, "notes": None})()
+    assert "brief.proof_points" in (v2_inputs.sketch_gap(run, "longform", "article", "T", "Blog articles") or "")
+
+
+NOTES = "Rival's pricing page lists three tiers.\n\n  Rival's docs say SSO is Enterprise only.  \n\nRival's pricing page lists three tiers."
+
+
+def test_rival_blocks_come_after_the_crms_facts_and_are_the_first_trimmed_when_the_facts_fill_the_room():
+    brief = {**BRIEF, "competitor": "Rival Inc", "competitor_notes": NOTES}
+    out = v2_longform.build_longform(_src(kind="comparison_page", brief=brief))  # OLD: ~90 000 characters of facts
+    assert v2_inputs.size_of(out) <= v2_longform.BUDGET and out["approved_facts"][0].startswith("Beacon fact number 0")
+
+
+def test_a_comparison_reads_the_slot_briefs_competitor_and_notes_and_the_research():
+    brief = {**BRIEF, "competitor": "Rival Inc", "competitor_notes": NOTES}
+    out = v2_longform.build_longform(_src(kind="comparison_page", brief=brief, old={k: v for k, v in OLD.items() if k != "competitor_claims"}))  # only competitor + competitor_notes
+    assert v2_longform.COMPARISON_RULE in out["brief"]["notes"]
+    rivals = [f for f in out["approved_facts"] if f.startswith("Rival Inc: ")]
+    assert rivals == ["Rival Inc: Rival's pricing page lists three tiers.", "Rival Inc: Rival's docs say SSO is Enterprise only."]  # one per block, trimmed, deduped
+    both = v2_longform.build_longform(_src(kind="comparison_page", brief=brief, old={**OLD, "approved_facts": FACTS[:5], "competitor_research": ["Rival ships a Slack app.", {"summary": "Rival SOC 2 is in progress."}, {"x": 1}]}))
+    rivals = [f for f in both["approved_facts"] if f.startswith("Rival Inc: ")]
+    assert rivals[0] == "Rival Inc: Rival supports SSO" and rivals[-2:] == ["Rival Inc: Rival ships a Slack app.", "Rival Inc: Rival SOC 2 is in progress."] and len(rivals) == len(set(rivals))
+    assert [f for f in v2_longform.build_longform(_src(kind="comparison_page", brief=brief, old={**OLD, "approved_facts": FACTS[:5], "competitor_research": "One block of research."}))["approved_facts"] if "research" in f] == ["Rival Inc: One block of research."]
+
+
+def test_no_competitor_anywhere_still_refuses_and_other_pieces_ignore_the_keys():
+    with pytest.raises(Refused, match="needs a person: name the competitor"):
+        v2_longform.build_longform(_src(kind="comparison_page", brief={**BRIEF, "competitor_notes": NOTES}))
+    out = v2_longform.build_longform(_src(brief={**BRIEF, "competitor": "Rival Inc", "competitor_notes": NOTES}, old={**OLD, "competitor_research": "text"}))  # an article
+    assert not any("Rival Inc" in f for f in out["approved_facts"]) and v2_longform.COMPARISON_RULE not in out["brief"].get("notes", "")

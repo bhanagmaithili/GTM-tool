@@ -50,13 +50,28 @@ def is_comparison(src: Source) -> bool:
 
 
 def competitor_of(src: Source) -> str | None:
-    return text(src.old.get("competitor")) or text((src.old.get("request") or {}).get("competitor"))
+    return text(src.old.get("competitor")) or text((src.old.get("request") or {}).get("competitor")) or text(src.brief.get("competitor"))  # the slot brief's own key last (mkt-intent)
+
+
+def rival_blocks(src: Source) -> list[str]:
+    """The rival's text blocks, in this order and without repeats: the CRM's competitor_claims, the slot brief's competitor_notes (one block per source, blank-line separated), then competitor_research (a string, or a list of strings / {text|summary|claim})."""
+    raw: list[Any] = list(src.old.get("competitor_claims") or [])
+    notes = src.brief.get("competitor_notes")
+    raw += [b for b in re.split(r"\n\s*\n", notes)] if isinstance(notes, str) else []
+    research = src.old.get("competitor_research")
+    raw += [research] if isinstance(research, str) else list(research) if isinstance(research, list) else []
+    out: list[str] = []
+    for c in raw:
+        body = text(c) if isinstance(c, str) else next((text(c[k]) for k in ("text", "summary", "claim", "statement") if isinstance(c, dict) and text(c.get(k))), None)
+        if body and body not in out:
+            out.append(body)
+    return out
 
 
 def brief_of(src: Source) -> dict[str, Any]:
     raw = src.brief
     out: dict[str, Any] = {"topic": text(raw.get("topic")) or text(src.theme), "reader": text(raw.get("reader")), "angle": text(raw.get("angle")), "call_to_action": text(raw.get("call_to_action") or raw.get("cta")),
-                           "proof_points": [p.strip() for p in raw.get("proof_points") or [] if text(p)]}
+                           "proof_points": [p.strip() for p in raw.get("proof_text") or raw.get("proof_points") or [] if text(p)]}  # the claim text the owner typed wins over the ticked labels (H6)
     notes = [COMPARISON_RULE if is_comparison(src) else "", PILLAR_NOTE if "pillar" in f"{src.channel} {src.channel_type}".lower() else ""]
     out["notes"] = " ".join(n for n in notes if n)  # the CRM's own slot notes never go
     return {k: v for k, v in out.items() if v}
@@ -71,10 +86,6 @@ def voice_of(src: Source) -> dict[str, Any]:
     return {k: v for k, v in {"author": author, "samples": samples[:3]}.items() if v} if samples else dict(DEFAULT_VOICE)
 
 
-def _claim_text(c: Any) -> str | None:
-    return text(c) if isinstance(c, str) else next((text(c[k]) for k in ("text", "claim", "statement") if isinstance(c, dict) and text(c.get(k))), None)
-
-
 def facts_of(src: Source, room: int) -> list[Any]:
     """The approved facts (then, for a comparison, the rival's claims) that fit in ``room`` characters. src.fact_ids keeps 'approved_facts[i]' (or F<i>) -> the CRM's fact_id."""
     out: list[Any] = []
@@ -84,19 +95,18 @@ def facts_of(src: Source, room: int) -> list[Any]:
         real, body = str(f.get("fact_id") or f.get("id") or ""), text(f.get("text") or f.get("fact") or f.get("statement"))
         key = f"F{len(out) + 1}" if FACTS_AS_OBJECTS else f"approved_facts[{len(out)}]"
         item: Any = {"id": f"F{len(out) + 1}", "fact": body} if FACTS_AS_OBJECTS else body
-        if not real or not body or used + len(json.dumps(item, ensure_ascii=False)) + 1 > room:
+        if not real or not body or used + len(json.dumps(item, ensure_ascii=False)) + 2 > room:
             continue
         out.append(item)
         ids[key] = real
-        used += len(json.dumps(item, ensure_ascii=False)) + 1
+        used += len(json.dumps(item, ensure_ascii=False)) + 2
     if is_comparison(src):
         rival = competitor_of(src) or "the competitor"
-        for c in src.old.get("competitor_claims") or []:
-            body = _claim_text(c)
+        for body in rival_blocks(src):
             item = {"id": f"F{len(out) + 1}", "fact": f"{rival}: {body}"} if FACTS_AS_OBJECTS else f"{rival}: {body}"
-            if body and used + len(json.dumps(item, ensure_ascii=False)) + 1 <= room:
+            if body and used + len(json.dumps(item, ensure_ascii=False)) + 2 <= room:
                 out.append(item)
-                used += len(json.dumps(item, ensure_ascii=False)) + 1
+                used += len(json.dumps(item, ensure_ascii=False)) + 2
     src.fact_ids.clear()
     src.fact_ids.update(ids)
     return out

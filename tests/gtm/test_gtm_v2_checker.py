@@ -191,3 +191,13 @@ def test_the_dry_run_shows_key_names_and_sizes_and_never_a_value():
     assert not any(word in json.dumps(seen) for word in ("Acme", "Enterprise SaaS", "Beacon fact"))
     refused = v2_checker.dry_run(_case(accounts=()))
     assert refused["refusal"] == v2_casestudy.NO_CUSTOMER and refused["keys"] == {}
+
+
+def test_proof_text_alone_gives_the_checkers_proof_points_and_labels_still_work():
+    claims = ["Beacon executes work inside the product", "Automation removes manual steps"]
+    only_text = {**{k: v for k, v in BRIEF.items() if k != "proof_points"}, "proof_text": claims}  # before: Refused 'missing brief.proof_points'
+    assert v2_checker.build(_src(brief=only_text))["brief"]["proof_points"] == claims
+    assert v2_checker.build(_src(brief={**BRIEF, "proof_text": claims}))["brief"]["proof_points"] == claims
+    assert v2_checker.build(_src())["brief"]["proof_points"] == BRIEF["proof_points"]
+    with pytest.raises(Refused, match=r"missing brief\.proof_points"):
+        v2_checker.build(_src(brief={**only_text, "proof_text": []}))
