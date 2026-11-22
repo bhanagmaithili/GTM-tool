@@ -119,3 +119,17 @@ def test_a_fast_failed_reply_with_no_agent_call_costs_nothing_against_the_cap():
     assert agent_spend.cost_of(N(usage=None, tokens_or_credits=None, status="failed", execution_id=None), 0.5) == 0.0  # failed before anything was sent
     assert agent_spend.cost_of(N(usage={"agent_calls": 1}, tokens_or_credits=None, status="succeeded", execution_id="e2"), 0.5) == 0.5  # a real call still counts
     assert agent_spend.cost_of(N(usage={"agent_calls": 2, "cost_usd": 0.8}, tokens_or_credits=None, status="succeeded", execution_id="e3"), 0.5) == 0.8
+
+
+async def test_a_named_agent_without_a_builder_is_refused_never_sent_the_old_payload(api, db_session, monkeypatch):
+    _channel(monkeypatch, on=True, setup=_tpl("made-up-agent"))
+    db_session.add(StudioJobSlotRecord(key="marketing.agent.made-up-agent", kind="agent", schedule="", enabled=True, studio_id="id-x"))
+    await db_session.flush()
+    queued, _ = await _queue_one(api, db_session)
+
+    async def no_refusal(*a, **k):
+        return None
+
+    monkeypatch.setattr(agent_spend, "refuse", no_refusal)
+    with pytest.raises(StudioError, match="no input builder for the agent 'made-up-agent'"):
+        await agent.build(db_session, queued[0], datetime(2026, 11, 22, 9, 0))

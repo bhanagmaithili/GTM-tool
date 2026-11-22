@@ -170,8 +170,13 @@ async def apply(session: Any, studio: Any, run: Any, seq: Any, piece: Any, paylo
     from gtm.modules.sourcing.settings import load  # noqa: PLC0415
 
     request = studio.request or {}
-    spec = SPECS.get(str(request.get("studio_agent") or ""))
-    if spec is None or spec.legacy or request.get("agent") != "pipeline":
+    name = str(request.get("studio_agent") or "")
+    if not name or name == "stub (test)" or request.get("agent") != "pipeline":  # the in-CRM stub answers locally and needs no input
+        return payload
+    spec = SPECS.get(name)
+    if spec is None:  # a named agent with no parity-tested builder never runs Live and never falls back to the old payload
+        raise StudioError(f"Not sent to Studio: there is no input builder for the agent '{name}' yet, so it cannot run live. Nothing was spent.")
+    if spec.legacy:
         return payload
     entry = channel_types.entry_of(seq.channel)
     settings = (await load(session)).event_sweeps or {}
