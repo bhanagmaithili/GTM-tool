@@ -286,3 +286,36 @@ def _stand_in_ready_audit(monkeypatch):
         return {"would_run": True, "refusal": None, "warnings": [], "keys": keys, "total_chars": 990, "missing": []}
 
     _stand_in(monkeypatch, "audits_preflight", dry_run=ready)
+
+
+def test_the_ai_answers_defaults_name_the_drafter_the_short_checker_and_no_packager_so_no_stage_says_refused():
+    from gtm.modules.content_sequences import agent_binding
+
+    template = channel_template.defaults_for("ai_answers")
+    steps = {s.label: s for s in template.steps}
+    assert steps["Draft"].studio_agent == "ai-answer" and steps["Author review"].agent_action == "checker" and steps["Author review"].studio_agent == "checker-short-formats"
+    assert steps["Publish"].agent_action == "none" and steps["Publish"].studio_agent is None and steps["Track results"].studio_agent is None and steps["Gap analysis"].studio_agent is None
+    rows = {r["stage"]: r for r in agent_binding.preflight(template)}
+    assert rows["draft"]["agent"] == "ai-answer" and rows["recheck"]["agent"] == "checker-short-formats" and "package" not in rows  # published by hand: nothing to run, so nothing "would be refused"
+    assert all(r["kind"] != "none" for r in rows.values())
+
+
+async def test_the_new_flow_can_be_switched_on_for_the_audit_and_for_ai_answers(api, db_session):
+    await _loaded(db_session)
+    _, ceo = await _person(db_session, "ceo")
+    for prefix in ("Technical SEO", "AI answers"):
+        url = f"{BASE}/channels/{(await _channel(db_session, prefix)).id}"
+        on = await api.put(url + "/new-flow", json={"on": True}, headers=ceo)
+        assert on.status_code == 200 and on.json()["channel"]["new_flow"] is True, (prefix, on.text)
+        assert "unbound" not in on.text and "Pick the agent" not in on.text
+        assert (await api.put(url + "/new-flow", json={"on": False}, headers=ceo)).status_code == 200
+
+
+def test_going_live_gives_the_ai_answers_steps_their_agents_and_leaves_the_automatic_steps_alone():
+    from gtm.modules.marketing_plan import agent_defaults
+
+    plan = agent_defaults.Plan(research=None, draft="ai-answer", checker="checker-short-formats", package=None)
+    live = {s.label: s for s in agent_defaults.go_live(channel_template.defaults_for("ai_answers").steps, plan)}
+    assert live["Draft"].studio_agent == "ai-answer" and live["Track results"].studio_agent is None and live["Author review"].studio_agent == "checker-short-formats"
+    back = {s.label: s for s in agent_defaults.go_test(list(live.values()))}
+    assert back["Draft"].studio_agent == agent_defaults.STUB and back["Track results"].studio_agent is None

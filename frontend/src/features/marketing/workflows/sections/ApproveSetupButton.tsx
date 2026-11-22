@@ -23,7 +23,7 @@ export function ApproveSetupButton({ data, showStatus = true }: { data: Workflow
   if (!meCan(me, "marketing_admin") || (view && !view.editable)) return null;
   const a = view?.approval;
   const approved = a?.status === "approved";
-  const reason = approved ? null : view ? approveReason(data, view.saved) : "The setup could not load, so it cannot be approved now.";
+  const reason = approved ? null : view ? approveReason(data, view.saved || data.type?.key === "audit") : "The setup could not load, so it cannot be approved now.";
   const ready = !reason && data.channel.template_ready === true;
   const act = (on: boolean) => { setError(null); approve(on, { onSuccess: () => { setConfirming(false); toast.success(on ? "Setup approved. Nothing was started." : "Approval withdrawn."); }, onError: setError }); };
   return (

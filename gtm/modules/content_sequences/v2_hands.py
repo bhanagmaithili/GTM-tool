@@ -7,7 +7,7 @@ from typing import Any
 
 from contextvars import ContextVar
 
-from gtm.modules.content_sequences import v2_checker, v2_community, v2_email, v2_framer, v2_linkedin, v2_longform, v2_registry, v2_script
+from gtm.modules.content_sequences import v2_ai_answer, v2_checker, v2_community, v2_email, v2_framer, v2_linkedin, v2_longform, v2_registry, v2_script
 from gtm.modules.content_sequences.v2_common import LIMITS, Source, _head, _piece, _signed, _cta, _text, _brief, _facts
 from gtm.modules.content_sequences.v2_specs import SPECS, Spec
 
@@ -47,7 +47,7 @@ def _community_check_build(src: Source, room: int) -> dict[str, Any]:
 
 
 def _community_read(parsed: dict[str, Any], result: dict[str, Any], out: dict[str, Any]) -> dict[str, Any]:
-    if "answer_md" not in result:
+    if "answer_md" not in result or _workflow(parsed).replace("-", " ").replace("_", " ").find("ai answer") >= 0:  # the AI answers drafter has its own reader
         return out
     read = v2_community.read(result, None)
     if read is None or read.problems:
@@ -73,6 +73,29 @@ v2_registry.register("linkedin-packager", _linkedin_build, _linkedin_read, SPECS
 v2_registry.register("community-answer", _community_build, _community_read, SPECS["community-answer"])
 v2_registry.register_variant("checker-short-formats", "community", _community_check_build, v2_community.CHECK_SPEC)
 v2_registry.register("script-drafter", _script_build, _script_read, SPECS["script-drafter"])
+
+
+# ---- AI answers drafter (a short answer page that closes a citation gap: Studio's 'Mkt v2 AI Answer', slot marketing.agent.ai-answer)
+def _ai_answer_build(src: Source, room: int) -> dict[str, Any]:
+    return v2_ai_answer.build(src)
+
+
+def _is_ai_answer(parsed: dict[str, Any]) -> bool:
+    return "ai answer" in _workflow(parsed).replace("-", " ").replace("_", " ")
+
+
+def _ai_answer_read(parsed: dict[str, Any], result: dict[str, Any], out: dict[str, Any]) -> dict[str, Any]:
+    if not _is_ai_answer(parsed):
+        return out
+    read = v2_ai_answer.read(result)
+    if read is None:
+        return _partial(out, parsed, ["Studio sent back no answer text."])
+    if read.problems:
+        return _partial(out, parsed, read.problems)
+    return {**out, "draft": {"title": read.title, "body": read.body}, **({"brief": read.history} if read.history else {})}
+
+
+v2_registry.register(v2_ai_answer.NAME, _ai_answer_build, _ai_answer_read, v2_ai_answer.SPEC)
 
 
 # ---- A module whose own build() starts from the common builder (v2_email calls v2_inputs.shape for its drafter and packager): the registered build is the module's own; a call to shape() from INSIDE it reaches the common builder.
@@ -125,7 +148,7 @@ def _brevo_read(parsed: dict[str, Any], result: dict[str, Any], out: dict[str, A
 
 
 def _longform_read(parsed: dict[str, Any], result: dict[str, Any], out: dict[str, Any]) -> dict[str, Any]:
-    if "longform" not in _workflow(parsed) and not ("body_md" in result and "title" in result and "subject" not in result and "answer_md" not in result):
+    if _is_ai_answer(parsed) or "longform" not in _workflow(parsed) and not ("body_md" in result and "title" in result and "subject" not in result and "answer_md" not in result):
         return out
     draft = v2_longform.read_longform(result, parsed.get("status"), [str(e) for e in parsed.get("errors") or []])
     if draft is None:

@@ -86,7 +86,7 @@ def preflight(template) -> list[dict[str, str | None]]:  # noqa: ANN001
     acts = actions_of(steps)
 
     def has(stage: str) -> bool:
-        return any(getattr(s, "enabled", True) and (a == ACTION_OF[stage] or (stage == "recheck" and s.kind == "review") or (stage == "package" and s.kind == "publish")) for s, a in zip(steps, acts, strict=True))
+        return any(getattr(s, "enabled", True) and (a == ACTION_OF[stage] or (stage == "recheck" and s.kind == "review") or (stage == "package" and s.kind == "publish" and a != "none")) for s, a in zip(steps, acts, strict=True))
 
     rows = []
     for stage in STAGES:

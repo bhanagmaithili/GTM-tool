@@ -35,7 +35,7 @@ SEED: dict[str, dict[str, str | None]] = {
     "Employee share kit": {"research": None, "draft": "social-drafter", "checker": "checker-short-formats", "package": "internal-chat-packager"},
     "Newsletter": {"research": None, "draft": "email-drafter", "checker": "checker-short-formats", "package": "brevo-packager"},
     "YouTube": _VIDEO, "Prebuilt demo videos": _VIDEO,
-    "AI answers (AEO)": {"research": None, "draft": "longform", "checker": None, "package": None},  # the existing long-form draft path with the ai_answers contract; Gap analysis and Track results are automatic
+    "AI answers (AEO)": {"research": None, "draft": "ai-answer", "checker": "checker-short-formats", "package": None},  # Studio's 'Mkt v2 AI Answer' (a short answer, not long-form), the short-format checker, published by hand; Gap analysis and Track results are automatic
     "Community answers": _COMMUNITY, "Reddit and communities": _COMMUNITY,
 }
 _MOTION = re.compile(r"(?<![A-Za-z0-9])M[1-5](?![A-Za-z0-9])", re.IGNORECASE)
@@ -166,7 +166,7 @@ def go_live(steps: list[Any], plan: Plan) -> list[Any]:
     out = []
     for step in steps:
         update: dict[str, Any] = {}
-        if step.kind == "agent":
+        if step.kind == "agent" and getattr(step, "agent_action", None) not in ("none", "audit"):  # an automatic step (track results, the audit's own run) names no Studio agent
             name = plan.research if _is_research(step) else plan.draft
             if name:
                 update = {"studio_agent": name}
@@ -182,7 +182,9 @@ def go_test(steps: list[Any]) -> list[Any]:
     """The steps back on the stub: every agent step uses it, and the checker / packager agents are cleared (nothing but the stub runs in test)."""
     out = []
     for step in steps:
-        if step.kind == "agent":
+        if step.kind == "agent" and getattr(step, "agent_action", None) in ("none", "audit"):
+            out.append(step)
+        elif step.kind == "agent":
             out.append(step.model_copy(update={"studio_agent": STUB}))
         elif step.studio_agent or step.agent_action in ("checker", "package"):
             out.append(step.model_copy(update={"studio_agent": None, "agent_action": None}))

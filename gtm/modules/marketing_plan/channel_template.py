@@ -247,11 +247,17 @@ TIMING: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 
-# Phase 2 pilot: who does each step and what the agent does, per type and step name: (who, agent_action). "Track results" and "Re-check" are automatic (the monitor / the audit's own re-run), never a person's task.
-ACTIONS: dict[str, dict[str, tuple[str, str]]] = {
-    "ai_answers": {"Gap analysis": ("agent", "gap"), "Draft": ("agent", "draft"), "Track results": ("agent", "none")},
-    "audit": {"Run the audit": ("agent", "audit"), "Triage findings": ("person", "none"), "Fix": ("person", "none"), "Re-check": ("agent", "audit")},
+# Phase 2 pilot: who does each step, what the agent does and which agent it names, per type and step name: (who, agent_action, studio_agent). "Track results" and "Re-check" are automatic (the monitor / the audit's own re-run), never a person's task;
+# AI answers: Draft is the short-answer drafter (Studio's 'Mkt v2 AI Answer'), the check before author review is the short-format checker, and Publish is by hand (action "none": no packager).
+ACTIONS: dict[str, dict[str, tuple[str | None, str, str | None]]] = {
+    "ai_answers": {"Gap analysis": ("agent", "gap", None), "Draft": ("agent", "draft", "ai-answer"), "Author review": (None, "checker", "checker-short-formats"), "Publish": ("person", "none", None), "Track results": ("agent", "none", None)},
+    "audit": {"Run the audit": ("agent", "audit", None), "Triage findings": ("person", "none", None), "Fix": ("person", "none", None), "Re-check": ("agent", "audit", None)},
 }
+
+
+def _acting(type_key: str | None, name: str) -> dict[str, Any]:
+    who, action, agent = ACTIONS.get(type_key or "", {}).get(name, (None, "", None))
+    return {k: v for k, v in {"who": who, "agent_action": action or None, "studio_agent": agent}.items() if v}
 
 
 def defaults_for(type_key: str | None) -> ChannelTemplate:
@@ -260,7 +266,7 @@ def defaults_for(type_key: str | None) -> ChannelTemplate:
     people_only = bool(ctype and ctype.key in NO_AGENT_TYPES)
     timing = TIMING.get(type_key or "", {})
     steps = [TemplateStep(kind=kind_of_step(name), label=name, offset_days=min(n, 365), **({"who": "person"} if people_only else {}), **({"starts": timing[name][0], "due": timing[name][1]} if name in timing else {}),
-                          **({"who": ACTIONS[type_key][name][0], "agent_action": ACTIONS[type_key][name][1]} if name in ACTIONS.get(type_key or "", {}) else {}))
+                          **_acting(type_key, name))
              for n, name in enumerate(ctype.steps if ctype else ())]
     return ChannelTemplate(steps=steps, rhythm="once" if people_only else "weekly")
 

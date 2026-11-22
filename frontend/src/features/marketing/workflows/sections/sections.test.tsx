@@ -142,6 +142,14 @@ describe("Channel template sections", () => {
     expect(h.save.mock.calls[0][0].data).toMatchObject({ owner_id: "u1", persona: "CTOs", rhythm: "custom", interval_days: 10, steps });
   });
 
+  it("approval: an audit that was never saved can be approved in one click (its default steps are its only steps)", () => {
+    h.view = view({ saved: false });
+    const audit = { ...data, type: { key: "audit" }, channel: { id: "c1", template_ready: true, template_gaps: [] } } as unknown as WorkflowChannelDetail;
+    wrap(<SectionApproval data={audit} readOnly={false} />);
+    expect((screen.getByRole("button", { name: "Approve setup" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByTestId("approve-reason")).toBeNull();
+  });
+
   it("approval: Approve setup for a saved setup, who and when once approved, and a prompt when changed since", async () => {
     h.view = view();
     h.approve.mockClear();
