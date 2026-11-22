@@ -33,8 +33,7 @@ export function PlanPage() {
     try {
       setMade([await start(id)]);
     } catch (error) {
-      const said = error instanceof Error && error.message ? error.message : "That didn't work";
-      setMade([said]);
+      const said = error instanceof Error && error.message ? error.message : "That didn't work"; setMade([said]);
       toast.error(said); // never silent: the refusal words show where the person is looking, not only at the top of the page
     } finally {
       setRunning(null);
