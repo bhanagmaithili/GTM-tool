@@ -48,7 +48,7 @@ export function GapsTable({ gaps }: { gaps: Gap[] }) {
                   <td>
                     <div className="flex flex-wrap gap-2">
                       {g.status === "open" ? <><Button disabled={act.isPending} onClick={() => void press(g, "add-to-plan")}>Add to Plan</Button><Button variant="ghost" disabled={act.isPending} onClick={() => void press(g, "ignore")}>Ignore</Button></> : null}
-                      {g.status === "in_plan" ? <Link className="text-brand underline" to="/marketing/content/plan">Open slot</Link> : null}
+                      {g.status === "in_plan" ? <Link className="text-brand underline" to={g.slot_url ?? "/marketing/content/plan"}>Open slot</Link> : null}
                       {g.status === "ignored" ? <Button disabled={act.isPending} onClick={() => void press(g, "reopen")}>Reopen</Button> : null}
                     </div>
                   </td>

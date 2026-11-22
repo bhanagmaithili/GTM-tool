@@ -92,7 +92,7 @@ describe("Site audit page: every state of screen 6 on this screen, in the exact 
     show(<SiteAuditPage />);
     expect(await screen.findByText(note)).toBeTruthy();
     expect(screen.getByText("task due 8 Dec")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open task" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open task" }).getAttribute("href")).toBe("/marketing/my-day");
     expect(screen.queryByRole("button", { name: "Fix it (make a task)" })).toBeNull(); // one task already
   });
 
@@ -114,5 +114,24 @@ describe("Site audit page: every state of screen 6 on this screen, in the exact 
     show(<SiteAuditPage />);
     expect(await screen.findByText("12 weeks stored")).toBeTruthy();
     expect(screen.getByText("20 unmatched pages")).toBeTruthy();
+
+  });
+});
+
+describe("deep links from the API", () => {
+  it("Open task goes to the task_url the API gives", async () => {
+    stubApi(siteAudit({ findings: [finding({ task_id: "t9", task_url: "/marketing/my-day?tab=my_day&task=t9" })] }));
+    show(<SiteAuditPage />);
+    expect((await screen.findByRole("link", { name: "Open task" })).getAttribute("href")).toBe("/marketing/my-day?tab=my_day&task=t9");
+  });
+});
+
+
+describe("unmatched pages", () => {
+  it("a 0 is not shown: there is no source for it yet, and a zero would be a claim the CRM cannot make", async () => {
+    stubApi(siteAudit({ search_console: { property: "sc-domain:beacon.li", last_read: null, weeks_stored: 12, unmatched_pages: 0 } }));
+    show(<SiteAuditPage />);
+    await screen.findByText("12 weeks stored");
+    expect(screen.queryByText(/unmatched pages/)).toBeNull();
   });
 });

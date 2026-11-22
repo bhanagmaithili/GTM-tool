@@ -12,7 +12,7 @@ export function SearchConsoleCard({ sc }: { sc: SiteAudit["search_console"] }) {
         <table className="w-full text-left text-sm"><thead className="text-xs text-fg-muted"><tr><th className="py-2">Measure</th><th>Value</th></tr></thead>
           <tbody>
             <tr className="border-t border-line-subtle"><td className="py-2 pr-3">Clicks, impressions, click rate, position</td><td>{sc.weeks_stored === null ? "Not read yet" : `${sc.weeks_stored} weeks stored`}</td></tr>
-            <tr className="border-t border-line-subtle"><td className="py-2 pr-3">Pages with no click data</td><td>{sc.unmatched_pages === null ? "Not read yet" : `${sc.unmatched_pages} unmatched pages`}</td></tr>
+            {sc.unmatched_pages ? <tr className="border-t border-line-subtle"><td className="py-2 pr-3">Pages with no click data</td><td>{`${sc.unmatched_pages} unmatched pages`}</td></tr> : null}
           </tbody></table>
       ) : null}
     </Card>

@@ -109,3 +109,11 @@ describe("AI answers page: every state of screen 6 on this screen, in the exact 
     expect(screen.getByRole("img", { name: "Weekly citations per engine" }).querySelectorAll("circle").length).toBe(5); // 2 + 2 + 1 points; the missing Google week has none
   });
 });
+
+describe("deep links from the API", () => {
+  it("Open slot goes to the slot_url the API gives", async () => {
+    stubApi(aiAnswers({ gaps: [{ ...gap, status: "in_plan", slot_date: "2026-12-12", slot_url: "/marketing/content/plan?slot=s1" }] }));
+    fireEvent.change(await (async () => { show(<AiAnswersPage />); return screen.findByLabelText(/Status/); })(), { target: { value: "in_plan" } });
+    expect(screen.getByRole("link", { name: "Open slot" }).getAttribute("href")).toBe("/marketing/content/plan?slot=s1");
+  });
+});
