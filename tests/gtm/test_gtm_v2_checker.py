@@ -8,7 +8,7 @@ import pytest
 
 from gtm.modules.content_sequences import v2_casestudy, v2_checker, v2_inputs
 from gtm.modules.content_sequences.v2_inputs import Refused, Source
-from gtm.modules.content_sequences.v2_specs import BUDGET, SPECS
+from gtm.modules.content_sequences.v2_specs import SPECS
 
 LONG = "x" * 700
 BODY = "Enterprise SaaS implementations run late because teams repeat the same manual configuration.\n\n## Why\n\nHandoffs take time."
@@ -36,7 +36,8 @@ def _src(kind="article", channel="Blog", brief=BRIEF, **old) -> Source:
 
 
 def test_before_this_hand_the_long_checker_had_no_builder_and_kept_the_old_payload():
-    assert SPECS["checker"].legacy and v2_inputs.shape("checker", _src()) is None  # the 42-key payload went as it was
+    if SPECS["checker"].legacy:  # until the registry takes this module in, v2_inputs has no builder for it and the 42-key payload goes as it was
+        assert v2_inputs.shape("checker", _src()) is None
     assert v2_checker.SPEC.name == v2_checker.NAME == "checker" and not v2_checker.SPEC.legacy
 
 
@@ -50,7 +51,7 @@ def test_the_checker_gets_exactly_its_keys_and_nothing_of_the_old_payload():
     assert out["client_permissions"] == PERMISSIONS and out["limits"] == {"max_words": 3000}
     text = json.dumps(out)
     assert not any(f'"{gone}"' in text for gone in ("site_map", "source_library", "competitor_claims", "registry_overlap", "request", "accounts", "claims_audit_inputs", "notes\": \"internal", "planned_on", "hand_keywords"))
-    assert v2_inputs.size_of(out) < BUDGET == 20_000 and not v2_checker.missing(out)
+    assert v2_inputs.size_of(out) < 20_000 and not v2_checker.missing(out)  # an ordinary piece is small; the Checker's own limit is 80,000
 
 
 @pytest.mark.parametrize("kind,fmt", [("article", "article"), ("page", "page"), ("listing", "page"), ("comparison_page", "comparison")])
@@ -100,13 +101,13 @@ def test_an_empty_proof_points_list_or_a_brief_with_nothing_in_it_is_refused_by_
 
 def test_facts_are_trimmed_to_fit_and_a_text_too_long_to_check_is_refused():
     many = [{"fact_id": f"id-{i}", "text": f"Beacon fact number {i}: {LONG}", "source_id": f"s{i}"} for i in range(200)]  # ~145,000 characters of facts
-    piece = {"title": "Pillar", "body": "word " * 5000, "kind": "page"}  # a 5,000-word pillar page, 25,000 characters
+    piece = {"title": "Pillar", "body": "word " * 6000, "kind": "page"}  # a 6,000-word pillar page, the Longform maximum: 30,000 characters
     src = _src("page", approved_facts=many, piece=piece)
     out = v2_checker.build(src)
-    weight = v2_inputs.size_of(out) + len(out["piece"]["body_md"])
-    assert 0 < len(out["approved_facts"]) < len(many) and weight <= v2_checker.BUDGET < v2_checker.STUDIO_MAX and len(src.fact_ids) == len(out["approved_facts"])
+    assert 0 < len(out["approved_facts"]) < len(many) and 20_000 < v2_inputs.size_of(out) <= v2_checker.BUDGET < v2_checker.STUDIO_MAX == 80_000 and len(src.fact_ids) == len(out["approved_facts"])  # over the old flat 20,000, under the Checker's own limit
+    assert len(out["approved_facts"]) > 50  # the text is counted once now: the room left goes to facts
     with pytest.raises(Refused, match="too long to check in one call"):
-        v2_checker.build(_src("page", piece={"title": "Pillar", "body": "word " * 8000, "kind": "page"}))
+        v2_checker.build(_src("page", piece={"title": "Pillar", "body": "word " * 16000, "kind": "page"}))
 
 
 def test_a_channels_own_word_limit_wins_over_the_default():
@@ -164,6 +165,20 @@ def test_the_real_answer_becomes_the_crms_check_with_the_problem_rows_and_the_un
     assert v2_checker.read({**ANSWER, "result": {**ANSWER["result"], "verdict": "warn"}})["verdict"] == "flag"
 
 
+def test_a_line_no_approved_fact_supports_is_always_flagged_with_the_line_quoted():
+    check = v2_checker.read(ANSWER)
+    assert check["unsupported_lines"] == ["Automation reduces manual configuration steps"] == v2_checker.unsupported_lines(check)
+    flag = check["checks"][-1]["flags"][0]
+    assert flag["evidence"] == "Automation reduces manual configuration steps" and "Not supported by an approved fact" in flag["issue"] and flag["fix"]
+    # Even when the Checker itself says pass: an unsupported line lowers it to flag, and the line is still quoted.
+    lenient = {**ANSWER, "result": {**ANSWER["result"], "verdict": "pass", "checks": [{"id": "shape", "result": "pass", "detail": "ok"}]}}
+    check = v2_checker.read(lenient)
+    assert check["verdict"] == "flag" and "1 line not supported by an approved fact" in check["summary"] and check["checks"][-1]["flags"][0]["evidence"] == "Automation reduces manual configuration steps"
+    # Every claim supported: a pass stays a pass, with nothing quoted.
+    clean = {**ANSWER, "result": {"verdict": "pass", "checks": [], "claims": [{"claim": "Beacon runs inside the product", "supported": True, "source": "approved_facts[0]"}], "open_questions": []}}
+    assert (v2_checker.read(clean)["verdict"], v2_checker.read(clean)["unsupported_lines"]) == ("pass", [])
+
+
 def test_a_failed_or_fail_fast_answer_is_no_check_and_says_why():
     failed = {"workflow": "Mkt v2 Checker", "crm_run_id": "r1", "status": "failed", "errors": ["field: approved_facts"], "contract_version": "1.0", "result": {}, "usage": {"agent_calls": 0}}
     assert v2_checker.read(failed) is None and "approved_facts" in v2_checker.problem(failed)
@@ -173,7 +188,7 @@ def test_a_failed_or_fail_fast_answer_is_no_check_and_says_why():
 def test_the_dry_run_shows_key_names_and_sizes_and_never_a_value():
     seen = v2_checker.dry_run(_case())
     assert set(seen["keys"]) == {"channel", "channel_type", "step", "format", "piece", "brief", "approved_facts", "client_permissions", "limits", "customer"} and seen["refusal"] is None and seen["missing"] == []
-    assert seen["counted_by_studio"] == seen["total_chars"] + len(BODY) and seen["limit"] == 80_000
+    assert seen["counted_by_studio"] == seen["total_chars"] and seen["limit"] == 80_000  # counted once since the Marketing agent's fix
     assert not any(word in json.dumps(seen) for word in ("Acme", "Enterprise SaaS", "Beacon fact"))
     refused = v2_checker.dry_run(_case(accounts=()))
     assert refused["refusal"] == v2_casestudy.NO_CUSTOMER and refused["keys"] == {}

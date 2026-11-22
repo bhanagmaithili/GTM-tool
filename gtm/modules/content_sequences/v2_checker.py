@@ -30,9 +30,10 @@ FACTS_AS = "strings"  # "strings": approved_facts is a list of plain strings, as
 KEYS = ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "brief", "voice", "approved_facts", "client_permissions", "limits", "customer")
 SPEC = Spec(NAME, None, ("format", "channel", "piece.title", "piece.body_md", "approved_facts", *BRIEF), KEYS)
 MAX_WORDS = 3000  # the Longform drafter's own default (max 6000), and what the real sample sent. The limit the drafter was actually given (settings["max_words"]) wins, so the check holds the text to the same number.
-# Studio's input check for the Checker refuses more than 80,000 characters, and the Marketing agent counts the text twice (CP1, 22 Nov): what is measured here is the payload plus the text once more, kept under 72,000.
+# Studio's input check for the Checker refuses more than 80,000 characters. It counted the text twice until the Marketing agent fixed that (22 Nov, 09:20): the payload is now measured once, as the sender serialises it, and kept
+# under 78,000 to leave room for crm_run_id and the sender's own keys. (v2_specs' flat 20,000 budget does not apply to this workflow; CP1 owns the per-workflow constant there.)
 STUDIO_MAX = 80_000
-BUDGET = 72_000
+BUDGET = 78_000
 TOO_LONG = "Not sent to Studio: the text is too long to check in one call ({n:,} characters as Studio counts them, limit {limit:,}). Shorten it or split the page. Nothing was spent."
 
 
@@ -99,7 +100,7 @@ def handles(kind: str | None) -> bool:
 
 
 def _weight(out: dict[str, Any]) -> int:
-    return size_of(out) + len((out.get("piece") or {}).get("body_md") or "")  # as Studio counts it: the text twice
+    return size_of(out)  # as Studio counts it: the serialised input, once
 
 
 def build(src: Source) -> dict[str, Any]:
@@ -155,13 +156,29 @@ def dry_run(src: Source) -> dict[str, Any]:
             "missing": missing(out) if out else [], "refusal": problem, "legacy": False}  # fmt: skip
 
 
+def unsupported_lines(check: dict[str, Any] | None) -> list[str]:
+    """The lines of the text that no approved fact supports, quoted as the Checker quoted them (its ``claims[]`` with supported false)."""
+    return [line for c in (check or {}).get("claims") or [] if isinstance(c, dict) and c.get("supported") is False and (line := str(c.get("claim") or "").strip())]
+
+
 def read(answer: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The Checker's callback answer as the CRM's own check ({verdict pass|flag|fail, checks with their flags, claims, open_questions, summary}); None when it carries no verdict (a failed or fail-fast answer: see ``problem``).
-    Takes the whole envelope, or its ``result`` alone."""
+    """The Checker's callback answer as the CRM's own check ({verdict pass|flag|fail, checks with their flags, claims, open_questions, summary, unsupported_lines}); None when it carries no verdict (a failed or fail-fast answer:
+    see ``problem``). Takes the whole envelope, or its ``result`` alone.
+
+    A line no approved fact supports is always flagged with the line quoted (Rakesh's requirement, 22 Nov): each is a flag on the "Claims" row (v2_wire) with the line as its evidence, they are listed in ``unsupported_lines``,
+    and a verdict of pass is lowered to flag when there is one, so a text with an unsupported line never reads as clean."""
     env = v2_results.unwrap(answer)
     parsed = answer if isinstance(answer, dict) else {}
     result = env.result if env is not None else parsed.get("result") if isinstance(parsed.get("result"), dict) else parsed
-    return v2_wire.lift(parsed if env is not None else {}, result if isinstance(result, dict) else {}, {}).get("check")
+    check = v2_wire.lift(parsed if env is not None else {}, result if isinstance(result, dict) else {}, {}).get("check")
+    if not isinstance(check, dict):
+        return None
+    lines = unsupported_lines(check)
+    check = {**check, "unsupported_lines": lines}
+    if lines and check.get("verdict") == "pass":
+        n = len(lines)
+        check["verdict"], check["summary"] = "flag", f"Checker: flag. {n} line{'s' if n != 1 else ''} not supported by an approved fact (the Checker's own verdict was pass)."
+    return check
 
 
 def problem(answer: dict[str, Any] | None) -> str | None:
