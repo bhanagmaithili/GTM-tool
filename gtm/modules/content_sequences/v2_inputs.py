@@ -12,7 +12,7 @@ from gtm.modules.content_sequences import v2_registry
 from gtm.modules.content_sequences.v2_common import (  # noqa: F401  (re-exported: the names callers and tests already use)
     COMPANY_PROFILE, CTA_LINK_MISSING, KIND_FORMAT, LIMITS, PREVIEW, SPACE_MISSING, Refused, Source, _brief, _cta, _facts, _fmt, _head, _piece, _signed, _text, _voice, size_of,
 )
-from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS, Spec, budget_of
+from gtm.modules.content_sequences.v2_specs import BUDGET, MAX_CHARS, SPECS, Spec, budget_of  # noqa: F401 - BUDGET is re-exported (v2_script reads v2_inputs.BUDGET)
 
 
 def _build(spec: Spec, src: Source, facts_room: int, build: Any = None) -> dict[str, Any]:
