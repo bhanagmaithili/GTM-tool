@@ -47,3 +47,21 @@ async def no_run(session: AsyncSession, piece: Piece, now: datetime) -> None:
     run = (await session.scalars(select(Run).where(Run.piece_id == piece.id, Run.agent_state.in_(PENDING)).order_by(Run.created_at.desc()).limit(1))).first()
     if run is not None:
         say(session, piece.id, f"Approved. Not packaged: the agent's run for this piece is '{run.agent_state}' ({(run.agent_message or 'no reason recorded').rstrip('.')}), so no package was made. Nothing was started.", now)
+
+
+async def check_after_draft(session: AsyncSession, studio: StudioRunRecord, piece: Piece, run: Run, now: datetime) -> None:
+    """A real v2 draft (a named agent, not the test agent) carries no check of its own, so the template's Check step must start by itself once the draft has landed: ONE Checker run on the new text, through the same gates as a person's Re-check (the checker's slot, the agent switch, the spend cap,
+    one real run in flight). A refusal is said in the piece's History; a run that already has a verdict (the old pipeline answers with one), an empty draft and the stub start nothing. Never raises: a draft is never lost to its check."""
+    from gtm.modules.content_sequences import recheck  # noqa: PLC0415 - recheck imports agent, which imports this module
+
+    if (studio.request or {}).get("studio_agent") in (None, "stub (test)") or piece.check_verdict is not None or not (piece.body or "").strip():
+        return
+    try:
+        async with session.begin_nested():
+            reason = await recheck.why_not(session, piece, run, now)
+            if reason is None:
+                await recheck.start(session, piece, run, why="after_draft", now=now)
+            elif reason not in (recheck.RUNNING, recheck.SAME, recheck.EMPTY, recheck.NOT_PIPELINE, recheck.stage_gate.STUB_NO_STAGE):
+                say(session, piece.id, f"Not checked after the draft: {reason} A person can press Re-check.", now)
+    except Exception:  # noqa: BLE001 - display only: the draft stays
+        return

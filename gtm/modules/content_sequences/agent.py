@@ -304,12 +304,12 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=f"The agent's original draft, kept here if you replace it:\n\n{draft['body']}", created_at=now))
         checker.apply(piece, checked if number == 1 else None, now, replaced=True)  # the check is about the first draft; a replaced body never keeps an older verdict
     if notes:
-        run.notes = f"{run.notes}\n\n" if run.notes else ""
-        run.notes += f"Research notes (agent): {notes}"
+        run.notes = (f"{run.notes}\n\n" if run.notes else "") + f"Research notes (agent): {notes}"
     run.agent_piece_ids = [str(p.id) for p in pieces]
     await backlog_theme.adopt(session, seq, run, now)
     await backlog_theme.link_piece(session, run, now)  # B3: the idea this run took records its piece now, not at the next daily sweep
     run.agent_state = "drafted"
+    await agent_silent.check_after_draft(session, studio, pieces[0], run, now)  # a real v2 draft has no check of its own: the template's Check step starts once, behind the same gates and cap
     if step is not None:  # a retry after a failure: the Draft task the failure made for a person is no longer needed once the agent's draft has landed
         await session.execute(update(tasks).where(tasks.c.system_key == service.task_key(run.id, step.id), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
     await service.close_pipeline_done(session, run, steps, now)  # S1: and the theme task, which the agent already used

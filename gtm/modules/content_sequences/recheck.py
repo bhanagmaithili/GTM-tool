@@ -31,7 +31,7 @@ EMPTY = "There is no draft text to check."
 TIMED_OUT = "The check did not answer, try again."
 NOT_READY = "The Checker is not ready to re-check yet, so this draft was not re-checked. The earlier check is still shown."
 GIVE_UP = timedelta(minutes=10)  # Studio has no error edge for a recheck (a Checker error or timeout ends its run before the CRM post): one that gets no callback stops counting as running after this, so the button comes back
-WHY = {"after_edit": "Re-checked after an edit", "before_review": "Re-checked before review"}
+WHY = {"after_edit": "Re-checked after an edit", "before_review": "Re-checked before review", "after_draft": "Checked after the draft"}
 
 
 def piece_input(piece: Piece) -> dict[str, Any]:

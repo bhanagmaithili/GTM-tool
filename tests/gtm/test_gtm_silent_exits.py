@@ -97,3 +97,12 @@ async def test_a_package_refused_before_studio_leaves_the_run_package_failed_wit
     assert run.agent_state == "package_failed" and package_state.not_packaged(run)  # before: left 'package_queued' for good
     assert any("call-to-action link" in line for line in await _history(db_session, piece.id))
     assert "call-to-action link" in (run.agent_message or "")
+
+
+async def test_a_real_v2_draft_starts_the_template_check_by_itself_once(db_session, monkeypatch):
+    from gtm.modules.content_sequences import recheck as rc
+
+    run, piece = await _drafted(db_session, monkeypatch)
+    checks = [r for r in (await db_session.scalars(select(StudioRunRecord))).all() if (r.request or {}).get("stage") == "recheck"]
+    assert len(checks) == 1 and checks[0].job_slot == "marketing.agent.chk" and checks[0].request["why"] == "after_draft" and checks[0].request["piece_id"] == str(piece.id)  # before: nothing started, 'Checker: not run yet' until a person pressed Re-check
+    assert rc.WHY["after_draft"] == "Checked after the draft"
