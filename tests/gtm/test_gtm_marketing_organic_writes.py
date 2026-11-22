@@ -123,7 +123,7 @@ async def test_add_to_plan_for_a_finding_follows_the_new_flow_and_asking_twice_r
     await db_session.flush()
     one = await api.post(f"{URL}/findings/{finding.id}/add-to-plan", headers=mine)
     two = await api.post(f"{URL}/findings/{finding.id}/add-to-plan", headers=mine)
-    assert one.status_code == 200 and one.json() == two.json()
+    assert one.status_code == 200 and two.status_code == 200 and one.json()["piece_id"] == two.json()["piece_id"] and (one.json()["already"], two.json()["already"]) == (False, True)
     piece = await db_session.get(Piece, uuid.UUID(one.json()["piece_id"]))
     assert piece.kind == "site_fix" and piece.status == "draft"  # a draft: nothing is published or sent
 

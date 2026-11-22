@@ -71,6 +71,8 @@ def run_status(run: AuditRunRecord) -> str:
         return "running"
     if run.status == "failed":
         return "failed"
+    if (run.summary or "").strip().startswith("Partial:"):
+        return "partial"  # the answer was cut off: the findings that came back are kept, said as it was
     if _out(run).get("status") == "error" and not _said(run):
         return "failed"  # an error answer with no reason: plainly failed
     said = (run.summary or "").strip()
@@ -86,6 +88,8 @@ def run_row(run: AuditRunRecord, what: str | None = None) -> RunOut:
         message, todo = "Running now.", "Wait."
     elif status == "failed":
         message, todo = run.error or (run.summary or "").strip() or ("Studio marked the run failed." if _out(run).get("status") == "error" else refusals.no_answer_in_time()), "Run now, or wait for the next run."
+    elif status == "partial":
+        message, todo = (run.summary or "").strip(), "The findings that came back are kept. Run again, with fewer pages."
     elif status == "needs_input":
         message, todo = missing_words(run) or (run.summary or "").strip(), "The builder looks at the preflight; you do nothing."
     else:

@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 BannerKind = Literal["info", "warn", "bad"]
-RunStatus = Literal["done", "needs_input", "failed", "running"]
+RunStatus = Literal["done", "partial", "needs_input", "failed", "running"]
 
 
 class BannerOut(BaseModel):
@@ -96,6 +96,8 @@ class FindingOut(BaseModel):
     task_due: date | None = None
     hidden_below_threshold: bool = Field(False, description="True when the finding is below 'Show findings at least' (kept, no task).")
     fixed_on: date | None = Field(None, description="The day a later audit stopped showing it (for 'Fixed on 1 Dec: please check').")
+    piece_id: uuid.UUID | None = Field(None, description="The Website fix piece made from this finding by Add to Plan (a draft piece, not a Plan slot), while it is open.")
+    piece_url: str | None = Field(None, description="Relative path to open that piece (/marketing/pieces/<id>); the row shows 'Open Website fix' instead of Add to Plan.")
     task_url: str | None = Field(None, description="Relative path to open the task (a real route: /marketing/my-day?tab=my_day&task=<task id>); None when there is no task.")
     note: str | None = Field(None, description="A plain line the person reads on this row, e.g. 'Still there on 1 Dec, although the task was closed on 28 Nov. The task was reopened for Vinay.'")
 
@@ -131,3 +133,6 @@ class SlotAdded(BaseModel):
 
 class PieceMade(BaseModel):
     piece_id: uuid.UUID = Field(description="The Website fix piece made from the finding (asking twice returns the same piece).")
+    piece_url: str = Field(description="Relative path to open it: /marketing/pieces/<id>.")
+    already: bool = Field(False, description="True when the finding already had its Website fix (asking again).")
+    message: str = Field(description="What the person is told: shown as a notice on the page.")

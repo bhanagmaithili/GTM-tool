@@ -27,6 +27,14 @@ NOT_NEW_FLOW_FINDING = 'Not added: this channel is not on the new flow yet. Use 
 NO_FIX_OWNER = "No task made: the channel has no fix owner. Set one under Audit in the channel setup."
 
 
+def website_fix_made() -> str:  # NEW wording (screen 6 has no success line for Add to Plan on a finding)
+    return "Website fix made: it is a draft piece in Pieces. Nothing was published or sent."
+
+
+def website_fix_already() -> str:
+    return "Already made: this finding has a Website fix. Open it from the row."
+
+
 def no_answers(week: date) -> str:
     return f"Monitor not run: BeaconTrack returned no answers for the week of {day(week)}. Nothing was spent."
 

@@ -30,7 +30,7 @@ async def finding_of(session: AsyncSession, finding_id: uuid.UUID) -> FindingRec
 async def out(session: AsyncSession, row: FindingRecord) -> FindingOut:
     channel = await common.channel_of(session, common.AUDIT_TYPE)
     floor = reads_site.RANK[reads_site.threshold_of(channel.setup if channel else {})]
-    return reads_site._row(row, await reads_site._due(session, [row]), floor)  # noqa: SLF001 - the one shape the screen reads
+    return reads_site._row(row, await reads_site._due(session, [row]), floor, await reads_site._pieces(session, [row]))  # noqa: SLF001 - the one shape the screen reads
 
 
 async def _task_open(session: AsyncSession, task_id: uuid.UUID | None) -> bool:
@@ -53,7 +53,7 @@ async def add_to_plan(session: AsyncSession, row: FindingRecord, by: uuid.UUID) 
         raise Conflict("That finding is already closed, so there is nothing to fix.")
     piece = existing or await site_fix.create_from_finding(session, row.id, by)
     await session.commit()
-    return PieceMade(piece_id=piece.id)
+    return PieceMade(piece_id=piece.id, piece_url=f"/marketing/pieces/{piece.id}", already=existing is not None, message=refusals.website_fix_already() if existing is not None else refusals.website_fix_made())
 
 
 async def ignore(session: AsyncSession, row: FindingRecord, by: uuid.UUID) -> FindingOut:

@@ -46,8 +46,13 @@ async def finding_row(session: AsyncSession, finding_id: uuid.UUID) -> Any | Non
 
 
 def _web(address: str | None) -> str | None:
-    parts = urlparse((address or "").strip())
-    return address.strip()[:2000] if address and parts.scheme in ("http", "https") and parts.netloc else None
+    """The page address as a web link. The audits keep a finding's page in one normal form without the scheme ('beacon.li/blog/a'): that is read as https."""
+    text = (address or "").strip()
+    host = text.partition("/")[0]
+    if text and "://" not in text and " " not in text and "." in host:
+        text = f"https://{text}"
+    parts = urlparse(text)
+    return text[:2000] if text and parts.scheme in ("http", "https") and parts.netloc else None
 
 
 async def open_piece(session: AsyncSession, finding_id: uuid.UUID) -> Piece | None:
