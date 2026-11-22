@@ -12,4 +12,5 @@ export type ResearchKeywordSource = typeof ResearchKeywordSource[keyof typeof Re
 export const ResearchKeywordSource = {
   search_console: 'search_console',
   hand: 'hand',
+  research: 'research',
 } as const;

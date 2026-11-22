@@ -32,6 +32,7 @@ import type {
   HTTPValidationError,
   ListResearchParams,
   ListSlotsParams,
+  ResearchAuto,
   ResearchItem,
   ResearchKeywordsIn,
   ResearchList,
@@ -535,6 +536,178 @@ export function useListResearch<TData = Awaited<ReturnType<typeof listResearch>>
 
 
 /**
+ * @summary Research Auto
+ */
+export const getResearchAutoUrl = () => {
+
+
+  
+
+  return `/api/v2/content-plan/research-auto`
+}
+
+export const researchAuto = async ( options?: RequestInit): Promise<ResearchAuto> => {
+  
+  return apiFetch<ResearchAuto>(getResearchAutoUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getResearchAutoQueryKey = () => {
+    return [
+    `/api/v2/content-plan/research-auto`
+    ] as const;
+    }
+
+    
+export const getResearchAutoQueryOptions = <TData = Awaited<ReturnType<typeof researchAuto>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof researchAuto>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getResearchAutoQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof researchAuto>>> = ({ signal }) => researchAuto({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof researchAuto>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ResearchAutoQueryResult = NonNullable<Awaited<ReturnType<typeof researchAuto>>>
+export type ResearchAutoQueryError = unknown
+
+
+export function useResearchAuto<TData = Awaited<ReturnType<typeof researchAuto>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof researchAuto>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof researchAuto>>,
+          TError,
+          Awaited<ReturnType<typeof researchAuto>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useResearchAuto<TData = Awaited<ReturnType<typeof researchAuto>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof researchAuto>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof researchAuto>>,
+          TError,
+          Awaited<ReturnType<typeof researchAuto>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useResearchAuto<TData = Awaited<ReturnType<typeof researchAuto>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof researchAuto>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Research Auto
+ */
+
+export function useResearchAuto<TData = Awaited<ReturnType<typeof researchAuto>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof researchAuto>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getResearchAutoQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The CEO's setting 'Research runs by itself on new slots' (ships OFF): a real, paid run can start without a person pressing anything, so only the CEO turns it on. Turning it off is the CEO's too.
+ * @summary Save Research Auto
+ */
+export const getSaveResearchAutoUrl = () => {
+
+
+  
+
+  return `/api/v2/content-plan/research-auto`
+}
+
+export const saveResearchAuto = async (researchAuto: ResearchAuto, options?: RequestInit): Promise<ResearchAuto> => {
+  
+  return apiFetch<ResearchAuto>(getSaveResearchAutoUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      researchAuto,)
+  }
+);}
+
+
+
+
+export const getSaveResearchAutoMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveResearchAuto>>, TError,{data: ResearchAuto}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveResearchAuto>>, TError,{data: ResearchAuto}, TContext> => {
+
+const mutationKey = ['saveResearchAuto'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveResearchAuto>>, {data: ResearchAuto}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveResearchAuto(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveResearchAutoMutationResult = NonNullable<Awaited<ReturnType<typeof saveResearchAuto>>>
+    export type SaveResearchAutoMutationBody = ResearchAuto
+    export type SaveResearchAutoMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Research Auto
+ */
+export const useSaveResearchAuto = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveResearchAuto>>, TError,{data: ResearchAuto}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveResearchAuto>>,
+        TError,
+        {data: ResearchAuto},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveResearchAutoMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Approve Research
  */
 export const getApproveResearchUrl = (runId: string,) => {
@@ -1311,6 +1484,77 @@ export const usePutSlotPublishOn = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPutSlotPublishOnMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Run research now: ONE paid Studio run of the Research agent for this slot (the UI asks first). Works whatever 'Research runs by itself' says; every real-call gate still holds (new-flow channel, Live agent mode, the agent switch, a ready slot, the spend cap). Starts no draft.
+ * @summary Run Research Now
+ */
+export const getRunResearchNowUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-plan/slots/${runId}/research/run`
+}
+
+export const runResearchNow = async (runId: string, options?: RequestInit): Promise<SlotItem> => {
+  
+  return apiFetch<SlotItem>(getRunResearchNowUrl(runId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRunResearchNowMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runResearchNow>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runResearchNow>>, TError,{runId: string}, TContext> => {
+
+const mutationKey = ['runResearchNow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runResearchNow>>, {runId: string}> = (props) => {
+          const {runId} = props ?? {};
+
+          return  runResearchNow(runId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunResearchNowMutationResult = NonNullable<Awaited<ReturnType<typeof runResearchNow>>>
+    
+    export type RunResearchNowMutationError = HTTPValidationError
+
+    /**
+ * @summary Run Research Now
+ */
+export const useRunResearchNow = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runResearchNow>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runResearchNow>>,
+        TError,
+        {runId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRunResearchNowMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

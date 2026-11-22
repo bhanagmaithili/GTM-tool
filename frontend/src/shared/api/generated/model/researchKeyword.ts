@@ -4,7 +4,10 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ResearchKeywordIntent } from './researchKeywordIntent';
+import type { ResearchKeywordPriority } from './researchKeywordPriority';
 import type { ResearchKeywordSource } from './researchKeywordSource';
+import type { ResearchKeywordWhy } from './researchKeywordWhy';
 
 export interface ResearchKeyword {
   /** @minimum 0 */
@@ -14,10 +17,16 @@ export interface ResearchKeyword {
    * @minimum 0
    */
   impressions?: number;
+  /** The Research agent's intent word for the keyword (problem, solution, comparison...); only for source research. */
+  intent?: ResearchKeywordIntent;
   /**
    * @minLength 1
    * @maxLength 200
    */
   keyword: string;
+  /** The Research agent's priority (high, medium, low). */
+  priority?: ResearchKeywordPriority;
   source?: ResearchKeywordSource;
+  /** Why the Research agent picked it, in its own words. */
+  why?: ResearchKeywordWhy;
 }

@@ -15,7 +15,10 @@ import type { SlotItemPieceTitle } from './slotItemPieceTitle';
 import type { SlotItemPlannedOn } from './slotItemPlannedOn';
 import type { SlotItemPublishOn } from './slotItemPublishOn';
 import type { ResearchKeyword } from './researchKeyword';
+import type { SlotItemResearchNote } from './slotItemResearchNote';
+import type { SlotResearchSource } from './slotResearchSource';
 import type { SlotItemResearchState } from './slotItemResearchState';
+import type { SlotItemResearchStatus } from './slotItemResearchStatus';
 import type { SlotItemSlotState } from './slotItemSlotState';
 import type { SlotItemStepKind } from './slotItemStepKind';
 import type { SlotItemStepPersonId } from './slotItemStepPersonId';
@@ -45,7 +48,14 @@ export interface SlotItem {
   project?: boolean;
   publish_on: SlotItemPublishOn;
   research_keywords?: ResearchKeyword[];
+  /** Why the research did not finish, in plain words. */
+  research_note?: SlotItemResearchNote;
+  research_sources?: SlotResearchSource[];
   research_state?: SlotItemResearchState;
+  /** The Studio Research agent's run for this slot. */
+  research_status?: SlotItemResearchStatus;
+  /** Up to 5 suggested themes from the Research agent's questions and gaps: one click fills the brief topic. */
+  research_themes?: string[];
   run_id: string;
   sequence_name: string;
   slot_state: SlotItemSlotState;

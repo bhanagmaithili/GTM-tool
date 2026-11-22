@@ -92715,6 +92715,20 @@
         "title": "RequestCreate",
         "type": "object"
       },
+      "ResearchAuto": {
+        "properties": {
+          "on": {
+            "description": "True: research runs by itself when a slot is made (the CEO's setting; ships OFF). A person can always press Run research now.",
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "ResearchAuto",
+        "type": "object"
+      },
       "ResearchItem": {
         "properties": {
           "channel": {
@@ -92808,20 +92822,57 @@
             "title": "Impressions",
             "type": "integer"
           },
+          "intent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Research agent's intent word for the keyword (problem, solution, comparison...); only for source research.",
+            "title": "Intent"
+          },
           "keyword": {
             "maxLength": 200,
             "minLength": 1,
             "title": "Keyword",
             "type": "string"
           },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Research agent's priority (high, medium, low).",
+            "title": "Priority"
+          },
           "source": {
             "default": "search_console",
             "enum": [
               "search_console",
-              "hand"
+              "hand",
+              "research"
             ],
             "title": "Source",
             "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the Research agent picked it, in its own words.",
+            "title": "Why"
           }
         },
         "required": [
@@ -102494,6 +102545,25 @@
             "title": "Research Keywords",
             "type": "array"
           },
+          "research_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the research did not finish, in plain words.",
+            "title": "Research Note"
+          },
+          "research_sources": {
+            "items": {
+              "$ref": "#/components/schemas/SlotResearchSource"
+            },
+            "title": "Research Sources",
+            "type": "array"
+          },
           "research_state": {
             "default": "none",
             "enum": [
@@ -102504,6 +102574,26 @@
             ],
             "title": "Research State",
             "type": "string"
+          },
+          "research_status": {
+            "default": "none",
+            "description": "The Studio Research agent's run for this slot.",
+            "enum": [
+              "none",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Research Status",
+            "type": "string"
+          },
+          "research_themes": {
+            "description": "Up to 5 suggested themes from the Research agent's questions and gaps: one click fills the brief topic.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Research Themes",
+            "type": "array"
           },
           "run_id": {
             "format": "uuid",
@@ -102813,6 +102903,40 @@
           "last_run"
         ],
         "title": "SlotRead",
+        "type": "object"
+      },
+      "SlotResearchSource": {
+        "properties": {
+          "in_input": {
+            "default": false,
+            "title": "In Input",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "title",
+          "url"
+        ],
+        "title": "SlotResearchSource",
         "type": "object"
       },
       "SlotRunNowResult": {
@@ -133357,6 +133481,67 @@
         ]
       }
     },
+    "/api/v2/content-plan/research-auto": {
+      "get": {
+        "operationId": "research_auto",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchAuto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Research Auto",
+        "tags": [
+          "content-plan"
+        ]
+      },
+      "put": {
+        "description": "The CEO's setting 'Research runs by itself on new slots' (ships OFF): a real, paid run can start without a person pressing anything, so only the CEO turns it on. Turning it off is the CEO's too.",
+        "operationId": "save_research_auto",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchAuto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchAuto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Research Auto",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
     "/api/v2/content-plan/research/{run_id}/approve": {
       "post": {
         "operationId": "approve_research",
@@ -133785,6 +133970,50 @@
           }
         },
         "summary": "Put Slot Publish On",
+        "tags": [
+          "content-plan"
+        ]
+      }
+    },
+    "/api/v2/content-plan/slots/{run_id}/research/run": {
+      "post": {
+        "description": "Run research now: ONE paid Studio run of the Research agent for this slot (the UI asks first). Works whatever 'Research runs by itself' says; every real-call gate still holds (new-flow channel, Live agent mode, the agent switch, a ready slot, the spend cap). Starts no draft.",
+        "operationId": "run_research_now",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Research Now",
         "tags": [
           "content-plan"
         ]
