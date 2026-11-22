@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { PublishRowBrevo } from './publishRowBrevo';
 import type { PublishRowChannel } from './publishRowChannel';
 import type { PublishRowDestination } from './publishRowDestination';
 import type { PublishRowFramer } from './publishRowFramer';
@@ -17,6 +18,8 @@ import type { PublishRowPublishDate } from './publishRowPublishDate';
 import type { PublishRowState } from './publishRowState';
 
 export interface PublishRow {
+  /** Newsletter (Brevo) pieces only: the package as a draft campaign and the draft's id, once made. */
+  brevo?: PublishRowBrevo;
   /** A person may mark it posted now (LinkedIn by hand only). */
   can_mark_posted: boolean;
   channel: PublishRowChannel;

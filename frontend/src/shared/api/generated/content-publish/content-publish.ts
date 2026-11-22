@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BrevoDraft,
   ContentPieceDetail,
   FramerDraftIn,
   FramerView,
@@ -431,6 +432,77 @@ export const usePutPublishSettings = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPutPublishSettingsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Newsletter: make the Brevo draft from the agent's package, or update the draft already made. DRAFT ONLY: nothing is sent, scheduled or changed in status; a second press updates the same draft. Same who-may as the other Publish writes.
+ * @summary Make Brevo Draft
+ */
+export const getMakeBrevoDraftUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-publish/${pieceId}/brevo-draft`
+}
+
+export const makeBrevoDraft = async (pieceId: string, options?: RequestInit): Promise<BrevoDraft> => {
+  
+  return apiFetch<BrevoDraft>(getMakeBrevoDraftUrl(pieceId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getMakeBrevoDraftMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeBrevoDraft>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof makeBrevoDraft>>, TError,{pieceId: string}, TContext> => {
+
+const mutationKey = ['makeBrevoDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof makeBrevoDraft>>, {pieceId: string}> = (props) => {
+          const {pieceId} = props ?? {};
+
+          return  makeBrevoDraft(pieceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MakeBrevoDraftMutationResult = NonNullable<Awaited<ReturnType<typeof makeBrevoDraft>>>
+    
+    export type MakeBrevoDraftMutationError = HTTPValidationError
+
+    /**
+ * @summary Make Brevo Draft
+ */
+export const useMakeBrevoDraft = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeBrevoDraft>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof makeBrevoDraft>>,
+        TError,
+        {pieceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getMakeBrevoDraftMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

@@ -13116,6 +13116,145 @@
         "title": "Breakup",
         "type": "object"
       },
+      "BrevoDraft": {
+        "description": "Newsletter pieces: the agent's Brevo package as it would become a draft campaign, and the draft if one was made. The CRM never sends, schedules or changes the status of a campaign.",
+        "properties": {
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Brevo's id for the draft the CRM made.",
+            "title": "Campaign Id"
+          },
+          "campaign_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Url"
+          },
+          "can_create": {
+            "description": "A Brevo package is ready and the piece is approved: the button shows.",
+            "title": "Can Create",
+            "type": "boolean"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tracked link in the package.",
+            "title": "Link"
+          },
+          "list_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "List Ids",
+            "type": "array"
+          },
+          "made_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made At"
+          },
+          "preheader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preheader"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it cannot be made yet: what is missing, in plain words.",
+            "title": "Reason"
+          },
+          "sender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name and address, as in the package.",
+            "title": "Sender"
+          },
+          "status_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'Draft in Brevo, not sent' once a draft exists.",
+            "title": "Status Text"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "can_create"
+        ],
+        "title": "BrevoDraft",
+        "type": "object"
+      },
       "BrevoListRow": {
         "properties": {
           "id": {
@@ -24447,6 +24586,7 @@
               "link_made",
               "step_approved",
               "publish_details",
+              "brevo_draft",
               "publish_sent",
               "stage_approved",
               "tracked_link",
@@ -87380,6 +87520,17 @@
       },
       "PublishRow": {
         "properties": {
+          "brevo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrevoDraft"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Newsletter (Brevo) pieces only: the package as a draft campaign and the draft's id, once made."
+          },
           "can_mark_posted": {
             "description": "A person may mark it posted now (LinkedIn by hand only).",
             "title": "Can Mark Posted",
@@ -133957,6 +134108,50 @@
           }
         },
         "summary": "Put Publish Settings",
+        "tags": [
+          "content-publish"
+        ]
+      }
+    },
+    "/api/v2/content-publish/{piece_id}/brevo-draft": {
+      "post": {
+        "description": "Newsletter: make the Brevo draft from the agent's package, or update the draft already made. DRAFT ONLY: nothing is sent, scheduled or changed in status; a second press updates the same draft. Same who-may as the other Publish writes.",
+        "operationId": "make_brevo_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrevoDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Brevo Draft",
         "tags": [
           "content-publish"
         ]
