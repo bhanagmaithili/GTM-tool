@@ -37,7 +37,10 @@ def run_status(run: AuditRunRecord) -> str:
         return "running"
     if run.status == "failed":
         return "failed"
-    return "needs_input" if run.found == 0 and NEEDS_INPUT.search(run.summary or "") else "done"
+    said = (run.summary or "").strip()
+    if run.found == 0 and said.startswith(("Monitor not run:", "Gaps cannot be found:")):
+        return "failed"  # the monitor refused before any paid call: said in its own words
+    return "needs_input" if run.found == 0 and NEEDS_INPUT.search(said) else "done"
 
 
 def run_row(run: AuditRunRecord, what: str | None = None) -> RunOut:
@@ -46,7 +49,7 @@ def run_row(run: AuditRunRecord, what: str | None = None) -> RunOut:
     if status == "running":
         message, todo = "Running now.", "Wait."
     elif status == "failed":
-        message, todo = run.error or refusals.no_answer_in_time(), "Run now, or wait for the next run."
+        message, todo = run.error or (run.summary or "").strip() or refusals.no_answer_in_time(), "Run now, or wait for the next run."
     elif status == "needs_input":
         message, todo = (run.summary or "").strip(), "The builder looks at the preflight; you do nothing."
     else:

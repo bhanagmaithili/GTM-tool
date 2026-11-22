@@ -80,8 +80,11 @@ async def _banner(session: AsyncSession, audit: AuditRecord | None, runs: list, 
         return BannerOut(kind="warn", text=refusals.NO_COMPETITORS)
     if not runs:
         return BannerOut(kind="info", text=refusals.NEVER_RAN)
+    said = runs[0].message
+    if said.startswith(("Needs input:", "Monitor not run:", "Gaps cannot be found:")):  # the monitor's own refusal, saved on the run in the mock's words: shown as it is
+        return BannerOut(kind="warn" if said.startswith("Gaps") else "bad", text=said)
     if runs[0].status == "needs_input":
-        return BannerOut(kind="bad", text=refusals.needs_input(runs[0].message.removeprefix("Missing required").strip(" :.") or "an input was missing"))
+        return BannerOut(kind="bad", text=refusals.needs_input(said.removeprefix("Missing required").strip(" :.") or "an input was missing"))
     if week is None:
         return BannerOut(kind="warn", text=refusals.no_answers(common.day_of(bt.last_period) or date.today()))
     return None
