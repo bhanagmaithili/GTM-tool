@@ -17,7 +17,7 @@ from gtm.modules.marketing_plan.audit_models import AuditRecord
 from gtm.modules.marketing_plan.models import ChannelRecord
 
 CHANNEL = "Technical SEO"  # the registry name (channel_types.entry_of) of the channel the site audits belong to: the plan channel "Technical SEO and site fixes"
-SECTION, THRESHOLD = "Audit", "min_severity"
+SECTION, THRESHOLD, RUN, FIX_OWNER = "Audit", "min_severity", "run", "fix_owner"
 LEVELS = ("low", "medium", "high")
 DEFAULT = "medium"
 APPLIES = ("site", "website_sanity")  # the audits this channel's threshold governs
@@ -27,6 +27,7 @@ APPLIES = ("site", "website_sanity")  # the audits this channel's threshold gove
 class AuditSetting:
     min_severity: str = DEFAULT
     fix_owner_id: uuid.UUID | None = None
+    run: str = "weekly"  # "weekly" (Monday) or "monthly": the Audit section's Run
     channel_id: uuid.UUID | None = None
 
 
@@ -45,6 +46,11 @@ async def read(session: AsyncSession, audit: AuditRecord) -> AuditSetting:
         sections = (row.setup or {}).get("sections") if isinstance(row.setup, dict) else None
         block = (sections or {}).get(SECTION) or {}
         level = str(block.get(THRESHOLD) or "").strip().lower() if isinstance(block, dict) else ""
-        owner = row.owner_user_id
-        return AuditSetting(level if level in LEVELS else DEFAULT, owner, row.id)
+        owner = row.owner_user_id  # the Fix owner is saved as the channel's owner; a person picked in the section itself wins
+        try:
+            owner = uuid.UUID(str(block.get(FIX_OWNER))) if isinstance(block, dict) and block.get(FIX_OWNER) else owner
+        except ValueError:
+            pass
+        run = str(block.get(RUN) or "").strip().lower() if isinstance(block, dict) else ""
+        return AuditSetting(min_severity=level if level in LEVELS else DEFAULT, fix_owner_id=owner, run="monthly" if run == "monthly" else "weekly", channel_id=row.id)
     return AuditSetting()

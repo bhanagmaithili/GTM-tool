@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import audits_run
+from gtm.modules.marketing_plan import audits_run, audits_setting
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
 from gtm.platform.errors import Unprocessable
 from gtm.platform.types import utc_now_naive
@@ -35,11 +35,43 @@ def period_start(schedule: str, day: int | None, now: datetime) -> datetime | No
     return None
 
 
+async def effective(session: AsyncSession, audit: AuditRecord) -> tuple[str, int | None]:
+    """(schedule, weekday) an audit really follows: the site audits take the Technical SEO channel's Audit > Run (Weekly on Monday | Monthly); every other audit keeps its own row. No fortnightly, no re-check setting: a re-check is the next scheduled run."""
+    if audit.key in audits_setting.APPLIES and audit.schedule in ("weekly", "monthly"):
+        run = (await audits_setting.read(session, audit)).run
+        return (run, 0 if run == "weekly" else None)
+    return audit.schedule, audit.schedule_day
+
+
+def next_start(schedule: str, day: int | None, now: datetime) -> datetime | None:
+    """The beginning of the next period after the one ``now`` is in (UTC); the hourly beat runs the audit at its first tick after it (about 06:00 IST for a Monday)."""
+    began = period_start(schedule, day, now)
+    if began is None:
+        return None
+    if schedule == "daily":
+        return began + timedelta(days=1)
+    if schedule == "weekly":
+        return began + timedelta(days=7)
+    return (began.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+
+async def next_run(session: AsyncSession, audit: AuditRecord, now: datetime | None = None) -> datetime | None:
+    """When this audit will next start by itself (None for a manual or event-driven one, or while it is off): the next period's start, or this period's own when nothing has run in it yet."""
+    now = now or utc_now_naive()
+    schedule, day = await effective(session, audit)
+    began = period_start(schedule, day, now)
+    if began is None or not audit.enabled:
+        return None
+    ran = await session.scalar(select(func.count()).select_from(AuditRunRecord).where(AuditRunRecord.audit_id == audit.id, AuditRunRecord.started_at >= began))
+    return began if not ran else next_start(schedule, day, now)
+
+
 async def due(session: AsyncSession, now: datetime | None = None) -> list[AuditRecord]:
     now = now or utc_now_naive()
     out = []
     for audit in await session.scalars(select(AuditRecord).where(AuditRecord.schedule.in_(TIMED), AuditRecord.enabled.is_(True)).order_by(AuditRecord.sort_order)):
-        since = period_start(audit.schedule, audit.schedule_day, now)
+        schedule, day = await effective(session, audit)
+        since = period_start(schedule, day, now)
         if since is None:
             continue
         ran = await session.scalar(select(func.count()).select_from(AuditRunRecord).where(AuditRunRecord.audit_id == audit.id, AuditRunRecord.started_at >= since))
