@@ -76,6 +76,21 @@ async def from_pipeline(session: AsyncSession, piece: Piece) -> bool:
     return await session.scalar(select(Run.id).where(Run.piece_id == piece.id, Run.agent_state.in_(("drafted", "package_queued", "packaged", "package_failed"))).limit(1)) is not None
 
 
+async def checker_applies(session: AsyncSession, piece: Piece) -> bool:
+    """The Checker reads this draft before it goes for review ONLY when the channel really has one: the pipeline made the piece AND, on a new-flow channel, its template has an enabled review step whose agent action is checker and that names an agent (the stub counts where the draft agent is the stub). A new-flow channel with no checker step (Community answers, Reddit) goes straight to review, with no message and no Re-check. An old-flow channel keeps its own check."""
+    if not await from_pipeline(session, piece):
+        return False
+    from gtm.modules.content_sequences import agent_binding  # noqa: PLC0415 - lazy: the sequences package imports this one
+    from gtm.modules.content_sequences.run_seq import seq_of  # noqa: PLC0415
+
+    run = await run_of(session, piece.id)
+    seq = await seq_of(session, run) if run is not None else None
+    if run is None or seq is None:
+        return True
+    bound = await agent_binding.for_stage(session, seq, run, "recheck")
+    return not (bound is not None and bound.refusal == agent_binding.PICK)
+
+
 async def theme_task_id(session: AsyncSession, piece: Piece) -> uuid.UUID | None:
     """The open My day task that waits for this piece's theme: the theme step's task of the run that made it. None when there is none."""
     run = await run_of(session, piece.id)

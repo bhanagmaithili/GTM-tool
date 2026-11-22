@@ -128,7 +128,7 @@ async def submit_content_piece(piece_id: uuid.UUID, session: DbSession, actor: C
     service.need_status(piece, *service.EDITABLE)
     if not (piece.body or "").strip():
         raise Unprocessable("No draft yet. Write or wait for the draft before sending it for review.")
-    if piece.check_at is None and piece.check_verdict is None and await piece_extras.from_pipeline(session, piece):
+    if piece.check_at is None and piece.check_verdict is None and await piece_extras.checker_applies(session, piece):
         raise Unprocessable("The Checker hasn't read this draft yet. Send it for review once it has.")
     await competitor.need_before_review(session, piece)
     await piece_fields.need_required(session, piece)  # new-flow channels only: says in words what is still empty
