@@ -10,8 +10,9 @@ from fastapi import APIRouter
 from gtm.modules.content import posting, queues, service as content
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.schemas import ContentPieceDetail, MarkPosted, Status
-from gtm.modules.content_publish import access, service, test_title
-from gtm.modules.content_publish.schemas import Destination, LinkedinPosted, MarkPostedIn, NewFlowSettings, PieceDoor, PieceList, PublishProfileIn, PublishList
+from gtm.modules.content import tool_publish as tool_rules
+from gtm.modules.content_publish import access, framer_draft, service, test_title
+from gtm.modules.content_publish.schemas import Destination, FramerDraftIn, FramerView, LinkedinPosted, MarkPostedIn, NewFlowSettings, PieceDoor, PieceList, PublishProfileIn, PublishList
 
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -24,7 +25,7 @@ router = APIRouter(prefix="/content-publish", tags=["content-publish"])
 async def list_publish_rows(session: DbSession, actor: CurrentActor, destination: Destination | None = None) -> PublishList:
     """Approved and posted pieces of the channels on the new flow, by destination. Anyone who sees the Marketing menu may open it (read only); every write on a row keeps its own gate."""
     on = await access.need_read_access(session, actor)
-    return PublishList(rows=await service.rows(session, on, destination))
+    return PublishList(rows=await service.rows(session, on, destination, actor))
 
 
 @router.get("/pieces", response_model=PieceList)
@@ -91,6 +92,22 @@ async def mark_linkedin_posted(piece_id: uuid.UUID, body: LinkedinPosted, sessio
     piece = await _linkedin_piece(session, actor, piece_id)
     address = service.linkedin_address(body.url)
     return await posting.mark_content_piece_posted(piece.id, MarkPosted(url=address, how="link"), session, actor)
+
+
+@router.post("/{piece_id}/framer-draft", response_model=FramerView)
+async def put_in_framer_as_draft(piece_id: uuid.UUID, body: FramerDraftIn, session: DbSession, actor: CurrentActor) -> FramerView:
+    """Framer: write the agent's packaged page as a DRAFT item in the website's Framer CMS (found by the piece's CRM id, so a second press updates the same item). Nothing goes live: the client has no publish call and a person makes it live in Framer; the hourly check marks it posted. Needs the author or an admin, an approved piece with a package, and `confirmed`."""
+    on = await access.need_access(session, actor)
+    piece = await content.get(session, piece_id)
+    keys, _ = await service.flow_channels(session)
+    if not (access.channel_on(on, piece.channel) or piece.id in await service.run_pieces(session, keys)):
+        raise NotFound("That piece is not on the new flow.")
+    try:
+        row = await framer_draft.put_draft(session, actor, piece, confirmed=body.confirmed)
+    except tool_rules.ToolSaysNo as why:
+        raise Unprocessable(str(why)) from None
+    await session.commit()
+    return FramerView(**framer_draft.view_of(row, await framer_draft.package_of(session, piece.id), piece, True))
 
 
 @router.post("/{piece_id}/mark-posted", response_model=ContentPieceDetail)

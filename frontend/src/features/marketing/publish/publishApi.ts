@@ -16,6 +16,17 @@ export interface PackageView {
   captions: { label: string; text: string }[];
   link: string | null;
   how_to_share: string[];
+  rows?: { label: string; value: string }[];
+}
+
+export interface FramerView {
+  state: "none" | "draft" | "live";
+  item_id: string | null;
+  words: string | null;
+  ready: boolean;
+  can_put: boolean;
+  again: boolean;
+  ask: string;
 }
 
 export interface PublishRow {
@@ -35,6 +46,7 @@ export interface PublishRow {
   is_test?: boolean;
   note: string;
   package?: PackageView | null;
+  framer?: FramerView | null;
 }
 
 const KEY = ["/api/v2/content-publish"];
@@ -67,6 +79,15 @@ export const useMarkPosted = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ pieceId, url }: { pieceId: string; url: string }) => apiFetch(`/api/v2/content-publish/${pieceId}/mark-posted`, { method: "POST", body: JSON.stringify({ url }) }),
+    onSuccess: () => client.invalidateQueries(),
+  });
+};
+
+/** Framer: write the agent's packaged page as a DRAFT item (a second press updates the same one). Nothing goes live: a person makes it live in Framer. */
+export const usePutInFramer = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (pieceId: string) => apiFetch<FramerView>(`/api/v2/content-publish/${pieceId}/framer-draft`, { method: "POST", body: JSON.stringify({ confirmed: true }) }),
     onSuccess: () => client.invalidateQueries(),
   });
 };

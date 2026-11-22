@@ -23,6 +23,16 @@ export function PackageBlock({ pack }: { pack: PackageView }) {
       <h3 className="text-sm font-semibold">Package from the agent</h3>
       {pack.message_text ? <Part label="Message" text={pack.message_text} /> : null}
       {pack.captions.map((c, i) => <Part key={`${c.label}-${i}`} label={c.label ? `Caption: ${c.label}` : "Caption"} text={c.text} />)}
+      {pack.rows?.length ? (
+        <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
+          {pack.rows.map((r) => (
+            <div key={r.label} className="contents">
+              <dt className="text-fg-muted">{r.label}</dt>
+              <dd className="break-words">{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {pack.link ? <Part label="Link" text={pack.link} /> : null}
       {pack.how_to_share.length ? (
         <div className="flex flex-col gap-1">

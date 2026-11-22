@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from typing import Any
 from urllib.parse import urlparse
 
 from sqlalchemy import false, or_, select
@@ -17,7 +18,9 @@ from gtm.modules.content_sequences import agent_gate, package_state, package_vie
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.marketing_plan.models import ChannelRecord
 from gtm.modules.marketing_plan import channel_types
-from gtm.modules.content_publish.schemas import Destination, FlowStep, PackageView, PieceListRow, ProfileChoice, PublishRow
+from gtm.modules.content_publish import framer_draft
+from gtm.modules.content.tool_publish_models import ToolPublishRecord as ToolRow
+from gtm.modules.content_publish.schemas import Destination, FlowStep, FramerView, PackageView, PieceListRow, ProfileChoice, PublishRow
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -88,14 +91,16 @@ async def packages(session: DbSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, 
     found: dict[uuid.UUID, PackageView] = {}
     for piece_id, package in (await session.execute(select(Run.piece_id, Run.package).where(Run.piece_id.in_(ids), Run.package.is_not(None)).order_by(Run.period_start, Run.created_at))).all():
         shown = package_view.view(package)
-        if shown is not None:
+        if shown is None and isinstance(package, dict) and package.get("target") == "framer" and isinstance(package.get("payload"), dict):
+            found[piece_id] = PackageView(rows=framer_draft.rows_of(package))  # the Framer package has no message or captions: its rows
+        elif shown is not None:
             found[piece_id] = PackageView(**shown)
         else:
             found.pop(piece_id, None)  # a later run's package that shows nothing replaces an earlier one
     return found
 
 
-async def rows(session: DbSession, on: set[str], destination: Destination | None) -> list[PublishRow]:
+async def rows(session: DbSession, on: set[str], destination: Destination | None, actor: Any = None) -> list[PublishRow]:
     wanted = (await session.scalars(select(Piece).where(Piece.status.in_(("approved", "posted"))).order_by(Piece.updated_at.desc(), Piece.id).limit(500))).all()
     keys, chosen_dest = await flow_channels(session)
     linked = await run_pieces(session, keys)
@@ -111,12 +116,14 @@ async def rows(session: DbSession, on: set[str], destination: Destination | None
     made = await packages(session, [p.id for p, _ in pieces])
     marked = {pid: by for pid, by in (await session.execute(select(Event.piece_id, Event.by_id).where(Event.piece_id.in_([p.id for p, _ in pieces if p.status == "posted"]), Event.kind == "posted").order_by(Event.created_at, Event.id))).all()}
     names = {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(set(marked.values()) - {None})))).all()} if marked else {}
+    tool_rows = {r.piece_id: r for r in (await session.scalars(select(ToolRow).where(ToolRow.piece_id.in_([p.id for p, d in pieces if d == "framer"])))).all()} if any(d == "framer" for _, d in pieces) else {}
     out = []
     for p, d in pieces:
-        state = "posted" if p.status == "posted" else ("staged" if d != "linkedin" and p.publish_state in ("staged", "edited") else "ready")
+        state = "posted" if p.status == "posted" else ("staged" if (d != "linkedin" and p.publish_state in ("staged", "edited")) or (d == "framer" and getattr(tool_rows.get(p.id), "state", None) == "staged") else "ready")
         hand = p.status == "approved" and (d == "youtube" or not await tool_publish_flow.by_tool_only(session, p))  # a YouTube video is by hand even while its old tool is on
         out.append(PublishRow(piece_id=p.id, title=p.title, channel=p.channel, destination=d, state=state, publish_date=p.approved_at, text=p.body, profile=chosen.get(p.id), profiles=choices if d == "linkedin" else [],
-                              post_address=p.posted_url, posted_at=p.posted_at, posted_by=names.get(marked.get(p.id)), can_mark_posted=hand, is_test=test_title.looks_like_test(p.title), note=NOTES[d], package=made.get(p.id)))
+                              post_address=p.posted_url, posted_at=p.posted_at, posted_by=names.get(marked.get(p.id)), can_mark_posted=hand, is_test=test_title.looks_like_test(p.title), note=NOTES[d], package=made.get(p.id),
+                              framer=FramerView(**framer_draft.view_of(tool_rows.get(p.id), await framer_draft.package_of(session, p.id), p, bool(actor and (actor.is_admin or actor.user_id == p.author_id)))) if d == "framer" else None))
     return out
 
 

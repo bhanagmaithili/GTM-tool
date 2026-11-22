@@ -20,6 +20,27 @@ class PackageCaption(BaseModel):
     text: str
 
 
+class PackageRow(BaseModel):
+    label: str
+    value: str
+
+
+class FramerView(BaseModel):
+    """A Framer piece's state in Framer (new flow). The CRM only ever writes a DRAFT item; a person makes it live in Framer."""
+
+    state: Literal["none", "draft", "live"]
+    item_id: str | None = Field(None, description="The Framer item's id once the draft is written.")
+    words: str | None = Field(None, description="'Draft in Framer, not live' while it is a draft there.")
+    ready: bool = Field(description="The agent's package is there to put in Framer.")
+    can_put: bool = Field(description="This person may press Put it in Framer as a draft now (author or admin, approved, package there).")
+    again: bool = Field(description="A draft is already there: the button reads Update and writes the same item.")
+    ask: str = Field(description="The words asked before the write.")
+
+
+class FramerDraftIn(BaseModel):
+    confirmed: bool = Field(False, description="The person said yes to: This writes a DRAFT item in Framer. Nothing goes live.")
+
+
 class PackageView(BaseModel):
     """What the packager made for this piece, shown on the Publish step. Display only: nothing here posts or sends."""
 
@@ -27,6 +48,7 @@ class PackageView(BaseModel):
     captions: list[PackageCaption] = Field(default_factory=list)
     link: str | None = Field(None, description="The tracked link in the message.")
     how_to_share: list[str] = Field(default_factory=list, description="Steps for the person who shares it, in order.")
+    rows: list[PackageRow] = Field(default_factory=list, description="A Framer package: label and value rows (title, slug, expected address, author, FAQ and link counts).")
 
 
 class PublishRow(BaseModel):
@@ -45,6 +67,7 @@ class PublishRow(BaseModel):
     posted_by: str | None = None
     can_mark_posted: bool = Field(description="A person may mark it posted now (LinkedIn by hand only).")
     note: str = Field(description="What happens next, in plain words.")
+    framer: FramerView | None = Field(None, description="Framer pieces only: the draft in Framer and the Put it in Framer as a draft button.")
     package: PackageView | None = Field(None, description="The packager's package for this piece (message text, captions, link, how to share) when the run that made it holds one; empty otherwise, and for a stub's note or a raw Studio answer.")
 
 

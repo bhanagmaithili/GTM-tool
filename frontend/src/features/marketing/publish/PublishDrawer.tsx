@@ -3,6 +3,7 @@ import { useState } from "react";
 import { whenText } from "./whenText";
 import { Button, Field, Input, Select, Tag, toast } from "@/shared/ui";
 import { copyText, plainText } from "../toolpublish/copyText";
+import { FramerDraft } from "./FramerDraft";
 import { PackageBlock } from "./PackageBlock";
 import { type PublishRow, useChooseProfile, useMarkPosted } from "./publishApi";
 
@@ -66,6 +67,7 @@ export function PublishDrawer({ row, onClose }: { row: PublishRow; onClose: () =
         </Field>
       ) : null}
       {row.package ? <PackageBlock pack={row.package} /> : null}
+      {row.framer ? <FramerDraft pieceId={row.piece_id} framer={row.framer} /> : null}
       <Field label="Text">
         <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-line p-2 text-sm">{row.text}</pre>
       </Field>
