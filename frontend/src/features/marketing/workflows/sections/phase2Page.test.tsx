@@ -26,8 +26,8 @@ const sec = (name: string, fields: object[] = [], values = {}) => ({ name, field
 const detail = {
   channel: { id: "c1", name: "Technical SEO and site fixes", category: "Organic and AEO", type_label: "Audit", feeds: [], fit: null, status: "active", status_label: "Active", status_reason: null, owner: null, approver: null, new_flow: false, editable: true, target_label: null },
   identity: { category: "Organic and AEO", category_default: "Organic and AEO", category_options: ["Organic and AEO"], motions: [], motions_default: [], motion_options: [] },
-  sections: [sec("Identity"), sec("People"), sec("Workflow steps"), sec("Audit", [fld("property", "Search Console property", "text", { read_only: true, display: "sc-domain:beacon.li (from Connections)" }), fld("run", "Run", "dropdown", { options: [{ value: "weekly", label: "Weekly on Monday" }, { value: "monthly", label: "Monthly" }], default: "weekly" })])],
-  preflight: [{ key: "pages", input: "Pages (the list to audit)", source: "Site map and Search Console pages", ready: "to_build" }],
+  sections: [sec("Identity"), sec("People"), sec("Workflow steps"), sec("Audit", [fld("property", "Search Console property", "text", { read_only: true, source: "Connections" }), fld("run", "Run", "dropdown", { options: [{ value: "weekly", label: "Weekly on Monday" }, { value: "monthly", label: "Monthly" }], default: "weekly" })])],
+  preflight: [{ key: "pages", input: "Pages (the list to audit)", source: "Site map and Search Console pages", state: "to_build" }],
   steps: [], steps_are_default: true, steps_note: "", missing_required: [], people: [{ id: "u1", name: "Vinay" }], statuses: [{ value: "active", label: "Active" }],
 };
 const show = (entry = "/c/c1") => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[entry]}><Routes><Route path="/c/:channelId" element={<ChannelSetupPage />} /></Routes></MemoryRouter></QueryClientProvider>);

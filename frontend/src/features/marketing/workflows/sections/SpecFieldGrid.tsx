@@ -3,8 +3,8 @@ import { Field, Input } from "@/shared/ui";
 import { FieldInput, shown, visible, type Values } from "../FieldInput";
 
 type Opt = WorkflowOption & { reason?: string | null };
-/** The server's field plus what a derived, read-only field carries: the flag and the text to show (Prompts watched "106 (managed in BeaconTrack)"). */
-export type SpecField = WorkflowField & { read_only?: boolean; display?: string | null };
+/** The server's field plus what a derived, read-only field carries: the flag and where it comes from. The value to show is in the section's values (a plain string, "" when the source has nothing: shown as Not connected). */
+export type SpecField = WorkflowField & { read_only?: boolean; source?: string | null };
 
 const text = (value: unknown): string => (Array.isArray(value) ? value.join(", ") : value == null ? "" : String(value));
 
@@ -34,7 +34,7 @@ export function SpecFieldGrid({ fields, values, onChange, people, readOnly }: { 
         return (
           <div key={f.key} className={"min-w-0 " + (ticks ? "md:col-span-2" : "")}>
             <Field label={f.label} hint={f.note || undefined} className="w-full">
-              {f.read_only ? <Input aria-label={f.label} readOnly value={f.display ?? text(shown(f, values))} />
+              {f.read_only ? <Input aria-label={f.label} readOnly value={text(shown(f, values)) || "Not connected"} />
                 : ticks ? <Ticks field={f} value={shown(f, values)} onChange={(v) => onChange(f.key, v)} readOnly={readOnly} />
                   : <FieldInput field={f} value={shown(f, values)} onChange={(v) => onChange(f.key, v)} people={people} readOnly={readOnly} siblings={values} />}
             </Field>

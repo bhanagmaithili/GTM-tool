@@ -1,7 +1,9 @@
 import { Tag } from "@/shared/ui";
 
-/** One input an audit or monitor needs and where the CRM gets it. `ready` is "ready" only when the builder for it exists and the CRM can send it; otherwise "to_build". */
-export type PreflightRow = { key: string; input: string; source: string; ready: "ready" | "to_build"; detail?: string | null; section?: string | null };
+/** One input an audit or monitor needs and where the CRM gets it. `state` is "ready" only when the CRM can send it now; "missing" when its source has nothing; "to_build" when the builder is not there yet. Anything but ready does not pass. */
+export type PreflightRow = { key: string; input: string; source: string; state: "ready" | "missing" | "to_build"; detail?: string | null; section?: string | null };
+
+const WORD = { ready: { label: "Ready", color: "green" }, missing: { label: "Missing", color: "red" }, to_build: { label: "To build", color: "amber" } } as const;
 
 /** What the agent is sent, input by input, read only: the input, where the CRM gets it, and whether it is ready. A run is refused, with the reason on this page, while any row is not ready; a dry run shows the exact list before the first real run. Nothing here runs or sends anything. */
 export function PreflightTable({ title, rows, footnote }: { title: string; rows: PreflightRow[]; footnote?: string }) {
@@ -19,7 +21,7 @@ export function PreflightTable({ title, rows, footnote }: { title: string; rows:
               <tr key={r.key} className="align-top">
                 <td className="border-b border-line-subtle py-1.5 pr-3 break-words">{r.input}</td>
                 <td className="border-b border-line-subtle py-1.5 pr-3 break-words text-fg-muted">{r.source}{r.detail ? <span className="block text-fg-subtle">{r.detail}</span> : null}</td>
-                <td className="border-b border-line-subtle py-1.5"><Tag color={r.ready === "ready" ? "green" : "amber"}>{r.ready === "ready" ? "Ready" : "To build"}</Tag></td>
+                <td className="border-b border-line-subtle py-1.5"><Tag color={(WORD[r.state] ?? WORD.to_build).color}>{(WORD[r.state] ?? WORD.to_build).label}</Tag></td>
               </tr>
             ))}
           </tbody>
