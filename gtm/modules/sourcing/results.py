@@ -54,6 +54,20 @@ def read_body(body: dict[str, Any]) -> Incoming:
     return Incoming(run_id=run_id, status=status, answer=answer_in(body), error=error, usage=usage)
 
 
+def studio_words(incoming: Incoming, body: dict[str, Any]) -> str | None:
+    """Studio's own reason for a failed or partial answer, from the envelope's ``errors[]`` (read from the body, else from the answer inside it, which may be double-encoded). None when there are no errors[] or the answer carries its own ``error``: the plain text stays."""
+    if incoming.error or incoming.status not in ("failed", "partial"):
+        return None
+    from gtm.modules.content_sequences import v2_results  # noqa: PLC0415 - kept out of module load
+
+    for found in ({**body, "contract_version": body.get("contract_version") or "1.0"}, incoming.answer):  # a callback with errors[] but no workflow name is read as an envelope too
+        env = v2_results.unwrap(found)
+        if env is not None and env.errors:
+            env = v2_results.Envelope(**{**env.__dict__, "status": incoming.status if incoming.status == "partial" else "failed", "usage": env.usage or incoming.usage or {}})
+            return v2_results.failure_reason(env)
+    return None
+
+
 def _digest(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
 
@@ -89,12 +103,13 @@ async def _take_in(session: AsyncSession, run: StudioRunRecord, incoming: Incomi
     run.output, run.output_hash = body, digest
     run.usage = (output or {}).get("usage") if isinstance((output or {}).get("usage"), dict) else incoming.usage
     run.next_attempt_at = None
+    words = studio_words(incoming, body)  # Studio's own errors[] (a fail-fast input check says no model call was made)
     if incoming.status == "failed":
-        await runs.finish(session, run, status="failed", output=output, error=incoming.error or "Studio marked the run failed.", now=now, partial=True)
+        await runs.finish(session, run, status="failed", output=output, error=incoming.error or words or "Studio marked the run failed.", now=now, partial=True)
     elif output is None:
-        await runs.finish(session, run, status="failed", output=None, error="Studio finished, but its output couldn't be read.", now=now)
+        await runs.finish(session, run, status="failed", output=None, error=words or "Studio finished, but its output couldn't be read.", now=now)
     else:
-        await runs.finish(session, run, status="succeeded", output=output, error=incoming.error, now=now, partial=incoming.status == "partial")
+        await runs.finish(session, run, status="succeeded", output=output, error=incoming.error or words, now=now, partial=incoming.status == "partial")
     if gave_up is not None:
         await marketing_runs.note_late(session, run, gave_up, now)
     if run.counts and run.counts.get(INGEST_ERROR):
