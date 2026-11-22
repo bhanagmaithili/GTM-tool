@@ -2,13 +2,13 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button, Card, Select, SearchInput, Tag } from "@/shared/ui";
-import { Notice } from "./Notice";
+import { Outcome } from "./Outcome";
+import { failed, type Said } from "./said";
 import { useGapAction, type Gap } from "./organicApi";
 import { day } from "./fmt";
 
 const ENGINES = ["ChatGPT", "Claude", "Google AI Overviews"];
 const STATUS = { open: "Open", in_plan: "In Plan", ignored: "Ignored" } as const;
-const say = (error: unknown) => (error instanceof Error ? error.message : "That didn't go through. Nothing was changed.");
 
 /** Gaps: questions where a competitor is cited and Beacon is not. Add to Plan, Ignore and Reopen are buttons a person presses; a refusal is shown in the API's words right here. */
 export function GapsTable({ gaps }: { gaps: Gap[] }) {
@@ -16,14 +16,16 @@ export function GapsTable({ gaps }: { gaps: Gap[] }) {
   const [engine, setEngine] = useState("");
   const [status, setStatus] = useState("open");
   const [search, setSearch] = useState("");
-  const [said, setSaid] = useState<{ gap: string; text: string; slot?: string | null } | null>(null);
+  const [said, setSaid] = useState<Said | null>(null);
   const shown = gaps.filter((g) => (!engine || g.engine === engine) && (!status || g.status === status) && g.prompt.toLowerCase().includes(search.toLowerCase()));
   const press = async (g: Gap, what: "add-to-plan" | "ignore" | "reopen") => {
     setSaid(null);
     try {
-      await act.mutateAsync(`/gaps/${g.id}/${what}`);
+      const out = await act.mutateAsync(`/gaps/${g.id}/${what}`);
+      setSaid(what === "add-to-plan" ? { tone: "ok", text: `Added to Plan: slot ${day(out?.slot_date ?? null) || "created"}.`, to: out?.slot_id ? `/marketing/content/plan?slot=${out.slot_id}` : "/marketing/content/plan", link: "Open slot" } : { tone: "ok", text: what === "ignore" ? "Ignored. It stays quiet until you reopen it." : "Reopened. It is open again." });
     } catch (error) {
-      setSaid({ gap: g.id, text: say(error), slot: g.slot_id });
+      const sent = failed(error);
+      setSaid(sent.text.startsWith("Already in Plan") ? { ...sent, to: g.slot_url ?? "/marketing/content/plan", link: "Open slot" } : sent);
     }
   };
   return (
@@ -35,7 +37,7 @@ export function GapsTable({ gaps }: { gaps: Gap[] }) {
         <label className="flex items-center gap-1 text-sm">Status <Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
         <SearchInput aria-label="Search prompts" placeholder="Search prompts" value={search} onChange={setSearch} />
       </div>
-      {said ? <Notice tone="warn">{said.text}{said.text.startsWith("Already in Plan") ? <> <Link className="underline" to="/marketing/content/plan">Open slot</Link></> : null}</Notice> : null}
+      <Outcome said={said} />
       {shown.length === 0 ? <p className="text-sm text-fg-muted">{gaps.length === 0 ? "No gaps yet. They appear once the monitor has read answers and competitors are set." : "No gaps match these filters."}</p> : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[44rem] text-left text-sm">

@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import { Button, ErrorState, Page, PageHeader, Skeleton } from "@/shared/ui";
 import { FindingsTable } from "./FindingsTable";
 import { Notice } from "./Notice";
+import { Outcome } from "./Outcome";
+import { failed, type Said } from "./said";
 import { useRunAudit, useSiteAudit } from "./organicApi";
 import { RunsTable } from "./RunsTable";
 import { SearchConsoleCard } from "./SearchConsoleCard";
@@ -12,20 +14,20 @@ import { Stats } from "./Stats";
 import { clock, num, weekdayDay } from "./fmt";
 
 const TONE = { info: "info", warn: "warn", bad: "bad" } as const;
-const says = (error: unknown) => (error instanceof Error ? error.message : "That didn't go through. Nothing was sent and nothing was spent.");
 
 /** Site audit (technical SEO): problems that cost us visibility, in order of weight. Findings are suggestions until a person acts on them. Nothing posts, sends or publishes. */
 export default function SiteAuditPage() {
   const query = useSiteAudit();
   const run = useRunAudit();
-  const [refused, setRefused] = useState<string | null>(null);
+  const [refused, setRefused] = useState<Said | null>(null);
   const data = query.data;
   const press = async () => {
     setRefused(null);
     try {
       await run.mutateAsync();
+      setRefused({ tone: "ok", text: "Started. It shows under Runs when it finishes. Nothing is posted or sent." });
     } catch (error) {
-      setRefused(says(error));
+      setRefused(failed(error));
     }
   };
   const lastDone = data?.runs.find((r) => r.status === "done")?.at ?? null;
@@ -39,7 +41,7 @@ export default function SiteAuditPage() {
       <div className="flex flex-col gap-4 p-4 md:px-6">
         {query.isLoading ? <Skeleton className="h-40 w-full" /> : null}
         {query.isError ? <ErrorState title="The site audit did not load" description="Nothing was changed. Try again in a moment." /> : null}
-        {refused ? <Notice tone="warn">{refused}</Notice> : null}
+        <Outcome said={refused} />
         {data ? (
           <>
             {data.banner ? <Notice tone={TONE[data.banner.kind]}>{data.banner.text}</Notice> : null}

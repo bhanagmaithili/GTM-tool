@@ -15,8 +15,8 @@ export const siteAudit = (over: Partial<SiteAudit> = {}): SiteAudit => ({
   next_run: "2026-11-24T00:30:00Z", stats: { open: 0, high: 0, medium: 0, low: 0, pages_checked: 118, fixed_since: 0 }, findings: [], hidden_count: 0, runs: [], search_console: { property: "sc-domain:beacon.li", last_read: "2026-11-19T05:00:00Z", weeks_stored: 12, unmatched_pages: 20 }, banner: null, channel_id: "c2", ...over,
 });
 
-/** A stub of the API (section 5 of the build contract): GETs answer `get`; a POST answers 200 or, with `refuse`, 409 with the exact words. The site default meta route answers 403 (not an admin) unless `meta` says it is saved ({text}), a PUT there echoes the text or, with `metaFails`, answers 422 with those words. Records every call. */
-export function stubApi(get: unknown, refuse?: string, meta?: { text: string }, metaFails?: string) {
+/** A stub of the API (section 5 of the build contract): GETs answer `get`; a POST answers 200 or, with `refuse`, 409 with the exact words. The site default meta route answers 403 (not an admin) unless `meta` says it is saved ({text}), a POST answers `postBody` (default {run_id}); a PUT there echoes the text or, with `metaFails`, answers 422 with those words. Records every call. */
+export function stubApi(get: unknown, refuse?: string, meta?: { text: string }, metaFails?: string, postBody?: unknown) {
   const calls: { method: string; url: string; body?: string }[] = [];
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": status >= 400 ? "application/problem+json" : "application/json" } });
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -29,7 +29,7 @@ export function stubApi(get: unknown, refuse?: string, meta?: { text: string }, 
       return json(200, meta);
     }
     if (method === "POST" && refuse) return json(409, { title: "Conflict", status: 409, detail: refuse });
-    return json(method === "GET" ? 200 : 202, method === "GET" ? get : { run_id: "r1" });
+    return json(method === "GET" ? 200 : 202, method === "GET" ? get : postBody ?? { run_id: "r1" });
   });
   return calls;
 }

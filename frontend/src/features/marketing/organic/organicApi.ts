@@ -36,4 +36,4 @@ function useAct<A, T>(call: (arg: A) => Promise<T>) {
 export const useRunMonitor = () => useAct<void, unknown>(() => post("/ai-answers/run"));
 export const useRunAudit = () => useAct<void, unknown>(() => post("/site-audit/run"));
 export const useGapAction = () => useAct<string, { slot_id?: string; slot_date?: string }>((path) => post(path)); // /gaps/{id}/add-to-plan | /ignore | /reopen
-export const useFindingAction = () => useAct<string, unknown>((path) => post(path)); // /findings/{id}/fix | /add-to-plan | /ignore | /confirm-fixed | /still-wrong
+export const useFindingAction = () => useAct<string, { piece_id?: string; task_url?: string | null }>((path) => post(path)); // /findings/{id}/fix | /add-to-plan | /ignore | /confirm-fixed | /still-wrong

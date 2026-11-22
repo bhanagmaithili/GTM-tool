@@ -3,16 +3,24 @@ import { Link } from "react-router-dom";
 
 import { Button, Card, Select, SearchInput, Tag } from "@/shared/ui";
 import { Notice } from "./Notice";
+import { Outcome } from "./Outcome";
+import { failed, type Said } from "./said";
 import { type Finding, useFindingAction } from "./organicApi";
 import { day } from "./fmt";
 import { fixedOn, hiddenBelow, noFindings } from "./words";
 
 const SEV = { high: ["High", "red"], medium: ["Medium", "amber"], low: ["Low", "gray"] } as const;
+const DONE: Record<string, (out: { piece_id?: string; task_url?: string | null }) => Said> = {
+  fix: (o) => ({ tone: "ok", text: "Task made for the fix owner.", to: o.task_url ?? "/marketing/my-day", link: "Open task" }),
+  "add-to-plan": (o) => ({ tone: "ok", text: "Added to Plan: a Website fix piece was made.", to: o.piece_id ? `/marketing/pieces/${o.piece_id}` : undefined, link: "Open the piece" }),
+  ignore: () => ({ tone: "ok", text: "Ignored. It stays quiet unless the problem changes." }),
+  "confirm-fixed": () => ({ tone: "ok", text: "Confirmed fixed. Thank you." }),
+  "still-wrong": () => ({ tone: "ok", text: "Marked still wrong. It is open again and its task was reopened." }),
+};
 const RANK: Record<string, number> = { low: 0, medium: 1, high: 2 };
 const CAP = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The severity setting the hidden findings sit below, when the API does not say: hidden Medium ones mean High, else the default Medium. */
 const inferred = (hidden: string[]) => (hidden.includes("medium") ? "high" : "medium");
-const say = (error: unknown) => (error instanceof Error ? error.message : "That didn't go through. Nothing was changed.");
 
 /** Findings: what is wrong, on which page, in order of weight. Fix it, Add to Plan, Ignore, Confirm fixed and It is still wrong are buttons a person presses; a refusal is shown right here in the API's words. */
 export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRunAt }: { findings: Finding[]; hiddenCount: number; threshold: string; pages: number | null; lastRunAt: string | null }) {
@@ -21,7 +29,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
   const [status, setStatus] = useState("open");
   const [search, setSearch] = useState("");
   const [showHidden, setShowHidden] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
+  const [said, setSaid] = useState<Said | null>(null);
   const level = atLeast ?? (threshold || inferred(findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity)));
   const visible = findings.filter((f) => showHidden || !f.hidden_below_threshold);
   const shown = visible.filter((f) => (RANK[f.severity] ?? 3) >= (RANK[level] ?? 0) && (status === "" || (status === "check" ? f.status === "fixed" && f.flag === "please_check" : f.status === status)) && f.page.toLowerCase().includes(search.toLowerCase()));
@@ -29,9 +37,10 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
   const press = async (f: Finding, what: string) => {
     setSaid(null);
     try {
-      await act.mutateAsync(`/findings/${f.id}/${what}`);
+      const out = await act.mutateAsync(`/findings/${f.id}/${what}`);
+      setSaid(DONE[what]?.(out) ?? { tone: "ok", text: "Done." });
     } catch (error) {
-      setSaid(say(error));
+      setSaid(failed(error));
     }
   };
   const btn = (f: Finding, what: string, label: string, ghost = false) => <Button key={what} variant={ghost ? "ghost" : "secondary"} disabled={act.isPending} onClick={() => void press(f, what)}>{label}</Button>;
@@ -44,7 +53,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
         <SearchInput aria-label="Search pages" placeholder="Search pages" value={search} onChange={setSearch} />
       </div>
       {hiddenCount > 0 && !showHidden ? <Notice tone="info">{hiddenBelow(hiddenCount, hiddenLow, CAP(threshold || inferred(findings.filter((f) => f.hidden_below_threshold).map((f) => f.severity))))} <button type="button" className="underline" onClick={() => { setShowHidden(true); setAtLeast("low"); }}>Show them</button></Notice> : null}
-      {said ? <Notice tone="warn">{said}</Notice> : null}
+      <Outcome said={said} />
       {findings.length === 0 && pages !== null && lastRunAt ? <Notice tone="ok">{noFindings(pages, day(lastRunAt))}</Notice> : null}
       {shown.length === 0 && findings.length > 0 ? <p className="text-sm text-fg-muted">No findings match these filters.</p> : null}
       {shown.length > 0 ? (
