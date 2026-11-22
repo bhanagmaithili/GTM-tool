@@ -147,3 +147,17 @@ async def test_the_ai_answers_rows_follow_hand_bs_dry_run_and_a_failing_hook_nev
     _stand_in(monkeypatch, "audits_in_ai_answers", dry_run=broken)
     page = await api.get(url, headers=ceo)
     assert page.status_code == 200 and {r["state"] for r in page.json()["preflight"]} == {"to_build"}
+
+
+def test_the_preflight_row_is_a_typed_model_with_the_three_states_only():
+    from pydantic import ValidationError
+
+    from gtm.modules.marketing_plan.workflows_schemas import PreflightRow
+
+    row = PreflightRow(section="Audit", key="pages", input="Pages", source="Site map", state="ready")
+    assert row.detail == "" and set(PreflightRow.model_json_schema()["properties"]) == {"section", "key", "input", "source", "state", "detail"}
+    try:
+        PreflightRow(section="Audit", key="pages", input="Pages", source="Site map", state="maybe")
+    except ValidationError:
+        return
+    raise AssertionError("a fourth state was accepted")

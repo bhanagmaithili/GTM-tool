@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -117,6 +117,17 @@ class WorkflowIdentityIn(BaseModel):
     motions: list[str] | None = Field(None, description="One or more of Be found, Be there, ABM, Advocacy; an empty list goes back to the default.")
 
 
+class PreflightRow(BaseModel):
+    """One input the AI-answers monitor or the Technical SEO audit needs, as the setup page's preflight table shows it."""
+
+    section: str = Field(description="The setup section the row belongs to: AI-answers tracking or Audit.")
+    key: str
+    input: str = Field(description="What the input is, in plain words.")
+    source: str = Field(description="Where it comes from.")
+    state: Literal["ready", "missing", "to_build"] = Field(description="ready: sent with a value; missing: absent, empty or named by the refusal; to_build: the builder's dry run does not exist yet.")
+    detail: str = ""
+
+
 class WorkflowChannelDetail(BaseModel):
     channel: WorkflowChannelRow
     type: WorkflowTypeInfo | None
@@ -132,7 +143,7 @@ class WorkflowChannelDetail(BaseModel):
     last_changed_at: datetime | None = None
     recommended_gaps: list[str] = Field(default_factory=list, description="Required setup fields still empty that the Approve setup button and the slot gate do not ask for ('Section: Field'): recommended before the first piece publishes, never blocking Approve.")
     next_slot_on: date | None = Field(None, description="The publish date of the earliest slot of this channel that is not published yet (today or later); None when there is none.")
-    preflight: list[dict[str, Any]] = Field(default_factory=list, description="AI answers and Audit only: what the monitor or audit needs, [{section, key, input, source, state: ready|missing|to_build, detail}].")
+    preflight: list[PreflightRow] = Field(default_factory=list, description="AI answers and Audit only: what the monitor or audit needs, one row per input.")
     last_problem: str | None = Field(None, description="Why the newest run of this channel that needs attention needs it; None when none does.")
 
 
