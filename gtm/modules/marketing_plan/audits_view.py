@@ -54,7 +54,9 @@ def run_row(run: AuditRunRecord, audit: AuditRecord) -> dict[str, Any]:
         message, todo = "Running.", "Wait for it to finish."
     else:
         message, todo = (run.error or "The audit did not finish."), "Run now, or wait."
-    return {"id": run.id, "at": run.started_at, "what": audit.name, "status": state, "message": message, "what_to_do": todo, "warnings": list((run.output or {}).get("warnings") or []) if isinstance(run.output, dict) else []}
+    out = run.output if isinstance(run.output, dict) else {}
+    what = f"{audit.name}, part {out['part']} of {out['of']}" if isinstance(out.get("of"), int) and out["of"] > 1 and out.get("part") else audit.name  # a run of 10 pages is two calls of 5
+    return {"id": run.id, "at": run.started_at, "what": what, "status": state, "message": message, "what_to_do": todo, "warnings": list((run.output or {}).get("warnings") or []) if isinstance(run.output, dict) else []}
 
 
 async def summary(session: AsyncSession, now: datetime | None = None) -> dict[str, Any]:

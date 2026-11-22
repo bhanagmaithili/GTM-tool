@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from gtm.modules.marketing_abm import proposals
 from gtm.modules.directories import check as listing_check
-from gtm.modules.marketing_plan import findings
+from gtm.modules.marketing_plan import audits_preflight, audits_site_query, findings
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
 from gtm.modules.sourcing import connection
 from gtm.modules.sourcing.answers import answer_in
@@ -100,10 +100,12 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
     audit = await session.get(AuditRecord, run.audit_id)
     said = str(body.get("status") or "").strip().lower()
     out = parse_output(answer_in(body))
+    if audit is not None and audit.key in audits_preflight.WORDED and isinstance(out, dict):
+        out = audits_site_query.normalise(out)  # the agent's own reply shape or the CRM's: both become the CRM's
     now = utc_now_naive()
-    kept = {k: v for k, v in (run.output if isinstance(run.output, dict) else {}).items() if k in ("sent", "warnings")}  # what the run was sent stays beside the answer
+    carried = {k: v for k, v in (run.output if isinstance(run.output, dict) else {}).items() if k in ("sent", "warnings", "part", "of", "scope", "next")}  # what the run was sent stays beside the answer
     if said in _FAILED or body.get("error"):
-        run.status, run.ended_at, run.error, run.output = "failed", now, str(body.get("error") or "Studio marked the run failed.")[:500], {**body, **kept}
+        run.status, run.ended_at, run.error, run.output = "failed", now, str(body.get("error") or "Studio marked the run failed.")[:500], {**body, **carried}
     elif out is None and (kept := salvage(answer_in(body))):  # a JSON answer cut off mid-way: the findings that arrived whole are kept, nothing is closed
         try:
             async with session.begin_nested():
@@ -112,7 +114,7 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
             logger.exception("The cut-off answer for run %s could not be taken in", run.id)
             run.status, run.ended_at, run.error, run.output = "failed", now, "The CRM could not take the cut-off answer in. It is kept on the run.", body
         else:
-            run.status, run.ended_at, run.error, run.output = "succeeded", now, None, body
+            run.status, run.ended_at, run.error, run.output = "succeeded", now, None, {**body, **carried}
             run.summary = f"Partial: the answer was cut off ({len(kept)} findings kept); re-run with fewer pages."
     elif out is None:  # not one findings object: say what the agent said (no finding is guessed from prose); the whole body stays on the run
         words = answer_in(body)
@@ -120,7 +122,7 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
         run.status, run.ended_at, run.output = "failed", now, body
         run.error = f"Needs input: the agent did not answer in the findings format. It said: {said_text}" if said_text else "Needs input: the agent did not answer in the findings format. It sent no answer text."
     elif (out := _normalised(audit.key, out)) is not None and (missing := needs_input(audit.key, out)) is not None:
-        run.status, run.ended_at, run.error, run.output = "failed", now, f"Needs input: {missing}"[:500], {**out, **kept}  # the answer stays on the run; no finding is filed or closed
+        run.status, run.ended_at, run.error, run.output = "failed", now, f"Needs input: {missing}"[:500], {**out, **carried}  # the answer stays on the run; no finding is filed or closed
     else:
         try:
             async with session.begin_nested():
@@ -129,12 +131,17 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
                 elif audit.key == listing_check.KEY:  # the weekly directory check: it marks listings Posted, it does not file findings
                     await listing_check.take_in(session, audit, run, out)
                 else:
-                    await findings.apply(session, audit, run, out, complete=out.get("complete") is True, checked={r for r in (findings.norm_ref(x) for x in (out.get("checked") or [])) if r})  # nothing is closed unless the agent says it checked everything (or names what it checked)
+                    seen_pages = {r for r in (findings.norm_ref(x) for x in (out.get("checked") or [])) if r}
+                    if audit.key in audits_preflight.WORDED:  # a call covers 5 of the site's pages: "complete" means every page of THIS call was checked, so only findings about those pages can be closed
+                        seen_pages |= {r for r in (findings.norm_ref(x) for x in (carried.get("scope") or [])) if r} if out.get("complete") is True else set()
+                        await findings.apply(session, audit, run, out, complete=False, checked=seen_pages)
+                    else:
+                        await findings.apply(session, audit, run, out, complete=out.get("complete") is True, checked=seen_pages)  # nothing is closed unless the agent says it checked everything (or names what it checked)
         except Exception as problem:  # noqa: BLE001  the answer must never be lost to a bug in taking it in
             logger.exception("Audit result for run %s could not be taken in", run.id)
             run.status, run.ended_at, run.error, run.output = "failed", now, f"The CRM could not take the answer in ({type(problem).__name__}). It is kept on the run.", body
         else:
-            run.status, run.ended_at, run.error, run.output = "succeeded", now, None, {**out, **kept}
+            run.status, run.ended_at, run.error, run.output = "succeeded", now, None, {**out, **carried}
             if audit.key == "ai_answers":  # A4-2: per-engine numbers beside the findings, when the agent sends them (additive, ignored when absent)
                 from gtm.modules.marketing_plan import aeo_metrics
 
@@ -149,6 +156,10 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
 
         await answer_check.release(session, run.id, run.error)  # its cards go back to Not checked, to be tried again
     await session.commit()
+    if audit is not None and audit.key in audits_preflight.WORDED and run.status == "succeeded" and carried.get("next"):
+        from gtm.modules.marketing_plan import audits_run
+
+        await audits_run.start_next(session, audit, run)  # the agent audits 5 pages a call: the next call of this run goes out after this one was answered
     if audit is not None and audit.key == "answer_check":
         from gtm.modules.community_watch import answer_check
 

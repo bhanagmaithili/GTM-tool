@@ -1,0 +1,161 @@
+# ruff: noqa: F811
+"""The Site audit agent's real contract (Marketing agent, 23 Nov): the request is {slot, run_id, crm_run_id, data}, pages go 5 per call, the page rows have exactly five keys, and both reply shapes are accepted.
+Stand-in replies of both shapes; no Studio, nothing paid."""
+from __future__ import annotations
+
+import json
+import uuid
+
+from sqlalchemy import select
+
+from gtm.modules.marketing_plan import audits_in_site, findings, audits_site_query, audits_words
+from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord, FindingRecord
+from tests.gtm.test_gtm_audit_site_input import SIX, _ready
+from tests.gtm.test_gtm_marketing_audits import BASE, TOKEN, _site_default_meta, studio  # noqa: F401 - the fixture
+
+PAGE_KEYS = {"page_id", "url", "page_type", "customer", "known_meta_description"}
+TYPES = {"pillar", "comparison", "blog", "roi_calculator", "case_study", "account_page", "use_case", "landing", "other"}
+
+
+async def _pages(db_session, n, host="beacon.li", scheme="https"):
+    from gtm.modules.marketing_assets.models import AssetRecord
+
+    for i in range(n):
+        db_session.add(AssetRecord(asset_key=f"c{host}{i}", title=f"Page {i}", kind=["article", "pillar", "case_study", "roi_calculator", "weird"][i % 5], url=f"{scheme}://{host}/p{i}", status="posted"))
+    await db_session.commit()
+
+
+def _crm_reply(run_id, findings, complete=True, checked=None):
+    result = {"crm_run_id": run_id, "findings": findings, "summary": "ok", "complete": complete, "checked": checked or []}
+    return {"requestMetadata": {"metadata": {"crm_run_id": run_id}}, "agent_response": {"result": json.dumps(result)}}
+
+
+def _native_reply(run_id, findings, status="ok", truncated="false", pages=None):
+    result = {"slot": "marketing.audit.site", "crm_run_id": run_id, "status": status, "render_note": "Desktop render only.", "pages": pages or [], "findings": findings, "truncated": truncated}
+    return {"requestMetadata": {"metadata": {"crm_run_id": run_id}}, "agent_response": {"result": json.dumps(result)}}
+
+
+async def test_the_request_is_exactly_the_contracts_object_and_the_page_rows_have_five_keys(api, db_session, studio):
+    _, ceo = await _ready(api, db_session, page=False)
+    await _site_default_meta(db_session)
+    await _pages(db_session, 3)
+    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    query = studio.calls[-1]["query"]
+    assert set(query) == {"slot", "run_id", "crm_run_id", "data"} and query["slot"] == "marketing.audit.site"
+    assert query["run_id"] == query["crm_run_id"] == run["id"]  # the same value: run_id switches the agent to the CRM reply shape
+    assert list(query["data"]) == list(SIX)
+    pages = query["data"]["pages"]
+    assert len(pages) == 3 and all(set(p) == PAGE_KEYS and p["url"].startswith("https://beacon.li/") and p["page_type"] in TYPES and p["customer"] is None for p in pages)
+    assert {p["page_type"] for p in pages} <= TYPES and query["data"]["known_urls"] == ["/p0", "/p1", "/p2"]  # internal paths
+    assert set(query["data"]["naming_rules"]) == {"nameable", "anonymised", "not_used", "pending"} and query["data"]["max_link_checks"] == 50
+    assert "callback" not in json.dumps(query) and "mode" not in query and "audit" not in query  # nothing but the contract's keys
+
+
+async def test_ten_pages_go_as_two_calls_of_five_one_after_another_and_never_more_than_ten(api, db_session, studio):
+    _, ceo = await _ready(api, db_session, page=False)
+    await _site_default_meta(db_session)
+    await _pages(db_session, 14)
+    first = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    assert len(studio.calls) == 1 and len(studio.calls[0]["query"]["data"]["pages"]) == 5  # the agent audits 5 pages per call
+    await api.post(f"{BASE}/audits/callback", json=_crm_reply(first["id"], []), headers=TOKEN)
+    assert len(studio.calls) == 2 and len(studio.calls[1]["query"]["data"]["pages"]) == 5
+    second_id = studio.calls[1]["query"]["crm_run_id"]
+    assert second_id != first["id"] and studio.calls[1]["query"]["run_id"] == second_id  # its own run row and crm_run_id
+    assert not {p["page_id"] for p in studio.calls[0]["query"]["data"]["pages"]} & {p["page_id"] for p in studio.calls[1]["query"]["data"]["pages"]}
+    await api.post(f"{BASE}/audits/callback", json=_crm_reply(second_id, []), headers=TOKEN)
+    assert len(studio.calls) == 2  # 10 pages = two calls, never a third
+    rows = list(await db_session.scalars(select(AuditRunRecord).order_by(AuditRunRecord.started_at)))
+    assert [(r.output["part"], r.output["of"]) for r in rows] == [(1, 2), (2, 2)]
+    from gtm.modules.marketing_plan import audits_view
+
+    assert [r["what"] for r in (await audits_view.summary(db_session))["runs"]] == ["Site audit, part 2 of 2", "Site audit, part 1 of 2"]
+
+
+async def test_a_run_of_five_or_fewer_pages_is_one_call(api, db_session, studio):
+    _, ceo = await _ready(api, db_session)
+    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_crm_reply(run["id"], []), headers=TOKEN)
+    assert len(studio.calls) == 1
+
+
+async def test_only_https_beacon_li_pages_are_sent_and_http_is_upgraded(api, db_session, studio):
+    _, ceo = await _ready(api, db_session, page=False)
+    await _site_default_meta(db_session)
+    await _pages(db_session, 2, host="www.beacon.li", scheme="http")
+    await _pages(db_session, 2, host="example.com")
+    await api.post(f"{BASE}/audits/site/run", headers=ceo)
+    assert [p["url"] for p in studio.calls[-1]["query"]["data"]["pages"]] == ["https://www.beacon.li/p0", "https://www.beacon.li/p1"]
+    assert audits_in_site.https_url("https://example.com/x") is None and audits_in_site.https_url("beacon.li/x") is None
+
+
+async def test_with_only_other_domains_there_are_no_pages_and_no_call(api, db_session, studio):
+    _, ceo = await _ready(api, db_session, page=False)
+    await _site_default_meta(db_session)
+    await _pages(db_session, 2, host="example.com")
+    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    assert run["summary"] == audits_words.NO_PAGES[1] and not studio.calls
+
+
+async def test_a_complete_answer_closes_only_findings_about_the_pages_of_that_call(api, db_session, studio):
+    _, ceo = await _ready(api, db_session, page=False)
+    await _site_default_meta(db_session)
+    await _pages(db_session, 10)
+    first = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    mine = studio.calls[0]["query"]["data"]["pages"][0]["url"]
+    other = "https://beacon.li/not-in-this-call"
+    audit = await db_session.scalar(select(AuditRecord).where(AuditRecord.key == "site"))
+    db_session.add(FindingRecord(audit_id=audit.id, fingerprint="old:other", title="Old problem elsewhere", severity="medium", status="open", asset_ref=findings.norm_ref(other)))
+    db_session.add(FindingRecord(audit_id=audit.id, fingerprint="old:mine", title="Old problem on my page", severity="medium", status="open", asset_ref=findings.norm_ref(mine)))  # findings keep the normalised page address
+    await db_session.commit()
+    await api.post(f"{BASE}/audits/callback", json=_crm_reply(first["id"], []), headers=TOKEN)  # complete, nothing found
+    status = {f.fingerprint: (f.status, f.flagged) for f in await db_session.scalars(select(FindingRecord))}
+    await db_session.commit()
+    assert status["old:mine"] == ("fixed", True)  # its page was in this call and is clean now: Fixed, please check
+    assert status["old:other"] == ("open", False)  # a page this call never saw is not called fixed
+
+
+async def test_the_native_reply_is_taken_in_finding_key_evidence_and_fix_and_complete_from_status(api, db_session, studio):
+    _, ceo = await _ready(api, db_session)
+    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    page = studio.calls[0]["query"]["data"]["pages"][0]["url"]
+    finding = {"finding_key": "meta:" + page, "motion": "be-found", "channel": "Technical SEO", "severity": "high", "title": "No meta description", "evidence": "The page has no description.", "suggested_owner": "Vinay", "suggested_fix": "Write one under 155 characters.", "needs_approval": "false"}
+    reply = _native_reply(run["id"], [finding, {"title": "", "severity": "low"}], pages=[{"page_id": "x", "url": page, "fetched": "true", "h1_count": 1, "meta_description": "missing"}])
+    assert (await api.post(f"{BASE}/audits/callback", json=reply, headers=TOKEN)).json() == {"ok": True}
+    row = await db_session.scalar(select(FindingRecord))
+    assert row.fingerprint == "meta:" + page and row.title == "No meta description" and row.severity == "high"
+    assert row.detail == "The page has no description.\n\nSuggested fix: Write one under 155 characters."
+    stored = await db_session.scalar(select(AuditRunRecord))
+    await db_session.refresh(stored)
+    assert stored.status == "succeeded" and stored.found == 1  # the finding without a title was dropped
+
+
+async def test_a_partial_or_truncated_native_reply_closes_nothing_and_an_error_needs_input(api, db_session, studio):
+    _, ceo = await _ready(api, db_session)
+    audit = await db_session.scalar(select(AuditRecord).where(AuditRecord.key == "site"))
+    page = "https://beacon.li/live-1"
+    db_session.add(FindingRecord(audit_id=audit.id, fingerprint="old", title="Old", severity="medium", status="open", asset_ref=page))
+    await db_session.commit()
+    for status, truncated in (("partial", "false"), ("ok", "true")):
+        run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+        await api.post(f"{BASE}/audits/callback", json=_native_reply(run["id"], [], status=status, truncated=truncated, pages=[{"url": page, "fetched": "true"}]), headers=TOKEN)
+        assert (await db_session.scalar(select(FindingRecord.status).where(FindingRecord.fingerprint == "old"))) == "open"
+        await db_session.commit()
+    run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_native_reply(run["id"], [], status="error"), headers=TOKEN)
+    failed = await db_session.scalar(select(AuditRunRecord).where(AuditRunRecord.id == uuid.UUID(run["id"])))
+    await db_session.refresh(failed)
+    assert failed.status == "failed" and failed.error.startswith("Needs input:")
+
+
+def test_normalise_maps_the_native_shape_and_fixes_string_booleans_in_the_crm_shape():
+    native = {"slot": "marketing.audit.site", "crm_run_id": "r", "status": "ok", "truncated": "false", "pages": [{"url": "https://beacon.li/a", "fetched": "true"}, {"url": "https://beacon.li/b", "fetched": "false"}],
+              "findings": [{"finding_key": "h1:/a", "severity": "LOW", "title": "Two H1s", "evidence": "e"}]}
+    out = audits_site_query.normalise(native)
+    assert out["complete"] is True and out["checked"] == ["https://beacon.li/a"] and out["findings"][0]["fingerprint"] == "h1:/a" and out["findings"][0]["severity"] == "low" and out["summary"] == "Checked 1 of 2 pages."
+    assert audits_site_query.normalise({**native, "status": "partial"})["complete"] is False and audits_site_query.normalise({**native, "truncated": "true"})["complete"] is False
+    crm = {"crm_run_id": "r", "findings": [], "summary": "s", "complete": "false", "checked": []}
+    assert audits_site_query.normalise(crm)["complete"] is False and audits_site_query.normalise({**crm, "complete": "true"})["complete"] is True
+    assert audits_site_query.normalise({**crm, "complete": True}) == {**crm, "complete": True}
+    assert audits_site_query.normalise(None) is None
+    many = {**native, "findings": [{"finding_key": f"k{i}", "title": f"T{i}", "severity": "low"} for i in range(45)]}
+    assert len(audits_site_query.normalise(many)["findings"]) == audits_site_query.MAX_FINDINGS == 30

@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError, studio_client
-from gtm.modules.marketing_plan import audits_known, audits_preflight, audits_words, findings
+from gtm.modules.marketing_plan import audits_known, audits_preflight, audits_site_query, audits_words, findings
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
 from gtm.modules.marketing_plan.models import MotionRecord
 from gtm.modules.sourcing import connection
@@ -178,7 +178,11 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
         return run
     if gate.refusal:
         return await _skipped(session, audit, run, gate.refusal[1], gate.refusal, sent)
-    run.output = {"sent": sent, "warnings": [audits_words.refusal(w) for w in gate.warnings]}  # what this run was sent, kept until the answer comes back (the callback keeps it)
+    site = audit.key in audits_preflight.WORDED  # the Site audit agent's own request shape (audits_site_query): {slot, run_id, crm_run_id, data}, 5 pages per call
+    calls = audits_site_query.parts(inputs.get("pages") or []) if site else []
+    if site:
+        sent = audits_preflight.sent_of(audits_site_query.data_of(inputs, calls[0]))
+    run.output = {"sent": sent, "warnings": [audits_words.refusal(w) for w in gate.warnings], **_part_of(1, calls)}  # what this run was sent, kept until the answer comes back (the callback keeps it)
     answers = None
     if audit.key == "answer_check":  # W1: the answer links of cards still waiting or not checked
         from gtm.modules.community_watch import answer_check
@@ -198,6 +202,9 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
         return await _skipped(session, audit, run, "No data yet: the watch list is empty.")
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
+    if site:
+        await _send(session, audit, run, access, audits_site_query.request(run.id, inputs, calls[0]))
+        return run
     query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": watch_rows or [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "answers": answers, **claims_input, **inputs, "crm_run_id": str(run.id), "idempotency_key": str(run.id), "callback": inputs.get("callback") or "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
     if event:  # the event an Events hook started this run for: {id, name, date_start, date_end}
         query["event"] = event
@@ -213,6 +220,47 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None,
     except StudioError as problem:
         run.status, run.ended_at, run.error = "failed", utc_now_naive(), str(problem)
     await session.commit()
+    return run
+
+
+def _part_of(part: int, calls: list[list[dict]]) -> dict[str, Any]:
+    """Which call of the run this is: ``{part, of, scope (the page addresses of THIS call), next (the pages of the calls still to send)}``; empty for an audit that is sent in one call."""
+    if not calls:
+        return {}
+    return {"part": part, "of": part - 1 + len(calls), "scope": [p["url"] for p in calls[0]], "next": calls[1:]}
+
+
+async def _send(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, access: Any, query: dict[str, Any]) -> None:
+    try:
+        await studio_client().run_agent(access, agent_id=audit.agent_id or "", query=json.dumps(query, default=str), metadata={"crm_run_id": str(run.id), "job": "marketing_audit", "entity_type": "", "entity_id": ""})
+    except StudioError as problem:
+        run.status, run.ended_at, run.error = "failed", utc_now_naive(), str(problem)
+    await session.commit()
+
+
+async def start_next(session: AsyncSession, audit: AuditRecord, previous: AuditRunRecord) -> AuditRunRecord | None:
+    """The next call of a run whose last call was answered: the agent audits 5 pages a call, so a run of 10 pages is two calls one after another. A new run row per call (its own crm_run_id), linked by ``part`` / ``of``;
+    nothing is sent when the audit switches have been turned off meanwhile or there is no call left."""
+    out = previous.output if isinstance(previous.output, dict) else {}
+    left = out.get("next") or []
+    if not left or audits_preflight.blocked_words(audit, blocked(audit, await enabled(session))):
+        return None
+    try:
+        access = dataclasses.replace(await connection.agent_access(session), callback_url=_callback_url())
+    except StudioError:
+        return None
+    gate = await audits_preflight.gate(session, audit)
+    if gate.refusal:
+        return None
+    run = AuditRunRecord(audit_id=audit.id, status="running", started_by_id=previous.started_by_id, started_at=utc_now_naive())
+    session.add(run)
+    await session.flush()
+    calls = left
+    sent = audits_preflight.sent_of(audits_site_query.data_of(gate.inputs, calls[0]))
+    run.output = {"sent": sent, "warnings": out.get("warnings") or [], **_part_of(int(out.get("part") or 1) + 1, calls)}
+    run.output["of"] = int(out.get("of") or 1)
+    await session.commit()
+    await _send(session, audit, run, access, audits_site_query.request(run.id, gate.inputs, calls[0]))
     return run
 
 

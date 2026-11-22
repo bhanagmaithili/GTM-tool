@@ -20,11 +20,13 @@ from gtm.modules.marketing_plan import audits_claims
 from gtm.modules.marketing_plan import audits_sanity as sanity
 from gtm.platform.types import utc_now_naive
 
-PAGES = 5
+PAGES = 5  # the agent audits at most 5 pages PER CALL (the contract)
+RUN_PAGES = 10  # pages one run covers: split into calls of 5, one after another (10 = two calls); never more than this per run
+HOST = "beacon.li"
 MAX_LINK_CHECKS = 50  # the contract's limit for the agent's own link checks (22 Nov, Phase 2 pilot)
 SETTING = "site_default_meta"  # the Marketing settings (intent block) key an admin or the Marketing agent saves the site's fallback meta description under
 KNOWN_URLS = 500
-TYPES = {"pillar": "pillar", "comparison": "comparison", "blog": "blog", "article": "blog", "roi_calculator": "roi_calculator", "case_study": "case_study", "account_page": "account_page"}
+TYPES = {"pillar": "pillar", "comparison": "comparison", "blog": "blog", "article": "blog", "roi_calculator": "roi_calculator", "case_study": "case_study", "account_page": "account_page", "use_case": "use_case", "landing": "landing", "page": "other"}
 
 
 CALLBACK = ("Answer with {findings:[{title, detail, excerpt, channel, severity, fingerprint, asset_ref, url}], summary, complete: true only if you checked every page you were sent, checked: [the pages you did check]}. "
@@ -56,24 +58,45 @@ async def site_default_meta(session: AsyncSession, assets: list[AssetRecord]) ->
     return None
 
 
+def https_url(url: str | None) -> str | None:
+    """A full https beacon.li address (http is upgraded, a host that is not beacon.li or www.beacon.li is not a page of ours), else None."""
+    raw = (url or "").strip()
+    host = raw.split("://", 1)[-1].split("/", 1)[0].lower() if "://" in raw else ""
+    if not raw or host not in (HOST, "www." + HOST):
+        return None
+    return "https://" + raw.split("://", 1)[1]
+
+
+def path_of(url: str) -> str:
+    """An internal path ('/blog/x'), the form the agent's known_urls and link checks use."""
+    rest = url.split("://", 1)[-1].split("/", 1)
+    return "/" + (rest[1].split("?")[0].split("#")[0] if len(rest) > 1 else "")
+
+
+def chunks(pages: list[dict[str, Any]], size: int = PAGES) -> list[list[dict[str, Any]]]:
+    return [pages[i:i + size] for i in range(0, len(pages), size)]
+
+
 async def inputs(session: AsyncSession, subject: dict | None, event: dict | None, need_pages: bool = True) -> tuple[dict[str, Any], str | None]:
-    """``need_pages`` False (website_sanity: Studio adds the sitemap itself) sends the rest even when the CRM knows no live page."""
-    assets = list(await session.scalars(select(AssetRecord).where(AssetRecord.url.is_not(None), AssetRecord.status == "posted").order_by(AssetRecord.posted_at.desc().nullslast(), AssetRecord.id).limit(sanity.CAP)))
+    """``need_pages`` False (website_sanity: Studio adds the sitemap itself) sends the rest even when the CRM knows no live page. ``pages`` holds up to RUN_PAGES rows; the run sends them to the agent 5 at a time."""
+    found = list(await session.scalars(select(AssetRecord).where(AssetRecord.url.is_not(None), AssetRecord.status == "posted").order_by(AssetRecord.posted_at.desc().nullslast(), AssetRecord.id).limit(sanity.CAP)))
+    assets = [a for a in found if https_url(a.url)]  # the agent audits our own site: a full https beacon.li address
     if not assets and need_pages:
         return {}, "No data yet: no live page to audit."
     weight = await weights(session)
-    assets.sort(key=lambda a: (-weight.get(a.url or "", 0), a.url or ""))  # heaviest first when Search Console has numbers (a stable order otherwise); the five rotate by week through this order
+    assets.sort(key=lambda a: (-weight.get(a.url or "", 0), a.url or ""))  # heaviest first when Search Console has numbers (a stable order otherwise); the pages of a run rotate by week through this order
     week = utc_now_naive().isocalendar()[1]
-    start = (week * PAGES) % len(assets) if assets else 0
-    chosen = (assets + assets)[start:start + PAGES] if len(assets) > PAGES else assets
+    start = (week * RUN_PAGES) % len(assets) if assets else 0
+    chosen = (assets + assets)[start:start + RUN_PAGES] if len(assets) > RUN_PAGES else assets
     urls = [a.url for a in chosen]
     metas = {p.live_url: p.publish_meta_description for p in await session.scalars(select(Piece).where(Piece.live_url.in_(urls)))}
     base = await audits_claims.inputs(session, "site")
-    facts = [{"fact_id": f["fact_id"], "customer": f.get("display_name") or "a customer", "text": f["text"]} for f in base.get("approved_facts", [])]
+    facts = [{"fact_id": f["fact_id"], "customer": f.get("display_name") or None, "text": f["text"]} for f in base.get("approved_facts", [])]
     permissions = base.get("client_permissions", [])
     nameable = sorted({c["client"] for c in permissions if c.get("named") and c.get("name_ok")})
     anonymised = [{"label": label, "aliases": []} for label in sorted({c["client"] for c in permissions if not c.get("named")})]
-    pages = [{"page_id": str(a.id), "url": a.url, "page_type": page_type(a.kind), "customer": None, "known_meta_description": metas.get(a.url)} for a in chosen]
-    data = {"pages": pages, "naming_rules": {"nameable": nameable, "anonymised": anonymised, "not_used": [], "pending": []}, "approved_facts": facts, "known_urls": [a.url for a in assets[:KNOWN_URLS]], "max_link_checks": MAX_LINK_CHECKS, "site_default_meta": await site_default_meta(session, assets)}
+    pages = [{"page_id": str(a.id), "url": https_url(a.url), "page_type": page_type(a.kind), "customer": None, "known_meta_description": metas.get(a.url)} for a in chosen]  # exactly the contract's five keys
+    known = list(dict.fromkeys(path_of(https_url(a.url) or "") for a in assets))[:KNOWN_URLS]
+    data = {"pages": pages, "naming_rules": {"nameable": nameable, "anonymised": anonymised, "not_used": [], "pending": []}, "approved_facts": facts, "known_urls": known, "max_link_checks": MAX_LINK_CHECKS, "site_default_meta": await site_default_meta(session, assets)}
     data["callback"] = CALLBACK
     return data, None

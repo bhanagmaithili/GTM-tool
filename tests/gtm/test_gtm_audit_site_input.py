@@ -42,11 +42,11 @@ async def test_the_site_audit_is_always_sent_all_six_keys_even_when_a_list_is_em
     _, ceo = await _ready(api, db_session)
     run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
     assert run["status"] == "running"
-    sent = studio.calls[-1]["query"]
+    sent = studio.calls[-1]["query"]["data"]
     assert all(k in sent for k in SIX), [k for k in SIX if k not in sent]
     assert sent["approved_facts"] == [] and sent["max_link_checks"] == 50 and sent["site_default_meta"].startswith("Beacon.li")  # no approved facts yet: sent as [], not dropped
     assert sent["naming_rules"] == {"nameable": [], "anonymised": [], "not_used": [], "pending": []}
-    assert sent["known_urls"] == ["https://beacon.li/live-1"] and [p["url"] for p in sent["pages"]] == ["https://beacon.li/live-1"]
+    assert sent["known_urls"] == ["/live-1"] and [p["url"] for p in sent["pages"]] == ["https://beacon.li/live-1"]
 
 
 async def test_a_missing_site_default_meta_is_needs_input_before_any_paid_call_in_the_mocks_words(api, db_session, studio):
@@ -68,7 +68,7 @@ async def test_the_home_pages_recorded_description_is_used_when_no_default_was_s
     db_session.add(Piece(id=uuid.uuid4(), kind="page", title="Home", status="posted", live_url="https://beacon.li/", publish_meta_description="The home page's own description."))
     await db_session.commit()
     run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
-    assert run["status"] == "running" and studio.calls[-1]["query"]["site_default_meta"] == "The home page's own description."
+    assert run["status"] == "running" and studio.calls[-1]["query"]["data"]["site_default_meta"] == "The home page's own description."
 
 
 @pytest.mark.parametrize("state", ["off", "audit_off", "no_pages", "needs_input", "ok", "busy"])
@@ -146,7 +146,7 @@ async def test_without_search_console_the_run_goes_with_the_warning_and_pages_fo
     monkeypatch.setattr(audits_in_site.utc_now_naive, "__call__", None, raising=False) if False else None
     data, _ = await audits_in_site.inputs(db_session, None, None)
     ordered = data["known_urls"]
-    assert ordered[:3] == ["https://beacon.li/w6", "https://beacon.li/w2", "https://beacon.li/w4"]  # heaviest first
+    assert ordered[:3] == ["/w6", "/w2", "/w4"]  # heaviest first
     assert (await audits_preflight.dry_run(db_session, "site"))["warnings"] == []
     run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
     stored = await db_session.scalar(select(AuditRunRecord).where(AuditRunRecord.id == uuid.UUID(run["id"])))
@@ -323,6 +323,6 @@ async def test_a_marketing_admin_saves_the_site_default_meta_once_and_a_non_admi
     await _live_page(db_session)  # saves its own text; clear it, then use the API's
     await api.put(f"{BASE}/audits/site-default-meta", json={"text": "From the admin route."}, headers=ceo)
     run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
-    assert run["status"] == "running" and studio.calls[-1]["query"]["site_default_meta"] == "From the admin route."
+    assert run["status"] == "running" and studio.calls[-1]["query"]["data"]["site_default_meta"] == "From the admin route."
     assert (await api.put(f"{BASE}/audits/site-default-meta", json={"text": ""}, headers=ceo)).json() == {"text": ""}
     assert "site_default_meta" not in (await load(db_session)).intent  # cleared; no other settings key was touched

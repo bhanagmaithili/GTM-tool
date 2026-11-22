@@ -372,7 +372,7 @@ async def test_a_high_finding_about_a_page_blocks_it_until_dismissed_and_the_ass
     db_session.add(AssetRecord(asset_key="p-a", title="A", kind="page", url="https://beacon.li/a", status="posted", posted_at=utc_now_naive()))
     await db_session.commit()
     run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
-    assert studio.calls[-1]["query"]["idempotency_key"] == run["id"]
+    assert studio.calls[-1]["query"]["crm_run_id"] == studio.calls[-1]["query"]["run_id"] == run["id"]  # the site audit agent's request carries run_id and crm_run_id (the same value)
     rows = [{"url": "https://beacon.li/a", "check": "broken_link", "title": "Broken link on /a", "severity": "high", "excerpt": "404", "screenshot_url": "https://shots/1.png", "fingerprint": "a|broken_link"},
             {"url": "https://beacon.li/b", "title": "Typo on /b", "severity": "low", "fingerprint": "b|typo"}]
     await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], rows), headers=TOKEN)
@@ -762,7 +762,7 @@ async def test_the_site_audit_is_sent_at_most_five_live_pages_with_the_rules_fac
     await api.post(f"{BASE}/audits/callback", json=_answer(first["id"], []), headers=TOKEN)
     run = (await api.post(f"{BASE}/audits/site/run", headers=ceo)).json()
     assert run["status"] == "running"
-    sent = studio.calls[-1]["query"]
+    sent = studio.calls[-1]["query"]["data"]
     assert 1 <= len(sent["pages"]) <= 5 and all(p["url"].startswith("https://beacon.li/") and p["page_id"] and p["page_type"] in ("blog", "roi_calculator") for p in sent["pages"])
     assert len(sent["known_urls"]) == 7 and sent["max_link_checks"] == 50
     assert sent["naming_rules"]["anonymised"] == [{"label": "a UK payroll provider", "aliases": []}]
@@ -877,7 +877,7 @@ async def test_website_sanity_is_sent_the_site_audit_payload_and_an_answer_that_
         db_session.add(AssetRecord(asset_key=f"w{n}", title=f"W{n}", kind="comparison", url=f"https://beacon.li/w{n}", status="posted"))
     await db_session.commit()
     run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
-    sent = studio.calls[-1]["query"]
+    sent = studio.calls[-1]["query"]["data"]
     assert len(sent["pages"]) == 5 and all(p["page_id"] and p["page_type"] == "comparison" for p in sent["pages"]) and len(sent["known_urls"]) == 8 and sent["max_link_checks"] == 50 and "naming_rules" in sent and "expected" not in sent["pages"][0]
     body = _answer(run["id"], [])
     body["agent_response"]["result"] = "Here is my report:\n\n## Findings\n- Broken link on /w1\n\n```json\n{\"a\": 1}\n``` and ```json\n{\"b\": 2}\n```" + " x" * 300
