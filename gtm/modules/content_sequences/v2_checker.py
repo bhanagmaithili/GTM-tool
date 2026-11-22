@@ -18,7 +18,7 @@ from typing import Any
 from gtm.modules.content_sequences import agent_contract as contract
 from gtm.modules.content_sequences import v2_casestudy, v2_results, v2_wire
 from gtm.modules.content_sequences.v2_inputs import Refused, Source, size_of
-from gtm.modules.content_sequences.v2_specs import BRIEF_LONG as BRIEF, Spec
+from gtm.modules.content_sequences.v2_specs import BRIEF, Spec
 
 NAME = "checker"
 WORKFLOW = "Mkt v2 Checker"

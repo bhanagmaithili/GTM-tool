@@ -71,6 +71,8 @@ def build(src: Source) -> dict[str, Any]:
         raise Refused("Not sent to Studio: set the motion on the sequence first (it starts the tracked link's campaign name). Nothing was spent.")
     cta = old.get("cta") if isinstance(old.get("cta"), dict) else {}
     url = _text(cta.get("destination_url"))
+    if not url and v2_inputs.PLACEHOLDER_TEXT.search(body):
+        raise Refused("Not sent to Studio: " + v2_inputs.PLACEHOLDER_WORDS + " Nothing was spent.")
     out: dict[str, Any] = {"channel": src.channel, "channel_type": src.channel_type, "step": src.step, "format": spec.fmt, "piece": {"title": title or " ".join(body.split()[:10])[:300], "body_md": body},
                            "profile": profile, "approver": {"id": str(approver["id"]), "name": _text(approver.get("name")) or None}, "approved_at": _text(old.get("approved_at")), "utm_rules": {"motion": motion}, "attachments": []}
     if url:

@@ -129,3 +129,16 @@ def test_the_limit_is_the_workflows_own_40000_and_a_field_over_it_is_refused_by_
     assert v2_linkedin.LIMIT == 40_000
     with pytest.raises(Refused, match=r"too large .*limit 40,000"):
         v2_linkedin.build(_src(approver={"id": "a1", "name": "n" * 41_000}))
+
+
+def test_a_link_placeholder_with_no_link_is_refused_before_the_call_and_a_link_makes_it_fine():
+    holes = {"piece": {"title": "t", "body": "Read more: [CTA link]"}, "cta": {}}
+    with pytest.raises(Refused, match=r"link placeholder .*no call-to-action link was given.*Nothing was spent"):
+        v2_linkedin.build(_src(**holes))
+    assert v2_linkedin.build(_src(**{**holes, "cta": {"destination_url": "https://beacon.li/x"}}))["cta"] == {"destination_url": "https://beacon.li/x"}
+
+
+def test_studios_partial_for_a_link_placeholder_reads_as_one_plain_reason():
+    said = {"status": "partial", "errors": ["package: blocked: text holds a link placeholder ({{LINK}}) but cta.destination_url is missing"], "result": {"blocked": True}}
+    out = v2_linkedin.read(said)
+    assert out.package is None and out.blocked.startswith("The text still has a link placeholder ([CTA link] or {{LINK}}) and no call-to-action link was given.")

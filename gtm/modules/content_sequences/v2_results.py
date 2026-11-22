@@ -11,6 +11,7 @@ Every function accepts odd input (None, empty, wrong types) and answers None / a
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -171,6 +172,10 @@ def check_from(result: dict[str, Any] | None) -> CheckOut | None:
     return CheckOut(verdict=verdict, checks=checks, claims=claims, open_questions=_words(r.get("open_questions")), summary=line)
 
 
+PLACEHOLDER = re.compile(r"placeholder|\[\s*CTA link\s*\]|\{\{\s*LINK\s*\}\}", re.I)
+PLACEHOLDER_WORDS = "The text still has a link placeholder ([CTA link] or {{LINK}}) and no call-to-action link was given. Add the link, or take the placeholder out of the text."
+
+
 def package_from(result: dict[str, Any] | None, status: str | None = None, errors: list[str] | None = None) -> PackageOut:
     """A packager's answer: the package as sent (linkedin, internal-chat, brevo or framer), or why there is none. ``blocked`` carries the reason when ``result.blocked`` is true, an error says 'package: blocked: <reason>', or the
     status is partial with no package. A SUCCEEDED answer with no ``result.package`` is blocked with NO_PACKAGE: the raw envelope is never taken as the package."""
@@ -179,7 +184,8 @@ def package_from(result: dict[str, Any] | None, status: str | None = None, error
     said = [e for e in (errors or []) if isinstance(e, str) and e.strip()]
     reason = next((e.split("blocked:", 1)[1].strip() for e in said if "package: blocked" in e.lower() and "blocked:" in e), "")
     if r.get("blocked") or reason:
-        return PackageOut(None, reason or _text(r.get("blocked_reason")) or "The packager blocked the package")
+        why = reason or _text(r.get("blocked_reason")) or "The packager blocked the package"
+        return PackageOut(None, PLACEHOLDER_WORDS if PLACEHOLDER.search(why) else why)
     if package is not None:
         return PackageOut(package, None)
     if (status or "").lower() == "partial":

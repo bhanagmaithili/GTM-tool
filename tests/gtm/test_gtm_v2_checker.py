@@ -94,7 +94,7 @@ def test_an_empty_required_input_is_refused_by_name_before_any_call(change, name
 def test_an_empty_proof_points_list_or_a_brief_with_nothing_in_it_is_refused_by_name():
     with pytest.raises(Refused, match=r"missing brief\.proof_points"):
         v2_checker.build(_src(brief={**BRIEF, "proof_points": []}))
-    with pytest.raises(Refused, match=r"missing brief\.reader; brief\.angle; brief\.call_to_action; brief\.proof_points"):
+    with pytest.raises(Refused, match=r"missing brief\.reader; brief\.angle; brief\.proof_points"):
         v2_checker.build(_src(brief={}))  # the topic falls back to the run's theme; the rest need a person
 
 

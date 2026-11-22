@@ -10,6 +10,7 @@ from typing import Any
 
 from gtm.modules.content_sequences import agent_contract as contract
 from gtm.modules.content_sequences import v2_registry
+from gtm.modules.content_sequences.v2_results import PLACEHOLDER_WORDS
 from gtm.modules.content_sequences.v2_common import (  # noqa: F401  (re-exported: the names callers and tests already use)
     COMPANY_PROFILE, KIND_FORMAT, LIMITS, PREVIEW, SPACE_MISSING, Refused, Source, _brief, _cta, _facts, _fmt, _head, _piece, _signed, _text, _voice, size_of,
 )
@@ -39,6 +40,9 @@ def shape(name: str | None, src: Source) -> dict[str, Any] | None:
     spec, build = chosen
     return _finish(spec, src, _build(spec, src, budget_of(spec), build))
 
+LINK_PLACEHOLDER_PACKAGERS = ("linkedin-packager", "internal-chat-packager", "brevo-packager")
+PLACEHOLDER_TEXT = re.compile(r"\[\s*CTA link\s*\]|\{\{\s*LINK\s*\}\}", re.I)
+
 
 def _finish(spec: Spec, src: Source, out: dict[str, Any]) -> dict[str, Any]:
     """The checks every v2 input goes through: facts trimmed to fit the budget, too large, and every required path named when missing."""
@@ -52,6 +56,8 @@ def _finish(spec: Spec, src: Source, out: dict[str, Any]) -> dict[str, Any]:
     if (n := size_of(out)) > limit:
         biggest = max(out, key=lambda k: len(json.dumps(out[k], default=str)))
         raise Refused(f"Not sent to Studio: the input is too large ({n:,} characters, budget {limit:,}): {biggest} is the big one. Nothing was spent.")
+    if spec.name in LINK_PLACEHOLDER_PACKAGERS and not (out.get("cta") or {}).get("destination_url") and PLACEHOLDER_TEXT.search((out.get("piece") or {}).get("body_md") or ""):
+        raise Refused("Not sent to Studio: " + PLACEHOLDER_WORDS + " Nothing was spent.")  # the one place the packager needs a link: Studio would only block it after charging
     if gone := missing(spec, out):
         raise Refused(contract.pre_send_message(_contract(spec), gone))
     return out

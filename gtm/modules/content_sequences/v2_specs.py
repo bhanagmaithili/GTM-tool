@@ -14,7 +14,6 @@ LIMIT_OF = {"social-drafter": 60_000, "email-drafter": 60_000, "script-drafter":
 MARGIN = 6_000
 BUDGET = 54_000
 BRIEF = ("brief.topic", "brief.reader", "brief.angle", "brief.proof_points")  # the call to action is optional: it is sent only when there is one
-BRIEF_LONG = (*BRIEF[:3], "brief.call_to_action", BRIEF[3])  # the long-form checker keeps all five (Studio requires them)
 SIGNED = ("approver.id", "approver.name", "approved_at", "utm_rules.motion")
 
 

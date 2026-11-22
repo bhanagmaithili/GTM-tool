@@ -299,3 +299,14 @@ def test_brief_gap_sets_the_run_waiting_and_the_dry_run_goes_through_the_same_ga
     assert v2_inputs.brief_gap(run, "script-drafter", "video", None, "YouTube") and run.agent_state == "waiting" and "brief.proof_points" in run.agent_message
     clean = _run(FULL)
     assert v2_inputs.brief_gap(clean, "script-drafter", "video", None, "YouTube") is None and clean.agent_state is None
+
+
+def test_every_drafter_and_long_form_builder_passes_with_no_call_to_action_and_the_packagers_refuse_only_a_link_placeholder():
+    bare = {k: v for k, v in BRIEF.items() if k not in ("cta", "call_to_action")}
+    for name in ("social-drafter", "email-drafter", "script-drafter", "checker-short-formats", "longform"):
+        out = v2_inputs.shape(name, v2_inputs.Source(channel="Employee share kit", step="draft", brief=bare, old=OLD, settings=SETTINGS))
+        assert "call_to_action" not in out["brief"] and "None" not in json.dumps(out["brief"])
+    holed = {**OLD, "piece": {**OLD["piece"], "body": "Book here: {{LINK}}"}, "cta": {}}
+    for name in ("internal-chat-packager", "linkedin-packager", "brevo-packager"):
+        with pytest.raises(v2_inputs.Refused, match="link placeholder"):
+            v2_inputs.shape(name, v2_inputs.Source(channel="Newsletter", step="package", brief={**BRIEF, "email": {"subject": "S", "preheader": "P"}}, old=holed, settings=SETTINGS))
