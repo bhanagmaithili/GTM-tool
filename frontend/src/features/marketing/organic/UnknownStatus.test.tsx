@@ -41,3 +41,16 @@ describe("a run status the screen does not know never crashes the page", () => {
     expect(screen.getByText("queued")).toBeTruthy();
   });
 });
+
+
+describe("a finding with no page (the API allows null)", () => {
+  it("renders its row, says there is no page, and searching does not throw", async () => {
+    const { fireEvent } = await import("@testing-library/react");
+    stubApi(siteAudit({ findings: [finding({ page: null as never, detail: "A site-wide problem" })] }));
+    show(<SiteAuditPage />);
+    expect(await screen.findByText("A site-wide problem")).toBeTruthy();
+    expect(screen.getByText("No page named")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Search pages"), { target: { value: "pricing" } });
+    expect(screen.queryByText("A site-wide problem")).toBeNull(); // filtered out, no crash
+  });
+});

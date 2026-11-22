@@ -15,7 +15,7 @@ export interface AiAnswers {
   trend: TrendPoint[]; gaps: Gap[]; published: Published[]; runs: RunRow[]; banner: Banner; channel_id: string | null;
 }
 export interface Finding {
-  id: string; severity: "high" | "medium" | "low"; page: string; detail: string; first_seen: string; status: "open" | "fixed" | "dismissed"; flag: "please_check" | null; task_id?: string | null; task_url?: string | null; piece_id?: string | null; piece_url?: string | null; task_due?: string | null; hidden_below_threshold?: boolean;
+  id: string; severity: "high" | "medium" | "low"; page: string | null; detail: string; first_seen: string; status: "open" | "fixed" | "dismissed"; flag: "please_check" | null; task_id?: string | null; task_url?: string | null; piece_id?: string | null; piece_url?: string | null; task_due?: string | null; hidden_below_threshold?: boolean;
   note?: string | null; fixed_on?: string | null;
 }
 export interface SiteAudit {
