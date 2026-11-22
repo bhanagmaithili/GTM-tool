@@ -292,7 +292,7 @@ def approval_of(setup: dict[str, Any] | None, people: dict[uuid.UUID, str] | Non
 INTERNAL_CHAT_PACKAGER = "internal-chat-packager"
 
 
-def ready_gaps(setup: dict[str, Any] | None, *, has_owner: bool, has_approver: bool, has_output_goal: bool) -> list[str]:
+def ready_gaps(setup: dict[str, Any] | None, *, has_owner: bool, has_approver: bool, has_output_goal: bool, who_for: bool = True) -> list[str]:
     """What is still missing for the channel template to count as complete (Phase 1 definition of done): an owner, an approver, a persona, a motion, at least one step in use, and an output goal.
     The channel's own owner and approver count; so do the template's. Empty means "Configured today"."""
     template = template_of(setup)
@@ -301,9 +301,9 @@ def ready_gaps(setup: dict[str, Any] | None, *, has_owner: bool, has_approver: b
         gaps.append("owner")
     if not (has_approver or (template and template.approver_ids)):
         gaps.append("approver")
-    if not (template and template.persona):
-        gaps.append("persona")
-    if not (template and effective_motion(template.motion)):
+    if who_for and not (template and template.persona):
+        gaps.append("persona")  # an audit has no persona (who it is for) and its motion is fixed by its category: who_for is False for it
+    if who_for and not (template and effective_motion(template.motion)):
         gaps.append("motion")  # empty only: a text with no sales motion counts as the default M1 (effective_motion)
     if not (template and any(step.enabled for step in template.steps)):
         gaps.append("at least one step")

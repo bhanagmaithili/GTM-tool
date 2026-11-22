@@ -20,7 +20,7 @@ def all_gaps(channel: ChannelRecord, more: list[str] | None = None) -> list[str]
     ctype = workflows._type_of(channel)[1]  # noqa: SLF001
     is_audit = ctype is not None and ctype.key == "audit"  # an audit has no output goal;  its Fix owner is saved as its owner (workflows.save_setup); its inputs must pass preflight
     goal = is_audit or bool(channel.target_count and channel.target_per) or channel.target_per == "once" or (ctype is not None and ctype.key == setup_spec.PROJECT_TYPE)
-    base = channel_template.ready_gaps(channel.setup, has_owner=bool(channel.owner_user_id or channel.owner_role), has_approver=workflows._has_approver(channel), has_output_goal=goal)  # noqa: SLF001
+    base = channel_template.ready_gaps(channel.setup, has_owner=bool(channel.owner_user_id or channel.owner_role), has_approver=workflows._has_approver(channel), has_output_goal=goal, who_for=not is_audit)  # noqa: SLF001
     base = ["fix owner" if g == "owner" else g for g in base] if is_audit else base  # an audit's owner is its Fix owner: that is the word the Summary uses
     one_off = channel.target_per == "once" or (ctype is not None and ctype.key == setup_spec.PROJECT_TYPE)  # a one-off goal is ONE slot on its start date: without the date no slot can be made
     starts = [m for m in workflows.missing_of(channel) if one_off and m == "Output goal and schedule: Starts on"]

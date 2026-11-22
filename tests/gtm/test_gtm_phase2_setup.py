@@ -194,3 +194,20 @@ def test_the_automatic_steps_are_stored_as_agent_steps_that_nobody_chooses_an_ag
 
 def _values(detail, section):
     return next(s for s in detail["sections"] if s["name"] == section)["values"]
+
+
+async def test_the_audit_needs_exactly_its_inputs_a_step_a_fix_owner_and_an_approver_and_ai_answers_still_asks_for_a_persona_and_motion(api, db_session, monkeypatch):
+    await _loaded(db_session)
+    _absent(monkeypatch, "audits_preflight")
+    _, ceo = await _person(db_session, "ceo")
+    vinay, _ = await _person(db_session, "marketing", name="Vinay")
+    audit = f"{BASE}/channels/{(await _channel(db_session, 'Technical SEO')).id}"
+    gaps = lambda: api.get(audit, headers=ceo)  # noqa: E731
+    assert (await gaps()).json()["channel"]["template_gaps"] == ["fix owner", "approver", "at least one step", "audit inputs (preflight must pass)"]  # no persona, no motion, no output goal
+    await api.put(audit + "/setup", json={"owner_user_id": str(vinay), "sections": {"People": {"approvers": [str(vinay)]}}}, headers=ceo)
+    assert (await gaps()).json()["channel"]["template_gaps"] == ["at least one step", "audit inputs (preflight must pass)"]  # a step is "in use" once the template is saved
+    template = (await api.get(audit + "/template", headers=ceo)).json()["template"]
+    assert (await api.put(audit + "/template", json=template, headers=ceo)).status_code == 200
+    assert (await gaps()).json()["channel"]["template_gaps"] == ["audit inputs (preflight must pass)"]
+    answers = (await api.get(f"{BASE}/channels/{(await _channel(db_session, 'AI answers')).id}", headers=ceo)).json()["channel"]["template_gaps"]
+    assert "persona" in answers and "motion" in answers
