@@ -125,3 +125,19 @@ async def test_the_slot_line_reads_plan_the_theme_with_channel_and_date_and_open
     _raghav, _vinay, harika, _other, run = await _setup(db_session)
     got = [ln for ln in (await myday.lines(db_session, harika[0], date(2026, 12, 7), {})).lines if ln.kind == "slot"]
     assert [(ln.title.startswith("Plan the theme: "), ", " in ln.title, ln.screen, ln.target_id) for ln in got] == [(True, True, "plan", str(run.id))]
+
+
+async def test_an_unknown_research_run_is_refused_to_a_user_who_may_research_nothing_and_answers_404_to_one_who_may(api, db_session):
+    import uuid
+
+    raghav, vinay, harika, other, run = await _setup(db_session)
+    nowhere = f"{BASE}/research/{uuid.uuid4()}/suggest"
+    body = {"min_impressions": 100, "suggestions": 5}
+    assert (await api.post(nowhere, headers=other[1], json=body)).status_code == 403  # neither admin nor named nor a channel's researcher: refused before the 404 (it was a 404 that leaked whether the run exists)
+    assert (await api.post(nowhere, headers=harika[1], json=body)).status_code == 403  # the planner of a channel is not a researcher
+    assert (await api.post(nowhere, headers=vinay[1], json=body)).status_code == 404  # the researcher of some channel: the route answers
+    assert (await api.post(nowhere, headers=raghav[1], json=body)).status_code == 404  # an admin
+    assert (await api.post(f"{BASE}/research/{run.id}/suggest", headers=other[1], json=body)).status_code == 403  # a real slot of another channel stays 403
+    plan = f"{BASE}/slots/{uuid.uuid4()}/brief"
+    assert (await api.put(plan, headers=other[1], json=BRIEF)).status_code == 403  # the same for an unknown slot on a Plan write
+    assert (await api.put(plan, headers=harika[1], json=BRIEF)).status_code == 404  # the planner of a channel: the route answers

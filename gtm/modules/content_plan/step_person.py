@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content_plan import access, flag
@@ -56,6 +57,9 @@ async def _channel_of_run(session: AsyncSession, run_id: uuid.UUID) -> tuple[Cha
 
 async def require_plan_run(session: AsyncSession, actor: Actor, run_id: uuid.UUID) -> None:
     """Server-side, per slot: a marketing admin or the person on THIS slot's channel plan step. A person on another channel is refused."""
+    found = await session.get(Run, run_id)
+    if (found is None or found.slot_state is None) and not (is_marketing_admin(actor) or actor.user_id in (await access.people(session))["planners"] or await _planner_of_some_channel(session, actor)):
+        raise Forbidden(PLAN_REFUSAL)  # an unknown slot answers 404 only to someone who may plan something: everyone else is refused first (a 404 would tell them whether the run exists)
     channel, seq = await _channel_of_run(session, run_id)
     if not await may_plan(session, actor, channel, seq):
         raise Forbidden(PLAN_REFUSAL)
@@ -66,10 +70,20 @@ async def require_plan_channel(session: AsyncSession, actor: Actor, channel_name
         raise Forbidden(PLAN_REFUSAL)
 
 
+async def _researcher_of_some_channel(session: AsyncSession, actor: Actor) -> bool:
+    return actor.user_id is not None and any(researcher_of(row) == actor.user_id for row in (await session.scalars(select(ChannelRecord))).all())
+
+
+async def _planner_of_some_channel(session: AsyncSession, actor: Actor) -> bool:
+    return actor.user_id is not None and any(planner_of(row) == actor.user_id for row in (await session.scalars(select(ChannelRecord))).all())
+
+
 async def require_research_run(session: AsyncSession, actor: Actor, run_id: uuid.UUID) -> None:
     run = await session.get(Run, run_id)
-    if run is None or run.slot_state is None:
-        return  # not a slot: the research route itself answers (404 or "not a planned slot")
+    if run is None or run.slot_state is None:  # not a slot: the research route answers 404 / "not a planned slot", but only to someone who may research SOMETHING (an admin, a named researcher, the researcher of some channel): everyone else is refused first
+        if is_marketing_admin(actor) or actor.user_id in (await access.people(session))["researchers"] or await _researcher_of_some_channel(session, actor):
+            return
+        raise Forbidden(RESEARCH_REFUSAL)
     channel, _seq = await _channel_of_run(session, run_id)
     if not await may_research(session, actor, channel):
         raise Forbidden(RESEARCH_REFUSAL)
