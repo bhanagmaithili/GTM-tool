@@ -26,7 +26,7 @@ DEFAULT_WORDS, MIN_WORDS, MAX_WORDS = 220, 40, 500  # Studio's own bounds for li
 LIMIT, CHECK_LIMIT = 40_000, 80_000  # Studio's own input limits (Marketing agent, 22 Nov): community-answer 40 000, checker-short-formats 80 000; held here so the registry's per-workflow budget change cannot break this module
 BODY_CAP = 6_000  # a pasted thread longer than this is cut (Studio's input is capped well below; the budget check still applies)
 # the short-format checker needs only the answer, the facts and the thread's topic: a community answer has no reader, angle or call to action (the registry's spec for the checker call must not ask for them)
-CHECK_REQUIRED = ("format", "channel", "piece.body_md", "approved_facts", "brief.topic")
+CHECK_REQUIRED = ("format", "channel", "piece.body_md", "approved_facts", "brief.topic", "brief.reader", "brief.angle", "brief.proof_points")  # Studio's checker-short-formats needs the slot's reader, angle and proof points for every format, community included
 CHECK_KEYS = ("crm_run_id", "channel", "channel_type", "step", "format", "piece", "brief", "limits", "approved_facts")
 CHECK_SPEC = Spec(CHECKER, None, CHECK_REQUIRED, CHECK_KEYS)
 THREAD_MISSING = "Not sent to Studio: paste the thread (its title and text) into the slot brief first. Nothing was spent."
@@ -103,10 +103,10 @@ def build(src: Source) -> dict[str, Any]:
 
 
 def build_check(src: Source, answer: str) -> dict[str, Any]:
-    """The checker's input for the answer text (format community): the answer as ``piece.body_md``, the thread's title as the topic, the same approved facts and the same word limit the drafter was held to."""
+    """The checker's input for the answer text (format community): the answer as ``piece.body_md``, the slot's own brief (topic, reader, angle, call to action, proof points: the same brief the draft used, proof text included; the thread's title is the topic when the slot has none), the same approved facts and the same word limit the drafter was held to."""
     thread = thread_of(src)
     body = _text(answer)
-    out = {**_head(src, "check"), "piece": {"body_md": body} if body else {}, "brief": {"topic": thread["title"]} if thread.get("title") else {}, "limits": {"max_words": max_words(src)},
+    out = {**_head(src, "check"), "piece": {"body_md": body} if body else {}, "brief": {"topic": thread.get("title") or "", **v2_inputs._brief(src)}, "limits": {"max_words": max_words(src)},
            "approved_facts": v2_inputs._facts(src, CHECK_LIMIT - 8_000)}  # noqa: SLF001
     out = {k: v for k, v in out.items() if k in CHECK_KEYS}
     _refuse_big(out, CHECK_LIMIT)

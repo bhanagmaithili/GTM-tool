@@ -59,11 +59,27 @@ def test_a_huge_thread_is_cut_and_stays_under_the_budget():
     assert len(out["thread"]["body"]) == vc.BODY_CAP and v2_inputs.size_of(out) < vc.LIMIT
 
 
-def test_check_input_is_the_answer_in_community_format():
-    out = vc.build_check(src(thread=THREAD), ANSWER)
-    assert out["format"] == "community" and out["piece"] == {"body_md": ANSWER} and out["brief"] == {"topic": THREAD["title"]} and out["limits"] == {"max_words": 220} and out["approved_facts"]
+SLOT_BRIEF = {"reader": "VP Professional Services", "angle": "How-to", "cta": "Book a demo", "proof_points": ["Case study"], "proof_text": ["Cut go-live time by 38% across 12 customers"], "notes": "the pasted thread"}
+
+
+def test_check_input_is_the_answer_in_community_format_with_the_slots_own_brief():
+    out = vc.build_check(src(thread=THREAD, **SLOT_BRIEF), ANSWER)
+    assert out["format"] == "community" and out["piece"] == {"body_md": ANSWER} and out["limits"] == {"max_words": 220} and out["approved_facts"]
+    assert out["brief"] == {"topic": THREAD["title"], "reader": "VP Professional Services", "angle": "How-to", "call_to_action": "Book a demo", "proof_points": ["Cut go-live time by 38% across 12 customers"]}  # the brief the draft used, proof text first; the CRM's notes never go
     with pytest.raises(Refused, match="piece.body_md"):
-        vc.build_check(src(thread=THREAD), "  ")
+        vc.build_check(src(thread=THREAD, **SLOT_BRIEF), "  ")
+
+
+@pytest.mark.parametrize("gone", ["reader", "angle", "proof_points"])
+def test_a_check_without_the_slots_reader_angle_or_proof_points_is_refused_by_name_before_any_call(gone):
+    brief = {k: v for k, v in SLOT_BRIEF.items() if k not in (gone, "proof_text" if gone == "proof_points" else "")}
+    with pytest.raises(Refused, match=f"brief.{gone}"):
+        vc.build_check(src(thread=THREAD, **brief), ANSWER)  # (Studio's own reply was 'brief: reader | brief: angle | brief: proof_points')
+
+
+def test_a_slot_made_community_piece_is_checked_through_the_registry_with_the_slots_brief():
+    out = v2_inputs.shape("checker-short-formats", Source(channel="Community answers", step="recheck", brief={"thread": THREAD, **SLOT_BRIEF}, old={"approved_facts": FACTS, "piece": {"title": "t", "body": ANSWER}}))
+    assert out["brief"]["reader"] == "VP Professional Services" and out["brief"]["proof_points"] and out["piece"]["body_md"] == ANSWER and out["format"] == "community"
 
 
 def test_the_real_answer_becomes_a_draft_with_the_disclosure_kept():
