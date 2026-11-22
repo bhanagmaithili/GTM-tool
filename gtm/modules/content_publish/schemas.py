@@ -120,6 +120,7 @@ class PieceDoor(BaseModel):
     open: bool = Field(description="True when this piece's channel is on the new flow and you may use the piece page. The page opens only then; otherwise the piece stays in Review and send.")
     steps: list[FlowStep] = Field(default_factory=list, description="The steps of the run that made this piece (its own copy, taken when the run was made, so it never changes after Send for review). Empty for a piece with no run.")
     needs_attention: str | None = Field(None, description="When the agent's answer for this piece failed its contract (the run's state is Needs attention): Studio's reason in plain words. Nothing was retried or spent; a person writes the draft or presses Draft now.")
+    package: PackageView | None = Field(None, description="What the packager made for this piece (its newest run's package), shown on the piece page as on the Publish screen. None while nothing a person can read was packaged. Display only.")
     agent_note: str | None = Field(None, description="What the run that made this piece says in plain words when it matters: waiting (with the reason), Drafting or Packaging now, a failed draft, or an approved piece that was not packaged. Needs attention has its own field above.")
 
 

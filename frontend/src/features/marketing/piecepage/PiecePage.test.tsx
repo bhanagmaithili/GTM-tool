@@ -259,4 +259,18 @@ describe("PiecePage: the stepper does not show an empty Asset step as plainly do
     expect(stepsOf(base, null, flow)[0].note).toBe("No asset linked yet");
     expect(stepsOf(piece({ status: "in_review", link: "https://x.test/a" }) as never, null, flow)[0].note).toBeUndefined();
   });
+
+  it("shows the package the agent made, as the Publish screen does, and no box when there is none", async () => {
+    const pack = { message_text: "Ready to share: why go-lives slip", captions: [{ label: "Short", text: "Go-lives slip." }], link: "https://beacon.li/x?utm_source=internal-chat", how_to_share: ["Paste it in the channel"] };
+    open(piece({ status: "approved", can_review: false }), { open: true, package: pack } as never);
+    expect(await screen.findByRole("region", { name: "Package" })).toBeTruthy();
+    expect(screen.getByText("Package from the agent")).toBeTruthy();
+    expect(screen.getByText("Ready to share: why go-lives slip")).toBeTruthy();
+    expect(screen.getByText("Paste it in the channel")).toBeTruthy();
+  });
+  it("shows no package box for a piece nothing was packaged for", async () => {
+    open(piece({ status: "approved", can_review: false }), { open: true, package: null } as never);
+    await screen.findByText("Hello world");
+    expect(screen.queryByRole("region", { name: "Package" })).toBeNull();
+  });
 });

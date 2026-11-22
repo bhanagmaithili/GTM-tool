@@ -100,3 +100,36 @@ async def test_a_non_linkedin_piece_has_no_hand_mark(api, db_session):
     made = (await api.post("/api/v2/content-pieces", headers=s["harikas"], json={"title": "Blog one", "kind": "article", "body": "Body", "channel": "Blog articles", "approver_id": str(s["harika"])})).json()
     assert made["id"]
     assert (await api.post(f"{URL}/{s['pid']}/linkedin-posted", headers=s["harikas"], json={"url": POST})).status_code == 404  # not a LinkedIn piece of this flow
+
+
+async def test_the_piece_page_shows_the_package_the_agent_made_and_its_history_line(api, db_session):
+    """Founder piece 668f7d54, 22 Nov 2026: packaged, shown on the Publish screen, but the piece page had no package box. The door now carries the package, and the History line the package wrote is in the piece's own events."""
+    import uuid
+    from datetime import date
+
+    from gtm.modules.content_sequences import agent
+    from gtm.modules.content_sequences.models import ContentRunRecord as Run
+    from gtm.platform.types import utc_now_naive
+
+    s = await _setup(api, db_session)
+    await _on(api, s, db=db_session)
+    pid = uuid.UUID(s["pid"])
+    run = Run(id=uuid.uuid4(), sequence_id=None, channel_key="linkedin company page", period_start=date(2026, 12, 7), piece_id=pid, agent_state="drafted", agent_message="Approved. The pipeline is packaging it in Studio. Nothing is posted or sent.", slot_state="triggered", brief={})
+    db_session.add(run)
+    await db_session.flush()
+    before = (await api.get(f"{URL}/{pid}/page", headers=s["harikas"])).json()
+    assert before["package"] is None
+
+    package = {"message_text": "Why go-lives slip: repeated manual configuration.", "captions": [{"label": "Short", "text": "Go-lives slip."}], "link": {"url": "https://beacon.li/x?utm_source=linkedin"}, "how_to_share": ["Post it on the company page"]}
+    await agent.finish_package(db_session, None, status="succeeded", output=package, error=None, now=utc_now_naive(), run=run)  # type: ignore[arg-type]
+    await db_session.commit()
+
+    door = (await api.get(f"{URL}/{pid}/page", headers=s["harikas"])).json()
+    shown = {k: door["package"][k] for k in ("message_text", "captions", "link", "how_to_share")}  # other fields of the view (added since) are not this test's
+    assert shown == {"message_text": package["message_text"], "captions": package["captions"], "link": "https://beacon.li/x?utm_source=linkedin", "how_to_share": package["how_to_share"]}
+    detail = (await api.get(f"/api/v2/content-pieces/{pid}", headers=s["harikas"])).json()
+    said = [e["body"] for e in detail["events"] if "packaged this piece after approval" in (e["body"] or "")]
+    assert said == ["The content pipeline packaged this piece after approval. Nothing was posted or sent."]
+    # What the Publish screen shows is the same package.
+    rows = (await api.get(URL, headers=s["harikas"])).json()["rows"]
+    assert [r["package"]["message_text"] for r in rows if r["piece_id"] == str(pid)] == [package["message_text"]]

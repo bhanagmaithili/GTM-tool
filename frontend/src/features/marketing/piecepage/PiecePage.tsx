@@ -26,6 +26,8 @@ import { AccountPicker } from "./AccountPicker";
 import { PersonPicker } from "./PersonPicker";
 import { AgentNote } from "./AgentNote";
 import { AssetLink } from "./AssetLink";
+import { PackageBlock } from "../publish/PackageBlock";
+import type { PackageView } from "../publish/publishApi";
 import { PieceStepper } from "./PieceStepper";
 import { NO_ASSET, assetStepOf, currentPerson, stepsOf } from "./steps";
 import type { FlowStep } from "./piecePageApi";
@@ -47,12 +49,12 @@ export default function PiecePage() {
         <div className="p-4 md:px-6"><EmptyState title="This piece opens in Review and send" description="Its channel isn't on the new piece page yet." /></div>
       ) : piece.isError || !piece.data ? (
         <div className="p-4 md:px-6"><ErrorState title="Couldn't open this piece" /></div>
-      ) : <Body piece={piece.data} attention={door.data?.needs_attention ?? null} agentNote={door.data?.agent_note ?? null} flow={door.data?.steps ?? []} isTest={door.data?.is_test === true} />}
+      ) : <Body piece={piece.data} attention={door.data?.needs_attention ?? null} agentNote={door.data?.agent_note ?? null} pack={door.data?.package ?? null} flow={door.data?.steps ?? []} isTest={door.data?.is_test === true} />}
     </Page>
   );
 }
 
-function Body({ piece, attention, agentNote, flow, isTest }: { piece: ContentPieceDetail; attention: string | null; agentNote: string | null; flow: FlowStep[]; isTest: boolean }) {
+function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: ContentPieceDetail; attention: string | null; agentNote: string | null; pack: PackageView | null; flow: FlowStep[]; isTest: boolean }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState(piece.body);
   const [note, setNote] = useState("");
@@ -156,6 +158,7 @@ function Body({ piece, attention, agentNote, flow, isTest }: { piece: ContentPie
         </div>
         <aside aria-label="Steps" className="lg:pt-1">
           <PieceStepper piece={piece} attention={attention} flow={flow} />
+          {pack ? <div className="mt-3"><PackageBlock pack={pack} /></div> : null}
           <AgentNote piece={piece} note={agentNote} onSaved={() => { for (const key of [getGetContentPieceQueryKey(piece.id), ["/api/v2/content-publish", piece.id, "page"]]) void queryClient.invalidateQueries({ queryKey: key }); }} />
         </aside>
       </div>
