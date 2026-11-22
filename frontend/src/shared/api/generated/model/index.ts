@@ -2783,6 +2783,8 @@ export * from './findingOutFixedOn';
 export * from './findingOutFlag';
 export * from './findingOutNote';
 export * from './findingOutPage';
+export * from './findingOutPieceId';
+export * from './findingOutPieceUrl';
 export * from './findingOutSeverity';
 export * from './findingOutStatus';
 export * from './findingOutTaskDue';

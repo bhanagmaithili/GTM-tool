@@ -6,6 +6,12 @@
  */
 
 export interface PieceMade {
+  /** True when the finding already had its Website fix (asking again). */
+  already?: boolean;
+  /** What the person is told: shown as a notice on the page. */
+  message: string;
   /** The Website fix piece made from the finding (asking twice returns the same piece). */
   piece_id: string;
+  /** Relative path to open it: /marketing/pieces/<id>. */
+  piece_url: string;
 }

@@ -44127,6 +44127,31 @@
             "description": "The page address (path) the finding is about.",
             "title": "Page"
           },
+          "piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Website fix piece made from this finding by Add to Plan (a draft piece, not a Plan slot), while it is open.",
+            "title": "Piece Id"
+          },
+          "piece_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Relative path to open that piece (/marketing/pieces/<id>); the row shows 'Open Website fix' instead of Add to Plan.",
+            "title": "Piece Url"
+          },
           "severity": {
             "enum": [
               "high",
@@ -78007,15 +78032,33 @@
       },
       "PieceMade": {
         "properties": {
+          "already": {
+            "default": false,
+            "description": "True when the finding already had its Website fix (asking again).",
+            "title": "Already",
+            "type": "boolean"
+          },
+          "message": {
+            "description": "What the person is told: shown as a notice on the page.",
+            "title": "Message",
+            "type": "string"
+          },
           "piece_id": {
             "description": "The Website fix piece made from the finding (asking twice returns the same piece).",
             "format": "uuid",
             "title": "Piece Id",
             "type": "string"
+          },
+          "piece_url": {
+            "description": "Relative path to open it: /marketing/pieces/<id>.",
+            "title": "Piece Url",
+            "type": "string"
           }
         },
         "required": [
-          "piece_id"
+          "piece_id",
+          "piece_url",
+          "message"
         ],
         "title": "PieceMade",
         "type": "object"
@@ -97201,6 +97244,7 @@
           "status": {
             "enum": [
               "done",
+              "partial",
               "needs_input",
               "failed",
               "running"

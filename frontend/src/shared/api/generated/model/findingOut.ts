@@ -8,6 +8,8 @@ import type { FindingOutFixedOn } from './findingOutFixedOn';
 import type { FindingOutFlag } from './findingOutFlag';
 import type { FindingOutNote } from './findingOutNote';
 import type { FindingOutPage } from './findingOutPage';
+import type { FindingOutPieceId } from './findingOutPieceId';
+import type { FindingOutPieceUrl } from './findingOutPieceUrl';
 import type { FindingOutSeverity } from './findingOutSeverity';
 import type { FindingOutStatus } from './findingOutStatus';
 import type { FindingOutTaskDue } from './findingOutTaskDue';
@@ -27,6 +29,10 @@ export interface FindingOut {
   note?: FindingOutNote;
   /** The page address (path) the finding is about. */
   page?: FindingOutPage;
+  /** The Website fix piece made from this finding by Add to Plan (a draft piece, not a Plan slot), while it is open. */
+  piece_id?: FindingOutPieceId;
+  /** Relative path to open that piece (/marketing/pieces/<id>); the row shows 'Open Website fix' instead of Add to Plan. */
+  piece_url?: FindingOutPieceUrl;
   severity: FindingOutSeverity;
   status: FindingOutStatus;
   task_due?: FindingOutTaskDue;

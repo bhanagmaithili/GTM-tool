@@ -11,6 +11,7 @@ export type RunOutStatus = typeof RunOutStatus[keyof typeof RunOutStatus];
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const RunOutStatus = {
   done: 'done',
+  partial: 'partial',
   needs_input: 'needs_input',
   failed: 'failed',
   running: 'running',
