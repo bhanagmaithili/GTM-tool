@@ -66,7 +66,7 @@ def missing_of(channel: ChannelRecord) -> list[str]:
     if channel.target_per == "once":
         out.setdefault("units", "1")
     sections["Output goal and schedule"] = out
-    sections = setup_defaults.fill(channel.name, ctype.sections, sections)  # a default the page shows as picked counts as filled in
+    sections = workflows_phase2.with_fix_owner(channel, ctype.key, setup_defaults.fill(channel.name, ctype.sections, sections))  # a default the page shows as picked counts as filled in
     return setup_spec.missing_required(ctype.sections, sections, bool(channel.owner_user_id or channel.owner_role), _has_approver(channel), ctype.key)
 
 
@@ -144,7 +144,7 @@ def _values(channel: ChannelRecord, name: str) -> dict[str, Any]:
         saved["approvers"] = saved.get("approvers") or ([str(channel.approver_user_id)] if channel.approver_user_id else [])
         if channel.owner_user_id:
             saved["owner"] = str(channel.owner_user_id)
-    return saved
+    return workflows_phase2.with_fix_owner(channel, "audit" if name == "Audit" else None, {name: saved})[name]  # an audit's Fix owner shows the channel owner until another is saved
 
 
 async def detail(session: AsyncSession, channel_id: uuid.UUID) -> WorkflowChannelDetail:

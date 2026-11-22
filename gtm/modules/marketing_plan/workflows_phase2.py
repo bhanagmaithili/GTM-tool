@@ -89,3 +89,11 @@ async def input_gaps(session: AsyncSession, channel: Any) -> list[str]:
     if ctype is None or ctype.key != "audit":
         return []
     return [] if all(r["state"] == "ready" for r in await preflight_rows(session, "audit")) else [INPUTS_GAP]
+
+
+def with_fix_owner(channel: Any, type_key: str | None, sections: dict[str, Any]) -> dict[str, Any]:
+    """An audit's Fix owner is the channel's owner unless a different one is saved: with an owner and no saved fix owner the sections carry the owner as the fix owner (so the page shows them and nothing asks for it twice). Nothing is stored."""
+    audit = sections.get("Audit") or {}
+    if type_key == "audit" and channel.owner_user_id and not audit.get("fix_owner"):
+        return {**sections, "Audit": {**audit, "fix_owner": str(channel.owner_user_id)}}
+    return sections

@@ -161,3 +161,36 @@ def test_the_preflight_row_is_a_typed_model_with_the_three_states_only():
     except ValidationError:
         return
     raise AssertionError("a fourth state was accepted")
+
+
+async def test_an_audits_fix_owner_shows_the_channel_owner_until_another_is_saved_and_the_summary_says_fix_owner_only_without_one(api, db_session, monkeypatch):
+    await _loaded(db_session)
+    _absent(monkeypatch, "audits_preflight")
+    _, ceo = await _person(db_session, "ceo")
+    vinay, _ = await _person(db_session, "marketing", name="Vinay")
+    other, _ = await _person(db_session, "marketing", name="Other")
+    channel = await _channel(db_session, "Technical SEO")
+    url = f"{BASE}/channels/{channel.id}"
+    bare = (await api.get(url, headers=ceo)).json()
+    assert "fix owner" in bare["channel"]["template_gaps"] and "owner" not in bare["channel"]["template_gaps"]  # no owner: needed to approve, in the Summary's word
+    assert _values(bare, "Audit").get("fix_owner") in (None, "")
+    owned = (await api.put(url + "/setup", json={"owner_user_id": str(vinay)}, headers=ceo)).json()
+    assert _values(owned, "Audit")["fix_owner"] == str(vinay)  # shown, not stored
+    assert "fix owner" not in owned["channel"]["template_gaps"] and "Audit: Fix owner" not in owned["recommended_gaps"] + owned["missing_required"]
+    row = await db_session.get(ChannelRecord, channel.id)
+    await db_session.refresh(row)
+    assert "fix_owner" not in ((row.setup or {}).get("sections") or {}).get("Audit", {})
+    chosen = (await api.put(url + "/setup", json={"sections": {"Audit": {"fix_owner": str(other)}}}, headers=ceo)).json()
+    assert _values(chosen, "Audit")["fix_owner"] == str(other)  # a saved one wins
+
+
+def test_the_automatic_steps_are_stored_as_agent_steps_that_nobody_chooses_an_agent_for():
+    steps = {s.label: s for s in channel_template.defaults_for("audit").steps + channel_template.defaults_for("ai_answers").steps}
+    for label in ("Run the audit", "Re-check", "Gap analysis", "Track results"):
+        assert steps[label].kind == "agent" and steps[label].who == "agent" and steps[label].agent_action in ("audit", "gap", "none") and steps[label].person_id is None, label
+    assert steps["Triage findings"].who == "person" and steps["Fix"].who == "person" and steps["Fix"].person_id is None  # a person step with no person is the channel owner
+    assert steps["Draft"].who == "agent" and steps["Draft"].agent_action == "draft"
+
+
+def _values(detail, section):
+    return next(s for s in detail["sections"] if s["name"] == section)["values"]
