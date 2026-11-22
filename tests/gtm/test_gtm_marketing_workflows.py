@@ -41,7 +41,7 @@ def test_the_registry_covers_all_52_plan_channels_once_with_a_known_category_and
 
 def test_every_types_sections_have_fields_or_are_built_from_other_records_and_the_defaults_come_from_the_spec():
     editable = [t.key for t in channel_types.TYPES if t.editable]
-    assert editable == ["piece", "ai_answers", "community_answer", "project"]  # a project runs the template with people steps (Rakesh: all 14 Content channels run through the new flow)
+    assert editable == ["piece", "ai_answers", "community_answer", "audit", "project"]  # the audit type is editable since the Phase 2 pilot; a project runs the template with people steps (Rakesh: all 14 Content channels run through the new flow)
     for t in channel_types.TYPES:
         assert all(s in {"Identity", "Result goals", "People", "Notifications", "Workflow steps", "Output goal and schedule", "Content template", "Destination and publishing", "Research inputs", "AI-answers tracking", "Communities",
                          "Listing", "Audit", "Campaign", "Account play", "Event lane", "Customer program", "Target list", "Project", "Signal feed"} for s in t.sections)
@@ -88,7 +88,7 @@ async def test_the_channels_page_lists_all_52_with_category_type_motions_it_feed
     assert page["categories"] == list(channel_types.CATEGORIES) and [s["value"] for s in page["statuses"]] == ["active", "paused", "draft", "parked"]
     by = {r["name"].split(" (")[0]: r for r in rows}
     assert by["Blog articles"]["category"] == "Content" and by["Blog articles"]["type_key"] == "piece" and by["Blog articles"]["feeds"] == ["Be found"] and by["Blog articles"]["editable"] is True
-    assert by["Technical SEO and site fixes"]["type_key"] == "audit" and by["Technical SEO and site fixes"]["editable"] is False
+    assert by["Technical SEO and site fixes"]["type_key"] == "audit" and by["Technical SEO and site fixes"]["editable"] is True  # Phase 2 pilot
     assert by["Events"]["feeds"] == ["Be there"] and by["Events"]["motion_key"] == "events" or by["Events"]["motion_key"] == "be-there"
     statuses = {r["status"] for r in rows}
     assert statuses <= {"active", "paused", "draft", "parked"}

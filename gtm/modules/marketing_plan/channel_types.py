@@ -35,7 +35,7 @@ TYPES: tuple[ChannelType, ...] = (
        ["Gap analysis", "Topic and brief", "Draft", "Author review", "Approval", "Publish", "Track results"], True),
     _t("community_answer", "Community answer", "an answer or post", [*_HEAD, "Communities", "Notifications"], ["Find threads", "Draft", "Approval", "Post by hand"], True),
     _t("listing", "Listing", "a listing", [*_HEAD, "Listing", "Notifications"], ["Prepare listing text", "Approval", "Submit to the site", "Check it is live"]),
-    _t("audit", "Audit", "an audit run", [*_HEAD, "Audit", "Notifications"], ["Run the audit", "Triage findings", "Fix", "Re-check"]),
+    _t("audit", "Audit", "an audit run", ["Identity", "Result goals", "People", "Workflow steps", "Audit", "Notifications"], ["Run the audit", "Triage findings", "Fix", "Re-check"], True),  # no output goal: an audit is a recurring check, not a piece with a publish date
     _t("paid_campaign", "Paid campaign", "a campaign", [*_HEAD, "Campaign", "Notifications"], ["Brief and audience", "Create design or asset", "Approval", "Budget approval", "Launch", "Track results"]),
     _t("account_play", "Account play", "a play for a list of accounts", [*_HEAD, "Account play", "Notifications"], ["Choose accounts", "Account list review", "Create design or asset", "Approval", "Launch", "Track results"]),
     _t("event_lane", "Event lane", "a lane of events; each event is an Events-module record", [*_HEAD, "Event lane", "Notifications"], ["Proposed", "Account list review", "Approval", "Run the event", "Follow up", "Results"]),

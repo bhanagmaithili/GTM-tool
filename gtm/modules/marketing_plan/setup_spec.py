@@ -35,6 +35,8 @@ class Field:
     options_by: str | None = None  # the options a person may pick depend on this other field of the section: options_map says which per value of it (greyed `disabled` options always stay, with their reason)
     options_map: tuple[tuple[str, tuple[str, ...]], ...] = ()
     implied: bool = True  # a default the page shows as picked counts as filled and is stored on the first save; False = the person must choose (the output goal: it starts real slots)
+    readonly: bool = False  # shown, never saved: the value is read from somewhere else (``source`` says where, in words) and a write is refused
+    source: str = ""  # a readonly field's origin, for the hint: "BeaconTrack", "Connections"
 
 
 def _o(*pairs: str) -> tuple[Opt, ...]:
@@ -115,12 +117,22 @@ NOTIFICATIONS = (
     Field("digest", "Digest", "dropdown", _ov(("none", "None"), ("daily", "Daily at 9:00"), ("weekly", "Weekly on Monday")), "none"),
     Field("chat_space", "Chat space", "text", (), None, False, "Only when Chat space is ticked.", 200, when="send_by", when_in=("chat",)),
 )
-AI_TRACKING = (
-    Field("prompts", "Tracked prompts", "dropdown", _o("10", "20", "50", "100"), "20"),
-    Field("engines", "Engines", "multi", _o("ChatGPT", "Perplexity", "Gemini", "Claude", "Google AI Overviews"), ["ChatGPT", "Perplexity", "Gemini"]),
-    Field("check", "Check", "dropdown", _ov(("daily", "Daily"), ("weekly", "Weekly")), "daily"),
-    Field("competitors", "Competitors tracked", "text", (), None, False, "", 300),
-    Field("gap_is", "A gap is", "dropdown", _ov(("competitor_only", "Cited for a competitor and not for Beacon"), ("not_cited", "Not cited at all"), ("either", "Either")), "competitor_only", False, "Each gap becomes a suggestion in Plan."),
+AI_TRACKING = (  # Phase 2 pilot: ONLY what works. Prompts and answers live in BeaconTrack; this channel reads them (nothing is typed twice)
+    Field("prompts_watched", "Prompts watched", "text", (), None, False, "Read-only here. The prompts live in BeaconTrack.", readonly=True, source="BeaconTrack"),
+    Field("read_every", "Read every", "text", (), "Week", False, "Read-only: BeaconTrack is read once a week.", readonly=True, source="BeaconTrack"),
+    Field("engines", "Engines", "multi", _o("ChatGPT", "Claude", "Google AI Overviews", "Perplexity", "Gemini"), ["ChatGPT", "Claude", "Google AI Overviews"], False, "Ticked engines are the ones the monitor reads.",
+          disabled=("Perplexity", "Gemini"), disabled_note="Perplexity and Gemini are not in BeaconTrack today."),
+    Field("competitors", "Competitors tracked", "text", (), None, False, "Used to tell \"cited for a competitor and not for Beacon\". Required for the gap rule: without it no gaps are found.", 300),
+    Field("gap_is", "A gap is", "dropdown", _ov(("competitor_only", "Cited for a competitor and not for Beacon")), "competitor_only", False, "Each gap shows on the citations screen with an Add to Plan button."),
+    Field("prompts", "Tracked prompts", "dropdown", _o("10", "20", "50", "100"), "20", hidden=True),  # not a setting: the prompts are BeaconTrack's (kept so an older saved value stays)
+    Field("check", "Check", "dropdown", _ov(("daily", "Daily"), ("weekly", "Weekly")), "weekly", hidden=True),  # not a setting: BeaconTrack is read weekly
+)
+# The Audit section (technical SEO and site fixes): ONLY what works. Not shown on purpose: Fortnightly, "Re-check after N days", a Daily check, the Checks list, "Findings go to" (none of them is built).
+AUDIT = (
+    Field("property", "Search Console property", "text", (), None, False, "Change it in Connections, not here.", readonly=True, source="Connections"),
+    Field("run", "Run", "dropdown", _ov(("weekly", "Weekly on Monday"), ("monthly", "Monthly")), "weekly", False, "When the audit runs by itself."),
+    Field("min_severity", "Show findings at least", "dropdown", _ov(("low", "Low"), ("medium", "Medium"), ("high", "High")), "medium", False, "Findings below this are kept but not turned into tasks."),
+    Field("fix_owner", "Fix owner", "person", (), None, True, "Gets each finding first. The person a fix task is made for."),
 )
 COMMUNITIES = (
     Field("where", "Where", "multi", _o("Reddit", "LinkedIn groups", "Slack communities", "Other forums"), None, False, "Reddit access is blocked until our access request is approved."),
@@ -141,7 +153,7 @@ HIDDEN: frozenset[tuple[str, str]] = frozenset({
     ("People", "backup"), ("People", "escalate_after"), ("People", "escalate_to"),  # until escalation exists (the overdue ladder is the only one)
     *(("Notifications", k) for k in ("send_by", "digest", "chat_space")),  # notifications are in-app only today; the one chat space name lives under Destination
     ("Content template", "checker"),  # not a setting: the page shows the agent of the channel's Review step (agent action checker), read only
-    *(("AI-answers tracking", k) for k in ("prompts", "engines", "check", "competitors", "gap_is")),  # no Phase 1 channel tracks AI answers
+    *(("AI-answers tracking", k) for k in ("prompts", "check")),  # not settings: the prompts are BeaconTrack's and it is read weekly
 })
 
 
@@ -160,14 +172,13 @@ INACTIVE: frozenset[tuple[str, str]] = frozenset({
     *(("Destination and publishing", k) for k in ("profiles", "publish_mode", "preferred_time", "time_zone", "marked_posted", "live_pattern", "tell_posted")),
     *(("Research inputs", k) for k in ("min_impressions", "suggestions")),
     *(("Notifications", k) for k in ("send_by", "digest", "chat_space")),
-    *(("AI-answers tracking", k) for k in ("prompts", "engines", "check", "competitors", "gap_is")),
     *(("Communities", k) for k in ("finding", "per_week", "disclosure", "thread_link")),
 })
 
 # Section name (as the types list them) -> its fields. The sections that have no fields here (Result goals, Workflow steps) are built from other records.
 SECTIONS: dict[str, tuple[Field, ...]] = {
     "Identity": IDENTITY, "Output goal and schedule": OUTPUT, "People": PEOPLE, "Content template": CONTENT, "Destination and publishing": DESTINATION, "Research inputs": RESEARCH,
-    "Notifications": NOTIFICATIONS, "AI-answers tracking": AI_TRACKING, "Communities": COMMUNITIES, "Project": PROJECT,
+    "Notifications": NOTIFICATIONS, "AI-answers tracking": AI_TRACKING, "Audit": AUDIT, "Communities": COMMUNITIES, "Project": PROJECT,
 }
 STEP_KINDS = _ov(("agent", "Agent step"), ("person", "Person step"), ("approval", "Approval (checker)"), ("outside", "Outside party (customer or vendor)"))
 STEP_WHO = _ov(("agent", "Agent"), ("agent_person", "Agent, then a person"), ("person", "A person"), ("outside", "Outside party"))
@@ -244,6 +255,8 @@ def check_section(name: str, sent: dict[str, Any], current: dict[str, Any] | Non
     for key, value in sent.items():
         if key not in fields:
             raise Unprocessable(f"{name}: there is no field called {key!r}.")
+        if fields[key].readonly:
+            raise Unprocessable(f"{name}: {fields[key].label} is read from {fields[key].source or 'another screen'}: change it there, not here.")
         out[key] = _check_one(fields[key], value)
     return {k: v for k, v in out.items() if v is not None}
 
