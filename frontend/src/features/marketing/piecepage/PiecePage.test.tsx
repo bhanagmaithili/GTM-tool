@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import PiecePage from "./PiecePage";
-import { stepsOf } from "./steps";
+import { assetStepOf, stepsOf } from "./steps";
 
 const api = vi.hoisted(() => ({ toast: vi.fn(), fetch: vi.fn(), piece: vi.fn(), approve: vi.fn(), back: vi.fn(), submit: vi.fn(), change: vi.fn(), comment: vi.fn() }));
 vi.mock("@/shared/ui", async (original) => ({ ...(await original<Record<string, unknown>>()), toast: { success: api.toast, error: vi.fn() } }));
@@ -272,5 +272,23 @@ describe("PiecePage: the stepper does not show an empty Asset step as plainly do
     open(piece({ status: "approved", can_review: false }), { open: true, package: null } as never);
     await screen.findByText("Hello world");
     expect(screen.queryByRole("region", { name: "Package" })).toBeNull();
+  });
+});
+
+describe("PiecePage: the V10 template's Asset (design) step (a review step done by a person)", () => {
+  const v10 = [{ label: "Research", kind: "agent", person: "Vinay" }, { label: "Topic", kind: "theme_request", person: "Harika" }, { label: "Draft", kind: "agent", person: "Harika" }, { label: "Asset (design)", kind: "review", person: "Harika" },
+    { label: "Author review", kind: "review", person: "Harika" }, { label: "Approval", kind: "approve", person: "Raghav" }, { label: "Publish", kind: "publish", person: "Harika" }];
+  beforeEach(() => { for (const f of Object.values(api)) f.mockReset(); api.change.mockResolvedValue({}); });
+
+  it("shows the asset block and the stepper note although the step is a review step", async () => {
+    open(piece({ status: "draft", kind: "video", channel: "Prebuilt demo videos", can_edit: true, can_review: false, can_submit: true }), { open: true, steps: v10 } as never);
+    expect(await screen.findByLabelText("Link to the asset")).toBeTruthy();
+    expect(screen.getAllByText("No asset linked yet").length).toBe(2);
+    expect(screen.getByRole("heading", { name: "Asset (design) (Harika)" })).toBeTruthy();
+  });
+
+  it("the Author review step is not mistaken for the asset step", () => {
+    expect(assetStepOf(v10)?.label).toBe("Asset (design)");
+    expect(assetStepOf(v10.filter((s) => s.label !== "Asset (design)"))).toBeUndefined();
   });
 });

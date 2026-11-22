@@ -61,9 +61,9 @@ export function stepsOf(piece: ContentPieceDetail, attention?: string | null, fl
   return steps;
 }
 
-/** The channel's Asset (design) step, if it has one: a video's file is made outside the CRM, so the step takes a LINK to it (Drive, Figma, YouTube unlisted or any web address). No file is uploaded or stored here. */
+/** The channel's Asset (design) step, if it has one (found by its label, any kind): a video's file is made outside the CRM, so the step takes a LINK to it (Drive, Figma, YouTube unlisted or any web address). No file is uploaded or stored here. */
 export function assetStepOf(flow: FlowStep[]): FlowStep | undefined {
-  return flow.find((step) => step.kind === "agent" && /asset|design/i.test(step.label));
+  return flow.find((step) => /asset|design/i.test(step.label)) // by its label, whatever its kind: the V10 template makes it a review step done by a person;
 }
 
 export const NO_ASSET = "No asset linked yet";
