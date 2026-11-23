@@ -24,6 +24,7 @@ import type { DealDetailHighIntentKind } from './dealDetailHighIntentKind';
 import type { DealDetailHighIntentTitle } from './dealDetailHighIntentTitle';
 import type { DealDetailIntentScore } from './dealDetailIntentScore';
 import type { DealDetailIntentTrend } from './dealDetailIntentTrend';
+import type { DealDetailIsv } from './dealDetailIsv';
 import type { StageVisit } from './stageVisit';
 import type { DealDetailKeepWatching } from './dealDetailKeepWatching';
 import type { DealDetailLastActivityAt } from './dealDetailLastActivityAt';
@@ -88,6 +89,8 @@ export interface DealDetail {
   intent_score?: DealDetailIntentScore;
   intent_trend?: DealDetailIntentTrend;
   is_marketing_lead: boolean;
+  /** The independent software vendor a partner deal is about (deals.qualification.isv). Only partner deals show it. */
+  isv?: DealDetailIsv;
   journey: StageVisit[];
   /** Whether intent tracking watches it, as the last stage note or a person said. */
   keep_watching?: DealDetailKeepWatching;

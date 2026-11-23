@@ -1880,6 +1880,7 @@ export * from './dealDetailHighIntentKind';
 export * from './dealDetailHighIntentTitle';
 export * from './dealDetailIntentScore';
 export * from './dealDetailIntentTrend';
+export * from './dealDetailIsv';
 export * from './dealDetailKeepWatching';
 export * from './dealDetailLastActivityAt';
 export * from './dealDetailLatestNote';

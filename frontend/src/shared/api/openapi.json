@@ -29649,6 +29649,18 @@
             "title": "Is Marketing Lead",
             "type": "boolean"
           },
+          "isv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The independent software vendor a partner deal is about (deals.qualification.isv). Only partner deals show it.",
+            "title": "Isv"
+          },
           "journey": {
             "items": {
               "$ref": "#/components/schemas/StageVisit"

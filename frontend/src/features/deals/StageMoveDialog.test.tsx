@@ -24,9 +24,9 @@ vi.mock("./readiness", async (actual) => ({
 }));
 
 const options = {
-  stages: [{ id: "demo_done", label: "Demo Done" }, { id: "cold", label: "Cold" }, { id: "closed_won", label: "Closed Won" }, { id: "poc_wip", label: "POC WIP" }],
-  stage_rules: [{ value: "cold", label: "Cold", flags: { needs_note: true, requires_close_reason: true } }, { value: "closed_won", label: "Closed Won", flags: { needs_note: true } }, { value: "poc_wip", label: "POC WIP", flags: {} }],
-  close_reasons: [{ value: "timing", label: "Timing" }, { value: "lost_to_competitor", label: "Lost to competitor" }],
+  stages: [{ id: "demo_done", label: "Demo Done" }, { id: "cold", label: "Cold" }, { id: "closed_won", label: "Closed Won" }, { id: "poc_wip", label: "POC WIP" }, { id: "reprospect", label: "Reprospect" }],
+  stage_rules: [{ value: "cold", label: "Cold", flags: { needs_note: true, requires_close_reason: true } }, { value: "closed_won", label: "Closed Won", flags: { needs_note: true } }, { value: "poc_wip", label: "POC WIP", flags: {} }, { value: "reprospect", label: "Reprospect", flags: { needs_note: true } }],
+  close_reasons: [{ value: "timing", label: "Timing" }, { value: "lost_to_competitor", label: "Lost to competitor" }, { value: "no_show", label: "No Show" }, { value: "other", label: "Other" }],
   use_cases: [], meddpicc_dimensions: [], meddpicc_levels: [],
 } as unknown as DealOptions; // prettier-ignore
 
@@ -145,5 +145,70 @@ describe("Moving a deal that's short of the MEDDPICC its stage asks", () => {
     show("poc_wip");
     expect(screen.getByText("Validated · the notes back it")).toBeTruthy();
     expect(moveButton().disabled).toBe(false);
+  });
+});
+
+describe("A background refetch while the rep is typing", () => {
+  beforeEach(() => {
+    state.mutate.mockClear();
+    state.readiness = null;
+  });
+
+  // The board and the deal page rebuild the pending move on every refetch: a NEW object for the same deal and stage.
+  const again = (view: ReturnType<typeof render>, to: string) =>
+    view.rerender(
+      <TooltipProvider>
+        <StageMoveDialog move={moveTo(to)} options={options} onClose={vi.fn()} />
+      </TooltipProvider>,
+    );
+  const open = (to: string) =>
+    render(
+      <TooltipProvider>
+        <StageMoveDialog move={moveTo(to)} options={options} onClose={vi.fn()} />
+      </TooltipProvider>,
+    );
+
+  it("keeps the typed note, reason and watching choice, and still moves", () => {
+    const view = open("cold");
+    type(/What happened/, NOTE);
+    type(/^Reason/, "timing");
+    pickWatching("No");
+    again(view, "cold");
+    again(view, "cold");
+    expect((screen.getByLabelText(/What happened/) as HTMLTextAreaElement).value).toBe(NOTE);
+    expect((screen.getByLabelText(/^Reason/) as HTMLSelectElement).value).toBe("timing");
+    expect(moveButton().disabled).toBe(false);
+    fireEvent.click(moveButton());
+    expect(state.mutate.mock.calls[0][0]).toMatchObject({ dealId: "d1", to: "cold", stageNote: { note: NOTE, reason_category: "timing", keep_watching: "no" } });
+  });
+
+  it("starts the form again for a different stage", () => {
+    const view = open("cold");
+    type(/What happened/, NOTE);
+    again(view, "reprospect");
+    expect((screen.getByLabelText(/What happened/) as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("says why Yes, move it is off while the note is short, then goes quiet", () => {
+    open("reprospect");
+    type(/What happened/, "Too short");
+    expect(moveButton().disabled).toBe(true);
+    expect(screen.getByTestId("move-blocker").textContent).toMatch(/at least 30 characters/);
+    type(/What happened/, NOTE);
+    expect(screen.getByTestId("move-blocker").textContent).toMatch(/Pick a reason/);
+  });
+
+  it.each([
+    ["no_show", "No Show"],
+    ["other", "Other"],
+  ])("moves a deal back from Demo Done to Reprospect with %s", (reason) => {
+    const view = open("reprospect");
+    type(/What happened/, "Nobody joined the call; we waited fifteen minutes.");
+    type(/^Reason/, reason);
+    pickWatching("Yes");
+    again(view, "reprospect");
+    expect(moveButton().disabled).toBe(false);
+    fireEvent.click(moveButton());
+    expect(state.mutate.mock.calls[0][0]).toMatchObject({ dealId: "d1", to: "reprospect", stageNote: { note: "Nobody joined the call; we waited fifteen minutes.", reason_category: reason, keep_watching: "yes" } });
   });
 });

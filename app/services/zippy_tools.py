@@ -749,7 +749,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                         "Required when stage is closed_lost (optional for "
                         "closed_won): budget, timing, built_in_house, "
                         "lost_to_competitor, no_response, not_a_fit, pricing, "
-                        "champion_left, poc_failed, terms_not_agreed, other."
+                        "champion_left, poc_failed, terms_not_agreed, no_show, other."
                     ),
                 },
                 "close_reason_detail": {

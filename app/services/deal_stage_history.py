@@ -46,6 +46,8 @@ CLOSE_REASONS: tuple[str, ...] = (
     # neither could be recorded.
     "poc_failed",
     "terms_not_agreed",
+    # The discovery call or scheduled meeting never happened: the deal goes back to Reprospect with this as its reason.
+    "no_show",
     "other",
 )
 

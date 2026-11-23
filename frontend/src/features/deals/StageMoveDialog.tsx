@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { StageAcvFields } from "@/features/plan/StageAcvFields";
 import { acvRecorder, checkAcv, startingAcv, type AcvDraft } from "@/features/plan/stageAcv";
@@ -64,23 +64,36 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
   const save = useMoveDeal();
   const refresh = useRefreshDeals();
 
+  // The form starts again only for another deal or stage. The board and the deal refetch in the background and hand
+  // this a new `move` object each time; keying on that would wipe what the rep has typed.
+  const moveKey = move ? `${move.deal.id}:${move.to}` : "";
+  const seededAcv = useRef("");
   useEffect(() => {
     setClose(freshClose(move?.to ?? "", new Date(), stageAsks(options, move?.to ?? "")));
     setValue("");
     setUseCases(move?.deal.use_case ?? []);
     voice.clear();
+    seededAcv.current = "";
     // Starting again for each move; the options don't change under it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [move]);
+  }, [moveKey]);
   useEffect(() => {
-    if (detail.data) setAcv(startingAcv(detail.data));
-  }, [detail.data, move]);
+    // The ACV starts from the deal once per move; a later refetch of the deal doesn't overwrite what was typed.
+    if (detail.data && moveKey && seededAcv.current !== moveKey) {
+      seededAcv.current = moveKey;
+      setAcv(startingAcv(detail.data));
+    }
+  }, [detail.data, moveKey]);
 
   if (!move) return null;
   const acvCheck = needsAcv && detail.data ? checkAcv(detail.data, acvRecorder(me, detail.data), acv) : null;
   const amount = Number(value.replace(/[^0-9.]/g, ""));
-  const incomplete =
-    voice.recording || closeProblem(asks, close, new Date(), Boolean(voice.note)) !== null || (needsUseCase && useCases.length === 0) || (needsAcv && !acvCheck?.ready) || (valueRule && detail.isLoading) || (needsValue && !(amount > 0));
+  // Why the button is off, in words, so a rep never faces a dead button.
+  const blocker = voice.recording
+    ? "Finish the recording first."
+    : (closeProblem(asks, close, new Date(), Boolean(voice.note)) ??
+      (needsUseCase && useCases.length === 0 ? "Pick at least one use case" : needsAcv && !acvCheck?.ready ? "Fill in the first-year ACV" : needsValue && !(amount > 0) ? "Enter a deal value" : null));
+  const incomplete = blocker !== null || (valueRule && detail.isLoading);
   // While it's checking, nothing moves; if the check itself fails, the move's own check on the server still holds.
   const short = !readiness.isError && (!readiness.data || !(readiness.data.exempt || readiness.data.ready));
   const confirm = (override?: Move["override"]) =>
@@ -160,6 +173,11 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
               onClose();
             }}
           />
+        ) : null}
+        {blocker ? (
+          <p role="status" data-testid="move-blocker" className="text-sm text-fg-muted">
+            {blocker}
+          </p>
         ) : null}
         {!asks.needsNote && !asks.asksReason && !asks.asksRevisit && !asks.asksDoNotTarget && !needsUseCase && !needsAcv && !needsValue && !asksValue && !gated ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
       </div>

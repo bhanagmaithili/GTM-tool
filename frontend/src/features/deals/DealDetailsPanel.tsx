@@ -4,8 +4,10 @@ import type { DealDetail, DealOptions, TeamMember } from "@/shared/api/generated
 import { channelFor, channelLabel, parseChannel, secondChoices, secondKind, serializeChannel } from "@/shared/lib/channels";
 import { CURRENCIES, money } from "@/shared/lib/money";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
+import { usePageWorkspace } from "@/shared/session/workspace";
 import { InlineEdit, Select, Tag } from "@/shared/ui";
-import { ChoicesField, DateField, OwnerField, Row, Section, TagsField } from "./DealFields";
+import { ChoicesField, DateField, OwnerField, Row, Section } from "./DealFields";
+import { DealTagsField } from "./DealTagsField";
 import { chosenSources, isChosenSource, sourceLabel } from "./dealSignals";
 import { addToAccount } from "./useMoveDeal";
 import { useOwnerSync } from "./useOwnerSync";
@@ -22,6 +24,7 @@ interface Props {
 /** Everything about the deal, edited in place; each change saves on its own. */
 export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) {
   const readOnly = !canEdit;
+  const partner = usePageWorkspace() === "partner" || deal.stage.startsWith("p_");
   const owners = useOwnerSync(deal, team, save);
   const pick = (field: "priority_tag" | "geography" | "meeting_booked_with" | "meeting_booked_from", label: string, list: { value: string; label: string }[] | undefined, value: string | null, empty = "Not set") => (
     <Row label={label}>
@@ -191,13 +194,16 @@ export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) 
         ) : null}
       </Section>
 
-      {deal.tags.length ? (
-        <Section title="Tags">
-          <Row label="Tags">
-            <TagsField tags={deal.tags} />
+      <Section title={partner ? "ISV and tags" : "Tags"}>
+        {partner ? (
+          <Row label="ISV">
+            <InlineEdit label="ISV" emptyLabel="Add the ISV" value={deal.isv ?? null} readOnly={readOnly} onSave={(next) => save({ qualification: { isv: next?.trim() || null } })} />
           </Row>
-        </Section>
-      ) : null}
+        ) : null}
+        <Row label="Tags">
+          <DealTagsField tags={deal.tags} known={options?.tags ?? []} readOnly={readOnly} onSave={(tags) => save({ tags })} />
+        </Row>
+      </Section>
     </div>
   );
 }

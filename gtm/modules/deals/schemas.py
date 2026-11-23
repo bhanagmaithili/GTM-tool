@@ -220,6 +220,7 @@ class DealDetail(DealCard):
     external_source: str | None
     close_reason: str | None
     close_reason_detail: str | None
+    isv: str | None = Field(None, description="The independent software vendor a partner deal is about (deals.qualification.isv). Only partner deals show it.")
     meddpicc: Meddpicc
     stakeholders: list[Stakeholder]
     journey: list[StageVisit]

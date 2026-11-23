@@ -174,6 +174,15 @@ def _without_closed(entity: str, field: str, opts: list[PicklistOption]) -> list
     return [option.model_copy(update={"flags": {k: v for k, v in option.flags.items() if k not in closed_flags(meta, option.value)}}) for option in opts]
 
 
+def _with_new_defaults(entity: str, field: str, saved: list[PicklistOption]) -> list[PicklistOption]:
+    """A fixed field's value set is the code's, so a value added since a workspace last saved (No Show on close reasons) still shows, last."""
+    meta = _META.get((entity, field))
+    if meta is None or not meta.fixed:
+        return saved
+    have = {option.value for option in saved}
+    return [*saved, *(option for option in defaults(entity, field) if option.value not in have)]
+
+
 async def _saved(session: AsyncSession, entity: str, field: str) -> list[PicklistOption]:
     store = _STORES.get((entity, field))
     if store is not None:
@@ -182,7 +191,8 @@ async def _saved(session: AsyncSession, entity: str, field: str) -> list[Picklis
     row = await session.get(PicklistRow, (entity, field))
     if row is not None:
         try:
-            return [PicklistOption.model_validate(item) for item in row.options]
+            saved = [PicklistOption.model_validate(item) for item in row.options]
+            return _with_new_defaults(entity, field, saved)
         except ValidationError:
             # A malformed workspace edit must not take the page down; fall back to the defaults.
             pass

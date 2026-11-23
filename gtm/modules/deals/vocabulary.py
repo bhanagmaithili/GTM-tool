@@ -87,6 +87,7 @@ CLOSE_REASONS = register(ENTITY, "close_reason", [
     O(value="champion_left", label="Champion left"),
     O(value="poc_failed", label="POC unsuccessful"),
     O(value="terms_not_agreed", label="Terms not agreed"),
+    O(value="no_show", label="No Show"),
     O(value="other", label="Other"),
 ], FieldMeta(title="Close reasons", description="Why a deal was won or lost. Closing a deal checks these values, so they can be renamed and reordered but not added to yet.", fixed=True))  # fmt: skip
 

@@ -122,6 +122,7 @@ async def get_deal(session: AsyncSession, deal_id: uuid.UUID) -> DealDetail:
         meeting_booked_with=d.meeting_booked_with, meeting_booked_from=d.meeting_booked_from,
         external_source=d.external_source,
         close_reason=qualification.get("close_reason"), close_reason_detail=qualification.get("close_reason_detail"),
+        isv=str(qualification.get("isv") or "").strip() or None,
         meddpicc=_meddpicc(qualification), stakeholders=await _stakeholders(session, d.id),
         journey=await _journey(session, card, settings), **await _owner_sync(session, d), partner=await _partner_name(session, d), **await _first_touch_asset(session, d),
     )  # fmt: skip
@@ -167,7 +168,7 @@ def qualification_changes(before: Any, after: Any) -> dict[str, dict[str, object
             changes[label] = {"from": LEVELS[old[key]], "to": LEVELS[new[key]]}
         if (old_notes.get(key) or {}).get("notes") != (new_notes.get(key) or {}).get("notes"):
             changes[f"{label} evidence"] = {"from": (old_notes.get(key) or {}).get("notes"), "to": (new_notes.get(key) or {}).get("notes")}
-    for key in ("close_reason", "close_reason_detail"):
+    for key in ("close_reason", "close_reason_detail", "isv"):
         was = before.get(key) if isinstance(before, dict) else None
         now = after.get(key) if isinstance(after, dict) else None
         if was != now:

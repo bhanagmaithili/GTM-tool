@@ -74,17 +74,6 @@ export function DateField({ label, value, readOnly, onSave }: { label: string; v
   );
 }
 
-/** The tags a deal already has. Nobody types new ones; the CRM's own, like a marketing lead marked junk, still show here. */
-export function TagsField({ tags }: { tags: string[] }) {
-  return (
-    <div className="flex flex-wrap items-center gap-1 py-1">
-      {tags.map((tag) => (
-        <Tag key={tag}>{tag}</Tag>
-      ))}
-    </div>
-  );
-}
-
 /** A short list of choices shown as tags, edited from a checklist. */
 export function ChoicesField({ label, values, choices, readOnly, onSave }: { label: string; values: string[]; choices: { value: string; label: string }[]; readOnly: boolean; onSave: (values: string[]) => Promise<unknown> }) {
   const [open, setOpen] = useState(false);
