@@ -37,7 +37,8 @@ def _norm(text: str) -> str:
 
 def fingerprint(audit_key: str, channel: str | None, title: str, sent: Any = None) -> str:
     if isinstance(sent, str) and sent.strip():
-        return sent.strip()[:64]
+        key = sent.strip()
+        return key if len(key) <= 64 else hashlib.sha1(key.encode()).hexdigest()  # the whole key counts: cut at 64 characters, eight long keys that share their start were ONE finding
     return hashlib.sha1(f"{audit_key}|{_norm(channel or '')}|{_norm(title)}".encode()).hexdigest()
 
 
@@ -236,9 +237,15 @@ async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, 
     existing = {f.fingerprint: f for f in await session.scalars(select(FindingRecord).where(FindingRecord.audit_id == audit.id))}
     setting = await audits_setting.read(session, audit)  # "Show findings at least": below it a finding is kept, makes no task and is counted as hidden
     seen: set[str] = set()
+    claimed: set[str] = set()  # legacy cut-off keys already taken over by a row of this run
     new = 0
     for row in rows:
         fp = fingerprint(audit.key, row["channel"] or audit.channel, row["title"], row["fingerprint"])
+        long_key = str(row["fingerprint"] or "").strip()
+        if len(long_key) > 64 and fp not in existing and (legacy := long_key[:64]) in existing and legacy not in claimed:  # a record filed under the old cut-off key: the FIRST row that matches it takes it over (re-keyed), the others are new
+            claimed.add(legacy)
+            existing[fp] = existing.pop(legacy)
+            existing[fp].fingerprint = fp
         if fp in seen:
             continue
         seen.add(fp)
