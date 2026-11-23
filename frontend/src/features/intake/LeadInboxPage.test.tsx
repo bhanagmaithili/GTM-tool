@@ -30,7 +30,7 @@ describe("the lead inbox in the Marketing workspace", () => {
     api.inbox.mockReturnValue({ isPending: false, isError: false, data: { items: [lead], counts: { pending: 1 }, can_approve: true } });
     api.access.mockReturnValue({ admin: false, addsMarketingLeads: false, triage: true });
     show("/marketing/inbound");
-    for (const name of ["History", "Which side?", "Accept", "Reject"]) expect(screen.getByRole("button", { name })).toBeTruthy();
+    for (const name of ["History", "Which side?", "Accept", "Not a fit"]) expect(screen.getByRole("button", { name })).toBeTruthy();
   });
 
   it("shows someone who is not an approver only History", () => {
@@ -38,7 +38,7 @@ describe("the lead inbox in the Marketing workspace", () => {
     api.access.mockReturnValue({ admin: false, addsMarketingLeads: false, triage: false });
     show("/marketing/inbound");
     expect(screen.getByRole("button", { name: "History" })).toBeTruthy();
-    for (const name of ["Accept", "Reject", "Which side?"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    for (const name of ["Accept", "Not a fit", "Which side?"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("says so when you are viewing as someone, where Annie's decisions are off, in every tab", () => {

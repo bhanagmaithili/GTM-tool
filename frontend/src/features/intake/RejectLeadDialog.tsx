@@ -8,15 +8,15 @@ import { leadName } from "./leads";
 
 const REASONS = ["Not our ICP", "Student or job seeker", "Vendor pitching us", "Competitor", "Spam"];
 
-/** Reject a lead with a reason, so marketing can see what its forms bring in that sales can't use. */
-export function RejectLeadDialog({ lead, onClose, onDone, word = "Reject" }: { lead: InboundLead; onClose: () => void; onDone: () => void; word?: "Reject" | "Not a fit" }) {
+/** Close a lead as not a fit (stored as rejected; Closed shows both) with a reason, so marketing can see what its forms bring in that sales can't use. */
+export function RejectLeadDialog({ lead, onClose, onDone }: { lead: InboundLead; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const reject = async () => {
     setBusy(true);
     try {
       await decideInboundLead(lead.id, { status: "rejected", reason: reason.trim() || null });
-      toast.success(word === "Reject" ? `Rejected ${leadName(lead)}` : `Marked ${leadName(lead)} not a fit`);
+      toast.success(`Marked ${leadName(lead)} not a fit`);
       onDone();
     } catch (problem) {
       toast.error(isApiError(problem) ? problem.message : "That didn't work. Try again.");
@@ -28,13 +28,13 @@ export function RejectLeadDialog({ lead, onClose, onDone, word = "Reject" }: { l
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={word === "Reject" ? `Reject ${leadName(lead)}?` : `Mark ${leadName(lead)} not a fit?`}
-      description={word === "Reject" ? "It stays in the inbox under Rejected, and can be brought back." : "It stays in the inbox under Rejected, and can be brought back. Say why, so marketing sees what the forms bring in that Partnerships can't use."}
+      title={`Mark ${leadName(lead)} not a fit?`}
+      description="It moves to Closed, and can be reopened. Say why, so marketing sees what the forms bring in that sales can't use."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="danger" disabled={busy} onClick={() => void reject()}>
-            {word}
+            Not a fit
           </Button>
         </>
       }

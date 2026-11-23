@@ -4,10 +4,11 @@ import type { InboundLead } from "@/shared/api/generated/model";
 import { formatRelative } from "@/shared/lib/format";
 import { Button, Tag } from "@/shared/ui";
 import { attributionChips, attributionOf, pageCameFrom } from "./attribution";
+import { closedLine, holders, TAG_LABEL, type TabLead } from "./inboxTabs";
 import { leadName, leadOrigin } from "./leads";
 import { canMoveSide, importanceTag, partnerFitLabel, sideLabel, type SidedLead } from "./side";
 
-export type LeadAction = "accept" | "reject" | "duplicate" | "reopen" | "history" | "overturn" | "side";
+export type LeadAction = "accept" | "reject" | "duplicate" | "reopen" | "history" | "side" | "activate";
 
 /** Which side the lead is on, with its motion; whether it could also be a partner; how good a partner it looks; and that no one has acted in 24 hours. */
 function SideTags({ lead }: { lead: SidedLead }) {
@@ -78,19 +79,20 @@ function outcome(lead: InboundLead, now: Date): string | null {
   const by = lead.decided_by ? ` by ${lead.decided_by.name}` : "";
   const when = lead.decided_at ? `, ${formatRelative(lead.decided_at, now)}` : "";
   if (lead.status === "accepted") return `Accepted${by}${when}`;
-  if (lead.status === "rejected") return `Rejected${by}${when}${lead.reason ? `: ${lead.reason}` : ""}`;
+  if (lead.status === "rejected") return `${closedLine(lead as TabLead)}${when}`;
   if (lead.status === "duplicate") return `Duplicate${by}${when}${lead.reason ? `: ${lead.reason}` : ""}`;
   if (lead.status === "test") return "A test entry from the workspace's own domain";
   if (lead.is_test) return `Test lead: it runs the whole flow and nothing is sent outside. Now: ${lead.status.replace(/_/g, " ")}`;
   if (lead.status === "marketing_lead") return `Accepted as a marketing lead${when}`;
   if (lead.status === "converted") return `Converted to a sales account${when}`;
-  if (lead.status === "not_a_fit") return `Not a fit${when}${lead.reason ? `: ${lead.reason}` : ""}`;
+  if (lead.status === "not_a_fit") return `${closedLine(lead as TabLead)}${when}`;
   return null;
 }
 
 /** One lead: who, from where, what it matches in the CRM, and what to do with it. */
 export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { lead: InboundLead; now: Date; canTriage: boolean; on: (action: LeadAction) => void; partner?: boolean }) {
-  const lead = base as SidedLead;
+  const lead = base as SidedLead & TabLead;
+  const who = holders(lead);
   const from = [...leadOrigin(lead), formatRelative(lead.received_at, now)];
   const result = outcome(lead, now);
   const chips = attributionChips(attributionOf(lead));
@@ -102,9 +104,11 @@ export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { l
           <span className="font-medium text-fg">{leadName(lead)}</span>
           {lead.title ? <span className="text-fg-muted">{lead.title}</span> : null}
           {lead.is_test ? <Tag color="gray">TEST</Tag> : null}
+          {lead.tag ? <Tag color={lead.tag === "pending" ? "amber" : "green"} title={lead.tag_why ?? undefined}>{TAG_LABEL[lead.tag]}</Tag> : null}
           <Match lead={lead} />
           <SideTags lead={lead} />
         </div>
+        {who ? <p className="text-xs font-medium text-fg" aria-label="Assigned to">{who}</p> : null}
         <p className="truncate text-xs text-fg-muted">{[lead.email, lead.company_name ?? lead.domain, lead.phone, lead.country].filter(Boolean).join(" · ")}</p>
         <p className="truncate text-xs text-fg-subtle">{from.filter(Boolean).join(" · ")}</p>
         {chips.length ? (
@@ -135,6 +139,11 @@ export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { l
         <Button size="sm" variant="ghost" onClick={() => on("history")}>
           History
         </Button>
+        {lead.can_activate ? (
+          <Button size="sm" variant="primary" onClick={() => on("activate")}>
+            Approve account
+          </Button>
+        ) : null}
         {canTriage ? (
           <>
           {lead.status === "pending" ? (
@@ -148,7 +157,7 @@ export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { l
                 {lead.prospect && !partner ? "Review" : "Accept"}
               </Button>
               <Button size="sm" onClick={() => on("reject")}>
-                {partner ? "Not a fit" : "Reject"}
+                Not a fit
               </Button>
               {lead.prospect || partner ? (
                 <Button size="sm" variant="ghost" onClick={() => on("duplicate")}>
@@ -156,11 +165,11 @@ export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { l
                 </Button>
               ) : null}
             </>
-          ) : lead.status === "not_a_fit" ? (
-            <Button size="sm" variant="primary" onClick={() => on("overturn")}>
-              Overturn
+          ) : ["not_a_fit", "rejected"].includes(lead.status) ? (
+            <Button size="sm" variant="primary" onClick={() => on("reopen")}>
+              Reopen
             </Button>
-          ) : !["accepted", "marketing_lead", "converted"].includes(lead.status) ? (
+          ) : lead.status === "duplicate" ? (
             <Button size="sm" variant="ghost" onClick={() => on("reopen")}>
               Back to the inbox
             </Button>

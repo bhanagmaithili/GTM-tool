@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { decideInboundLead, overturnNotAFit, useGetLeadInbox } from "@/shared/api/generated/intake/intake";
-import type { GetLeadInboxParams, GetLeadInboxStatus, InboundLead } from "@/shared/api/generated/model";
+import type { GetLeadInboxParams, InboundLead } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { useNow } from "@/shared/lib/useNow";
 import { useAuth } from "@/shared/session/auth";
@@ -14,6 +14,7 @@ import { AcceptLeadDialog } from "./AcceptLeadDialog";
 import { AddLeadDialog } from "./AddLeadDialog";
 import { ImportListDialog } from "./ImportListDialog";
 import { LinkedinFormUploadDialog } from "./LinkedinFormUploadDialog";
+import { activateLeadAccount, TABS, TAG_LABEL, tabOfStatus, type InboxTab, type TabCounts, type TagFilter, type TestsFilter } from "./inboxTabs";
 import { IMPORTANCE_FILTERS } from "./side";
 import { LeadHistoryDialog } from "./LeadHistoryDialog";
 import { PartnerAcceptDialog } from "./PartnerAcceptDialog";
@@ -22,17 +23,6 @@ import { RejectLeadDialog } from "./RejectLeadDialog";
 import { SideDialog } from "./SideDialog";
 import type { InboxSide, SidedLead } from "./side";
 import { useInboxAccess, useRefreshInbox } from "./useInbox";
-
-const STATUSES: { value: GetLeadInboxStatus; label: string }[] = [
-  { value: "pending", label: "Waiting" },
-  { value: "marketing_lead", label: "Marketing leads" },
-  { value: "converted", label: "Converted" },
-  { value: "not_a_fit", label: "Not a fit" },
-  { value: "accepted", label: "Accepted" },
-  { value: "rejected", label: "Rejected" },
-  { value: "duplicate", label: "Duplicates" },
-  { value: "test", label: "Tests" },
-];
 
 /** Every inbound lead (website forms, LinkedIn lead forms, event lists) waits here until marketing accepts or rejects it. */
 export default function LeadInboxPage() {
@@ -48,7 +38,9 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
   const partner = workspace === "partner";
   const now = useNow();
   const [params, setParams] = useSearchParams();
-  const status = (STATUSES.find((s) => s.value === params.get("status"))?.value ?? "pending") as GetLeadInboxStatus;
+  const tab: InboxTab = TABS.find((t) => t.value === params.get("tab"))?.value ?? tabOfStatus(params.get("status")) ?? "new";
+  const tag: TagFilter | "" = tab === "assigned" && (params.get("tag") === "pending" || params.get("tag") === "active") ? (params.get("tag") as TagFilter) : "";
+  const tests: TestsFilter = params.get("tests") === "include" || params.get("tests") === "only" ? (params.get("tests") as TestsFilter) : params.get("status") === "test" ? "only" : "hide";
   const q = params.get("q") ?? "";
   const company = params.get("company") ?? "";
   const designation = params.get("designation") ?? "";
@@ -56,10 +48,10 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
   const to = params.get("to") ?? "";
   const importance = params.get("importance") ?? "";
   const sort = params.get("sort") === "importance" ? "importance" : "newest";
-  const queue = !partner && params.get("side") === "unclear" ? "unclear" : "sales";
+  const queue = !partner && tab === "new" && params.get("side") === "unclear" ? "unclear" : "sales"; // only New has the Sales / Unclear queues; Assigned, Closed and Duplicates have no sub tabs
   const side: InboxSide = partner ? "partnership" : queue;
-  const unclear = useGetLeadInbox({ side: "unclear", status: "pending", limit: 1 } as GetLeadInboxParams, { query: { staleTime: 60_000, enabled: !partner } }).data?.counts?.pending ?? 0;
-  const inbox = useGetLeadInbox({ side, status, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, importance: importance || undefined, sort: sort === "importance" ? "importance" : undefined, limit: 100 } as GetLeadInboxParams, { query: { placeholderData: keepPreviousData } });
+  const unclear = (useGetLeadInbox({ side: "unclear", tab: "new", limit: 1 } as GetLeadInboxParams, { query: { staleTime: 60_000, enabled: !partner } }).data as TabCounts | undefined)?.tab_counts?.new ?? 0;
+  const inbox = useGetLeadInbox({ side, tab, tests, tag: tag || undefined, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, importance: importance || undefined, sort: sort === "importance" ? "importance" : undefined, limit: 100 } as GetLeadInboxParams, { query: { placeholderData: keepPreviousData } });
   const links = useMarketingLinks();
   const { isImpersonating, impersonatedUser } = useAuth();
   const access = useInboxAccess(inbox.data);
@@ -83,16 +75,22 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
   const act = async (lead: InboundLead, action: LeadAction) => {
     if (action === "accept" || action === "reject" || action === "history" || action === "side") return setOpen({ kind: action, lead });
     try {
-      if (action === "overturn") {
+      if (action === "reopen" && lead.status === "not_a_fit") {  // the agent's verdict is overturned: the lead follows the fit path in full
         const outcome = await overturnNotAFit(lead.id);
-        toast.success(outcome.result === "assigned" ? "Overturned: it has an SDR now" : "Overturned: it follows the fit path");
+        toast.success(outcome.result === "assigned" ? "Reopened: it has an SDR now" : "Reopened: it follows the fit path");
+        return await refresh();
+      }
+      if (action === "activate") {
+        const outcome = await activateLeadAccount(lead.id);
+        if (outcome.approved) toast.success(`${outcome.company ?? "The account"} approved: it goes to the Account Backlog for prospecting`);
+        else toast.error(outcome.note ?? "Nothing was approved.");
         return await refresh();
       }
       await decideInboundLead(
         lead.id,
         action === "duplicate" ? { status: "duplicate", reason: lead.prospect ? "Already a prospect" : "Duplicate", prospect_id: lead.prospect?.id ?? null } : { status: "pending" },
       );
-      toast.success(action === "duplicate" ? "Marked as a duplicate" : "Back in the inbox");
+      toast.success(action === "duplicate" ? "Marked as a duplicate" : action === "reopen" ? "Reopened: back in New" : "Back in the inbox");
       await refresh();
     } catch (problem) {
       toast.error(isApiError(problem) ? problem.message : "That didn't work. Try again.");
@@ -104,7 +102,8 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
     setAdding(false);
     await refresh();
   };
-  const counts = inbox.data?.counts ?? {};
+  const counts = (inbox.data as TabCounts | undefined)?.tab_counts ?? {};
+  const tagCounts = (inbox.data as TabCounts | undefined)?.tag_counts ?? {};
   const items = inbox.data?.items ?? [];
 
   return (
@@ -171,17 +170,40 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
           Viewing as {impersonatedUser?.name ?? "someone"}: decisions are off while you view as someone. Stop viewing as them to accept, reject or choose a side.
         </p>
       ) : null}
-      <Tabs value={status} onValueChange={(value) => set("status", value === "pending" ? null : value)}>
+      <Tabs
+        value={tab}
+        onValueChange={(value) =>
+          setParams((current) => {
+            const next = new URLSearchParams(current);
+            ["status", "tag"].forEach((key) => next.delete(key));
+            if (value === "new") next.delete("tab");
+            else next.set("tab", value);
+            return next;
+          })
+        }
+      >
         <TabsList className="overflow-x-auto px-4 whitespace-nowrap md:px-6 [&>*]:shrink-0">
-          {STATUSES.map((s) => (
-            <TabsTrigger key={s.value} value={s.value}>
-              {s.label} <span className="text-fg-subtle tabular-nums">{counts[s.value] ?? 0}</span>
+          {TABS.map((t) => (
+            <TabsTrigger key={t.value} value={t.value}>
+              {t.label} <span className="text-fg-subtle tabular-nums">{counts[t.value] ?? 0}</span>
             </TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
       <Toolbar>
-        {partner ? null : (
+        {tab === "assigned" ? (
+          <Segmented
+            label="Account"
+            options={[
+              { value: "all", label: "All" },
+              { value: "pending", label: `${TAG_LABEL.pending} ${tagCounts.pending ?? 0}`, hint: "A new account Annie has not approved for account research and prospecting yet" },
+              { value: "active", label: `Active ${tagCounts.active ?? 0}`, hint: "Already in the pipeline: it has a deal or an owner, or prospecting is under way" },
+            ]}
+            value={tag || "all"}
+            onChange={(value) => set("tag", value === "all" ? null : value)}
+          />
+        ) : null}
+        {partner || tab !== "new" ? null : (
           <Segmented
             label="Which leads"
             options={[
@@ -211,6 +233,11 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
           <option value="newest">Newest first</option>
           <option value="importance">Most important first</option>
         </Select>
+        <Select aria-label="Test leads" value={tests} onChange={(event) => set("tests", event.target.value === "hide" ? null : event.target.value)} className="w-full sm:w-40">
+          <option value="hide">Hide test leads</option>
+          <option value="include">Include test leads</option>
+          <option value="only">Only test leads</option>
+        </Select>
         <Input type="date" value={from} onChange={(event) => set("from", event.target.value || null)} aria-label="Arrived from" className="w-full sm:w-40" />
         <Input type="date" value={to} onChange={(event) => set("to", event.target.value || null)} aria-label="Arrived until" className="w-full sm:w-40" />
       </Toolbar>
@@ -222,16 +249,16 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
         ) : !items.length ? (
           <EmptyState
             icon={Inbox}
-            title={partner && status === "pending" && !q ? "No partnership leads waiting" : q || company || designation || from || to || importance ? "No leads match" : status === "pending" ? "No leads waiting" : `No ${STATUSES.find((s) => s.value === status)?.label.toLowerCase()} leads`}
+            title={partner && tab === "new" && !q ? "No partnership leads waiting" : q || company || designation || from || to || importance || tag ? "No leads match" : tab === "new" ? "No leads waiting" : `No ${TABS.find((t) => t.value === tab)?.label.toLowerCase()} leads`}
             description={
-              status === "pending" && !q && !company && !designation && !importance
+              tab === "new" && !q && !company && !designation && !importance
                 ? admin
                   ? "Connect the website forms and LinkedIn lead forms with a key from Settings → Integrations, or import an event list."
                   : "New leads from the website, LinkedIn and events show up here."
                 : undefined
             }
             action={
-              status === "pending" && !q && admin ? (
+              tab === "new" && !q && admin ? (
                 <Button asChild>
                   <Link to="/settings/integrations">Set up a sender</Link>
                 </Button>
@@ -250,7 +277,7 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
       {open?.kind === "side" ? <SideDialog lead={open.lead as SidedLead} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
       {open?.kind === "accept" && !partner ? <AcceptLeadDialog lead={open.lead} admin={addsMarketingLeads} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
       {open?.kind === "history" ? <LeadHistoryDialog lead={open.lead} onClose={() => setOpen(null)} /> : null}
-      {open?.kind === "reject" ? <RejectLeadDialog word={partner ? "Not a fit" : "Reject"} lead={open.lead} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
+      {open?.kind === "reject" ? <RejectLeadDialog lead={open.lead} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
       {adding ? (
         <AddLeadDialog
           onClose={() => setAdding(false)}
@@ -261,8 +288,9 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
               const next = new URLSearchParams(current);
               ["company", "designation", "from", "to", "importance", "sort"].forEach((key) => next.delete(key));
               next.set("q", found.email);
-              if (found.status && found.status !== "pending" && STATUSES.some((s) => s.value === found.status)) next.set("status", found.status);
-              else next.delete("status");
+              ["status", "tab", "tag"].forEach((key) => next.delete(key));
+              const found_tab = tabOfStatus(found.status);
+              if (found_tab && found_tab !== "new") next.set("tab", found_tab);
               return next;
             });
           }}
