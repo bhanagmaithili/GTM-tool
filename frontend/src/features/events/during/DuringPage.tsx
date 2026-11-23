@@ -4,10 +4,11 @@ import { Button, ErrorState, Page, PageHeader, Segmented, Select, Spinner } from
 
 import { useEventChoices } from "./api";
 import { CaptureForm } from "./CaptureForm";
+import { CsvUpload } from "./CsvUpload";
 import { DebriefPanel } from "./DebriefPanel";
 import { GuestsPanel } from "./GuestsPanel";
 
-type Tab = "capture" | "guests" | "debrief";
+type Tab = "capture" | "upload" | "guests" | "debrief";
 
 /** /events/during: the booth team's phone screen (capture), the captain's expected guests, and the end-of-day debrief. Nothing here sends anything. */
 export default function DuringPage() {
@@ -63,12 +64,14 @@ export default function DuringPage() {
           onChange={setTab}
           options={[
             { value: "capture", label: "Capture" },
+            { value: "upload", label: "Upload CSV" },
             { value: "guests", label: "Expected guests" },
             { value: "debrief", label: "Debrief" },
           ]}
         />
         {!eventId || !event ? <p className="text-fg-muted">There are no events yet.</p> : null}
         {eventId && event && tab === "capture" ? <CaptureForm key={eventId} eventId={eventId} eventName={event.name} /> : null}
+        {eventId && event && tab === "upload" ? <CsvUpload key={eventId} eventId={eventId} eventName={event.name} /> : null}
         {eventId && tab === "guests" ? <GuestsPanel eventId={eventId} /> : null}
         {eventId && tab === "debrief" ? <DebriefPanel eventId={eventId} /> : null}
       </div>
