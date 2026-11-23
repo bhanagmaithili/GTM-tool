@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import site_fix
+from gtm.modules.content.models import ContentPieceEventRecord as Event
+from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.google_sync.models import GoogleSyncSettings
 from gtm.modules.marketing_organic import common, refusals, run_gate
 from gtm.modules.marketing_organic.schemas import BannerOut, FindingOut, SearchConsoleOut, SiteAuditOut, StatsOut
@@ -36,17 +37,26 @@ async def _due(session: AsyncSession, rows: list[FindingRecord]) -> dict:
 
 
 async def _pieces(session: AsyncSession, rows: list[FindingRecord]) -> dict:
-    """The Website fix each finding already has (the same lookup Add to Plan uses: the open one, or one a person marked posted): finding id -> piece id."""
-    found = {f.id: await site_fix.any_piece(session, f.id) for f in rows}
-    return {finding: piece.id for finding, piece in found.items() if piece is not None}
+    """The Website fix each finding already has: the open one, else one a person marked posted (never a fix the audit itself closed); the same rule as site_fix.any_piece, in ONE query for all findings: finding id -> piece id."""
+    ids = [f.id for f in rows]
+    if not ids:
+        return {}
+    by_audit = exists().where(Event.piece_id == Piece.id, Event.kind == "resolved_by_audit")
+    found = await session.execute(select(Piece.finding_id, Piece.id, Piece.status, Piece.created_at).where(Piece.finding_id.in_(ids), Piece.kind == "site_fix", or_(Piece.status != "posted", ~by_audit)))
+    best: dict = {}
+    for finding, piece, status, made in found:
+        rank = (status != "posted", made)  # open beats posted, then the newest
+        if finding not in best or rank > best[finding][0]:
+            best[finding] = (rank, piece)
+    return {finding: piece for finding, (_, piece) in best.items()}
 
 
 def _row(f: FindingRecord, due: dict, floor: int, pieces: dict | None = None) -> FindingOut:
     when = due.get(f.task_id)
     piece = (pieces or {}).get(f.id)
-    note = refusals.fixed_check(common.day_of(f.closed_at) or date.today()) if f.status == "fixed" and f.flagged else ((f.meta or {}).get("note") if f.status == "open" else None)
+    note = refusals.fixed_check(common.ist_day(f.closed_at) or date.today()) if f.status == "fixed" and f.flagged else ((f.meta or {}).get("note") if f.status == "open" else None)
     return FindingOut(id=f.id, severity=f.severity if f.severity in RANK else "medium", page=page_of(f.asset_ref), detail=f.detail or f.title, first_seen=f.first_seen_at.date(), status=f.status, flag="please_check" if f.status == "fixed" and f.flagged else None,  # type: ignore[arg-type]
-                      piece_id=piece, piece_url=f"/marketing/pieces/{piece}" if piece else None, task_id=f.task_id, task_url=f"/marketing/my-day?tab=my_day&task={f.task_id}" if f.task_id else None, fixed_on=common.day_of(f.closed_at) if f.status == "fixed" else None, task_due=common.day_of(when), hidden_below_threshold=RANK.get(f.severity, 1) < floor and f.status == "open", note=note)
+                      piece_id=piece, piece_url=f"/marketing/pieces/{piece}" if piece else None, task_id=f.task_id, task_url=f"/marketing/my-day?tab=my_day&task={f.task_id}" if f.task_id else None, fixed_on=common.ist_day(f.closed_at) if f.status == "fixed" else None, task_due=common.day_of(when), hidden_below_threshold=RANK.get(f.severity, 1) < floor and f.status == "open", note=note)
 
 
 async def _search_console(session: AsyncSession) -> SearchConsoleOut:

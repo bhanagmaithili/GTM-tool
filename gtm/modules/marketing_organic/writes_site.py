@@ -80,7 +80,7 @@ async def still_wrong(session: AsyncSession, row: FindingRecord) -> FindingOut:
         who = await session.scalar(select(UserRecord.name).where(UserRecord.id == owner)) if owner else None
         await session.execute(tasks.update().where(tasks.c.id == row.task_id, tasks.c.status != "open").values(status="open", completed_at=None, updated_at=now))
     row.status, row.flagged, row.closed_at, row.closed_by_id = "open", False, None, None
-    note = refusals.still_there(now.date(), (closed_on or row.closed_at or now).date(), who or "the fix owner") if row.task_id else None
+    note = refusals.still_there(common.ist_day(now), common.ist_day(closed_on or row.closed_at or now), who or "the fix owner") if row.task_id else None
     row.meta = {**(row.meta or {}), "note": note} if note else row.meta
     await session.commit()
     return await out(session, row)

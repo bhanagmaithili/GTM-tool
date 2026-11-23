@@ -8,7 +8,7 @@ from sqlalchemy import func, select, text
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
-from gtm.modules.marketing_organic import refusals, run_gate
+from gtm.modules.marketing_organic import common, refusals, run_gate
 from gtm.modules.marketing_plan import audits_run, seed
 from gtm.modules.marketing_plan.audit_models import AuditRecord, FindingRecord
 from gtm.modules.marketing_plan.models import ChannelRecord
@@ -148,7 +148,7 @@ async def test_confirm_fixed_clears_the_flag_and_still_wrong_reopens_the_finding
     await db_session.flush()
     again = (await api.post(f"{URL}/findings/{wrong.id}/still-wrong", headers=mine)).json()
     assert again["status"] == "open" and again["flag"] is None
-    assert again["note"] == refusals.still_there(utc_now_naive().date(), closed.date(), "Vinay") and again["note"].endswith("The task was reopened for Vinay.")
+    assert again["note"] == refusals.still_there(common.ist_day(utc_now_naive()), common.ist_day(closed), "Vinay") and again["note"].endswith("The task was reopened for Vinay.")
     assert (await db_session.scalar(select(tasks.c.status).where(tasks.c.id == task))) == "open"  # the same task is open again, not a new one
     assert (await api.post(f"{URL}/findings/{gone.id}/ignore", headers=mine)).json()["status"] == "dismissed"
 

@@ -119,7 +119,9 @@ async def create_from_finding(session: AsyncSession, finding_id: uuid.UUID, by_i
                   author_id=author, owner_id=author, approver_id=approver, finding_id=found.id, created_by_id=by_id, created_at=now, updated_at=now)  # fmt: skip
     session.add(piece)
     await session.flush()
-    session.add(Event(piece_id=piece.id, kind="created", by_id=by_id, body="Made from an audit finding.", created_at=now))
+    page = _web(found.asset_ref) or (found.asset_ref or "").strip()
+    what = " ".join(x for x in (found.title, f"({page})" if page else "") if x)  # the History line names what the piece is about
+    session.add(Event(piece_id=piece.id, kind="created", by_id=by_id, body=f"Made from the audit finding: {what}" if what else "Made from an audit finding.", created_at=now))
     return piece
 
 
