@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button, Card, Select, SearchInput, Tag } from "@/shared/ui";
+import { BODY, cell, HEAD, ROW, TABLE } from "./stack";
 import { Notice } from "./Notice";
 import { Outcome } from "./Outcome";
 import { failed, type Said } from "./said";
@@ -62,15 +63,15 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
       {shown.length === 0 && below > 0 ? <Notice tone="info">{below} finding{below === 1 ? " is" : "s are"} below {CAP(level)} and hidden.</Notice> : null}
       {shown.length > 0 ? (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[44rem] text-left text-sm">
-            <thead className="text-xs text-fg-muted"><tr><th className="py-2 pr-3">Severity</th><th className="pr-3">Page</th><th className="pr-3">What is wrong</th><th className="pr-3">First seen</th><th className="pr-3">Status</th><th>What do you want to do?</th></tr></thead>
-            <tbody>
+          <table className={TABLE}>
+            <thead className={HEAD}><tr><th className="py-2 pr-3">Severity</th><th className="pr-3">Page</th><th className="pr-3">What is wrong</th><th className="pr-3">First seen</th><th className="pr-3">Status</th><th>What do you want to do?</th></tr></thead>
+            <tbody className={BODY}>
               {shown.map((f) => (
-                <tr key={f.id} className="border-t border-line-subtle align-top">
-                  <td className="py-2 pr-3"><Tag color={(SEV[f.severity] ?? ["", "gray"])[1]}>{(SEV[f.severity] ?? [f.severity, "gray"])[0]}</Tag></td><td className="break-all pr-3">{f.page ?? "No page named"}</td>
-                  <td className="pr-3 break-words">{f.detail}{f.note ? <span className="mt-1 block text-fg-muted">{f.note}</span> : null}</td><td className="whitespace-nowrap pr-3">{day(f.first_seen)}</td>
-                  <td className="pr-3">{f.status === "fixed" ? <><Tag color="green">Fixed</Tag>{f.flag === "please_check" ? <span className="mt-1 block text-xs">{f.fixed_on ? fixedOn(day(f.fixed_on)) : "Fixed: please check."}</span> : null}</> : f.status === "dismissed" ? <Tag>Ignored</Tag> : <><Tag color="amber">Open</Tag>{f.task_due ? <span className="mt-1 block text-xs text-fg-muted">task due {day(f.task_due)}</span> : null}</>}</td>
-                  <td>
+                <tr key={f.id} className={ROW}>
+                  <td data-label="Severity" className={cell("")}><Tag color={(SEV[f.severity] ?? ["", "gray"])[1]}>{(SEV[f.severity] ?? [f.severity, "gray"])[0]}</Tag></td><td data-label="Page" className={cell("break-all")}>{f.page ?? "No page named"}</td>
+                  <td data-label="What is wrong" className={cell("break-words")}>{f.detail}{f.note ? <span className="mt-1 block text-fg-muted">{f.note}</span> : null}</td><td data-label="First seen" className={cell("whitespace-nowrap")}>{day(f.first_seen)}</td>
+                  <td data-label="Status" className={cell("")}>{f.status === "fixed" ? <><Tag color="green">Fixed</Tag>{f.flag === "please_check" ? <span className="mt-1 block text-xs">{f.fixed_on ? fixedOn(day(f.fixed_on)) : "Fixed: please check."}</span> : null}</> : f.status === "dismissed" ? <Tag>Ignored</Tag> : <><Tag color="amber">Open</Tag>{f.task_due ? <span className="mt-1 block text-xs text-fg-muted">task due {day(f.task_due)}</span> : null}</>}</td>
+                  <td data-label="" className={cell("")}>
                     <div className="flex flex-wrap gap-2">
                       {f.status === "open" ? <>{f.task_id ? <Link className="inline-flex h-8 items-center text-brand underline" to={f.task_url ?? "/marketing/my-day"}>Open task</Link> : btn(f, "fix", "Fix it (make a task)")}{f.piece_url ? <Link className="inline-flex h-8 items-center text-brand underline" to={f.piece_url}>Open Website fix</Link> : btn(f, "add-to-plan", "Add to Plan")}{btn(f, "ignore", "Ignore", true)}</> : null}
                       {f.status !== "open" && f.piece_url ? <Link className="inline-flex h-8 items-center text-brand underline" to={f.piece_url}>Open Website fix</Link> : null}

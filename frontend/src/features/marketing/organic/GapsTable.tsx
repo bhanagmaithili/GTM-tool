@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button, Card, Select, SearchInput, Tag } from "@/shared/ui";
+import { BODY, cell, HEAD, ROW, TABLE } from "./stack";
 import { Outcome } from "./Outcome";
 import { failed, type Said } from "./said";
 import { useGapAction, type Gap } from "./organicApi";
@@ -40,14 +41,14 @@ export function GapsTable({ gaps }: { gaps: Gap[] }) {
       <Outcome said={said} />
       {shown.length === 0 ? <p className="text-sm text-fg-muted">{gaps.length === 0 ? "No gaps yet. They appear once the monitor has read answers and competitors are set." : "No gaps match these filters."}</p> : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[44rem] text-left text-sm">
-            <thead className="text-xs text-fg-muted"><tr><th className="py-2 pr-3">Question (prompt)</th><th className="pr-3">Engine</th><th className="pr-3">Cited instead</th><th className="pr-3">Seen</th><th className="pr-3">Status</th><th /></tr></thead>
-            <tbody>
+          <table className={TABLE}>
+            <thead className={HEAD}><tr><th className="py-2 pr-3">Question (prompt)</th><th className="pr-3">Engine</th><th className="pr-3">Cited instead</th><th className="pr-3">Seen</th><th className="pr-3">Status</th><th /></tr></thead>
+            <tbody className={BODY}>
               {shown.map((g) => (
-                <tr key={g.id} className="border-t border-line-subtle align-top">
-                  <td className="py-2 pr-3 break-words">{g.prompt}</td><td className="pr-3">{g.engine}</td><td className="pr-3">{g.cited_instead.join(", ")}</td><td className="whitespace-nowrap pr-3">{g.seen_weeks} week{g.seen_weeks === 1 ? "" : "s"}</td>
-                  <td className="pr-3"><Tag color={g.status === "open" ? "amber" : g.status === "in_plan" ? "green" : "gray"}>{g.status === "in_plan" ? `In Plan: ${day(g.slot_date)}` : g.status === "ignored" ? `Ignored${g.ignored_by ? ` by ${g.ignored_by}` : ""}` : STATUS[g.status] ?? g.status}</Tag></td>
-                  <td>
+                <tr key={g.id} className={ROW}>
+                  <td data-label="Question" className={cell("break-words")}>{g.prompt}</td><td data-label="Engine" className={cell("")}>{g.engine}</td><td data-label="Cited instead" className={cell("")}>{g.cited_instead.join(", ")}</td><td data-label="Seen" className={cell("whitespace-nowrap")}>{g.seen_weeks} week{g.seen_weeks === 1 ? "" : "s"}</td>
+                  <td data-label="Status" className={cell("")}><Tag color={g.status === "open" ? "amber" : g.status === "in_plan" ? "green" : "gray"}>{g.status === "in_plan" ? `In Plan: ${day(g.slot_date)}` : g.status === "ignored" ? `Ignored${g.ignored_by ? ` by ${g.ignored_by}` : ""}` : STATUS[g.status] ?? g.status}</Tag></td>
+                  <td data-label="" className={cell("")}>
                     <div className="flex flex-wrap gap-2">
                       {g.status === "open" ? <><Button disabled={act.isPending} onClick={() => void press(g, "add-to-plan")}>Add to Plan</Button><Button variant="ghost" disabled={act.isPending} onClick={() => void press(g, "ignore")}>Ignore</Button></> : null}
                       {g.status === "in_plan" ? <Link className="text-brand underline" to={g.slot_url ?? "/marketing/content/plan"}>Open slot</Link> : null}
