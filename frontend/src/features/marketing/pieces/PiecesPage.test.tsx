@@ -13,8 +13,9 @@ vi.mock("../publish/PublishPage", () => ({ default: ({ embedded }: { embedded?: 
 
 const row = (more: Record<string, unknown> = {}) => ({ piece_id: "p1", title: "Encore launch", kind: "article", channel: "Blog articles", status: "in_review", waiting_on: "Raghav", waiting_on_id: "me1", author: "Harika", updated_at: "2026-11-20T05:00:00", ...more });
 const Where = () => { const l = useLocation(); const back = useNavigate(); return <div><p>Piece page {l.pathname.split("/").pop()}</p><button type="button" onClick={() => back(-1)}>Back</button></div>; };
+const asApi = (r: Record<string, unknown>) => ({ id: r.piece_id, title: r.title, kind: r.kind, channel: r.channel, status: r.status, author: r.author ? { id: "a1", name: r.author } : null, owner: r.waiting_on ? { id: r.waiting_on_id, name: r.waiting_on } : null, updated_at: r.updated_at }); // hand D's list: ContentPiece rows
 const show = (rows: unknown[], entry = "/") => {
-  api.fetch.mockImplementation(async (url: string) => (String(url).includes("/counts") ? { review: 3, pending: 5, ready: 2, published: 4, all: 9 } : { rows, channels: ["Blog articles"] }));
+  api.fetch.mockImplementation(async (url: string) => (String(url).includes("/counts") ? { review: 3, pending: 5, ready: 2, published: 4, all_new_flow: 9 } : (rows as Record<string, unknown>[]).map(asApi)));
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[entry]}><Routes><Route path="/marketing/pieces/:id" element={<Where />} /><Route path="*" element={<PiecesPage />} /></Routes></MemoryRouter></QueryClientProvider>);
 };
 
@@ -32,7 +33,7 @@ describe("PiecesPage", () => {
     show([row()], "/?tab=all");
     await screen.findByText("Encore launch");
     await userEvent.selectOptions(screen.getByLabelText("Where it is"), "approved");
-    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/pieces?status=approved"));
+    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-pieces?view=all&status=approved"));
   });
 
   it("Waiting on Me keeps only my pieces (All tab)", async () => {
@@ -74,7 +75,7 @@ describe("PiecesPage", () => {
     await screen.findByText("Encore launch");
     const tabs = screen.getAllByRole("tab").map((t) => [t.textContent, t.getAttribute("aria-selected")]);
     expect(tabs).toEqual([["To review3", "true"], ["Pending approval5", "false"], ["Ready to publish2", "false"], ["Published4", "false"], ["All9", "false"]]);
-    expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/pieces?view=review");
+    expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-pieces?view=review");
     expect(screen.queryByLabelText("Where it is")).toBeNull(); // the tab says where; only All keeps the dropdowns
     expect(screen.queryByLabelText("Waiting on")).toBeNull();
   });
@@ -84,7 +85,7 @@ describe("PiecesPage", () => {
     expect(await screen.findByText("Publish body (embedded)")).toBeTruthy();
     expect(screen.queryByLabelText("Search pieces")).toBeNull();
     await userEvent.click(screen.getByRole("tab", { name: /^Published/ }));
-    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/pieces?view=published"));
+    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-pieces?view=published"));
     expect(screen.queryByText(/Publish body/)).toBeNull();
   });
 
@@ -104,7 +105,7 @@ describe("PiecesPage", () => {
   it("Pending approval is what waits on someone else: it asks view=pending and says so when empty; no Approved tab exists", async () => {
     show([]);
     await userEvent.click(await screen.findByRole("tab", { name: /^Pending approval/ }));
-    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-publish/pieces?view=pending"));
+    await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-pieces?view=pending"));
     expect(await screen.findByText("Nothing is with another reviewer.")).toBeTruthy();
     expect(screen.queryByRole("tab", { name: /^Approved/ })).toBeNull();
   });

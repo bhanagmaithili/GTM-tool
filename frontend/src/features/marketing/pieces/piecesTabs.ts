@@ -12,21 +12,27 @@ export const tabOf = (value: string | null): PieceTab => (value === "pending" ||
 /** Where a row opens: always the piece page. Review, approval and the Publish card (copy, draft, Mark as posted) are all on it; no list tab has a side panel. */
 export const rowTarget = (row: Pick<PieceListRow, "piece_id">): string => `/marketing/pieces/${row.piece_id}`;
 
+/** What GET /api/v2/content-pieces?view= returns for one piece (hand D's list: new-flow channels only, the tab's own rule decides who it waits on). Only what the list shows is typed here. */
+interface ApiPiece { id: string; title: string; kind: string; channel: string | null; status: PieceStatus; author: { id: string; name: string } | null; owner: { id: string; name: string } | null; updated_at: string }
+const isTest = (title: string) => /\bTEST\b/.test(title);
+const toRow = (p: ApiPiece): PieceListRow => ({ piece_id: p.id, title: p.title, is_test: isTest(p.title), kind: p.kind, channel: p.channel, status: p.status, waiting_on: p.owner?.name ?? null, waiting_on_id: p.owner?.id ?? null, author: p.author?.name ?? null, updated_at: p.updated_at });
+
 export const useTabPieces = (tab: PieceTab, status: PieceStatus | "", channel: string) => {
-  const params = new URLSearchParams();
-  if (tab !== "all") params.set("view", tab);
-  else if (status) params.set("status", status);
-  if (channel) params.set("channel", channel);
-  const qs = params.toString();
+  const params = new URLSearchParams({ view: tab });
+  if (tab === "all" && status) params.set("status", status);
   return useQuery({
-    queryKey: ["/api/v2/content-publish", "pieces", tab, status, channel],
-    queryFn: () => apiFetch<{ rows: PieceListRow[]; channels: string[] }>(`/api/v2/content-publish/pieces${qs ? `?${qs}` : ""}`),
+    queryKey: ["/api/v2/content-pieces", "view", tab, status],
+    queryFn: async () => {
+      const rows = (await apiFetch<ApiPiece[]>(`/api/v2/content-pieces?${params}`)).map(toRow);
+      return { rows, channels: [...new Set(rows.map((r) => r.channel).filter((c): c is string => Boolean(c)))].sort() };
+    },
+    select: (data) => ({ ...data, rows: channel ? data.rows.filter((r) => r.channel === channel) : data.rows }),
     retry: false, // a 403 means the list is not open to this person: said once
   });
 };
 
-/** The number on each tab, from the same queues as its rows (the counts endpoint gains `review`, `ready` and `published`; until the client is regenerated they are read through this type). */
+/** The number on each tab, from the same queues as its rows (the counts endpoint gains `review`, `pending`, `ready`, `published` and `all_new_flow`; until the client is regenerated they are read through this type). */
 export function useTabCounts(): Partial<Record<PieceTab, number>> {
   const counts = useGetContentPieceCounts({ query: { retry: false, staleTime: 15_000 } }).data as (Record<string, number> | undefined);
-  return { review: counts?.review, pending: counts?.pending, ready: counts?.ready, published: counts?.published, all: counts?.all };
+  return { review: counts?.review, pending: counts?.pending, ready: counts?.ready, published: counts?.published, all: counts?.all_new_flow };
 }
