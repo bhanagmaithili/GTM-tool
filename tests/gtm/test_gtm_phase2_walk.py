@@ -57,13 +57,9 @@ async def test_walk_ai_answers_slot_piece(db_session):
 
     await chains.start(db_session, actors["harika"], piece)  # sent for review: the channel's own steps
     piece.status = "in_review"
-    assert [(c["label"], c["approver_id"]) for c in piece.chain] == [("Author review", str(ids["harika"])), ("Approval", str(ids["raghav"]))]
-    flags, waiting = await _flags(db_session, actors, piece)  # step 1, Author review: the author signs it off
-    assert flags["harika"][2] is True and flags["raghav"][2] is False and flags["vinay"][2] is False and waiting == {"harika"}
-
-    await chains.approve(db_session, actors["harika"], piece)  # step 2, Approval: Raghav
+    assert [(c["label"], c["approver_id"]) for c in piece.chain] == [("Approval", str(ids["raghav"]))]  # sending is the author's own Author review (History says so): straight to Raghav
     flags, waiting = await _flags(db_session, actors, piece)
-    assert piece.status == "in_review" and piece.chain_step == 1 and flags["raghav"][2] is True and flags["harika"][2] is False and flags["vinay"][2] is False and waiting == {"raghav"}
+    assert piece.status == "in_review" and piece.chain_step == 0 and flags["raghav"][2] is True and flags["harika"][2] is False and flags["vinay"][2] is False and waiting == {"raghav"}
 
     assert await chains.approve(db_session, actors["raghav"], piece) is True  # the last step: the piece is approved (the route then sets the status)
     piece.status = "approved"  # the publisher makes it live (by hand), never the other people
