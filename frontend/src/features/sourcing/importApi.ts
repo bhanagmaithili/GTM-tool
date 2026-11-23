@@ -2,7 +2,7 @@ import { apiFetch } from "@/shared/api/http";
 
 /** The account import's endpoints (POST /api/v2/sourcing/import/preview and /api/v2/sourcing/import). Swap for the generated hooks after the next client regeneration. */
 export type ImportOutcome = "new" | "near_duplicate" | "returning" | "existing" | "already_queued" | "invalid_domain" | "free_mail" | "duplicate_in_list" | "empty";
-export interface ImportLine {
+export interface SourcingImportLine {
   row: number;
   company: string;
   domain: string;
@@ -10,7 +10,7 @@ export interface ImportLine {
   note?: string | null;
   matched_name?: string | null;
 }
-export interface ImportPreview {
+export interface SourcingImportPreview {
   rows: number;
   will_import: number;
   new: number;
@@ -23,9 +23,9 @@ export interface ImportPreview {
   duplicates_in_list: number;
   empty: number;
   queue: string;
-  lines: ImportLine[];
+  lines: SourcingImportLine[];
 }
-export interface ImportDone {
+export interface SourcingImportDone {
   imported: number;
   skipped: number;
   queue: string;
@@ -38,5 +38,5 @@ export interface ImportBody {
 }
 
 const post = <T,>(url: string, body: ImportBody) => apiFetch<T>(url, { method: "POST", body: JSON.stringify(body) });
-export const previewAccountImport = (body: ImportBody) => post<ImportPreview>("/api/v2/sourcing/import/preview", body);
-export const importSourcingAccounts = (body: ImportBody) => post<ImportDone>("/api/v2/sourcing/import", body);
+export const previewAccountImport = (body: ImportBody) => post<SourcingImportPreview>("/api/v2/sourcing/import/preview", body);
+export const importSourcingAccounts = (body: ImportBody) => post<SourcingImportDone>("/api/v2/sourcing/import", body);

@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import func, select, text
 
 from gtm.modules.sourcing import import_accounts as imp
-from gtm.modules.sourcing.import_schemas import ImportAccountsIn
+from gtm.modules.sourcing.import_schemas import SourcingImportAccountsIn
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.platform.identity import UserPermissionRecord
 from tests.gtm.factories import bearer, make_account, make_user, token_for
@@ -27,13 +27,13 @@ async def reviewer(db_session, capability: str = "review_sales_sourcing", *extra
 
 
 def test_the_reader_handles_a_bom_quotes_other_delimiters_and_headerless_lists():
-    rows = imp.read_rows(ImportAccountsIn(section="sales", text=CSV))
+    rows = imp.read_rows(SourcingImportAccountsIn(section="sales", text=CSV))
     assert (rows[0].company, rows[0].domain) == ("Acme, Inc.", "https://www.Acme.com/about?x=1") and len(rows) == 7
-    semicolons = imp.read_rows(ImportAccountsIn(section="sales", text="name;domain\nOne;one.com\nTwo;two.com\n"))
+    semicolons = imp.read_rows(SourcingImportAccountsIn(section="sales", text="name;domain\nOne;one.com\nTwo;two.com\n"))
     assert [(r.company, r.domain) for r in semicolons] == [("One", "one.com"), ("Two", "two.com")]
-    tabs = imp.read_rows(ImportAccountsIn(section="sales", text="One\tone.com\nTwo\ttwo.com"))  # no header: company, then domain
+    tabs = imp.read_rows(SourcingImportAccountsIn(section="sales", text="One\tone.com\nTwo\ttwo.com"))  # no header: company, then domain
     assert [(r.company, r.domain) for r in tabs] == [("One", "one.com"), ("Two", "two.com")]
-    only_domains = imp.read_rows(ImportAccountsIn(section="sales", text="one.com\nwww.two.com\n"))
+    only_domains = imp.read_rows(SourcingImportAccountsIn(section="sales", text="one.com\nwww.two.com\n"))
     assert [(r.company, r.domain) for r in only_domains] == [("", "one.com"), ("", "www.two.com")]
 
 

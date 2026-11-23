@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { isApiError } from "@/shared/api/http";
 import { Badge, Button, Dialog, Field, Spinner, Textarea, toast } from "@/shared/ui";
-import { importSourcingAccounts, previewAccountImport, type ImportOutcome, type ImportPreview } from "./importApi";
+import { importSourcingAccounts, previewAccountImport, type ImportOutcome, type SourcingImportPreview } from "./importApi";
 
 const OUTCOME: Record<ImportOutcome, { label: string; tone: "success" | "warning" | "neutral" | "danger" | "info" }> = {
   new: { label: "New", tone: "success" },
@@ -24,7 +24,7 @@ const SHOWN = 200; // the table shows this many lines; the counts and the import
 export function ImportAccountsDialog({ section, open, onClose, onImported }: { section: "sales" | "partner"; open: boolean; onClose: () => void; onImported: () => void }) {
   const [text, setText] = useState("");
   const [filename, setFilename] = useState<string | undefined>();
-  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [preview, setPreview] = useState<SourcingImportPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const body = () => ({ section, text, filename, expected: preview?.will_import });
   const run = async (work: () => Promise<void>) => {

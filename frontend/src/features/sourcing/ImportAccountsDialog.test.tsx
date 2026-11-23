@@ -2,12 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ImportAccountsDialog } from "./ImportAccountsDialog";
-import type { ImportPreview } from "./importApi";
+import type { SourcingImportPreview } from "./importApi";
 
 const api = vi.hoisted(() => ({ preview: vi.fn(), commit: vi.fn(), done: vi.fn(), close: vi.fn() }));
 vi.mock("./importApi", () => ({ previewAccountImport: api.preview, importSourcingAccounts: api.commit }));
 
-const preview = (fields: Partial<ImportPreview> = {}): ImportPreview => ({
+const preview = (fields: Partial<SourcingImportPreview> = {}): SourcingImportPreview => ({
   rows: 3, will_import: 1, new: 1, near_duplicates: 0, returning: 0, existing: 1, already_queued: 0, invalid: 1, free_mail: 0, duplicates_in_list: 0, empty: 0, queue: "Annie's Account Research queue",
   lines: [
     { row: 1, company: "Newco", domain: "newco.com", outcome: "new" },

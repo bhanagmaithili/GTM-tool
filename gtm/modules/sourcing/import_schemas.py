@@ -10,22 +10,22 @@ from gtm.modules.sourcing.vocabulary import Section
 Outcome = Literal["new", "near_duplicate", "returning", "existing", "already_queued", "invalid_domain", "free_mail", "duplicate_in_list", "empty"]
 
 
-class ImportRowIn(BaseModel):
+class SourcingImportRowIn(BaseModel):
     company: str = Field(default="", max_length=300)
     domain: str = Field(default="", max_length=300)
 
 
-class ImportAccountsIn(BaseModel):
+class SourcingImportAccountsIn(BaseModel):
     """The list as rows, or as pasted / uploaded text (a header row names the columns; comma, semicolon, tab or pipe). Both are read the same way."""
 
     section: Section = Field(description="Whose queue it goes to: the workspace tab the person imports from.")
-    rows: list[ImportRowIn] = Field(default_factory=list)
+    rows: list[SourcingImportRowIn] = Field(default_factory=list)
     text: str | None = Field(default=None, max_length=100_000_000)
     filename: str | None = Field(default=None, max_length=300)
     expected: int | None = Field(default=None, description="On import: how many the preview said would be added. A different count now stops the import.")
 
 
-class ImportLine(BaseModel):
+class SourcingImportLine(BaseModel):
     row: int
     company: str
     domain: str
@@ -34,7 +34,7 @@ class ImportLine(BaseModel):
     matched_name: str | None = Field(default=None, description="The account or queue row an existing or near-duplicate line matches.")
 
 
-class ImportPreview(BaseModel):
+class SourcingImportPreview(BaseModel):
     rows: int
     will_import: int
     new: int
@@ -47,10 +47,10 @@ class ImportPreview(BaseModel):
     duplicates_in_list: int
     empty: int
     queue: str = Field(description="Whose queue they go to, in words.")
-    lines: list[ImportLine]
+    lines: list[SourcingImportLine]
 
 
-class ImportDone(BaseModel):
+class SourcingImportDone(BaseModel):
     imported: int
     skipped: int
     queue: str

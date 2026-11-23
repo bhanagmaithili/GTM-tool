@@ -21,7 +21,7 @@ from gtm.modules.accounts import repo
 from gtm.modules.accounts.models import AccountRecord, SourcingBatch
 from gtm.modules.sourcing import known, past_context
 from gtm.modules.sourcing.dedupe import Dropped, Gate, Passed
-from gtm.modules.sourcing.import_schemas import ImportAccountsIn, ImportDone, ImportLine, ImportPreview, ImportRowIn
+from gtm.modules.sourcing.import_schemas import SourcingImportAccountsIn, SourcingImportDone, SourcingImportLine, SourcingImportPreview, SourcingImportRowIn
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.sourcing.names import normalize_name, root_domain
 from gtm.platform.account_check import FREE_MAIL
@@ -46,7 +46,7 @@ def _cell(cells: list[str], at: int | None) -> str:
     return cells[at].strip() if at is not None and at < len(cells) else ""
 
 
-def read_rows(body: ImportAccountsIn) -> list[ImportRowIn]:
+def read_rows(body: SourcingImportAccountsIn) -> list[SourcingImportRowIn]:
     """The rows sent, then the ones in the text. A header row names the columns; without one it is company, then domain (one column: a domain if it is one, else a name)."""
     rows = list(body.rows)
     text = (body.text or "").lstrip("﻿")
@@ -69,7 +69,7 @@ def read_rows(body: ImportAccountsIn) -> list[ImportRowIn]:
         company, domain = _cell(cells, name_at), _cell(cells, domain_at)
         if domain_at is None and root_domain(company):  # a one-column list of domains
             company, domain = "", company
-        rows.append(ImportRowIn(company=company[:300], domain=domain[:300]))
+        rows.append(SourcingImportRowIn(company=company[:300], domain=domain[:300]))
     return rows
 
 
@@ -82,7 +82,7 @@ def motion_unset(row: SourcingAccountRecord) -> bool:
     return row.channel == CHANNEL and (row.research or {}).get(_PLACEHOLDER) == row.motion
 
 
-async def _plan(session: AsyncSession, body: ImportAccountsIn, today: date) -> tuple[list[ImportLine], dict[int, Passed]]:
+async def _plan(session: AsyncSession, body: SourcingImportAccountsIn, today: date) -> tuple[list[SourcingImportLine], dict[int, Passed]]:
     """Every row classified (reads only), and the gate's verdict for the ones that would be added."""
     rows = read_rows(body)
     skip = await known.build(session, today)
@@ -92,7 +92,7 @@ async def _plan(session: AsyncSession, body: ImportAccountsIn, today: date) -> t
             select(SourcingAccountRecord.domain, SourcingAccountRecord.status).where(SourcingAccountRecord.section == body.section, SourcingAccountRecord.is_test.is_(False))
         )).all()
     }  # fmt: skip
-    lines: list[ImportLine] = []
+    lines: list[SourcingImportLine] = []
     adding: dict[int, Passed] = {}
     seen_domains: dict[str, int] = {}
     seen_names: dict[str, int] = {}
@@ -100,28 +100,28 @@ async def _plan(session: AsyncSession, body: ImportAccountsIn, today: date) -> t
         company, raw = row.company.strip(), row.domain.strip()
         base = {"row": number, "company": company, "domain": raw}
         if not company and not raw:
-            lines.append(ImportLine(**base, outcome="empty", note="No company name or domain."))
+            lines.append(SourcingImportLine(**base, outcome="empty", note="No company name or domain."))
             continue
         raw_domain = raw.rsplit("@", 1)[-1] if "@" in raw else raw  # an email in the domain column names its company's domain
         domain = root_domain(raw_domain)
         if domain in FREE_MAIL:
-            lines.append(ImportLine(**base, outcome="free_mail", note="A free mail address, not a company's own domain."))
+            lines.append(SourcingImportLine(**base, outcome="free_mail", note="A free mail address, not a company's own domain."))
             continue
         verdict = gate.check(raw_domain, company)
         if isinstance(verdict, Dropped) and verdict.reason == "skipped_invalid":
-            lines.append(ImportLine(**base, outcome="invalid_domain", note="No valid company domain." if raw else "No domain: the import needs one per company."))
+            lines.append(SourcingImportLine(**base, outcome="invalid_domain", note="No valid company domain." if raw else "No domain: the import needs one per company."))
             continue
         if isinstance(verdict, Dropped):
             found = skip.crm_domains.get(domain) or skip.crm_names.get(normalize_name(company))
-            lines.append(ImportLine(**{**base, "domain": domain}, outcome="existing", matched_name=verdict.matched_name, note=f"{(found.reason if found else 'Already in the CRM')}: {verdict.matched_name or domain}."))
+            lines.append(SourcingImportLine(**{**base, "domain": domain}, outcome="existing", matched_name=verdict.matched_name, note=f"{(found.reason if found else 'Already in the CRM')}: {verdict.matched_name or domain}."))
             continue
         if domain in queued:
-            lines.append(ImportLine(**{**base, "domain": domain}, outcome="already_queued", note=f"Already in this review queue ({queued[domain].replace('_', ' ')})."))
+            lines.append(SourcingImportLine(**{**base, "domain": domain}, outcome="already_queued", note=f"Already in this review queue ({queued[domain].replace('_', ' ')})."))
             continue
         norm = normalize_name(company)
         if domain in seen_domains or (norm and norm in seen_names):
             first = seen_domains.get(domain) or seen_names[norm]
-            lines.append(ImportLine(**{**base, "domain": domain}, outcome="duplicate_in_list", note=f"The same company is in row {first}."))
+            lines.append(SourcingImportLine(**{**base, "domain": domain}, outcome="duplicate_in_list", note=f"The same company is in row {first}."))
             continue
         seen_domains[domain] = number
         if norm:
@@ -129,24 +129,24 @@ async def _plan(session: AsyncSession, body: ImportAccountsIn, today: date) -> t
         outcome = "returning" if verdict.returning else "near_duplicate" if verdict.possible_duplicate else "new"
         note = "Back from an expired hold: linked to its account." if verdict.returning else f"Close to {verdict.duplicate_of_name}: flagged for the reviewer." if verdict.possible_duplicate else None
         adding[number] = verdict
-        lines.append(ImportLine(**{**base, "domain": domain}, outcome=outcome, note=note, matched_name=verdict.duplicate_of_name if verdict.possible_duplicate else None))
+        lines.append(SourcingImportLine(**{**base, "domain": domain}, outcome=outcome, note=note, matched_name=verdict.duplicate_of_name if verdict.possible_duplicate else None))
     return lines, adding
 
 
-def _preview(section: str, lines: list[ImportLine]) -> ImportPreview:
+def _preview(section: str, lines: list[SourcingImportLine]) -> SourcingImportPreview:
     count = lambda *kinds: sum(1 for line in lines if line.outcome in kinds)  # noqa: E731
-    return ImportPreview(
+    return SourcingImportPreview(
         rows=len(lines), will_import=count("new", "near_duplicate", "returning"), new=count("new"), near_duplicates=count("near_duplicate"), returning=count("returning"), existing=count("existing"),
         already_queued=count("already_queued"), invalid=count("invalid_domain"), free_mail=count("free_mail"), duplicates_in_list=count("duplicate_in_list"), empty=count("empty"), queue=queue_words(section), lines=lines,
     )  # fmt: skip
 
 
-async def preview(session: AsyncSession, body: ImportAccountsIn, today: date) -> ImportPreview:
+async def preview(session: AsyncSession, body: SourcingImportAccountsIn, today: date) -> SourcingImportPreview:
     lines, _ = await _plan(session, body, today)
     return _preview(body.section, lines)
 
 
-async def commit(session: AsyncSession, body: ImportAccountsIn, actor_id: uuid.UUID, actor_name: str, now: datetime) -> ImportDone:
+async def commit(session: AsyncSession, body: SourcingImportAccountsIn, actor_id: uuid.UUID, actor_name: str, now: datetime) -> SourcingImportDone:
     """Queue what the preview listed as importable, if that is still how many there are. No account, owner or send."""
     lines, adding = await _plan(session, body, now.date())
     if body.expected is not None and body.expected != len(adding):
@@ -167,7 +167,7 @@ async def commit(session: AsyncSession, body: ImportAccountsIn, actor_id: uuid.U
             created_at=now, updated_at=now,
         ))  # fmt: skip
     await session.commit()
-    return ImportDone(imported=len(adding), skipped=len(lines) - len(adding), queue=queue_words(section))
+    return SourcingImportDone(imported=len(adding), skipped=len(lines) - len(adding), queue=queue_words(section))
 
 
 async def link_on_approval(session: AsyncSession, row: SourcingAccountRecord, now: datetime) -> None:
