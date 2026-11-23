@@ -25,6 +25,7 @@ const empty: AccountListState = {
   mine: false,
   origin: "",
   touched: "",
+  assigned: "",
   unresolved: "",
   open_deal: "", outreach: "", set_aside: "",
   view: "",
@@ -34,6 +35,18 @@ const empty: AccountListState = {
   sort: DEFAULT_SORT,
   page: 0,
 };
+
+describe("the Assigned window", () => {
+  it("is sent as a number of days, and nothing when off", () => {
+    expect(toQuery({ ...empty, assigned: "30" }, false)).toEqual({ assigned_within: 30 });
+    expect(toQuery({ ...empty, assigned: "" }, false)).toEqual({});
+  });
+
+  it("counts as an applied filter, and a link with a window nobody offers is ignored", () => {
+    expect(blankListState().assigned).toBe("");
+    expect(filtersOf({ ...blankListState(), assigned: "7" })).toMatchObject({ assigned: "7" });
+  });
+});
 
 describe("toQuery", () => {
   it("sends nothing for an untouched list", () => {

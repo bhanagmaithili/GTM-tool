@@ -45,6 +45,8 @@ def _one_of(value: ColumnElement, wanted: tuple[str, ...], empty: ColumnElement)
 
 def apply_facets(stmt: Select, filters: AccountFilters) -> Select:
     a = AccountRecord
+    if filters.assigned_since is not None:
+        stmt = stmt.where(a.assigned_at >= filters.assigned_since)
     if filters.continents:
         no_headquarters = or_(a.headquarters.is_(None), a.headquarters == "")
         stmt = stmt.where(_one_of(continent_expr(a.headquarters), filters.continents, no_headquarters))

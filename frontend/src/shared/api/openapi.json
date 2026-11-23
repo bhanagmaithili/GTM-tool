@@ -434,6 +434,19 @@
             ],
             "title": "Agent Intent Trend"
           },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the current AE or SDR was assigned; None when it was assigned before this was recorded or nobody owns it.",
+            "title": "Assigned At"
+          },
           "beacon_angle": {
             "anyOf": [
               {
@@ -1411,6 +1424,19 @@
               }
             ],
             "title": "Agent Intent Trend"
+          },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the current AE or SDR was assigned; None when it was assigned before this was recorded or nobody owns it.",
+            "title": "Assigned At"
           },
           "created_at": {
             "format": "date-time",
@@ -8706,6 +8732,16 @@
         },
         "title": "AssignSignal",
         "type": "object"
+      },
+      "AssignedWithin": {
+        "description": "The windows the lists offer, in days (an IntEnum so the query string's \"30\" is read as 30).",
+        "enum": [
+          7,
+          30,
+          90
+        ],
+        "title": "AssignedWithin",
+        "type": "integer"
       },
       "AssignmentWindow": {
         "properties": {
@@ -73965,6 +74001,19 @@
             ],
             "description": "Set when Sales works this company too."
           },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the partner AE or SDR was last set to someone new; None when that was before it was recorded, or nobody owns it.",
+            "title": "Assigned At"
+          },
           "deals": {
             "items": {
               "$ref": "#/components/schemas/PartnerDealRef"
@@ -74149,6 +74198,19 @@
                 "type": "null"
               }
             ]
+          },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the partner AE or SDR was last set to someone new; None when that was before it was recorded, or nobody owns it.",
+            "title": "Assigned At"
           },
           "domain": {
             "anyOf": [
@@ -86348,6 +86410,19 @@
             "title": "Additional Phones",
             "type": "array"
           },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the current AE or SDR was assigned; None when that was before it was recorded, or nobody owns them. Partnerships' owners live on the company, so None there.",
+            "title": "Assigned At"
+          },
           "buying_role": {
             "anyOf": [
               {
@@ -87294,6 +87369,19 @@
                 "type": "null"
               }
             ]
+          },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the current AE or SDR was assigned; None when that was before it was recorded, or nobody owns them. Partnerships' owners live on the company, so None there.",
+            "title": "Assigned At"
           },
           "buying_role": {
             "anyOf": [
@@ -120357,7 +120445,8 @@
                 "touched_desc",
                 "late_desc",
                 "motion_asc",
-                "motion_desc"
+                "motion_desc",
+                "assigned_desc"
               ],
               "title": "Sort",
               "type": "string"
@@ -120655,6 +120744,24 @@
                 }
               ],
               "title": "Touched"
+            }
+          },
+          {
+            "description": "Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).",
+            "in": "query",
+            "name": "assigned_within",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssignedWithin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).",
+              "title": "Assigned Within"
             }
           },
           {
@@ -121184,7 +121291,8 @@
                 "touched_desc",
                 "late_desc",
                 "motion_asc",
-                "motion_desc"
+                "motion_desc",
+                "assigned_desc"
               ],
               "title": "Sort",
               "type": "string"
@@ -121482,6 +121590,24 @@
                 }
               ],
               "title": "Touched"
+            }
+          },
+          {
+            "description": "Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).",
+            "in": "query",
+            "name": "assigned_within",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssignedWithin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).",
+              "title": "Assigned Within"
             }
           },
           {
@@ -122516,6 +122642,24 @@
             }
           },
           {
+            "description": "Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).",
+            "in": "query",
+            "name": "assigned_within",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssignedWithin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).",
+              "title": "Assigned Within"
+            }
+          },
+          {
             "description": "Headquarters continent; other = a country we don't recognise, __empty__ = no headquarters.",
             "in": "query",
             "name": "hq",
@@ -123253,6 +123397,24 @@
                 }
               ],
               "title": "Touched"
+            }
+          },
+          {
+            "description": "Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).",
+            "in": "query",
+            "name": "assigned_within",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssignedWithin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).",
+              "title": "Assigned Within"
             }
           },
           {
@@ -172908,6 +173070,24 @@
             }
           },
           {
+            "description": "A partner AE or SDR was set in the last 7, 30 or 90 days (a rolling window from now).",
+            "in": "query",
+            "name": "assigned_within",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssignedWithin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A partner AE or SDR was set in the last 7, 30 or 90 days (a rolling window from now).",
+              "title": "Assigned Within"
+            }
+          },
+          {
             "in": "query",
             "name": "no_campaign",
             "required": false,
@@ -172935,7 +173115,8 @@
               "default": "name",
               "enum": [
                 "name",
-                "last_touch"
+                "last_touch",
+                "assigned"
               ],
               "title": "Sort",
               "type": "string"
@@ -175899,7 +176080,8 @@
                 "company_desc",
                 "touched",
                 "touched_asc",
-                "followup"
+                "followup",
+                "assigned_desc"
               ],
               "title": "Sort",
               "type": "string"
@@ -176279,6 +176461,24 @@
                 }
               ],
               "title": "Followup"
+            }
+          },
+          {
+            "description": "Assigned to their current AE or SDR in the last 7, 30 or 90 days (a rolling window from now). Sales only: Partnerships' owners live on the company.",
+            "in": "query",
+            "name": "assigned_within",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssignedWithin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Assigned to their current AE or SDR in the last 7, 30 or 90 days (a rolling window from now). Sales only: Partnerships' owners live on the company.",
+              "title": "Assigned Within"
             }
           },
           {
@@ -177463,6 +177663,24 @@
             }
           },
           {
+            "description": "Assigned to their current AE or SDR in the last 7, 30 or 90 days (a rolling window from now). Sales only: Partnerships' owners live on the company.",
+            "in": "query",
+            "name": "assigned_within",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssignedWithin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Assigned to their current AE or SDR in the last 7, 30 or 90 days (a rolling window from now). Sales only: Partnerships' owners live on the company.",
+              "title": "Assigned Within"
+            }
+          },
+          {
             "description": "never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.",
             "in": "query",
             "name": "calls",
@@ -178139,6 +178357,24 @@
                 }
               ],
               "title": "Followup"
+            }
+          },
+          {
+            "description": "Assigned to their current AE or SDR in the last 7, 30 or 90 days (a rolling window from now). Sales only: Partnerships' owners live on the company.",
+            "in": "query",
+            "name": "assigned_within",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssignedWithin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Assigned to their current AE or SDR in the last 7, 30 or 90 days (a rolling window from now). Sales only: Partnerships' owners live on the company.",
+              "title": "Assigned Within"
             }
           },
           {
@@ -178866,6 +179102,24 @@
                 }
               ],
               "title": "Followup"
+            }
+          },
+          {
+            "description": "Assigned to their current AE or SDR in the last 7, 30 or 90 days (a rolling window from now). Sales only: Partnerships' owners live on the company.",
+            "in": "query",
+            "name": "assigned_within",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssignedWithin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Assigned to their current AE or SDR in the last 7, 30 or 90 days (a rolling window from now). Sales only: Partnerships' owners live on the company.",
+              "title": "Assigned Within"
             }
           },
           {

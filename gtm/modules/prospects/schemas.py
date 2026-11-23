@@ -11,7 +11,7 @@ from gtm.platform.picklists import PicklistOption
 from gtm.platform.schemas import FieldSource, HistoryEntry, PersonRef
 from gtm.platform.types import UtcDatetime
 
-ProspectSort = Literal["recent", "name_asc", "name_desc", "company_asc", "company_desc", "touched", "touched_asc", "followup"]
+ProspectSort = Literal["recent", "name_asc", "name_desc", "company_asc", "company_desc", "touched", "touched_asc", "followup", "assigned_desc"]
 
 
 class AccountRef(BaseModel):
@@ -65,6 +65,7 @@ class ProspectListItem(BaseModel):
     last_touch_at: UtcDatetime | None
     next_followup_at: UtcDatetime | None
     created_at: UtcDatetime
+    assigned_at: UtcDatetime | None = Field(default=None, description="When the current AE or SDR was assigned; None when that was before it was recorded, or nobody owns them. Partnerships' owners live on the company, so None there.")
     buying_role: str | None = Field(description="The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent.")
     prospect_status: str | None = Field(description="ready, pending_review, rejected or suppressed. Only ready people get campaign drafts.")
     email_grade: str | None = Field(description="A to F as graded. No grade on an existing email counts as B; a found email with no grade is stored as C.")

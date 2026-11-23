@@ -45,11 +45,8 @@ from gtm.platform.auth import Actor
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
-UNASSIGNED = "__unassigned__"
-EMPTY = "__empty__"
-NO_ACCOUNT_STATUS = "none"
-NO_ROLE = "none"
-NOT_PROSPECTED = "none"
+UNASSIGNED, EMPTY = "__unassigned__", "__empty__"
+NO_ACCOUNT_STATUS = NO_ROLE = NOT_PROSPECTED = "none"
 MARKED_DO_NOT_CONTACT = "do_not_contact"
 
 _activities = table(
@@ -97,6 +94,7 @@ class ProspectFilters:
     meetings_booked: bool = False
     emails_opened: bool = False
     tz: str = "UTC"
+    assigned_since: datetime | None = None  # owned by someone since this moment (platform/assigned_window.py)
     ids: tuple[uuid.UUID, ...] = ()
     drilled: bool = False  # a My numbers link: exactly its people, whatever the browsing defaults would hide
     # Spec 51.4: who's looking. Waiting for review then means the prospects they decide (prospects/deciders.py).
@@ -239,6 +237,7 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         stmt = stmt.where(P.id.in_(f.ids))
     if f.account_id:
         stmt = stmt.where(P.company_id == f.account_id)
+    stmt = stmt.where(P.assigned_at >= f.assigned_since) if f.assigned_since else stmt
     if f.outreach == "late":
         stmt = stmt.where(P.id.in_(late_people(late_before(utc_now_naive()))))
     account_statuses = tuple(s.lower() for s in f.account_statuses)
@@ -373,6 +372,7 @@ SORTS = {
     "company_desc": lambda: (func.lower(func.coalesce(A.name, "")).desc(), P.id.desc()),
     "touched": lambda: (last_touch().desc().nulls_last(), P.id.desc()),
     "touched_asc": lambda: (last_touch().asc().nulls_first(), P.id.desc()),
+    "assigned_desc": lambda: (P.assigned_at.desc().nulls_last(), P.id.desc()),
     "followup": lambda: (P.next_followup_at.asc().nulls_last(), P.id.desc()),
 }
 

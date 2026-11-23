@@ -10,6 +10,7 @@ import type { AccountDetailAccountStatusReason } from './accountDetailAccountSta
 import type { AccountDetailAccountThesis } from './accountDetailAccountThesis';
 import type { AccountDetailAgentIntentScore } from './accountDetailAgentIntentScore';
 import type { AccountDetailAgentIntentTrend } from './accountDetailAgentIntentTrend';
+import type { AccountDetailAssignedAt } from './accountDetailAssignedAt';
 import type { AccountDetailBeaconAngle } from './accountDetailBeaconAngle';
 import type { AccountDetailCreatedByName } from './accountDetailCreatedByName';
 import type { AccountDetailDescription } from './accountDetailDescription';
@@ -62,6 +63,8 @@ export interface AccountDetail {
   /** Intent 1's latest score, 0-10; 6 or more is high intent. None until it has checked the account. */
   agent_intent_score: AccountDetailAgentIntentScore;
   agent_intent_trend: AccountDetailAgentIntentTrend;
+  /** When the current AE or SDR was assigned; None when it was assigned before this was recorded or nobody owns it. */
+  assigned_at?: AccountDetailAssignedAt;
   beacon_angle: AccountDetailBeaconAngle;
   created_at: string;
   created_by_name: AccountDetailCreatedByName;

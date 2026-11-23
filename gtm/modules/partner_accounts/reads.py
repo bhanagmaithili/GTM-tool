@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, or_, select
@@ -31,7 +32,7 @@ from gtm.platform import workspace
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
-SORTS = ("name", "last_touch")
+SORTS = ("name", "last_touch", "assigned")
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,7 @@ class Filters:
     viewer_id: uuid.UUID | None = None
     industry_contains: str | None = None
     designation_contains: str | None = None  # someone at it whose title has these words (VP, SVP and EVP read as vice president)
+    assigned_since: datetime | None = None  # a partner AE or SDR was set since this moment (platform/assigned_window.py)
     show_stopped: bool = True  # the list's default hides them; a single record and the bulk change see every account
 
 
@@ -94,6 +96,8 @@ def _filtered(f: Filters) -> Any:
         stmt = stmt.where(account_tagged(f.viewer_id, f.tags, A.id))
     if f.designation_contains:
         stmt = stmt.where(has_person_titled(A.id, (), f.designation_contains))
+    if f.assigned_since is not None:
+        stmt = stmt.where(W.assigned_at >= f.assigned_since)
     if f.mine_for:
         stmt = stmt.where(or_(W.ae_id == f.mine_for, W.sdr_id == f.mine_for))
     if f.no_campaign:
@@ -127,14 +131,14 @@ def _row(account: Any, row: Any, deals: int, last_touch: Any, people: dict[uuid.
     return {
         "id": account.id, "name": account.name, "domain": account.domain, "ae": _ref(people, row.ae_id), "sdr": _ref(people, row.sdr_id),
         "partner_types": list(row.partner_types or []), "tier": row.tier, "motion": row.motion, "platforms": list(row.platforms or []),
-        "source": row.source, "status": row.status, "partner_deals": deals, "last_touch_at": last_touch,
+        "source": row.source, "status": row.status, "partner_deals": deals, "last_touch_at": last_touch, "assigned_at": row.assigned_at,
     }  # fmt: skip
 
 
 async def page(session: AsyncSession, f: Filters, sort: str, limit: int, offset: int) -> PartnerAccountPage:
     stmt = _filtered(f)
     total = await session.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
-    order = (stmt.selected_columns.last_touch.desc().nulls_last(), A.id) if sort == "last_touch" else (func.lower(A.name), A.id)
+    order = {"last_touch": (stmt.selected_columns.last_touch.desc().nulls_last(), A.id), "assigned": (W.assigned_at.desc().nulls_last(), func.lower(A.name), A.id)}.get(sort, (func.lower(A.name), A.id))
     rows = (await session.execute(stmt.order_by(*order).limit(limit).offset(offset))).all()
     people = await _people(session, {who for _, row, _, _ in rows for who in (row.ae_id, row.sdr_id)})
     items = [PartnerAccountRow(**_row(account, row, deals, touched, people)) for account, row, deals, touched in rows]

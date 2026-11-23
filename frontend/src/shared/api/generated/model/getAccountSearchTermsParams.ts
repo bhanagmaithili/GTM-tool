@@ -7,6 +7,7 @@
 import type { GetAccountSearchTermsFitItem } from './getAccountSearchTermsFitItem';
 import type { GetAccountSearchTermsAgentIntentItem } from './getAccountSearchTermsAgentIntentItem';
 import type { GetAccountSearchTermsIntentItem } from './getAccountSearchTermsIntentItem';
+import type { AssignedWithin } from './assignedWithin';
 import type { GetAccountSearchTermsHqItem } from './getAccountSearchTermsHqItem';
 import type { GetAccountSearchTermsVerdictItem } from './getAccountSearchTermsVerdictItem';
 import type { GetAccountSearchTermsMotionItem } from './getAccountSearchTermsMotionItem';
@@ -47,6 +48,10 @@ agent_intent?: GetAccountSearchTermsAgentIntentItem[];
 intent?: GetAccountSearchTermsIntentItem[];
 journey?: string[];
 touched?: 'never' | 'quiet' | 'recent' | null;
+/**
+ * Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).
+ */
+assigned_within?: AssignedWithin | null;
 /**
  * Headquarters continent; other = a country we don't recognise, __empty__ = no headquarters.
  */

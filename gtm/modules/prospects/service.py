@@ -33,7 +33,7 @@ from gtm.modules.prospects.schemas import (
 )
 from gtm.modules.prospects.vocabulary import ENTITY
 from gtm.modules.sequences.rules import can_be_emailed, never
-from gtm.platform import picklists
+from gtm.platform import picklists, workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
@@ -135,6 +135,7 @@ def _item_fields(p: ProspectRecord, account: AccountRef | None, owner, sdr, call
         "last_touch_at": touched,
         "next_followup_at": p.next_followup_at,
         "created_at": p.created_at,
+        "assigned_at": None if workspace.current() == workspace.PARTNER else p.assigned_at,
         "buying_role": p.buying_role,
         "prospect_status": p.prospect_status,
         "email_grade": p.email_grade,

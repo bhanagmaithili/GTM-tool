@@ -11,7 +11,7 @@ export interface View {
 }
 
 // What a view decides. Everything else (search, a status picked by hand) is the person's.
-const OWNED = { mine: false, sort: "recent", agent_intent: [], touched: "", pmin: "", pmax: "", ae: [], sdr: [], unresolved: "", origin: "", open_deal: "", outreach: "", set_aside: "" } satisfies Partial<AccountListState>;
+const OWNED = { mine: false, sort: "recent", agent_intent: [], touched: "", assigned: "", pmin: "", pmax: "", ae: [], sdr: [], unresolved: "", origin: "", open_deal: "", outreach: "", set_aside: "" } satisfies Partial<AccountListState>;
 
 const MINE: View = { id: "mine", label: "Mine", patch: { mine: true, sort: "intent_desc" } };
 const HIGH_MINE: View = { id: "high_intent", label: "High intent", patch: { mine: true, agent_intent: ["high"], sort: "intent_desc" } };

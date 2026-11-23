@@ -33,7 +33,7 @@ PROVENANCE_KEY = "_provenance"
 # Status and reason history comes from account_status_history, with its reason.
 _STATUS_FIELDS = {"account_status", "account_status_reason"}
 # Bookkeeping that the record page already shows elsewhere (the enrichment card, the Zippy ID).
-_UNLISTED_FIELDS = _STATUS_FIELDS | {"enriched_at", "email_cc_alias", "motion_set_at", "motion_set_by_id"}
+_UNLISTED_FIELDS = _STATUS_FIELDS | {"enriched_at", "email_cc_alias", "motion_set_at", "motion_set_by_id", "assigned_at"}
 
 
 def _person(user: UserRecord | None) -> PersonRef | None:
@@ -78,9 +78,9 @@ def _list_item(row: ListRow, outreach: dict[str, Any] | None = None) -> AccountL
         owner=_owner(row.owner),
         sdr=_owner(row.sdr),
         prospect_count=row.prospects,
+        assigned_at=account.assigned_at,
         enriched_at=account.enriched_at,
-        created_at=account.created_at,
-        updated_at=account.updated_at,
+        created_at=account.created_at, updated_at=account.updated_at,
         intent_score=row.intent_score,
         intent=engagement_of(row.intent_score),
         journey_stage=row.journey_stage,

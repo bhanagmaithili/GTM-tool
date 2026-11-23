@@ -8,6 +8,7 @@ import type { AccountListItemAbmTier } from './accountListItemAbmTier';
 import type { AccountListItemAccountStatus } from './accountListItemAccountStatus';
 import type { AccountListItemAgentIntentScore } from './accountListItemAgentIntentScore';
 import type { AccountListItemAgentIntentTrend } from './accountListItemAgentIntentTrend';
+import type { AccountListItemAssignedAt } from './accountListItemAssignedAt';
 import type { AccountListItemDisposition } from './accountListItemDisposition';
 import type { AccountListItemEmployeeCount } from './accountListItemEmployeeCount';
 import type { AccountListItemEnrichedAt } from './accountListItemEnrichedAt';
@@ -42,6 +43,8 @@ export interface AccountListItem {
   /** Intent 1's latest score, 0-10; 6 or more is high intent. None until it has checked the account. */
   agent_intent_score: AccountListItemAgentIntentScore;
   agent_intent_trend: AccountListItemAgentIntentTrend;
+  /** When the current AE or SDR was assigned; None when it was assigned before this was recorded or nobody owns it. */
+  assigned_at?: AccountListItemAssignedAt;
   created_at: string;
   disposition: AccountListItemDisposition;
   domain: string;

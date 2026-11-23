@@ -3,6 +3,13 @@ import { describe, expect, it } from "vitest";
 import { blankListState, filtersOf, noFilters, toQuery } from "./useProspectListState";
 import { applyView, isEdited, viewsFor } from "./views";
 
+describe("the Assigned window", () => {
+  it("is sent as a number of days, and nothing when off", () => {
+    expect(toQuery({ ...blankListState(), assigned: "90" }, false)).toMatchObject({ assigned_within: 90 });
+    expect(toQuery(blankListState(), false)).not.toHaveProperty("assigned_within");
+  });
+});
+
 describe("what the list asks for", () => {
   it("sends the open-deal and calls filters", () => {
     const query = toQuery({ ...blankListState(), open_deal: true, calls: "not_since_sdr" }, false);

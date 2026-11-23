@@ -41,7 +41,7 @@ _SAME_CHANGE = timedelta(hours=1)
 # Owner slots are ids in audit_log; history shows the people's names, as main's log stores them.
 _PERSON_FIELDS = ("assigned_to_id", "sdr_id")
 # Bookkeeping the record already shows elsewhere, or that only mirrors another field.
-_UNLISTED_FIELDS = {"enriched_at", "sdr_name", "assigned_rep_email", "sdr_assigned_at", "call_last_at", "linkedin_last_at"}
+_UNLISTED_FIELDS = {"enriched_at", "sdr_name", "assigned_rep_email", "sdr_assigned_at", "assigned_at", "call_last_at", "linkedin_last_at"}
 _BATCH_HINT = "(uploaded the batch file"
 _GONE = "This prospect doesn't exist or was deleted."
 

@@ -39,6 +39,8 @@ class ProspectRecord(Base):
     sdr_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     sdr_name: Mapped[str | None] = mapped_column(String)
     sdr_assigned_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # When the current AE or SDR was set to someone new (migration 913, kept by a trigger); NULL: owned before it was recorded.
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     account_status: Mapped[str | None] = mapped_column(String)
     account_status_reason: Mapped[str | None] = mapped_column(Text)

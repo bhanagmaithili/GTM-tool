@@ -7,6 +7,7 @@ import { channelFilterOptions } from "@/shared/lib/channels";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, Dialog, MultiSelect, Popover, PopoverContent, PopoverTrigger, SearchInput, SelectChip, Toolbar } from "@/shared/ui";
 import { termsOf } from "@/features/prospects/searchTerms";
+import { ASSIGNED_OPTIONS } from "./assigned";
 import { AccountSearchTerms } from "./AccountSearchTerms";
 import { INTENT_LABELS, coloured, intentColor, statusColor } from "./labels";
 import { ProspectCountFilter } from "./ProspectCountFilter";
@@ -90,6 +91,7 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
       <DesignationFilter value={state.designation_contains} onChange={(designation_contains) => update({ designation_contains })} />
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />
       <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
+      <SelectChip label="Assigned" options={ASSIGNED_OPTIONS} value={state.assigned} onChange={(assigned) => update({ assigned: assigned as AccountListState["assigned"] })} />
       <MultiSelect label="Motion" options={[...(options?.motions ?? []), NO_MOTION]} value={state.motion} onChange={(motion) => update({ motion })} />
       <MultiSelect label="ABM tier" options={ABM_TIERS} value={state.abm_tier} onChange={(abm_tier) => update({ abm_tier })} />
       {showFit ? fit : null}

@@ -34,6 +34,7 @@ from gtm.modules.sourcing.queue_schemas import SourcedAccountDetail
 from gtm.modules.accounts.schemas import AccountDetail, AccountEngagement, AccountSignals, AccountListItem, AccountOptions, AccountPatch, AccountSort, OutreachFilter, AccountSummary, Option
 from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, JOURNEY_STAGES, LANE_LABELS, QUIET_AFTER, STATUS_LABELS, TIER_LABELS, UNASSIGNED
 from gtm.platform.schemas import HistoryEntry
+from gtm.platform.assigned_window import AssignedWithin, assigned_cutoff
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform import access_log
@@ -78,6 +79,7 @@ async def account_filters(
     intent: Annotated[list[Literal["hot", "warm", "cold", "__empty__"]], Query(description="Recotap's intent level.")] = [],
     journey: Annotated[list[str], Query()] = [],
     touched: Literal["never", "quiet", "recent"] | None = None,
+    assigned_within: Annotated[AssignedWithin | None, Query(description="Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).")] = None,
     hq: Annotated[
         list[Literal["asia", "africa", "europe", "australia", "north_america", "south_america", "other", "__empty__"]],
         Query(description="Headquarters continent; other = a country we don't recognise, __empty__ = no headquarters."),
@@ -124,6 +126,7 @@ async def account_filters(
         intent=tuple(intent),
         journey=tuple(journey),
         touched=touched,
+        assigned_since=assigned_cutoff(assigned_within),
         continents=tuple(hq),
         prospects_min=prospects_min,
         prospects_max=prospects_max,

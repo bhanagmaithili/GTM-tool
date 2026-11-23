@@ -8,6 +8,7 @@ import type { ListAccountsSort } from './listAccountsSort';
 import type { ListAccountsFitItem } from './listAccountsFitItem';
 import type { ListAccountsAgentIntentItem } from './listAccountsAgentIntentItem';
 import type { ListAccountsIntentItem } from './listAccountsIntentItem';
+import type { AssignedWithin } from './assignedWithin';
 import type { ListAccountsHqItem } from './listAccountsHqItem';
 import type { ListAccountsVerdictItem } from './listAccountsVerdictItem';
 import type { ListAccountsMotionItem } from './listAccountsMotionItem';
@@ -49,6 +50,10 @@ agent_intent?: ListAccountsAgentIntentItem[];
 intent?: ListAccountsIntentItem[];
 journey?: string[];
 touched?: 'never' | 'quiet' | 'recent' | null;
+/**
+ * Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).
+ */
+assigned_within?: AssignedWithin | null;
 /**
  * Headquarters continent; other = a country we don't recognise, __empty__ = no headquarters.
  */

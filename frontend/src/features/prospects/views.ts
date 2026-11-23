@@ -11,7 +11,7 @@ export interface View {
 }
 
 // What a view decides. Everything else (search, a status picked by hand) is the person's.
-const OWNED = { mine: false, sort: "recent", calls: "", followup: "", role: [], prospect_status: [], email: [], phone: "", owner: [], account_status: [], origin: "", meetings: false, needs_data: false, campaign: "", open_deal: false, ceo: false } satisfies Partial<ProspectListState>;
+const OWNED = { mine: false, sort: "recent", calls: "", followup: "", assigned: "", role: [], prospect_status: [], email: [], phone: "", owner: [], account_status: [], origin: "", meetings: false, needs_data: false, campaign: "", open_deal: false, ceo: false } satisfies Partial<ProspectListState>;
 
 const WAITING: View = { id: "waiting_review", label: "Waiting for review", patch: { prospect_status: ["pending_review"] } };
 const NO_OWNER: View = { id: "no_owner", label: "No owner", patch: { owner: ["__unassigned__"] } };

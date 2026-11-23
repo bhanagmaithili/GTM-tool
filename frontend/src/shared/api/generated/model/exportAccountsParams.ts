@@ -8,6 +8,7 @@ import type { ExportAccountsSort } from './exportAccountsSort';
 import type { ExportAccountsFitItem } from './exportAccountsFitItem';
 import type { ExportAccountsAgentIntentItem } from './exportAccountsAgentIntentItem';
 import type { ExportAccountsIntentItem } from './exportAccountsIntentItem';
+import type { AssignedWithin } from './assignedWithin';
 import type { ExportAccountsHqItem } from './exportAccountsHqItem';
 import type { ExportAccountsVerdictItem } from './exportAccountsVerdictItem';
 import type { ExportAccountsMotionItem } from './exportAccountsMotionItem';
@@ -49,6 +50,10 @@ agent_intent?: ExportAccountsAgentIntentItem[];
 intent?: ExportAccountsIntentItem[];
 journey?: string[];
 touched?: 'never' | 'quiet' | 'recent' | null;
+/**
+ * Assigned to its current AE or SDR in the last 7, 30 or 90 days (a rolling window from now).
+ */
+assigned_within?: AssignedWithin | null;
 /**
  * Headquarters continent; other = a country we don't recognise, __empty__ = no headquarters.
  */

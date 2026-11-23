@@ -13,6 +13,7 @@ import {
   type OutreachFilter,
   type SetAside,
 } from "./outreach";
+import { ASSIGNED_WINDOWS, type AssignedWindow } from "./assigned";
 
 type Touched = NonNullable<ListAccountsParams["touched"]>;
 const TOUCHED: Touched[] = ["never", "quiet", "recent"];
@@ -48,6 +49,8 @@ export interface AccountListState extends Record<ListField, string[]> {
   mine: boolean;
   origin: "" | "marketing" | "sales" | "all";
   touched: "" | Touched;
+  /** Given to its current AE or SDR in the last 7, 30 or 90 days. */
+  assigned: "" | AssignedWindow;
   /** Still on a placeholder domain. */
   unresolved: "" | "true";
   /** Has a live deal. */
@@ -75,6 +78,7 @@ export const ACCOUNT_SORTS: { value: ListAccountsSort; label: string }[] = [
   { value: "recent", label: "Newest first" },
   { value: "updated", label: "Recently updated" },
   { value: "late_desc", label: "Most late first" },
+  { value: "assigned_desc", label: "Recently assigned first" },
   { value: "touched_asc", label: "Work next: least recently touched" },
   { value: "touched_desc", label: "Most recently touched" },
   { value: "intent_desc", label: "Highest intent first" },
@@ -106,6 +110,7 @@ function parse(
   ) as Record<ListField, string[]>;
   const origin = params.get("origin");
   const touched = params.get("touched") as Touched | null;
+  const assigned = params.get("assigned") as AssignedWindow | null;
   const mine = params.get("mine");
   return {
     ...lists,
@@ -119,6 +124,7 @@ function parse(
         ? origin
         : "",
     touched: touched && TOUCHED.includes(touched) ? touched : "",
+    assigned: assigned && ASSIGNED_WINDOWS.includes(assigned) ? assigned : "",
     unresolved: params.get("unresolved") === "true" ? "true" : "",
     open_deal: params.get("open_deal") === "true" ? "true" : "",
     outreach:
@@ -150,6 +156,7 @@ function serialize(
   if (state.mine !== defaultMine) params.set("mine", state.mine ? "1" : "0");
   if (state.origin) params.set("origin", state.origin);
   if (state.touched) params.set("touched", state.touched);
+  if (state.assigned) params.set("assigned", state.assigned);
   if (state.unresolved) params.set("unresolved", state.unresolved);
   if (state.open_deal) params.set("open_deal", state.open_deal);
   if (state.outreach) params.set("outreach", state.outreach);
@@ -205,6 +212,7 @@ export function toQuery(
     ...(state.mine ? { mine: true } : {}),
     ...(state.origin ? { origin: state.origin } : {}),
     ...(state.touched ? { touched: state.touched } : {}),
+    ...(state.assigned ? { assigned_within: Number(state.assigned) as ListAccountsParams["assigned_within"] } : {}),
     ...(state.unresolved ? { domain_unresolved: true } : {}),
     ...(state.open_deal ? { open_deal: true } : {}),
     ...(state.outreach ? { outreach: state.outreach } : {}),
@@ -256,6 +264,7 @@ export function useAccountListState({ defaultMine }: { defaultMine: boolean }) {
     [
       state.origin,
       state.touched,
+      state.assigned,
       state.unresolved,
       state.outreach,
       state.set_aside,

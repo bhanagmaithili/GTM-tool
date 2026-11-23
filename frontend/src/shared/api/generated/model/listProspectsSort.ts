@@ -18,4 +18,5 @@ export const ListProspectsSort = {
   touched: 'touched',
   touched_asc: 'touched_asc',
   followup: 'followup',
+  assigned_desc: 'assigned_desc',
 } as const;

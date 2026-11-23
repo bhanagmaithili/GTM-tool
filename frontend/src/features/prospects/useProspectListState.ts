@@ -6,6 +6,7 @@ import type {
   ListProspectsSort,
 } from "@/shared/api/generated/model";
 import { drillQuery, readDrillFilter, writeDrillFilter, type DrillFilter } from "@/features/analytics/journey/drillFilter";
+import { ASSIGNED_WINDOWS, type AssignedWindow } from "@/features/accounts/assigned";
 import { termsOf } from "./searchTerms";
 
 export const PAGE_SIZE = 50;
@@ -44,6 +45,8 @@ export interface ProspectListState extends Record<ListField, string[]> {
   mine: boolean;
   origin: "" | (typeof ORIGINS)[number];
   followup: "" | (typeof FOLLOWUPS)[number];
+  /** Given to their current AE or SDR in the last 7, 30 or 90 days (Sales only). */
+  assigned: "" | AssignedWindow;
   calls: "" | (typeof CALLS)[number];
   meetings: boolean;
   /** Has a phone, or doesn't. */
@@ -73,6 +76,7 @@ export const PROSPECT_SORTS: { value: ProspectSort; label: string }[] = [
   { value: "touched", label: "Recently touched" },
   { value: "recent", label: "Newest first" },
   { value: "followup", label: "Follow-up due first" },
+  { value: "assigned_desc", label: "Recently assigned first" },
   { value: "name_asc", label: "Name A → Z" },
   { value: "name_desc", label: "Name Z → A" },
   { value: "company_asc", label: "Account A → Z" },
@@ -104,6 +108,7 @@ function parse(
     mine: mine === null ? defaultMine : mine === "1",
     origin: oneOf(params.get("origin"), ORIGINS),
     followup: oneOf(params.get("followup"), FOLLOWUPS),
+    assigned: oneOf(params.get("assigned"), ASSIGNED_WINDOWS),
     calls: oneOf(params.get("calls"), CALLS),
     meetings: params.get("meetings") === "1",
     phone: oneOf(params.get("phone"), ["has", "missing"] as const),
@@ -127,7 +132,7 @@ function serialize(
   if (state.q) params.set("q", state.q);
   if (state.designation_contains) params.set("dq", state.designation_contains);
   if (state.mine !== defaultMine) params.set("mine", state.mine ? "1" : "0");
-  for (const key of ["origin", "followup", "calls"] as const)
+  for (const key of ["origin", "followup", "calls", "assigned"] as const)
     if (state[key]) params.set(key, state[key]);
   if (state.meetings) params.set("meetings", "1");
   if (state.phone) params.set("phone", state.phone);
@@ -166,6 +171,7 @@ export function toQuery(
     ...(state.mine ? { mine: true } : {}),
     ...(state.origin ? { origin: state.origin } : {}),
     ...(state.followup ? { followup: state.followup } : {}),
+    ...(state.assigned ? { assigned_within: Number(state.assigned) as ListProspectsParams["assigned_within"] } : {}),
     ...(state.calls ? { calls: state.calls } : {}),
     ...(state.meetings ? { meetings_booked: true } : {}),
     ...(state.phone ? { phone: state.phone } : {}),
@@ -242,6 +248,7 @@ export function useProspectListState({
     [
       state.origin,
       state.followup,
+      state.assigned,
       state.calls,
       state.phone,
       state.campaign,

@@ -27,6 +27,7 @@ class PartnerAccountRow(BaseModel):
     status: str | None
     partner_deals: int = Field(description="Its live partner deals.")
     last_touch_at: UtcDatetime | None
+    assigned_at: UtcDatetime | None = Field(default=None, description="When the partner AE or SDR was last set to someone new; None when that was before it was recorded, or nobody owns it.")
 
 
 class PartnerAccountPage(BaseModel):

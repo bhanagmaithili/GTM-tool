@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ProspectListItemAccount } from './prospectListItemAccount';
+import type { ProspectListItemAssignedAt } from './prospectListItemAssignedAt';
 import type { ProspectListItemBuyingRole } from './prospectListItemBuyingRole';
 import type { ProspectListItemCallDisposition } from './prospectListItemCallDisposition';
 import type { ProspectListItemCampaign } from './prospectListItemCampaign';
@@ -33,6 +34,8 @@ import type { ProspectListItemTitle } from './prospectListItemTitle';
 
 export interface ProspectListItem {
   account: ProspectListItemAccount;
+  /** When the current AE or SDR was assigned; None when that was before it was recorded, or nobody owns them. Partnerships' owners live on the company, so None there. */
+  assigned_at?: ProspectListItemAssignedAt;
   /** The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent. */
   buying_role: ProspectListItemBuyingRole;
   call_disposition: ProspectListItemCallDisposition;

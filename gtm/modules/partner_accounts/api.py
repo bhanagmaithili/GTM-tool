@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from gtm.modules.accounts.names import terms_of
 from gtm.modules.partner_accounts import people, reads, routing, writes
 from gtm.modules.partner_accounts.schemas import BulkPartnerChange, BulkPartnerResult, PartnerActivityLine, PartnerContact, PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, RouteResult, RouteToPartnerships, SalesDealLink, SalesDealOption
+from gtm.platform.assigned_window import AssignedWithin, assigned_cutoff
 from gtm.platform.auth import CurrentActor, require_capability
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound, Unprocessable
@@ -39,14 +40,15 @@ async def list_partner_accounts(
     industry_contains: Annotated[str | None, Query(max_length=100, description="Industry has these words.")] = None,
     designation_contains: Annotated[str | None, Query(max_length=100, description="Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.")] = None,
     exact: Annotated[bool, Query(description="With two or more names in q: each is an account's name or domain, ignoring case, spaces and endings like Inc.")] = False,
-    no_campaign: bool = False, mine: bool = False, sort: Literal["name", "last_touch"] = "name",
+    assigned_within: Annotated[AssignedWithin | None, Query(description="A partner AE or SDR was set in the last 7, 30 or 90 days (a rolling window from now).")] = None,
+    no_campaign: bool = False, mine: bool = False, sort: Literal["name", "last_touch", "assigned"] = "name",
     limit: Annotated[int, Query(ge=1, le=200)] = 50, offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PartnerAccountPage:  # fmt: skip
     """The partner accounts, with every tag filterable (46.4a)."""
     filters = reads.Filters(
         q=q, exact=exact, ae_ids=_ids(ae, "ae"), sdr_ids=_ids(sdr, "sdr"), partner_types=_values(partner_type), platforms=_values(platform), tiers=_values(tier),
         motions=_values(motion), sources=_values(source), statuses=_values(status), show_stopped=False, no_campaign=no_campaign, mine_for=actor.user_id if mine else None,
-        tags=_ids(tag, "tag"), viewer_id=actor.user_id, industry_contains=industry_contains, designation_contains=designation_contains,
+        assigned_since=assigned_cutoff(assigned_within), tags=_ids(tag, "tag"), viewer_id=actor.user_id, industry_contains=industry_contains, designation_contains=designation_contains,
     )  # fmt: skip
     return await reads.page(session, filters, sort, limit, offset)
 

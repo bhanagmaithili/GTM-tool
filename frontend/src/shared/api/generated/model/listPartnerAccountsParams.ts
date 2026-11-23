@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AssignedWithin } from './assignedWithin';
 import type { ListPartnerAccountsSort } from './listPartnerAccountsSort';
 
 export type ListPartnerAccountsParams = {
@@ -29,6 +30,10 @@ designation_contains?: string | null;
  * With two or more names in q: each is an account's name or domain, ignoring case, spaces and endings like Inc.
  */
 exact?: boolean;
+/**
+ * A partner AE or SDR was set in the last 7, 30 or 90 days (a rolling window from now).
+ */
+assigned_within?: AssignedWithin | null;
 no_campaign?: boolean;
 mine?: boolean;
 sort?: ListPartnerAccountsSort;

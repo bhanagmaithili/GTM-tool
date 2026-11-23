@@ -6,6 +6,7 @@
  */
 import type { ProspectDetailAccount } from './prospectDetailAccount';
 import type { PhoneNumber } from './phoneNumber';
+import type { ProspectDetailAssignedAt } from './prospectDetailAssignedAt';
 import type { ProspectDetailBuyingRole } from './prospectDetailBuyingRole';
 import type { ProspectDetailCallDisposition } from './prospectDetailCallDisposition';
 import type { ProspectDetailCampaign } from './prospectDetailCampaign';
@@ -63,6 +64,8 @@ import type { ProspectDetailWhyThisPerson } from './prospectDetailWhyThisPerson'
 export interface ProspectDetail {
   account: ProspectDetailAccount;
   additional_phones: PhoneNumber[];
+  /** When the current AE or SDR was assigned; None when that was before it was recorded, or nobody owns them. Partnerships' owners live on the company, so None there. */
+  assigned_at?: ProspectDetailAssignedAt;
   /** The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent. */
   buying_role: ProspectDetailBuyingRole;
   call_disposition: ProspectDetailCallDisposition;

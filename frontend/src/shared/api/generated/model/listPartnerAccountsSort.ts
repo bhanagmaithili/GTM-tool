@@ -12,4 +12,5 @@ export type ListPartnerAccountsSort = typeof ListPartnerAccountsSort[keyof typeo
 export const ListPartnerAccountsSort = {
   name: 'name',
   last_touch: 'last_touch',
+  assigned: 'assigned',
 } as const;

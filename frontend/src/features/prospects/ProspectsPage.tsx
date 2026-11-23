@@ -53,12 +53,14 @@ const SORT_FOR_COLUMN: Record<string, (desc: boolean) => ProspectSort> = {
   followup: () => "followup",
   touched: (desc) => (desc ? "touched" : "touched_asc"),
   recent: () => "recent",
+  assigned: () => "assigned_desc",
 };
 
 function sortingFor(sort: ProspectSort): SortingState {
   if (sort === "name_desc") return [{ id: "name_asc", desc: true }];
   if (sort === "company_desc") return [{ id: "company_asc", desc: true }];
   if (sort === "touched_asc") return [{ id: "touched", desc: false }];
+  if (sort === "assigned_desc") return [{ id: "assigned", desc: true }];
   return [{ id: sort, desc: sort === "touched" || sort === "recent" }];
 }
 

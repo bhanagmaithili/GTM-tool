@@ -60,6 +60,8 @@ class AccountRecord(Base):
     assigned_rep: Mapped[str | None] = mapped_column(String)
     assigned_rep_email: Mapped[str | None] = mapped_column(String)
     sdr_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    # When the current AE or SDR was set to someone new (migration 913; a trigger keeps it, whichever code assigns). NULL: owned before it was recorded.
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime)
     lead_origin: Mapped[str | None] = mapped_column(String)
     marketing_channel: Mapped[str | None] = mapped_column(String)
     marketing_attribution: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # first touch's campaign / asset / UTM fields (migration 521)
@@ -174,6 +176,7 @@ class CompanyWorkspaceRecord(Base):
     workspace: Mapped[str] = mapped_column(String(16))
     ae_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     sdr_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime)  # when the partner AE or SDR was last set to someone new (migration 913)
     status: Mapped[str | None] = mapped_column(String(32))
     status_reason: Mapped[str | None] = mapped_column(Text)
     tier: Mapped[str | None] = mapped_column(String(32))

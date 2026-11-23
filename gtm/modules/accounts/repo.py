@@ -64,6 +64,7 @@ class AccountFilters:
     journey: tuple[str, ...] = ()
     # Team touches: "never", "quiet" (none for QUIET_AFTER) or "recent".
     touched: str | None = None
+    assigned_since: datetime | None = None  # owned by someone since this moment (see platform/assigned_window.py)
     # Headquarters continents (geo.py keys, "other", or EMPTY for no headquarters).
     continents: tuple[str, ...] = ()
     prospects_min: int | None = None
@@ -292,6 +293,7 @@ def apply_sort(stmt: Select, sort: AccountSort) -> Select:
     order = {
         "recent": (a.created_at.desc(),),
         "updated": (a.updated_at.desc(),),
+        "assigned_desc": (a.assigned_at.desc().nulls_last(), func.lower(a.name)),  # no date (assigned before it was recorded) last either way
         # What the agents said first, then the old read for accounts they haven't reached.
         "icp_desc": (LATEST_SOURCING.c.icp_fit.desc().nulls_last(), a.icp_score.desc().nulls_last()),
         "name_asc": (func.lower(a.name).asc(),),

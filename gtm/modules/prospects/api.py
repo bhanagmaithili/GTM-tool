@@ -32,6 +32,8 @@ from gtm.modules.prospects.schemas import (
     TheirTime,
     ZoneCount,
 )
+from gtm.platform import workspace
+from gtm.platform.assigned_window import AssignedWithin, assigned_cutoff
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.pagination import Page, Paging
@@ -70,6 +72,7 @@ async def prospect_filters(
     outreach: Annotated[Literal["late"] | None, Query(description="late: a campaign step more than a working day past due and not done.")] = None,
     origin: Literal["marketing", "all"] | None = None,
     followup: Literal["today", "overdue", "week"] | None = None,
+    assigned_within: Annotated[AssignedWithin | None, Query(description="Assigned to their current AE or SDR in the last 7, 30 or 90 days (a rolling window from now). Sales only: Partnerships' owners live on the company.")] = None,
     calls: Annotated[Literal["never", "not_since_sdr", "3plus"] | None, Query(description="never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.")] = None,
     meetings_booked: Annotated[bool, Query(description="Has a real meeting, coming up or held.")] = False,
     open_deal: Annotated[bool, Query(description="On a live deal someone is working now; Reprospect doesn't count.")] = False,
@@ -117,6 +120,7 @@ async def prospect_filters(
         outreach=outreach,
         origin=origin,
         followup=followup,
+        assigned_since=None if workspace.current() == workspace.PARTNER else assigned_cutoff(assigned_within),
         calls=calls,
         meetings_booked=meetings_booked,
         emails_opened=emails_opened,

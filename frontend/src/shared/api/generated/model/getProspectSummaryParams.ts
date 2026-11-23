@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { GetProspectSummaryAccountMotionItem } from './getProspectSummaryAccountMotionItem';
+import type { AssignedWithin } from './assignedWithin';
 
 export type GetProspectSummaryParams = {
 q?: string | null;
@@ -59,6 +60,10 @@ account_id?: string | null;
 outreach?: 'late' | null;
 origin?: 'marketing' | 'all' | null;
 followup?: 'today' | 'overdue' | 'week' | null;
+/**
+ * Assigned to their current AE or SDR in the last 7, 30 or 90 days (a rolling window from now). Sales only: Partnerships' owners live on the company.
+ */
+assigned_within?: AssignedWithin | null;
 /**
  * never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.
  */

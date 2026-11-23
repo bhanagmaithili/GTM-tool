@@ -6,7 +6,9 @@ import type { ProspectListItem, ProspectOptions, TeamMember } from "@/shared/api
 import type { ColumnOption } from "@/shared/lib/columns";
 import { formatDateTime, formatRelative, humanize } from "@/shared/lib/format";
 import { labelOf } from "@/shared/lib/picklists";
+import { requestWorkspace } from "@/shared/session/workspace";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
+import { AssignedCell } from "@/features/accounts/AssignedCell";
 import type { AccountsPersona } from "@/features/accounts/persona";
 import { ChannelCell } from "@/features/marketing/ChannelCell";
 import { CampaignCell } from "./CampaignCell";
@@ -47,6 +49,7 @@ export const PROSPECT_COLUMNS: ColumnOption[] = [
   { id: "campaign", label: "Campaign" },
   { id: "call", label: "Last call" },
   { id: "team", label: "Team", defaultHidden: true },
+  { id: "assigned", label: "Assigned", defaultHidden: true },
   { id: "touched", label: "Last touch" },
   { id: "recent", label: "Added", defaultHidden: true },
   { id: "status", label: "Status", defaultHidden: true },
@@ -117,6 +120,14 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
     },
     { id: "reach", header: "Reach", meta: DESK, cell: ({ row: { original: p, index } }) => <ReachCell p={p} now={ctx.now} onCall={ctx.onCall} tour={`prospects-reach-${index}`} /> },
     { id: "campaign", header: "Campaign", meta: DESK, cell: ({ row: { original: p } }) => <CampaignCell p={p} /> },
+    {
+      id: "assigned",
+      header: "Assigned",
+      enableSorting: true,
+      meta: DESK,
+      // Partnerships' owners live on the company, so there is no date to show there.
+      cell: ({ row: { original: p } }) => <AssignedCell at={p.assigned_at} owned={requestWorkspace() !== "partner" && Boolean(p.owner || p.sdr)} />,
+    },
     { id: "team", header: "Team", meta: DESK, cell: ({ row: { original: p } }) => <ProspectTeamCell prospect={p} team={ctx.team} canAssign={ctx.canAssign(p)} /> },
     {
       id: "status",

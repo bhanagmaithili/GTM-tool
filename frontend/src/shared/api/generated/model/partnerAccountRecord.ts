@@ -6,6 +6,7 @@
  */
 import type { PartnerAccountRecordAe } from './partnerAccountRecordAe';
 import type { PartnerAccountRecordAlsoSales } from './partnerAccountRecordAlsoSales';
+import type { PartnerAccountRecordAssignedAt } from './partnerAccountRecordAssignedAt';
 import type { PartnerDealRef } from './partnerDealRef';
 import type { PartnerAccountRecordDomain } from './partnerAccountRecordDomain';
 import type { PartnerAccountRecordLastTouchAt } from './partnerAccountRecordLastTouchAt';
@@ -22,6 +23,8 @@ export interface PartnerAccountRecord {
   ae: PartnerAccountRecordAe;
   /** Set when Sales works this company too. */
   also_sales: PartnerAccountRecordAlsoSales;
+  /** When the partner AE or SDR was last set to someone new; None when that was before it was recorded, or nobody owns it. */
+  assigned_at?: PartnerAccountRecordAssignedAt;
   deals: PartnerDealRef[];
   domain: PartnerAccountRecordDomain;
   /** The company's id, the same in both workspaces. */

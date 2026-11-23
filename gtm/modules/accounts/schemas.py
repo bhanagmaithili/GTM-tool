@@ -9,7 +9,7 @@ from gtm.modules.engagement.schemas import EngagementDetail
 from gtm.platform.schemas import FieldSource, PersonRef
 from gtm.platform.types import UtcDatetime
 
-AccountSort = Literal["recent", "icp_desc", "name_asc", "name_desc", "enriched_first", "unenriched_first", "updated", "intent_desc", "touched_asc", "touched_desc", "late_desc", "motion_asc", "motion_desc"]
+AccountSort = Literal["recent", "icp_desc", "name_asc", "name_desc", "enriched_first", "unenriched_first", "updated", "intent_desc", "touched_asc", "touched_desc", "late_desc", "motion_asc", "motion_desc", "assigned_desc"]
 OutreachStatus = Literal["late", "on_time", "not_started", "finished", "none"]
 OutreachFilter = Literal["late", "on_time", "not_started", "finished", "none", "idle", "people_free"]
 
@@ -51,6 +51,7 @@ class AccountListItem(BaseModel):
     owner: PersonRef | None = Field(description="The AE; in the Marketing Inbound list (origin=marketing), a shared account's marketing AE.")
     sdr: PersonRef | None = Field(description="The SDR; in the Marketing Inbound list, a shared account's marketing SDR.")
     prospect_count: int
+    assigned_at: UtcDatetime | None = Field(default=None, description="When the current AE or SDR was assigned; None when it was assigned before this was recorded or nobody owns it.")
     enriched_at: UtcDatetime | None
     created_at: UtcDatetime
     updated_at: UtcDatetime

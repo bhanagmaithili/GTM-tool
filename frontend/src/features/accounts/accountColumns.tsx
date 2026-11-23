@@ -7,6 +7,7 @@ import type { ColumnOption } from "@/shared/lib/columns";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import { FitTag, IntentCell, PeopleCell, StatusCell, TeamCell } from "./AccountCells";
+import { AssignedCell } from "./AssignedCell";
 import { OutreachCell } from "./OutreachCell";
 import { outreachOf, outreachWord } from "./outreach";
 import { dispositionColor, labelFor } from "./labels";
@@ -35,6 +36,7 @@ export const ACCOUNT_COLUMNS: ColumnOption[] = [
   { id: "status", label: "Status" },
   { id: "motion", label: "Motion", defaultHidden: true },
   { id: "team", label: "Team" },
+  { id: "assigned", label: "Assigned" },
   { id: "prospects", label: "People" },
   { id: "outreach", label: "Outreach" },
   { id: "touched", label: "Last touch", defaultHidden: true },
@@ -129,6 +131,13 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
       cell: ({ row: { original: a } }) => (a.motion ? <Tag color="blue">{a.motion_label ?? a.motion}</Tag> : <span className="text-fg-subtle">Not set</span>),
     },
     { id: "team", header: "Team", meta: DESK, cell: ({ row: { original: a } }) => <TeamCell account={a} team={ctx.team} canAssign={ctx.canAssign} marketing={ctx.marketing && a.shared} /> },
+    {
+      id: "assigned",
+      header: "Assigned",
+      enableSorting: true,
+      meta: DESK,
+      cell: ({ row: { original: a } }) => <AssignedCell at={a.assigned_at} owned={Boolean(a.owner || a.sdr)} />,
+    },
     { id: "prospects", header: "People", meta: { className: "tabular-nums max-md:hidden" }, cell: ({ row: { original: a } }) => <PeopleCell account={a} from={ctx.from} /> },
     { id: "outreach", header: "Outreach", meta: DESK, cell: ({ row: { original: a } }) => <OutreachCell account={a} from={ctx.from} /> },
     {

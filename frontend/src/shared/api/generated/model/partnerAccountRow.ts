@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { PartnerAccountRowAe } from './partnerAccountRowAe';
+import type { PartnerAccountRowAssignedAt } from './partnerAccountRowAssignedAt';
 import type { PartnerAccountRowDomain } from './partnerAccountRowDomain';
 import type { PartnerAccountRowLastTouchAt } from './partnerAccountRowLastTouchAt';
 import type { PartnerAccountRowMotion } from './partnerAccountRowMotion';
@@ -15,6 +16,8 @@ import type { PartnerAccountRowTier } from './partnerAccountRowTier';
 
 export interface PartnerAccountRow {
   ae: PartnerAccountRowAe;
+  /** When the partner AE or SDR was last set to someone new; None when that was before it was recorded, or nobody owns it. */
+  assigned_at?: PartnerAccountRowAssignedAt;
   domain: PartnerAccountRowDomain;
   /** The company's id, the same in both workspaces. */
   id: string;

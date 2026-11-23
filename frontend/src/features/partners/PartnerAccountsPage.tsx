@@ -6,8 +6,10 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useListPartnerAccounts, usePartnerTeam } from "@/shared/api/generated/partner-accounts/partner-accounts";
 import type { ListPartnerAccountsParams, PartnerAccountRow } from "@/shared/api/generated/model";
+import { ASSIGNED_OPTIONS } from "@/features/accounts/assigned";
+import { AssignedCell } from "@/features/accounts/AssignedCell";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
-import { DataTable, EmptyState, IconMark, MultiSelect, Page, PageHeader, Pagination, Segmented, Tag, Toolbar } from "@/shared/ui";
+import { DataTable, EmptyState, IconMark, MultiSelect, Page, PageHeader, Pagination, Segmented, SelectChip, Tag, Toolbar } from "@/shared/ui";
 import { PartnerBulkBar } from "./PartnerBulkBar";
 import { PartnerSearch } from "./PartnerSearch";
 import { PartnerTagBar } from "./PartnerTagBar";
@@ -50,6 +52,7 @@ const columns: ColumnDef<PartnerAccountRow, unknown>[] = [
   },
   { id: "ae", header: "Partner AE", cell: ({ row }) => row.original.ae?.name ?? <span className="text-fg-subtle">No owner</span> },
   { id: "sdr", header: "Partner SDR", cell: ({ row }) => row.original.sdr?.name ?? <span className="text-fg-subtle">No SDR</span> },
+  { id: "assigned", header: "Assigned", cell: ({ row }) => <AssignedCell at={row.original.assigned_at} owned={Boolean(row.original.ae || row.original.sdr)} /> },
   { id: "partner_types", header: "Partner type", cell: ({ row }) => tags(row.original.partner_types) },
   { id: "tier", header: "Tier", cell: ({ row }) => row.original.tier ?? "—" },
   { id: "motion", header: "Motion", cell: ({ row }) => row.original.motion ?? "—" },
@@ -70,7 +73,8 @@ export function PartnerAccountsPage() {
   const mine = search.get("mine") === "1";
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Filters>(NONE);
-  const [sort, setSort] = useState<"name" | "last_touch">("name");
+  const [sort, setSort] = useState<"name" | "last_touch" | "assigned">("name");
+  const [assigned, setAssigned] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const extras = usePartnerExtras(() => setOffset(0));
@@ -85,6 +89,7 @@ export function PartnerAccountsPage() {
     ae: some(filters.ae),
     sdr: some(filters.sdr),
     status: some(filters.status),
+    ...(assigned ? { assigned_within: Number(assigned) as ListPartnerAccountsParams["assigned_within"] } : {}),
     ...(noCampaign ? { no_campaign: true } : {}),
     ...(mine ? { mine: true } : {}),
     sort,
@@ -127,6 +132,7 @@ export function PartnerAccountsPage() {
         <MultiSelect label="Partner AE" options={people} value={filters.ae} onChange={set("ae")} />
         <MultiSelect label="Partner SDR" options={people} value={filters.sdr} onChange={set("sdr")} />
         <MultiSelect label="Status" options={STATUS_OPTIONS} value={filters.status} onChange={set("status")} />
+        <SelectChip label="Assigned" options={ASSIGNED_OPTIONS} value={assigned} onChange={(next) => { setAssigned(next); setOffset(0); }} />
         {extras.controls}
         <Segmented
           label="Sort"
@@ -135,6 +141,7 @@ export function PartnerAccountsPage() {
           options={[
             { value: "name", label: "A to Z" },
             { value: "last_touch", label: "Last touch" },
+            { value: "assigned", label: "Recently assigned" },
           ]}
         />
       </Toolbar>

@@ -6,9 +6,9 @@ import type { AccountsPersona } from "./persona";
 const shown = (persona: AccountsPersona) => columnsForPersona(persona).filter((column) => !column.defaultHidden).map((column) => column.label);
 
 describe("columnsForPersona", () => {
-  const core = ["Account", "Intent", "Status", "Team", "People", "Outreach"];
+  const core = ["Account", "Intent", "Status", "Team", "Assigned", "People", "Outreach"];
 
-  it("keeps reps and leaders to the six that answer who to work", () => {
+  it("keeps reps and leaders to the seven that answer who to work (Assigned: how recently it became theirs)", () => {
     expect(shown("sdr")).toEqual(core);
     expect(shown("ae")).toEqual(core);
     expect(shown("lead")).toEqual(core);
