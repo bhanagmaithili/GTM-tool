@@ -76,9 +76,10 @@ async def gaps_of(session: AsyncSession, event: EventRecord, today: date) -> lis
     async def rows(model):
         return (await session.scalars(select(model).where(model.event_id == event.id))).all()
 
+    off = frozenset(event.logistics_not_applicable or ())  # sections marked Not Applicable on the Logistics tab never show up as a gap
     if event.type in v.BOOTH_TYPES:
-        travellers = await rows(EventTravellerRecord)
-        if not travellers:
+        travellers = [] if "travel" in off else await rows(EventTravellerRecord)
+        if "travel" not in off and not travellers:
             out.append(
                 {
                     "key": "no_travellers",
@@ -94,7 +95,7 @@ async def gaps_of(session: AsyncSession, event: EventRecord, today: date) -> lis
                     "detail": f"{sum(lt._traveller_open(t) for t in travellers)} of {len(travellers)} travellers have items still pending",
                 }
             )
-        undecided = [b for b in await rows(EventBoothItemRecord) if b.status is None]
+        undecided = [] if "booth" in off else [b for b in await rows(EventBoothItemRecord) if b.status is None]
         if undecided:
             out.append(
                 {
@@ -105,7 +106,7 @@ async def gaps_of(session: AsyncSession, event: EventRecord, today: date) -> lis
             )
         stuck = [
             s
-            for s in await rows(EventShipmentRecord)
+            for s in ([] if "shipments" in off else await rows(EventShipmentRecord))
             if s.status not in lt.SHIPMENT_DONE and ((s.eta and s.eta <= soon) or (s.due_date and s.due_date < today))
         ]
         if stuck:
@@ -116,7 +117,7 @@ async def gaps_of(session: AsyncSession, event: EventRecord, today: date) -> lis
                     "detail": f"{len(stuck)} not delivered",
                 }
             )
-    promos = [p for p in await rows(EventPromotionRecord) if p.status != "done"]
+    promos = [] if "promotion" in off else [p for p in await rows(EventPromotionRecord) if p.status not in lt.PROMOTION_DONE]
     if promos:
         out.append(
             {
@@ -125,7 +126,7 @@ async def gaps_of(session: AsyncSession, event: EventRecord, today: date) -> lis
                 "detail": f"{len(promos)} promotion items still open",
             }
         )
-    checks = [c for c in await rows(EventOnsiteCheckRecord) if c.status == "pending"]
+    checks = [] if "onsite" in off else [c for c in await rows(EventOnsiteCheckRecord) if c.status == "pending"]
     if checks and event.date_start and event.date_start <= soon:
         out.append(
             {"key": "onsite_untested", "label": "On-site tests are not done", "detail": f"{len(checks)} tests pending"}

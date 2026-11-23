@@ -21,8 +21,9 @@ from gtm.modules.outreach.system_tasks import tasks as task_table
 from gtm.platform.identity import UserRecord
 
 # Booth: "Have it" and "Covered by the package" are done; to buy and to ship are not. Shipments: delivered (or sent back) is done.
-BOOTH_DONE = frozenset({"have", "covered_by_package"})
-SHIPMENT_DONE = frozenset({"delivered", "returned"})
+BOOTH_DONE = frozenset({"have", "covered_by_package", "not_needed"})
+SHIPMENT_DONE = frozenset({"delivered", "returned", "not_needed"})
+PROMOTION_DONE = frozenset({"done", "not_needed"})
 
 
 def task_key(kind: str, row_id: uuid.UUID) -> str:
@@ -74,12 +75,13 @@ async def sync(session: AsyncSession, event: EventRecord, now: datetime) -> int:
     if not (await config.get(session))["tasks_enabled"]:
         return 0
     made = 0
+    off = frozenset(event.logistics_not_applicable or ())  # a Not Applicable section has nothing open in it
     for row in (await session.scalars(select(EventBoothItemRecord).where(EventBoothItemRecord.event_id == event.id))).all():
-        made += await _one(session, event, now, "booth", row.id, name=row.name, owner_id=row.owner_id, due=row.due_date, is_open=row.status not in BOOTH_DONE)
+        made += await _one(session, event, now, "booth", row.id, name=row.name, owner_id=row.owner_id, due=row.due_date, is_open="booth" not in off and row.status not in BOOTH_DONE)
     for row in (await session.scalars(select(EventShipmentRecord).where(EventShipmentRecord.event_id == event.id))).all():
-        made += await _one(session, event, now, "shipment", row.id, name=_shipment_name(row), owner_id=row.owner_id, due=row.due_date, is_open=row.status not in SHIPMENT_DONE)
+        made += await _one(session, event, now, "shipment", row.id, name=_shipment_name(row), owner_id=row.owner_id, due=row.due_date, is_open="shipments" not in off and row.status not in SHIPMENT_DONE)
     travellers = (await session.scalars(select(EventTravellerRecord).where(EventTravellerRecord.event_id == event.id))).all()
     people: dict[Any, str] = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({t.user_id for t in travellers})))).all()) if travellers else {}
     for row in travellers:
-        made += await _one(session, event, now, "traveller", row.id, name=f"Travel for {people.get(row.user_id, 'the traveller')}", owner_id=row.user_id, due=row.due_date, is_open=_traveller_open(row))
+        made += await _one(session, event, now, "traveller", row.id, name=f"Travel for {people.get(row.user_id, 'the traveller')}", owner_id=row.user_id, due=row.due_date, is_open="travel" not in off and _traveller_open(row))
     return made

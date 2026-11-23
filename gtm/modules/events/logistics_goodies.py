@@ -34,11 +34,11 @@ async def _stock(session: AsyncSession, item_id: uuid.UUID) -> GoodiesInventoryR
 
 
 async def upcoming_allocated(session: AsyncSession, today: date) -> dict[uuid.UUID, int]:
-    """Per item, how many are allocated to events that haven't ended (an event with no date counts as upcoming)."""
+    """Per item, how many are allocated to events that haven't ended (an event with no date counts as upcoming). An event whose Goodies are Not Applicable takes none."""
     ends = func.coalesce(EventRecord.date_end, EventRecord.date_start)
     rows = (await session.execute(
         select(_alloc.item_id, func.sum(_alloc.qty)).join(EventRecord, EventRecord.id == _alloc.event_id)
-        .where(_alloc.workspace == workspace.current(session), (ends >= today) | ends.is_(None)).group_by(_alloc.item_id)
+        .where(_alloc.workspace == workspace.current(session), (ends >= today) | ends.is_(None), ~EventRecord.logistics_not_applicable.contains(["goodies"])).group_by(_alloc.item_id)
     )).all()  # fmt: skip
     return {item: int(total) for item, total in rows}
 

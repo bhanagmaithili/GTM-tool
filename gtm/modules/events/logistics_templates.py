@@ -17,7 +17,7 @@ REGIONS = ("california", "central_us", "east_coast", "london", "other")
 TRANSPORT_SUGGESTION: dict[str, str] = {"california": "car", "central_us": "car", "east_coast": "public transport", "london": "public transport"}
 
 GROUPS = ("Structure", "Furniture", "Power and screens", "Engagement", "Small items", "Organiser services")
-BOOTH_STATUSES = ("have", "covered_by_package", "to_buy", "to_ship")
+BOOTH_STATUSES = ("have", "covered_by_package", "to_buy", "to_ship", "not_needed")
 # (group, key, name, qty)
 BOOTH_TEMPLATE: tuple[tuple[str, str, str, int], ...] = (
     ("Structure", "backdrop_frame", "Backdrop frame (10 by 10 or 20 by 10)", 1),

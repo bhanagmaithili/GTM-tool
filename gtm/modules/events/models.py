@@ -47,6 +47,8 @@ class EventRecord(Base):
     currency: Mapped[str] = mapped_column(String(3), server_default="USD", default="USD")
     owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+    # Logistics sections marked Not Applicable for this event (travel, booth, goodies, shipments, promotion, onsite): they never count as incomplete.
+    logistics_not_applicable: Mapped[list[str]] = mapped_column(ARRAY(String(16)), default=list, server_default="{}")
     stand: Mapped[str | None] = mapped_column(String(80))  # our stand or booth number: the {{event_stand}} merge field
     pass_offer: Mapped[str | None] = mapped_column(Text)  # the pass offer for guests, in words: the {{event_pass_offer}} merge field
 

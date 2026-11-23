@@ -6,6 +6,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from gtm.modules.events import logistics_goodies as goodies
+from gtm.modules.events import logistics_na as na
 from gtm.modules.events import logistics_service as service
 from gtm.modules.events import logistics_tasks as tasks
 from gtm.modules.events import promotion_piece
@@ -15,7 +16,7 @@ from gtm.modules.events.logistics_models import (
 from gtm.modules.events.logistics_overview import overview
 from gtm.modules.events.logistics_schemas import (
     AllocationChange, AllocationCreate, BoothItemChange, BoothItemCreate, GoodiesAsk, GoodiesSuggestion, InventoryChange, InventoryCreate, InventoryItem,
-    Logistics, OnsiteCheckChange, OnsiteCheckCreate, PromotionChange, PromotionCreate, ShipmentChange, ShipmentCreate, TravellerChange, TravellerCreate,
+    Logistics, OnsiteCheckChange, SectionChange, OnsiteCheckCreate, PromotionChange, PromotionCreate, ShipmentChange, ShipmentCreate, TravellerChange, TravellerCreate,
 )
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -36,6 +37,15 @@ def _may_edit(actor: Actor) -> None:
 async def event_logistics_read_logistics(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> Logistics:
     """Everything for the event's logistics tabs. Anyone can read it."""
     return await overview(session, event_id, actor.can(CAPABILITY), utc_now_naive())
+
+
+@router.put("/sections/{section}", response_model=Logistics)
+async def event_logistics_set_section(event_id: uuid.UUID, section: str, body: SectionChange, session: DbSession, actor: CurrentActor) -> Logistics:
+    """Mark a whole section Not Applicable for this event (or bring it back). Its rows are kept; it never counts as incomplete while it is off."""
+    _may_edit(actor)
+    await na.set_section(session, event_id, section, body.not_applicable, utc_now_naive())
+    await session.commit()
+    return await overview(session, event_id, True, utc_now_naive())
 
 
 @router.post("/travellers", response_model=Logistics, status_code=status.HTTP_201_CREATED)

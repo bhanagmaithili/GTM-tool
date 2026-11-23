@@ -59,26 +59,27 @@ def _add(pot: Pot, currency: str | None, amount: int, fallback: str) -> None:
         pot[(currency or fallback).upper()] += amount
 
 
-async def _logistics(session: AsyncSession, sheets: dict[uuid.UUID, _Sheet], currency_of: dict[uuid.UUID, str]) -> None:
+async def _logistics(session: AsyncSession, sheets: dict[uuid.UUID, _Sheet], currency_of: dict[uuid.UUID, str], off: dict[uuid.UUID, frozenset[str]]) -> None:
+    """``off``: per event, the logistics sections marked Not Applicable. Their rows, and any row set to Not Applicable, cost nothing."""
     ws = workspace.current(session)
     booth = EventBoothItemRecord
     for event_id, group, currency, total in (await session.execute(
-        select(booth.event_id, booth.group, booth.currency, func.sum(booth.amount)).where(booth.workspace == ws, booth.amount.is_not(None), booth.status.is_distinct_from("covered_by_package")).group_by(booth.event_id, booth.group, booth.currency)
+        select(booth.event_id, booth.group, booth.currency, func.sum(booth.amount)).where(booth.workspace == ws, booth.amount.is_not(None), booth.status.is_distinct_from("covered_by_package"), booth.status.is_distinct_from("not_needed")).group_by(booth.event_id, booth.group, booth.currency)
     )).all():  # covered by the organiser's package: not a separate cost
-        if event_id in sheets:
+        if event_id in sheets and "booth" not in off[event_id]:
             _add(sheets[event_id].logistics["other" if group in OTHER_GROUPS else "booth"], currency, cents(total), currency_of[event_id])
     ship = EventShipmentRecord
-    for event_id, currency, total in (await session.execute(select(ship.event_id, ship.currency, func.sum(ship.amount)).where(ship.workspace == ws, ship.amount.is_not(None)).group_by(ship.event_id, ship.currency))).all():
-        if event_id in sheets:
+    for event_id, currency, total in (await session.execute(select(ship.event_id, ship.currency, func.sum(ship.amount)).where(ship.workspace == ws, ship.amount.is_not(None), ship.status != "not_needed").group_by(ship.event_id, ship.currency))).all():
+        if event_id in sheets and "shipments" not in off[event_id]:
             _add(sheets[event_id].logistics["shipping"], currency, cents(total), currency_of[event_id])
     alloc, inv = EventGoodiesAllocRecord, GoodiesInventoryRecord
     for event_id, currency, total in (await session.execute(
         select(alloc.event_id, inv.currency, func.sum(alloc.qty * inv.unit_amount)).join(inv, inv.id == alloc.item_id).where(alloc.workspace == ws, inv.unit_amount.is_not(None)).group_by(alloc.event_id, inv.currency)
     )).all():
-        if event_id in sheets:
+        if event_id in sheets and "goodies" not in off[event_id]:
             _add(sheets[event_id].logistics["goodies"], currency, cents(total), currency_of[event_id])
     for traveller in (await session.scalars(select(EventTravellerRecord).where(EventTravellerRecord.workspace == ws))).all():
-        if traveller.event_id not in sheets:
+        if traveller.event_id not in sheets or "travel" in off[traveller.event_id]:
             continue
         for item in (traveller.items or {}).values():
             if isinstance(item, dict) and item.get("status") != "not_needed" and item.get("amount") not in (None, ""):
@@ -105,7 +106,7 @@ async def build(session: AsyncSession, *, year: int | None = None, status: str |
         )).all():
             if event_id in sheets:
                 _add(sheets[event_id].approved if st == approvals.APPROVED else sheets[event_id].pending, currency, int(total), currency_of[event_id])
-        await _logistics(session, sheets, currency_of)
+        await _logistics(session, sheets, currency_of, {e.id: frozenset(e.logistics_not_applicable or ()) for e in events})
         for event_id, amounts in (await spend_lines.by_event(session, list(sheets))).items():
             for a in amounts:
                 sheets[event_id].lines[a.currency] += a.amount_cents

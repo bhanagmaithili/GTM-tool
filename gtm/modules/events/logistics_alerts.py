@@ -21,7 +21,7 @@ async def shortfalls(session: AsyncSession, today: date, weeks: int) -> list[tup
     rows = (await session.execute(
         select(EventRecord, GoodiesInventoryRecord).join(EventGoodiesAllocRecord, EventGoodiesAllocRecord.event_id == EventRecord.id)
         .join(GoodiesInventoryRecord, GoodiesInventoryRecord.id == EventGoodiesAllocRecord.item_id)
-        .where(EventGoodiesAllocRecord.workspace == ws, EventRecord.date_start >= today, EventRecord.date_start <= today + timedelta(weeks=weeks))
+        .where(EventGoodiesAllocRecord.workspace == ws, EventRecord.date_start >= today, EventRecord.date_start <= today + timedelta(weeks=weeks), ~EventRecord.logistics_not_applicable.contains(["goodies"]))
         .group_by(EventRecord.id, GoodiesInventoryRecord.id).having(func.sum(EventGoodiesAllocRecord.qty) > 0).order_by(EventRecord.date_start)
     )).all()  # fmt: skip
     return [(event, item, used.get(item.id, 0), item.quantity) for event, item in rows if used.get(item.id, 0) > item.quantity]

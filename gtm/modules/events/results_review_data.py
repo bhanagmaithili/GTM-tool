@@ -37,19 +37,22 @@ def _add(pot: dict[str, Cents], group: str, currency: str | None, amount: Any, d
 async def logistics_cost(session: AsyncSession, event: EventRecord) -> dict[str, Cents]:
     """What the event's logistics cost, per group and per currency, in cents: travel, booth (items marked covered by the package are not counted), goodies (quantity times the unit price), shipping."""
     pot: dict[str, Cents] = defaultdict(lambda: defaultdict(int))
-    for traveller in (await session.scalars(select(EventTravellerRecord).where(EventTravellerRecord.event_id == event.id))).all():
+    off = frozenset(event.logistics_not_applicable or ())  # a section marked Not Applicable costs nothing
+    for traveller in (await session.scalars(select(EventTravellerRecord).where(EventTravellerRecord.event_id == event.id))).all() if "travel" not in off else []:
         for item in (traveller.items or {}).values():
             if isinstance(item, dict) and item.get("status") != "not_needed":
                 _add(pot, "travel", item.get("currency"), item.get("amount"), event.currency)
-    for item in (await session.scalars(select(EventBoothItemRecord).where(EventBoothItemRecord.event_id == event.id))).all():
-        if item.status != "covered_by_package":
+    for item in (await session.scalars(select(EventBoothItemRecord).where(EventBoothItemRecord.event_id == event.id))).all() if "booth" not in off else []:
+        if item.status not in ("covered_by_package", "not_needed"):
             _add(pot, "booth", item.currency, item.amount, event.currency)
     for qty, unit, currency in (await session.execute(
         select(EventGoodiesAllocRecord.qty, GoodiesInventoryRecord.unit_amount, GoodiesInventoryRecord.currency).join(GoodiesInventoryRecord, GoodiesInventoryRecord.id == EventGoodiesAllocRecord.item_id).where(EventGoodiesAllocRecord.event_id == event.id)
-    )).all():  # fmt: skip
+    )).all() if "goodies" not in off else []:  # fmt: skip
         if unit is not None:
             _add(pot, "goodies", currency, Decimal(str(unit)) * int(qty or 0), event.currency)
-    for shipment in (await session.scalars(select(EventShipmentRecord).where(EventShipmentRecord.event_id == event.id))).all():
+    for shipment in (await session.scalars(select(EventShipmentRecord).where(EventShipmentRecord.event_id == event.id))).all() if "shipments" not in off else []:
+        if shipment.status == "not_needed":
+            continue
         _add(pot, "shipping", shipment.currency, shipment.amount, event.currency)
     return {group: dict(sorted(cents.items())) for group, cents in pot.items() if cents}
 

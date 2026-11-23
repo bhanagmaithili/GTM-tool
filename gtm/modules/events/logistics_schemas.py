@@ -12,13 +12,13 @@ from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
 ItemStatus = Literal["pending", "done", "not_needed"]
-BoothStatus = Literal["have", "covered_by_package", "to_buy", "to_ship"]
+BoothStatus = Literal["have", "covered_by_package", "to_buy", "to_ship", "not_needed"]  # not_needed is shown as "Not Applicable"
 Location = Literal["sf_office", "india_office"]
 Kind = Literal["brochure", "kit", "swag", "premium", "uniform", "other"]
 Condition = Literal["new", "good", "worn", "damaged"]
-ShipmentStatus = Literal["planned", "booked", "in_transit", "delivered", "returned"]
+ShipmentStatus = Literal["planned", "booked", "in_transit", "delivered", "returned", "not_needed"]
 PromotionType = Literal["post", "ad", "email", "landing", "tag", "signature"]
-PromotionStatus = Literal["planned", "in_progress", "done"]
+PromotionStatus = Literal["planned", "in_progress", "done", "not_needed"]
 Region = Literal["california", "central_us", "east_coast", "london", "other"]
 Group = Literal["Structure", "Furniture", "Power and screens", "Engagement", "Small items", "Organiser services"]
 
@@ -298,8 +298,13 @@ class LogisticsSummary(BaseModel):
     onsite_total: int
 
 
+class SectionChange(BaseModel):
+    not_applicable: bool = Field(description="True marks the whole section Not Applicable for this event (its rows are kept); false brings it back.")
+
+
 class Logistics(BaseModel):
     can_edit: bool
+    not_applicable: list[str] = Field(default_factory=list, description="Section ids marked Not Applicable for this event: travel, booth, goodies, shipments, promotion, onsite. They never count as incomplete.")
     event_type: str = Field(default="tradeshow", description="The event's type: a roundtable or webinar has no booth, shipment, goodie or travel work.")
     summary: LogisticsSummary
     travellers: list[Traveller]
