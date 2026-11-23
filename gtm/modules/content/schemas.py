@@ -195,6 +195,18 @@ class CheckRow(BaseModel):
     flags: list[CheckFlag] = Field(default_factory=list, description="What it flagged under this check.")
 
 
+class PieceGap(BaseModel):
+    """The AI answers gap this piece was made to close (a finding of the AI answers audit): what AI engines are asked and who they cite instead."""
+
+    id: uuid.UUID
+    question: str = Field(description="The question (prompt) that cites a competitor and not Beacon: the gap's title.")
+    engine: str | None = Field(None, description="The AI engine that was asked.")
+    cited_instead: list[str] = Field(default_factory=list, description="Who the engine cites instead of Beacon.")
+    first_seen: date | None = Field(None, description="The day the gap was first seen, in IST.")
+    seen_weeks: int | None = Field(None, description="How many weeks the gap has been seen.")
+    url: str = Field(description="Where the gap is shown: the AI answers page.")
+
+
 class ContentPiece(BaseModel):
     id: uuid.UUID
     kind: Kind
@@ -231,6 +243,7 @@ class ContentPiece(BaseModel):
     check_issues: list[CheckIssue] = Field(default_factory=list, description="What the Checker found, when it said anything.")
     check_at: datetime | None = Field(None, description="When the Checker's answer came in.")
     check_summary: str | None = Field(None, description="The Checker's one-paragraph note for the approver, when it sent one.")
+    gap: PieceGap | None = Field(None, description="The AI answers gap this piece closes; empty for every other piece (a Website fix keeps its own finding panel).")
     check_rows: list[CheckRow] = Field(default_factory=list, description="The Checker's answer one check at a time (passes included), for the plain-words panel; empty when it sent no per-check list. Display only.")
     check_stale: bool = Field(False, description="The text was edited after the Checker last read it, so its verdict may no longer hold.")
     can_recheck: bool = Field(False, description="You may ask the Checker to read this draft again (its author, owner or an admin, on a draft the agent pipeline made). A paid Studio run: the button asks first.")

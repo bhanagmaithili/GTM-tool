@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import checkers, draft_text, piece_files, piece_types
+from gtm.modules.content import checkers, draft_text, piece_files, piece_gap, piece_types
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import ContentPiece, MissingField
 from gtm.modules.marketing_plan import channel_types
@@ -115,7 +115,9 @@ async def decorate(session: AsyncSession, pieces: list[Piece], items: list[Conte
     """Fill the new-flow fields on the read: the piece's own cta/editor, whether its channel is on the new flow, the editor to open, and what is still missing."""
     on = await records(session)
     n_files = await piece_files.counts(session, [p.id for p in pieces]) if on else {}
+    gaps = await piece_gap.of_pieces(session, pieces)  # the AI answers gap a piece closes: one query for the list
     for piece, item in zip(pieces, items, strict=True):
+        item.gap = gaps.get(piece.finding_id) if piece.finding_id else None
         record = record_of(on, piece.channel) if on else None
         if record is not None:  # an old channel reads exactly as before: no call to action or editor choice of its own
             item.cta_text, item.cta_route, item.editor = piece.cta_text, piece.cta_route, piece.editor
