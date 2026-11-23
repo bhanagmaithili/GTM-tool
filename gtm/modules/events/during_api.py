@@ -10,9 +10,11 @@ from sqlalchemy import select
 
 from gtm.modules.events import during_agents as agents
 from gtm.modules.events import during_capture as capture
+from gtm.modules.events import during_csv_upload as csv_upload
 from gtm.modules.events import during_debrief as debrief
 from gtm.modules.events import during_ended as ended
 from gtm.modules.events import during_scan_import as scan_import
+from gtm.modules.events.during_csv_schemas import CsvUploadResult
 from gtm.modules.events.during_models import EventBriefDraftRecord
 from gtm.modules.events.during_schemas import (
     BriefDraft, BriefRun, CaptureIn, CaptureOut, ConvertOut, DebriefRun, DebriefView, DuringSettings, EndStatuses, EventLead, Guest, GuestEdit, GuestIn, LeadEdit, LeadEnd, Started, TodayEvent, TouchIn,
@@ -76,6 +78,31 @@ async def import_scan_file(event_id: uuid.UUID, session: DbSession, actor: Curre
     except ValueError as exc:
         raise Unprocessable(str(exc)) from exc
     await session.rollback() if dry_run else await session.commit()
+    return result
+
+
+@router.get("/during/csv-template", response_class=Response)
+async def csv_template(actor: CurrentActor) -> Response:
+    """The sample file for the booth capture CSV upload: the seven columns it reads, with two example rows."""
+    _works(actor)
+    return Response(csv_upload.TEMPLATE, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{csv_upload.TEMPLATE_NAME}"'})
+
+
+@router.post("/{event_id}/csv-upload", response_model=CsvUploadResult)
+async def upload_leads_csv(event_id: uuid.UUID, session: DbSession, actor: CurrentActor, file: UploadFile = File(...), dry_run: bool = True) -> CsvUploadResult:
+    """A CSV from the team's scanning tool into this event's leads. Dry run is the default and writes nothing. The import skips people already event leads, never creates one twice,
+    and gives an existing account or contact the event's name as a tag. Nothing is sent."""
+    _works(actor)
+    event = await capture.get_event(session, event_id)
+    content = await file.read(csv_upload.MAX_BYTES + 1)
+    if len(content) > csv_upload.MAX_BYTES:
+        raise Unprocessable(f"That file is too large ({csv_upload.MAX_BYTES // (1024 * 1024)} MB at most).")
+    try:
+        result = await csv_upload.run(session, actor, event, content, dry_run=dry_run, filename=file.filename)
+    except ValueError as exc:
+        raise Unprocessable(str(exc)) from exc
+    if dry_run:
+        await session.rollback()
     return result
 
 

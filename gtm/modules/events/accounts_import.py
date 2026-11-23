@@ -47,16 +47,28 @@ def _cell(cells: list[str], at: int | None) -> str:
     return cells[at] if at is not None and at < len(cells) else ""
 
 
+def read_numbered(text: str) -> list[tuple[int, list[str]]]:
+    """CSV text as (line number, trimmed cells): a BOM is dropped, the delimiter (comma, semicolon or tab) is sniffed, quoted cells keep their commas, blank rows go.
+
+    The one reader for an uploaded list; the event lead upload (during_csv_upload) reads its file through it too, and shows people the line they will find in their file."""
+    text = text.lstrip("\ufeff")
+    try:
+        dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel
+    reader = csv.reader(io.StringIO(text), dialect)
+    return [(reader.line_num, [c.strip() for c in line]) for line in reader if any(c.strip() for c in line)]
+
+
+def read_table(text: str) -> list[list[str]]:
+    return [cells for _, cells in read_numbered(text)]
+
+
 def read_rows(body: ImportIn) -> list[ImportRow]:
     """The rows the caller sent, or the ones in its CSV text (comma, semicolon or tab; a header row names the columns)."""
     rows = list(body.rows)
     if body.csv and body.csv.strip():
-        text = body.csv.lstrip("﻿")
-        try:
-            dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t")
-        except csv.Error:
-            dialect = csv.excel
-        table = [[c.strip() for c in line] for line in csv.reader(io.StringIO(text), dialect) if any(c.strip() for c in line)]
+        table = read_table(body.csv)
         if not table:
             return rows
         name_at, domain_at, role_at = (_header(table[0], h) for h in (_NAME_HEADERS, _DOMAIN_HEADERS, _ROLE_HEADERS))

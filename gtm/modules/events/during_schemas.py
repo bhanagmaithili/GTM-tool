@@ -23,7 +23,7 @@ class CaptureIn(BaseModel):
     phone: str | None = Field(None, max_length=60)
     rating: Rating
     note: str | None = Field(None, max_length=4000, description="Typed (or dictated) note.")
-    source: Literal["phone", "scan"] = "phone"
+    source: Literal["phone", "scan", "csv"] = "phone"
 
 
 class AccountMatch(BaseModel):
