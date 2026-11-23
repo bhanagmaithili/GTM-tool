@@ -10,7 +10,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import links, roles
+from gtm.modules.content import comments, links, roles
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import ChainDelegate, ChainDelegateIn, ChainState, ChainStep, ChainStepIn
@@ -126,6 +126,7 @@ async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
     from gtm.modules.content import new_flow_chain  # noqa: PLC0415
 
     if (own := await new_flow_chain.chain_for(session, piece)) is not None:  # an AI answers slot piece: the channel's own steps (Author review, then Approval), never the Post chain
+        own = await _without_sender(session, actor, piece, own)  # the sender's own Author review is done by sending
         piece.chain, piece.chain_step, piece.approver_id = own, 0, uuid.UUID(own[0]["approver_id"])
         return
     every = (await stored(session)).get(piece.kind) or []
@@ -172,16 +173,20 @@ async def _without_sender(session: AsyncSession, actor: Actor, piece: Piece, cha
     """Nobody is asked to approve a piece they sent for review themselves: the steps at the FRONT of the chain whose person is the sender are skipped, and the next step goes first. Works with any chain.
 
     Only while someone else is left to approve (if the sender is the only person in the chain the steps stay and the existing rule applies: a Head approval seat takes over, else an admin
-    has to send it). A step the author signs off on purpose (role "author") stops the skipping and is never dropped. A step further along that is the sender's keeps its old rule (the Head
+    has to send it). The author's own sign-off ("author" role: the Post chain's Writer check, a new-flow channel's Author review) is skipped too when the sender is the author: sending it IS that check, so the piece goes straight to the next person. A step further along that is the sender's keeps its old rule (the Head
     seat takes it, row 3), so a check is never lost from the middle of a chain. Each skipped step is written on the piece's history."""
-    sender, skipped = str(actor.user_id), 0
-    while skipped < len(chain) and chain[skipped]["approver_id"] == sender and chain[skipped].get("role") != "author":
+    sender, skipped, own_check = str(actor.user_id), 0, False
+    while skipped < len(chain) and chain[skipped]["approver_id"] == sender:
+        if chain[skipped].get("role") != "author" and own_check:
+            break  # after the sender's own check, a later step of theirs keeps its old rule (the Head seat takes it)
+        own_check = own_check or chain[skipped].get("role") == "author"
         skipped += 1
     kept = chain[skipped:]
     if not skipped or not any(c["approver_id"] != sender for c in kept):
         return chain
     for c in chain[:skipped]:
-        session.add(Event(piece_id=piece.id, kind="comment", by_id=actor.user_id, body=f"Skipped: {c['label']}. You sent this piece for review yourself, so you are not asked to approve it as well.", created_at=utc_now_naive()))
+        said = "You sent it, so your own check is done." if c.get("role") == "author" else f"Skipped: {c['label']}. You sent this piece for review yourself, so you are not asked to approve it as well."
+        session.add(Event(piece_id=piece.id, kind="comment", by_id=actor.user_id, body=comments.encode(said, closed=True), created_at=utc_now_naive()))
     return kept
 
 

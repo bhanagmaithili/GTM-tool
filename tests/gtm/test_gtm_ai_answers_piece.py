@@ -53,11 +53,9 @@ async def test_the_approval_chain_is_the_channels_own_steps_and_the_approver_can
     seq = (await run_template.of_run(db_session, run)).seq
     piece = await agent.ensure_piece(db_session, seq, run, author, datetime(2026, 12, 8, 9))
     await chains.start(db_session, SimpleNamespace(user_id=author, is_admin=False), piece)
-    assert [(c["label"], c["approver_id"], c["role"]) for c in piece.chain] == [("Author review", str(author), "author"), ("Approval", str(head), None)]  # not Writer check + Head approval
-    assert piece.chain_step == 0 and piece.approver_id == author
+    assert [(c["label"], c["approver_id"], c["role"]) for c in piece.chain] == [("Approval", str(head), None)]  # not Writer check + Head approval; the author's own Author review is done by sending
+    assert piece.chain_step == 0 and piece.approver_id == head
     piece.status = "in_review"
-    assert (await step_person.piece_people(db_session, piece))[1] == frozenset({author})  # the author's own step is current: Raghav's is not
-    piece.chain_step, piece.approver_id = 1, head
     assert (await step_person.piece_people(db_session, piece))[1] == frozenset({head})  # his step is current: he may approve
 
 

@@ -163,9 +163,7 @@ async def test_roles_resolve_on_the_server_an_unfilled_optional_step_is_skipped_
     await _chain(api, admin, "post", [{"label": "Answerer", "role": "named_answerer", "optional": True}, {"label": "Author sign-off", "role": "author"}, {"label": "Raghav", "approver_id": str(raghav)}])
     post = await _draft(api, founder_h, "post")
     sent = (await api.post(f"{PIECES}/{post}/submit", headers=founder_h)).json()
-    assert [c["label"] for c in sent["chain"]] == ["Author sign-off", "Raghav"] and sent["approver"]["id"] == str(founder) and sent["can_review"] is True
-    second = (await api.post(f"{PIECES}/{post}/approve", headers=founder_h)).json()  # the author may sign off their own post at the author step only
-    assert second["approver"]["id"] == str(raghav) and second["can_review"] is False
+    assert [c["label"] for c in sent["chain"]] == ["Raghav"] and sent["approver"]["id"] == str(raghav) and sent["can_review"] is False  # sending is the founder's own sign-off: straight to Raghav
     assert (await api.post(f"{PIECES}/{post}/approve", headers=founder_h)).status_code == 403
     assert (await api.post(f"{PIECES}/{post}/approve", headers=raghav_h)).json()["status"] == "approved"
 

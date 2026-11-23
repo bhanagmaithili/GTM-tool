@@ -30,9 +30,8 @@ async def test_a_founder_post_goes_to_the_person_it_is_for_after_the_writers_che
     pid = (await api.post(PIECES, headers=mine, json={"title": "Why we built Beacon", "kind": "founder_post", "body": "x", "byline_id": str(founder)})).json()
     assert pid["byline"]["id"] == str(founder)
     sent = (await api.post(f"{PIECES}/{pid['id']}/submit", headers=mine)).json()
-    assert [c["label"] for c in sent["chain"]] == ["Writer check", "Byline check"] and sent["approver"]["id"] == str(author)  # the writer's own check first
-    step = (await api.post(f"{PIECES}/{pid['id']}/approve", headers=mine)).json()
-    assert step["status"] == "in_review" and step["approver"]["id"] == str(founder)
+    assert [c["label"] for c in sent["chain"]] == ["Byline check"] and sent["approver"]["id"] == str(founder)  # sending is the writer's own check: it goes straight to the person it is for
+    assert author != founder
     assert (await api.post(f"{PIECES}/{pid['id']}/approve", headers=founder_h)).json()["status"] == "approved"
 
 

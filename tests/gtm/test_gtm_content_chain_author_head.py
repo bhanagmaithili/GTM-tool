@@ -15,12 +15,11 @@ async def test_an_author_who_is_the_seo_approver_hands_that_step_to_the_head_and
     assert sent.status_code == 200, sent.text
     body = sent.json()
     assert body["status"] == "in_review"
-    assert [c["label"] for c in body["chain"]] == ["Writer check", "SEO check", "Head approval"]
-    assert [c["approver"]["id"] for c in body["chain"]] == [str(vinay), str(raghav), str(raghav)]  # the writer's own check stays theirs; the SEO step moved to the head
+    assert [c["label"] for c in body["chain"]] == ["SEO check", "Head approval"]
+    assert [c["approver"]["id"] for c in body["chain"]] == [str(raghav), str(raghav)]  # sending is the writer's own check; the SEO step moved to the head
     notes = [e["body"] for e in body["events"] if e["kind"] == "comment"]
     assert any("approves this step because you wrote it" in n and "SEO check" in n for n in notes)
 
-    assert (await api.post(f"{PIECES}/{pid}/approve", headers=vinay_h)).status_code == 200  # the writer's own sign-off
     assert (await api.post(f"{PIECES}/{pid}/approve", headers=vinay_h)).status_code == 403  # the author cannot approve the step that moved to the head
     assert (await api.post(f"{PIECES}/{pid}/approve", headers=raghav_h)).status_code == 200  # the head takes the SEO step...
     final = (await api.post(f"{PIECES}/{pid}/approve", headers=raghav_h)).json()  # ...then his own
