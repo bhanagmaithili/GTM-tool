@@ -32,7 +32,6 @@ from gtm.modules.prospects.schemas import (
     TheirTime,
     ZoneCount,
 )
-from gtm.platform import workspace
 from gtm.platform.assigned_window import AssignedWithin, assigned_cutoff
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -120,7 +119,7 @@ async def prospect_filters(
         outreach=outreach,
         origin=origin,
         followup=followup,
-        assigned_since=None if workspace.current() == workspace.PARTNER else assigned_cutoff(assigned_within),
+        assigned_since=assigned_cutoff(assigned_within),
         calls=calls,
         meetings_booked=meetings_booked,
         emails_opened=emails_opened,

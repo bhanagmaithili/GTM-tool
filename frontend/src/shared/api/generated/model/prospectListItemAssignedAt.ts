@@ -6,6 +6,6 @@
  */
 
 /**
- * When the current AE or SDR was assigned; None when that was before it was recorded, or nobody owns them. Partnerships' owners live on the company, so None there.
+ * When the current AE or SDR was assigned; None when that was before it was recorded, or nobody owns them. In Partnerships, the date the company's partner AE or SDR was assigned.
  */
 export type ProspectListItemAssignedAt = string | null;

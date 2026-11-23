@@ -45,7 +45,7 @@ export interface ProspectListState extends Record<ListField, string[]> {
   mine: boolean;
   origin: "" | (typeof ORIGINS)[number];
   followup: "" | (typeof FOLLOWUPS)[number];
-  /** Given to their current AE or SDR in the last 7, 30 or 90 days (Sales only). */
+  /** Given to their current AE or SDR in the last 7, 30 or 90 days (in Partnerships, to their company's partner AE or SDR). */
   assigned: "" | AssignedWindow;
   calls: "" | (typeof CALLS)[number];
   meetings: boolean;

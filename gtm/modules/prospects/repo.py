@@ -23,7 +23,7 @@ from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.prospects.ceo import is_ceo_sql
-from gtm.modules.prospects import deciders, followups, lifecycle, zone_trust
+from gtm.modules.prospects import assigned, deciders, followups, lifecycle, zone_trust
 from gtm.modules.prospects.designation import clause as designation_clause
 from gtm.modules.rep_tags.filters import person_tagged
 from gtm.modules.prospects.models import ProspectRecord as P
@@ -237,7 +237,7 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         stmt = stmt.where(P.id.in_(f.ids))
     if f.account_id:
         stmt = stmt.where(P.company_id == f.account_id)
-    stmt = stmt.where(P.assigned_at >= f.assigned_since) if f.assigned_since else stmt
+    stmt = assigned.since(stmt, f.assigned_since)
     if f.outreach == "late":
         stmt = stmt.where(P.id.in_(late_people(late_before(utc_now_naive()))))
     account_statuses = tuple(s.lower() for s in f.account_statuses)
@@ -372,7 +372,7 @@ SORTS = {
     "company_desc": lambda: (func.lower(func.coalesce(A.name, "")).desc(), P.id.desc()),
     "touched": lambda: (last_touch().desc().nulls_last(), P.id.desc()),
     "touched_asc": lambda: (last_touch().asc().nulls_first(), P.id.desc()),
-    "assigned_desc": lambda: (P.assigned_at.desc().nulls_last(), P.id.desc()),
+    "assigned_desc": lambda: (assigned.assigned_expr().desc().nulls_last(), P.id.desc()),
     "followup": lambda: (P.next_followup_at.asc().nulls_last(), P.id.desc()),
 }
 

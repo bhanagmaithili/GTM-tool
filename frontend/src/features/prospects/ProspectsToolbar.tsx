@@ -148,7 +148,7 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
       <MultiSelect label="Email" options={EMAIL_STATES} value={state.email} onChange={(email) => update({ email })} />
       <SelectChip label="Phone" options={PHONES} value={state.phone} onChange={(phone) => update({ phone: phone as ProspectListState["phone"] })} />
       <SelectChip label="Follow-up" options={FOLLOWUPS} value={state.followup} onChange={(followup) => update({ followup: followup as ProspectListState["followup"] })} />
-      {inPartnerships ? null : <SelectChip label="Assigned" options={ASSIGNED_OPTIONS} value={state.assigned} onChange={(assigned) => update({ assigned: assigned as ProspectListState["assigned"] })} />}
+      <SelectChip label="Assigned" options={ASSIGNED_OPTIONS} value={state.assigned} onChange={(assigned) => update({ assigned: assigned as ProspectListState["assigned"] })} />
       <SelectChip label="Calls" options={CALLS} value={state.calls} onChange={(calls) => update({ calls: calls as ProspectListState["calls"] })} />
       <MultiSelect label="LinkedIn" options={[{ value: "not_contacted", label: "Not contacted" }, ...filterOptions(options?.linkedin_statuses)]} value={state.linkedin} onChange={(linkedin) => update({ linkedin })} />
       {second ? null : event}

@@ -6,7 +6,6 @@ import type { ProspectListItem, ProspectOptions, TeamMember } from "@/shared/api
 import type { ColumnOption } from "@/shared/lib/columns";
 import { formatDateTime, formatRelative, humanize } from "@/shared/lib/format";
 import { labelOf } from "@/shared/lib/picklists";
-import { requestWorkspace } from "@/shared/session/workspace";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import { AssignedCell } from "@/features/accounts/AssignedCell";
 import type { AccountsPersona } from "@/features/accounts/persona";
@@ -125,8 +124,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       header: "Assigned",
       enableSorting: true,
       meta: DESK,
-      // Partnerships' owners live on the company, so there is no date to show there.
-      cell: ({ row: { original: p } }) => <AssignedCell at={p.assigned_at} owned={requestWorkspace() !== "partner" && Boolean(p.owner || p.sdr)} />,
+      cell: ({ row: { original: p } }) => <AssignedCell at={p.assigned_at} owned={Boolean(p.owner || p.sdr)} />,
     },
     { id: "team", header: "Team", meta: DESK, cell: ({ row: { original: p } }) => <ProspectTeamCell prospect={p} team={ctx.team} canAssign={ctx.canAssign(p)} /> },
     {

@@ -15,7 +15,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs import domain_fit, email_views
 from gtm.modules.prospect_runs.email_doubts import elsewhere
 from gtm.modules.prospect_runs.vocabulary import CONFLICTS_KEY, PROSPECTING_KEY
-from gtm.modules.prospects import campaigns, followups, lifecycle, repo, summary
+from gtm.modules.prospects import assigned, campaigns, followups, lifecycle, repo, summary
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects import zone_trust
@@ -135,7 +135,7 @@ def _item_fields(p: ProspectRecord, account: AccountRef | None, owner, sdr, call
         "last_touch_at": touched,
         "next_followup_at": p.next_followup_at,
         "created_at": p.created_at,
-        "assigned_at": None if workspace.current() == workspace.PARTNER else p.assigned_at,
+        "assigned_at": p.assigned_at,
         "buying_role": p.buying_role,
         "prospect_status": p.prospect_status,
         "email_grade": p.email_grade,
@@ -153,10 +153,15 @@ async def list_prospects(session: AsyncSession, filters: ProspectFilters, sort: 
     items = []
     enrolled = await campaigns.current_for(session, [row[0].id for row in rows])
     fit = await domain_fit.lookup(session, {row[0].company_id for row in rows})
+    in_partnerships = workspace.current() == workspace.PARTNER
+    partner_dates = await assigned.partner_dates(session, {row[0].company_id for row in rows})
     for p, name, domain, aliases, status, owner, sdr, calls, touched, worked_out, account_origin, account_channel, account_events in rows:
         account = AccountRef(id=p.company_id, name=name, domain=domain, status=status, lead_origin=account_origin, marketing_channel=account_channel, events=list(account_events or [])) if p.company_id and name else None
         mismatch = domain_mismatch(p.email, domain, aliases, fit.aliases(p.company_id)) if account else False
-        items.append(ProspectListItem(**_item_fields(p, account, owner, sdr, calls, touched, mismatch, worked_out), campaign=enrolled.get(p.id)))
+        fields = _item_fields(p, account, owner, sdr, calls, touched, mismatch, worked_out)
+        if in_partnerships:
+            fields["assigned_at"] = partner_dates.get(p.company_id)  # their company's partner AE/SDR date, not the sales one on the row
+        items.append(ProspectListItem(**fields, campaign=enrolled.get(p.id)))
     return Page(items=items, total=total, limit=paging.limit, offset=paging.offset)
 
 

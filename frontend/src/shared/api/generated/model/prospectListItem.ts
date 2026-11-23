@@ -34,7 +34,7 @@ import type { ProspectListItemTitle } from './prospectListItemTitle';
 
 export interface ProspectListItem {
   account: ProspectListItemAccount;
-  /** When the current AE or SDR was assigned; None when that was before it was recorded, or nobody owns them. Partnerships' owners live on the company, so None there. */
+  /** When the current AE or SDR was assigned; None when that was before it was recorded, or nobody owns them. In Partnerships, the date the company's partner AE or SDR was assigned. */
   assigned_at?: ProspectListItemAssignedAt;
   /** The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent. */
   buying_role: ProspectListItemBuyingRole;
