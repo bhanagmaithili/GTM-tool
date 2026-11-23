@@ -10,7 +10,6 @@ import { ApprovalSettingsDialog } from "../review/ApprovalSettingsDialog";
 import { NewPieceDialog } from "../review/NewPieceDialog";
 import { kindLabel, STATUS } from "../review/pieces";
 import type { PieceStatus } from "../piecepage/piecesListApi";
-import PublishPage from "../publish/PublishPage";
 import { TABS, rowTarget, tabOf, useTabCounts, useTabPieces } from "./piecesTabs";
 
 const EMPTY = { review: "Nothing is waiting on you.", pending: "Nothing is with another reviewer.", ready: "", published: "Nothing has been published yet.", all: "No pieces yet. Pieces appear here when a channel on the new flow starts one." } as const;
@@ -30,7 +29,8 @@ export default function PiecesPage() {
   const all = list.data?.rows ?? [];
   const q = search.trim().toLowerCase();
   const rows = all.filter((row) => (!mine || row.waiting_on_id === me.data?.id) && (!q || row.title.toLowerCase().includes(q)));
-  const ready = tab === "ready";
+  const shown = counts[tab] != null && !status && !channel && !list.isLoading && !list.isError ? { ...counts, [tab]: all.length } : counts; // a tab's number is the rows it shows
+  const groups = tab === "ready" ? [...new Set(rows.map((r) => r.channel ?? "No channel"))].sort() : [""]; // Ready to publish is grouped by where it goes: the channel
   const piece = params.get("piece");
   const navigate = useNavigate();
   const team = useListTeamMembers();
@@ -56,11 +56,11 @@ export default function PiecesPage() {
             {TABS.map((t) => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setParams(t.key === "review" ? {} : { tab: t.key }, { replace: true })}
                 className={`rounded-full border px-3 py-1 text-xs ${tab === t.key ? "border-accent bg-accent/10 font-medium text-fg" : "border-line-subtle bg-surface text-fg-muted hover:text-fg"}`}>
-                {t.label}{counts[t.key] != null ? <span className="ml-1 tabular-nums text-fg-subtle">{counts[t.key]}</span> : null}
+                {t.label}{shown[t.key] != null ? <span className="ml-1 tabular-nums text-fg-subtle">{shown[t.key]}</span> : null}
               </button>
             ))}
           </div>
-          {ready ? <PublishPage embedded /> : (
+          {(
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <SearchInput aria-label="Search pieces" placeholder="Search pieces" value={search} onChange={setSearch} />
@@ -82,8 +82,11 @@ export default function PiecesPage() {
               {list.isError ? <ErrorState title="Pieces isn't open to you yet" description="Ask an admin to turn the new flow on for your channels." /> : null}
               {!list.isLoading && !list.isError && all.length === 0 && !status && !channel ? <EmptyState title={EMPTY[tab]} /> : null}
               {!list.isLoading && !list.isError && rows.length === 0 && (all.length > 0 || status || channel) ? <EmptyState title="No piece matches" description="Change a filter to see more." /> : null}
-              <ul className="flex flex-col gap-2" aria-label="Pieces">
-                {rows.map((row) => (
+              {groups.map((group) => (
+              <div key={group} className="flex flex-col gap-2">
+              {group ? <h3 className="text-sm font-medium">{group}</h3> : null}
+              <ul className="flex flex-col gap-2" aria-label={group ? `Pieces for ${group}` : "Pieces"}>
+                {rows.filter((row) => !group || (row.channel ?? "No channel") === group).map((row) => (
                   <li key={row.piece_id} className="min-w-0 overflow-hidden rounded-lg border border-line-subtle bg-surface">
                     <Link to={rowTarget(row)} className="flex min-w-0 flex-wrap items-center justify-between gap-2 break-words px-3 py-2.5 hover:bg-surface-overlay">
                       <span className="flex min-w-0 flex-col">
@@ -99,6 +102,8 @@ export default function PiecesPage() {
                   </li>
                 ))}
               </ul>
+              </div>
+              ))}
             </>
           )}
         </div>

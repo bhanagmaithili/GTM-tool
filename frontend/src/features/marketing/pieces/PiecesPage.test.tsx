@@ -12,7 +12,6 @@ const who = vi.hoisted(() => ({ admin: false }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "me1", is_admin: who.admin } }) }));
 vi.mock("../review/ApprovalSettingsDialog", () => ({ ApprovalSettingsDialog: () => <p>Approval settings dialog</p> }));
 vi.mock("../review/NewPieceDialog", () => ({ NewPieceDialog: () => <p>New piece dialog</p> }));
-vi.mock("../publish/PublishPage", () => ({ default: ({ embedded }: { embedded?: boolean }) => <p>Publish body{embedded ? " (embedded)" : ""}</p> }));
 
 const row = (more: Record<string, unknown> = {}) => ({ piece_id: "p1", title: "Encore launch", kind: "article", channel: "Blog articles", status: "in_review", waiting_on: "Raghav", waiting_on_id: "me1", author: "Harika", updated_at: "2026-11-20T05:00:00", ...more });
 const Where = () => { const l = useLocation(); const back = useNavigate(); return <div><p>Piece page {l.pathname.split("/").pop()}</p><button type="button" onClick={() => back(-1)}>Back</button></div>; };
@@ -77,19 +76,22 @@ describe("PiecesPage", () => {
     show([row()]);
     await screen.findByText("Encore launch");
     const tabs = screen.getAllByRole("tab").map((t) => [t.textContent, t.getAttribute("aria-selected")]);
-    expect(tabs).toEqual([["To review3", "true"], ["Pending approval5", "false"], ["Ready to publish2", "false"], ["Published4", "false"], ["All9", "false"]]);
+    expect(tabs).toEqual([["To review1", "true"], ["Pending approval5", "false"], ["Ready to publish2", "false"], ["Published4", "false"], ["All9", "false"]]);
     expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-pieces?view=review");
     expect(screen.queryByLabelText("Where it is")).toBeNull(); // the tab says where; only All keeps the dropdowns
     expect(screen.queryByLabelText("Waiting on")).toBeNull();
   });
 
-  it("Ready to publish is the Publish page's content moved in as the tab body (embedded, no second page header)", async () => {
-    show([], "/?tab=ready");
-    expect(await screen.findByText("Publish body (embedded)")).toBeTruthy();
-    expect(screen.queryByLabelText("Search pieces")).toBeNull();
+  it("Ready to publish and Published list view=ready / view=published rows (no staged, draft or test rows), Ready grouped by channel, and each tab's number equals the rows shown", async () => {
+    show([row({ status: "approved", piece_id: "p1", title: "Ready one" }), row({ status: "approved", piece_id: "p2", title: "Ready two", channel: "LinkedIn" })], "/?tab=ready");
+    expect(await screen.findByRole("link", { name: /Ready one/ })).toBeTruthy();
+    expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-pieces?view=ready");
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Blog articles", "LinkedIn"]);
+    expect(screen.getAllByRole("link", { name: /Ready/ })).toHaveLength(2);
+    expect(screen.getByRole("tab", { name: /^Ready to publish/ }).textContent).toBe("Ready to publish2"); // the count equals the two rows, not the stale 2 by chance
     await userEvent.click(screen.getByRole("tab", { name: /^Published/ }));
     await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/v2/content-pieces?view=published"));
-    expect(screen.queryByText(/Publish body/)).toBeNull();
+    await waitFor(() => expect(screen.getByRole("tab", { name: /^Published/ }).textContent).toBe("Published2"));
   });
 
   it("every row opens its piece page, an approved one too (the Publish card is on the page)", async () => {
