@@ -19,11 +19,20 @@ function pointerOf(status: string, flow: { kind: string }[], chainAt: number | n
   return found < 0 ? flow.length : found;
 }
 
+/** The author's writing step in the run's own steps: the Draft/Write step, else the author's own review step, else the first review step; never the theme, topic or research steps before it. */
+export function writingIndex(flow: FlowStep[], author?: string | null): number {
+  const by = (test: (step: FlowStep) => boolean) => flow.findIndex(test);
+  const found = [by((s) => /^(draft|write|writing)\b/i.test(s.label)), by((s) => s.kind === "review" && !!author && s.person === author), by((s) => s.kind === "review"), by((s) => s.kind !== "theme_request" && !/research|topic|theme/i.test(s.label))].find((i) => i >= 0);
+  return found ?? 0;
+}
+
 /** The channel's own steps (the run's copy, so they never change after Send for review), each with who does it and where the piece is. */
 function flowSteps(piece: ContentPieceDetail, flow: FlowStep[], attention?: string | null): Step[] {
   const named = (piece as { chain_step?: number | null }).chain_step; // the backend's own index when it sends one, else the first chain entry that is not done
   const chainAt = piece.chain.length === 0 ? null : typeof named === "number" ? named : Math.max(piece.chain.findIndex((entry) => entry.state !== "done"), 0);
-  const pointer = pointerOf(piece.status, flow, chainAt);
+  const withAuthor = piece.status === "draft" || piece.status === "sent_back" || (piece.status === "in_review" && !!piece.waiting_on_author); // the writing step is the author's: a draft, a sent-back piece, or one a reviewer's open comment sent back to the author
+  const publishAt = flow.findIndex((step) => step.kind === "publish" || /publish/i.test(step.label));
+  const pointer = withAuthor ? writingIndex(flow, piece.author?.name) : piece.status === "approved" ? (publishAt >= 0 ? publishAt : Math.max(flow.length - 1, 0)) : pointerOf(piece.status, flow, chainAt);
   const rounds = piece.events.filter((event) => event.kind === "sent_back").length;
   const steps: Step[] = flow.map((step, i) => ({ label: step.label, who: step.person, state: i < pointer ? "done" : i === pointer ? "current" : "waiting" }));
   const asset = assetStepOf(flow);
@@ -32,7 +41,11 @@ function flowSteps(piece: ContentPieceDetail, flow: FlowStep[], attention?: stri
   const first = steps.find((step) => step.state === "current") ?? steps[steps.length - 1];
   if (first && rounds && (piece.status === "draft" || piece.status === "sent_back")) first.note = `Sent back ${rounds} time${rounds === 1 ? "" : "s"}`;
   const now = steps.find((step) => step.state === "current");
+  if (withAuthor && piece.status === "in_review" && now) now.note = "A reviewer's comment is open: with the author";
   if (attention && now) Object.assign(now, { state: "attention", note: attention });
+  const waiting = (piece as { waiting_on?: { name?: string } | null }).waiting_on?.name; // the backend's ONE answer to who the piece waits on
+  const at = steps.find((step) => step.state === "current" || step.state === "attention");
+  if (at && waiting) at.who = waiting;
   return steps;
 }
 
@@ -44,7 +57,7 @@ export function currentPerson(steps: Step[]): string | null {
 /** An in-review piece with an open reviewer comment is with its author (the backend's waiting_on_author): the stepper puts "Now" on the author's own step, the earlier ones Done and the later ones waiting. */
 export function stepsOf(piece: ContentPieceDetail, attention?: string | null, flow?: FlowStep[]): Step[] {
   const steps = baseSteps(piece, attention, flow);
-  if (piece.status !== "in_review" || !piece.waiting_on_author || steps.length === 0) return steps;
+  if ((flow && flow.length > 0) || piece.status !== "in_review" || !piece.waiting_on_author || steps.length === 0) return steps;
   const mine = steps.findIndex((s) => !!piece.author?.name && s.who === piece.author.name && s.label !== "Ready to publish");
   const at = mine >= 0 ? mine : 0;
   return steps.map((s, i) => ({ ...s, state: i < at ? "done" : i === at ? "current" : "waiting", note: i === at ? "A reviewer's comment is open: with the author" : s.note }));

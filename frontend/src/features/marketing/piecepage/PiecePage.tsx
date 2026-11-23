@@ -94,7 +94,7 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
   const needsPerson = piece.can_edit && (piece.kind === "founder_post" || piece.chain.some((step) => step.role === "byline")); // the approval goes to the person it is written for
   const noAccount = (needsAccount && !piece.account) || (needsPerson && !piece.byline);
   const me = useMe();
-  const waitingOn = piece.waiting_on_author ? (piece.author?.name ?? "the author") : (currentPerson(stepsOf(piece, attention, flow)) ?? piece.owner?.name ?? null); // a reviewer's comment is open: it is with the author
+  const waitingOn = (piece as { waiting_on?: { name?: string } | null }).waiting_on?.name ?? (piece.waiting_on_author ? (piece.author?.name ?? "the author") : (currentPerson(stepsOf(piece, attention, flow)) ?? piece.owner?.name ?? null)); // a reviewer's comment is open: it is with the author
   const asAdmin = piece.can_review && !!me.data?.id && piece.approver?.id !== me.data.id; // the Approve button is only for the approver; an admin who is not the approver sees it labelled
 
   const assetStep = assetStepOf(flow);

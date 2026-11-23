@@ -117,7 +117,7 @@ describe("the channel's own steps", () => {
   const flow = [{ label: "Brief", kind: "theme_request", person: "Owner" }, { label: "Draft", kind: "agent", person: "Owner" }, { label: "Author review", kind: "review", person: "Harika" }, { label: "Approval", kind: "approve", person: "Raghav" }, { label: "Publish", kind: "publish", person: "Harika" }, { label: "Check it is live", kind: "publish", person: null }];
   it("steps follow the run's own steps and move with the status", () => {
     const states = (status: string) => stepsOf(piece({ status }) as never, null, flow).map((s) => s.state);
-    expect(states("draft")).toEqual(["done", "done", "current", "waiting", "waiting", "waiting"]);
+    expect(states("draft")).toEqual(["done", "current", "waiting", "waiting", "waiting", "waiting"]); // a draft is at the Draft (writing) step
     expect(states("in_review")).toEqual(["done", "done", "done", "current", "waiting", "waiting"]);
     expect(states("approved")).toEqual(["done", "done", "done", "done", "current", "waiting"]);
     expect(states("posted")).toEqual(["done", "done", "done", "done", "done", "done"]);
