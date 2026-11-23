@@ -5,10 +5,14 @@ import { getListEventAccountsQueryKey, matchEventAccount, rankEventNotAttending,
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { useCan } from "@/shared/session/me";
-import { Badge, Button, EmptyState, ErrorState, Skeleton, toast } from "@/shared/ui";
+import { Badge, Button, Checkbox, EmptyState, ErrorState, Skeleton, toast } from "@/shared/ui";
 
 import { SlotButton } from "../SlotRun";
 import { TierSegmentFilter, type TierSegment } from "@/features/accounts/TierSegmentFilter";
+import { EventAccountBulk } from "./EventAccountBulk";
+import { EventOwnerFilters } from "./EventAccountFilters";
+import { NO_OWNER_FILTER, ownersFit, type OwnerFilter } from "./ownerFilter";
+import { EventNotAFit } from "./EventNotAFit";
 import { crmState, matchLabel } from "./format";
 import { ImportAccountsDialog } from "./ImportAccountsDialog";
 import { OwnerPicker } from "./OwnerPicker";
@@ -36,6 +40,8 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
   const { data, isLoading, isError } = useListEventAccounts(eventId);
   const mayRank = useCan("manage_sourcing");
   const [narrow, setNarrow] = useState<TierSegment>({ abm_tier: [], segment: [] });
+  const [owners, setOwners] = useState<OwnerFilter>(NO_OWNER_FILTER);
+  const [picked, setPicked] = useState<string[]>([]);
   const { data: team } = useListTeamMembers();
   useEffect(() => setLimit(PAGE_SIZE), [group]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: getListEventAccountsQueryKey(eventId) });
@@ -49,9 +55,12 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
   };
   if (isLoading) return <Skeleton className="h-40" />;
   if (isError || !data) return <ErrorState title="Couldn't load this event's accounts" />;
-  const items = data.items.filter((item) => (!group || item.group === group) && fits(item, narrow));
+  const items = data.items.filter((item) => (!group || item.group === group) && fits(item, narrow) && ownersFit(item, owners));
   const shown = items.slice(0, limit);
   const members = team ?? [];
+  // Only what is on screen counts as ticked: a filter that hides a ticked company un-ticks it for the bulk action.
+  const ticked = items.filter((item) => picked.includes(item.id)).map((item) => item.id);
+  const toggle = (id: string, on: boolean) => setPicked(on ? [...picked, id] : picked.filter((x) => x !== id));
   return (
     <div className="flex flex-col gap-3" data-tour="event-accounts">
       <div className="flex flex-wrap items-center gap-2">
@@ -67,6 +76,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
         ))}
         {data.unowned ? <Badge tone="danger">{data.unowned} with no owner</Badge> : null}
         <TierSegmentFilter value={narrow} onChange={setNarrow} />
+        <EventOwnerFilters value={owners} onChange={setOwners} team={members} rows={data.items} />
       </div>
       {mayRank ? (
         <div className="flex min-w-0 flex-col gap-1" data-tour="event-rank-not-attending">
@@ -85,8 +95,15 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
           {!group ? <span className="text-xs text-fg-muted">Pick a group above first.</span> : <span className="text-xs text-fg-muted">For {GROUP_LABEL[group]}.</span>}
         </div>
       ) : null}
+      {data.can_edit && items.length ? (
+        <div className="flex flex-wrap items-center gap-3" data-tour="event-bulk">
+          <Checkbox label={`Tick all ${items.length} that match the filters`} checked={ticked.length === items.length} indeterminate={ticked.length > 0 && ticked.length < items.length} onChange={(on) => setPicked(on ? items.map((item) => item.id) : [])} />
+          <span className="text-xs text-fg-muted">{ticked.length ? null : `Tick all ${items.length} that match the filters`}</span>
+          {ticked.length ? <EventAccountBulk eventId={eventId} rows={ticked} team={members} onDone={(failed) => { setPicked(failed); void refresh(); }} /> : null}
+        </div>
+      ) : null}
       {items.length === 0 ? (
-        <EmptyState title="No accounts here yet" description="Import a list of past attendees or sponsors to start." />
+        <EmptyState title={owners.ae.length || owners.sdr.length || owners.status.length || group || narrow.abm_tier.length || narrow.segment.length ? "No accounts match these filters" : "No accounts here yet"} description="Import a list of past attendees or sponsors to start." />
       ) : (
         <div role="table" aria-label="Accounts for this event" className="rounded-md border border-line text-sm" data-layout="cards-below-lg">
           <div role="row" className={`${ROW_GRID} hidden bg-surface-overlay px-3 py-2 text-xs text-fg-muted`}>
@@ -102,7 +119,9 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
               const state = crmState(item);
               return (
                 <li key={item.id} role="row" className={`flex flex-col gap-2 px-3 py-3 ${ROW_GRID}`}>
-                  <div role="cell" className="min-w-0">
+                  <div role="cell" className="flex min-w-0 items-start gap-2">
+                    {data.can_edit ? <span className="pt-0.5"><Checkbox label={`Tick ${item.name}`} checked={ticked.includes(item.id)} onChange={(on) => toggle(item.id, on)} /></span> : null}
+                    <div className="min-w-0">
                     <div className="font-medium break-words text-fg">{item.name}</div>
                     {item.domain ? <div className="text-xs break-words text-fg-muted">{item.domain}</div> : null}
                     <div className="text-xs text-fg-muted">{matchLabel(item.match_kind)}</div>
@@ -112,6 +131,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
                         Same as {item.suggested_name}? Link it
                       </button>
                     ) : null}
+                    </div>
                   </div>
                   <div role="cell" className="flex flex-wrap items-center gap-1.5">
                     <Badge tone={GROUP_TONE[item.group]}>{GROUP_LABEL[item.group]}</Badge>
@@ -120,6 +140,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
                     <span className={CELL_LABEL}>In the CRM</span>
                     <Badge tone={state.tone}>{state.label}</Badge>
                     {state.detail ? <span className="text-xs break-words text-fg-muted">{state.detail}</span> : null}
+                    <EventNotAFit accountId={item.account_id} name={item.name} status={item.status} />
                   </div>
                   {(["ae", "sdr"] as const).map((slot) => (
                     <div key={slot} role="cell" className="flex min-w-0 flex-col gap-0.5">
