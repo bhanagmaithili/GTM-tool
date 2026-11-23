@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
@@ -113,6 +113,44 @@ describe("the Image button", () => {
     mount("Before\n\n![Logo](https://example.com/logo.png)\n\nAfter");
     fireEvent.click(screen.getByRole("button", { name: "Markdown source" }));
     expect((screen.getByLabelText("Draft (Markdown source)") as HTMLTextAreaElement).value).toContain("![Logo](https://example.com/logo.png)");
+  });
+});
+
+describe("the Image button with the piece's own files", () => {
+  const ID = "11111111-2222-3333-4444-555555555555";
+  const mountWith = (initial: string, resolveImage?: (src: string) => Promise<string | null>) => {
+    const ref = { current: null as Editor | null };
+    function F() {
+      const [value, setValue] = useState(initial);
+      return (<><RichTextField label="Draft" value={value} onChange={setValue} editorRef={ref} imageFiles={[{ id: ID, name: "cover.png" }]} resolveImage={resolveImage} /><output data-testid="stored">{value}</output></>);
+    }
+    render(<F />);
+    return ref;
+  };
+  it("lists the piece's image files first, and placing one writes ![name](crm-file:id)", () => {
+    mountWith("Words");
+    fireEvent.click(screen.getByRole("button", { name: "Image" }));
+    const select = screen.getByLabelText("Image source") as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)).toEqual(["cover.png", "A web address (https)"]);
+    expect(screen.queryByLabelText("Image address")).toBeNull(); // a file needs no address
+    fireEvent.click(screen.getByRole("button", { name: "Insert image" }));
+    expect(stored()).toContain(`![cover](crm-file:${ID})`);
+  });
+  it("switching to a web address asks for it (https only)", () => {
+    mountWith("Words");
+    fireEvent.click(screen.getByRole("button", { name: "Image" }));
+    fireEvent.change(screen.getByLabelText("Image source"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Image address"), { target: { value: "http://example.com/a.png" } });
+    fireEvent.click(screen.getByRole("button", { name: "Insert image" }));
+    expect(screen.getByRole("alert").textContent).toContain("https://");
+  });
+  it("the editor draws a crm-file image from the resolver, and an image the resolver cannot find as a plain box", async () => {
+    const resolve = (src: string) => Promise.resolve(src.includes(ID) ? "blob:from-crm" : null);
+    mountWith(`![Cover](crm-file:${ID})\n\n![Lost](crm-file:00000000-0000-0000-0000-000000000000)`, resolve);
+    await waitFor(() => expect(document.querySelector('.ProseMirror img[src="blob:from-crm"]')).toBeTruthy());
+    expect(await screen.findByText("Image not found: Lost")).toBeTruthy();
+    expect(stored()).toContain(`crm-file:${ID}`); // the stored text keeps the reference, never the blob
+    expect(stored()).not.toContain("blob:");
   });
 });
 

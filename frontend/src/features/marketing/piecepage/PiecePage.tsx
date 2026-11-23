@@ -28,6 +28,7 @@ import { kindLabel, STATUS } from "../review/pieces";
 import { stamp } from "../review/utcTime";
 import { isNewFlowPiece } from "../pieces/newFlowFlag";
 import { wantsRich } from "./wantsRich";
+import { CrmImages } from "./CrmImages";
 import { DocPage } from "./DocPage";
 import { commentData, commentsOf, openCount, useResolveComment } from "./commentModel";
 import { AccountPicker } from "./AccountPicker";
@@ -45,7 +46,7 @@ import type { FlowStep } from "./piecePageApi";
 import { usePieceDoor } from "./piecePageApi";
 
 const BACK = "/marketing/content/pieces";
-const RichTextField = lazy(() => import("../pieces/RichTextField").then((m) => ({ default: m.RichTextField }))); // loaded only when a rich draft is opened
+const PieceRichField = lazy(() => import("./PieceRichField")); // loaded only when a rich draft is opened
 const PAGE_KINDS = ["page", "article", "comparison_page"]; // the kinds DraftTabs reads as a JSON page draft
 
 /** The piece page (Phase 1, M-2.10): review and approval on one page. The owner's view edits and sends for review; the approver's view reads, comments, approves or sends back (a note is needed). Every button calls the existing approval endpoints; this page decides nothing. Opens only for a channel on the new flow. Nothing is posted from here. */
@@ -137,14 +138,14 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
           {needsAccount ? <AccountPicker piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} /> : null}
           {assetStep ? <AssetLink key={piece.link ?? ""} piece={piece} step={assetStep} busy={busy} save={(link) => void run(() => change.mutateAsync({ pieceId: piece.id, data: { link } }), link ? "Asset link saved" : "Asset link removed")} /> : null}
           <Field label="Draft" hint={lock ?? undefined}>
-            <DocPage comments={comments} editing={piece.can_edit && editing} canComment={piece.can_review || piece.status === "in_review" || piece.status === "sent_back"} busy={busy || resolve.isPending}
+            <CrmImages pieceId={piece.id}><DocPage comments={comments} editing={piece.can_edit && editing} canComment={piece.can_review || piece.status === "in_review" || piece.status === "sent_back"} busy={busy || resolve.isPending}
               onSend={(words, anchor) => run(() => comment.mutateAsync({ pieceId: piece.id, data: commentData(words, anchor) }), "Comment added")} onResolve={(id) => void run(() => resolve.mutateAsync(id), "Resolved")}>
               {piece.can_edit && editing ? (
                 structured ? <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit rich={isNewFlowPiece(piece)} factNames={piece.fact_names} rival={piece.competitor} />
-                : wantsRich(piece) ? <Suspense fallback={<Skeleton className="h-40 w-full" />}><RichTextField label="Draft" value={text} onChange={setText} marks={{ items: comments.filter((c) => !c.resolved && c.quote).map((c) => ({ id: c.id, quote: c.quote!, prefix: c.prefix, suffix: c.suffix })), active: null }} /></Suspense>
+                : wantsRich(piece) ? <Suspense fallback={<Skeleton className="h-40 w-full" />}><PieceRichField pieceId={piece.id} label="Draft" value={text} onChange={setText} marks={{ items: comments.filter((c) => !c.resolved && c.quote).map((c) => ({ id: c.id, quote: c.quote!, prefix: c.prefix, suffix: c.suffix })), active: null }} /></Suspense>
                 : <Textarea aria-label="Draft" rows={16} value={text} onChange={(event) => setText(event.target.value)} />
               ) : structured ? <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit={false} factNames={piece.fact_names} rival={piece.competitor} /> : <PlainDraft text={text} />}
-            </DocPage>
+            </DocPage></CrmImages>
           </Field>
           {piece.can_edit && !editing ? <div><Button onClick={() => setEditing(true)}>Edit</Button></div> : null}
           <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-line bg-surface py-2">

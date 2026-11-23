@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-import { Markdown } from "@/features/zippy/Markdown";
+import { ImageMarkdown as Markdown } from "@/features/marketing/piecepage/ImageMarkdown";
 import type { Draft } from "./parseDraft";
 import { dropRouteLinks, isRouteName } from "./routeLinks";
 import { stripSourceTags } from "./stripSourceTags";
