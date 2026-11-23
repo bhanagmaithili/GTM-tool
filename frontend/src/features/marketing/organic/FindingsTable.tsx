@@ -73,6 +73,7 @@ export function FindingsTable({ findings, hiddenCount, threshold, pages, lastRun
                   <td>
                     <div className="flex flex-wrap gap-2">
                       {f.status === "open" ? <>{f.task_id ? <Link className="inline-flex h-8 items-center text-brand underline" to={f.task_url ?? "/marketing/my-day"}>Open task</Link> : btn(f, "fix", "Fix it (make a task)")}{f.piece_url ? <Link className="inline-flex h-8 items-center text-brand underline" to={f.piece_url}>Open Website fix</Link> : btn(f, "add-to-plan", "Add to Plan")}{btn(f, "ignore", "Ignore", true)}</> : null}
+                      {f.status !== "open" && f.piece_url ? <Link className="inline-flex h-8 items-center text-brand underline" to={f.piece_url}>Open Website fix</Link> : null}
                       {f.status === "fixed" && f.flag === "please_check" ? <>{btn(f, "confirm-fixed", "Confirm fixed")}{btn(f, "still-wrong", "It is still wrong")}</> : null}
                     </div>
                   </td>

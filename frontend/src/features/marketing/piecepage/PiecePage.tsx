@@ -14,7 +14,6 @@ import {
   useSubmitContentPiece,
 } from "@/shared/api/generated/content/content";
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
-import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, Field, Input, Page, PageHeader, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { AcceptFail } from "../review/AcceptFail";
@@ -22,6 +21,7 @@ import { CheckerPanel } from "../review/CheckerPanel";
 import { PieceHistory } from "../review/PieceHistory";
 import { kindLabel, STATUS } from "../review/pieces";
 import { useMarkPosted } from "../publish/publishApi";
+import { stamp } from "../review/utcTime";
 import { AccountPicker } from "./AccountPicker";
 import { PersonPicker } from "./PersonPicker";
 import { AgentNote } from "./AgentNote";
@@ -149,7 +149,7 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
               <div><Button variant="primary" disabled={busy || markPosted.isPending || !address.trim()} onClick={() => void run(() => markPosted.mutateAsync({ pieceId: piece.id, url: address.trim() }), "Marked as posted")}>Mark as posted</Button></div>
             </section>
           ) : null}
-          {piece.status === "posted" ? <p className="text-sm text-fg-muted">Posted{piece.posted_at ? ` ${formatDateTime(piece.posted_at)}` : ""}{piece.posted_url ? ` at ${piece.posted_url}` : ""}.</p> : null}
+          {piece.status === "posted" ? <p className="text-sm text-fg-muted">Posted{piece.posted_at ? ` ${stamp(piece.posted_at)}` : ""}{piece.posted_url ? ` at ${piece.posted_url}` : ""}.</p> : null}
           {asking ? (
             <AcceptFail busy={busy} onCancel={() => setAsking(false)} onApprove={(reason) => { setAsking(false); void run(() => approve.mutateAsync({ pieceId: piece.id, data: { reason } }), "Approved"); }} />
           ) : null}

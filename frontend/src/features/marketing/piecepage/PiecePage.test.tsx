@@ -318,3 +318,12 @@ describe("an in-review piece follows its own chain, not the first approve step",
     expect(screen.queryByText("Waiting on Raghav")).toBeNull();
   });
 });
+
+
+describe("the Posted line is in IST", () => {
+  it("shows the time the History line shows, with IST, not the UTC time", async () => {
+    open(piece({ status: "posted", posted_at: "2026-11-22T23:32:00", posted_url: "https://example.com/p", can_review: false }));
+    expect(await screen.findByText(/^Posted Nov 23, 5:02 AM IST/)).toBeTruthy();
+    expect(screen.queryByText(/11:32 PM/i)).toBeNull();
+  });
+});
