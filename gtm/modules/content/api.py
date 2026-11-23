@@ -6,10 +6,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import account_pages, bell, chains, competitor, links, piece_extras, piece_fields, piece_files_api, posting, publish_api, recheck_api, research_notes, service, tool_publish_api, tool_publish_flow
+from gtm.modules.content import account_pages, bell, chains, comments, competitor, links, piece_extras, piece_fields, piece_files_api, pieces_view, posting, publish_api, recheck_api, research_notes, service, tool_publish_api, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content_sequences import measure_api
 from gtm.modules.content.models import ContentPieceRecord as Record
+from gtm.modules.content.comment_schemas import CommentIn
 from gtm.modules.content.schemas import ApproveIn, ContentPiece, ContentPieceChange, ContentPieceCounts, ContentPieceCreate, ContentPieceDetail, Say, Scope, Status
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -27,9 +28,14 @@ router.include_router(recheck_api.router)  # /{piece_id}/recheck: the Checker re
 
 
 @router.get("", response_model=list[ContentPiece])
-async def list_content_pieces(session: DbSession, actor: CurrentActor, scope: Annotated[Scope, Query()] = "mine", status: Status | None = None) -> list[ContentPiece]:
+async def list_content_pieces(
+    session: DbSession, actor: CurrentActor, scope: Annotated[Scope, Query()] = "mine", status: Status | None = None,
+    view: Annotated[pieces_view.View | None, Query(description="The Pieces page's tab: review (waiting on you), pending (in review with someone else), ready (approved, not posted), published (posted) or all. New-flow channels' pieces only; when given, `scope` is ignored.")] = None,
+) -> list[ContentPiece]:
     """Pieces for the Marketing team: waiting on you (mine), waiting for your approval, ones you drafted, or all."""
     service.require_marketing(actor)
+    if view:
+        return await service.items(session, actor, await pieces_view.rows(session, actor.user_id, view, status))
     return await service.items(session, actor, await service.listing(session, actor, scope, status))
 
 
@@ -37,7 +43,7 @@ async def list_content_pieces(session: DbSession, actor: CurrentActor, scope: An
 async def get_content_piece_counts(session: DbSession, actor: CurrentActor) -> ContentPieceCounts:
     service.require_marketing(actor)
     n = await service.counts(session, actor)  # every tab's number from the same queues as its rows, for any person
-    return ContentPieceCounts(waiting_on_me=n["waiting_on_me"], approving=n["to_approve"], ready_to_make_live=n["ready_to_make_live"], my_drafts=n["my_drafts"], all=n["all"])
+    return ContentPieceCounts(waiting_on_me=n["waiting_on_me"], approving=n["to_approve"], ready_to_make_live=n["ready_to_make_live"], my_drafts=n["my_drafts"], all=n["all"], **await pieces_view.counts(session, actor.user_id))
 
 
 @router.post("", response_model=ContentPieceDetail, status_code=201)
@@ -73,7 +79,8 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
     service.require_marketing(actor)
     piece = await service.get(session, piece_id)
     service.need(service.may_edit(actor, piece, (await service.step_people(session, piece))[0]), "Only its author or an admin can change it.")
-    service.need_status(piece, *service.EDITABLE)
+    if not await comments.author_may_edit(session, actor, piece):  # in review and waiting on the author's answer to a comment: the author may edit
+        service.need_status(piece, *service.EDITABLE)
     sent = body.model_dump(exclude_unset=True)
     await piece_fields.need_new_flow_for(session, service.tidy(sent["channel"]) if "channel" in sent else piece.channel, sent)  # call to action / editor only on a new-flow channel
     if "approver_id" in sent:
@@ -111,10 +118,21 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
 
 
 @router.post("/{piece_id}/comment", response_model=ContentPieceDetail)
-async def comment_on_content_piece(piece_id: uuid.UUID, body: Say, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+async def comment_on_content_piece(piece_id: uuid.UUID, body: CommentIn, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """A comment, optionally on a quoted selection of the draft. The piece's author is told on the bell."""
     service.require_marketing(actor)
     piece = await service.get(session, piece_id)
-    service.log(session, piece, actor, "comment", body.body.strip())
+    await comments.add(session, piece, actor, body)
+    await session.commit()
+    return await service.detail(session, actor, piece)
+
+
+@router.post("/{piece_id}/comments/{comment_id}/resolve", response_model=ContentPieceDetail)
+async def resolve_content_piece_comment(piece_id: uuid.UUID, comment_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """Mark one comment resolved (it stays in the history, with a line saying who resolved it)."""
+    service.require_marketing(actor)
+    piece = await service.get(session, piece_id)
+    await comments.resolve(session, piece, actor, comment_id)
     await session.commit()
     return await service.detail(session, actor, piece)
 
@@ -125,6 +143,10 @@ async def submit_content_piece(piece_id: uuid.UUID, session: DbSession, actor: C
     service.require_marketing(actor)
     piece = await service.get(session, piece_id)
     service.need(service.may_edit(actor, piece, (await service.step_people(session, piece))[0]), "Only its author or an admin can send it for review.")
+    if await comments.author_may_edit(session, actor, piece):  # waiting on the author's answer to a comment: sending again hands it back to the reviewer (open comments never block it)
+        await comments.resend(session, actor, piece)
+        await session.commit()
+        return await service.detail(session, actor, piece)
     service.need_status(piece, *service.EDITABLE)
     if not (piece.body or "").strip():
         raise Unprocessable("No draft yet. Write or wait for the draft before sending it for review.")
@@ -166,6 +188,7 @@ async def approve_content_piece(piece_id: uuid.UUID, session: DbSession, actor: 
     service.need_status(piece, "in_review")
     service.need_someone_else(actor, piece)
     accepted = piece_extras.accepted_text(piece, body.reason if body else None)  # None unless the Checker failed; then the reason is required
+    open_comments = await comments.open_count(session, piece.id)  # approving with open comments is allowed; the screen warns first
     if await chains.approve(session, actor, piece):
         piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, utc_now_naive(), actor.user_id
         service.log(session, piece, actor, "approved", accepted)
@@ -173,6 +196,10 @@ async def approve_content_piece(piece_id: uuid.UUID, session: DbSession, actor: 
         await tool_publish_flow.on_approved(session, piece)  # X-2: nothing unless this kind's publish slot is on
     elif accepted:
         service.log(session, piece, actor, "comment", accepted)  # a middle step: the reason is kept as a line of its own
+    if body and (body.note or "").strip():
+        service.log(session, piece, actor, "comment", comments.encode(body.note.strip(), closed=True))  # the approver's word, kept with the piece (not an open comment)
     await bell.after_approve(session, piece)
     await session.commit()
-    return await service.detail(session, actor, piece)
+    answer = await service.detail(session, actor, piece)
+    answer.open_comments = open_comments
+    return answer

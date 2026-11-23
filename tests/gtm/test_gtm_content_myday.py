@@ -169,3 +169,8 @@ async def test_an_empty_draft_the_agent_is_writing_is_nobodys_step_until_the_dra
     run.agent_state, piece.body = "drafted", "The agent's text."
     await db_session.commit()
     assert "Agent is writing" in _titles((await api.get(URL, headers=w["h"][1])).json())
+
+
+import pytest as _pytest  # noqa: E402
+
+pytestmark = _pytest.mark.usefixtures("old_flow_pieces_listed")  # the old My day list in these tests predates the new-flow-only rule (P1)

@@ -79,3 +79,8 @@ async def test_a_message_without_the_prefix_or_with_nothing_still_reads_plainly_
     channel.new_flow = False
     await db_session.commit()
     assert (await api.get(OLD, headers=w["h"])).json() == old_on  # the old My day says the same with the flag on or off
+
+
+import pytest as _pytest  # noqa: E402
+
+pytestmark = _pytest.mark.usefixtures("old_flow_pieces_listed")  # the old My day list in these tests predates the new-flow-only rule (P1)

@@ -248,13 +248,13 @@ async def test_the_four_bell_kinds_are_made_by_their_producers_and_the_inbox_sho
             got += [(i["kind"], i["link"]) for i in (await api.get(f"/api/v2/inbox?box={box}", headers=headers)).json()["items"]]
         return sorted(got)
 
-    assert await kinds(vh) == [("piece_approved_make_live", f"/marketing/review-send?piece={pillar.id}")]
-    assert ("piece_sent_back", f"/marketing/review-send?piece={pid}") in await kinds(hh)
+    assert await kinds(vh) == [("piece_approved_make_live", f"/marketing/pieces?tab=ready&piece={pillar.id}")]
+    assert ("piece_sent_back", f"/marketing/pieces?tab=review&piece={pid}") in await kinds(hh)
     assert await kinds(rh) == []  # nothing waits on him now: the one he sent back, the one he approved
     assert ("theme_needed", f"/marketing/my-day?task={theme_task}") in await kinds(mine)  # producer 4: the runner's theme task, for its owner
     again = await _make(api, hh, raghav, title="Second")
     await api.post(f"{PIECES}/{again}/submit", headers=hh)
-    assert ("piece_to_review", f"/marketing/review-send?piece={again}") in await kinds(rh)
+    assert ("piece_to_review", f"/marketing/pieces?tab=review&piece={again}") in await kinds(rh)
     for role, headers in outsiders.items():
         assert await kinds(headers) == [], role  # never for Sales or Partners
 
@@ -299,3 +299,8 @@ async def test_make_live_says_where_it_is_now_and_the_measure_starts_only_from_a
     made = await measure_tasks.make_measure_tasks(db_session, datetime(2026, 11, 18))
     titles = (await db_session.scalars(select(tasks.c.title).where(tasks.c.source == measure_tasks.TASK_SOURCE))).all()
     assert made == 1 and len(titles) == 1 and "posted 2026-11-10" in titles[0]  # only the send date started a measure (7 days for a newsletter); the link posted today is not due yet, and no link starts none
+
+
+import pytest as _pytest  # noqa: E402
+
+pytestmark = _pytest.mark.usefixtures("old_flow_pieces_listed")  # these tests predate the new-flow-only My day (P1)

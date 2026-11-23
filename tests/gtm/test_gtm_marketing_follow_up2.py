@@ -145,3 +145,8 @@ async def test_a_failed_google_sync_task_with_the_old_raw_text_reads_as_an_actio
     row = next(i for i in await items.my_items(db_session, person, "UTC", NOW) if "Google sync" in i.title)
     assert "server log" not in (row.reason or "") and "unexpected error" not in (row.reason or "")
     assert row.title == "Fix the Google sync" and row.reason.startswith("It failed for") and row.link == words.SYNC_SETTINGS
+
+
+import pytest as _pytest  # noqa: E402
+
+pytestmark = _pytest.mark.usefixtures("old_flow_pieces_listed")  # these tests predate the new-flow-only My day (P1)

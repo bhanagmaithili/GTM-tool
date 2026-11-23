@@ -75,6 +75,7 @@ KINDS: dict[str, Kind] = {
 MARKETING_KINDS: dict[str, Kind] = {
     "piece_to_review": Kind("Piece to approve", "action"),  # "<Piece> is waiting for your approval": its approval step starts (gtm/modules/content)
     "piece_sent_back": Kind("Piece sent back", "action"),  # "Your <piece> was sent back (N changes)"
+    "piece_comment": Kind("Comment on your piece", "action"),  # "New comment on <piece>": a reviewer commented, the author is told
     "piece_approved_make_live": Kind("Make it live", "action"),  # "<Piece> is approved, make it live"
     "theme_needed": Kind("Choose the theme", "action"),  # "Choose the theme: <channel>": a sequence run waits for its theme (My day task)
 }

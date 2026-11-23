@@ -19,6 +19,7 @@ from sqlalchemy import String, column, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import piece_link
 from gtm.modules.dealcycle.vocabulary import BELL_BRIEF
 from gtm.platform import workspace
 from gtm.platform.config import get_settings
@@ -43,9 +44,6 @@ KIND_PAGES: dict[str, str] = {
 }
 # Marketing's bell kinds: the page, and the payload key that names the exact piece or task they open (_from_kind).
 MARKETING_PAGES: dict[str, tuple[str, str, str]] = {
-    "piece_to_review": ("/marketing/review-send", "piece_id", "piece"),
-    "piece_sent_back": ("/marketing/review-send", "piece_id", "piece"),
-    "piece_approved_make_live": ("/marketing/review-send", "piece_id", "piece"),
     "theme_needed": ("/marketing/my-day", "task_id", "task"),
 }
 # The same kind written in another workspace (a Marketing channel review's action items are on Marketing's My Day).
@@ -186,6 +184,9 @@ def _resolve(row: Any, ref: tuple[str, uuid.UUID, str] | None, people: list[str]
 
 def _from_kind(row: Any) -> str | None:
     side = getattr(row, "workspace", None)
+    if row.type in piece_link.BELL_STATUS:  # a piece's bell opens by what the piece is waiting for (content/piece_link.py, the one rule)
+        payload = row.action_payload if isinstance(row.action_payload, dict) else {}
+        return piece_link.bell_path(row.type, found) if (found := _uuid(payload.get("piece_id"))) else piece_link.PIECES + "?tab=review"
     if row.type in MARKETING_PAGES:
         page, key, param = MARKETING_PAGES[row.type]
         payload = row.action_payload if isinstance(row.action_payload, dict) else {}

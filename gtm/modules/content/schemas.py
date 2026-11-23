@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from gtm.modules.content.comment_schemas import CommentFields, DetailComments
 from gtm.modules.content.piece_gap_schema import PieceGap
 from gtm.modules.content.publish_schemas import PublishBlock, PublishState
 from gtm.modules.content.site_fix_schemas import FindingBlock
@@ -96,9 +97,9 @@ class Say(BaseModel):
     body: str = Field(min_length=1, max_length=5000)
 
 
-class ContentPieceEvent(BaseModel):
+class ContentPieceEvent(CommentFields):
     id: uuid.UUID
-    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved", "publish_details", "brevo_draft", "publish_sent", "stage_approved", "tracked_link", "asset_matched", "resolved_by_audit"]
+    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved", "publish_details", "brevo_draft", "publish_sent", "stage_approved", "tracked_link", "asset_matched", "resolved_by_audit", "comment_resolved"]
     by: PersonRef | None
     by_label: str = Field("", description="Who to show for this line: the person's name, or for a system entry the sequence's name ('The Newsletter sequence').")
     body: str | None
@@ -274,7 +275,7 @@ class PieceCostLine(BaseModel):
     at: datetime
 
 
-class ContentPieceDetail(ContentPiece):
+class ContentPieceDetail(ContentPiece, DetailComments):
     events: list[ContentPieceEvent]
     faq_items: list[PieceFaqItem] = Field(default_factory=list, description="An article's '## FAQ' section split into up to five question and answer pairs for the website; derived from the text, never changes it. Empty for every other kind or an article with no FAQ.")
     publish: PublishBlock | None = Field(None, description="The publish step, for a page, article or comparison page only; empty for every other kind.")
@@ -298,10 +299,16 @@ class ContentPieceCounts(BaseModel):
     ready_to_make_live: int = 0
     my_drafts: int = 0
     all: int = 0
+    review: int = Field(0, description="Pieces page 'To review': new-flow pieces waiting on you (your draft or sent-back piece, or its current approval step is yours).")
+    pending: int = Field(0, description="Pieces page 'Pending approval': new-flow pieces in review whose current step is someone else's.")
+    ready: int = Field(0, description="Pieces page 'Ready to publish': new-flow pieces approved and not yet posted.")
+    published: int = Field(0, description="Pieces page 'Published': new-flow pieces that are posted.")
+    all_new_flow: int = Field(0, description="Pieces page 'All': every new-flow piece.")
 
 
 class ApproveIn(BaseModel):
     reason: str | None = Field(None, max_length=4000, description="Why the approver accepts a draft whose Checker failed. Required then, ignored otherwise.")
+    note: str | None = Field(None, max_length=4000, description="An optional word from the approver, kept with the piece as a comment.")
 
 
 class MarkPosted(BaseModel):

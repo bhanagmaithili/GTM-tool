@@ -9,7 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import queues
+from gtm.modules.content import pieces_view
 from gtm.modules.content.service import require_marketing
 from gtm.modules.events.checklist import TEAM_ZONE  # IST: what a person with no work time zone set sees (the team is in India); never bare UTC
 from gtm.modules.me import work_zone
@@ -63,6 +63,6 @@ async def marketing_my_day(
         # My day: overdue, today, this week and the undated; Upcoming: later and the undated (the "No date" group is at the bottom of both)
         shown = [i for i in everything if i.group == "no_date" or (i.group == "later") == (tab == "upcoming")] if tab != "team" else []
     listed = [i for i in shown if tag is None or i.tag == tag]
-    return MyDayAnswer(tab=tab, today=day.date, counts=_counts(everything, await queues.to_approve_count(session, actor.user_id)), tags=_tags(shown), items=listed,
+    return MyDayAnswer(tab=tab, today=day.date, counts=_counts(everything, await pieces_view.to_approve_count(session, actor.user_id)), tags=_tags(shown), items=listed,
                        team=await team_load(session, day.now) if tab == "team" else None,
                        stale_approvals=await stale_approvals(session, day.now) if tab == "team" else None)

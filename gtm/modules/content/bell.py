@@ -27,7 +27,7 @@ from gtm.platform.identity import UserRecord, capabilities_for
 from gtm.platform.types import utc_now_naive
 
 log = logging.getLogger(__name__)
-TO_REVIEW, SENT_BACK, MAKE_LIVE, THEME = "piece_to_review", "piece_sent_back", "piece_approved_make_live", "theme_needed"
+TO_REVIEW, SENT_BACK, MAKE_LIVE, THEME, COMMENT = "piece_to_review", "piece_sent_back", "piece_approved_make_live", "theme_needed", "piece_comment"
 _bell = table(
     "notifications", column("id", UUID(as_uuid=True)), column("user_id", UUID(as_uuid=True)), column("type", String), column("title", String), column("body", Text),
     column("action_payload", JSONB), column("dedup_key", String), column("read_at", DateTime), column("dismissed_at", DateTime), column("created_at", DateTime),
@@ -110,6 +110,13 @@ async def notify_sent_back(session: AsyncSession, piece: Piece, n_changes: int) 
     await sweep(session)
     plural = "change" if n_changes == 1 else "changes"
     await _put(session, piece.author_id, SENT_BACK, piece.id, f"Your {_name(piece)} was sent back ({n_changes} {plural})", "Open it in Review & send to see what to change.", {"piece_id": str(piece.id), "changes": n_changes})
+
+
+async def notify_comment(session: AsyncSession, piece: Piece, comment_id: uuid.UUID) -> None:
+    """Someone commented on the piece: its author is told, so a comment is not missed (one alert per comment)."""
+    if await _silent(session, piece):
+        return
+    await _put(session, piece.author_id, COMMENT, comment_id, f"New comment on {_name(piece)}", "Open the piece to read it.", {"piece_id": str(piece.id), "comment_id": str(comment_id)})
 
 
 async def notify_approved_make_live(session: AsyncSession, piece: Piece) -> None:

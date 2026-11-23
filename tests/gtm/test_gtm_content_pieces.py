@@ -35,7 +35,7 @@ async def test_a_piece_goes_from_draft_to_review_to_approved_with_its_history(ap
 
     waiting = (await api.get("/api/v2/content-pieces?scope=mine", headers=theirs)).json()
     assert [p["id"] for p in waiting] == [pid]
-    assert (await api.get("/api/v2/content-pieces/counts", headers=theirs)).json() == {"waiting_on_me": 1, "approving": 1, "ready_to_make_live": 0, "my_drafts": 0, "all": 1}
+    assert (await api.get("/api/v2/content-pieces/counts", headers=theirs)).json() == {"waiting_on_me": 1, "approving": 1, "ready_to_make_live": 0, "my_drafts": 0, "all": 1, "review": 0, "pending": 0, "ready": 0, "published": 0, "all_new_flow": 0}
     assert [p["id"] for p in (await api.get("/api/v2/content-pieces?scope=approving", headers=theirs)).json()] == [pid]
     assert (await api.get("/api/v2/content-pieces?scope=mine", headers=mine)).json() == []
 

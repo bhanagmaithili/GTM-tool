@@ -206,3 +206,8 @@ def test_source_is_read_from_the_system_key_like_the_migration_backfill():
     assert source_of(Row) == ("review_piece", "P9")
     Row.source_kind = Row.source_id = None
     assert source_of(Row) == ("task", str(Row.id))
+
+
+import pytest as _pytest  # noqa: E402
+
+pytestmark = _pytest.mark.usefixtures("old_flow_pieces_listed")  # these tests predate the new-flow-only My day (P1)

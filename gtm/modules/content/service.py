@@ -6,7 +6,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains, check_rows, competitor, fact_names, faq, links, make_live, next_step, piece_extras, piece_fields, publish, queues, readable, research_notes, site_fix
+from gtm.modules.content import chains, check_rows, comments, competitor, fact_names, faq, links, make_live, next_step, piece_extras, piece_fields, publish, queues, readable, research_notes, site_fix
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import CheckIssue, CheckRow, ContentPiece, ContentPieceDetail, ContentPieceEvent, PieceCostLine, PieceFaqItem
@@ -61,9 +61,9 @@ def may_post(actor: Actor, piece: Piece, publisher_id: uuid.UUID | None = None) 
     return (may_edit(actor, piece) or (publisher_id is not None and actor.user_id == publisher_id)) and piece.status == "approved"
 
 
-def _may(actor: Actor, piece: Piece, editors: frozenset[uuid.UUID] = frozenset(), reviewers: frozenset[uuid.UUID] = frozenset()) -> tuple[bool, bool, bool]:
+def _may(actor: Actor, piece: Piece, editors: frozenset[uuid.UUID] = frozenset(), reviewers: frozenset[uuid.UUID] = frozenset(), answering: bool = False) -> tuple[bool, bool, bool]:
     """(can_edit, can_submit, can_review) for this person on this piece, as the buttons need it."""
-    editable = may_edit(actor, piece, editors) and piece.status in EDITABLE
+    editable = may_edit(actor, piece, editors) and (piece.status in EDITABLE or (answering and actor.user_id == piece.author_id))  # answering: in review, waiting on the author to answer a comment (comments.with_author)
     return editable, editable and piece.approver_id is not None, may_review(actor, piece, reviewers) and not reviews_own(actor, piece) and piece.status == "in_review"
 
 
@@ -80,9 +80,10 @@ async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> lis
     fails = await piece_extras.accepted(session, pieces)
     first_names = {i: u.name for i, u in people.items()}
     runs = {p.id: await piece_next.resolved(session, p, viewer_id=actor.user_id) for p in pieces if not (p.body or "").strip() and p.status in ("draft", "sent_back")}  # the Sequences page's own next step, for an empty draft
+    answering = await comments.with_author(session, pieces)
     out = []
     for p in pieces:
-        edit, submit, review = _may(actor, p, *await step_people(session, p))
+        edit, submit, review = _may(actor, p, *await step_people(session, p), answering=p.id in answering)
         out.append(ContentPiece(
             id=p.id, kind=p.kind, title=p.title, channel=p.channel, program=p.program, body=p.body, link=p.link, status=p.status, author=_ref(people.get(p.author_id)),
             owner=_ref(people.get(p.owner_id)), approver=_ref(people.get(p.approver_id)), approved_at=p.approved_at, posted_url=p.posted_url, posted_at=p.posted_at, asset_id=p.asset_id,
@@ -104,14 +105,16 @@ async def detail(session: AsyncSession, actor: Actor, piece: Piece) -> ContentPi
     people = await _people(session, *[e.by_id for e in rows])
     system = (await piece_extras.system_names(session, [piece.id]))[piece.id] if any(e.by_id is None for e in rows) else ""
     events = [ContentPieceEvent(id=e.id, kind=e.kind, by=_ref(people.get(e.by_id)), by_label=people[e.by_id].name if e.by_id in people else system or "The CRM", body=e.body, created_at=e.created_at) for e in rows]
+    comments.decorate(list(rows), events)  # a comment's quote and resolved flag; a resolve line's comment id
     posted_how = make_live.how_posted(piece, next((e.body for e in reversed(rows) if e.kind == "posted"), None))
     running, why_not, stale, timed_out = await recheck_state(session, actor, piece)
     ed = (await step_people(session, piece))[0]
-    again = {"check_stale": stale, "can_recheck": may_recheck(actor, piece, ed) and why_not is None, "rechecking": running, "recheck_note": (why_not or timed_out) if may_recheck(actor, piece, ed) else None}  # the piece's own re-check state (the list leaves these at their defaults)
+    back = piece.id in await comments.with_author(session, [piece])  # in review, waiting for the author to answer a reviewer's comment
+    again = {"waiting_on_author": back, "check_stale": stale, "can_recheck": may_recheck(actor, piece, ed) and why_not is None, "rechecking": running, "recheck_note": (why_not or timed_out) if may_recheck(actor, piece, ed) else None}  # the piece's own re-check state (the list leaves these at their defaults)
     applies = await piece_extras.checker_applies(session, piece)
     if not applies:
         again["recheck_note"] = None  # no checker step on this channel: no 'Pick the agent' line and no Re-check
-    return ContentPieceDetail(**{**(await items(session, actor, [piece]))[0].model_dump(), **again}, events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece), checker_applies=applies, run_cost=[PieceCostLine(**line) for line in await piece_cost.lines(session, piece.id)], theme_task_id=await piece_extras.theme_task_id(session, piece) if not (piece.body or "").strip() else None, posted_how=posted_how, run_actions=await piece_run_actions.block(session, actor, piece, await piece_extras.run_of(session, piece.id)), measure_note=make_live.NO_MEASURE if posted_how == "no_link" else None, readable=readable.applies(piece.kind) and await readable.switch_on(session), fact_names=await fact_names.names(session, piece.body),
+    return ContentPieceDetail(**{**(await items(session, actor, [piece]))[0].model_dump(), **again}, events=events, open_comments=comments.open_in(list(rows)), publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece), checker_applies=applies, run_cost=[PieceCostLine(**line) for line in await piece_cost.lines(session, piece.id)], theme_task_id=await piece_extras.theme_task_id(session, piece) if not (piece.body or "").strip() else None, posted_how=posted_how, run_actions=await piece_run_actions.block(session, actor, piece, await piece_extras.run_of(session, piece.id)), measure_note=make_live.NO_MEASURE if posted_how == "no_link" else None, readable=readable.applies(piece.kind) and await readable.switch_on(session), fact_names=await fact_names.names(session, piece.body),
                               faq_items=[PieceFaqItem(**i) for i in faq.split(piece.body)] if piece.kind == "article" else [])  # fmt: skip
 
 

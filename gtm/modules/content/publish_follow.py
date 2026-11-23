@@ -14,7 +14,7 @@ from datetime import datetime
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains, one_row, publish_audit
+from gtm.modules.content import chains, one_row, piece_link, publish_audit
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
@@ -84,7 +84,7 @@ async def alert(session: AsyncSession, piece: Piece, now: datetime) -> int:
     try:
         async with session.begin_nested():
             return await notifications.emit(session, CONTENT_STAGED, {"workspace": workspace.MARKETING, "tokens": {
-                "title": piece.title, "kind": piece.kind.replace("_", " ").capitalize(), "staging_url": piece.staging_url or "", "who": "", "url": crm_url("/marketing/review-send")}}, now)
+                "title": piece.title, "kind": piece.kind.replace("_", " ").capitalize(), "staging_url": piece.staging_url or "", "who": "", "url": crm_url(piece_link.piece_path(piece.id, piece.status))}}, now)
     except Exception:  # noqa: BLE001 - an alert problem must never stop a page reaching staging
         logger.exception("The page-on-staging alert failed; the task and the page go on")
         return 0

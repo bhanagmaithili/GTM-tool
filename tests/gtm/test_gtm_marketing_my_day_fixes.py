@@ -140,3 +140,8 @@ def test_words_are_pure_functions_of_the_kind():
     assert words.what_of("task", "Decision: x", None, None, {}, None) == "decision"
     assert words.what_of("content_step", "x", "content_sequence", None, {}, "agent") == "draft_by_hand"
     assert words.piece_words.__doc__ and words.checker_part("pass", []) is None
+
+
+import pytest as _pytest  # noqa: E402
+
+pytestmark = _pytest.mark.usefixtures("old_flow_pieces_listed")  # these tests predate the new-flow-only My day (P1)

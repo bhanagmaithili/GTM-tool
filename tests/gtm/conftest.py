@@ -257,3 +257,14 @@ async def unseeded_chains(db_session: AsyncSession) -> None:
     settings.event_sweeps = stored
     flag_modified(settings, "event_sweeps")
     await db_session.commit()
+
+
+@pytest.fixture
+def old_flow_pieces_listed(monkeypatch):
+    """Tests written before the P1 cutover rule (My day lists new-flow pieces only) use pieces with no channel: this lets them keep checking what they were written for (titles, tiles, reasons)."""
+    from gtm.modules.content import pieces_view
+
+    async def everything(session, pieces):  # noqa: ANN001
+        return list(pieces)
+
+    monkeypatch.setattr(pieces_view, "new_flow_only", everything)

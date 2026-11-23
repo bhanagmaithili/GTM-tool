@@ -236,10 +236,10 @@ async def test_an_author_first_agent_draft_reads_edit_the_draft_with_our_reason_
     await db_session.flush()
     rows = {i.source_id: i for i in await items.my_items(db_session, harika, "UTC", NOW)}
     a = rows[str(agent.id)]
-    assert a.title == "Read and edit the agent's draft: Encore recap" and a.link == f"/marketing/review-send?piece={agent.id}&focus=edit"
+    assert a.title == "Read and edit the agent's draft: Encore recap" and a.link == f"/marketing/pieces?tab=review&piece={agent.id}"
     assert a.reason.startswith("Post · Draft") and "waiting since" in a.reason  # our reason line sits under author-first's title
-    assert rows[str(own.id)].title == "Finish the draft: Own draft" and rows[str(own.id)].link.endswith("&focus=edit")
-    assert rows[str(handoff.id)].title == "Approve: Hand-off" and rows[str(handoff.id)].link.endswith("&focus=approve")
+    assert rows[str(own.id)].title == "Finish the draft: Own draft" and rows[str(own.id)].link.startswith("/marketing/pieces?tab=review")
+    assert rows[str(handoff.id)].title == "Approve: Hand-off" and rows[str(handoff.id)].link.startswith("/marketing/pieces?tab=review")
     counts = (await api.get(f"{PIECES}/counts", headers=hh)).json()
     assert (counts["waiting_on_me"], counts["my_drafts"], counts["ready_to_make_live"]) == (3, 2, 0)
     assert counts["approving"] == 1  # only the hand-off; neither draft is a To approve row
@@ -247,3 +247,8 @@ async def test_an_author_first_agent_draft_reads_edit_the_draft_with_our_reason_
     for scope, want in (("mine", {"Encore recap", "Own draft", "Hand-off"}), ("authored", {"Encore recap", "Own draft"}), ("approving", {"Hand-off"}), ("ready", set())):
         assert {r["title"] for r in (await api.get(PIECES, headers=hh, params={"scope": scope})).json()} == want, scope
     assert (await api.get(f"{PIECES}/counts", headers=rh)).json()["approving"] == 0
+
+
+import pytest as _pytest  # noqa: E402
+
+pytestmark = _pytest.mark.usefixtures("old_flow_pieces_listed")  # these tests predate the new-flow-only My day (P1)

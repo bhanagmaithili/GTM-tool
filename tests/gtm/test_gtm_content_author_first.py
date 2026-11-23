@@ -152,12 +152,12 @@ async def test_the_authors_my_day_row_reads_and_opens_the_editor_then_the_approv
     pid = ctx["run"]["piece_id"]
     mine = (await api.get(f"{MY_DAY}?tz=UTC", headers=ctx["mine"])).json()["items"]
     row = next(i for i in mine if i["open_id"] == pid)
-    assert row["title"].startswith("Read and edit the agent's draft: ") and row["link"] == f"/marketing/review-send?piece={pid}&focus=edit"
+    assert row["title"].startswith("Read and edit the agent's draft: ") and row["link"] == f"/marketing/pieces?tab=review&piece={pid}"
     assert not [i for i in (await api.get(f"{MY_DAY}?tz=UTC", headers=ctx["seo_h"])).json()["items"] if i["open_id"] == pid]  # nothing for the approvers yet
     await api.post(f"{PIECES}/{pid}/submit", headers=ctx["mine"])
     assert not [i for i in (await api.get(f"{MY_DAY}?tz=UTC", headers=ctx["mine"])).json()["items"] if i["open_id"] == pid and i["title"].startswith("Read and edit")]
     seo_row = next(i for i in (await api.get(f"{MY_DAY}?tz=UTC", headers=ctx["seo_h"])).json()["items"] if i["open_id"] == pid)
-    assert not seo_row["title"].startswith("Read and edit") and seo_row["link"] == f"/marketing/review-send?piece={pid}&focus=approve"
+    assert not seo_row["title"].startswith("Read and edit") and seo_row["link"] == f"/marketing/pieces?tab=review&piece={pid}"
     assert not [i for i in (await api.get(f"{MY_DAY}?tz=UTC", headers=ctx["theirs"])).json()["items"] if i["open_id"] == pid]  # the head only when step one is done
     await api.post(f"{PIECES}/{pid}/approve", headers=ctx["seo_h"])
     assert [i for i in (await api.get(f"{MY_DAY}?tz=UTC", headers=ctx["theirs"])).json()["items"] if i["open_id"] == pid]
@@ -183,3 +183,8 @@ async def test_the_switch_is_gone_the_old_setting_is_not_read_and_the_settings_s
             assert (await api.put(f"{BASE}/settings", headers=headers, json={"agent_on": True})).status_code == 403, role
             assert (await api.get(f"{BASE}/settings", headers=headers)).status_code == 403, role
             assert (await api.get(MY_DAY, headers=headers)).status_code == 403, role
+
+
+import pytest as _pytest  # noqa: E402
+
+pytestmark = _pytest.mark.usefixtures("old_flow_pieces_listed")  # these tests predate the new-flow-only My day (P1)

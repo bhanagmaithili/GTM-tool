@@ -13,7 +13,7 @@ from typing import Awaitable, Callable
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains, check_rows, queues
+from gtm.modules.content import chains, check_rows, comments, piece_link, pieces_view, queues
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import author_first, piece_next
@@ -101,6 +101,7 @@ async def _pieces(session: AsyncSession, user_id: uuid.UUID, owner: WebsiteOwner
         and_(Piece.status == "approved", queues.publisher_expr() == user_id),  # make it live: the publisher, who is not always the owner (Pillar: Harika owns, Vinay makes it live)
     )))
     waiting = [p for p in mine if not queues.is_test_title(p.title)]
+    waiting, _ = await pieces_view.my_day_pieces(session, user_id, waiting)  # new-flow pieces only; no 'in review with someone else' row; a reviewer's comment makes the piece the author's row
     state = getattr(Piece, "publish_state", None)  # the staged-page work lands on its own branch; without the column there is nothing staged
     if state is None:
         return waiting, []
@@ -130,19 +131,6 @@ def _task_item(r, zone, today, sunday, names, ident, step_kind: str | None = Non
     return MyDayItem(key=f"task:{r.id}", source_kind=kind, source_id=source_id, title=label, owner_id=r.assigned_to_id, owner_name=names.get(r.assigned_to_id), due_on=due,
                      group=_group(due, today, sunday) if due else "no_date", tag=tag, tag_label=TAG_LABELS[tag], event_name=r.event_name if tag == "london_event" else None,
                      status=r.status, open_as=open_as, open_id=open_id, task_id=r.id, link=link, reason=reason)  # fmt: skip
-
-
-def _focus_of(p, user_id: uuid.UUID, read_first: bool, approving: bool) -> str | None:  # noqa: ANN001
-    """The control a piece row opens on (the piece page's data-focus): edit for an agent draft or a draft to finish / fix, approve for a hand-off or my approval, publish (the make-live box) for the publisher."""
-    if read_first:
-        return "edit"
-    if approving or (p.status == "in_review" and p.approver_id == user_id):
-        return "approve"
-    if p.status in ("draft", "sent_back"):
-        return "edit"
-    if p.status == "approved":
-        return "publish"
-    return None
 
 
 async def _agent_drafts(session: AsyncSession, waiting: list[Piece]) -> set[uuid.UUID]:
@@ -179,6 +167,7 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
             continue
         item = _task_item(r, zone, today, sunday, names, (kind, source_id), step_kinds.get(source_id))
         found.setdefault((kind, source_id), item)
+    answering = await comments.with_author(session, [p for p in waiting if p.status == "in_review" and p.author_id == user_id])
     agent_drafts = await _agent_drafts(session, waiting)
     task_rows = {i.task_id for i in found.values() if i.task_id}
     for p in waiting:  # the piece is the row for review / approve / publish
@@ -189,11 +178,11 @@ async def _collect(session: AsyncSession, user_id: uuid.UUID, tz: str, now: date
             continue  # the theme's own task row is already on the list: one row, not two
         title, reason = words.piece_words(p, user_id, approver_name=names.get(p.approver_id), check_rows=check_rows.rows_of(p.check_raw), theme_waiting=theme_waiting)
         read_first = p.id in agent_drafts and p.owner_id == user_id  # the agent's draft, with its author: author-first's title and the editor focus, with our reason line
-        approving = p.status == "in_review" and p.owner_id == user_id  # a hand-off in the chain: the approve buttons (the title is the verb-first 'Approve: ...' of piece_words)
         if read_first:
             title = f"{author_first.EDIT_TITLE}: {p.title}"
-        focus = _focus_of(p, user_id, read_first, approving)
-        link = f"/marketing/review-send?piece={p.id}&focus={focus}" if focus else f"/marketing/review-send?piece={p.id}" if grouped else None
+        if p.id in answering:  # in review, with a reviewer's comment waiting for the author
+            title, reason = f"Answer the comments: {p.title}", f"A reviewer commented · fix it and send it for review again · waiting since {words.short_date(p.updated_at)}"
+        link = piece_link.piece_path(p.id, p.status)  # the one link rule (content/piece_link.py): every row here waits on this person, so its tab is theirs
         found[("review_piece", str(p.id))] = MyDayItem(key=f"piece:{p.id}", source_kind="review_piece", source_id=str(p.id), title=title, reason=reason, owner_id=p.owner_id, owner_name=names.get(p.owner_id),
                                                        due_on=due, group=_group(due, today, sunday), tag="review", tag_label=TAG_LABELS["review"], status=p.status, open_as="piece", open_id=str(p.id), link=link)  # fmt: skip
     if staged:  # website-owner pages on staging: ONE row, until the hourly check sets them live

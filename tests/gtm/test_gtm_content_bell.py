@@ -38,13 +38,13 @@ async def test_each_piece_kind_is_written_once_for_the_right_person_and_opens_th
     assert [(r.type, r.title, r.workspace, r.action_payload) for r in got] == [("piece_to_review", "Encore launch post is waiting for your approval", "marketing", {"piece_id": pid})]
     assert await _bells(db_session, author) == []
     items = await _inbox(api, theirs)
-    assert [(i["kind"], i["link"]) for i in items] == [("piece_to_review", f"/marketing/review-send?piece={pid}")]
+    assert [(i["kind"], i["link"]) for i in items] == [("piece_to_review", f"/marketing/pieces?tab=review&piece={pid}")]
 
     await api.post(f"/api/v2/content-pieces/{pid}/send-back", headers=theirs, json={"body": "Add the booth number.\nFix the date."})
     assert await _bells(db_session, approver) == []  # moved on: cleared
     back = await _bells(db_session, author)
     assert [(r.type, r.title) for r in back] == [("piece_sent_back", "Your Encore launch post was sent back (2 changes)")]
-    assert (await _inbox(api, mine))[0]["link"] == f"/marketing/review-send?piece={pid}"
+    assert (await _inbox(api, mine))[0]["link"] == f"/marketing/pieces?tab=review&piece={pid}"
 
     await api.post(f"/api/v2/content-pieces/{pid}/submit", headers=mine)  # again: sent-back alert cleared, approver asked again (the same row reopens)
     assert await _bells(db_session, author) == []
@@ -56,7 +56,7 @@ async def test_each_piece_kind_is_written_once_for_the_right_person_and_opens_th
     assert await _bells(db_session, approver) == []
     live = await _bells(db_session, author)  # no make-live step: the owner (author) makes it live
     assert [(r.type, r.title, r.action_payload) for r in live] == [("piece_approved_make_live", "Encore launch post is approved, make it live", {"piece_id": pid})]
-    assert (await _inbox(api, mine))[0]["link"] == f"/marketing/review-send?piece={pid}"
+    assert (await _inbox(api, mine))[0]["link"] == f"/marketing/pieces?tab=ready&piece={pid}"
 
     await db_session.execute(text("UPDATE content_pieces SET status='posted' WHERE id=:i"), {"i": pid})
     await bell.sweep(db_session)  # lazy clear once the piece moved on
