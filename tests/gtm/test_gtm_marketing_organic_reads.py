@@ -113,7 +113,7 @@ async def test_site_audit_lists_findings_of_both_checks_hides_below_the_threshol
     assert out["stats"]["open"] == 2 and (out["stats"]["high"], out["stats"]["low"]) == (1, 1) and out["stats"]["fixed_since"] == 1
     assert out["threshold"] == "medium" and out["hidden_count"] == 1 and [f["hidden_below_threshold"] for f in out["findings"] if f["severity"] == "low"] == [True]
     fixed = next(f for f in out["findings"] if f["status"] == "fixed")
-    assert fixed["fixed_on"] == now.date().isoformat() and fixed["flag"] == "please_check" and fixed["note"].startswith("Fixed on ") and fixed["note"].endswith(": please check.") and fixed["page"] == "/blog/ai-agents"
+    assert fixed["fixed_on"] == (now + timedelta(hours=5, minutes=30)).date().isoformat() and fixed["flag"] == "please_check" and fixed["note"].startswith("Fixed on ") and fixed["note"].endswith(": please check.") and fixed["page"] == "/blog/ai-agents"
     assert next(f for f in out["findings"] if f["severity"] == "high")["page"] == "/pricing" and out["next_run"] is not None and out["banner"] is None
     assert out["runs"][0]["what"] == "Site audit" and out["runs"][0]["status"] == "done"
 
