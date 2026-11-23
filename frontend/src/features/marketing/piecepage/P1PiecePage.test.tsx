@@ -34,7 +34,7 @@ const open = (data: object) => {
   api.fetch.mockImplementation(async (url: unknown) => (String(url).endsWith("/api/v2/me") ? { id: "r1", name: "Raghav", email: "t@b.li", role: "marketing", is_admin: false, capabilities: [], flags: {} } : String(url).includes("/files") ? { files: [], can_change: false } : { open: true }));
   return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/marketing/pieces/p1"]}><Routes><Route path="/marketing/pieces/:id" element={<PiecePage />} /></Routes></MemoryRouter></QueryClientProvider>);
 };
-const ev = (more: Record<string, unknown>) => ({ id: "e", kind: "comment", body: "", by: { id: "u1", name: "Raghav" }, by_label: "Raghav", created_at: "2026-11-23T01:00:00", ...more });
+const ev = (more: Record<string, unknown>) => ({ id: "e", kind: "comment", body: "", by: { id: "u1", name: "Raghav" }, by_label: "Raghav", resolved: false, created_at: "2026-11-23T01:00:00", ...more });
 beforeEach(() => { api.fetch.mockReset(); api.approve.mockReset().mockResolvedValue({ status: "approved" }); api.comment.mockReset().mockResolvedValue({}); api.change.mockReset().mockResolvedValue({}); });
 
 describe("the draft, Edit and the lock reason", () => {
