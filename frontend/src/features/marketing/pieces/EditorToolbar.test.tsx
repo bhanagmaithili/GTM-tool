@@ -75,8 +75,8 @@ describe("the toolbar's actions", () => {
     mount("One two three four");
     expect(screen.getByText("4 words")).toBeTruthy();
     const canvas = screen.getByLabelText("Draft", { selector: ".ProseMirror" });
-    expect(canvas.className).toContain("min-h-[28rem]");
-    expect(canvas.className).toContain("max-w-[70ch]");
+    expect(canvas.className).toContain("min-h-[60vh]"); // tall even when empty
+    expect(canvas.className).toContain("max-w-[860px]"); // uses the available width, capped
   });
 });
 
@@ -151,6 +151,39 @@ describe("the Image button with the piece's own files", () => {
     expect(await screen.findByText("Image not found: Lost")).toBeTruthy();
     expect(stored()).toContain(`crm-file:${ID}`); // the stored text keeps the reference, never the blob
     expect(stored()).not.toContain("blob:");
+  });
+});
+
+describe("the toolbar fits its width", () => {
+  it("wraps onto a second row instead of being clipped or scrolling sideways, and the Source switch is always whole", () => {
+    mount("Words");
+    const bar = screen.getByRole("toolbar").parentElement!;
+    expect(bar.className).toContain("flex-wrap");
+    expect(bar.className).not.toContain("overflow-x-auto");
+    expect(bar.className).not.toContain("flex-nowrap");
+    expect(screen.getByRole("toolbar").className).toContain("flex-wrap");
+    expect(screen.getByRole("button", { name: "Markdown source" }).textContent).toBe("Source");
+  });
+});
+
+describe("the Image form tells a person the file option exists", () => {
+  const withProps = (files: { id: string; name: string }[]) => {
+    const ref = { current: null as Editor | null };
+    function F() {
+      const [value, setValue] = useState("Words");
+      return <RichTextField label="Draft" value={value} onChange={setValue} editorRef={ref} imageFiles={files} resolveImage={() => Promise.resolve(null)} />;
+    }
+    render(<F />);
+    fireEvent.click(screen.getByRole("button", { name: "Image" }));
+  };
+  it("with no files on the piece it says to attach one first", () => {
+    withProps([]);
+    expect(screen.getByText(/Attach a file on this piece first/)).toBeTruthy();
+  });
+  it("with files it does not say so (the menu lists them)", () => {
+    withProps([{ id: "11111111-2222-3333-4444-555555555555", name: "cover.png" }]);
+    expect(screen.queryByText(/Attach a file on this piece first/)).toBeNull();
+    expect(screen.getByLabelText("Image source")).toBeTruthy();
   });
 });
 

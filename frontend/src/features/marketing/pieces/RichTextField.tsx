@@ -108,7 +108,7 @@ export function RichTextField({ label, value, onChange, editorRef, compact = fal
                 <Button onClick={putImage}>Insert image</Button>
                 <Button onClick={() => setImaging(null)}>Cancel</Button>
               </div>
-              {imaging.error ? <p role="alert" className="text-sm text-danger">{imaging.error}</p> : <p className="text-xs text-fg-muted">{imaging.file ? "One of this piece's own files: it shows here from the CRM and is sent to the website or email only when you create the draft there." : "Shown from its web address; nothing is uploaded."} It appears in the text as ![description](address).</p>}
+              {imaging.error ? <p role="alert" className="text-sm text-danger">{imaging.error}</p> : <p className="text-xs text-fg-muted">{imageFiles.length === 0 && resolveImage ? "Attach a file on this piece first (Attachments, Add files) to pick it from here. " : ""}{imaging.file ? "One of this piece's own files: it shows here from the CRM and is sent to the website or email only when you create the draft there." : "Shown from its web address; nothing is uploaded."} It appears in the text as ![description](address).</p>}
             </div>
           ) : null}
           <EditorContent editor={editor} />

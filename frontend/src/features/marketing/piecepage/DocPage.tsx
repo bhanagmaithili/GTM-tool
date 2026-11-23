@@ -73,7 +73,7 @@ export function DocPage({ comments, canComment, editing, busy, onSend, onResolve
   return (
     <section aria-label="Comments" className="flex flex-col gap-3 rounded-lg bg-surface-muted p-3 md:p-6">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <div ref={page} className="relative mx-auto w-full max-w-[800px] rounded-md bg-surface p-4 shadow-md md:p-8 [&_[aria-label='Draft preview']]:border-0 [&_[aria-label='Draft preview']]:bg-transparent [&_[aria-label='Draft preview']]:p-0" onMouseUp={read} onKeyUp={read} onClick={click}>
+        <div ref={page} className="relative mx-auto w-full max-w-[860px] rounded-md bg-surface p-4 shadow-md md:p-8 [&_[aria-label='Draft preview']]:border-0 [&_[aria-label='Draft preview']]:bg-transparent [&_[aria-label='Draft preview']]:p-0" onMouseUp={read} onKeyUp={read} onClick={click}>
           {children}
           {bubble && !pending ? <div className="absolute right-2 z-10" ref={(el) => { if (el) el.style.top = `${bubble.top}px`; }}><Button size="sm" variant="primary" aria-label="Comment on this" onMouseDown={(e) => e.preventDefault()} onClick={() => { setPending(bubble); setBubble(null); window.getSelection()?.removeAllRanges(); }}>Comment</Button></div> : null}
         </div>

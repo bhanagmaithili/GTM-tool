@@ -5,7 +5,7 @@ import { Button } from "@/shared/ui";
 
 type Mode = "rich" | "source";
 
-/** The one-row toolbar: a text-style menu, then marks, link, lists, quote, table, rule, undo and redo, clear formatting; the Markdown source switch at the end. Sticky while the page scrolls; on a phone it scrolls sideways in the same row. Only what Framer's reader renders: no underline, colour or alignment (they cannot be stored as Markdown). */
+/** The one-row toolbar: a text-style menu, then marks, link, lists, quote, table, rule, undo and redo, clear formatting; the Markdown source switch at the end. Sticky while the page scrolls; when the width is short it wraps onto a second row (never clipped, no sideways scroll). Only what Framer's reader renders: no underline, colour or alignment (they cannot be stored as Markdown). */
 export function EditorToolbar({ editor, label, mode, setMode, onLink, onImage }: { editor: Editor | null; label: string; mode: Mode; setMode: (mode: Mode) => void; onLink: () => void; onImage?: () => void }) {
   const run = (command: (chain: ReturnType<Editor["chain"]>) => { run: () => boolean }) => editor && command(editor.chain().focus()).run();
   const on = (name: string, attrs?: Record<string, unknown>) => Boolean(editor?.isActive(name, attrs));
@@ -14,9 +14,9 @@ export function EditorToolbar({ editor, label, mode, setMode, onLink, onImage }:
     <Button key={name} size="icon" variant="ghost" className="shrink-0" aria-label={name} title={hint} aria-pressed={active} disabled={off} onClick={action}><Icon aria-hidden /></Button>
   );
   return (
-    <div className="sticky top-0 z-10 mx-auto flex w-full max-w-[70ch] flex-nowrap items-center gap-x-2 gap-y-1 overflow-x-auto rounded-md border border-line bg-surface-raised px-1 py-1">
+    <div className="sticky top-0 z-10 mx-auto flex w-full max-w-[860px] flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-surface-raised px-1 py-1">
       {mode === "rich" ? (
-        <div role="toolbar" aria-label={`${label} formatting`} className="flex flex-nowrap items-center gap-1">
+        <div role="toolbar" aria-label={`${label} formatting`} className="flex flex-wrap items-center gap-1">
           <select aria-label="Text style" title="Text style" className="h-7 shrink-0 rounded-md border border-line bg-surface px-1 text-sm" value={style}
             onChange={(e) => run((c) => (e.target.value === "p" ? c.setParagraph() : c.setHeading({ level: e.target.value === "h2" ? 2 : 3 })))}>
             <option value="p">Paragraph</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option>
