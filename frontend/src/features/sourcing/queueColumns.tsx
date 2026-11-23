@@ -87,6 +87,7 @@ export function queueColumns({ openId, onToggle, onAction, onIgnore, onRoute }: 
               {row.status === "resubmitted" ? <Badge tone="info">Resubmitted</Badge> : null}
               {row.status === "agency_review" ? <Badge tone="warning">{row.channel === "event" ? (row.source_label ?? "Event") : "Agency review"}</Badge> : null}
               {row.status === "pending_review" && row.channel === "event" ? <Badge tone="warning">{row.source_label ?? "Event"}</Badge> : null}
+              {row.channel === "import" && (row.status === "pending_review" || row.status === "agency_review") ? <Badge tone="info">Imported</Badge> : null}
               {row.status === "rework_requested" ? <Badge tone="neutral">With Studio</Badge> : null}
               {row.comments ? <Tag className="tabular-nums">{row.comments} {row.comments === 1 ? "comment" : "comments"}</Tag> : null}
               {row.is_test ? <Tag color="purple">Test</Tag> : null}

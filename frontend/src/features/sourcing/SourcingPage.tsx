@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, History, Radar, Search, ShieldAlert, TestTube2 } from "lucide-react";
+import { Download, History, Radar, Search, ShieldAlert, TestTube2, Upload } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -14,6 +14,7 @@ import { formatRelative } from "@/shared/lib/format";
 import { useCan, useMe } from "@/shared/session/me";
 import { Badge, Button, Dialog, EmptyState, ErrorState, IconMark, Menu, MenuContent, MenuItem, MenuTrigger, Page, PageHeader, Segmented, Skeleton, Tabs, TabsList, TabsTrigger, Tag, toast } from "@/shared/ui";
 import { BacklogTab } from "./BacklogTab";
+import { ImportAccountsDialog } from "./ImportAccountsDialog";
 import { OlderAccounts } from "./OlderAccounts";
 import { IgnoredAccounts } from "./IgnoredAccounts";
 import { PausesToReview } from "./PausesToReview";
@@ -22,6 +23,7 @@ import { RUN_STATUS_LABEL, runSummary, runTone } from "./runLabels";
 import { queueFiltersFrom } from "./queueFilters";
 import { ResearchQueue } from "./ResearchQueue";
 import { RunLog } from "./RunLog";
+import { useRefreshSourcing } from "./useRefreshSourcing";
 import { SignalsTab } from "./SignalsTab";
 import { TestRunDialog } from "./TestRunDialog";
 
@@ -56,6 +58,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
   const allowed = useCan(CAPABILITY[section]);
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const refreshSourcing = useRefreshSourcing();
   const overview = useGetSourcingOverview({ section }, { query: { enabled: allowed, refetchInterval: 30_000 } });
   const older = useListOlderAccounts({ query: { enabled: allowed && section === "sales", refetchInterval: 60_000 } });
   const repNotAFit = useListRepNotAFit({ query: { enabled: allowed && section === "sales", refetchInterval: 60_000 } });
@@ -66,6 +69,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
   const pausesToReview = useListPausesToReview({ query: { enabled: allowed && reviewsPauses, refetchInterval: 60_000 } });
   const [testing, setTesting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [starting, setStarting] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -170,6 +174,9 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
                     <MenuItem onSelect={() => void exportQueue("csv")}>CSV</MenuItem>
                   </MenuContent>
                 </Menu>
+                <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>
+                  <Upload aria-hidden className="size-3.5" /> Import accounts
+                </Button>
                 <Button size="sm" variant="ghost" onClick={() => setTesting(true)}>
                   <TestTube2 aria-hidden className="size-3.5" /> Test run
                 </Button>
@@ -259,6 +266,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
           )}
         </>
       )}
+      <ImportAccountsDialog section={section} open={importing} onClose={() => setImporting(false)} onImported={refreshSourcing} />
       <TestRunDialog motion={testing ? current.motion : null} label={current.label} defaults={view.test_defaults} onClose={() => setTesting(false)} onStarted={refresh} />
       <Dialog open={logOpen} onOpenChange={setLogOpen} side="right" title="Run log" description={view.label}>
         <div className="-mx-5">
