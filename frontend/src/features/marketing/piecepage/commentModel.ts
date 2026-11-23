@@ -29,3 +29,15 @@ export const openCount = (comments: PieceComment[]) => comments.filter((c) => !c
 /** The comment request: the text, plus the selected passage when there is one. */
 export const commentData = (text: string, anchor: Anchor | null) => ({ body: text.trim(), ...(anchor ?? {}) }) as { body: string };
 export const useResolveComment = (pieceId: string) => useMutation({ mutationFn: (commentId: string) => apiFetch(`/api/v2/content-pieces/${pieceId}/comments/${commentId}/resolve`, { method: "POST" }) });
+
+/** The words of a draft with no JSON around them: every text value of a JSON draft, one per line (what a reader selects and quotes); a plain draft is returned as it is. */
+export function plainOf(body: string): string {
+  try {
+    const out: string[] = [];
+    const walk = (value: unknown) => (typeof value === "string" ? out.push(value) : Array.isArray(value) ? value.forEach(walk) : value && typeof value === "object" ? Object.values(value).forEach(walk) : undefined);
+    walk(JSON.parse(body));
+    return out.length ? out.join("\n") : body;
+  } catch {
+    return body;
+  }
+}

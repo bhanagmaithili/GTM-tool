@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { Button } from "@/shared/ui";
 import { PlainDraft } from "../review/PlainDraft";
@@ -7,7 +7,7 @@ import type { Anchor } from "./commentModel";
 const CONTEXT = 30;
 
 /** The draft as rendered words (Markdown shown as formatting, never as stars). Selecting a passage offers "Comment on this", which hands the quote with the text just before and after it (so it can be found again). */
-export function DraftView({ text, onAnchor }: { text: string; onAnchor?: (anchor: Anchor) => void }) {
+export function DraftView({ text, onAnchor, children }: { text: string; onAnchor?: (anchor: Anchor) => void; children?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<Anchor | null>(null);
   const read = () => {
@@ -20,7 +20,7 @@ export function DraftView({ text, onAnchor }: { text: string; onAnchor?: (anchor
   };
   return (
     <div className="flex flex-col gap-1">
-      <div ref={box} onMouseUp={read} onKeyUp={read}><PlainDraft text={text} /></div>
+      <div ref={box} onMouseUp={read} onKeyUp={read}>{children ?? <PlainDraft text={text} />}</div>
       {picked && onAnchor ? <div><Button size="sm" onClick={() => { onAnchor(picked); setPicked(null); window.getSelection()?.removeAllRanges(); }}>Comment on this</Button></div> : null}
     </div>
   );

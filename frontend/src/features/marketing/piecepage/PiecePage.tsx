@@ -29,7 +29,7 @@ import { isNewFlowPiece } from "../pieces/newFlowFlag";
 import { wantsRich } from "./wantsRich";
 import { CommentsPanel } from "./CommentsPanel";
 import { DraftView } from "./DraftView";
-import { type Anchor, commentData, commentsOf, openCount, useResolveComment } from "./commentModel";
+import { type Anchor, commentData, commentsOf, openCount, plainOf, useResolveComment } from "./commentModel";
 import { AccountPicker } from "./AccountPicker";
 import { PersonPicker } from "./PersonPicker";
 import { AgentNote } from "./AgentNote";
@@ -115,6 +115,7 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
       return false;
     }
   };
+  const structured = !!(PAGE_KINDS.includes(piece.kind) ? parseDraft(text, piece.competitor ?? "") : parseDoc(text)); // a JSON draft (the agent's page or parts) is read as a page whatever the readable switch says; it stays stored as JSON
   const lock = piece.can_edit ? null : piece.status === "in_review" ? `Locked. In review: with ${waitingOn ?? "the reviewer"}.` : piece.status === "approved" ? "Locked. Approved." : piece.status === "posted" ? "Locked. Posted." : null;
   const sent = (result: unknown) => ((result as ContentPieceDetail | undefined)?.status === "approved" || !currentStep ? "Approved" : `${currentStep.label} approved. Final approval is still needed.`);
   const proceed = () => (failed ? setAsking(true) : void run(() => approve.mutateAsync({ pieceId: piece.id, data: (note.trim() ? { note: note.trim() } : {}) as never }), sent, true)); // the note goes with the approval and is cleared
@@ -138,10 +139,12 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
           {assetStep ? <AssetLink key={piece.link ?? ""} piece={piece} step={assetStep} busy={busy} save={(link) => void run(() => change.mutateAsync({ pieceId: piece.id, data: { link } }), link ? "Asset link saved" : "Asset link removed")} /> : null}
           <Field label="Draft" hint={lock ?? undefined}>
             {piece.can_edit && editing ? (
-              piece.readable && (PAGE_KINDS.includes(piece.kind) ? parseDraft(text, piece.competitor ?? "") : parseDoc(text)) ? <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit rich={isNewFlowPiece(piece)} factNames={piece.fact_names} rival={piece.competitor} />
+              structured ? <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit rich={isNewFlowPiece(piece)} factNames={piece.fact_names} rival={piece.competitor} />
               : wantsRich(piece) ? <Suspense fallback={<Skeleton className="h-40 w-full" />}><RichTextField label="Draft" value={text} onChange={setText} /></Suspense>
               : <Textarea aria-label="Draft" rows={16} value={text} onChange={(event) => setText(event.target.value)} />
-            ) : <DraftView text={text} onAnchor={piece.status === "draft" ? undefined : setAnchor} />}
+            ) : <DraftView text={text} onAnchor={piece.status === "draft" ? undefined : setAnchor}>
+              {structured ? <DraftTabs kind={piece.kind} value={text} onChange={setText} canEdit={false} factNames={piece.fact_names} rival={piece.competitor} /> : undefined}
+            </DraftView>}
           </Field>
           {piece.can_edit && !editing ? <div><Button onClick={() => setEditing(true)}>Edit</Button></div> : null}
           <div className="flex flex-wrap gap-2">
@@ -179,7 +182,7 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
         </div>
         <aside aria-label="Steps" className="lg:pt-1">
           <PieceStepper piece={piece} attention={attention} flow={flow} />
-          <CommentsPanel comments={comments} body={text} anchor={anchor} onClearAnchor={() => setAnchor(null)} canComment={piece.can_review || piece.status === "in_review" || piece.status === "sent_back"} busy={busy || resolve.isPending}
+          <CommentsPanel comments={comments} body={plainOf(text)} anchor={anchor} onClearAnchor={() => setAnchor(null)} canComment={piece.can_review || piece.status === "in_review" || piece.status === "sent_back"} busy={busy || resolve.isPending}
             onSend={(words) => run(() => comment.mutateAsync({ pieceId: piece.id, data: commentData(words, anchor) }), "Comment added").then((ok) => { if (ok) setAnchor(null); return ok; })}
             onResolve={(id) => void run(() => resolve.mutateAsync(id), "Resolved")} />
           {pack ? <div className="mt-3"><PackageBlock pack={pack} /></div> : null}
