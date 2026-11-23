@@ -42,12 +42,13 @@ def missing_fields(names: list[str], required: tuple[str, ...] = REQUIRED_FIELDS
     return [name for name in required if name not in names]
 
 
-async def _run_node(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
+async def _run_node(request: dict[str, Any], env: dict[str, str], script: Path | None = None) -> dict[str, Any]:
     node = os.environ.get("FRAMER_NODE") or shutil.which("node")  # the image sets FRAMER_NODE to its Node 22 (framer-api needs 22 or newer)
-    if node is None or not BRIDGE.is_file():
+    script = script or BRIDGE
+    if node is None or not script.is_file():
         raise ToolError(NOT_INSTALLED)
     child = await asyncio.create_subprocess_exec(
-        node, str(BRIDGE), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        node, str(script), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
         env={"PATH": os.environ.get("PATH", ""), **env},
     )  # fmt: skip
     async def _first_line() -> bytes:

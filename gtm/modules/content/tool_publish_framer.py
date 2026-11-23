@@ -7,6 +7,7 @@ Rakesh gives his word for more. It adds no tracking to the links and changes non
 """
 from __future__ import annotations
 
+import dataclasses
 import uuid
 from datetime import datetime
 from typing import Any
@@ -16,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.brevo import ToolError
 from gtm.integrations.framer import TEST_SLUG, Framer
-from gtm.modules.content import account_pages, draft_text, live_asset, page_html, piece_fields
+from gtm.integrations.framer_media import FramerMedia
+from gtm.modules.content import account_pages, draft_text, image_push, live_asset, page_html, piece_fields
 from gtm.modules.content.tool_publish_framer_channels import BY_SLOT, CHANNELS, FRAMER_SLOTS, Channel
 from gtm.modules.content import tool_publish as rules
 from gtm.modules.content.models import ContentPieceRecord as Piece
@@ -58,7 +60,10 @@ def page_url(settings: dict[str, Any], slug: str, base: str = "live_page_base") 
 
 async def _connect(session: AsyncSession, piece: Piece, settings: dict[str, Any], now: datetime) -> Any:
     values = await values_for(session, TOOL, ("api_key", "project_url"))
-    return Framer(values["api_key"], values["project_url"])
+    client = Framer(values["api_key"], values["project_url"])
+    if not hasattr(client, "upload_image"):
+        client.upload_image = FramerMedia(values["api_key"], values["project_url"]).upload_image  # the one-image upload, only ever called when a draft has a crm-file picture
+    return client
 
 
 async def _asking(coro: Any) -> Any:
@@ -142,6 +147,12 @@ async def _write(call: Call, piece: Piece, row: Row, channel: Channel, seen: dra
     return Outcome(state="staged", external_id=str(item["id"]), note=None, details=sent)
 
 
+async def _with_images(call: Call, piece: Piece, row: Row, seen: draft_text.View) -> tuple[draft_text.View, dict[str, str]]:
+    """The pushed copy's text with each crm-file picture swapped for its Framer media address (the piece keeps its references). No picture: unchanged, nothing called."""
+    text, links = await image_push.push(call.session, piece.id, seen.text, "framer", ([("framer", call.client.upload_image)] if hasattr(call.client, "upload_image") else None), (row.details or {}).get("image_links"))
+    return dataclasses.replace(seen, text=text), links
+
+
 async def _view(call: Call, piece: Piece, row: Row | None = None) -> draft_text.View:
     cta_text, cta_route = await piece_fields.own_cta(call.session, piece)  # only on a new-flow channel
     return draft_text.view(piece.body, piece.publish_meta_title, piece.publish_meta_description, piece.publish_slug, _text(call.settings, "cta_links"), piece.kind, str(((row.details if row else None) or {}).get("competitor") or ""), cta_text, cta_route)  # the piece's own call to action wins over the draft's; a structured draft becomes the words and meta Framer needs; plain text is as it was
@@ -154,7 +165,11 @@ def _start(channel: Channel):
         await _check_ready(call, piece, row, channel, seen)
         if row.external_id:
             return Outcome(state="staged")
-        return await _write(call, piece, row, channel, seen)
+        seen, links = await _with_images(call, piece, row, seen)
+        written = await _write(call, piece, row, channel, seen)
+        if links:
+            written.details["image_links"] = links
+        return written
 
     return start
 
@@ -180,7 +195,10 @@ def _update(channel: Channel):
             raise ToolSaysNo(NOT_A_DRAFT)
         if item.get("title") is not None and (item.get("title"), item.get("slug")) != (details.get("sent_title"), details.get("sent_slug")):
             raise ToolSaysNo(EDITED)
+        seen, links = await _with_images(call, piece, row, seen)
         written = await _write(call, piece, row, channel, seen)
+        if links:
+            written.details["image_links"] = links
         after = await _asking(call.client.find_item(str(written.details["collection_id"]), str(piece.id)))  # read it back: an update must leave the item a draft, and this says so loudly if Framer did not
         if after is None or not after.get("draft"):
             return Outcome(external_id=written.external_id, note=NOT_A_DRAFT_AFTER, details={**written.details, "framer": "not a draft after the update", "updated_at": call.now.isoformat()})  # the button hides: no second write

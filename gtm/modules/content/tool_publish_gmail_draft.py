@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations import gmail_drafts
 from gtm.integrations.gmail import GmailClient, GmailError, build_raw, gmail_client
+from gtm.modules.content import image_push
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.tool_publish import Adapter, Call, NotConnected, Outcome, ToolSaysNo
 from gtm.modules.content.tool_publish_models import ToolPublishRecord as Row
@@ -101,7 +102,7 @@ async def start(call: Call, piece: Piece, row: Row) -> Outcome | None:
         return Outcome(state="staged")  # its draft is already there: never a second one
     box: Mailbox = call.client
     subject = str((row.details or {}).get("subject") or "").strip() or piece.title
-    raw = build_raw(from_email=box.sender, from_name=box.name, to=to, subject=subject, body=piece.body or "")
+    raw = build_raw(from_email=box.sender, from_name=box.name, to=to, subject=subject, body=await image_push.words_for(call.session, piece.id, piece.body or ""))
     made = await gmail_drafts.create_draft(box.gmail, box.token, raw)
     return Outcome(state="staged", external_id=made["id"], details={"thread_id": made.get("thread_id"), "message_id": made.get("message_id"), "from": box.sender, "to": to})
 

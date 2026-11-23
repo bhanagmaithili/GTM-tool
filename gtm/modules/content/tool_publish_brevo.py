@@ -20,8 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations import gmail_search
 from gtm.integrations.brevo_campaigns import BrevoCampaigns
+from gtm.integrations.brevo_media import BrevoMedia
 from gtm.integrations.gmail import GmailError, gmail_client
-from gtm.modules.content import page_html
+from gtm.integrations.framer_media import FramerMedia
+from gtm.modules.content import image_push, image_refs, page_html
 from gtm.modules.content import tool_publish as rules
 from gtm.modules.content.draft_placeholders import strip_link_placeholders
 from gtm.modules.content.models import ContentPieceRecord as Piece
@@ -90,9 +92,9 @@ def body_text(text: str) -> str:
     return strip_link_placeholders(_SUBJECT_LINE.sub("", (text or "").lstrip("\r\n"), count=1).lstrip("\r\n"))
 
 
-def html_of(piece: Piece) -> str:
+def html_of(piece: Piece, text: str | None = None) -> str:
     """The newsletter as the Brevo draft's HTML: everything the editor writes (headings, bold, italic, links, lists, quotes, tables, rules, images) through the SAME renderer the website uses (page_html.render); raw HTML and unsafe links stay inert text. Email clients ignore many styles and need absolute https addresses for images and links."""
-    return page_html.render(body_text(piece.body))
+    return page_html.render(body_text(piece.body if text is None else text))
 
 
 def _template_id(settings: dict[str, Any]) -> int | None:
@@ -112,7 +114,7 @@ def _template_id(settings: dict[str, Any]) -> int | None:
 _PLACE = re.compile(r"\{\{\s*params\.(BODY|SUBJECT|TITLE)\s*\}\}")
 
 
-async def _render(call: Call, template_id: int, piece: Piece, row: Row) -> str:
+async def _render(call: Call, template_id: int, piece: Piece, row: Row, text: str | None = None) -> str:
     """The newsletter as the page of the slot's Brevo template: Brevo does not fill a template's {{ params.X }} for a campaign, so the template's own HTML is read here and the three places are filled
     ({{ params.BODY }} with the linked body, {{ params.SUBJECT }} and {{ params.TITLE }} with escaped text). The campaign is then made with that HTML and no template id."""
     template = await call.client.template(template_id)
@@ -123,8 +125,25 @@ async def _render(call: Call, template_id: int, piece: Piece, row: Row) -> str:
     html = str(template.get("htmlContent") or "")
     if "BODY" not in {m.group(1) for m in _PLACE.finditer(html)}:
         raise ToolSaysNo(f"Template {template_id} has no {{{{ params.BODY }}}} place, so the newsletter text has nowhere to go. Add it in Brevo.")
-    values = {"BODY": html_of(piece), "SUBJECT": escape(_subject(piece, row)), "TITLE": escape(piece.title.strip())}
+    values = {"BODY": html_of(piece, text), "SUBJECT": escape(_subject(piece, row)), "TITLE": escape(piece.title.strip())}
     return _PLACE.sub(lambda m: values[m.group(1)], html)
+
+
+async def _pushed(call: Call, piece: Piece, row: Row) -> tuple[str, dict[str, str]]:
+    """The newsletter's text with each crm-file picture swapped for its Brevo gallery address (the piece keeps its references). Brevo only fetches a public address, so the picture is hosted by Framer first:
+    a Brevo draft with pictures needs the Framer connection, and without it nothing is made. No picture: unchanged, nothing called."""
+    if not image_refs.found(piece.body):
+        return piece.body or "", dict((row.details or {}).get("image_links") or {})
+    try:
+        framer = (await values_for(call.session, "framer", ("api_key", "project_url")))
+    except NotConnected:
+        raise ToolSaysNo("A newsletter with pictures needs the Framer connection (Framer hosts the picture before Brevo takes it), and Framer is not connected. Nothing was sent.") from None
+    media = FramerMedia(framer["api_key"], framer["project_url"])
+    return await image_push.push(call.session, piece.id, piece.body or "", "brevo", [("framer", media.upload_image), ("brevo", call.client.upload_image)], (row.details or {}).get("image_links"))
+
+
+def _links(links: dict[str, str]) -> dict[str, Any]:
+    return {"image_links": links} if links else {}
 
 
 def _subject(piece: Piece, row: Row) -> str:
@@ -132,7 +151,11 @@ def _subject(piece: Piece, row: Row) -> str:
 
 
 async def _connect(session: AsyncSession, piece: Piece, settings: dict[str, Any], now: datetime) -> Any:
-    return BrevoCampaigns((await values_for(session, TOOL, ("api_key",)))["api_key"])
+    key = (await values_for(session, TOOL, ("api_key",)))["api_key"]
+    client = BrevoCampaigns(key)
+    if not hasattr(client, "upload_image"):
+        client.upload_image = BrevoMedia(key).upload_image  # the gallery upload, only ever called when a draft has a crm-file picture
+    return client
 
 
 async def _why_not(session: AsyncSession, settings: dict[str, Any]) -> str | None:
@@ -152,19 +175,20 @@ async def _start(call: Call, piece: Piece, row: Row) -> Outcome:
         raise ToolSaysNo("The newsletter has no text yet, so no draft was made in Brevo.")
     if row.external_id:
         return Outcome(state="staged")
-    campaign_id, template_id = await _make_draft(call, piece, row, list_id)
-    return Outcome(state="staged", external_id=str(campaign_id), note=None, details={"campaign_id": campaign_id, "campaign_url": _campaign_url(campaign_id), "list_id": list_id, **({"template_id": template_id, "rendered": True} if template_id else {})})
+    campaign_id, template_id, links = await _make_draft(call, piece, row, list_id)
+    return Outcome(state="staged", external_id=str(campaign_id), note=None, details={**_links(links), "campaign_id": campaign_id, "campaign_url": _campaign_url(campaign_id), "list_id": list_id, **({"template_id": template_id, "rendered": True} if template_id else {})})
 
 
-async def _make_draft(call: Call, piece: Piece, row: Row, list_id: int) -> tuple[int, int | None]:
-    """One new draft campaign for the list, from the slot's template when it has one. Returns (Brevo's campaign id, the template id used)."""
+async def _make_draft(call: Call, piece: Piece, row: Row, list_id: int) -> tuple[int, int | None, dict[str, str]]:
+    """One new draft campaign for the list, from the slot's template when it has one. Returns (Brevo's campaign id, the template id used, the picture links kept for next time). A picture of the piece is put in Brevo's gallery first, and ANY trouble with it means no draft is made."""
     template_id = _template_id(call.settings)
-    html = await _render(call, template_id, piece, row) if template_id else html_of(piece)
+    text, links = await _pushed(call, piece, row)
+    html = await _render(call, template_id, piece, row, text) if template_id else html_of(piece, text)
     campaign_id = await call.client.create_draft(
         name=piece.title.strip()[:200], subject=_subject(piece, row), html=html, sender_name=_text(call.settings, "sender_name"), sender_email=_text(call.settings, "sender_email"),
         list_id=list_id, reply_to=_text(call.settings, "reply_to") or None,   # no campaign tag: Brevo plans without the tag option refuse the draft; the stored campaign id finds it again
     )  # fmt: skip
-    return campaign_id, template_id
+    return campaign_id, template_id, links
 
 
 async def internal_only(session: AsyncSession, given: Any) -> list[str]:
@@ -196,17 +220,18 @@ async def _update(call: Call, piece: Piece, row: Row) -> Outcome:
         return _blocked(NOT_A_DRAFT.format(status=status or "unknown"), status)
     if not body_text(piece.body).strip():
         raise ToolSaysNo("The newsletter has no text yet, so nothing was changed in Brevo.")
+    text, links = await _pushed(call, piece, row)  # a picture of the piece goes to Brevo's gallery first; any trouble = nothing is changed in Brevo
     if (row.details or {}).get("template_id"):
-        await call.client.update_draft(id_, subject=_subject(piece, row), html=await _render(call, int(row.details["template_id"]), piece, row))
+        await call.client.update_draft(id_, subject=_subject(piece, row), html=await _render(call, int(row.details["template_id"]), piece, row, text))
     else:
-        await call.client.update_draft(id_, subject=_subject(piece, row), html=html_of(piece))
+        await call.client.update_draft(id_, subject=_subject(piece, row), html=html_of(piece, text))
     after = await call.client.campaign(id_)  # read it back: Brevo, not our own call, says whether it is still a draft
     if after is None:
         return _blocked(READBACK_GONE)
     now_status = str(after.get("status") or "").lower()
     if now_status != "draft":
         return _blocked(READBACK_NOT_DRAFT.format(status=now_status or "unknown"), now_status)
-    return Outcome(note="", details={"draft_updated_at": call.now.isoformat(), "update_blocked": False})  # "" clears an older note (a refusal that no longer holds)
+    return Outcome(note="", details={**_links(links), "draft_updated_at": call.now.isoformat(), "update_blocked": False})  # "" clears an older note (a refusal that no longer holds)
 
 
 def _slot_template(settings: dict[str, Any]) -> int | None:
@@ -227,8 +252,8 @@ async def _recreate(call: Call, piece: Piece, row: Row) -> Outcome:
     if not body_text(piece.body).strip():
         raise ToolSaysNo("The newsletter has no text yet, so no draft was made in Brevo.")
     old = row.external_id
-    campaign_id, template_id = await _make_draft(call, piece, row, _list_id(call.settings))
-    return Outcome(external_id=str(campaign_id), note="", details={"campaign_id": campaign_id, "campaign_url": _campaign_url(campaign_id), "previous_campaign_id": int(old), "list_id": _list_id(call.settings), "template_id": template_id, "rendered": bool(template_id), "template_stale": False, "update_blocked": False, "brevo_status": "draft"})
+    campaign_id, template_id, links = await _make_draft(call, piece, row, _list_id(call.settings))
+    return Outcome(external_id=str(campaign_id), note="", details={**_links(links), "campaign_id": campaign_id, "campaign_url": _campaign_url(campaign_id), "previous_campaign_id": int(old), "list_id": _list_id(call.settings), "template_id": template_id, "rendered": bool(template_id), "template_stale": False, "update_blocked": False, "brevo_status": "draft"})
 
 
 def _may_recreate(row: Row, settings: dict[str, Any]) -> bool:

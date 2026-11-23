@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations import linkedin_version
 from gtm.integrations.linkedin_posts import MAX_TEXT, LinkedInPosts, post_url
+from gtm.modules.content import image_push
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.tool_publish import Action, Adapter, Call, NotConnected, Outcome, ToolSaysNo, words_of
 from gtm.modules.content.tool_publish_connect import values_for
@@ -91,7 +92,7 @@ async def post(call: Call, piece: Piece, row: Row) -> Outcome:
         raise Forbidden(AUTHOR_ONLY)
     if row.external_id:  # it is already on LinkedIn: never a second post
         return Outcome(state="live", url=post_url(row.external_id))
-    text = (piece.body or "").strip()
+    text = (await image_push.words_for(call.session, piece.id, piece.body or "")).strip()  # a picture reference reads [image: name], never raw
     if not text:
         raise ToolSaysNo(EMPTY)
     if len(text) > MAX_TEXT:
