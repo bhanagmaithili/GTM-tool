@@ -12,7 +12,8 @@ const str = (value: unknown) => (typeof value === "string" ? value : "");
 export function commentsOf(events: unknown[]): PieceComment[] {
   const all = events as Raw[];
   const resolved = new Set(all.filter((e) => e.kind === "comment_resolved").map((e) => str(e.comment_id) || str(e.ref) || str(e.body)));
-  return all.filter((e) => e.kind === "comment").map((e) => {
+  const closed = (e: Raw) => { try { return (JSON.parse(str(e.body)) as { closed?: boolean }).closed === true; } catch { return false; } }; // the note kept with an approval
+  return all.filter((e) => e.kind === "comment" && !!e.by && !closed(e)).map((e) => { // only a PERSON's comment: a system line ("The agent couldn't draft this period...") and a kept note stay in History
     let text = str(e.body), quote = str(e.quote), prefix = str(e.prefix), suffix = str(e.suffix);
     if (!quote && text.startsWith("{")) {
       try {
@@ -21,7 +22,7 @@ export function commentsOf(events: unknown[]): PieceComment[] {
         [quote, prefix, suffix] = [str(json.quote), str(json.prefix), str(json.suffix)];
       } catch { /* a plain comment that happens to start with a brace */ }
     }
-    return { id: e.id, by: e.by_label || "Someone", at: e.created_at, text, quote: quote || null, prefix, suffix, resolved: resolved.has(e.id) };
+    return { id: e.id, by: e.by_label || "Someone", at: e.created_at, text, quote: quote || null, prefix, suffix, resolved: resolved.has(e.id) || e.resolved === true };
   }).reverse();
 }
 
