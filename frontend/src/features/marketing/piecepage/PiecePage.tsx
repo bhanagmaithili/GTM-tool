@@ -15,7 +15,7 @@ import {
 } from "@/shared/api/generated/content/content";
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { useMe } from "@/shared/session/me";
-import { Button, Dialog, EmptyState, ErrorState, Field, Input, Page, PageHeader, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
+import { Button, Dialog, EmptyState, ErrorState, Field, Page, PageHeader, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { AcceptFail } from "../review/AcceptFail";
 import { DraftTabs } from "../review/draft/DraftTabs";
 import { isNewFlowPiece } from "../pieces/newFlowFlag";
@@ -23,7 +23,6 @@ import { PieceFields } from "../pieces/PieceFields";
 import { CheckerPanel } from "../review/CheckerPanel";
 import { PieceHistory } from "../review/PieceHistory";
 import { kindLabel, STATUS } from "../review/pieces";
-import { useMarkPosted } from "../publish/publishApi";
 import { stamp } from "../review/utcTime";
 import { CommentsPanel } from "./CommentsPanel";
 import { DraftView } from "./DraftView";
@@ -37,6 +36,7 @@ import { AssetLink } from "./AssetLink";
 import { PackageBlock } from "../publish/PackageBlock";
 import type { PackageView } from "../publish/publishApi";
 import { PieceStepper } from "./PieceStepper";
+import { PublishCard } from "./PublishCard";
 import { NO_ASSET, assetStepOf, currentPerson, stepsOf } from "./steps";
 import type { FlowStep } from "./piecePageApi";
 import { usePieceDoor } from "./piecePageApi";
@@ -93,8 +93,6 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
   const me = useMe();
   const waitingOn = currentPerson(stepsOf(piece, attention, flow)) ?? piece.owner?.name ?? null;
   const asAdmin = piece.can_review && !!me.data?.id && piece.approver?.id !== me.data.id; // the Approve button is only for the approver; an admin who is not the approver sees it labelled
-  const markPosted = useMarkPosted();
-  const [address, setAddress] = useState("");
 
   const assetStep = assetStepOf(flow);
   const noAsset = !!assetStep && !piece.link; // a warning at Send for review, never a block
@@ -168,12 +166,7 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
           ) : null}
           <Dialog open={confirming} onOpenChange={setConfirming} title="Approve with open comments?" description={`${open} comment${open === 1 ? " is" : "s are"} still open: approve anyway?`}
             footer={<><Button onClick={() => setConfirming(false)}>Not yet</Button><Button variant="primary" onClick={() => { setConfirming(false); proceed(); }}>Approve anyway</Button></>}><p className="text-sm text-fg-muted">The comments stay on the piece.</p></Dialog>
-          {piece.status === "approved" && piece.can_post ? (
-            <section aria-label="Mark as posted" className="flex flex-col gap-2 rounded-md border border-line-subtle p-3">
-              <Field label="Post address" hint="Required. Where you posted it by hand. A test address is fine. Nothing is posted or sent from here."><Input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="https://…" /></Field>
-              <div><Button variant="primary" disabled={busy || markPosted.isPending || !address.trim()} onClick={() => void run(() => markPosted.mutateAsync({ pieceId: piece.id, url: address.trim() }), "Marked as posted")}>Mark as posted</Button></div>
-            </section>
-          ) : null}
+          {piece.status === "approved" || piece.status === "posted" ? <PublishCard pieceId={piece.id} /> : null}
           {piece.status === "posted" ? <p className="text-sm text-fg-muted">Posted{piece.posted_at ? ` ${stamp(piece.posted_at)}` : ""}{piece.posted_url ? ` at ${piece.posted_url}` : ""}.</p> : null}
           {asking ? (
             <AcceptFail busy={busy} onCancel={() => setAsking(false)} onApprove={(reason) => { setAsking(false); void run(() => approve.mutateAsync({ pieceId: piece.id, data: { reason } }), "Approved"); }} />

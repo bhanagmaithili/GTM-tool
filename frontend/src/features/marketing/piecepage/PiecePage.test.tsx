@@ -139,13 +139,6 @@ describe("the channel's own steps", () => {
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(api.toast).toHaveBeenCalledWith("Approved"));
   });
-  it("offers Mark as posted with a required address on an approved piece", async () => {
-    open(piece({ status: "approved", can_post: true, can_review: false }));
-    const button = (await screen.findByRole("button", { name: "Mark as posted" })) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    await userEvent.type(screen.getByPlaceholderText("https://…"), "https://chat.example.com/test");
-    expect(button.disabled).toBe(false);
-  });
 });
 
 describe("the Test tag", () => {

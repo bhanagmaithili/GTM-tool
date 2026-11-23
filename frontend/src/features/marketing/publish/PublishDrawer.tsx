@@ -1,7 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-
-import { useListPieceFiles } from "@/shared/api/generated/content/content";
 
 import { whenText } from "./whenText";
 import { Button, Field, Input, Select, Tag, toast } from "@/shared/ui";
@@ -18,7 +15,6 @@ const say = (error: unknown) => toast.error(error instanceof Error ? error.messa
 /** One piece on its way out, in a right-hand drawer. Framer and Brevo are only shown (a person publishes or sends there). LinkedIn is by hand: copy, open, post, then say where. The CRM posts, sends and schedules nothing. */
 export function PublishDrawer({ row, onClose }: { row: PublishRow; onClose: () => void }) {
   const choose = useChooseProfile();
-  const files = useListPieceFiles(row.piece_id, { query: { staleTime: 10_000 } }).data?.files ?? [];
   const mark = useMarkPosted();
   const [address, setAddress] = useState("");
   const [refusal, setRefusal] = useState<string | null>(null); // the server's own words stay on the drawer (a toast alone is easy to miss)
@@ -46,7 +42,7 @@ export function PublishDrawer({ row, onClose }: { row: PublishRow; onClose: () =
     }
   };
   return (
-    <aside aria-label={`Publish: ${row.title}`} className="fixed inset-y-0 right-0 z-30 flex w-[min(100vw,max(45rem,70vw))] flex-col gap-3 overflow-y-auto border-l border-line bg-surface p-4 shadow-lg">
+    <aside aria-label={`Publish: ${row.title}`} className="fixed inset-y-0 right-0 z-30 flex w-full max-w-md flex-col gap-3 overflow-y-auto border-l border-line bg-surface p-4 shadow-lg">
       <div className="flex items-start justify-between gap-2">
         <h2 className="text-base font-semibold">{row.title}{row.is_test ? <Tag color="gray" className="ml-2">Test</Tag> : null}</h2>
         <Button variant="ghost" onClick={onClose}>Close</Button>
@@ -66,8 +62,6 @@ export function PublishDrawer({ row, onClose }: { row: PublishRow; onClose: () =
         ) : null}
       </dl>
       <p className="text-sm text-fg-muted">{row.note}</p>
-      <Link className="text-sm text-brand underline" to={`/marketing/pieces/${row.piece_id}`}>Open piece</Link>
-      {files.length > 0 ? <section aria-label="Files"><h3 className="text-xs font-medium text-fg-muted">Files ({files.length})</h3><ul className="list-disc pl-5 text-sm">{files.map((f) => <li key={f.id} className="break-all">{f.name}{f.is_cover ? " (cover)" : ""}</li>)}</ul></section> : null}
       {linkedin && row.state !== "posted" ? (
         <Field label="Profile" hint="Chosen by the author. LinkedIn only.">
           <Select value={row.profile ?? ""} disabled={choose.isPending} onChange={(event) => void pick(event.target.value)}>
