@@ -88,7 +88,8 @@ async def derive(session: AsyncSession, leads: list[Lead]) -> dict[uuid.UUID, De
             rows = await rows_of(session, leads)
             accounts = {s.account_id for s in states.values() if s.account_id}
             others: dict[uuid.UUID, int] = dict((await session.execute(
-                select(ProspectRecord.company_id, func.count()).where(ProspectRecord.company_id.in_(accounts), func.coalesce(ProspectRecord.source_detail, "").not_like("lead:%")).group_by(ProspectRecord.company_id)
+                select(ProspectRecord.company_id, func.count()).where(ProspectRecord.company_id.in_(accounts), func.coalesce(ProspectRecord.source_detail, "").not_like("lead:%"),
+                func.coalesce(ProspectRecord.source, "") != "marketing_lead", func.coalesce(ProspectRecord.enrichment_data["source"].astext, "") != "marketing_lead").group_by(ProspectRecord.company_id)
             )).all()) if accounts else {}  # fmt: skip
             partner = dict((await session.execute(select(W.company_id, W.status).where(W.company_id.in_(accounts), W.workspace == workspace.PARTNER))).all()) if accounts else {}
     except Exception:  # noqa: BLE001
@@ -113,4 +114,6 @@ def _one(lead: Lead, state: account_state.State, row: Row | None, others: dict[u
         return Derived("pending", "Waiting for account approval in account research.", section=row.section, **base)
     if row is not None:
         return Derived("pending", "Ignored in account research; nothing waits for approval.", **base)
-    return Derived("pending", "A new account: no account research row to approve yet.", **base)
+    if lead.is_test or not (lead.domain or "").strip():  # a test lead is never reviewed, and a company with no web address has nothing to research
+        return Derived("pending", "A test lead is never approved." if lead.is_test else "No company web address on the lead, so there is nothing to approve.", **base)
+    return Derived("pending", "A new account: approving it adds it to account research and approves it.", section=_section(lead), **base)

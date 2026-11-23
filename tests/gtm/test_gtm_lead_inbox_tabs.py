@@ -5,7 +5,6 @@ Statuses in inbound_leads.status are untouched; tabs and tags are derived. Dates
 from __future__ import annotations
 
 import json
-import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -36,6 +35,16 @@ async def _lead(db_session, domain: str, *, status="marketing_lead", sdr=None, s
     activity.add(db_session, lead.id, "arrived", "Arrived")
     await db_session.commit()
     return lead
+
+
+async def _slot(db_session) -> None:
+    from gtm.modules.prospect_runs.vocabulary import SLOT
+    from gtm.modules.sourcing.models import StudioJobSlotRecord
+
+    slot = await db_session.get(StudioJobSlotRecord, SLOT) or StudioJobSlotRecord(key=SLOT, kind="workflow", schedule="")
+    slot.enabled, slot.webhook_sealed = True, "sealed"
+    db_session.add(slot)
+    await db_session.flush()
 
 
 async def _get(api, token, query: str) -> dict:
@@ -124,33 +133,76 @@ async def test_annie_approves_a_pending_account_through_account_research_and_it_
     assert row.status == "approved" and row.backlog_at is not None and row.reviewed_by_id == admin  # the same state Account Research's Approve leaves
     after = (await _get(api, token, "tab=assigned"))["items"][0]
     assert after["tag"] == "active" and after["can_activate"] is False
-    assert (await api.post(f"/api/v2/intake/leads/{lead.id}/activate", headers=bearer(token))).status_code == 422  # active rows never need approval
+    again = await api.post(f"/api/v2/intake/leads/{lead.id}/activate", headers=bearer(token))
+    assert again.status_code == 200 and again.json()["approved"] is False  # active rows never need approval: a second call is a no-op
 
 
-async def test_a_pending_lead_with_nothing_to_approve_says_so(api, db_session):
+async def test_a_pending_lead_with_no_queue_row_is_approved_by_making_the_row_once(api, db_session):
     admin, token, team = await _team(api, db_session)
     lead = await _lead(db_session, "norow.example", sdr=team["us1"])
     item = (await _get(api, token, "tab=assigned"))["items"][0]
-    assert item["tag"] == "pending" and item["can_activate"] is False and "no account research row" in item["tag_why"]
-    assert (await api.post(f"/api/v2/intake/leads/{lead.id}/activate", headers=bearer(token))).status_code == 422
+    assert item["tag"] == "pending" and item["can_activate"] is True and item["activation_section"] == "sales"
+    done = await api.post(f"/api/v2/intake/leads/{lead.id}/activate", headers=bearer(token))
+    assert done.status_code == 200 and done.json()["approved"] is True
+    rows = (await db_session.scalars(select(Row).where(Row.domain == "norow.example"))).all()
+    assert [(r.section, r.status, r.channel, r.source_id) for r in rows] == [("sales", "approved", "marketing", f"lead:{lead.id}")] and rows[0].backlog_at is not None
+    assert (await _get(api, token, "tab=assigned"))["items"][0]["tag"] == "active"
+    assert (await api.post(f"/api/v2/intake/leads/{lead.id}/activate", headers=bearer(token))).json()["approved"] is False
+    assert len((await db_session.scalars(select(Row).where(Row.domain == "norow.example"))).all()) == 1
+    from gtm.modules.prospect_runs import planning
+
+    await _slot(db_session)
+    assert await planning.plan_backlogged(db_session, NOW, allowed=True) == 1  # the new account is made once and its prospecting queued, as for an approved run-sourced row
+    assert len((await db_session.scalars(select(AccountRecord).where(AccountRecord.domain == "norow.example"))).all()) == 1
 
 
-async def test_partnerships_inbox_has_the_same_tags_and_its_own_approver(api, db_session):
+async def test_a_lead_with_no_web_address_or_a_test_lead_has_nothing_to_approve(api, db_session):
     admin, token, team = await _team(api, db_session)
-    lead = await _lead(db_session, "partnerco.example", sdr=team["us1"], side="partnership")
+    nodomain = await _lead(db_session, "x.example", sdr=team["us1"], email="a@gmail.example")
+    nodomain.domain = None
+    test = await _lead(db_session, "t.example", sdr=team["us1"], test=True)
+    await db_session.commit()
+    for lead in (nodomain, test):
+        assert (await api.post(f"/api/v2/intake/leads/{lead.id}/activate", headers=bearer(token))).status_code == 422
+    assert not (await db_session.scalars(select(Row))).all()
+
+
+async def test_partner_lead_accepted_by_hand_is_approved_by_its_partner_reviewer_through_the_normal_flow(api, db_session):
+    from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
+    from gtm.modules.prospect_runs import planning
+
+    admin, token, team = await _team(api, db_session)
+    lead = await _lead(db_session, "partnerco.example", status="pending", side="partnership")
     await _lead(db_session, "salesco.example", sdr=team["us1"])
-    row = Row(id=uuid.uuid4(), section="partner", motion="M3", domain="partnerco.example", company_name="Partnerco", status="agency_review", source_id=f"lead:{lead.id}", research={}, research_history=[], routing_notes=[], created_at=NOW, updated_at=NOW)
-    db_session.add(row)
     sales_reviewer, partner_reviewer = await make_user(db_session, role="ae", name="Sales Reviewer"), await make_user(db_session, role="ae", name="Partner Reviewer")
     await _grant(db_session, sales_reviewer, "review_sales_sourcing")
     await _grant(db_session, partner_reviewer, "review_partner_sourcing", "partner_workspace")
-    body = await _get(api, token, "tab=assigned&side=partnership")
-    assert [(i["tag"], i["activation_section"]) for i in body["items"]] == [("pending", "partner")] and body["items"][0]["assigned_to"]["name"] == "Mahesh"
+    body = {"status": "accepted", "assignee_id": str(team["us1"]), "routing_reason": "chosen"}
+    assert (await api.post(f"/api/v2/intake/leads/{lead.id}/decision", json=body, headers=bearer(token))).status_code == 204  # accept_partner: the company and its Partnerships row, no research row
+    assert not (await db_session.scalars(select(Row))).all()
+    seen = await _get(api, token, "tab=assigned&side=partnership")
+    assert [(i["tag"], i["activation_section"]) for i in seen["items"]] == [("pending", "partner")] and seen["items"][0]["assigned_to"]["name"] == "Mahesh"
+    sales, partner = bearer(token_for(sales_reviewer, "ae")), bearer(token_for(partner_reviewer, "ae"))
     assert (await _get(api, token_for(sales_reviewer, "ae"), "tab=assigned&side=partnership"))["items"][0]["can_activate"] is False
-    assert (await api.post(f"/api/v2/intake/leads/{lead.id}/activate", headers=bearer(token_for(sales_reviewer, "ae")))).status_code == 403
+    assert (await api.post(f"/api/v2/intake/leads/{lead.id}/activate", headers=sales)).status_code == 403
+    assert not (await db_session.scalars(select(Row))).all()  # a refused approval makes nothing
     assert (await _get(api, token_for(partner_reviewer, "ae"), "tab=assigned&side=partnership"))["items"][0]["can_activate"] is True
-    assert (await api.post(f"/api/v2/intake/leads/{lead.id}/activate", headers=bearer(token_for(partner_reviewer, "ae")))).json()["approved"] is True
+    done = await api.post(f"/api/v2/intake/leads/{lead.id}/activate", headers=partner)
+    assert done.status_code == 200 and done.json() == {"approved": True, "company": "Partnerco", "note": None}
+    row = (await db_session.scalars(select(Row))).one()
+    assert (row.section, row.motion, row.status, row.reviewed_by_id, row.channel) == ("partner", "M3", "approved", partner_reviewer, "marketing") and row.backlog_at is not None and row.company_id is not None
+    companies = (await db_session.scalars(select(AccountRecord).where(AccountRecord.domain == "partnerco.example"))).all()
+    assert [c.id for c in companies] == [row.company_id]  # the account exists once, the one accepting made
+    assert (await db_session.scalars(select(W).where(W.company_id == row.company_id, W.workspace == "partner"))).one().status == "new"
+    await _slot(db_session)
+    await planning.plan_backlogged(db_session, NOW, allowed=True)  # the backlog tick takes it up like any approved row; a partner account's people wait for Partnerships' own workflow, as for a run-sourced one
+    await db_session.refresh(row)
+    assert row.prospect_requested_at is not None
+    await db_session.commit()
     assert (await _get(api, token, "tab=assigned&side=partnership"))["items"][0]["tag"] == "active"
+    again = await api.post(f"/api/v2/intake/leads/{lead.id}/activate", headers=partner)
+    assert again.status_code == 200 and again.json()["approved"] is False
+    assert len((await db_session.scalars(select(Row))).all()) == 1 and len((await db_session.scalars(select(AccountRecord).where(AccountRecord.domain == "partnerco.example"))).all()) == 1
 
 
 async def test_closed_shows_who_closed_it_and_why_and_reopen_returns_it_to_new(api, db_session):

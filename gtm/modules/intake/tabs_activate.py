@@ -10,11 +10,35 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.intake import activity, tabs
+from gtm.modules.intake import activity, domain_match, tabs
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.intake.schemas import ActivateResult
 from gtm.platform.auth import Actor
+from gtm.modules.sourcing.models import SourcingAccountRecord as Row
+from gtm.modules.sourcing.vocabulary import AGENCY_REVIEW
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
+
+PARTNER_MOTIONS, SALES_MOTIONS = ("M3", "M5"), ("M1", "M2", "M4")
+
+
+async def ensure_row(session: AsyncSession, lead: Lead, section: str, now: datetime) -> Row:
+    """The Account Research row the lead's company is approved through, made when none exists (a lead accepted by hand has none; an automatic one has had its own since assignment).
+
+    The same shape the marketing flow and the events flow use for a company with no queue row: Annie's kind (agency review) for Sales, the partner reviewers' kind (pending review)
+    for Partnerships, channel marketing, the lead as its source, and the account it already has linked (else the approval's backlog step makes it, once, by domain)."""
+    domain = (lead.domain or "").strip().lower()
+    account = await domain_match.find_one(session, domain)
+    allowed = PARTNER_MOTIONS if section == "partner" else SALES_MOTIONS
+    row = Row(
+        id=uuid.uuid4(), section=section, motion=lead.motion if lead.motion in allowed else allowed[0], domain=domain, company_name=(account.name if account else None) or lead.company_name or domain,
+        company_id=account.id if account else None, status="pending_review" if section == "partner" else AGENCY_REVIEW, channel="marketing", source_id=f"lead:{lead.id}",
+        research={"source": "marketing_lead", "lead_id": str(lead.id), "title": lead.title, "country": lead.country, "form": lead.form}, research_history=[], review_loop_state="none",
+        routing_notes=[{"reason": "A marketing lead was assigned for this company; the reviewer approves it from the lead inbox.", "at": now.isoformat(), "routed_from": "marketing_lead"}],
+        created_at=now, updated_at=now,
+    )  # fmt: skip
+    session.add(row)
+    await session.flush()
+    return row
 
 
 async def activate(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, now: datetime) -> ActivateResult:
@@ -26,12 +50,13 @@ async def activate(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, now:
     if lead.status not in tabs.STATUSES["assigned"]:
         raise Unprocessable("Only an assigned lead's account is approved from here.")
     found = (await tabs.derive(session, [lead]))[lead.id]
-    if found.tag != "pending" or found.section is None:
-        raise Unprocessable(found.why if found.tag == "pending" else "This account is already active: it needs no approval.")
+    if found.tag == "active":
+        return ActivateResult(approved=False, note="This account is already active: there is nothing to approve.")
+    if found.section is None:
+        raise Unprocessable(found.why)
     if found.section not in tabs.allowed_sections(actor):
         raise Forbidden("Approving this account takes the Account Research review capability for its section.")
-    rows = await tabs.rows_of(session, [lead])
-    row = rows[lead.id]
+    row = (await tabs.rows_of(session, [lead])).get(lead.id) or await ensure_row(session, lead, found.section, now)
     outcome = await review.approve(session, actor.user_id, {found.section}, [row.id], now)
     if outcome.skipped:
         return ActivateResult(approved=False, company=row.company_name, note=outcome.skipped[0]["reason"])
