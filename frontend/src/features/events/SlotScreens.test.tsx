@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BriefPackSection } from "./BriefPackSection";
@@ -39,7 +40,7 @@ vi.mock("./during/api", () => ({
   useRunDebrief: () => ({ mutateAsync: api.debrief }),
 }));
 
-const wrap = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
+const wrap = (node: ReactNode) => render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider></MemoryRouter>);
 beforeEach(() => {
   api.slots = [];
   api.can = ["manage_sourcing"];
@@ -72,6 +73,7 @@ describe("every slot button is off with the reason until its agent is set up", (
     await waitFor(() => expect(api.brief).toHaveBeenCalledWith("e1", { traveller_id: "u1" }));
     expect(screen.getByText("Draft: not sent")).toBeVisible();
     expect(screen.getByText("Schedule")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Logistics" })).toHaveAttribute("href", "/events/e1?tab=logistics");
   });
 
   it("goodies: Suggest quantities is off, and a suggestion shows without allocating anything", () => {

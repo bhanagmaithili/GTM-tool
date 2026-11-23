@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { useEventLogisticsReadLogistics } from "@/shared/api/generated/event-logistics/event-logistics";
 import { getBriefPackDraftsQueryKey, runBriefPack, useBriefPackDrafts } from "@/shared/api/generated/events-during/events-during";
@@ -24,6 +25,10 @@ export function BriefPackSection({ eventId }: { eventId: string }) {
         </Select>
         <SlotButton slot="events.brief_pack" run={() => runBriefPack(eventId, traveller ? { traveller_id: traveller } : {})} refresh={refresh} note="Asked. The draft shows below when it is ready.">Make brief pack</SlotButton>
       </div>
+      <p className="min-w-0 text-xs text-fg-muted" data-tour="event-brief-pack-source">
+        A brief pack is read from the Logistics tab when you press Make brief pack, so it shows the values as they are then. It has nothing to edit here: change travel, booth, goodies and shipments in{" "}
+        <Link to={`/events/${eventId}?tab=logistics`} className="underline">Logistics</Link>, then make a new pack. Older packs below keep the values they were made with.
+      </p>
       {!drafts?.length ? (
         <EmptyState title="No brief packs yet" description="A brief pack is stored as a draft here. Nothing is sent." />
       ) : (

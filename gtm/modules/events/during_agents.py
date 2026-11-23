@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.events import during_debrief as debrief
+from gtm.modules.events.brief_pack_data import live_logistics
 from gtm.modules.events.during_models import EventBriefDraftRecord, EventDebriefSuggestionRecord, EventLeadDetailRecord
 from gtm.modules.events.models import EventRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -62,13 +63,14 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     traveller_id = request.get("traveller_id")
     traveller = await session.get(UserRecord, uuid.UUID(traveller_id)) if traveller_id else None
     guests = await debrief.guests_of(session, event)
+    logistics, booth = await live_logistics(session, event, traveller.id if traveller else None, now)  # read now: the pack follows what the Logistics tab says today
     data = {
         "event_id": str(event.id),
         "event": {"name": event.name, "date_start": event.date_start, "date_end": event.date_end, "location": event.location, "city": getattr(event, "city", None)},
         "traveller": {"user_id": str(traveller.id) if traveller else None, "name": traveller.name if traveller else None},
         "schedule": [{"time": g.time, "person": g.person, "account": g.account_name, "host": g.host} for g in guests if g.time],
         "expected_guests": [{"person": g.person, "account": g.account_name, "host": g.host, "time": g.time, "gift": g.gift} for g in guests],
-        "booth": request.get("booth") or {}, "logistics": request.get("logistics") or {},
+        "booth": booth, "logistics": logistics,
     }  # fmt: skip
     return {"data": json.dumps(data, default=str)}
 
