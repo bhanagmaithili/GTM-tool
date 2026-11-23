@@ -91,7 +91,7 @@ async def derive(session: AsyncSession, leads: list[Lead]) -> dict[uuid.UUID, De
                 select(ProspectRecord.company_id, func.count()).where(ProspectRecord.company_id.in_(accounts), func.coalesce(ProspectRecord.source_detail, "").not_like("lead:%"),
                 func.coalesce(ProspectRecord.source, "") != "marketing_lead", func.coalesce(ProspectRecord.enrichment_data["source"].astext, "") != "marketing_lead").group_by(ProspectRecord.company_id)
             )).all()) if accounts else {}  # fmt: skip
-            partner = dict((await session.execute(select(W.company_id, W.status).where(W.company_id.in_(accounts), W.workspace == workspace.PARTNER))).all()) if accounts else {}
+            partner = dict((await session.execute(select(W.company_id, W.status).where(W.company_id.in_(accounts), W.workspace.in_((workspace.PARTNER,))))).all()) if accounts else {}
     except Exception:  # noqa: BLE001
         log.exception("lead tags could not be worked out")
         return {lead.id: Derived("pending", "The account could not be checked.") for lead in leads}

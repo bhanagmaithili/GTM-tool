@@ -18,7 +18,8 @@ from gtm.modules.sourcing.models import SourcingAccountRecord as Row
 from gtm.modules.sourcing.vocabulary import AGENCY_REVIEW
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 
-PARTNER_MOTIONS, SALES_MOTIONS = ("M3", "M5"), ("M1", "M2", "M4")
+# per section: the motions its leads may carry (the first is the default) and the status its research row waits in
+QUEUE = {"partner": (("M3", "M5"), "pending_review"), "sales": (("M1", "M2", "M4"), AGENCY_REVIEW)}
 
 
 async def ensure_row(session: AsyncSession, lead: Lead, section: str, now: datetime) -> Row:
@@ -28,10 +29,10 @@ async def ensure_row(session: AsyncSession, lead: Lead, section: str, now: datet
     for Partnerships, channel marketing, the lead as its source, and the account it already has linked (else the approval's backlog step makes it, once, by domain)."""
     domain = (lead.domain or "").strip().lower()
     account = await domain_match.find_one(session, domain)
-    allowed = PARTNER_MOTIONS if section == "partner" else SALES_MOTIONS
+    allowed, waiting = QUEUE[section]
     row = Row(
         id=uuid.uuid4(), section=section, motion=lead.motion if lead.motion in allowed else allowed[0], domain=domain, company_name=(account.name if account else None) or lead.company_name or domain,
-        company_id=account.id if account else None, status="pending_review" if section == "partner" else AGENCY_REVIEW, channel="marketing", source_id=f"lead:{lead.id}",
+        company_id=account.id if account else None, status=waiting, channel="marketing", source_id=f"lead:{lead.id}",
         research={"source": "marketing_lead", "lead_id": str(lead.id), "title": lead.title, "country": lead.country, "form": lead.form}, research_history=[], review_loop_state="none",
         routing_notes=[{"reason": "A marketing lead was assigned for this company; the reviewer approves it from the lead inbox.", "at": now.isoformat(), "routed_from": "marketing_lead"}],
         created_at=now, updated_at=now,
