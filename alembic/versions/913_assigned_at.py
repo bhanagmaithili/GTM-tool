@@ -65,6 +65,8 @@ def _function(name: str, ae: str, sdr: str) -> str:
 
 
 def upgrade() -> None:
+    # Fail fast instead of queueing the whole CRM behind a blocked ALTER/CREATE TRIGGER: if a long write holds the table, this migration errors in 5 s and is retried.
+    op.execute("SET LOCAL lock_timeout = '5s'")
     op.execute(_function("gtm_stamp_assigned_at", "assigned_to_id", "sdr_id"))
     op.execute(_function("gtm_stamp_partner_assigned_at", "ae_id", "sdr_id"))
     for table, (ae, sdr) in OWNERS.items():
