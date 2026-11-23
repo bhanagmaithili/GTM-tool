@@ -76,9 +76,9 @@ describe("PiecePage", () => {
 
   it("a reader sees the text and no buttons", async () => {
     open(piece({ can_review: false }));
-    expect(await screen.findByDisplayValue("Hello world")).toBeTruthy();
+    expect(await screen.findByText("Hello world")).toBeTruthy(); // rendered words, not a box
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-    expect((screen.getByDisplayValue("Hello world") as HTMLTextAreaElement).readOnly).toBe(true);
+    expect(screen.queryByRole("textbox", { name: "Draft" })).toBeNull();
   });
 });
 

@@ -50,6 +50,7 @@ export const EVENT_TEXT: Record<string, string> = {
   created: "started the draft",
   edited: "changed the draft",
   comment: "commented",
+  comment_resolved: "resolved a comment",
   submitted: "sent it for review",
   sent_back: "sent it back",
   step_approved: "approved a step",
