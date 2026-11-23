@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content.schemas import PieceGap
+from gtm.modules.content.piece_gap_schema import PieceGap
 
 KEY, URL = "ai_answers", "/marketing/organic/ai-answers"
 ENGINE_LINE = re.compile(r"engine:\s*([^.\n]+)", re.I)

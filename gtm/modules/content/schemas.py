@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from gtm.modules.content.piece_gap_schema import PieceGap
 from gtm.modules.content.publish_schemas import PublishBlock, PublishState
 from gtm.modules.content.site_fix_schemas import FindingBlock
 from gtm.platform.schemas import PersonRef
@@ -193,18 +194,6 @@ class CheckRow(BaseModel):
     meaning: str = Field("", description="One line on what this check verifies, from the CRM's catalog; empty when the Checker's own name for it is not the catalog's.")
     result: Literal["pass", "warn", "fail", ""] = Field("", description="What this check found: pass, warn or fail; empty when it said something else.")
     flags: list[CheckFlag] = Field(default_factory=list, description="What it flagged under this check.")
-
-
-class PieceGap(BaseModel):
-    """The AI answers gap this piece was made to close (a finding of the AI answers audit): what AI engines are asked and who they cite instead."""
-
-    id: uuid.UUID
-    question: str = Field(description="The question (prompt) that cites a competitor and not Beacon: the gap's title.")
-    engine: str | None = Field(None, description="The AI engine that was asked.")
-    cited_instead: list[str] = Field(default_factory=list, description="Who the engine cites instead of Beacon.")
-    first_seen: date | None = Field(None, description="The day the gap was first seen, in IST.")
-    seen_weeks: int | None = Field(None, description="How many weeks the gap has been seen.")
-    url: str = Field(description="Where the gap is shown: the AI answers page.")
 
 
 class ContentPiece(BaseModel):
