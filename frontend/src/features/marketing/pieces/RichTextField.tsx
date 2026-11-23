@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Button, Input, Textarea } from "@/shared/ui";
 import { EditorToolbar } from "./EditorToolbar";
 import { CANVAS, CANVAS_SHORT, CANVAS_TALL, cleanPastedHtml, wordCount } from "./editorStyle";
+import { commentMarks, type MarkState } from "./commentMarks";
 import { readMarkdown, richExtensions } from "./richMarkdown";
 
 type Props = {
@@ -14,15 +15,19 @@ type Props = {
   editorRef?: MutableRefObject<Editor | null>;
   /** A short canvas for a section body inside the structured Edit tab; the piece page keeps the tall one. */
   compact?: boolean;
+  /** Open comments to highlight in the text (the piece page); the quote is found again by its words, nothing is written to the document. */
+  marks?: MarkState;
 };
 
 /** One text field of a piece, edited as rich text with a "Markdown source" tab beside it. The stored text is Markdown. Opening a field never rewrites it: the text changes only when the person types in the rich box (cleaned for Framer on every change) or in the source box. */
-export function RichTextField({ label, value, onChange, editorRef, compact = false }: Props) {
+export function RichTextField({ label, value, onChange, editorRef, compact = false, marks }: Props) {
+  const markRef = useRef<MarkState>(marks ?? { items: [], active: null });
+  markRef.current = marks ?? markRef.current;
   const [mode, setMode] = useState<"rich" | "source">("rich");
   const [linking, setLinking] = useState<string | null>(null);
   const last = useRef(value);
   const editor = useEditor({
-    extensions: richExtensions(),
+    extensions: [...richExtensions(), commentMarks(() => markRef.current)],
     content: value,
     contentType: "markdown",
     editorProps: {
@@ -39,6 +44,9 @@ export function RichTextField({ label, value, onChange, editorRef, compact = fal
   useEffect(() => {
     if (editorRef) editorRef.current = editor;
   }, [editor, editorRef]);
+  useEffect(() => {
+    if (marks && editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta("commentMarks", true)); // redraw the highlights when the comments change
+  }, [editor, marks]);
   // Text changed from outside (the source box, "Replace with the agent's original draft"): show it, without writing it back.
   useEffect(() => {
     if (editor && value !== last.current) {

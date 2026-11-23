@@ -34,7 +34,7 @@ const open = (data: object) => {
   api.fetch.mockImplementation(async (url: unknown) => (String(url).endsWith("/api/v2/me") ? { id: "r1", name: "Raghav", email: "t@b.li", role: "marketing", is_admin: false, capabilities: [], flags: {} } : String(url).includes("/files") ? { files: [], can_change: false } : { open: true }));
   return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/marketing/pieces/p1"]}><Routes><Route path="/marketing/pieces/:id" element={<PiecePage />} /></Routes></MemoryRouter></QueryClientProvider>);
 };
-const ev = (more: Record<string, unknown>) => ({ id: "e", kind: "comment", body: "", by: { id: "u1", name: "Raghav" }, by_label: "Raghav", resolved: false, created_at: "2026-11-23T01:00:00", ...more });
+const ev = (more: Record<string, unknown>) => { const e = { id: "e", kind: "comment", body: "", by: { id: "u1", name: "Raghav" }, by_label: "Raghav", resolved: false, created_at: "2026-11-23T01:00:00", ...more } as Record<string, unknown>; return e.kind === "comment" && typeof e.body === "string" && !e.body.startsWith("{") ? { ...e, body: JSON.stringify({ text: e.body, quote: e.quote ?? null, closed: false }) } : e; }; // a comment posted through the comment endpoint is JSON-wrapped
 beforeEach(() => { api.fetch.mockReset(); api.approve.mockReset().mockResolvedValue({ status: "approved" }); api.comment.mockReset().mockResolvedValue({}); api.change.mockReset().mockResolvedValue({}); });
 
 describe("the draft, Edit and the lock reason", () => {
@@ -64,15 +64,26 @@ describe("the draft, Edit and the lock reason", () => {
 });
 
 describe("comments", () => {
-  it("lists newest first with the quoted passage, resolved ones marked, and 'text changed' when the quote is gone", async () => {
-    open(piece({ events: [ev({ id: "c1", body: "Older note", quote: "world of drafts", prefix: "Hello ", suffix: "" }), ev({ id: "c2", body: "Newer note", quote: "a sentence that was removed" }), ev({ id: "r1", kind: "comment_resolved", comment_id: "c1", body: "" })] }));
+  it("an open comment whose words are still in the draft is highlighted and has a margin card; one whose words are gone says text changed; a resolved one is behind All comments", async () => {
+    open(piece({ events: [ev({ id: "c1", body: "Older note", quote: "world of drafts", prefix: "Hello ", suffix: "" }), ev({ id: "c2", body: "Newer note", quote: "a sentence that was removed" }), ev({ id: "r1", kind: "comment_resolved", comment_id: "c1", body: "", resolved: null })] }));
+    // c1 is resolved by r1 below: make it open here, c3 resolved
     const panel = await screen.findByRole("region", { name: "Comments" });
-    const text = panel.textContent ?? "";
-    expect(text.indexOf("Newer note")).toBeLessThan(text.indexOf("Older note"));
-    expect(text).toContain("a sentence that was removed");
-    expect(text).toContain("text changed");
-    expect(text).toContain("Resolved");
-    expect(text).toContain("(1 open)");
+    expect(panel.textContent).toContain("Newer note");
+    expect(panel.textContent).toContain("text changed");
+    expect(panel.textContent).toContain("All comments (2)");
+    fireEvent.click(screen.getByRole("button", { name: /All comments/ }));
+    expect(panel.textContent).toContain("Resolved");
+    expect(panel.textContent).toContain("Older note");
+  });
+  it("an open comment's quote is highlighted in the draft and its card is in the margin; clicking the highlight selects its card", async () => {
+    open(piece({ events: [ev({ id: "c9", body: "Which world?", quote: "world of drafts", prefix: "Hello ", suffix: "" })] }));
+    const mark = await waitFor(() => { const m = document.querySelector('mark[data-comment="c9"]'); expect(m).toBeTruthy(); return m!; });
+    expect(mark.textContent).toBe("world of drafts");
+    const card = document.querySelector('[data-card="c9"]')!;
+    expect(card.textContent).toContain("Which world?");
+    fireEvent.click(mark);
+    await waitFor(() => expect(card.className).toContain("border-yellow-500")); // the active one is marked
+    expect(document.querySelector('mark[data-comment="c9"]')!.className).toContain("bg-yellow-400"); // the marks are redrawn, so look it up again
   });
   it("Resolve posts to the piece's comment resolve route; the sticky composer sends a comment and clears", async () => {
     open(piece({ events: [ev({ id: "c2", body: "Newer note" })] }));
@@ -91,8 +102,9 @@ describe("comments", () => {
     vi.spyOn(window, "getSelection").mockReturnValue({ isCollapsed: false, toString: () => "world", anchorNode: node, removeAllRanges: () => undefined } as unknown as Selection);
     fireEvent.mouseUp(draft);
     fireEvent.click(await screen.findByRole("button", { name: "Comment on this" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Add a comment" }), { target: { value: "Which world?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    const composer = screen.getByRole("textbox", { name: "Comment on the selected text" });
+    fireEvent.change(composer, { target: { value: "Which world?" } });
+    fireEvent.keyDown(composer, { key: "Enter" }); // Enter posts
     await waitFor(() => expect(api.comment).toHaveBeenCalledWith({ pieceId: "p1", data: { body: "Which world?", quote: "world", prefix: "Hello ", suffix: " of drafts" } }));
   });
 });

@@ -12,7 +12,7 @@ const str = (value: unknown) => (typeof value === "string" ? value : "");
 export function commentsOf(events: unknown[]): PieceComment[] {
   const all = events as Raw[];
   const resolved = new Set(all.filter((e) => e.kind === "comment_resolved").map((e) => str(e.comment_id) || str(e.ref) || str(e.body)));
-  return all.filter((e) => e.kind === "comment" && e.resolved != null).map((e) => { // the API sends resolved = null for a system line (never a comment) and true/false for a person's comment: only those are listed and counted // only a PERSON's comment: a system line ("The agent couldn't draft this period...") and a kept note stay in History
+  return all.filter((e) => e.kind === "comment" && e.resolved != null).map((e) => { // the API sends resolved = null for a system line and true/false for a person's comment
     let text = str(e.body), quote = str(e.quote), prefix = str(e.prefix), suffix = str(e.suffix);
     if (!quote && text.startsWith("{")) {
       try {

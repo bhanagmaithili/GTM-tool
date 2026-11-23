@@ -55,8 +55,9 @@ describe("Comment on this works inside the readable Preview of a JSON draft", ()
     select(words.firstChild!, document.body, "Teams repeat manual configuration.\n\nHandoffs take time and attention.");
     fireEvent.mouseUp(words);
     fireEvent.click(await screen.findByRole("button", { name: "Comment on this" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Add a comment" }), { target: { value: "Which team?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    const composer = screen.getByRole("textbox", { name: "Comment on the selected text" });
+    fireEvent.change(composer, { target: { value: "Which team?" } });
+    fireEvent.keyDown(composer, { key: "Enter" }); // Enter posts
     await waitFor(() => expect(api.comment).toHaveBeenCalledWith({ pieceId: "p1", data: expect.objectContaining({ body: "Which team?", quote: "Teams repeat manual configuration." }) }));
   });
   it("the prefix and suffix come from the draft's own words, not the JSON around them", async () => {
@@ -65,8 +66,9 @@ describe("Comment on this works inside the readable Preview of a JSON draft", ()
     select(words.firstChild!, words.firstChild!, "Teams repeat manual configuration.");
     fireEvent.mouseUp(words);
     fireEvent.click(await screen.findByRole("button", { name: "Comment on this" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Add a comment" }), { target: { value: "Note" } });
-    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    const composer = screen.getByRole("textbox", { name: "Comment on the selected text" });
+    fireEvent.change(composer, { target: { value: "Note" } });
+    fireEvent.keyDown(composer, { key: "Enter" }); // Enter posts
     await waitFor(() => expect(api.comment).toHaveBeenCalled());
     const data = api.comment.mock.calls[0][0].data;
     expect(data.prefix).toContain("Why it slips");
