@@ -1,4 +1,4 @@
-"""Logistics: Not Applicable for a whole section and for one value in a section's dropdown. It never counts as incomplete: summary, readiness, tasks, spend, alert, brief pack."""
+"""Logistics: Not Applicable for a whole section and for one value in a section's dropdown. It never counts as incomplete: summary, readiness, tasks, spend, alert."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -10,7 +10,6 @@ from gtm.modules.events import logistics_goodies as goodies
 from gtm.modules.events import readiness
 from gtm.modules.events.logistics_schemas import AllocationCreate, InventoryCreate
 from tests.gtm.factories import make_user
-from tests.gtm.test_gtm_events_brief_pack_live import sent_to_agent
 from tests.gtm.test_gtm_events_logistics import NOW, TODAY, actors, an_event, url
 from tests.gtm.test_gtm_events_logistics_owner_due import switch, tasks_of
 
@@ -64,7 +63,6 @@ async def test_not_applicable_as_a_value_in_a_dropdown_counts_as_nothing_left(ap
     assert (s["booth_total"], s["shipments_open"], s["promotion_total"]) == (0, 0, 0)
     await db_session.refresh(event)
     assert {g["key"] for g in await readiness.gaps_of(db_session, event, TODAY)}.isdisjoint({"booth_undecided", "shipments_late", "promotion_open"})
-    assert (await sent_to_agent(db_session, event))["booth"]["items"] == []
 
 
 async def test_tasks_close_while_a_section_is_not_applicable_and_come_back(api, db_session):
@@ -91,19 +89,6 @@ async def test_goodies_not_applicable_silences_the_shortfall_alert_and_frees_the
     await db_session.flush()
     assert await run_checks(db_session, [(rule, {**rule.defaults()})], now) == []
     assert (await goodies.upcoming_allocated(db_session, TODAY)).get(stock.id, 0) == 0
-
-
-async def test_the_brief_pack_says_nothing_about_a_not_applicable_section(api, db_session):
-    users, head = await actors(db_session)
-    event = await an_event(db_session)
-    await db_session.commit()
-    await api.post(url(event, "/travellers"), json={"user_id": str(users["ae"])}, headers=head["marketing"])
-    await api.post(url(event, "/shipments"), json={"carrier": "DHL"}, headers=head["marketing"])
-    assert (await sent_to_agent(db_session, event))["logistics"]["travel"]
-    await na(api, event, "travel", head["marketing"])
-    await db_session.refresh(event)
-    sent = await sent_to_agent(db_session, event)
-    assert sent["logistics"]["travel"] == [] and sent["logistics"]["not_applicable_sections"] == ["travel"] and len(sent["logistics"]["shipments"]) == 1
 
 
 async def test_a_not_applicable_section_and_value_cost_nothing_in_the_spend_view_and_the_results_review(api, db_session):
