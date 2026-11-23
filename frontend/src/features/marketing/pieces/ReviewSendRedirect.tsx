@@ -3,11 +3,11 @@ import { Navigate, useSearchParams } from "react-router-dom";
 import { useGetContentPiece } from "@/shared/api/generated/content/content";
 import { Skeleton } from "@/shared/ui";
 
-/** The old /marketing/review-send address (bells, emails and bookmarks made before the page went away): it is only a redirect, by the ACTION the piece needs. An approved piece is ready to make live: the Ready to publish tab, its drawer open. Anything else (to write, to review, to approve, posted, or a piece that cannot be read) is read and acted on its own page. No piece named: the Review tab of Pieces. */
+/** The old /marketing/review-send address (bells, emails and bookmarks made before the page went away): it is only a redirect, by the ACTION the piece needs. The tab says what the piece needs (To review, Pending approval with another reviewer, Ready to publish, Published) and the page opens the piece. No piece named: the Review tab of Pieces. */
 export function targetFor(id: string | null, status?: string, canReview?: boolean): string {
   if (!id) return "/marketing/pieces?tab=review";
-  if (status === "in_review" && canReview === false) return `/marketing/pieces?tab=pending&piece=${id}`; // with another reviewer: its page opens read only, with the reason
-  return status === "approved" ? `/marketing/pieces?tab=ready&piece=${id}` : `/marketing/pieces/${id}`;
+  const tab = status === "approved" ? "ready" : status === "posted" ? "published" : status === "in_review" && canReview === false ? "pending" : "review";
+  return `/marketing/pieces?tab=${tab}&piece=${id}`; // the ONE link shape: the Review and publish page selects the tab and opens the piece
 }
 
 export default function ReviewSendRedirect() {

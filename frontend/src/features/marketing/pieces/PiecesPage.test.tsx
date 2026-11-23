@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import PiecesPage from "./PiecesPage";
@@ -12,7 +12,7 @@ vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "me1" } }) }
 vi.mock("../publish/PublishPage", () => ({ default: ({ embedded }: { embedded?: boolean }) => <p>Publish body{embedded ? " (embedded)" : ""}</p> }));
 
 const row = (more: Record<string, unknown> = {}) => ({ piece_id: "p1", title: "Encore launch", kind: "article", channel: "Blog articles", status: "in_review", waiting_on: "Raghav", waiting_on_id: "me1", author: "Harika", updated_at: "2026-11-20T05:00:00", ...more });
-const Where = () => { const l = useLocation(); return <p>Piece page {l.pathname.split("/").pop()}</p>; };
+const Where = () => { const l = useLocation(); const back = useNavigate(); return <div><p>Piece page {l.pathname.split("/").pop()}</p><button type="button" onClick={() => back(-1)}>Back</button></div>; };
 const show = (rows: unknown[], entry = "/") => {
   api.fetch.mockImplementation(async (url: string) => (String(url).includes("/counts") ? { review: 3, pending: 5, ready: 2, published: 4, all: 9 } : { rows, channels: ["Blog articles"] }));
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[entry]}><Routes><Route path="/marketing/pieces/:id" element={<Where />} /><Route path="*" element={<PiecesPage />} /></Routes></MemoryRouter></QueryClientProvider>);
@@ -88,9 +88,9 @@ describe("PiecesPage", () => {
     expect(screen.queryByText(/Publish body/)).toBeNull();
   });
 
-  it("an approved row opens the Ready to publish tab with its drawer, any other row its piece page", async () => {
+  it("every row opens its piece page, an approved one too (the Publish card is on the page)", async () => {
     show([row({ status: "approved", piece_id: "p9", title: "Ready one" }), row({ piece_id: "p2", title: "Other piece" })], "/?tab=all");
-    expect((await screen.findByRole("link", { name: /Ready one/ })).getAttribute("href")).toBe("/marketing/pieces?tab=ready&piece=p9");
+    expect((await screen.findByRole("link", { name: /Ready one/ })).getAttribute("href")).toBe("/marketing/pieces/p9");
     expect(screen.getByRole("link", { name: /Other piece/ }).getAttribute("href")).toBe("/marketing/pieces/p2");
   });
 
@@ -109,8 +109,16 @@ describe("PiecesPage", () => {
     expect(screen.queryByRole("tab", { name: /^Approved/ })).toBeNull();
   });
 
+  it("tab=ready&piece= opens the piece page too: no tab has a side panel", async () => {
+    show([], "/?tab=ready&piece=p7");
+    expect(await screen.findByText("Piece page p7")).toBeTruthy();
+  });
+
   it("a ?piece= on a list tab opens that piece's page (the pending link of a piece someone else reviews)", async () => {
     show([], "/?tab=pending&piece=p4");
     expect(await screen.findByText("Piece page p4")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Back" })); // the list was left behind under its own tab
+    expect(await screen.findByRole("tab", { name: /^Pending approval/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("Piece page p4")).toBeNull();
   });
 });

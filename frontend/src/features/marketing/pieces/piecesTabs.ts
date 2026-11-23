@@ -9,8 +9,8 @@ export type PieceTab = "review" | "pending" | "ready" | "published" | "all";
 export const TABS: { key: PieceTab; label: string }[] = [{ key: "review", label: "To review" }, { key: "pending", label: "Pending approval" }, { key: "ready", label: "Ready to publish" }, { key: "published", label: "Published" }, { key: "all", label: "All" }];
 export const tabOf = (value: string | null): PieceTab => (value === "pending" || value === "ready" || value === "published" || value === "all" ? value : "review");
 
-/** Where a row opens, by what has to happen to it: an approved piece is ready to make live (the Ready to publish tab, its drawer open); anything else is read, edited, reviewed or approved on its page. */
-export const rowTarget = (row: Pick<PieceListRow, "piece_id" | "status">): string => (row.status === "approved" ? `/marketing/pieces?tab=ready&piece=${row.piece_id}` : `/marketing/pieces/${row.piece_id}`);
+/** Where a row opens: always the piece page. Review, approval and the Publish card (copy, draft, Mark as posted) are all on it; no list tab has a side panel. */
+export const rowTarget = (row: Pick<PieceListRow, "piece_id">): string => `/marketing/pieces/${row.piece_id}`;
 
 export const useTabPieces = (tab: PieceTab, status: PieceStatus | "", channel: string) => {
   const params = new URLSearchParams();

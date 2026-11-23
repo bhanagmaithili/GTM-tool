@@ -26,6 +26,15 @@ describe("PublishPage", () => {
     vi.spyOn(window, "open").mockReturnValue(null);
   });
 
+  it("embedded (the Ready to publish tab), a row is a link to the piece page and no drawer opens", async () => {
+    api.fetch.mockImplementation(async (url: string) => (url.startsWith("/api/v2/content-publish") ? { rows: [row()] } : {}));
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><PublishPage embedded /></MemoryRouter></QueryClientProvider>);
+    const link = await screen.findByRole("link", { name: /Encore launch post/ });
+    expect(link.getAttribute("href")).toBe("/marketing/pieces/p1");
+    fireEvent.click(link);
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
   it("has no link back to the old Review and send: it is a tab body now", async () => {
     show([]);
     await screen.findByText("Nothing to publish");

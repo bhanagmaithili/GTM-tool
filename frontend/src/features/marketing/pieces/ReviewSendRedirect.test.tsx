@@ -15,9 +15,10 @@ const go = (entry: string) => render(<QueryClientProvider client={new QueryClien
 describe("the old review-send address redirects by the action the piece needs", () => {
   it("an approved piece goes to Publish, anything else to its piece page, and no piece to the Review tab", () => {
     expect(targetFor("p1", "approved")).toBe("/marketing/pieces?tab=ready&piece=p1");
-    for (const status of ["draft", "sent_back", "in_review", "posted", undefined]) expect(targetFor("p1", status)).toBe("/marketing/pieces/p1");
+    for (const status of ["draft", "sent_back", "in_review", undefined]) expect(targetFor("p1", status)).toBe("/marketing/pieces?tab=review&piece=p1");
+    expect(targetFor("p1", "posted")).toBe("/marketing/pieces?tab=published&piece=p1");
     expect(targetFor("p1", "in_review", false)).toBe("/marketing/pieces?tab=pending&piece=p1"); // with another reviewer
-    expect(targetFor("p1", "in_review", true)).toBe("/marketing/pieces/p1"); // the reviewer acts on its page
+    expect(targetFor("p1", "in_review", true)).toBe("/marketing/pieces?tab=review&piece=p1"); // the reviewer acts on its page
     expect(targetFor(null)).toBe("/marketing/pieces?tab=review");
   });
 
@@ -28,16 +29,16 @@ describe("the old review-send address redirects by the action the piece needs", 
     first.unmount();
     h.piece = { isLoading: false, data: { status: "in_review" } };
     const second = go("/marketing/review-send?piece=p8&scope=approving");
-    expect(screen.getByTestId("where").textContent).toBe("/marketing/pieces/p8");
+    expect(screen.getByTestId("where").textContent).toBe("/marketing/pieces?tab=review&piece=p8");
     second.unmount();
     go("/marketing/review-send");
     expect(screen.getByTestId("where").textContent).toBe("/marketing/pieces?tab=review");
   });
 
-  it("a piece that cannot be read still opens its own page (it says why there)", () => {
+  it("a piece that cannot be read still opens through the Review tab (its page says why)", () => {
     h.piece = { isLoading: false, data: undefined };
     go("/marketing/review-send?piece=gone");
-    expect(screen.getByTestId("where").textContent).toBe("/marketing/pieces/gone");
+    expect(screen.getByTestId("where").textContent).toBe("/marketing/pieces?tab=review&piece=gone");
   });
 });
 

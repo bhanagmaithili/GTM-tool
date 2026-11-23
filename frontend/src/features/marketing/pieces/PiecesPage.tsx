@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
@@ -12,7 +12,7 @@ import { TABS, rowTarget, tabOf, useTabCounts, useTabPieces } from "./piecesTabs
 const EMPTY = { review: "Nothing is waiting on you.", pending: "Nothing is with another reviewer.", ready: "", published: "Nothing has been published yet.", all: "No pieces yet. Pieces appear here when a channel on the new flow starts one." } as const;
 const STATES: PieceStatus[] = ["draft", "in_review", "sent_back", "approved", "posted"];
 
-/** Review and publish: ONE page, five tabs. To review (the default) is everything that waits on ME; Pending approval is what is with someone else; Ready to publish is the Publish page's content (approved pieces with the copy, draft and Mark as posted actions) moved in as a tab body; Published is what was posted; All is every piece of the channels on the new flow. A row opens where its next step happens: the piece page, or the Ready to publish tab for an approved piece. Nothing is posted or sent from here. */
+/** Review and publish: ONE page, five tabs. To review (the default) is everything that waits on ME; Pending approval is what is with someone else; Ready to publish is the Publish page's list (approved pieces by destination) moved in as a tab body, a row opening the piece page, where the Publish card is; Published is what was posted; All is every piece of the channels on the new flow. A row opens where its next step happens: the piece page, or the Ready to publish tab for an approved piece. Nothing is posted or sent from here. */
 export default function PiecesPage() {
   const [params, setParams] = useSearchParams();
   const tab = tabOf(params.get("tab"));
@@ -28,7 +28,14 @@ export default function PiecesPage() {
   const rows = all.filter((row) => (!mine || row.waiting_on_id === me.data?.id) && (!q || row.title.toLowerCase().includes(q)));
   const ready = tab === "ready";
   const piece = params.get("piece");
-  if (piece && !ready) return <Navigate replace to={`/marketing/pieces/${piece}`} />; // a link to a piece that is not ready to publish (for example one another reviewer holds) opens its page, read only with the reason
+  const navigate = useNavigate();
+  // The ONE link shape is /marketing/pieces?tab=<tab>&piece=<id>. The piece's own page opens (the Publish card is on it; read only, with the reason, when it is with another reviewer), and the list stays behind it under its own tab, so Back returns to it. No tab has a side panel.
+  useEffect(() => {
+    if (!piece) return;
+    navigate(`/marketing/pieces?tab=${tab}`, { replace: true });
+    navigate(`/marketing/pieces/${piece}`);
+  }, [piece, tab, navigate]);
+  if (piece) return <Skeleton className="m-4 h-24" />;
   return (
     <Page>
       <PageHeader title="Review and publish" description="Review and approve pieces, then make the approved ones live. Open a piece to work on it." />
