@@ -132,6 +132,8 @@ export interface ContentPieceDetail {
   new_flow?: boolean;
   /** The second line of its Review & send row: the next step in words for the person looking. */
   next_step?: ContentPieceDetailNextStep;
+  /** People's comments on this piece not yet resolved. On the approve answer: how many were still open when it was approved. */
+  open_comments?: number;
   /** Who it is waiting on now. */
   owner: ContentPieceDetailOwner;
   posted_at: ContentPieceDetailPostedAt;
@@ -172,4 +174,6 @@ export interface ContentPieceDetail {
   updated_at: string;
   /** Whether the search evidence is added to this piece's research (on unless its author turned it off). */
   use_search_evidence?: boolean;
+  /** In review, but a reviewer's comment is waiting for the author's answer: it is on the author's To review tab (the reviewer's Pending approval) until the author resolves every such comment or sends it for review again. The status stays in_review. */
+  waiting_on_author?: boolean;
 }

@@ -6,14 +6,26 @@
  */
 import type { ContentPieceEventBody } from './contentPieceEventBody';
 import type { ContentPieceEventBy } from './contentPieceEventBy';
+import type { ContentPieceEventCommentId } from './contentPieceEventCommentId';
 import type { ContentPieceEventKind } from './contentPieceEventKind';
+import type { ContentPieceEventPrefix } from './contentPieceEventPrefix';
+import type { ContentPieceEventQuote } from './contentPieceEventQuote';
+import type { ContentPieceEventResolved } from './contentPieceEventResolved';
+import type { ContentPieceEventSuffix } from './contentPieceEventSuffix';
 
 export interface ContentPieceEvent {
   body: ContentPieceEventBody;
   by: ContentPieceEventBy;
   /** Who to show for this line: the person's name, or for a system entry the sequence's name ('The Newsletter sequence'). */
   by_label?: string;
+  /** 'comment_resolved' lines only: the comment this line closed. */
+  comment_id?: ContentPieceEventCommentId;
   created_at: string;
   id: string;
   kind: ContentPieceEventKind;
+  prefix?: ContentPieceEventPrefix;
+  quote?: ContentPieceEventQuote;
+  /** Comment lines only: true once someone resolved it (or it was the note kept with an approval). */
+  resolved?: ContentPieceEventResolved;
+  suffix?: ContentPieceEventSuffix;
 }

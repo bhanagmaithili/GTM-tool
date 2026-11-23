@@ -9,4 +9,8 @@ import type { ListContentPiecesScope } from './listContentPiecesScope';
 export type ListContentPiecesParams = {
 scope?: ListContentPiecesScope;
 status?: 'draft' | 'in_review' | 'sent_back' | 'approved' | 'posted' | null;
+/**
+ * The Pieces page's tab: review (waiting on you), pending (in review with someone else), ready (approved, not posted), published (posted) or all. New-flow channels' pieces only; when given, `scope` is ignored.
+ */
+view?: 'review' | 'pending' | 'ready' | 'published' | 'all' | null;
 };

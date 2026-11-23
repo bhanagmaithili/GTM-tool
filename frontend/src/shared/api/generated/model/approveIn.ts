@@ -4,9 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ApproveInNote } from './approveInNote';
 import type { ApproveInReason } from './approveInReason';
 
 export interface ApproveIn {
+  /** An optional word from the approver, kept with the piece as a comment. */
+  note?: ApproveInNote;
   /** Why the approver accepts a draft whose Checker failed. Required then, ignored otherwise. */
   reason?: ApproveInReason;
 }

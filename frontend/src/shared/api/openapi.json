@@ -8225,6 +8225,19 @@
       },
       "ApproveIn": {
         "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An optional word from the approver, kept with the piece as a comment.",
+            "title": "Note"
+          },
           "reason": {
             "anyOf": [
               {
@@ -20782,6 +20795,60 @@
         "title": "ColumnView",
         "type": "object"
       },
+      "CommentIn": {
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "prefix": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A few words before the quote, to find it again if the same words appear twice.",
+            "title": "Prefix"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The words of the draft this comment is about, when it was made on a selection.",
+            "title": "Quote"
+          },
+          "suffix": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A few words after the quote.",
+            "title": "Suffix"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "CommentIn",
+        "type": "object"
+      },
       "CommentOnAccounts": {
         "properties": {
           "ids": {
@@ -23814,6 +23881,12 @@
             "title": "All",
             "type": "integer"
           },
+          "all_new_flow": {
+            "default": 0,
+            "description": "Pieces page 'All': every new-flow piece.",
+            "title": "All New Flow",
+            "type": "integer"
+          },
           "approving": {
             "title": "Approving",
             "type": "integer"
@@ -23823,9 +23896,33 @@
             "title": "My Drafts",
             "type": "integer"
           },
+          "pending": {
+            "default": 0,
+            "description": "Pieces page 'Pending approval': new-flow pieces in review whose current step is someone else's.",
+            "title": "Pending",
+            "type": "integer"
+          },
+          "published": {
+            "default": 0,
+            "description": "Pieces page 'Published': new-flow pieces that are posted.",
+            "title": "Published",
+            "type": "integer"
+          },
+          "ready": {
+            "default": 0,
+            "description": "Pieces page 'Ready to publish': new-flow pieces approved and not yet posted.",
+            "title": "Ready",
+            "type": "integer"
+          },
           "ready_to_make_live": {
             "default": 0,
             "title": "Ready To Make Live",
+            "type": "integer"
+          },
+          "review": {
+            "default": 0,
+            "description": "Pieces page 'To review': new-flow pieces waiting on you (your draft or sent-back piece, or its current approval step is yours).",
+            "title": "Review",
             "type": "integer"
           },
           "waiting_on_me": {
@@ -24476,6 +24573,12 @@
             "description": "The second line of its Review & send row: the next step in words for the person looking.",
             "title": "Next Step"
           },
+          "open_comments": {
+            "default": 0,
+            "description": "People's comments on this piece not yet resolved. On the approve answer: how many were still open when it was approved.",
+            "title": "Open Comments",
+            "type": "integer"
+          },
           "owner": {
             "anyOf": [
               {
@@ -24706,6 +24809,12 @@
             "description": "Whether the search evidence is added to this piece's research (on unless its author turned it off).",
             "title": "Use Search Evidence",
             "type": "boolean"
+          },
+          "waiting_on_author": {
+            "default": false,
+            "description": "In review, but a reviewer's comment is waiting for the author's answer: it is on the author's To review tab (the reviewer's Pending approval) until the author resolves every such comment or sends it for review again. The status stays in_review.",
+            "title": "Waiting On Author",
+            "type": "boolean"
           }
         },
         "required": [
@@ -24767,6 +24876,19 @@
             "title": "By Label",
             "type": "string"
           },
+          "comment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'comment_resolved' lines only: the comment this line closed.",
+            "title": "Comment Id"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -24795,10 +24917,56 @@
               "stage_approved",
               "tracked_link",
               "asset_matched",
-              "resolved_by_audit"
+              "resolved_by_audit",
+              "comment_resolved"
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefix"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "resolved": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Comment lines only: true once someone resolved it (or it was the note kept with an approval).",
+            "title": "Resolved"
+          },
+          "suffix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suffix"
           }
         },
         "required": [
@@ -132346,6 +132514,31 @@
               ],
               "title": "Status"
             }
+          },
+          {
+            "description": "The Pieces page's tab: review (waiting on you), pending (in review with someone else), ready (approved, not posted), published (posted) or all. New-flow channels' pieces only; when given, `scope` is ignored.",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "review",
+                    "pending",
+                    "ready",
+                    "published",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The Pieces page's tab: review (waiting on you), pending (in review with someone else), ready (approved, not posted), published (posted) or all. New-flow channels' pieces only; when given, `scope` is ignored.",
+              "title": "View"
+            }
           }
         ],
         "responses": {
@@ -133471,6 +133664,7 @@
     },
     "/api/v2/content-pieces/{piece_id}/comment": {
       "post": {
+        "description": "A comment, optionally on a quoted selection of the draft. The piece's author is told on the bell.",
         "operationId": "comment_on_content_piece",
         "parameters": [
           {
@@ -133488,7 +133682,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Say"
+                "$ref": "#/components/schemas/CommentIn"
               }
             }
           },
@@ -133517,6 +133711,60 @@
           }
         },
         "summary": "Comment On Content Piece",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/comments/{comment_id}/resolve": {
+      "post": {
+        "description": "Mark one comment resolved (it stays in the history, with a line saying who resolved it).",
+        "operationId": "resolve_content_piece_comment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Comment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Content Piece Comment",
         "tags": [
           "content"
         ]

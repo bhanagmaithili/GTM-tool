@@ -30,6 +30,7 @@ import type {
   ApproveContentPieceBody,
   ApproveContentSequenceBody,
   BodyAddPieceFile,
+  CommentIn,
   ContentApprovalSettings,
   ContentApprovalSettingsChange,
   ContentChannelLoad,
@@ -2420,6 +2421,7 @@ export const useApproveContentPiece = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * A comment, optionally on a quoted selection of the draft. The piece's author is told on the bell.
  * @summary Comment On Content Piece
  */
 export const getCommentOnContentPieceUrl = (pieceId: string,) => {
@@ -2431,7 +2433,7 @@ export const getCommentOnContentPieceUrl = (pieceId: string,) => {
 }
 
 export const commentOnContentPiece = async (pieceId: string,
-    say: Say, options?: RequestInit): Promise<ContentPieceDetail> => {
+    commentIn: CommentIn, options?: RequestInit): Promise<ContentPieceDetail> => {
   
   return apiFetch<ContentPieceDetail>(getCommentOnContentPieceUrl(pieceId),
   {      
@@ -2439,7 +2441,7 @@ export const commentOnContentPiece = async (pieceId: string,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      say,)
+      commentIn,)
   }
 );}
 
@@ -2447,8 +2449,8 @@ export const commentOnContentPiece = async (pieceId: string,
 
 
 export const getCommentOnContentPieceMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnContentPiece>>, TError,{pieceId: string;data: Say}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof commentOnContentPiece>>, TError,{pieceId: string;data: Say}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnContentPiece>>, TError,{pieceId: string;data: CommentIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentOnContentPiece>>, TError,{pieceId: string;data: CommentIn}, TContext> => {
 
 const mutationKey = ['commentOnContentPiece'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -2460,7 +2462,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentOnContentPiece>>, {pieceId: string;data: Say}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentOnContentPiece>>, {pieceId: string;data: CommentIn}> = (props) => {
           const {pieceId,data} = props ?? {};
 
           return  commentOnContentPiece(pieceId,data,requestOptions)
@@ -2472,22 +2474,95 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CommentOnContentPieceMutationResult = NonNullable<Awaited<ReturnType<typeof commentOnContentPiece>>>
-    export type CommentOnContentPieceMutationBody = Say
+    export type CommentOnContentPieceMutationBody = CommentIn
     export type CommentOnContentPieceMutationError = HTTPValidationError
 
     /**
  * @summary Comment On Content Piece
  */
 export const useCommentOnContentPiece = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnContentPiece>>, TError,{pieceId: string;data: Say}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnContentPiece>>, TError,{pieceId: string;data: CommentIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof commentOnContentPiece>>,
         TError,
-        {pieceId: string;data: Say},
+        {pieceId: string;data: CommentIn},
         TContext
       > => {
 
       const mutationOptions = getCommentOnContentPieceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Mark one comment resolved (it stays in the history, with a line saying who resolved it).
+ * @summary Resolve Content Piece Comment
+ */
+export const getResolveContentPieceCommentUrl = (pieceId: string,
+    commentId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/comments/${commentId}/resolve`
+}
+
+export const resolveContentPieceComment = async (pieceId: string,
+    commentId: string, options?: RequestInit): Promise<ContentPieceDetail> => {
+  
+  return apiFetch<ContentPieceDetail>(getResolveContentPieceCommentUrl(pieceId,commentId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getResolveContentPieceCommentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveContentPieceComment>>, TError,{pieceId: string;commentId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveContentPieceComment>>, TError,{pieceId: string;commentId: string}, TContext> => {
+
+const mutationKey = ['resolveContentPieceComment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveContentPieceComment>>, {pieceId: string;commentId: string}> = (props) => {
+          const {pieceId,commentId} = props ?? {};
+
+          return  resolveContentPieceComment(pieceId,commentId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveContentPieceCommentMutationResult = NonNullable<Awaited<ReturnType<typeof resolveContentPieceComment>>>
+    
+    export type ResolveContentPieceCommentMutationError = HTTPValidationError
+
+    /**
+ * @summary Resolve Content Piece Comment
+ */
+export const useResolveContentPieceComment = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveContentPieceComment>>, TError,{pieceId: string;commentId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resolveContentPieceComment>>,
+        TError,
+        {pieceId: string;commentId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getResolveContentPieceCommentMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

@@ -10,8 +10,18 @@
  */
 export interface ContentPieceCounts {
   all?: number;
+  /** Pieces page 'All': every new-flow piece. */
+  all_new_flow?: number;
   approving: number;
   my_drafts?: number;
+  /** Pieces page 'Pending approval': new-flow pieces in review whose current step is someone else's. */
+  pending?: number;
+  /** Pieces page 'Published': new-flow pieces that are posted. */
+  published?: number;
+  /** Pieces page 'Ready to publish': new-flow pieces approved and not yet posted. */
+  ready?: number;
   ready_to_make_live?: number;
+  /** Pieces page 'To review': new-flow pieces waiting on you (your draft or sent-back piece, or its current approval step is yours). */
+  review?: number;
   waiting_on_me: number;
 }
