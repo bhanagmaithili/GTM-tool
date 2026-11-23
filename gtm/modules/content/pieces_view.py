@@ -18,9 +18,9 @@ LIMIT = 500
 
 
 async def new_flow_only(session: AsyncSession, pieces: list[Piece]) -> list[Piece]:
-    """Keep the pieces whose channel is on the new flow (the same test the piece's ``new_flow`` field uses)."""
+    """Keep the pieces whose channel is on the new flow (the same test the piece's ``new_flow`` field uses), and every Website fix."""
     on = await piece_fields.records(session)
-    return [p for p in pieces if piece_fields.record_of(on, p.channel) is not None] if on else []
+    return [p for p in pieces if p.kind == "site_fix" or piece_fields.record_of(on, p.channel) is not None]  # a Website fix (audit channel, whatever the finding's channel name) is always on the new flow
 
 
 async def _by_status(session: AsyncSession, status: str) -> list[Piece]:

@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 
 from sqlalchemy import false, or_, select
 
-from gtm.modules.content import linkedin_profiles, piece_extras, publish, tool_publish_flow
+from gtm.modules.content import linkedin_profiles, piece_extras, publish, tool_publish_flow, waiting_on
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_plan import flag
@@ -166,9 +166,10 @@ async def piece_rows(session: DbSession, on: set[str], status: str | None, chann
     if status:
         query = query.where(Piece.status == status)
     pieces = list((await session.scalars(query)).all())
-    ids = {i for p in pieces for i in (p.owner_id, p.author_id) if i}
+    waits = await waiting_on.of(session, pieces)  # the ONE answer (content/waiting_on.py), the same the piece page shows
+    ids = {i for p in pieces for i in (waits[p.id], p.author_id) if i}
     names = {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
-    rows = [PieceListRow(piece_id=p.id, title=p.title, kind=p.kind, channel=p.channel, status=p.status, waiting_on=names.get(p.owner_id), waiting_on_id=p.owner_id, author=names.get(p.author_id), updated_at=p.updated_at, is_test=test_title.looks_like_test(p.title)) for p in pieces]
+    rows = [PieceListRow(piece_id=p.id, title=p.title, kind=p.kind, channel=p.channel, status=p.status, waiting_on=names.get(waits[p.id]), waiting_on_id=waits[p.id], author=names.get(p.author_id), updated_at=p.updated_at, is_test=test_title.looks_like_test(p.title)) for p in pieces]
     return rows, channels
 
 

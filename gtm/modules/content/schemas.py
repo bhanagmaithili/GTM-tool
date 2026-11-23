@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from gtm.modules.content.comment_schemas import CommentFields, DetailComments
+from gtm.modules.content.comment_schemas import CommentFields, DetailComments, WaitingOn
 from gtm.modules.content.piece_gap_schema import PieceGap
 from gtm.modules.content.publish_schemas import PublishBlock, PublishState
 from gtm.modules.content.site_fix_schemas import FindingBlock
@@ -197,7 +197,7 @@ class CheckRow(BaseModel):
     flags: list[CheckFlag] = Field(default_factory=list, description="What it flagged under this check.")
 
 
-class ContentPiece(BaseModel):
+class ContentPiece(WaitingOn):
     id: uuid.UUID
     kind: Kind
     title: str

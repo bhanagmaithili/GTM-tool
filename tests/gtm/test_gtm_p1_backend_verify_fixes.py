@@ -75,3 +75,42 @@ async def test_a_system_history_line_is_not_an_open_comment_but_a_posted_one_is(
     assert (await api.post(f"{PIECES}/{pid}/comments/{cid}/resolve", headers=vh)).json()["open_comments"] == 0
     answer = (await api.post(f"{PIECES}/{pid}/approve", headers=rh, json={"note": "Good."})).json()
     assert answer["open_comments"] == 0 and (await api.get(f"{PIECES}/{pid}", headers=rh)).json()["open_comments"] == 0  # the approve note is closed
+
+
+async def test_waiting_on_is_one_answer_for_the_list_the_piece_and_the_publish_list(api, db_session):
+    pid, vinay, vh, raghav, rh = await _world(api, db_session, title="P1 waiting on")
+
+    async def seen():
+        listed = {p["id"]: p for p in (await api.get(f"{PIECES}?view=all", headers=rh)).json()}[pid]["waiting_on"]
+        detail = (await api.get(f"{PIECES}/{pid}", headers=rh)).json()["waiting_on"]
+        assert listed == detail, (listed, detail)
+        return detail and detail["id"]
+
+    assert await seen() == str(vinay)  # a draft: the author
+    await api.post(f"{PIECES}/{pid}/submit", headers=vh)
+    assert await seen() == str(raghav)  # in review: the current reviewer
+    await api.post(f"{PIECES}/{pid}/comment", headers=rh, json={"body": "Shorter."})
+    assert await seen() == str(vinay)  # a reviewer's comment: back with the author
+    await api.post(f"{PIECES}/{pid}/submit", headers=vh)
+    await api.post(f"{PIECES}/{pid}/approve", headers=rh)
+    assert await seen() == str(vinay)  # approved: whoever makes it live (the author here)
+    rows = (await api.get("/api/v2/content-publish/pieces", headers=rh)).json()
+    row = [r for r in rows["rows"] if r["piece_id"] == pid] if isinstance(rows, dict) and "rows" in rows else []
+    assert row and row[0]["waiting_on_id"] == str(vinay)  # the Ready to publish / Published list reads the same function
+    await db_session.execute(text("UPDATE content_pieces SET status = 'posted' WHERE id = :i"), {"i": pid})
+    await db_session.commit()
+    assert await seen() is None
+
+
+async def test_a_website_fix_on_any_channel_name_is_listed_and_counted(api, db_session):
+    _, admin = await _admin(db_session)
+    vinay, vh = await _marketer(db_session)
+    raghav, _ = await _marketer(db_session, "marketing_head")
+    fix = (await api.post(PIECES, headers=vh, json={"title": "Fix the pricing link", "kind": "site_fix", "body": "x", "channel": "Blog articles", "approver_id": str(raghav)})).json()["id"]
+    other = (await api.post(PIECES, headers=vh, json={"title": "Old flow post", "kind": "post", "body": "x", "channel": "LinkedIn company page"})).json()["id"]
+    got = {p["id"] for p in (await api.get(f"{PIECES}?view=review", headers=vh)).json()}
+    assert fix in got and other not in got  # other kinds on an old-flow channel stay out
+    assert fix in {p["id"] for p in (await api.get(f"{PIECES}?view=all", headers=vh)).json()}
+    assert (await api.get(f"{PIECES}/counts", headers=vh)).json()["review"] == 1
+    day = (await api.get("/api/v2/marketing/my-day?tz=UTC", headers=vh)).json()["items"]
+    assert fix in {i["open_id"] for i in day if i["open_as"] == "piece"}

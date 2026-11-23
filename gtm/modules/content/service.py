@@ -6,7 +6,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains, check_rows, comments, competitor, fact_names, faq, links, make_live, next_step, piece_extras, piece_fields, publish, queues, readable, research_notes, site_fix
+from gtm.modules.content import chains, check_rows, comments, competitor, fact_names, faq, links, make_live, next_step, piece_extras, piece_fields, publish, queues, readable, research_notes, site_fix, waiting_on
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import CheckIssue, CheckRow, ContentPiece, ContentPieceDetail, ContentPieceEvent, PieceCostLine, PieceFaqItem
@@ -90,6 +90,9 @@ async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> lis
             account=accounts.get(p.account_id), facts=[fact_rows[uuid.UUID(str(i))] for i in p.fact_ids or [] if uuid.UUID(str(i)) in fact_rows], claims=[claim_rows[uuid.UUID(str(i))] for i in p.claim_ids or [] if uuid.UUID(str(i)) in claim_rows], competitor=names.get(p.id), research_notes=noted.get(p.id), use_search_evidence=p.id not in seo_off, chain=steps.get(p.id, []), stage=p.stage, byline=_ref(people.get(p.byline_id)),
             created_at=p.created_at, updated_at=p.updated_at, can_edit=edit, can_submit=submit, can_review=review, can_post=may_post(actor, p, makers.get(p.id)), publisher=_ref(people.get(makers.get(p.id))), accepted_fail=fails.get(p.id), empty_note=piece_next.empty_note(runs[p.id]) if p.id in runs else None, next_step=next_step.text(p, actor.user_id, first_names, makers.get(p.id), fails.get(p.id), runs.get(p.id)),
             publish_state=p.publish_state if p.kind in publish.KINDS else None, check_verdict=p.check_verdict, check_issues=[CheckIssue(**i) for i in p.check_issues or []], check_at=p.check_at, check_summary=((p.check_raw or {}).get("summary_for_approver") or None), check_rows=[CheckRow(**r) for r in check_rows.rows_of(p.check_raw)]))  # fmt: skip
+    waits = await waiting_on.of(session, pieces, makers)
+    for piece, item in zip(pieces, out, strict=True):
+        item.waiting_on = _ref(people.get(waits[piece.id])) if waits[piece.id] else None  # the one answer to "who is it waiting on"
     await piece_fields.decorate(session, pieces, out)  # new-flow fields: the piece's cta/editor, its channel's flag, what is still missing
     return out
 

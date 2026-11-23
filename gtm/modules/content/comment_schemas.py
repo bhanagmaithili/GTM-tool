@@ -5,6 +5,8 @@ import uuid
 
 from pydantic import BaseModel, Field
 
+from gtm.platform.schemas import PersonRef
+
 
 class CommentIn(BaseModel):
     body: str = Field(min_length=1, max_length=5000)
@@ -28,3 +30,9 @@ class DetailComments(BaseModel):
 
     open_comments: int = Field(0, description="People's comments on this piece not yet resolved. On the approve answer: how many were still open when it was approved.")
     waiting_on_author: bool = Field(False, description="In review, but a reviewer's comment is waiting for the author's answer: it is on the author's To review tab (the reviewer's Pending approval) until the author resolves every such comment or sends it for review again. The status stays in_review.")
+
+
+class WaitingOn(BaseModel):
+    """Mixed into every piece read and list row (content/waiting_on.py is the one source)."""
+
+    waiting_on: PersonRef | None = Field(None, description="Who the piece is waiting on now: the author (draft, sent back, or a reviewer's comment to answer), the current reviewer, whoever makes an approved piece live; nobody once posted. The ONE field the piece page and the Pieces list both show.")
