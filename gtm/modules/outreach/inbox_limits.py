@@ -12,7 +12,7 @@ from gtm.integrations.gmail import Gmail, GmailError
 from gtm.modules.me import work_zone
 from gtm.modules.outreach import main_mailbox
 from gtm.modules.outreach.models import OutreachInboxRecord
-from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, WARMUP_DAYS
+from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, INBOX_PAUSED, WARMUP_DAYS
 from gtm.modules.sequences import timing
 from gtm.platform.secrets import seal, unseal
 
@@ -159,11 +159,12 @@ def mailbox_used(inboxes: Iterable[OutreachInboxRecord], mailbox_id: Any, today:
 def shared_cap(inbox: OutreachInboxRecord, inboxes: Iterable[OutreachInboxRecord], outreach: dict[str, Any], when: datetime) -> int:
     """The most the aliases of ``inbox``'s mailbox send in a day together: the per-main-mailbox limit in Settings > Outreach (spec 49.4), whether the
     mailbox is one from Connections or an outreach inbox with its own login. That inbox's own limit is separate, on top (Rakesh, 12 Nov).
-    The aliases follow the inbox's state: while it's warming up, paused or disconnected they send nothing."""
+    The aliases follow the inbox's state only where they need its login: while it's warming up or disconnected they send nothing. A PAUSED inbox is
+    paused for its own email (bounces, a Gmail limit): its aliases still send through its Google login, each on its own state and limits (Rakesh, 24 Nov)."""
     if inbox.send_via_inbox_id is None:
         return int(outreach["alias_mailbox_cap"])
     parent = next((other for other in inboxes if other.id == inbox.send_via_inbox_id and not is_alias(other)), None)
-    return int(outreach["alias_mailbox_cap"]) if parent is not None and parent.status == INBOX_ACTIVE and when >= ready_from(parent) else 0
+    return int(outreach["alias_mailbox_cap"]) if parent is not None and parent.status in (INBOX_ACTIVE, INBOX_PAUSED) and when >= ready_from(parent) else 0
 
 
 def room_with_mailbox(inbox: OutreachInboxRecord, inboxes: Iterable[OutreachInboxRecord], outreach: dict[str, Any], now: datetime, today: "date | Days") -> int:

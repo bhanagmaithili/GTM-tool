@@ -228,7 +228,8 @@ async def test_an_inboxs_aliases_have_their_own_daily_limit_apart_from_the_inbox
     assert inbox_limits.shared_cap(sales, everything, conf, moment()) == 7
 
 
-@pytest.mark.parametrize("state", ["paused", "warming", "disconnected"])
+# A PAUSED inbox is not here: its aliases keep sending (tests/gtm/test_gtm_outreach_alias_paused_main.py).
+@pytest.mark.parametrize("state", ["warming", "disconnected"])
 async def test_an_inboxs_aliases_send_nothing_while_the_inbox_cannot(db_session, gmail, state):
     rep, inbox = await own_login(db_session, gmail)
     await aliases.add(db_session, rep, gmail, "ada.sales@beaconli.com", moment() - timedelta(days=60))
