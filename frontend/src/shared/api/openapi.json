@@ -23304,6 +23304,17 @@
             "title": "Facts",
             "type": "array"
           },
+          "gap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PieceGap"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AI answers gap this piece closes; empty for every other piece (a Website fix keeps its own finding panel)."
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -24379,6 +24390,17 @@
               }
             ],
             "description": "The audit finding a Website fix was made from; empty for every other piece."
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PieceGap"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AI answers gap this piece closes; empty for every other piece (a Website fix keeps its own finding panel)."
           },
           "id": {
             "format": "uuid",
@@ -77905,6 +77927,78 @@
           "can_change"
         ],
         "title": "PieceFiles",
+        "type": "object"
+      },
+      "PieceGap": {
+        "description": "The AI answers gap this piece was made to close (a finding of the AI answers audit): what AI engines are asked and who they cite instead.",
+        "properties": {
+          "cited_instead": {
+            "description": "Who the engine cites instead of Beacon.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Cited Instead",
+            "type": "array"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AI engine that was asked.",
+            "title": "Engine"
+          },
+          "first_seen": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the gap was first seen, in IST.",
+            "title": "First Seen"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "question": {
+            "description": "The question (prompt) that cites a competitor and not Beacon: the gap's title.",
+            "title": "Question",
+            "type": "string"
+          },
+          "seen_weeks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many weeks the gap has been seen.",
+            "title": "Seen Weeks"
+          },
+          "url": {
+            "description": "Where the gap is shown: the AI answers page.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "url"
+        ],
+        "title": "PieceGap",
         "type": "object"
       },
       "PieceList": {

@@ -31,6 +31,7 @@ import type { ContentPieceDetailFactNames } from './contentPieceDetailFactNames'
 import type { LinkedFact } from './linkedFact';
 import type { PieceFaqItem } from './pieceFaqItem';
 import type { ContentPieceDetailFinding } from './contentPieceDetailFinding';
+import type { ContentPieceDetailGap } from './contentPieceDetailGap';
 import type { ContentPieceDetailKind } from './contentPieceDetailKind';
 import type { ContentPieceDetailLink } from './contentPieceDetailLink';
 import type { ContentPieceDetailMeasureNote } from './contentPieceDetailMeasureNote';
@@ -120,6 +121,8 @@ export interface ContentPieceDetail {
   faq_items?: PieceFaqItem[];
   /** The audit finding a Website fix was made from; empty for every other piece. */
   finding?: ContentPieceDetailFinding;
+  /** The AI answers gap this piece closes; empty for every other piece (a Website fix keeps its own finding panel). */
+  gap?: ContentPieceDetailGap;
   id: string;
   kind: ContentPieceDetailKind;
   link: ContentPieceDetailLink;

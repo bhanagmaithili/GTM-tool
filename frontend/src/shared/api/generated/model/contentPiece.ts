@@ -27,6 +27,7 @@ import type { ContentPieceCtaText } from './contentPieceCtaText';
 import type { ContentPieceEditor } from './contentPieceEditor';
 import type { ContentPieceEmptyNote } from './contentPieceEmptyNote';
 import type { LinkedFact } from './linkedFact';
+import type { ContentPieceGap } from './contentPieceGap';
 import type { ContentPieceKind } from './contentPieceKind';
 import type { ContentPieceLink } from './contentPieceLink';
 import type { ContentPieceNextStep } from './contentPieceNextStep';
@@ -100,6 +101,8 @@ export interface ContentPiece {
   empty_note?: ContentPieceEmptyNote;
   /** The facts it uses, with what each is today. */
   facts: LinkedFact[];
+  /** The AI answers gap this piece closes; empty for every other piece (a Website fix keeps its own finding panel). */
+  gap?: ContentPieceGap;
   id: string;
   kind: ContentPieceKind;
   link: ContentPieceLink;
