@@ -53,11 +53,11 @@ describe("a JSON page draft is read as a page whatever the readable switch says"
   });
   it("selecting readable text offers Comment on this and the quote is not flagged as changed", async () => {
     const quote = "Teams repeat manual configuration.";
-    open(piece({ ...base, events: [{ id: "c1", kind: "comment", body: "Add a number", quote, by: { id: "u1", name: "Raghav" }, resolved: false, by_label: "Raghav", created_at: "2026-11-23T01:00:00" }] }));
+    open(piece({ ...base, events: [{ id: "c1", kind: "comment", body: "Add a number", quote: "delays go-live", by: { id: "u1", name: "Raghav" }, resolved: false, by_label: "Raghav", created_at: "2026-11-23T01:00:00" }] }));
     const words = (await screen.findAllByText(/Teams repeat manual configuration\./))[0]; // the draft comes before the comments panel
     const panel = await screen.findByRole("region", { name: "Comments" });
-    expect(panel.textContent).toContain(quote);
-    expect(panel.textContent).not.toContain("text changed"); // the quote is found in the draft's own words
+    expect(panel.textContent).toContain("Add a number");
+    expect(panel.textContent).not.toContain("text changed"); // the existing comment's quote is found in the draft's own words, so it is highlighted, not stale
     vi.spyOn(window, "getSelection").mockReturnValue({ isCollapsed: false, toString: () => quote, anchorNode: words.firstChild, removeAllRanges: () => undefined } as unknown as Selection);
     fireEvent.mouseUp(words);
     expect(await screen.findByRole("button", { name: "Comment on this" })).toBeTruthy();
