@@ -1,0 +1,90 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { Editor } from "@tiptap/react";
+import { useState } from "react";
+import { describe, expect, it } from "vitest";
+
+import { cleanPastedHtml, wordCount } from "./editorStyle";
+import { RichTextField } from "./RichTextField";
+
+function Field({ initial, editorRef }: { initial: string; editorRef: React.MutableRefObject<Editor | null> }) {
+  const [value, setValue] = useState(initial);
+  return (<><RichTextField label="Draft" value={value} onChange={setValue} editorRef={editorRef} /><output data-testid="stored">{value}</output></>);
+}
+const stored = () => (screen.getByTestId("stored").textContent ?? "").trim(); // block marks end with a blank line
+const mount = (initial: string) => {
+  const ref = { current: null as Editor | null };
+  render(<Field initial={initial} editorRef={ref} />);
+  const selectAll = () => act(() => { ref.current?.commands.selectAll(); });
+  return { ref, selectAll };
+};
+
+describe("the toolbar's actions", () => {
+  it("Heading 2 from the text-style menu, and back to Paragraph", () => {
+    const { selectAll } = mount("A title");
+    selectAll();
+    fireEvent.change(screen.getByLabelText("Text style"), { target: { value: "h2" } });
+    expect(stored()).toBe("## A title");
+    fireEvent.change(screen.getByLabelText("Text style"), { target: { value: "p" } });
+    expect(stored()).toBe("A title");
+  });
+  it("Bold and Italic write Markdown marks", () => {
+    const { selectAll } = mount("Plain words");
+    selectAll();
+    fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+    expect(stored()).toBe("**Plain words**");
+    fireEvent.click(screen.getByRole("button", { name: "Italic" }));
+    expect(stored()).toMatch(/^\*\*?\*?/);
+  });
+  it.each([["Bullets", "- One"], ["Numbered", "1. One"]])("%s makes a list written as Markdown", (name, expected) => {
+    const { selectAll } = mount("One");
+    selectAll();
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(stored()).toBe(expected);
+  });
+  it("a link from the address box", () => {
+    const { selectAll } = mount("Read the guide");
+    selectAll();
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    fireEvent.change(screen.getByLabelText("Link address"), { target: { value: "https://beacon.li/guide" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply link" }));
+    expect(stored()).toBe("[Read the guide](https://beacon.li/guide)");
+  });
+  it("Undo takes the last change back and Redo puts it again; both start disabled", () => {
+    const { selectAll } = mount("Words");
+    expect((screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true);
+    selectAll();
+    fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+    expect(stored()).toBe("**Words**");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(stored()).toBe("Words");
+    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+    expect(stored()).toBe("**Words**");
+  });
+  it("Clear formatting removes marks", () => {
+    const { selectAll } = mount("**Bold** and _slanted_");
+    selectAll();
+    fireEvent.click(screen.getByRole("button", { name: "Clear formatting" }));
+    expect(stored()).toBe("Bold and slanted");
+  });
+  it("tooltips name the shortcuts", () => {
+    mount("x");
+    expect(screen.getByRole("button", { name: "Bold" }).getAttribute("title")).toBe("Bold (Ctrl/Cmd+B)");
+    expect(screen.getByRole("button", { name: "Link" }).getAttribute("title")).toBe("Link (Ctrl/Cmd+K)");
+  });
+  it("the status line counts words and the tall canvas has the article typography", () => {
+    mount("One two three four");
+    expect(screen.getByText("4 words")).toBeTruthy();
+    const canvas = screen.getByLabelText("Draft", { selector: ".ProseMirror" });
+    expect(canvas.className).toContain("min-h-[28rem]");
+    expect(canvas.className).toContain("max-w-[70ch]");
+  });
+});
+
+describe("paste cleanup and counting", () => {
+  it("pasted HTML loses styles, classes, fonts and wrapper spans but keeps its words and structure", () => {
+    expect(cleanPastedHtml('<div style="color:red"><span class="x">Hello</span> <b style="font-weight:700">world</b></div><p class="MsoNormal">Next</p>')).toBe("Hello <b>world</b><p>Next</p>");
+  });
+  it("words are counted by spaces", () => {
+    expect([wordCount(""), wordCount("  "), wordCount("a b  c\nd")]).toEqual([0, 0, 4]);
+  });
+});

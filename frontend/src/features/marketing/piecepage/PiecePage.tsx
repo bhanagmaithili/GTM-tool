@@ -147,7 +147,8 @@ function Body({ piece, attention, agentNote, pack, flow, isTest }: { piece: Cont
             </DraftView>}
           </Field>
           {piece.can_edit && !editing ? <div><Button onClick={() => setEditing(true)}>Edit</Button></div> : null}
-          <div className="flex flex-wrap gap-2">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-line bg-surface py-2">
+            {piece.can_edit && editing ? <span className="text-xs text-fg-muted" role="status">{text === piece.body ? "Saved" : "Unsaved changes"}</span> : null}
             {piece.can_edit && editing ? <Button disabled={busy || empty || text === piece.body} onClick={() => void run(save, "Draft saved").then((ok) => ok && setEditing(false))}>Save draft</Button> : null}
             {piece.can_submit ? (
               <Button variant="primary" disabled={busy || empty || checkerPending || noAccount} onClick={() => void run(async () => { if (text !== piece.body) await save(); await submit.mutateAsync({ pieceId: piece.id }); }, noAsset ? "Sent for review without an asset link" : "Sent for review")}>Send for review</Button>

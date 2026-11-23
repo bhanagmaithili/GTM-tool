@@ -47,8 +47,9 @@ describe("RichTextField", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Bold" }));
     expect(stored()).toBe("**Plain words**");
-    const labels = screen.getAllByRole("button").map((b) => b.textContent);
-    expect(labels).toEqual(["Rich text", "Markdown source", "Heading 2", "Heading 3", "Bold", "Italic", "Link", "Bullets", "Numbered", "Quote", "Table", "Rule"]);
+    const labels = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(labels).toEqual(["Bold", "Italic", "Link", "Bullets", "Numbered", "Quote", "Table", "Rule", "Undo", "Redo", "Clear formatting", "Rich text", "Markdown source"]);
+    expect(screen.getByRole("toolbar").parentElement!.className).toContain("sticky"); // one compact row that stays in view
   });
 
   it("a link is added from an address box and written as a Markdown link", () => {

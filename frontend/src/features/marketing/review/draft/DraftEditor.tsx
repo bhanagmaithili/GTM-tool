@@ -21,14 +21,14 @@ export function DraftEditor({ draft, onChange, rich = false }: { draft: Draft; o
         <Input value={draft.h1} onChange={(event) => set("h1", event.target.value)} />
       </Field>
       <Field label="Answer first">
-        {rich ? <RichTextField label="Answer first" value={draft.answerFirst} onChange={(text) => set("answerFirst", text)} /> : <Textarea rows={3} value={draft.answerFirst} onChange={(event) => set("answerFirst", event.target.value)} />}
+        {rich ? <RichTextField compact label="Answer first" value={draft.answerFirst} onChange={(text) => set("answerFirst", text)} /> : <Textarea rows={3} value={draft.answerFirst} onChange={(event) => set("answerFirst", event.target.value)} />}
       </Field>
       {draft.sections.map((section, index) => (
         <fieldset key={index} className="flex flex-col gap-2 rounded-md border border-border-subtle p-3">
           <legend className="px-1 text-xs text-fg-muted">Section {index + 1}</legend>
           <Input aria-label={`Section ${index + 1} heading`} value={section.heading} onChange={(event) => set("sections", draft.sections.map((s, i) => (i === index ? { ...s, heading: event.target.value } : s)))} />
           {rich ? (
-            <RichTextField label={`Section ${index + 1} text`} value={section.body} onChange={(text) => set("sections", draft.sections.map((s, i) => (i === index ? { ...s, body: text } : s)))} />
+            <RichTextField compact label={`Section ${index + 1} text`} value={section.body} onChange={(text) => set("sections", draft.sections.map((s, i) => (i === index ? { ...s, body: text } : s)))} />
           ) : (
             <Textarea aria-label={`Section ${index + 1} text`} rows={5} value={section.body} onChange={(event) => set("sections", draft.sections.map((s, i) => (i === index ? { ...s, body: event.target.value } : s)))} />
           )}
