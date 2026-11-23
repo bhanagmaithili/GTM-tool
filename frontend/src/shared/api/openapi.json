@@ -23596,6 +23596,17 @@
             "description": "Whether the search evidence is added to this piece's research (on unless its author turned it off).",
             "title": "Use Search Evidence",
             "type": "boolean"
+          },
+          "waiting_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the piece is waiting on now: the author (draft, sent back, or a reviewer's comment to answer), the current reviewer, whoever makes an approved piece live; nobody once posted. The ONE field the piece page and the Pieces list both show."
           }
         },
         "required": [
@@ -24809,6 +24820,17 @@
             "description": "Whether the search evidence is added to this piece's research (on unless its author turned it off).",
             "title": "Use Search Evidence",
             "type": "boolean"
+          },
+          "waiting_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the piece is waiting on now: the author (draft, sent back, or a reviewer's comment to answer), the current reviewer, whoever makes an approved piece live; nobody once posted. The ONE field the piece page and the Pieces list both show."
           },
           "waiting_on_author": {
             "default": false,

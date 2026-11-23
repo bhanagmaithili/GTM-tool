@@ -52,6 +52,7 @@ import type { PieceCostLine } from './pieceCostLine';
 import type { ContentPieceDetailStagingLink } from './contentPieceDetailStagingLink';
 import type { ContentPieceDetailStatus } from './contentPieceDetailStatus';
 import type { ContentPieceDetailThemeTaskId } from './contentPieceDetailThemeTaskId';
+import type { ContentPieceDetailWaitingOn } from './contentPieceDetailWaitingOn';
 
 export interface ContentPieceDetail {
   /** An approved piece whose Checker failed: how many fails were accepted, why, and by whom. */
@@ -174,6 +175,8 @@ export interface ContentPieceDetail {
   updated_at: string;
   /** Whether the search evidence is added to this piece's research (on unless its author turned it off). */
   use_search_evidence?: boolean;
+  /** Who the piece is waiting on now: the author (draft, sent back, or a reviewer's comment to answer), the current reviewer, whoever makes an approved piece live; nobody once posted. The ONE field the piece page and the Pieces list both show. */
+  waiting_on?: ContentPieceDetailWaitingOn;
   /** In review, but a reviewer's comment is waiting for the author's answer: it is on the author's To review tab (the reviewer's Pending approval) until the author resolves every such comment or sends it for review again. The status stays in_review. */
   waiting_on_author?: boolean;
 }

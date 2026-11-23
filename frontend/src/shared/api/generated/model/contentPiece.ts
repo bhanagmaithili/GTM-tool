@@ -41,6 +41,7 @@ import type { ContentPieceRecheckNote } from './contentPieceRecheckNote';
 import type { MissingField } from './missingField';
 import type { ContentPieceResearchNotes } from './contentPieceResearchNotes';
 import type { ContentPieceStatus } from './contentPieceStatus';
+import type { ContentPieceWaitingOn } from './contentPieceWaitingOn';
 
 export interface ContentPiece {
   /** An approved piece whose Checker failed: how many fails were accepted, why, and by whom. */
@@ -136,4 +137,6 @@ export interface ContentPiece {
   updated_at: string;
   /** Whether the search evidence is added to this piece's research (on unless its author turned it off). */
   use_search_evidence?: boolean;
+  /** Who the piece is waiting on now: the author (draft, sent back, or a reviewer's comment to answer), the current reviewer, whoever makes an approved piece live; nobody once posted. The ONE field the piece page and the Pieces list both show. */
+  waiting_on?: ContentPieceWaitingOn;
 }
