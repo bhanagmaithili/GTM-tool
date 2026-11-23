@@ -28,6 +28,7 @@ async def live_logistics(session: AsyncSession, event: EventRecord, traveller_id
         data = await overview(session, event.id, False, now)
     finally:
         workspace.scope(session, before)
+    off = sorted(getattr(data, "not_applicable", None) or [])  # sections marked Not Applicable on the Logistics tab
     trips = [t for t in data.travellers if traveller_id is None or t.user.id == traveller_id]
     travel = [
         {"traveller": t.user.name, "international": t.international, "region": t.region, "due_date": _text(t.due_date),
@@ -35,11 +36,18 @@ async def live_logistics(session: AsyncSession, event: EventRecord, traveller_id
         for t in trips
     ]  # fmt: skip
     logistics = {
+        "not_applicable_sections": off,  # sections marked Not Applicable: the pack says nothing about them
         "travel": travel,
         "goodies": [{"item": g.item, "qty": g.qty, "for_guest": g.assigned_guest, "given": g.given_at is not None} for g in data.goodies],
-        "shipments": [{"from": x.from_place, "to": x.to_place, "carrier": x.carrier, "tracking": x.tracking, "eta": _text(x.eta), "status": x.status, "items": x.items} for x in data.shipments],
-        "promotion": [{"type": p.type, "title": p.title, "status": p.status, "link": p.link} for p in data.promotions],
+        "shipments": [{"from": x.from_place, "to": x.to_place, "carrier": x.carrier, "tracking": x.tracking, "eta": _text(x.eta), "status": x.status, "items": x.items} for x in data.shipments if x.status != "not_needed"],
+        "promotion": [{"type": p.type, "title": p.title, "status": p.status, "link": p.link} for p in data.promotions if p.status != "not_needed"],
         "onsite_tests": [{"test": c.name, "status": c.status} for c in data.onsite if c.status != "not_needed"],
     }  # fmt: skip
-    booth = {"items": [{"group": b.group, "item": b.name, "qty": b.qty, "status": b.status, "supplier": b.supplier, "note": b.note, "due_date": _text(b.due_date), **_money(b)} for b in data.booth]}
+    booth = {"items": [{"group": b.group, "item": b.name, "qty": b.qty, "status": b.status, "supplier": b.supplier, "note": b.note, "due_date": _text(b.due_date), **_money(b)} for b in data.booth if b.status != "not_needed"]}
+    for section, keys in (("travel", ("travel",)), ("goodies", ("goodies",)), ("shipments", ("shipments",)), ("promotion", ("promotion",)), ("onsite", ("onsite_tests",))):
+        if section in off:
+            for key in keys:
+                logistics[key] = []
+    if "booth" in off:
+        booth = {"items": []}
     return logistics, booth
