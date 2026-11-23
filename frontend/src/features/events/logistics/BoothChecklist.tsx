@@ -32,7 +32,7 @@ function Row({ item, editable, busy, team, onChange }: { item: BoothItem; editab
           <span className="text-xs text-fg-muted">{money(item.amount, item.currency, item.vat_included)}</span>
         </>
       )}
-      <OwnerDue label={item.name} owner={item.owner} due={item.due_date} open={item.status !== "have" && item.status !== "covered_by_package"} editable={editable} busy={busy} team={team} onChange={onChange} />
+      <OwnerDue label={item.name} owner={item.owner} due={item.due_date} open={!["have", "covered_by_package", "not_needed"].includes(item.status ?? "")} editable={editable} busy={busy} team={team} onChange={onChange} />
     </li>
   );
 }

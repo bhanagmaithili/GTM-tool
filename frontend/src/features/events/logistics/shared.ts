@@ -9,8 +9,13 @@ import { toast } from "@/shared/ui";
 
 export const CURRENCIES = ["USD", "GBP", "INR", "EUR"] as const;
 
-export const ITEM_STATUS = { pending: "Pending", done: "Done", not_needed: "Not needed" } as const;
-export const BOOTH_STATUS = { have: "Have it", covered_by_package: "Covered by the package", to_buy: "To buy", to_ship: "To ship" } as const;
+// The stored value `not_needed` is shown as "Not Applicable" in every dropdown of the Logistics tab.
+export const ITEM_STATUS = { pending: "Pending", done: "Done", not_needed: "Not Applicable" } as const;
+export const BOOTH_STATUS = { have: "Have it", covered_by_package: "Covered by the package", to_buy: "To buy", to_ship: "To ship", not_needed: "Not Applicable" } as const;
+export const SHIPMENT_STATUS = { planned: "Planned", booked: "Booked", in_transit: "In transit", delivered: "Delivered", returned: "Returned", not_needed: "Not Applicable" } as const;
+export const PROMOTION_STATUS = { planned: "Planned", in_progress: "In progress", done: "Done", not_needed: "Not Applicable" } as const;
+/** Settled, so nothing left to do on it. */
+export const SHIPMENT_CLOSED = ["delivered", "returned", "not_needed"];
 
 const ALL_LABELS: Record<string, string> = {
   ...ITEM_STATUS, ...BOOTH_STATUS,

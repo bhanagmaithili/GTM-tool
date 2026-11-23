@@ -7,11 +7,11 @@ import { eventLogisticsAddPromotion, eventLogisticsOpenPromotionPiece, eventLogi
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { Button, EmptyState, Input, Select, Skeleton, Tag } from "@/shared/ui";
 import { Panel, StatusOptions } from "./Section";
-import { humanise, useLogistics } from "./shared";
+import { humanise, PROMOTION_STATUS, useLogistics } from "./shared";
 
 const TYPES = { post: "Post", ad: "LinkedIn ad", email: "Email", landing: "Landing page", tag: "Website tag", signature: "Email signature" } as const;
 const PIECE_STATUS: Record<string, string> = { draft: "Draft", in_review: "In review", sent_back: "Sent back", approved: "Approved", posted: "Posted" };
-const STATUS = { planned: "Planned", in_progress: "In progress", done: "Done" } as const;
+const STATUS = PROMOTION_STATUS;
 
 /** The posts, ads, emails, landing page, tag and signatures that tell people about the booth. */
 export function PromotionList({ eventId }: { eventId: string }) {

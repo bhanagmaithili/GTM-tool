@@ -3,8 +3,9 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/shared/ui";
 import { BoothChecklist, OnsiteChecks, PromotionList, TravelGrid } from "./index";
 import { Goodies, GoodiesInventory, Shipments } from "./GoodiesAndShipments";
+import { NOT_APPLICABLE, SectionNotApplicable } from "./NotApplicable";
 import { CollapsibleSection } from "./Section";
-import { useLogistics } from "./shared";
+import { SHIPMENT_CLOSED, useLogistics } from "./shared";
 
 interface SectionDef {
   id: string;
@@ -16,6 +17,8 @@ interface SectionDef {
 }
 
 const STORE = "events.logistics.collapsed";
+/** The sections that can be marked Not Applicable (the server's list): the inventory is standing stock, not part of one event. */
+const NA_SECTIONS: Record<string, true> = { travel: true, booth: true, goodies: true, shipments: true, promotion: true, onsite: true };
 const article = (type?: string) => `a ${type ?? "tradeshow"}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -38,7 +41,7 @@ export function LogisticsTab({ eventId }: { eventId: string }) {
     { id: "travel", title: "Travel", tour: "event-travel", count: data ? plural(data.travellers.length, "traveller") : undefined, done: s ? `${s.travel_items_done} of ${s.travel_items_total} items done` : undefined, render: () => <TravelGrid eventId={eventId} /> },
     { id: "booth", title: "Booth", tour: "event-booth", count: s ? plural(s.booth_total, "item") : undefined, done: s ? `${s.booth_decided} of ${s.booth_total} decided` : undefined, render: () => <BoothChecklist eventId={eventId} /> },
     { id: "goodies", title: "Goodies for this event", tour: "event-goodies", count: data ? plural(data.goodies.length, "item") : undefined, done: data ? `${data.goodies.filter((g) => g.given_at).length} of ${data.goodies.length} given` : undefined, render: () => <Goodies eventId={eventId} /> },
-    { id: "shipments", title: "Shipments", tour: "event-shipments", count: data ? plural(data.shipments.length, "shipment") : undefined, done: data ? `${data.shipments.filter((x) => x.status === "delivered" || x.status === "returned").length} of ${data.shipments.length} delivered` : undefined, render: () => <Shipments eventId={eventId} /> },
+    { id: "shipments", title: "Shipments", tour: "event-shipments", count: data ? plural(data.shipments.length, "shipment") : undefined, done: data ? `${data.shipments.filter((x) => SHIPMENT_CLOSED.includes(x.status)).length} of ${data.shipments.length} delivered` : undefined, render: () => <Shipments eventId={eventId} /> },
     { id: "inventory", title: "Goodies inventory", tour: "event-inventory", render: () => <GoodiesInventory canEdit={Boolean(data?.can_edit)} /> },
     { id: "promotion", title: "Promotion", tour: "event-promotion", count: s ? plural(s.promotion_total, "item") : undefined, done: s ? `${s.promotion_done} of ${s.promotion_total} done` : undefined, render: () => <PromotionList eventId={eventId} /> },
     { id: "onsite", title: "On-site tools", tour: "event-onsite", count: s ? plural(s.onsite_total, "test") : undefined, done: s ? `${s.onsite_done} of ${s.onsite_total} tested` : undefined, render: () => <OnsiteChecks eventId={eventId} /> },
@@ -67,11 +70,17 @@ export function LogisticsTab({ eventId }: { eventId: string }) {
         {sections.map((section) => <Button key={section.id} size="sm" variant="ghost" className="shrink-0" onClick={() => jump(section.id)}>{section.title}</Button>)}
       </nav>
       {skipped.length ? <p data-tour="event-logistics-not-needed" className="rounded-md border border-line-subtle bg-surface-muted px-3 py-2 text-sm text-fg-muted">Not needed for {article(data?.event_type)}: {skipped.join(", ").toLowerCase()}.</p> : null}
-      {sections.map((section) => (
-        <CollapsibleSection key={section.id} id={section.id} title={section.title} count={section.count} done={section.done} tour={section.tour} open={!collapsed.includes(section.id)} onToggle={() => toggle(section.id)}>
-          {section.render()}
-        </CollapsibleSection>
-      ))}
+      {sections.map((section) => {
+        // A Not Applicable section shows only its note: it keeps its rows, counts nothing as left to do, and Undo brings it back.
+        const off = Boolean(data?.not_applicable?.includes(section.id));
+        const counts = off ? { count: undefined, done: NOT_APPLICABLE } : { count: section.count, done: section.done };
+        return (
+          <CollapsibleSection key={section.id} id={section.id} title={section.title} count={counts.count} done={counts.done} tour={section.tour} open={!collapsed.includes(section.id)} onToggle={() => toggle(section.id)}>
+            {section.id in NA_SECTIONS ? <SectionNotApplicable eventId={eventId} section={section.id} title={section.title} off={off} canEdit={Boolean(data?.can_edit)} /> : null}
+            {off ? null : section.render()}
+          </CollapsibleSection>
+        );
+      })}
     </div>
   );
 }

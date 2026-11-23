@@ -13,10 +13,10 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { OwnerDue } from "./OwnerDue";
 import { Panel, StatusOptions } from "./Section";
 import { CostFields } from "./CostFields";
-import { costBody, emptyCost, humanise, money, optionsWith, useLogistics } from "./shared";
+import { costBody, emptyCost, humanise, money, optionsWith, SHIPMENT_CLOSED, SHIPMENT_STATUS, useLogistics } from "./shared";
 
 const LOCATION = { sf_office: "SF office", india_office: "India office" } as const;
-const SHIPMENT = { planned: "Planned", booked: "Booked", in_transit: "In transit", delivered: "Delivered", returned: "Returned" } as const;
+const SHIPMENT = SHIPMENT_STATUS;
 
 /** The standing stock: what we own and where it is, apart from any one event. */
 export function GoodiesInventory({ canEdit }: { canEdit: boolean }) {
@@ -147,7 +147,7 @@ export function Shipments({ eventId }: { eventId: string }) {
                     <Button size="xs" variant="ghost" disabled={busy} onClick={() => void change(async () => { await eventLogisticsRemoveShipment(eventId, s.id); })}>Remove</Button>
                   </>
                 ) : <Tag>{SHIPMENT[s.status as keyof typeof SHIPMENT] ?? humanise(s.status)}</Tag>}
-                <OwnerDue label={`Shipment ${s.from_place ?? ""}`.trim()} owner={s.owner} due={s.due_date} open={s.status !== "delivered" && s.status !== "returned"} editable={data.can_edit} busy={busy} team={team} onChange={(fields) => void change(() => eventLogisticsChangeShipment(eventId, s.id, fields))} />
+                <OwnerDue label={`Shipment ${s.from_place ?? ""}`.trim()} owner={s.owner} due={s.due_date} open={!SHIPMENT_CLOSED.includes(s.status)} editable={data.can_edit} busy={busy} team={team} onChange={(fields) => void change(() => eventLogisticsChangeShipment(eventId, s.id, fields))} />
               </li>
             ))}
           </ul>

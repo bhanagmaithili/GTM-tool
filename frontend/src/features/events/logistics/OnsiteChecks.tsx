@@ -1,5 +1,6 @@
 import { eventLogisticsChangeOnsiteCheck, eventLogisticsGenerateOnsite } from "@/shared/api/generated/event-logistics/event-logistics";
 import { Button, EmptyState, Skeleton, Tag } from "@/shared/ui";
+import { NOT_APPLICABLE } from "./NotApplicable";
 import { Panel } from "./Section";
 import { useLogistics } from "./shared";
 
@@ -20,7 +21,8 @@ export function OnsiteChecks({ eventId }: { eventId: string }) {
                   <input type="checkbox" checked={c.status === "done"} disabled={!data.can_edit || busy} onChange={(e) => void change(() => eventLogisticsChangeOnsiteCheck(eventId, c.id, { status: e.target.checked ? "done" : "pending" }))} />
                   {c.name}
                 </label>
-                {c.status === "done" ? <Tag color="green">Tested{c.tested_by ? ` by ${c.tested_by.name}` : ""}</Tag> : <Tag color="amber">Not tested</Tag>}
+                {c.status === "done" ? <Tag color="green">Tested{c.tested_by ? ` by ${c.tested_by.name}` : ""}</Tag> : c.status === "not_needed" ? <Tag color="gray">{NOT_APPLICABLE}</Tag> : <Tag color="amber">Not tested</Tag>}
+                {data.can_edit && c.status !== "done" ? <Button size="xs" variant="ghost" disabled={busy} aria-label={`${c.name}: ${c.status === "not_needed" ? "needed again" : `mark ${NOT_APPLICABLE}`}`} onClick={() => void change(() => eventLogisticsChangeOnsiteCheck(eventId, c.id, { status: c.status === "not_needed" ? "pending" : "not_needed" }))}>{c.status === "not_needed" ? "Undo" : NOT_APPLICABLE}</Button> : null}
               </li>
             ))}
           </ul>

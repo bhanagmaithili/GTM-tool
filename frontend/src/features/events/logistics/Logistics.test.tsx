@@ -205,7 +205,7 @@ describe("status dropdowns never show blank", () => {
 
   it.each([
     ["have", "Have it"], ["covered_by_package", "Covered by the package"], ["to_buy", "To buy"], ["to_ship", "To ship"],
-    ["done", "Done"], ["pending", "Pending"], ["not_needed", "Not needed"], ["lost_in_post", "Lost in post"],
+    ["done", "Done"], ["pending", "Pending"], ["not_needed", "Not Applicable"], ["lost_in_post", "Lost in post"],
   ])("booth item stored as %s shows %s", (stored, text) => {
     api.view = booth(stored);
     render(<BoothChecklist eventId="e1" />);
@@ -227,7 +227,7 @@ describe("status dropdowns never show blank", () => {
       shipments: ["planned", "booked", "in_transit", "delivered", "returned", "stuck_at_customs"].map((status, i) => ({ id: `s${i}`, event_id: "e1", from_place: `P${i}`, to_place: "V", carrier: null, tracking: null, eta: null, status, items: null, return_label: false, amount: null, currency: null, vat_included: null })),
     });
     render(<><TravelGrid eventId="e1" /><PromotionList eventId="e1" /><GoodiesAndShipments eventId="e1" /></>);
-    expect([shown("Ada Flights"), shown("Ada Hotel"), shown("Ada Pass"), shown("Ada Taxi")]).toEqual(["Done", "Pending", "Not needed", "Arranged by host"]);
+    expect([shown("Ada Flights"), shown("Ada Hotel"), shown("Ada Pass"), shown("Ada Taxi")]).toEqual(["Done", "Pending", "Not Applicable", "Arranged by host"]);
     expect([shown("One status"), shown("Two status")]).toEqual(["Done", "Paused"]);
     expect([0, 1, 2, 3, 4, 5].map((i) => shown(`Shipment P${i} status`))).toEqual(["Planned", "Booked", "In transit", "Delivered", "Returned", "Stuck at customs"]);
   });
