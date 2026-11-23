@@ -7,15 +7,16 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections import Counter
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import JSON, Integer, case, column, func, or_, select, table
+from sqlalchemy import JSON, Integer, case, column, func, or_, select, table, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.intake import activity, routing, side as lead_side, test_identity
-from gtm.modules.intake import calculator, lead_source
+from gtm.modules.intake import activity, routing, side as lead_side, tabs, test_identity
+from gtm.modules.intake import calculator, first_touch, lead_source
 from gtm.modules.intake.attribution import merge, normalise
 from gtm.modules.marketing_assets.match import with_asset
 from gtm.modules.marketing_briefs.lead_match import with_campaign
@@ -221,7 +222,8 @@ async def names(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, s
 
 
 async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, offset: int, *, company: str | None = None, designation: str | None = None,
-                date_from: date | None = None, date_to: date | None = None, side: str | None = None, importance: str | None = None, sort: str | None = None) -> Inbox:  # fmt: skip
+                date_from: date | None = None, date_to: date | None = None, side: str | None = None, importance: str | None = None, sort: str | None = None,
+                tab: str | None = None, tests: str = "hide", tag: str | None = None) -> Inbox:  # fmt: skip
     match = []
     if side == "sales":  # leads never asked about a side are sales
         match.append(or_(Lead.side.is_(None), Lead.side == "sales"))
@@ -243,8 +245,22 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
         match.append(or_(Lead.email.ilike(like), Lead.first_name.ilike(like), Lead.last_name.ilike(like), Lead.company_name.ilike(like), Lead.form.ilike(like)))
     shown = case((Lead.is_test.is_(True), "test"), else_=Lead.status)  # a test lead is only ever listed, and counted, under Tests
     counts = dict((await session.execute(select(shown, func.count()).where(*match).group_by(shown))).all())
-    statement = select(Lead).where(*match, *([shown == status] if status != "all" else [Lead.is_test.is_(False)]))
-    rows = (await session.scalars(statement.order_by(*(lead_side.importance_order() if sort == "importance" else ()), Lead.received_at.desc()).limit(limit).offset(offset))).all()
+    ordering = (*(lead_side.importance_order() if sort == "importance" else ()), Lead.received_at.desc())
+    derived, tag_counts, tab_counts = {}, {}, tabs.counts((await session.execute(select(Lead.status, Lead.is_test, func.count()).where(*match).group_by(Lead.status, Lead.is_test))).all(), tests)
+    if tab:  # the four tabs: derived from the stored statuses, Tests a filter over them
+        visible = {"hide": Lead.is_test.is_(False), "only": Lead.is_test.is_(True), "include": true()}[tests]
+        statement = select(Lead).where(*match, Lead.status.in_(tabs.STATUSES[tab]), visible)
+    else:
+        statement = select(Lead).where(*match, *([shown == status] if status != "all" else [Lead.is_test.is_(False)]))
+    if tab == "assigned":  # each lead's tag is worked out for the whole tab, so the tag filter and its counts are exact
+        pool = list((await session.scalars(statement.order_by(*ordering).limit(tabs.POOL))).all())
+        derived = await tabs.derive(session, pool)
+        tag_counts = dict(Counter(d.tag for d in derived.values()))
+        pool = [r for r in pool if not tag or derived[r.id].tag == tag]
+        total, rows = (len(pool), pool[offset : offset + limit])
+    else:
+        rows = (await session.scalars(statement.order_by(*ordering).limit(limit).offset(offset))).all()
+        total = tab_counts[tab] if tab else counts.get(status, 0) if status != "all" else sum(n for k, n in counts.items() if k != "test")
     emails = {r.email for r in rows if r.email}
     domains = {r.domain for r in rows if r.domain}
     prospects = (await session.execute(select(ProspectRecord.id, ProspectRecord.first_name, ProspectRecord.last_name, ProspectRecord.email).where(
@@ -271,7 +287,7 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
 
         events = await events_of(session, partner_ids)
     now = datetime.now(UTC)
-    people |= await names(session, {r.side_set_by_id for r in rows})
+    people |= await names(session, {r.side_set_by_id for r in rows} | {r.assigned_to_id for r in rows} | {d.ae_id for d in derived.values()})
 
     def prospect_of(row: Lead) -> LeadMatch | None:
         found = next((p for p in prospects if p.id == row.prospect_id or (not row.prospect_id and row.email and (p.email or "").lower() == row.email)), None)
@@ -289,8 +305,17 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
         decided_by=PersonRef(id=r.decided_by_id, name=people[r.decided_by_id]) if r.decided_by_id in people else None,
         side=r.side, motion=r.motion, also_partner=bool(r.also_partner), partner_fit=r.partner_fit, importance=r.importance, importance_reason=r.importance_reason, calculator=calculator.rows_for(r.raw, r.side), late=lead_side.is_late(r, events.get(r.id, []), now),
         side_set_by=PersonRef(id=r.side_set_by_id, name=people[r.side_set_by_id]) if r.side_set_by_id in people else None,
+        assigned_to=PersonRef(id=r.assigned_to_id, name=people[r.assigned_to_id]) if r.assigned_to_id in people else None, closed_by=tabs.closed_by(r),
+        **_tagged(derived.get(r.id), people),
     ) for r in rows]  # fmt: skip
-    return Inbox(items=items, total=counts.get(status, 0) if status != "all" else sum(n for k, n in counts.items() if k != "test"), counts=counts)
+    return Inbox(items=items, total=total, counts=counts, tab_counts=tab_counts, tag_counts=tag_counts)
+
+
+def _tagged(found: tabs.Derived | None, people: dict[uuid.UUID, str]) -> dict:
+    """The Assigned tab's tag, why, deal owner and the section an approval would move, for one lead (nothing for other tabs)."""
+    if found is None:
+        return {}
+    return {"tag": found.tag, "tag_why": found.why, "activation_section": found.section, "ae": PersonRef(id=found.ae_id, name=people[found.ae_id]) if found.ae_id in people else None}
 
 
 async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: Decision) -> None:
@@ -312,6 +337,8 @@ async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: 
         await _accept_partner(session, lead, actor, datetime.now(UTC).replace(tzinfo=None))
     elif body.status == "accepted" and lead.account_id:
         await _fill_motion(session, lead, actor)
+    if body.status == "accepted":  # first touch: campaign, asset and UTMs onto the account and prospect, never over one already there
+        await first_touch.apply(session, lead, actor_id=actor.user_id)
     said = {"accepted": "Accepted by hand", "rejected": "Rejected", "duplicate": "Marked a duplicate", "pending": "Put back in the inbox"}[body.status]
     await activity.record(session, lead.id, {"accepted": "accepted_by_hand", "rejected": "rejected", "duplicate": "duplicate", "pending": "reopened"}[body.status],
                  f"{said}{': ' + lead.reason if lead.reason else ''}", actor_id=actor.user_id, detail={"from": before, "to": body.status})  # fmt: skip

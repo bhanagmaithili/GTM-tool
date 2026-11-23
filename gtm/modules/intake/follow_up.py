@@ -118,5 +118,8 @@ async def converted(session: AsyncSession, row: SourcingAccountRecord, actor_id:
     if lead is None or lead.status == "converted":
         return
     lead.status = "converted"
+    from gtm.modules.intake import first_touch
+
+    await first_touch.apply(session, lead, account_id=row.company_id, actor_id=actor_id)  # the account made by the approval gets the lead's first touch
     activity.add(session, lead.id, "annie_approved", "Approved in the Account Backlog and given to an AE.", actor_id=actor_id)
     activity.add(session, lead.id, "converted", "Converted to a sales account.", actor_id=actor_id, detail={"account_id": str(row.company_id) if row.company_id else None})

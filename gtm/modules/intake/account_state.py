@@ -33,6 +33,7 @@ class DealFact:
     owner: str | None
     value: float | None
     last_activity_at: datetime | None
+    owner_id: uuid.UUID | None = None
 
 
 @dataclass
@@ -157,5 +158,5 @@ async def states_for(session: AsyncSession, leads: list[Lead]) -> dict[uuid.UUID
         state.owner, state.sdr = names.get(account.assigned_to_id), names.get(account.sdr_id)
         if (hold := account_holds.on(held, account.id)) is not None:
             state.on_hold, state.hold_by_id, state.hold_by = True, hold.rep_user_id, names.get(hold.rep_user_id)
-        state.deals = [DealFact(d.id, d.name, d.stage, names.get(d.assigned_to_id), float(d.value) if d.value is not None else None, d.last_activity_at) for d in deals.get(account.id, [])]
+        state.deals = [DealFact(d.id, d.name, d.stage, names.get(d.assigned_to_id), float(d.value) if d.value is not None else None, d.last_activity_at, d.assigned_to_id) for d in deals.get(account.id, [])]
     return out

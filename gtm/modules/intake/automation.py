@@ -118,6 +118,9 @@ async def settle(session: AsyncSession, lead: Lead, events: list[Event], cfg: Le
     await routing.record_pick(session, person.id, where)
     activity.add(session, lead.id, "assigned", f"Accepted as a marketing lead and given to {person.name}: {how}, so the rotation for people {label}.", agent=AGENT, actor_id=by, detail={"territory": where, "how": how, "assigned_to": str(person.id)})
     await _follow_up(session, lead, person, cfg, now)
+    from gtm.modules.intake import first_touch
+
+    await first_touch.apply(session, lead, agent=AGENT)  # campaign, asset and UTMs onto the account and prospect it now has; never over a first touch
     return "assigned"
 
 

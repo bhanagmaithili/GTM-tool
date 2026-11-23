@@ -145,6 +145,13 @@ class InboundLead(BaseModel):
     calculator: list[CalculatorRow] | None = Field(None, description="For a lead from the ROI calculator form (Marketing side): the calculator's inputs and result, label and value.")
     side_set_by: PersonRef | None = Field(None, description="The person who chose the side, when one did (else the qualifier did).")
     late: bool = Field(False, description="A partnership lead nobody has acted on in 24 hours: the inbox shows \"Late: 24 hours, no one has acted\".")
+    assigned_to: PersonRef | None = Field(None, description="The SDR it was given to, shown to everyone who sees the inbox.")
+    ae: PersonRef | None = Field(None, description="The deal owner (AE) of the lead's account, when it has one. Assigned tab only.")
+    tag: Literal["pending", "active"] | None = Field(None, description="Assigned tab only: pending (a new account Annie has not approved for account research) or active (already in the pipeline). Derived, never stored.")
+    tag_why: str | None = Field(None, description="The tag in words.")
+    can_activate: bool = Field(False, description="You may approve this lead's account for account research and prospecting from the inbox (pending tag, a row waits in Account Research, and you hold its review capability).")
+    activation_section: Literal["sales", "partner"] | None = Field(None, description="The Account Research section whose row approving moves; set for any viewer, can_activate says whether you may.")
+    closed_by: Literal["agent", "person"] | None = Field(None, description="Closed tab only: the qualifying agent's verdict, or a person's decision (decided_by names them).")
 
 
 class LeadEvent(BaseModel):
@@ -157,10 +164,18 @@ class LeadEvent(BaseModel):
     detail: dict[str, object] = Field(default_factory=dict)
 
 
+class ActivateResult(BaseModel):
+    approved: bool
+    company: str | None = None
+    note: str | None = Field(None, description="Why nothing was approved, when nothing was.")
+
+
 class Inbox(BaseModel):
     items: list[InboundLead]
     total: int
     counts: dict[str, int] = Field(description="Leads in each status.")
+    tab_counts: dict[str, int] = Field(default_factory=dict, description="Leads in each tab (new, assigned, closed, duplicates) with the same filters, honouring the Tests filter; tests is how many test leads there are.")
+    tag_counts: dict[str, int] = Field(default_factory=dict, description="Assigned tab only: leads per tag (pending, active), before the tag filter.")
     can_approve: bool = Field(False, description="You accept, reject and import here: you have Approve inbound leads, or you're an approver in Settings → Lead routing. "
                               "Never while viewing as someone.")  # fmt: skip
 

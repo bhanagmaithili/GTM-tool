@@ -14,12 +14,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from sqlalchemy import select
 
-from gtm.modules.intake import activity, automation, by_page, keys, linkedin_csv, location, qualify_leads, routing, service, side as lead_side, website
+from gtm.modules.intake import activity, automation, by_page, keys, linkedin_csv, location, qualify_leads, routing, service, side as lead_side, tabs, website
 from gtm.modules.intake import review as lead_review
 from gtm.modules.intake.models import IntegrationKeyRecord
+from gtm.modules.intake import tabs_activate
 from gtm.modules.intake.review_schemas import NudgeList, ReviewSnapshot
 from gtm.modules.intake.schemas import (
-    AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, SideChange, RoutingSuggestion, RoutingView, SequenceRule, SequenceRules, WebsiteForms, WebsiteSecret, WebsiteSetup,
+    ActivateResult, AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, SideChange, RoutingSuggestion, RoutingView, SequenceRule, SequenceRules, WebsiteForms, WebsiteSecret, WebsiteSetup,
 )  # fmt: skip
 from gtm.platform import access_log
 from gtm.platform.auth import Actor, CurrentActor
@@ -71,12 +72,18 @@ async def get_lead_inbox(
     side: Annotated[Literal["sales", "partnership", "unclear"] | None, Query(description="sales also includes leads never asked about a side; partnership is the Partnerships inbox; unclear waits for Which side?")] = None,
     importance: Annotated[str | None, Query(max_length=16, description="Only leads with this importance (A, B or C), or none for leads without one.")] = None,
     sort: Annotated[Literal["newest", "importance"] | None, Query(description="importance puts A first, then B, C and the rest, newest first within each.")] = None,
+    tab: Annotated[Literal["new", "assigned", "closed", "duplicates"] | None, Query(description="The inbox tab, derived from the stored statuses: new = pending, assigned = marketing_lead + accepted + converted, closed = not_a_fit + rejected, duplicates. Takes the place of status.")] = None,
+    tests: Annotated[Literal["hide", "include", "only"], Query(description="With tab: hide test leads (default), include them, or show only them.")] = "hide",
+    tag: Annotated[Literal["pending", "active"] | None, Query(description="With tab=assigned: only leads tagged Pending account activation (pending) or Active account / deal (active).")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Inbox:
     """The lead inbox, newest first (or most important first), with the account and prospect each lead matches, and whether you can work it."""
-    page = await service.inbox(session, status, q, limit, offset, company=company, designation=designation, date_from=date_from, date_to=date_to, side=side, importance=importance, sort=sort)
+    page = await service.inbox(session, status, q, limit, offset, company=company, designation=designation, date_from=date_from, date_to=date_to, side=side, importance=importance, sort=sort, tab=tab, tests=tests, tag=tag)
     page.can_approve = not actor.impersonated_by and await routing.is_approver(session, actor)
+    allowed = tabs.allowed_sections(actor) if not actor.impersonated_by else set()
+    for item in page.items:  # who may approve a pending account from here: the Account Research review capability of its section
+        item.can_activate = item.tag == "pending" and item.activation_section in allowed
     await lead_review.attach(session, page.items, approver=bool(page.can_approve))
     return page
 
@@ -160,6 +167,16 @@ async def overturn_not_a_fit(lead_id: uuid.UUID, session: DbSession, actor: Curr
 
     await _triage(session, actor)
     return {"result": await automation.overturn(session, actor, lead_id, utc_now_naive())}
+
+
+@router.post("/leads/{lead_id}/activate", response_model=ActivateResult, dependencies=[Depends(acts_in_sales)])
+async def activate_lead_account(lead_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ActivateResult:
+    """Approve the account of a lead tagged Pending account activation: the Account Research approval (to the Account Backlog, where prospecting is queued), not a second flow."""
+    from gtm.platform.types import utc_now_naive
+
+    if actor.impersonated_by:
+        raise Forbidden("Approving an account isn't done while viewing as someone.")
+    return await tabs_activate.activate(session, actor, lead_id, utc_now_naive())
 
 
 @router.post("/leads/{lead_id}/side", status_code=204, dependencies=[Depends(acts_in_sales)])
