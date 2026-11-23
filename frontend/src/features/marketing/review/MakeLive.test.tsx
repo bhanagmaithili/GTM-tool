@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MakeLive } from "./MakeLive";
 
 const api = vi.hoisted(() => ({ mark: vi.fn(async () => ({})), copy: vi.fn(async () => true) }));
-vi.mock("@/shared/api/generated/content/content", () => ({ useMarkContentPiecePosted: () => ({ mutateAsync: api.mark, isPending: false }) }));
+vi.mock("@/shared/api/generated/content/content", () => ({ useMarkContentPiecePosted: () => ({ mutateAsync: api.mark, isPending: false }), useListPieceFiles: () => ({ data: { files: [{ id: "11111111-2222-3333-4444-555555555555", name: "cover.png" }] } }) }));
 vi.mock("../toolpublish/copyText", async (load) => ({ ...(await load<object>()), copyText: api.copy }));
 
 const piece = (extra: Record<string, unknown> = {}) => ({ id: "p1", kind: "post", channel: "LinkedIn company page", body: "We are at **Encore**.", status: "approved", ...extra }) as never;

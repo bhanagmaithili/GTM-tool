@@ -20,8 +20,20 @@ export async function copyText(raw: string): Promise<boolean> {
 }
 
 /** The same words without Markdown marks (bold, italics, code, headings, a link keeps its words): "Copy text". "Copy as markdown" copies the draft as written. */
-export function plainText(markdown: string): string {
-  return stripUtmToken(markdown)
+export interface NamedFile { id: string; name: string }
+const IMAGE = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
+const CRM_FILE = /^crm-file:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+/** An image in the text as words, for anything copied or read as text: a piece's own file (![alt](crm-file:<id>)) becomes [image: <its file name>] (else its description, else "image"), never the raw reference. With `all`, an https image too (plain text cannot carry a picture). */
+export function imagesAsWords(markdown: string, files: NamedFile[] = [], all = false): string {
+  return markdown.replace(IMAGE, (whole, alt: string, src: string) => {
+    const id = CRM_FILE.exec(src)?.[1];
+    if (id) return `[image: ${files.find((f) => f.id === id)?.name ?? (alt || "image")}]`;
+    return all ? `[image: ${alt || "image"}]` : whole;
+  });
+}
+
+export function plainText(markdown: string, files: NamedFile[] = []): string {
+  return stripUtmToken(imagesAsWords(markdown, files, true))
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(/(?<![*\w])\*(?!\s)(.+?)\*(?!\w)/g, "$1")

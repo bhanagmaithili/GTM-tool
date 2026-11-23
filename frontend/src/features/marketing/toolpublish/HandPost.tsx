@@ -1,7 +1,7 @@
-import { useGetContentLinkedinProfiles } from "@/shared/api/generated/content/content";
+import { useGetContentLinkedinProfiles, useListPieceFiles } from "@/shared/api/generated/content/content";
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { Button, toast } from "@/shared/ui";
-import { copyText } from "./copyText";
+import { copyText, imagesAsWords } from "./copyText";
 
 const LINKEDIN = "https://www.linkedin.com/";
 const HAND_KINDS: ReadonlySet<string> = new Set(["post", "founder_post"]);
@@ -17,6 +17,7 @@ export function HandPost({ piece }: { piece: ContentPieceDetail }) {
 
 function Ready({ piece }: { piece: ContentPieceDetail }) {
   const profiles = useGetContentLinkedinProfiles();
+  const files = useListPieceFiles(piece.id, { query: { staleTime: 10_000 } }).data?.files ?? [];
   const own = profiles.data?.people.find((p) => p.user_id === piece.byline?.id)?.url;
   const company = profiles.data?.company ?? null;
   const address = own ?? company;
@@ -25,7 +26,7 @@ function Ready({ piece }: { piece: ContentPieceDetail }) {
   const opens = own ? `${who ?? "their"}${who ? "'s" : ""} profile` : company ? "the company page" : "LinkedIn";
   const note = own ? "" : who ? (company ? `No LinkedIn address is saved for ${who}, so it opens the company page. An admin can add theirs in Publish slots.` : `No LinkedIn address is saved for ${who} or the company. An admin can add them in Publish slots.`) : company ? "" : "No LinkedIn address is saved yet: an admin can add them in Publish slots.";
   const go = async () => {
-    const copied = await copyText(piece.body);
+    const copied = await copyText(imagesAsWords(piece.body, files, true));
     window.open(address ?? LINKEDIN, "_blank", "noopener,noreferrer");
     if (copied) toast.success("Post copied. Paste it on LinkedIn.");
     else toast.error("Couldn't copy the post. Select the text and copy it by hand.");

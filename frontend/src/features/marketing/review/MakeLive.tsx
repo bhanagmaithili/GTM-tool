@@ -1,9 +1,9 @@
 import { useState } from "react";
 
-import { useMarkContentPiecePosted } from "@/shared/api/generated/content/content";
+import { useListPieceFiles, useMarkContentPiecePosted } from "@/shared/api/generated/content/content";
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { Button, Field, Input, toast } from "@/shared/ui";
-import { copyText, plainText } from "../toolpublish/copyText";
+import { copyText, imagesAsWords, plainText } from "../toolpublish/copyText";
 import { postedPlaceholder } from "../toolpublish/labels";
 import { postLinkFor } from "./postLinks";
 
@@ -24,6 +24,7 @@ const SAYS: Record<How, string> = {
 /** The Make live box for the person who posts an approved piece by hand: 1 copy the text, 2 open where to post, 3 say where it is now. Nothing is posted from here. */
 export function MakeLive({ piece, busy, run }: Props) {
   const mark = useMarkContentPiecePosted();
+  const files = useListPieceFiles(piece.id, { query: { staleTime: 10_000 } }).data?.files ?? [];
   const [how, setHow] = useState<How>("link");
   const [url, setUrl] = useState("");
   const [sentOn, setSentOn] = useState(today());
@@ -39,8 +40,8 @@ export function MakeLive({ piece, busy, run }: Props) {
       <div className="flex flex-col gap-1.5" aria-label="Step 1: copy the text">
         <p className="text-sm font-medium">1. Copy the text</p>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => void copy(plainText(piece.body), "Text copied")}>Copy text</Button>
-          <Button size="sm" onClick={() => void copy(piece.body, "Copied as markdown")}>Copy as markdown</Button>
+          <Button size="sm" onClick={() => void copy(plainText(piece.body, files), "Text copied")}>Copy text</Button>
+          <Button size="sm" onClick={() => void copy(imagesAsWords(piece.body, files), "Copied as markdown")}>Copy as markdown</Button>
         </div>
       </div>
       <div className="flex flex-col gap-1.5" aria-label="Step 2: open where to post">

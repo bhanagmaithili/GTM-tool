@@ -6,6 +6,7 @@ import { PostPanel } from "./PostPanel";
 const api = vi.hoisted(() => ({ view: vi.fn() }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useMarkContentPiecePosted: () => ({ mutateAsync: vi.fn() }),
+  useListPieceFiles: () => ({ data: { files: [] } }),
   useGetContentPieceToolPublish: () => ({ data: api.view() }),
 }));
 vi.mock("./PublishPanel", () => ({ PublishPanel: () => <div>website panel</div> }));

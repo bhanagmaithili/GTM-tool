@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HandPost } from "./HandPost";
 
 const api = vi.hoisted(() => ({ profiles: vi.fn() }));
-vi.mock("@/shared/api/generated/content/content", () => ({ useGetContentLinkedinProfiles: () => ({ data: api.profiles() }) }));
+vi.mock("@/shared/api/generated/content/content", () => ({ useGetContentLinkedinProfiles: () => ({ data: api.profiles() }), useListPieceFiles: () => ({ data: { files: [{ id: "11111111-2222-3333-4444-555555555555", name: "cover.png" }] } }) }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("@/shared/ui", async (original) => ({ ...(await original<object>()), toast }));
 

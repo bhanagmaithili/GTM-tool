@@ -11,8 +11,8 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("@/shared/ui", async (original) => ({ ...(await original<object>()), toast }));
 
 const row = (more: Record<string, unknown> = {}) => ({ piece_id: "p7", title: "Encore launch post", channel: "Newsletter", destination: "chat", state: "ready", publish_date: null, text: "The approved text", profile: null, profiles: [], post_address: null, posted_at: null, posted_by: null, can_mark_posted: true, note: "By hand: post it, then Mark as posted.", package: null, ...more });
-const show = (rows: unknown[], id = "p7") => {
-  api.fetch.mockImplementation(async (url: unknown, init?: { method?: string }) => (String(url).includes("/files") ? { files: [{ id: "f1", name: "cover.png", kind: "image", size: 10, url: "/x", is_cover: true }], can_change: false } : init?.method === "POST" ? {} : { rows }));
+const show = (rows: unknown[], id = "p7", fileList: unknown[] = [{ id: "f1", name: "cover.png", kind: "image", size: 10, url: "/x", is_cover: true }]) => {
+  api.fetch.mockImplementation(async (url: unknown, init?: { method?: string }) => (String(url).includes("/files") ? { files: fileList, can_change: false } : init?.method === "POST" ? {} : { rows }));
   return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><PublishCard pieceId={id} /></MemoryRouter></QueryClientProvider>);
 };
 beforeEach(() => { api.fetch.mockReset(); toast.success.mockReset(); toast.error.mockReset(); Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } }); });
@@ -42,4 +42,14 @@ describe("The Publish card on the piece page", () => {
     expect(screen.getByRole("link", { name: "https://www.beacon.li/x" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Mark as posted" })).toBeNull();
   });
+
+  it("the text shown and Copy text carry a crm-file image as [image: <file name>], never the raw reference", async () => {
+    const id = "11111111-2222-3333-4444-555555555555";
+    show([row({ text: `Hello\n\n![Cover](crm-file:${id})\n\nBye` })], "p7", [{ id, name: "cover.png", kind: "image", size: 10, url: "/x", is_cover: true }]);
+    expect(await screen.findByText(/\[image: cover\.png\]/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("crm-file:");
+    fireEvent.click(screen.getByRole("button", { name: "Copy text" }));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Hello\n\n[image: cover.png]\n\nBye"));
+  });
 });
+

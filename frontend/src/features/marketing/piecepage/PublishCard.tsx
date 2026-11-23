@@ -4,7 +4,7 @@ import { useListPieceFiles } from "@/shared/api/generated/content/content";
 
 import { whenText } from "../publish/whenText";
 import { Button, Field, Input, Select, Tag, toast } from "@/shared/ui";
-import { copyText, plainText } from "../toolpublish/copyText";
+import { copyText, imagesAsWords, plainText } from "../toolpublish/copyText";
 import { BrevoDraftBlock } from "../publish/BrevoDraftBlock";
 import { FramerDraft } from "../publish/FramerDraft";
 import { PackageBlock } from "../publish/PackageBlock";
@@ -24,7 +24,7 @@ function Body({ row }: { row: PublishRow }) {
   const linkedin = row.destination === "linkedin";
   const chosen = row.profiles.find((p) => p.key === row.profile) ?? null;
   const opens = chosen?.url ?? row.profiles.find((p) => p.key === "company")?.url ?? LINKEDIN;
-  const copy = async () => (await copyText(plainText(row.text))) ? toast.success("Text copied") : toast.error("Couldn't copy. Select the text and copy it by hand.");
+  const copy = async () => (await copyText(plainText(row.text, files))) ? toast.success("Text copied") : toast.error("Couldn't copy. Select the text and copy it by hand.");
   const open = () => window.open(opens, "_blank", "noopener,noreferrer");
   const pick = async (profile: string) => {
     try {
@@ -74,7 +74,7 @@ function Body({ row }: { row: PublishRow }) {
       {row.package ? <PackageBlock pack={row.package} /> : null}
       {row.framer ? <FramerDraft pieceId={row.piece_id} framer={row.framer} /> : null}
       <Field label="Text">
-        <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-line p-2 text-sm">{row.text}</pre>
+        <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-line p-2 text-sm">{imagesAsWords(row.text, files)}</pre>
       </Field>
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void copy()}>Copy text</Button>
