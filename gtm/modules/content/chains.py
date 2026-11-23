@@ -10,7 +10,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import comments, links, roles
+from gtm.modules.content import links, roles
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import ChainDelegate, ChainDelegateIn, ChainState, ChainStep, ChainStepIn
@@ -186,7 +186,7 @@ async def _without_sender(session: AsyncSession, actor: Actor, piece: Piece, cha
         return chain
     for c in chain[:skipped]:
         said = "You sent it, so your own check is done." if c.get("role") == "author" else f"Skipped: {c['label']}. You sent this piece for review yourself, so you are not asked to approve it as well."
-        session.add(Event(piece_id=piece.id, kind="comment", by_id=actor.user_id, body=comments.encode(said, closed=True), created_at=utc_now_naive()))
+        session.add(Event(piece_id=piece.id, kind="comment", by_id=actor.user_id, body=said, created_at=utc_now_naive()))
     return kept
 
 

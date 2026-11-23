@@ -67,11 +67,12 @@ async def test_the_link_follows_the_viewer_author_reviewer_and_other(api, db_ses
     assert await links() == ["published"] * 3
 
 
-def test_a_comment_body_round_trips_and_a_plain_one_is_untouched():
-    assert comments.encode("Plain words.") == "Plain words."
-    assert comments.decode("Plain words.")["quote"] is None and comments.decode('{"text": broken')["text"] == '{"text": broken'
+def test_a_comment_body_round_trips_and_a_plain_body_is_a_system_line_never_open():
+    assert comments.decode("Written by hand: no agent draft was asked for.") == {"text": "Written by hand: no agent draft was asked for.", "quote": None, "prefix": None, "suffix": None, "closed": True}
+    assert comments.decode('{"text": broken')["closed"] is True and not comments.is_comment("Plain words.")
     body = comments.encode("Say it softer.", "hard sell", "a ", " here", False)
-    assert comments.decode(body) == {"text": "Say it softer.", "quote": "hard sell", "prefix": "a ", "suffix": " here", "closed": False}
+    assert comments.is_comment(body) and comments.decode(body) == {"text": "Say it softer.", "quote": "hard sell", "prefix": "a ", "suffix": " here", "closed": False}
+    assert comments.decode(comments.encode("No quote."))["closed"] is False and comments.decode(comments.encode("Note.", closed=True))["closed"] is True
 
 
 async def test_the_views_partition_new_flow_pieces_and_the_counts_add_up(api, db_session):

@@ -56,3 +56,22 @@ async def test_a_reviewers_comment_brings_a_post_back_to_the_author_with_a_bell(
     assert (n["review"], n["pending"]) == (1, 0)
     assert (await api.post(f"{PIECES}/{pid}/submit", headers=vh)).status_code == 200  # send again: back to Raghav
     assert pid in await _tab(api, rh, "review")
+
+
+async def test_a_system_history_line_is_not_an_open_comment_but_a_posted_one_is(api, db_session):
+    from gtm.modules.content import service as content_service
+
+    pid, vinay, vh, raghav, rh = await _world(api, db_session)
+    piece = await content_service.get(db_session, __import__("uuid").UUID(pid))
+    actor = type("A", (), {"user_id": vinay})()
+    content_service.log(db_session, piece, actor, "comment", "Written by hand: no agent draft was asked for.")  # what 'Write it yourself' writes, by the person
+    await db_session.commit()
+    read = (await api.get(f"{PIECES}/{pid}", headers=vh)).json()
+    assert read["open_comments"] == 0 and [e["resolved"] for e in read["events"] if e["kind"] == "comment"] == [None]  # None: a history line, not a comment
+    await api.post(f"{PIECES}/{pid}/submit", headers=vh)
+    said = (await api.post(f"{PIECES}/{pid}/comment", headers=rh, json={"body": "Shorter."})).json()
+    assert said["open_comments"] == 1 and [e["resolved"] for e in said["events"] if e["kind"] == "comment"][-1:] == [False] and None not in [e["resolved"] for e in said["events"] if e["kind"] == "comment"][-1:]
+    cid = [e["id"] for e in said["events"] if e["kind"] == "comment"][-1]
+    assert (await api.post(f"{PIECES}/{pid}/comments/{cid}/resolve", headers=vh)).json()["open_comments"] == 0
+    answer = (await api.post(f"{PIECES}/{pid}/approve", headers=rh, json={"note": "Good."})).json()
+    assert answer["open_comments"] == 0 and (await api.get(f"{PIECES}/{pid}", headers=rh)).json()["open_comments"] == 0  # the approve note is closed

@@ -22,22 +22,24 @@ RESOLVED = "comment_resolved"
 
 
 def encode(text: str, quote: str | None = None, prefix: str | None = None, suffix: str | None = None, closed: bool = False) -> str:
-    quote = (quote or "").strip()
-    if not quote and not closed:
-        return text
-    return json.dumps({"text": text, "quote": quote or None, "prefix": prefix or None, "suffix": suffix or None, "closed": closed}, ensure_ascii=False)
+    """A person's comment, as the comment endpoint stores it: ALWAYS a small JSON wrapper. Only these are comments; a plain body in a 'comment' history line is the system's own note (agent failure, 'Written by hand', skipped steps) and is never open."""
+    return json.dumps({"text": text, "quote": (quote or "").strip() or None, "prefix": prefix or None, "suffix": suffix or None, "closed": closed, "c": 1}, ensure_ascii=False)
+
+
+def is_comment(body: str | None) -> bool:
+    return bool(body) and body.startswith('{"text"') and '"c": 1' in body
 
 
 def decode(body: str | None) -> dict:
-    """{text, quote, prefix, suffix, closed} of a comment's stored body (a plain body has no quote)."""
-    plain = {"text": body, "quote": None, "prefix": None, "suffix": None, "closed": False}
-    if not body or not body.startswith('{"text"'):
+    """{text, quote, prefix, suffix, closed} of a history line's stored body. A plain body (no wrapper) is a system line: closed, no quote."""
+    plain = {"text": body, "quote": None, "prefix": None, "suffix": None, "closed": True}
+    if not is_comment(body):
         return plain
     try:
         found = json.loads(body)
     except ValueError:
         return plain
-    return {**plain, **found} if isinstance(found, dict) and "text" in found else plain
+    return {**plain, "closed": False, **{k: found[k] for k in plain if k in found}} if isinstance(found, dict) and "text" in found else plain
 
 
 async def _events(session: AsyncSession, piece_id: uuid.UUID) -> list[Event]:
@@ -70,7 +72,7 @@ def decorate(rows: list[Event], events: list) -> None:
         elif row.kind == "comment":
             found = decode(row.body)
             out.body, out.quote, out.prefix, out.suffix = found["text"], found["quote"], found["prefix"], found["suffix"]
-            out.resolved = str(row.id) in done or bool(found["closed"])
+            out.resolved = (str(row.id) in done or bool(found["closed"])) if is_comment(row.body) else None  # None: a system line, not a comment
 
 
 async def with_author(session: AsyncSession, pieces: list[Piece]) -> set[uuid.UUID]:
