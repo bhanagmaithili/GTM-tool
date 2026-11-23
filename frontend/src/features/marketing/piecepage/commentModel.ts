@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 
 import { apiFetch } from "@/shared/api/http";
+import { decodeComment } from "@/features/marketing/review/commentBody";
 
 /** A comment on a piece, read from its History events. The backend (hand D) adds the quote/prefix/suffix of a selected passage and a resolve event; until the generated client has those fields they are read through casts here, in ONE place, so renaming them is a one-line change. */
 export interface PieceComment { id: string; by: string; at: string; text: string; quote: string | null; prefix: string; suffix: string; resolved: boolean }
@@ -13,14 +14,8 @@ export function commentsOf(events: unknown[]): PieceComment[] {
   const all = events as Raw[];
   const resolved = new Set(all.filter((e) => e.kind === "comment_resolved").map((e) => str(e.comment_id) || str(e.ref) || str(e.body)));
   return all.filter((e) => e.kind === "comment" && e.resolved != null).map((e) => { // the API sends resolved = null for a system line and true/false for a person's comment
-    let text = str(e.body), quote = str(e.quote), prefix = str(e.prefix), suffix = str(e.suffix);
-    if (!quote && text.startsWith("{")) {
-      try {
-        const json = JSON.parse(text) as Record<string, unknown>;
-        text = str(json.text) || str(json.body) || text;
-        [quote, prefix, suffix] = [str(json.quote), str(json.prefix), str(json.suffix)];
-      } catch { /* a plain comment that happens to start with a brace */ }
-    }
+    const said = decodeComment(e.body);
+    const text = said.text, quote = str(e.quote) || said.quote || "", prefix = str(e.prefix) || said.prefix, suffix = str(e.suffix) || said.suffix;
     return { id: e.id, by: e.by_label || "Someone", at: e.created_at, text, quote: quote || null, prefix, suffix, resolved: resolved.has(e.id) || e.resolved === true };
   }).reverse();
 }
