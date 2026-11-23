@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 
 import { useGetEventFit } from "@/shared/api/generated/event-accounts/event-accounts";
 import { getEventDetailQueryKey, moveEventStatus, useEventDetail, useGetEventFitResearch, useListEventSpendLines } from "@/shared/api/generated/events/events";
@@ -38,11 +38,14 @@ export default function EventDetailPage() {
   const query = useEventDetail(id);
   const spend = useListEventSpendLines(id).data;
   const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
   const mayCapture = useCan("work_event_leads");
   const [editing, setEditing] = useState(false);
   const fit = useGetEventFit(id);
   const fitResearch = useGetEventFitResearch(id);
   const drafts = useBriefPackDrafts(id, { query: { enabled: mayCapture } });
+  // The goodies inventory moved out of Logistics to the Events page, Setup tab: an old link to it (the Logistics anchor, or tab=inventory) lands there.
+  if (hash === "#logistics-inventory" || params.get("tab") === "inventory") return <Navigate to="/events?tab=setup" replace />;
   if (query.isLoading) return <Page><Skeleton className="h-96" /></Page>;
   if (query.error || !query.data) return <Page><ErrorState title="This event didn't load" /></Page>;
   const detail = query.data;

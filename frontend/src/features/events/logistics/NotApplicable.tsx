@@ -1,9 +1,6 @@
 import { eventLogisticsSetSection } from "@/shared/api/generated/event-logistics/event-logistics";
 import { Button } from "@/shared/ui";
-import { useLogistics } from "./shared";
-
-/** What a Not Applicable value reads as everywhere on the Logistics tab (the stored value stays `not_needed`). */
-export const NOT_APPLICABLE = "Not Applicable";
+import { NOT_APPLICABLE, useLogistics } from "./shared";
 
 /**
  * The Not Applicable control of one section. Off, it is a button over the section; on, it replaces the section's body with a note and an undo.

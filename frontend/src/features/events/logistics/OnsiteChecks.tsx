@@ -1,8 +1,7 @@
 import { eventLogisticsChangeOnsiteCheck, eventLogisticsGenerateOnsite } from "@/shared/api/generated/event-logistics/event-logistics";
 import { Button, EmptyState, Skeleton, Tag } from "@/shared/ui";
-import { NOT_APPLICABLE } from "./NotApplicable";
 import { Panel } from "./Section";
-import { useLogistics } from "./shared";
+import { NOT_APPLICABLE, useLogistics } from "./shared";
 
 /** The QR code, scanner licences and phone capture, each tried before the doors open. */
 export function OnsiteChecks({ eventId }: { eventId: string }) {

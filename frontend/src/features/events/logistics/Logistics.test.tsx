@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BoothChecklist, GoodiesAndShipments, OnsiteChecks, PromotionList, TravelGrid } from ".";
 import { LogisticsTab } from "./LogisticsTab";
 
-const api = vi.hoisted(() => ({ view: null as unknown, stock: [] as unknown[], setData: vi.fn(), calls: {} as Record<string, ReturnType<typeof vi.fn>> }));
+const api = vi.hoisted(() => ({ view: null as unknown, stock: [] as unknown[], setData: vi.fn(), invalidate: vi.fn(async () => undefined), calls: {} as Record<string, ReturnType<typeof vi.fn>> }));
 const fn = (name: string, result?: () => unknown): ((...a: unknown[]) => Promise<unknown>) => ((api.calls[name] ??= vi.fn(async () => (result ? result() : api.view))) as never);
 
-vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setData, invalidateQueries: vi.fn(async () => undefined) }) }));
+vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setData, invalidateQueries: api.invalidate }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Ada" }] }) }));
 vi.mock("@/shared/api/generated/event-logistics/event-logistics", () => ({
   useEventLogisticsReadLogistics: () => ({ data: api.view, isLoading: false }),
@@ -106,6 +106,8 @@ describe("event logistics", () => {
     fireEvent.change(screen.getByLabelText("Guest it is for"), { target: { value: "Lee" } });
     fireEvent.click(screen.getByText("Allocate"));
     await waitFor(() => expect(api.calls.allocate).toHaveBeenCalledWith("e1", { item_id: "i1", qty: 1, assigned_guest: "Lee" }));
+    await waitFor(() => expect(api.invalidate).toHaveBeenCalledWith({ queryKey: ["stock"] }));  // the stock on the Setup tab counts it at once
+    expect(screen.getByRole("link", { name: "Setup on the Events page" })).toHaveAttribute("href", "/events?tab=setup");
   });
 
   it("ticks a gift as given", () => {
@@ -252,7 +254,8 @@ describe("the Logistics tab layout", () => {
     render(<LogisticsTab eventId="e1" />);
     const bar = screen.getByRole("navigation", { name: "Logistics sections" });
     const names = within(bar).getAllByRole("button").map((b) => b.textContent);
-    expect(names).toEqual(["Travel", "Booth", "Goodies for this event", "Shipments", "Goodies inventory", "Promotion", "On-site tools"]);
+    expect(names).toEqual(["Travel", "Booth", "Goodies for this event", "Shipments", "Promotion", "On-site tools"]);
+    expect(screen.queryByText("Goodies inventory")).toBeNull();  // the stock moved to the Events page, Setup tab
     expect(document.querySelectorAll("section[id^='logistics-']").length).toBe(names.length);
     fireEvent.click(within(bar).getByText("On-site tools"));
     expect(scroll).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
@@ -292,7 +295,7 @@ describe("A roundtable or webinar has no booth, travel, shipment or goodies work
   it("leaves those sections out and says why, keeping Promotion", () => {
     api.view = base(empty);
     render(<LogisticsTab eventId="e1" />);
-    expect(screen.getByText(/Not needed for a webinar: travel, booth, goodies for this event, shipments, goodies inventory, on-site tools\./)).toBeTruthy();
+    expect(screen.getByText(/Not needed for a webinar: travel, booth, goodies for this event, shipments, on-site tools\./)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Booth" })).toBeNull();
     expect(screen.getByRole("button", { name: "Promotion" })).toBeTruthy();
   });

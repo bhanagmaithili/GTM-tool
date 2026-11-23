@@ -9,8 +9,10 @@ import { toast } from "@/shared/ui";
 
 export const CURRENCIES = ["USD", "GBP", "INR", "EUR"] as const;
 
+/** What a Not Applicable value reads as everywhere on the Logistics tab. */
+export const NOT_APPLICABLE = "Not Applicable";
 // The stored value `not_needed` is shown as "Not Applicable" in every dropdown of the Logistics tab.
-export const ITEM_STATUS = { pending: "Pending", done: "Done", not_needed: "Not Applicable" } as const;
+export const ITEM_STATUS = { pending: "Pending", done: "Done", not_needed: NOT_APPLICABLE } as const;
 export const BOOTH_STATUS = { have: "Have it", covered_by_package: "Covered by the package", to_buy: "To buy", to_ship: "To ship", not_needed: "Not Applicable" } as const;
 export const SHIPMENT_STATUS = { planned: "Planned", booked: "Booked", in_transit: "In transit", delivered: "Delivered", returned: "Returned", not_needed: "Not Applicable" } as const;
 export const PROMOTION_STATUS = { planned: "Planned", in_progress: "In progress", done: "Done", not_needed: "Not Applicable" } as const;

@@ -2,10 +2,10 @@ import { useState, type ReactNode } from "react";
 
 import { Button } from "@/shared/ui";
 import { BoothChecklist, OnsiteChecks, PromotionList, TravelGrid } from "./index";
-import { Goodies, GoodiesInventory, Shipments } from "./GoodiesAndShipments";
-import { NOT_APPLICABLE, SectionNotApplicable } from "./NotApplicable";
+import { Goodies, Shipments } from "./GoodiesAndShipments";
+import { SectionNotApplicable } from "./NotApplicable";
 import { CollapsibleSection } from "./Section";
-import { SHIPMENT_CLOSED, useLogistics } from "./shared";
+import { NOT_APPLICABLE, SHIPMENT_CLOSED, useLogistics } from "./shared";
 
 interface SectionDef {
   id: string;
@@ -17,7 +17,7 @@ interface SectionDef {
 }
 
 const STORE = "events.logistics.collapsed";
-/** The sections that can be marked Not Applicable (the server's list): the inventory is standing stock, not part of one event. */
+/** The sections that can be marked Not Applicable (the server's list). The standing goodies inventory is not one of them: it lives on the Events page, Setup tab. */
 const NA_SECTIONS: Record<string, true> = { travel: true, booth: true, goodies: true, shipments: true, promotion: true, onsite: true };
 const article = (type?: string) => `a ${type ?? "tradeshow"}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -42,14 +42,13 @@ export function LogisticsTab({ eventId }: { eventId: string }) {
     { id: "booth", title: "Booth", tour: "event-booth", count: s ? plural(s.booth_total, "item") : undefined, done: s ? `${s.booth_decided} of ${s.booth_total} decided` : undefined, render: () => <BoothChecklist eventId={eventId} /> },
     { id: "goodies", title: "Goodies for this event", tour: "event-goodies", count: data ? plural(data.goodies.length, "item") : undefined, done: data ? `${data.goodies.filter((g) => g.given_at).length} of ${data.goodies.length} given` : undefined, render: () => <Goodies eventId={eventId} /> },
     { id: "shipments", title: "Shipments", tour: "event-shipments", count: data ? plural(data.shipments.length, "shipment") : undefined, done: data ? `${data.shipments.filter((x) => SHIPMENT_CLOSED.includes(x.status)).length} of ${data.shipments.length} delivered` : undefined, render: () => <Shipments eventId={eventId} /> },
-    { id: "inventory", title: "Goodies inventory", tour: "event-inventory", render: () => <GoodiesInventory canEdit={Boolean(data?.can_edit)} /> },
     { id: "promotion", title: "Promotion", tour: "event-promotion", count: s ? plural(s.promotion_total, "item") : undefined, done: s ? `${s.promotion_done} of ${s.promotion_total} done` : undefined, render: () => <PromotionList eventId={eventId} /> },
     { id: "onsite", title: "On-site tools", tour: "event-onsite", count: s ? plural(s.onsite_total, "test") : undefined, done: s ? `${s.onsite_done} of ${s.onsite_total} tested` : undefined, render: () => <OnsiteChecks eventId={eventId} /> },
   ];
 
   // A roundtable or webinar has no booth, shipments, goodies or travel: those sections stay out unless someone already put rows in them.
   const own = Boolean(data?.event_type && data.event_type !== "tradeshow");
-  const used: Record<string, boolean> = data ? { travel: data.travellers.length > 0, booth: data.booth.length > 0, goodies: data.goodies.length > 0, shipments: data.shipments.length > 0, inventory: false, onsite: data.onsite.length > 0 } : {};
+  const used: Record<string, boolean> = data ? { travel: data.travellers.length > 0, booth: data.booth.length > 0, goodies: data.goodies.length > 0, shipments: data.shipments.length > 0, onsite: data.onsite.length > 0 } : {};
   const sections = own ? all.filter((section) => !(section.id in used) || used[section.id]) : all;
   const skipped = own ? all.filter((section) => !sections.includes(section)).map((section) => section.title) : [];
 

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import {
   eventGoodsAddGoodiesItem, eventGoodsChangeGoodiesItem, eventGoodsListGoodiesInventory, getEventGoodsListGoodiesInventoryQueryKey, eventLogisticsAddShipment, eventLogisticsAskForGoodiesSuggestion, getEventLogisticsGoodiesSuggestionQueryKey, useEventLogisticsGoodiesSuggestion,
@@ -21,7 +22,7 @@ const SHIPMENT = SHIPMENT_STATUS;
 /** The standing stock: what we own and where it is, apart from any one event. */
 export function GoodiesInventory({ canEdit }: { canEdit: boolean }) {
   const queryClient = useQueryClient();
-  const { data, isLoading } = useEventGoodsListGoodiesInventory();
+  const { data, isLoading } = useEventGoodsListGoodiesInventory({ query: { refetchOnMount: "always" } });  // it is on its own tab now: always show what events have taken since
   const [item, setItem] = useState("");
   const [quantity, setQuantity] = useState("0");
   const [location, setLocation] = useState<keyof typeof LOCATION>("sf_office");
@@ -80,7 +81,14 @@ function GoodiesSuggestion({ eventId }: { eventId: string }) {
 }
 
 export function Goodies({ eventId }: { eventId: string }) {
-  const { data, busy, change } = useLogistics(eventId);
+  const queryClient = useQueryClient();
+  const logistics = useLogistics(eventId);
+  const { data, busy } = logistics;
+  // The stock on the Setup tab counts what events take, so every allocation change refreshes it too.
+  const change: typeof logistics.change = async (work, fallback) => {
+    await logistics.change(work, fallback);
+    await queryClient.invalidateQueries({ queryKey: getEventGoodsListGoodiesInventoryQueryKey() });
+  };
   const stock = useEventGoodsListGoodiesInventory().data ?? [];
   const [pick, setPick] = useState("");
   const [qty, setQty] = useState("1");
@@ -88,6 +96,7 @@ export function Goodies({ eventId }: { eventId: string }) {
   if (!data) return null;
   return (
     <Panel title="Goodies for this event" tour="event-goodies">
+        <p className="text-xs text-fg-muted">What we own is kept once, under <Link to="/events?tab=setup" className="underline">Setup on the Events page</Link>. Taking goodies for this event updates it straight away.</p>
         {data.can_edit ? <GoodiesSuggestion eventId={eventId} /> : null}
         {data.goodies.length ? (
           <ul className="divide-y divide-line-subtle text-sm">
@@ -174,7 +183,7 @@ export function Shipments({ eventId }: { eventId: string }) {
   );
 }
 
-/** Goodies taken from the inventory for this event, and the shipments that get the booth there and back. */
+/** Goodies taken from the inventory for this event, and the shipments that get the booth there and back. The inventory itself is on the Events page, Setup tab. */
 export function GoodiesAndShipments({ eventId }: { eventId: string }) {
   const { data, query } = useLogistics(eventId);
   if (query.isLoading) return <Skeleton className="h-40" />;
@@ -183,7 +192,6 @@ export function GoodiesAndShipments({ eventId }: { eventId: string }) {
     <div className="flex flex-col gap-4">
       <Goodies eventId={eventId} />
       <Shipments eventId={eventId} />
-      <GoodiesInventory canEdit={data.can_edit} />
     </div>
   );
 }

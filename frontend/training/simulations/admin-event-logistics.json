@@ -20,7 +20,7 @@
   "learned": [
     "How to add a traveller and tick each travel item",
     "How the booth checklist and covered-by-package items work",
-    "Where the goodies inventory, shipments, promotion and on-site tests are",
+    "Where the goodies inventory (Events > Setup), shipments, promotion and on-site tests are",
     "What the shortfall alert does"
   ],
   "steps": [
@@ -41,7 +41,7 @@
     {
       "id": "s3",
       "route": "/events",
-      "text": "Goodies keeps one inventory of what we own and where it is (SF or India office), apart from what each event takes. Allocate items to an event, and name the guest for each premium gift. A red badge means the upcoming events take more than the inventory holds; an alert, off until switched on in Settings > Alerts, says so four weeks before an event.",
+      "text": "The goodies inventory (what we own and where it is, SF or India office) is entered once, on the Events page under Setup, apart from what each event takes. Here you allocate items to an event, and name the guest for each premium gift. A red badge means the upcoming events take more than the inventory holds; an alert, off until switched on in Settings > Alerts, says so four weeks before an event.",
       "action": "next",
       "target": "event-goodies"
     },
