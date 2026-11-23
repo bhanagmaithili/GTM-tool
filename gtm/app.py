@@ -102,6 +102,7 @@ from gtm.modules.sales_library.api import router as sales_library_router
 from gtm.modules.sourcing.api import router as sourcing_router
 from gtm.modules.sourcing.backlog_api import router as sourcing_backlog_router
 from gtm.modules.sourcing.connection_api import router as studio_connection_router
+from gtm.modules.sourcing.import_api import router as sourcing_import_router
 from gtm.modules.sourcing.review_api import router as sourcing_review_router
 from gtm.modules.sourcing.sources_api import router as sourcing_sources_router
 from gtm.modules.watchtower.api import router as watchtower_router
@@ -256,6 +257,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     extension_router,
     sourcing_router,
     sourcing_review_router,
+    sourcing_import_router,
     sourcing_backlog_router,
     intent_router,
     watchtower_router,

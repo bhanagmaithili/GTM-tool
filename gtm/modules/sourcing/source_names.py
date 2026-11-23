@@ -7,7 +7,8 @@ from typing import Any
 from sqlalchemy import case, func, or_
 
 RE_RESEARCH, JOB_BOARDS = "reresearch", "jobboards"
-_LABELS = {RE_RESEARCH: "Re-research", JOB_BOARDS: "Job boards"}
+IMPORTED = "accountimport"  # source_id "account_import": a list a person imported by company name and domain
+_LABELS = {RE_RESEARCH: "Re-research", JOB_BOARDS: "Job boards", IMPORTED: "Imported"}
 _MOTION = re.compile(r"^m\d+_")
 _MOTION_SQL = "^m[0-9]+_"
 # Runs that looked at an account again, not places accounts were found.

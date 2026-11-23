@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import motion as account_motion
 from gtm.modules.intent.models import IntentScoreRecord
-from gtm.modules.sourcing import settings as sourcing_settings
+from gtm.modules.sourcing import import_accounts, settings as sourcing_settings
 from gtm.modules.sourcing.known import add_months
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.sourcing.models import CommentAudioRecord, GateAnswerRecord, ReviewCommentRecord, SourcingAccountRecord
@@ -64,18 +64,20 @@ async def _checked_score(session: AsyncSession, domain: str) -> int | None:
 
 async def carry_and_fill_motion(session: AsyncSession, row: SourcingAccountRecord, actor_id: uuid.UUID, now: datetime) -> None:
     """The row's motion becomes the account's unless a person set one; an account still without a motion then gets the respective one."""
-    await account_motion.carry_from_sourcing(session, row, actor_id, now)
-    await _fill_motion(session, row, actor_id, now)
+    unset = import_accounts.motion_unset(row)  # an imported row sits under its queue tab: that is not a decision, so the fill rule picks the motion
+    if not unset:
+        await account_motion.carry_from_sourcing(session, row, actor_id, now)
+    await _fill_motion(session, row, actor_id, now, offered=None if unset else row.motion)
 
 
-async def _fill_motion(session: AsyncSession, row: SourcingAccountRecord, actor_id: uuid.UUID, now: datetime) -> None:
+async def _fill_motion(session: AsyncSession, row: SourcingAccountRecord, actor_id: uuid.UUID, now: datetime, offered: str | None) -> None:
     """A Sales account still without a motion after approval gets the respective one, else a note says why not (never over an existing motion; Partnerships rows are not touched)."""
     if row.section != "sales" or row.is_test or not row.company_id:
         return
     company = await session.get(AccountRecord, row.company_id)
     if company is None:
         return
-    _, note = await account_motion.fill_if_empty(session, company, offered=row.motion, by=actor_id, why="market research", now=now)
+    _, note = await account_motion.fill_if_empty(session, company, offered=offered, by=actor_id, why="market research", now=now)
     if note:
         note_on(session, row, actor_id, note, "note", now)
 
@@ -99,6 +101,8 @@ async def approve(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str],
             from gtm.modules.events import accounts_new_companies as event_rows
 
             await event_rows.link_on_approval(session, row, now)
+        elif row.channel == import_accounts.CHANNEL:  # an imported company with no account yet: same flow, the approval makes it (sourcing/import_accounts.py)
+            await import_accounts.link_on_approval(session, row, now)
         await carry_and_fill_motion(session, row, actor_id, now)  # the row's motion becomes the account's, unless a person set one; else the respective one
         if row.company_id:
             # A returning account the qualifier said Needs review: Annie's approval qualifies it (sourcing/returning.py).
