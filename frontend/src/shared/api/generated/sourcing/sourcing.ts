@@ -79,6 +79,9 @@ import type {
   SourceRead,
   SourcedAccountDetail,
   SourcingBadges,
+  SourcingImportAccountsIn,
+  SourcingImportDone,
+  SourcingImportPreview,
   SourcingSettingsView,
   UnignoreAccounts,
   WindowsChange
@@ -1854,6 +1857,150 @@ export const useUnignoreSourcedAccounts = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getUnignoreSourcedAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Put the importable rows in the section's review queue, marked Imported. Approving one there makes the account and starts the normal flow. No caps.
+ * @summary Import Sourcing Accounts
+ */
+export const getImportSourcingAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/import`
+}
+
+export const importSourcingAccounts = async (sourcingImportAccountsIn: SourcingImportAccountsIn, options?: RequestInit): Promise<SourcingImportDone> => {
+  
+  return apiFetch<SourcingImportDone>(getImportSourcingAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sourcingImportAccountsIn,)
+  }
+);}
+
+
+
+
+export const getImportSourcingAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importSourcingAccounts>>, TError,{data: SourcingImportAccountsIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importSourcingAccounts>>, TError,{data: SourcingImportAccountsIn}, TContext> => {
+
+const mutationKey = ['importSourcingAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importSourcingAccounts>>, {data: SourcingImportAccountsIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importSourcingAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportSourcingAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof importSourcingAccounts>>>
+    export type ImportSourcingAccountsMutationBody = SourcingImportAccountsIn
+    export type ImportSourcingAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Import Sourcing Accounts
+ */
+export const useImportSourcingAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importSourcingAccounts>>, TError,{data: SourcingImportAccountsIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importSourcingAccounts>>,
+        TError,
+        {data: SourcingImportAccountsIn},
+        TContext
+      > => {
+
+      const mutationOptions = getImportSourcingAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * How each row would be handled: new, near-duplicate, existing account (skipped), invalid domain or repeated in the list. Reads only.
+ * @summary Preview Account Import
+ */
+export const getPreviewAccountImportUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/import/preview`
+}
+
+export const previewAccountImport = async (sourcingImportAccountsIn: SourcingImportAccountsIn, options?: RequestInit): Promise<SourcingImportPreview> => {
+  
+  return apiFetch<SourcingImportPreview>(getPreviewAccountImportUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sourcingImportAccountsIn,)
+  }
+);}
+
+
+
+
+export const getPreviewAccountImportMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewAccountImport>>, TError,{data: SourcingImportAccountsIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewAccountImport>>, TError,{data: SourcingImportAccountsIn}, TContext> => {
+
+const mutationKey = ['previewAccountImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewAccountImport>>, {data: SourcingImportAccountsIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewAccountImport(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewAccountImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewAccountImport>>>
+    export type PreviewAccountImportMutationBody = SourcingImportAccountsIn
+    export type PreviewAccountImportMutationError = HTTPValidationError
+
+    /**
+ * @summary Preview Account Import
+ */
+export const usePreviewAccountImport = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewAccountImport>>, TError,{data: SourcingImportAccountsIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewAccountImport>>,
+        TError,
+        {data: SourcingImportAccountsIn},
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewAccountImportMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

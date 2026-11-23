@@ -12,4 +12,5 @@ export type CaptureInSource = typeof CaptureInSource[keyof typeof CaptureInSourc
 export const CaptureInSource = {
   phone: 'phone',
   scan: 'scan',
+  csv: 'csv',
 } as const;

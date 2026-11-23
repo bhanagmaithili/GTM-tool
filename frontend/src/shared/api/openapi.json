@@ -12357,6 +12357,20 @@
         "title": "Body_upload_asset_metrics",
         "type": "object"
       },
+      "Body_upload_leads_csv": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_leads_csv",
+        "type": "object"
+      },
       "Body_upload_linkedin_form_csv": {
         "properties": {
           "file": {
@@ -16279,7 +16293,8 @@
             "default": "phone",
             "enum": [
               "phone",
-              "scan"
+              "scan",
+              "csv"
             ],
             "title": "Source",
             "type": "string"
@@ -27540,6 +27555,217 @@
           "crm_path"
         ],
         "title": "CrmSide",
+        "type": "object"
+      },
+      "CsvLine": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The existing account it matches: it gets the event's tag.",
+            "title": "Account"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The existing person (contact) it matches: they get the event's tag.",
+            "title": "Contact"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a row is skipped, or what it matches.",
+            "title": "Note"
+          },
+          "outcome": {
+            "enum": [
+              "new",
+              "repeat_in_file",
+              "already_event_lead",
+              "invalid"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "row": {
+            "description": "The row as it is in the file (the header is row 1).",
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "outcome"
+        ],
+        "title": "CsvLine",
+        "type": "object"
+      },
+      "CsvUploadResult": {
+        "properties": {
+          "already_event_lead": {
+            "default": 0,
+            "description": "People already an event lead (here or at another event): skipped, never created twice.",
+            "title": "Already Event Lead",
+            "type": "integer"
+          },
+          "columns_read": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Columns Read",
+            "type": "object"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "ignored_columns": {
+            "default": [],
+            "description": "Columns of the file this upload does not use.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Ignored Columns",
+            "type": "array"
+          },
+          "invalid": {
+            "default": 0,
+            "description": "Rows that cannot be taken, with the reason on each.",
+            "title": "Invalid",
+            "type": "integer"
+          },
+          "lines": {
+            "default": [],
+            "description": "Every row's outcome, up to the first 500 rows.",
+            "items": {
+              "$ref": "#/components/schemas/CsvLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "lines_shown_of": {
+            "default": 0,
+            "title": "Lines Shown Of",
+            "type": "integer"
+          },
+          "matches_account": {
+            "default": 0,
+            "description": "Rows whose company is an existing account (new ones and already-leads alike).",
+            "title": "Matches Account",
+            "type": "integer"
+          },
+          "matches_contact": {
+            "default": 0,
+            "description": "Rows whose person is an existing contact.",
+            "title": "Matches Contact",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "new": {
+            "default": 0,
+            "description": "Rows that would be (or were) added as event leads.",
+            "title": "New",
+            "type": "integer"
+          },
+          "repeat_in_file": {
+            "default": 0,
+            "description": "Rows repeating an earlier row of the same file: skipped.",
+            "title": "Repeat In File",
+            "type": "integer"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "tag": {
+            "default": "",
+            "description": "The tag, named after the event, that matching accounts and contacts get.",
+            "title": "Tag",
+            "type": "string"
+          },
+          "tagged_accounts": {
+            "default": 0,
+            "title": "Tagged Accounts",
+            "type": "integer"
+          },
+          "tagged_contacts": {
+            "default": 0,
+            "title": "Tagged Contacts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event",
+          "dry_run",
+          "rows"
+        ],
+        "title": "CsvUploadResult",
         "type": "object"
       },
       "CurrencyTotal": {
@@ -105705,6 +105931,252 @@
         "title": "SourcingBadges",
         "type": "object"
       },
+      "SourcingImportAccountsIn": {
+        "description": "The list as rows, or as pasted / uploaded text (a header row names the columns; comma, semicolon, tab or pipe). Both are read the same way.",
+        "properties": {
+          "expected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On import: how many the preview said would be added. A different count now stops the import.",
+            "title": "Expected"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SourcingImportRowIn"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "section": {
+            "description": "Whose queue it goes to: the workspace tab the person imports from.",
+            "enum": [
+              "sales",
+              "partner"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 100000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "section"
+        ],
+        "title": "SourcingImportAccountsIn",
+        "type": "object"
+      },
+      "SourcingImportDone": {
+        "properties": {
+          "imported": {
+            "title": "Imported",
+            "type": "integer"
+          },
+          "queue": {
+            "title": "Queue",
+            "type": "string"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imported",
+          "skipped",
+          "queue"
+        ],
+        "title": "SourcingImportDone",
+        "type": "object"
+      },
+      "SourcingImportLine": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "matched_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account or queue row an existing or near-duplicate line matches.",
+            "title": "Matched Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "outcome": {
+            "enum": [
+              "new",
+              "near_duplicate",
+              "returning",
+              "existing",
+              "already_queued",
+              "invalid_domain",
+              "free_mail",
+              "duplicate_in_list",
+              "empty"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "company",
+          "domain",
+          "outcome"
+        ],
+        "title": "SourcingImportLine",
+        "type": "object"
+      },
+      "SourcingImportPreview": {
+        "properties": {
+          "already_queued": {
+            "description": "Already in this section's review queue: skipped.",
+            "title": "Already Queued",
+            "type": "integer"
+          },
+          "duplicates_in_list": {
+            "title": "Duplicates In List",
+            "type": "integer"
+          },
+          "empty": {
+            "title": "Empty",
+            "type": "integer"
+          },
+          "existing": {
+            "description": "An account already has the domain or name: skipped.",
+            "title": "Existing",
+            "type": "integer"
+          },
+          "free_mail": {
+            "title": "Free Mail",
+            "type": "integer"
+          },
+          "invalid": {
+            "title": "Invalid",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SourcingImportLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "near_duplicates": {
+            "description": "Imported, flagged: a person decides in the queue.",
+            "title": "Near Duplicates",
+            "type": "integer"
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          },
+          "queue": {
+            "description": "Whose queue they go to, in words.",
+            "title": "Queue",
+            "type": "string"
+          },
+          "returning": {
+            "description": "Imported, linked to the account they came back from.",
+            "title": "Returning",
+            "type": "integer"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "will_import": {
+            "title": "Will Import",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "will_import",
+          "new",
+          "near_duplicates",
+          "returning",
+          "existing",
+          "already_queued",
+          "invalid",
+          "free_mail",
+          "duplicates_in_list",
+          "empty",
+          "queue",
+          "lines"
+        ],
+        "title": "SourcingImportPreview",
+        "type": "object"
+      },
+      "SourcingImportRowIn": {
+        "properties": {
+          "company": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Company",
+            "type": "string"
+          },
+          "domain": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Domain",
+            "type": "string"
+          }
+        },
+        "title": "SourcingImportRowIn",
+        "type": "object"
+      },
       "SourcingSettingsView": {
         "properties": {
           "can_edit": {
@@ -141674,6 +142146,21 @@
         ]
       }
     },
+    "/api/v2/events/during/csv-template": {
+      "get": {
+        "description": "The sample file for the booth capture CSV upload: the seven columns it reads, with two example rows.",
+        "operationId": "csv_template",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Csv Template",
+        "tags": [
+          "events during"
+        ]
+      }
+    },
     "/api/v2/events/during/end-statuses": {
       "get": {
         "description": "The words an event lead can end with (admins edit the list in the events settings).",
@@ -144331,6 +144818,70 @@
         "summary": "Comment On Event Checklist Item",
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/csv-upload": {
+      "post": {
+        "description": "A CSV from the team's scanning tool into this event's leads. Dry run is the default and writes nothing. The import skips people already event leads, never creates one twice,\nand gives an existing account or contact the event's name as a tag. Nothing is sent.",
+        "operationId": "upload_leads_csv",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_leads_csv"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvUploadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Leads Csv",
+        "tags": [
+          "events during"
         ]
       }
     },
@@ -184000,6 +184551,90 @@
           }
         },
         "summary": "Unignore Sourced Accounts",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/import": {
+      "post": {
+        "description": "Put the importable rows in the section's review queue, marked Imported. Approving one there makes the account and starts the normal flow. No caps.",
+        "operationId": "import_sourcing_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourcingImportAccountsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingImportDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Sourcing Accounts",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/import/preview": {
+      "post": {
+        "description": "How each row would be handled: new, near-duplicate, existing account (skipped), invalid domain or repeated in the list. Reads only.",
+        "operationId": "preview_account_import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourcingImportAccountsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingImportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Account Import",
         "tags": [
           "sourcing"
         ]

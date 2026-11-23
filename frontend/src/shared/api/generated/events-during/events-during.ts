@@ -25,12 +25,14 @@ import type {
 
 import type {
   BodyImportScanFile,
+  BodyUploadLeadsCsv,
   BriefDraft,
   BriefRun,
   CaptureIn,
   CaptureOut,
   CapturedLeadsParams,
   ConvertOut,
+  CsvUploadResult,
   DebriefRun,
   DebriefView,
   DecideDebriefSuggestionParams,
@@ -51,13 +53,115 @@ import type {
   ScanImportResult,
   Started,
   TodayEvent,
-  TouchIn
+  TouchIn,
+  UploadLeadsCsvParams
 } from '.././model';
 
 import { apiFetch } from '../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * The sample file for the booth capture CSV upload: the seven columns it reads, with two example rows.
+ * @summary Csv Template
+ */
+export const getCsvTemplateUrl = () => {
+
+
+  
+
+  return `/api/v2/events/during/csv-template`
+}
+
+export const csvTemplate = async ( options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getCsvTemplateUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getCsvTemplateQueryKey = () => {
+    return [
+    `/api/v2/events/during/csv-template`
+    ] as const;
+    }
+
+    
+export const getCsvTemplateQueryOptions = <TData = Awaited<ReturnType<typeof csvTemplate>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof csvTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCsvTemplateQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof csvTemplate>>> = ({ signal }) => csvTemplate({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof csvTemplate>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CsvTemplateQueryResult = NonNullable<Awaited<ReturnType<typeof csvTemplate>>>
+export type CsvTemplateQueryError = unknown
+
+
+export function useCsvTemplate<TData = Awaited<ReturnType<typeof csvTemplate>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof csvTemplate>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof csvTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof csvTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCsvTemplate<TData = Awaited<ReturnType<typeof csvTemplate>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof csvTemplate>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof csvTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof csvTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCsvTemplate<TData = Awaited<ReturnType<typeof csvTemplate>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof csvTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Csv Template
+ */
+
+export function useCsvTemplate<TData = Awaited<ReturnType<typeof csvTemplate>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof csvTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCsvTemplateQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
 
 
 
@@ -725,6 +829,91 @@ export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads
 
 
 /**
+ * A CSV from the team's scanning tool into this event's leads. Dry run is the default and writes nothing. The import skips people already event leads, never creates one twice,
+and gives an existing account or contact the event's name as a tag. Nothing is sent.
+ * @summary Upload Leads Csv
+ */
+export const getUploadLeadsCsvUrl = (eventId: string,
+    params?: UploadLeadsCsvParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/events/${eventId}/csv-upload?${stringifiedParams}` : `/api/v2/events/${eventId}/csv-upload`
+}
+
+export const uploadLeadsCsv = async (eventId: string,
+    bodyUploadLeadsCsv: BodyUploadLeadsCsv,
+    params?: UploadLeadsCsvParams, options?: RequestInit): Promise<CsvUploadResult> => {
+    const formData = new FormData();
+formData.append(`file`, bodyUploadLeadsCsv.file)
+
+  return apiFetch<CsvUploadResult>(getUploadLeadsCsvUrl(eventId,params),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getUploadLeadsCsvMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadLeadsCsv>>, TError,{eventId: string;data: BodyUploadLeadsCsv;params?: UploadLeadsCsvParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadLeadsCsv>>, TError,{eventId: string;data: BodyUploadLeadsCsv;params?: UploadLeadsCsvParams}, TContext> => {
+
+const mutationKey = ['uploadLeadsCsv'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadLeadsCsv>>, {eventId: string;data: BodyUploadLeadsCsv;params?: UploadLeadsCsvParams}> = (props) => {
+          const {eventId,data,params} = props ?? {};
+
+          return  uploadLeadsCsv(eventId,data,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadLeadsCsvMutationResult = NonNullable<Awaited<ReturnType<typeof uploadLeadsCsv>>>
+    export type UploadLeadsCsvMutationBody = BodyUploadLeadsCsv
+    export type UploadLeadsCsvMutationError = HTTPValidationError
+
+    /**
+ * @summary Upload Leads Csv
+ */
+export const useUploadLeadsCsv = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadLeadsCsv>>, TError,{eventId: string;data: BodyUploadLeadsCsv;params?: UploadLeadsCsvParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadLeadsCsv>>,
+        TError,
+        {eventId: string;data: BodyUploadLeadsCsv;params?: UploadLeadsCsvParams},
+        TContext
+      > => {
+
+      const mutationOptions = getUploadLeadsCsvMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The day's event leads in one place, with what the debrief agent proposes (when it is on).
  * @summary Get Debrief
  */
